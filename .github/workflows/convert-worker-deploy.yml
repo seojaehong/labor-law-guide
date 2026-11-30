@@ -41,6 +41,7 @@ jobs:
       - name: Build k-labor/office bundle into the worker context
         run: |
           npm ci --no-audit --no-fund --ignore-scripts
+          npm ci --no-audit --no-fund --ignore-scripts --prefix tools/k-labor
           node tools/k-labor/build.mjs
           test -f tools/k-labor/dist/office/index.mjs
           rm -rf tools/convert-worker/office
