@@ -40,6 +40,8 @@ RUN chmod 0755 /app/docker-entrypoint.sh && chmod -R a+rX /app
 # HTTP 모드에서는 root 로 돌 이유가 없다(Lambda 는 자체 사용자로 실행).
 USER node
 EXPOSE 8080
-# tini(-s = PID 1 이 아닐 때도 subreaper 로 등록 — Lambda 안에서는 PID 1 이 아니다). 시간 초과로 죽인 soffice.bin 이 node(PID 1) 밑에서 좀비로 남지 않게 거둔다(261123 실측).
-ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/app/docker-entrypoint.sh"]
+# tini 는 HTTP 모드에서만 진입점 스크립트가 붙인다(PID 1 로 soffice.bin 좀비를 거둔다, 261123 실측).
+# Lambda 안에서는 tini 가 PID 1 이 아니고 subreaper 등록(-s)도 막혀 있다
+# (261130 운영 실측 — [FATAL tini] Failed to register as child subreaper: Operation not permitted → Runtime.ExitError).
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["lambda.handler"]
