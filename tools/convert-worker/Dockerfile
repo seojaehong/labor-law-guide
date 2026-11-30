@@ -40,6 +40,6 @@ RUN chmod 0755 /app/docker-entrypoint.sh && chmod -R a+rX /app
 # HTTP 모드에서는 root 로 돌 이유가 없다(Lambda 는 자체 사용자로 실행).
 USER node
 EXPOSE 8080
-# tini = PID 1. 시간 초과로 죽인 soffice.bin 이 node(PID 1) 밑에서 좀비로 남지 않게 거둔다(261123 실측).
-ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker-entrypoint.sh"]
+# tini(-s = PID 1 이 아닐 때도 subreaper 로 등록 — Lambda 안에서는 PID 1 이 아니다). 시간 초과로 죽인 soffice.bin 이 node(PID 1) 밑에서 좀비로 남지 않게 거둔다(261123 실측).
+ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/app/docker-entrypoint.sh"]
 CMD ["lambda.handler"]
