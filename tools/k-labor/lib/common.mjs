@@ -56,24 +56,33 @@ const RRN_LIKE_G = new RegExp(RRN_LIKE.source, 'g');
 // ── 글·만든 문서의 주민번호 검사(261201 — #335·#336 G4) ──
 // 보이지 않는 글자(서식 문자 Cf·결합 표시 Mn·Me — ZWSP·LRM·RLM·방향 제어·이체자 선택자·SHY·BOM 등, 한글 채움 ᅟᅠㅤﾠ)는 지우고,
 // NFKC(전각 숫자) 뒤 대시 모양 글자(유니코드 Pd 전부와 −˗➖ㅡー─━一)는 「-」로 본다. hr-forms/rrn.ts 보다 넓게 잡는다.
-const INVISIBLE = /[\p{Cf}\p{Mn}\p{Me}\u115F\u1160\u3164\uFFA0]/gu;
+// #338 G4 — 제어 글자(Cc, 줄바꿈·탭 제외)·미배정(Cn)·사용자 영역(Co)·점자 빈칸·개체 치환·홑 CR·줄/문단 구분자(U+2028·2029)도 지운다
+//   (쓰는 쪽은 이 글자로 줄을 나누지 않는다 — 검사만 끊으면 한 줄에 그려지는 번호가 통과했다)
+const INVISIBLE = /[\p{Cf}\p{Mn}\p{Me}\p{Cn}\p{Co}\u0000-\u0008\u000B-\u001F\u007F-\u009F\u115F\u1160\u3164\uFFA0\u2800\uFFFC\u2028\u2029]/gu;
 const DASHES = /[\p{Pd}\u2212\u02D7\u2796\u3161\u1173\u30FC\u2500\u2501\u4E00]/gu;
 const ALNUM = /[0-9A-Za-z]/;
 const HEX_LETTER = /[a-f]/i;
 /** 정규화한 글 — 줄 단위 검사 전에 */
-const rrnNorm = (s) => String(s ?? '').replace(INVISIBLE, '').normalize('NFKC').replace(DASHES, '-');
+// 원문자·첨자·분수 같은 「다른 숫자」(No)는 NFKC 가 숫자로 바꿔 숫자 경계를 깬다(①900304-1234567 이 14자리로 빠짐, #338 G4) — 먼저 빈칸으로
+const rrnNorm = (s) => String(s ?? '').replace(INVISIBLE, '').replace(/\p{No}/gu, '#').normalize('NFKC').replace(DASHES, '-');
+// 검사용 꼴 — 6자리와 7자리 사이 구분: 붙여 쓴 좁은 기호 3자까지(- . / _ * ~ ( ), 「--」·「(-)」·「-**」) 또는 공백과 대시 3자까지(#338 G4).
+//   띄어 쓴 쉼표·마침표·괄호(「261201, 1250000원」)는 번호로 보지 않는다(반영분 리뷰 — 날짜·금액 문장 오탐 18꼴). 원문자·첨자는 「#」로 바꿔 구분으로도 쓰이지 않게.
+//   두 공백 덩어리가 맞붙지 않는 꼴이라 길이에 비례한다(「\s*기호{0,3}\s*」 는 12만 칸 공백에 12초). 자리 안 공백(9003 04-…)은 보지 않는다(후속).
+const RRN_SCAN_G = /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[-./_*~()]{1,3}|\s*(?:-{1,3}\s*)?)[1-8]\d{6}(?!\d)/gu;
 /**
  * 글에 주민번호 모양이 있나 — 줄마다 본다(줄을 넘어 잇지 않는다: 다른 문단·칸 안 줄바꿈의 날짜와 금액이 붙는 오탐, 줄 뒤 숫자를 붙여 숫자 경계를 깨는 우회 둘 다 막는다).
  * 면제는 하나뿐 — 13자리가 16자 이상 16진 낱말 안에 통째로 들고, 그 앞과 뒤에 둘 다 영문 16진 글자가 있을 때
  * (줄인 파일 해시, 261119 검수 기록 원고 「b9001011234568e9」). 한쪽에만 글자를 붙인 꼬리(9003041234567abc)·하이픈이 낀 매치는 면제하지 않는다.
  * 낱말 경계는 낱말마다 한 번만 넓힌다(매치마다 다시 넓히면 긴 낱말에서 제곱 시간 — #336 G4 실측 46KB 18~26초).
  */
-export function textHasRrn(s) {
-  for (const t of rrnNorm(s).split(/\r?\n|[\r\u2028\u2029]/)) {
+function* rrnMatches(s) {
+  for (const line of rrnNorm(s).split('\n')) {
+    // 64자 16진 해시(SHA-256)는 입력·결과 검사 모두에서 같은 자리 수의 빈칸으로 바꿔 뺀다(#338 G4 — 입력은 빼고 결과는 막던 어긋남)
+    const t = line.replace(HEX64_IN, (h) => ' '.repeat(h.length));
     let wl = -1;
     let wr = -1;
     let hexWord = false;
-    for (const m of t.matchAll(RRN_LIKE_G)) {
+    for (const m of t.matchAll(RRN_SCAN_G)) {
       const ms = m.index;
       const me = ms + m[0].length;
       if (ms >= wr) {
@@ -85,9 +94,38 @@ export function textHasRrn(s) {
         hexWord = word.length >= 16 && /^[0-9a-f]+$/i.test(word);
       }
       const exempt = hexWord && /^\d{13}$/.test(m[0]) && HEX_LETTER.test(t.slice(wl, ms)) && HEX_LETTER.test(t.slice(me, wr));
-      if (!exempt) return true;
+      if (!exempt) yield m[0].replace(/\D/g, '');
     }
   }
+}
+export function textHasRrn(s) {
+  return !rrnMatches(s).next().done;
+}
+/** 글 속 주민번호 모양을 숫자 13자리로 — textHasRrn 과 같은 규칙·면제 */
+export const rrnNumbers = (s) => [...rrnMatches(s)];
+/**
+ * 고친 글(after)에 원래 글(before)보다 많이 나오는 번호가 있나 — 번호별 개수로 비교한다.
+ * 원본에 이미 있던 번호는 막지 않고(서식·고객 문서를 고치는 도구), 편집으로 새로 생긴 번호만 잡는다(#336 G4 후속 261201).
+ */
+export function newRrnNumbers(before, after) {
+  const n = new Map();
+  for (const x of rrnMatches(before)) n.set(x, (n.get(x) ?? 0) + 1);
+  for (const x of rrnMatches(after)) {
+    const c = n.get(x) ?? 0;
+    if (c <= 0) return true;
+    n.set(x, c - 1);
+  }
+  return false;
+}
+/**
+ * 도구 입력 값을 하나씩(글·숫자·객체 키) textHasRrn 으로 본다. 64자 16진 해시는 뺀다.
+ * argsLookLikeRrn(JSON 한 줄)은 「\n」 글자·따옴표에 끊기고 대시 모양·보이지 않는 글자를 못 본다 — 서로 다른 값끼리 잇지는 않는다(옆 칸 오탐).
+ */
+export function valuesHaveRrn(v) {
+  if (typeof v === 'string') return textHasRrn(v);
+  if (typeof v === 'number' || typeof v === 'bigint') return textHasRrn(String(v));
+  if (Array.isArray(v)) return v.some(valuesHaveRrn);
+  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => textHasRrn(k) || valuesHaveRrn(x));
   return false;
 }
 const xmlText = (s) =>
@@ -108,31 +146,67 @@ const BREAK = /^<(?:w:br|w:cr|hp:lineBreak)\b/;
  * 문단끼리는 잇지 않는다(옆 칸 숫자끼리 붙어 오탐).
  */
 export function paragraphTexts(xml, para, run) {
-  const unit = new RegExp(`<${run}${ATTRS}>([\\s\\S]*?)</${run}>|<(?:w:br|w:cr|hp:lineBreak)\\b${ATTRS}/>`, 'g');
+  // 문단 안에 표·글상자가 들어 있으면(문단 > 표 > 칸 > 문단) 바깥 문단의 표 앞 글과 표 뒤 글은 한 줄에 이어 그려진다 —
+  // 문단 태그를 깊이로 따라가 바깥 문단 글을 잇는다(안쪽 문단은 따로 낸다, #338 G4 M3)
+  const tok = new RegExp(`<(/?)${para}(${ATTRS})(/?)>|<${run}${ATTRS}>((?:(?!</?${para}[\\s/>])[\\s\\S])*?)</${run}>|<(?:w:br|w:cr|hp:lineBreak)\\b${ATTRS}/>`, 'g');
   const out = [];
-  for (const seg of xml.split(new RegExp(`</?${para}${ATTRS}/?>`))) {
-    let t = '';
-    for (const m of seg.matchAll(unit)) {
-      if (m[1] === undefined) t += BREAK.test(m[0]) ? '\n' : '';
-      else t += m[1].replace(/<(?:hp:lineBreak|w:br|w:cr)\b[^>]*\/>/g, '\n').replace(/<[^>]*>/g, '');
-    }
-    if (t.trim()) out.push(xmlText(t));
+  const stack = [];
+  let cur = '';
+  const emit = () => {
+    if (cur.trim()) out.push(xmlText(cur));
+  };
+  for (const m of xml.matchAll(tok)) {
+    if (m[1] !== undefined) {
+      if (m[3] === '/') continue;
+      if (m[1] === '') {
+        stack.push(cur);
+        cur = '';
+      } else {
+        emit();
+        cur = stack.length ? stack.pop() : '';
+      }
+    } else if (m[4] === undefined) cur += BREAK.test(m[0]) ? '\n' : '';
+    else cur += m[4].replace(/<(?:hp:lineBreak|w:br|w:cr)\b[^>]*\/>/g, '\n').replace(/<[^>]*>/g, '');
+  }
+  emit();
+  while (stack.length) {
+    cur = stack.pop();
+    emit();
   }
   return out;
 }
-/** 만든 문서(docx·hwpx 바이트)의 문단마다(한글은 미리보기 글 Preview/PrvText.txt 까지) 주민번호 모양을 본다 */
-export async function docHasRrn(bytes, kind) {
+/** 문서(docx·hwpx 바이트)의 문단별 글(body)과 한글 미리보기 글(Preview/PrvText.txt, preview). docTexts 는 둘을 이은 목록 */
+export async function docParts(bytes, kind) {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
   const [re, para, run] = kind === 'docx' ? [/^word\/(document|header\d*|footer\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
-  for (const name of Object.keys(zip.files).filter((n) => re.test(n))) {
-    if (paragraphTexts(await zip.files[name].async('string'), para, run).some(textHasRrn)) return true;
-  }
+  const body = [];
+  // push(...큰 배열) 은 문단이 많으면 호출 스택을 넘는다(14만 문단 RangeError, #338 G4) — 하나씩 넣는다
+  for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) for (const p of paragraphTexts(await zip.files[name].async('string'), para, run)) body.push(p);
+  let preview = '';
   if (kind !== 'docx') {
     const prv = Object.keys(zip.files).find((n) => /^Preview\/PrvText\.txt$/i.test(n));
-    if (prv && textHasRrn(await zip.files[prv].async('string'))) return true;
+    if (prv) preview = await zip.files[prv].async('string');
   }
-  return false;
+  return { body, preview };
+}
+export async function docTexts(bytes, kind) {
+  const { body, preview } = await docParts(bytes, kind);
+  return preview ? [...body, preview] : body;
+}
+/**
+ * 고친 문서에 원본에 없던 번호가 생겼나 — 본문은 번호별 개수로, 미리보기 글(본문을 줄여 다시 만든 사본)은
+ * 「원본 본문·원본 미리보기·고친 본문 어디에도 없는 번호」가 있는지로만 본다(미리보기가 새로 생기거나 사라져도 두 번 세지 않게).
+ * 입력 = { body: string, preview: string }
+ */
+export function newRrnInParts(src, out) {
+  if (newRrnNumbers(src.body, out.body)) return true;
+  const known = new Set([...rrnNumbers(src.body), ...rrnNumbers(src.preview), ...rrnNumbers(out.body)]);
+  return rrnNumbers(out.preview).some((x) => !known.has(x));
+}
+/** 만든 문서의 문단마다(한글은 미리보기 글까지) 주민번호 모양을 본다 */
+export async function docHasRrn(bytes, kind) {
+  return (await docTexts(bytes, kind)).some(textHasRrn);
 }
 /**
  * 문서 글(원문)에서 주민번호 모양이 시작하는 줄 번호(1부터, 겹치지 않게). 숫자는 돌려주지 않는다.

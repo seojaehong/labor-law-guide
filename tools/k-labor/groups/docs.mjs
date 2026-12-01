@@ -14,9 +14,9 @@ import path from 'node:path';
 import { mdHwpxSummary, mdToHwpx, parseMarkdown } from '@/lib/md-hwpx';
 import { fillCells, replaceText } from '@/lib/md-hwpx/postedit';
 import { mdToHwpxWithTemplate } from '@/lib/md-hwpx/template';
-import { argsLookLikeRrn, docHasRrn, mask, text, textHasRrn, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, mask, newRrnInParts, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
 import { DETAIL_SCHEMA, GENRE_SCHEMA, LABEL_SCHEMA, NORM_CHECKS_SCHEMA, normsResult, proseResult, rhetoricResult, rrnStop, semanticResult, TEXT_SCHEMA } from '../lib/prose/toego.mjs';
-import { capSkipped, decodeMarkdown, fillHangul, hangulKind, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
+import { capSkipped, decodeMarkdown, fillHangul, hangulKind, hangulText, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
 import { rewriteResult, rewriteRrnStop } from '../lib/prose/preserve.mjs';
 import { StampStop, stampExhibitPdf } from '../lib/exhibit-stamp.mjs';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,9 @@ const EXISTS_MD = '이미 있는 파일은 덮어쓰지 않습니다. fileBase �
 const EXISTS_EDIT = '이미 있는 파일은 덮어쓰지 않습니다. outFile 을 바꿔 주세요.';
 // 마지막 쓰기는 공용 writeNew(없을 때만 만들기, wx) — 늦은 쪽은 앞 검사와 같은 거절을 받는다(261120 적대 검토)
 const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
+const RRN_OUT = '고친 문서에 원본에 없던 주민등록번호 모양의 숫자가 생겨 저장하지 않았습니다. 편집·채울 값이 앞뒤 글자와 이어져 번호가 되지 않는지 확인해 주세요.';
+const RRN_UNREAD = '고친 문서를 끝까지 다시 읽지 못해 주민등록번호 검사를 마치지 못했습니다. 저장하지 않았습니다.';
+const RRN_UNREAD_SRC = '원본 문서를 끝까지 읽지 못해 주민등록번호 검사를 마치지 못했습니다. 저장하지 않았습니다. 한글에서 다시 저장해 주세요.';
 const RRN_FAIL = { code: 'RRN_BLOCKED' };
 const safeName = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
 const MAX_FILE = 2 * 1024 * 1024;
@@ -165,7 +168,8 @@ export function registerDocs(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ edits: a.edits, fills: a.fills })) return fail(RRN_STOP);
+      // 쓰는 값만 본다 — 찾을 글자(old)는 원본에 있던 것이라 막지 않는다(원래 번호를 가리는 편집, #338 G4). 이어 붙은 번호는 결과 검사가 잡는다
+      if (valuesHaveRrn({ edits: a.edits?.map((e) => e.new), fills: a.fills?.map((f) => f.text) })) return fail(RRN_STOP, RRN_FAIL);
       const src = String(a.file).trim();
       if (!/\.hwpx$/i.test(src)) return fail('hwpx 파일만 받습니다.');
       if (!fs.existsSync(src) || !fs.statSync(src).isFile()) return fail(`파일이 없습니다: ${src}`);
@@ -174,10 +178,14 @@ export function registerDocs(server) {
       if (path.resolve(out) === path.resolve(src)) return fail('원본 파일에는 쓰지 않습니다. outFile 을 바꿔 주세요.');
       if (fs.existsSync(out)) return fail(EXISTS_EDIT, { exists: out });
       try {
-        let bytes = new Uint8Array(fs.readFileSync(src));
+        const orig = new Uint8Array(fs.readFileSync(src)); // 한 번만 읽어 편집과 비교에 함께 쓴다
+        let bytes = orig.slice();
         let preview = [];
         if (a.edits?.length) ({ bytes, preview } = await replaceText(bytes, a.edits));
         if (a.fills?.length) bytes = await fillCells(bytes, a.fills);
+        // 편집 둘을 이어 붙여 생긴 번호처럼 원본에 없던 번호가 만든 문서에 생기면 쓰기 전에 멈춘다(원본에 있던 번호는 그대로 둔다, #336 G4 후속)
+        const bad = await newRrnIn(orig, bytes);
+        if (bad) return fail(bad, RRN_FAIL);
         fs.mkdirSync(path.dirname(out), { recursive: true });
         if (!writeNew(out, bytes)) return fail(EXISTS_EDIT, { exists: out });
         return text({ ok: true, file: { path: out, bytes: bytes.length }, edits: preview, fills: a.fills?.length ?? 0, notice: '서식(header)은 그대로입니다. 한글에서 열어 고치기 전후 쪽마다 첫 줄과 끝 줄을 대조해 주세요.' });
@@ -231,6 +239,14 @@ export function registerDocs(server) {
     }
   };
   const written = (w, out) => (w.exists ? fail(EXISTS_EDIT, { exists: out }) : fail(w.error));
+  /** 결과 문서에 원본에 없던 주민번호 모양이 생겼으면 그 안내문, 아니면 null. 결과를 끝까지 못 읽으면 멈춘다 */
+  const newRrnIn = async (srcBytes, outBytes) => {
+    const after = await hangulText(outBytes);
+    if (after === null) return RRN_UNREAD;
+    const before = await hangulText(srcBytes);
+    if (before === null) return RRN_UNREAD_SRC; // 원본을 못 읽으면 빈 원본으로 보지 않는다(원래 번호가 모두 새 번호로 잡힌다)
+    return newRrnInParts(before, after) ? RRN_OUT : null;
+  };
 
   server.registerTool(
     'read_hwp_as_markdown',
@@ -293,7 +309,7 @@ export function registerDocs(server) {
       annotations: WRITES,
     },
     guard(async (a) => {
-      if (argsLookLikeRrn({ values: a.values })) return fail(RRN_STOP);
+      if (valuesHaveRrn({ values: a.values })) return fail(RRN_STOP, RRN_FAIL);
       const f = readHangulFile(a.file);
       if (f.error) return fail(f.error);
       const out = String(a.outFile ?? '').trim();
@@ -302,6 +318,8 @@ export function registerDocs(server) {
       if (!a.values || !Object.keys(a.values).length) return fail('values 를 주세요.');
       const r = await fillHangul(f.bytes, a.values, { out: out.toLowerCase().endsWith('.hwpx') ? 'hwpx' : 'hwp', requireUnique: a.requireUnique !== false });
       if (r.refused) return fail(r.refused, { collisions: r.collisions });
+      const rrnBad = await newRrnIn(f.bytes, r.bytes);
+      if (rrnBad) return fail(rrnBad, RRN_FAIL);
       const w = writeOut(out, r.bytes);
       if (!w.ok) return written(w, out);
       const missing = r.verified?.missing ?? [];
@@ -358,11 +376,13 @@ export function registerDocs(server) {
       const want = out.toLowerCase().endsWith('.hwpx') ? 'hwpx' : 'hwp';
       if (want !== kind) return fail(`원본이 ${kind} 이므로 outFile 도 .${kind} 로 주세요(되쓰기는 형식을 바꾸지 않습니다).`);
       const r = await patchHangul(f.bytes, md, { structure: a.structure === true });
-      if (r.refused) return fail(r.refused);
+      if (r.refused) return fail(r.refused, r.code ? { code: r.code } : {});
       const v = patchVerdict(r);
       const capped = capSkipped(r.skipped);
       const report = { applied: r.applied, ...capped, partialCount: v.partialCount, warnings: r.warnings, verification: r.verification, changes: r.changes };
       if (!r.success) return fail(`되쓰지 못했습니다: ${r.error}`, report);
+      const rrnBad = await newRrnIn(f.bytes, r.bytes);
+      if (rrnBad) return fail(rrnBad, RRN_FAIL);
       const w = writeOut(out, r.bytes);
       if (!w.ok) return written(w, out);
       return text({
