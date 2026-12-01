@@ -12,6 +12,7 @@ import { fillXlsxTemplate as engineFill, type FillCell, type FillHiddenColumns, 
 import { makeXlsxFromSpec as engineMake, type XlsxSpec } from './xlsx/make';
 import { makeMeetingPptx as engineMeeting, type MeetingChange, type MeetingOptions, type MeetingSlideInfo, type MeetingSnapshot, type OverflowEstimate, type PriorItem } from './pptx/meeting';
 import { extractPptx as engineExtractPptx, type PptxSlide } from './pptx/extract';
+import { makeDocx as engineMakeDocx, type DocxMakeSettings } from './docx/make';
 
 export { DEFAULT_LIMITS };
 export type { Limits, Warning };
@@ -39,6 +40,7 @@ export type {
   MeetingStatus,
 } from './pptx/meeting';
 export type { PptxSlide, PptxShape } from './pptx/extract';
+export type { DocxMakeSettings, DocxOrientation } from './docx/make';
 // 덱 테마 계약 — 순수 함수라 결과 틀(run) 밖에서 바로 내보낸다. 잘못된 입력은 DeckThemeError 를 던진다
 export { getDeckTheme, DECK_RULES, DECK_KINDS, COLOR_ROLES, DeckThemeError } from './pptx/theme/index';
 export type {
@@ -102,7 +104,7 @@ export interface OfficeContext {
   limits: Limits;
 }
 
-export const OFFICE_OPS = ['xlsx.inspect', 'xlsx.extract', 'xlsx.fill', 'xlsx.make', 'pptx.meeting', 'pptx.extract'] as const;
+export const OFFICE_OPS = ['xlsx.inspect', 'xlsx.extract', 'xlsx.fill', 'xlsx.make', 'pptx.meeting', 'pptx.extract', 'docx.make'] as const;
 export type OfficeOp = (typeof OFFICE_OPS)[number];
 
 declare const __K_LABOR_OFFICE_ENGINE__: EngineInfo | undefined;
@@ -112,6 +114,7 @@ export const ENGINE: EngineInfo = Object.freeze(
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const meta = (op: OfficeOp): Meta => ({ op, engine: ENGINE });
 const notices = (list: string[] | undefined): Warning[] => (list ?? []).map((message) => ({ code: 'NOTICE', message }));
@@ -126,7 +129,12 @@ function file(name: string, mime: string, bytes: Uint8Array): OutputFile {
 
 /** 공통 앞뒤 처리 — 한도 검사, 바이트 검사, 예외를 INTERNAL 로 */
 async function run<T>(op: OfficeOp, ctx: OfficeContext | undefined, bytes: Uint8Array | null, body: (limits: Limits) => Promise<Result<T>>): Promise<Result<T>> {
-  const bad = checkLimits(ctx?.limits);
+  let bad: string | null;
+  try {
+    bad = checkLimits(ctx?.limits);
+  } catch (e) {
+    return failure(op, 'INVALID_ARGS', `limits 를 읽지 못했습니다: ${(e as Error)?.message ?? String(e)}`);
+  }
   if (bad) return failure(op, 'INVALID_ARGS', bad);
   const limits = ctx!.limits;
   if (bytes !== null) {
@@ -263,5 +271,34 @@ export function extractPptx(bytes: Uint8Array, ctx: OfficeContext): Promise<Resu
     const r = await engineExtractPptx(bytes, limits);
     if (!r.ok) return openFail('pptx.extract', r);
     return { ok: true, data: { slides: r.slides }, warnings: [], meta: meta('pptx.extract') };
+  });
+}
+
+// ── docx
+
+export interface MakeDocxOptions extends OfficeContext, DocxMakeSettings {
+  outName?: string;
+}
+export interface MakeDocxData {
+  headings: number;
+  paragraphs: number;
+  tables: number;
+  listItems: number;
+}
+
+/** 마크다운 → 워드(docx). 서식은 한글 변환 프리셋(휴먼명조·여백·쪽번호)과 같다. 결과 파일은 files[0] */
+export function makeDocxFromMarkdown(markdown: string, opts: MakeDocxOptions): Promise<Result<MakeDocxData>> {
+  return run('docx.make', opts, null, async (limits) => {
+    if (typeof markdown !== 'string' || !markdown.trim()) return failure('docx.make', 'INVALID_ARGS', 'markdown 에 빈 칸 아닌 글을 주세요.');
+    const size = Buffer.byteLength(markdown, 'utf8');
+    if (size > limits.maxInputBytes) return failure('docx.make', 'INPUT_TOO_LARGE', `입력이 ${limits.maxInputBytes} 바이트를 넘습니다.`, { bytes: size });
+    if (opts.preset !== undefined && opts.preset !== 'internal' && opts.preset !== 'tribunal') return failure('docx.make', 'INVALID_ARGS', `preset 은 internal·tribunal 중 하나: ${String(opts.preset)}`);
+    if (opts.orientation !== undefined && opts.orientation !== 'portrait' && opts.orientation !== 'landscape') return failure('docx.make', 'INVALID_ARGS', `orientation 은 portrait·landscape 중 하나: ${String(opts.orientation)}`);
+    for (const k of ['pageBreak', 'footer'] as const) if (opts[k] !== undefined && typeof opts[k] !== 'boolean') return failure('docx.make', 'INVALID_ARGS', `${k} 는 true·false 여야 합니다: ${String(opts[k])}`);
+    if (opts.outName !== undefined && (typeof opts.outName !== 'string' || !opts.outName.trim())) return failure('docx.make', 'INVALID_ARGS', `outName 은 빈 칸 아닌 문자열이어야 합니다: ${String(opts.outName)}`);
+    const r = await engineMakeDocx(markdown, { preset: opts.preset, orientation: opts.orientation, pageBreak: opts.pageBreak, footer: opts.footer }, limits.maxCells);
+    if (!r.ok) return failure('docx.make', r.code, r.message, r.details);
+    const data: MakeDocxData = { headings: r.headings, paragraphs: r.paragraphs, tables: r.tables, listItems: r.listItems };
+    return { ok: true, data, files: [file(opts.outName ?? 'document.docx', DOCX_MIME, r.bytes)], warnings: notices(r.warnings), meta: meta('docx.make') };
   });
 }
