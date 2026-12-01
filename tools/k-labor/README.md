@@ -266,7 +266,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 
 | 판 | 도구 | 입출력 |
 |---|---|---|
-| 로컬 전용(stdio) | `inspect_xlsx` · `extract_xlsx_rows` · `fill_xlsx_template` · `make_xlsx_from_spec` · `make_meeting_pptx` · `extract_pptx` · `make_docx_from_markdown` | 파일 경로. 입력 파일 20MB 까지. 결과 파일은 **이미 있으면 쓰지 않습니다**(덮어쓰기 금지, 원본 경로에도 쓰지 않음) |
+| 로컬 전용(stdio) | `inspect_xlsx` · `extract_xlsx_rows` · `fill_xlsx_template` · `make_xlsx_from_spec` · `make_meeting_pptx` · `extract_pptx` · `make_docx_from_markdown` | 파일 경로. 입력 파일 20MB 까지(`make_docx_from_markdown` 의 markdownFile 은 UTF-8 2MB). 결과 파일은 **이미 있으면 쓰지 않습니다**(덮어쓰기 금지, 원본 경로에도 쓰지 않음) |
 | 원격(HTTP)판에도 실림 | `inspect_xlsx_bytes` · `extract_xlsx_rows_bytes` · `fill_xlsx_template_bytes` · `make_xlsx_from_spec_bytes` · `make_meeting_pptx_bytes` · `extract_pptx_bytes` · `make_docx_from_markdown_bytes` | base64. 서버에 파일을 남기지 않습니다 |
 
 - **크기 상한(base64 판)** — 입력은 디코드한 뒤 5MB, zip 을 푼 합계 50MB(zip 폭탄 방어), 결과도 5MB. 넘으면 `INPUT_TOO_LARGE`·`ZIP_TOO_LARGE`·`OUTPUT_TOO_LARGE` 코드로 돌려줍니다. 공개 원격 주소는 요청 본문 자체가 이보다 작게 막혀 있습니다.

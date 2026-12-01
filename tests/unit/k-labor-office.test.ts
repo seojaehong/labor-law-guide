@@ -381,18 +381,81 @@ describe('office 묶음 — 워드(docx) 만들기', () => {
       expect(missing.ok).toBe(false);
     }));
 
-  it('주민번호 모양이 있으면 만들지 않는다(16진 해시 조각은 막지 않는다)', () =>
+  it('주민번호 — 원고가 아니라 만든 문서 글에서 막는다(굵게·엔티티·전각·16진 꼬리로 나눠도)', () =>
     withDir(async (dir) => {
-      const out = path.join(dir, 'rrn.docx');
-      const r = await call('make_docx_from_markdown', { markdown: '근로자 900304-1234567', outFile: out });
-      expect(r.ok).toBe(false);
-      expect(fs.existsSync(out)).toBe(false);
-      const rb = await call('make_docx_from_markdown_bytes', { markdown: '근로자 9003041234567' });
-      expect(rb.ok).toBe(false);
-      expect(rb.base64).toBeUndefined();
-      const hex = await call('make_docx_from_markdown', { markdown: '커밋 1234567890123abc 반영', outFile: path.join(dir, 'hex.docx') });
-      expect(hex.ok).toBe(true);
+      const cases = [
+        '근로자 900304-1234567',
+        '근로자 **900304**-1234567',
+        '<table><tr><td>900304&#45;1234567</td></tr></table>',
+        '근로자 ９００３０４-１２３４５６７',
+        '번호 900304-1234567abcde 참고',
+        'A9003041234567',
+      ];
+      for (const [i, md] of cases.entries()) {
+        const out = path.join(dir, `rrn${i}.docx`);
+        const r = await call('make_docx_from_markdown', { markdown: md, outFile: out });
+        expect(r, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+        expect(fs.existsSync(out), md).toBe(false);
+        const rb = await call('make_docx_from_markdown_bytes', { markdown: md });
+        expect(rb, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+        expect(rb.base64, md).toBeUndefined();
+      }
+      // 옆 칸 숫자를 이어 붙여 오탐하지 않는다
+      const ok = await call('make_docx_from_markdown_bytes', { markdown: '| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |' });
+      expect(ok.ok).toBe(true);
     }));
+
+  it('옵션이 엔진까지 간다 — tribunal 여백·pageBreak false', () =>
+    withDir(async (dir) => {
+      const out = path.join(dir, 't.docx');
+      const r = await call('make_docx_from_markdown', { markdown: '# 가\n\n## Ⅰ. 나\n\n본문', preset: 'tribunal', pageBreak: false, outFile: out });
+      expect(r.ok).toBe(true);
+      const xml = await docText(new Uint8Array(fs.readFileSync(out)));
+      expect(xml).toContain('w:top="3402"');
+      expect(xml).not.toContain('pageBreakBefore');
+    }));
+
+  it('입력 — 둘 다 주면 거절, UTF-8 아닌 파일 거절, 결과 경로에 주민번호 모양 거절, 실패해도 기존 파일 그대로', () =>
+    withDir(async (dir) => {
+      const src = path.join(dir, '원고.md');
+      fs.writeFileSync(src, MD, 'utf8');
+      const both = await call('make_docx_from_markdown', { markdown: MD, markdownFile: src, outFile: path.join(dir, 'b.docx') });
+      expect(both).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      const cp = path.join(dir, 'cp949.md');
+      fs.writeFileSync(cp, Buffer.from([0xc7, 0xd1, 0xb1, 0xdb, 0x0a])); // 「한글」 CP949
+      const bad = await call('make_docx_from_markdown', { markdownFile: cp, outFile: path.join(dir, 'c.docx') });
+      expect(bad).toMatchObject({ ok: false, code: 'UNSUPPORTED_INPUT' });
+      const rrnPath = await call('make_docx_from_markdown', { markdown: MD, outFile: path.join(dir, '900304-1234567.docx') });
+      expect(rrnPath).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      const out = path.join(dir, 'keep.docx');
+      fs.writeFileSync(out, 'KEEP');
+      const again = await call('make_docx_from_markdown', { markdown: '# 다른 원고', outFile: out });
+      expect(again).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      expect(fs.readFileSync(out, 'utf8')).toBe('KEEP');
+    }));
+
+  it('HTML 표 폭증 원고는 격자를 만들지 않고 글자로 둔다 — 열 상한·칸 예산 각각', async () => {
+    const wide = `<table><tr>${'<td colspan=64>x</td>'.repeat(400)}</tr></table>`; // 25,600열
+    const tall = `<table><tr>${'<td rowspan=4000 colspan=64>x</td>'.repeat(4)}</tr>${'<tr></tr>'.repeat(3999)}</table>`; // 256열 × 4,000행
+    for (const md of [wide, tall]) {
+      expect(Buffer.byteLength(md)).toBeLessThan(MAX_REMOTE_INPUT_BYTES);
+      const t = Date.now();
+      const r = await call('make_docx_from_markdown_bytes', { markdown: md });
+      expect(Date.now() - t).toBeLessThan(3000);
+      expect(r.ok, JSON.stringify(r).slice(0, 200)).toBe(true);
+      expect(r.tables).toBe(0);
+      expect(r.warnings.some((w: { message: string }) => w.message.includes('<table'))).toBe(true);
+    }
+  });
+
+  it('원격 — 원고 상한은 UTF-8 바이트, 넘으면 로컬 판 안내', async () => {
+    const big = await call('make_docx_from_markdown_bytes', { markdown: '가'.repeat(Math.floor(MAX_REMOTE_INPUT_BYTES / 3) + 1) });
+    expect(big).toMatchObject({ ok: false, code: 'INPUT_TOO_LARGE' });
+    expect(big.hint).toContain('make_docx_from_markdown');
+    const d = (cfgs.get('make_docx_from_markdown_bytes') as { description: string }).description;
+    expect(d).toContain(String(MAX_REMOTE_INPUT_BYTES));
+    expect(d).toContain('고객 문서 처리용이 아니다');
+  });
 
   it('원격 — base64 docx 를 돌려주고 엔진 오류는 code 그대로', async () => {
     const r = await call('make_docx_from_markdown_bytes', { markdown: MD, orientation: 'landscape', footer: false });

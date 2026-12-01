@@ -102,6 +102,10 @@ export function htmlTableRows(html: string): string[][] | null {
 /** 원고 값이 병합 표시 글자(「<」「^」)와 같으면 앞에 단어 잇기(U+2060, 보이지 않음)를 붙여 병합으로 오인하지 않게 한다 */
 export const LITERAL_MARK = '⁠';
 
+/** HTML 표 하나의 칸 상한·열 상한 — 넘으면 표로 바꾸지 않고 글자로 둔다(leftovers 로 알린다) */
+export const HTML_TABLE_MAX_CELLS = 200_000;
+export const HTML_TABLE_MAX_COLS = 256;
+
 /** <!-- … --> 를 지운다. 닫는 짝이 없으면 거기서 멈춘다(정규식 /<!--[\s\S]*?-->/g 와 같은 결과) */
 function stripComments(html: string): string {
   let out = '';
@@ -164,6 +168,8 @@ export function htmlTable(html: string): { rows: string[][]; headRows: number; c
   };
   const grid: string[][] = [];
   let bad = false;
+  // 채울 칸 수 예산 — rowspan×colspan 을 곱해 격자를 다 채운 뒤에 거르면 45KB 원고로도 수천만 칸·수 GB 를 잡는다(G4 261201)
+  let budget = HTML_TABLE_MAX_CELLS;
   let headReach = 0; // 머리 칸 rowspan 이 내려가는 끝 — 머리행 범위를 거기까지 넓혀 머리·본문이 한 칸에 섞이지 않게
   trs.forEach((tr, r) => {
     grid[r] ??= [];
@@ -176,7 +182,8 @@ export function htmlTable(html: string): { rows: string[][]; headRows: number; c
       const attr = (k: string) => Math.max(1, Number(/^\s*(\d+)/.exec(attrs[k] ?? '')?.[1] ?? 1));
       const cs = attr('colspan');
       const rs = attr('rowspan');
-      if (cs > 64 || r + rs > trs.length) {
+      budget -= cs * rs;
+      if (cs > 64 || r + rs > trs.length || c + cs > HTML_TABLE_MAX_COLS || budget < 0) {
         bad = true; // 표 끝을 넘는 병합·비현실적 폭 — 격자를 만들지 않는다(거대한 값으로 스택이 넘치지 않게)
         return;
       }

@@ -287,15 +287,24 @@ export interface MakeDocxData {
 }
 
 /** 마크다운 → 워드(docx). 서식은 한글 변환 프리셋(휴먼명조·여백·쪽번호)과 같다. 결과 파일은 files[0] */
+/** 받은 값을 오류 문구에 보일 때 — toString 이 없거나 던지는 객체(작업자 JSON 의 {"toString":1} 등)도 문구로 */
+const shown = (v: unknown): string => {
+  try {
+    return typeof v === 'object' && v !== null ? JSON.stringify(v).slice(0, 80) : String(v);
+  } catch {
+    return typeof v;
+  }
+};
+
 export function makeDocxFromMarkdown(markdown: string, opts: MakeDocxOptions): Promise<Result<MakeDocxData>> {
   return run('docx.make', opts, null, async (limits) => {
     if (typeof markdown !== 'string' || !markdown.trim()) return failure('docx.make', 'INVALID_ARGS', 'markdown 에 빈 칸 아닌 글을 주세요.');
     const size = Buffer.byteLength(markdown, 'utf8');
     if (size > limits.maxInputBytes) return failure('docx.make', 'INPUT_TOO_LARGE', `입력이 ${limits.maxInputBytes} 바이트를 넘습니다.`, { bytes: size });
-    if (opts.preset !== undefined && opts.preset !== 'internal' && opts.preset !== 'tribunal') return failure('docx.make', 'INVALID_ARGS', `preset 은 internal·tribunal 중 하나: ${String(opts.preset)}`);
-    if (opts.orientation !== undefined && opts.orientation !== 'portrait' && opts.orientation !== 'landscape') return failure('docx.make', 'INVALID_ARGS', `orientation 은 portrait·landscape 중 하나: ${String(opts.orientation)}`);
-    for (const k of ['pageBreak', 'footer'] as const) if (opts[k] !== undefined && typeof opts[k] !== 'boolean') return failure('docx.make', 'INVALID_ARGS', `${k} 는 true·false 여야 합니다: ${String(opts[k])}`);
-    if (opts.outName !== undefined && (typeof opts.outName !== 'string' || !opts.outName.trim())) return failure('docx.make', 'INVALID_ARGS', `outName 은 빈 칸 아닌 문자열이어야 합니다: ${String(opts.outName)}`);
+    if (opts.preset !== undefined && opts.preset !== 'internal' && opts.preset !== 'tribunal') return failure('docx.make', 'INVALID_ARGS', `preset 은 internal·tribunal 중 하나: ${shown(opts.preset)}`);
+    if (opts.orientation !== undefined && opts.orientation !== 'portrait' && opts.orientation !== 'landscape') return failure('docx.make', 'INVALID_ARGS', `orientation 은 portrait·landscape 중 하나: ${shown(opts.orientation)}`);
+    for (const k of ['pageBreak', 'footer'] as const) if (opts[k] !== undefined && typeof opts[k] !== 'boolean') return failure('docx.make', 'INVALID_ARGS', `${k} 는 true·false 여야 합니다: ${shown(opts[k])}`);
+    if (opts.outName !== undefined && (typeof opts.outName !== 'string' || !opts.outName.trim())) return failure('docx.make', 'INVALID_ARGS', `outName 은 빈 칸 아닌 문자열이어야 합니다: ${shown(opts.outName)}`);
     const r = await engineMakeDocx(markdown, { preset: opts.preset, orientation: opts.orientation, pageBreak: opts.pageBreak, footer: opts.footer }, limits.maxCells);
     if (!r.ok) return failure('docx.make', r.code, r.message, r.details);
     const data: MakeDocxData = { headings: r.headings, paragraphs: r.paragraphs, tables: r.tables, listItems: r.listItems };
