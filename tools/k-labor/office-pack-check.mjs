@@ -57,6 +57,10 @@ const none = await inspectXlsx(mk.files[0].bytes, {});
 need(!none.ok && none.code === 'INVALID_ARGS', 'limits 필수');
 need(/^[0-9a-f]{40}$/.test(ENGINE.commit ?? '') && ENGINE.dirty === false, 'ENGINE 출처 ' + JSON.stringify(ENGINE));
 need(fl.meta.engine.commit === ENGINE.commit, 'meta.engine');
+const th = office.getDeckTheme('report', { paper: 'a4', theme: { colors: { primary: '103190' } } });
+need(th.titleStyle === 'label_lead' && th.paper.name === 'A4' && th.colors.primary === '103190', 'getDeckTheme');
+let thrown = null; try { office.getDeckTheme('report', { tableStyle: 'x' }); } catch (e) { thrown = e; }
+need(thrown instanceof office.DeckThemeError && thrown.code === 'INVALID_ARGS', 'DeckThemeError');
 console.log(JSON.stringify({ engine: ENGINE, slides: deck.data.slides.length, fillSha256: fl.files[0].sha256.slice(0, 12) }));
 `,
   );
@@ -77,6 +81,10 @@ export async function f(b: Uint8Array): Promise<string> {
   const code: ErrorCode = r.code;
   return code === 'PRESERVATION_LOSS' ? 'loss' : r.message;
 }
+import { getDeckTheme, DECK_RULES, type DeckTheme } from 'k-labor/office';
+export const theme: DeckTheme = getDeckTheme('lecture', { profile: 'presentation' });
+// @ts-expect-error DECK_RULES 는 깊이 읽기 전용이다
+DECK_RULES.default_theme.fonts.fallback.push('x');
 `,
   );
   const tsc = path.join(repo, 'node_modules/typescript/bin/tsc');

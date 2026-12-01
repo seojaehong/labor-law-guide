@@ -13,7 +13,8 @@
     "strict": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "resolveJsonModule": true
   },
   "files": ["../../src/lib/office/index.ts"]
 }
