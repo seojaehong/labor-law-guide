@@ -9,7 +9,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { mdToHwpx } from '@/lib/md-hwpx';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
-import { loadKordoc } from '../../tools/k-labor/lib/hangul-kordoc.mjs';
+import { loadKordoc, newSensitive } from '../../tools/k-labor/lib/hangul-kordoc.mjs';
 import { createHash } from 'node:crypto';
 import { newRrnNumbers, paragraphTexts, rrnNumbers, textHasRrn, valuesHaveRrn } from '../../tools/k-labor/lib/common.mjs';
 
@@ -194,11 +194,18 @@ describe('#338 G4 — 공용 규칙', () => {
     const t0 = Date.now();
     expect(textHasRrn('900304' + ' '.repeat(120000) + 'x')).toBe(false);
     expect(textHasRrn('900304' + ' '.repeat(60000) + '-' + ' '.repeat(60000) + 'x')).toBe(false);
+    // 되쓰기 원고 검사(RRN_ANY)·닫히지 않은 글 조각(깨진 hwpx)도
+    newSensitive('a', '900304' + ' '.repeat(120000) + 'x');
+    paragraphTexts('<hp:p><hp:run><hp:t>가나다 '.repeat(20000), 'hp:p', 'hp:t');
     expect(Date.now() - t0).toBeLessThan(1000);
   });
   it('번호 아닌 숫자는 그대로 통과한다(전화·사업자번호·다른 줄 날짜와 금액·실제 SHA-256)', () => {
     const sha = createHash('sha256').update('G4-fixture-106657').digest('hex');
-    for (const s of ['010-1234-5678', '123-45-67890', '261201\n1250000', sha, `해시 ${sha} 끝`, '접수 20261201-0012345'])
+    for (const s of [
+      '010-1234-5678', '123-45-67890', '261201\n1250000', sha, `해시 ${sha} 끝`, '접수 20261201-0012345',
+      // 반영분 리뷰 — 문장 부호로 이은 날짜·금액
+      '작성 261201. 1250000원을 지급한다', '261201, 1250000원', '「261201」 1250000원', '261201 ' + u(0x2460) + ' 1250000', '2026가합261201, 1250000원',
+    ])
       expect(textHasRrn(s), s).toBe(false);
     expect(valuesHaveRrn({ h: sha })).toBe(false);
   });

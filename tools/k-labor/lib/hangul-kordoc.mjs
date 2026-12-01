@@ -175,7 +175,7 @@ export function forcedBreakEdits(original, edited) {
 
 // 주민번호 모양(입력 거름과 같은 날짜 조건 없이 넓게) · 응답 가림 표시
 // 줄을 넘어 잇지 않는다(다른 문단의 날짜·금액이 붙는 오탐, #338 G4) — 공백은 줄바꿈을 뺀 것만
-const RRN_ANY = /(?<!\d)\d{6}[^\S\n]*-?[^\S\n]*[1-8]\d{6}(?!\d)/g;
+const RRN_ANY = /(?<!\d)\d{6}[^\S\n]*(?:-[^\S\n]*)?[1-8]\d{6}(?!\d)/g;
 const MASK_MARK = /\*{6}-\*{7}/g;
 /** 원본 원고에 없던 주민번호 모양·가림 표시가 편집본에 생겼나(A8) */
 export function newSensitive(originalMd, editedMd) {

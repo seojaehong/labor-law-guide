@@ -37,6 +37,7 @@ const EXISTS_EDIT = '이미 있는 파일은 덮어쓰지 않습니다. outFile 
 const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
 const RRN_OUT = '고친 문서에 원본에 없던 주민등록번호 모양의 숫자가 생겨 저장하지 않았습니다. 편집·채울 값이 앞뒤 글자와 이어져 번호가 되지 않는지 확인해 주세요.';
 const RRN_UNREAD = '고친 문서를 끝까지 다시 읽지 못해 주민등록번호 검사를 마치지 못했습니다. 저장하지 않았습니다.';
+const RRN_UNREAD_SRC = '원본 문서를 끝까지 읽지 못해 주민등록번호 검사를 마치지 못했습니다. 저장하지 않았습니다. 한글에서 다시 저장해 주세요.';
 const RRN_FAIL = { code: 'RRN_BLOCKED' };
 const safeName = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
 const MAX_FILE = 2 * 1024 * 1024;
@@ -243,7 +244,7 @@ export function registerDocs(server) {
     const after = await hangulText(outBytes);
     if (after === null) return RRN_UNREAD;
     const before = await hangulText(srcBytes);
-    if (before === null) return RRN_UNREAD; // 원본을 못 읽으면 빈 원본으로 보지 않는다(원래 번호가 모두 새 번호로 잡힌다)
+    if (before === null) return RRN_UNREAD_SRC; // 원본을 못 읽으면 빈 원본으로 보지 않는다(원래 번호가 모두 새 번호로 잡힌다)
     return newRrnInParts(before, after) ? RRN_OUT : null;
   };
 
