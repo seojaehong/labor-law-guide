@@ -1165,9 +1165,9 @@ if (tools.includes('search_laws') && hasDrfFix) {
   const la = await callLaw('get_law_articles', { law: '근로기준법', articles: ['제60조', '제54조', '제999조'], asOf: '2026-12-31' });
   check(`get_law_articles 여러 조문·판 본문 1번(${la.articles?.map((x) => x.article).join(',')} · 없음 ${la.missing?.join(',')} · 판 ${la.version?.effective})`,
     la.ok && la.articles?.[0]?.articleText?.startsWith('제60조(연차 유급휴가)') && la.articles?.[1]?.article === '제54조' && la.missing?.[0] === '제999조' && la.version?.link?.startsWith('https://www.law.go.kr/lsInfoP.do') && /KST$/.test(la.retrievedAt ?? ''));
-  const vc = await callLaw('verify_law_citations', { text: '근로기준법 제60조 제1항에 따라 15일의 유급휴가를 준다.\n근로기준법 제60조 제1항에 따라 20일을 준다.\n근로기준법 제999조.', asOf: '2026-12-31' });
-  check(`verify_law_citations 조문 인용 대조(${vc.rows?.map((x) => x.verdict).join(',')})`,
-    vc.ok && vc.rows?.map((x) => x.verdict).join(',') === '일치,숫자 원문에 없음,조문 없음' && vc.summary?.blocking === 1 && !drfCalls.slice(before).some((x) => /유급휴가/.test(JSON.stringify(x))));
+  const vc = await callLaw('verify_law_citations', { text: '근로기준법 제60조 제1항에 따라 15일의 유급휴가를 준다.\n근로기준법 제999조.\n회사 취업규칙 제3조에 따른다.', asOf: '2026-12-31' });
+  check(`verify_law_citations 조문 인용 대조(${vc.rows?.map((x) => x.verdict).join(',')} · gate ${vc.gate})`,
+    vc.ok && vc.rows?.map((x) => x.verdict).join(',') === '일치,조문 없음,대조 대상 아님' && vc.gate === 'block' && vc.summary?.blocking === 1 && !drfCalls.slice(before).some((x) => /유급휴가|취업규칙/.test(JSON.stringify(x))));
   const laNo = await callLaw('get_law_articles', { law: '가상법', articles: ['제1조'] });
   check('get_law_articles 못 찾은 법령은 이름 목록과 함께 오류', laNo.ok === false && Array.isArray(laNo.candidates));
   const rrn = await callLaw('search_precedents', { query: '900101-1234568' });

@@ -1,4 +1,4 @@
-/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 8개 + 판례 인용 대조 1개.
+/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 8개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
  * 도구 구성(법령 검색·별표서식·조문 연혁·판례·법령해석례)은 korean-law-mcp v2.1.6 을 참고해 노무 실무에 쓰는 것만 골랐다.
  *   korean-law-mcp — MIT License, Copyright (c) 2025 Chris — https://github.com/chrisryugj/korean-law-mcp
  *   (전문은 tools/k-labor/THIRD_PARTY_NOTICES.md)
@@ -12,7 +12,7 @@
 //   get_interpretation     법령해석 본문                   lawService.do target=moelCgmExpc · expc
 //   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123)
 //   get_law_articles       조문 원문 여러 개(한 시점)       lawSearch.do target=eflaw → lawService.do target=eflaw(판 본문 1번)
-//   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·숫자) lib/law-cite.mjs — 법제처에는 법령 이름만 보낸다(261201)
+//   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·목) lib/law-cite.mjs — 법제처에는 목록(lib/law-names.mjs)의 법령 이름만 보낸다(261201)
 // 조문 원문 — 261127 바꾼 결정: 종전에는 「조문 원문은 work-rules 의 get_law_article 이 맡는다(여기서 다시 만들지 않는다)」였다.
 //   검토 문서에서 여러 법령의 여러 조문을 한 시점으로 받아야 해서 get_law_articles 를 여기 둔다(법령명·약칭·법령 ID, 판 본문은 한 번만 받는다).
 //   한 조문 보기 get_law_article 과 두 시점 비교 compare_law_versions 는 work-rules 묶음에 그대로 둔다. 법제처 신구조문대비 oldAndNew 는 계속 뺀다.
@@ -21,7 +21,7 @@
 // ★ 공개 문구 금지어(src/lib/tool-kit/banned.ts)와 포괄·대신·대행·대리는 이 묶음이 쓰는 글(설명·안내)에 쓰지 않는다.
 //   판례·해석·법령 원문은 고치지 않고 그대로 싣는다 — 그런 칸은 LAW_OPEN_TEXT_FIELDS(smoke 가 금지어 시험에서 뺀다).
 import { z } from 'zod';
-import { argsLookLikeRrn, rrnLines, text } from '../lib/common.mjs';
+import { argsLookLikeRrn, rrnLines, text, textHasRrn } from '../lib/common.mjs';
 import {
   articleKey, articles as lawArticles, DRF_SOURCE, DrfError, fetchLawVerified, findArticle, getJson, lawInfo, normName, searchVersionAt, versionLink, versionMismatch,
 } from '../lib/law-drf.mjs';
@@ -30,7 +30,7 @@ import {
   searchLaws, searchPrecedents, fetchPrecedent, searchInterps, fetchInterp, searchAnnexes, fetchArticleHistory,
 } from '../lib/law-open.mjs';
 import { checkCitations, drfFetchBody, NOT_FOUND_NOTE, parseCitationBlocks, VERDICT } from '../lib/cite-check.mjs';
-import { BLOCKING, judgeCitation, numbersMissing, parseLawCitations, sentenceQuantities } from '../lib/law-cite.mjs';
+import { articleUnits, BLOCKING, judgeUnit, parseLawCitations, REVIEW } from '../lib/law-cite.mjs';
 
 export const lawTools = [
   'search_laws', 'list_law_forms', 'get_article_history',
@@ -47,8 +47,14 @@ const errMsg = (e) => (e instanceof DrfError ? e.message : `법제처 조회 중
 const N = (max) => z.number().int().min(1).max(max);
 const MAX_CITES = 300;
 const MAX_LAWS = 15;
-// 법령(법률·대통령령·부령)이 아닌 행정규칙 이름 끝말 — 법령 목록에서 못 찾았을 때만 본다
-const ADMIN_RULE = /(규정|지침|고시|훈령|예규|요령|기준|준칙|매뉴얼|업무처리\s*규칙)$/;
+// verify_law_citations 도구 전체 시간 한도 — 넘으면 남은 법령은 「확인 못 함」(시험은 env 로 줄인다)
+const VERIFY_DEADLINE_MS = () => Number(process.env.K_LABOR_LAW_VERIFY_DEADLINE_MS ?? 90_000);
+/** 약속을 ms 안에 못 끝내면 VerifyTimeout 으로 거절(진행 중인 조회는 버린다) */
+function withTimeout(p, ms) {
+  let t;
+  const to = new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'VerifyTimeout' })), ms); });
+  return Promise.race([p, to]).finally(() => clearTimeout(t));
+}
 
 /** 법령명 → 현행 법령 한 줄. 정확히 같은 이름(가운뎃점·공백 무시)이 없으면 후보 목록과 함께 null */
 async function resolveLaw(name) {
@@ -470,71 +476,76 @@ export function registerLaw(server) {
     {
       title: '문서의 조문 인용 대조(법제처 실시간)',
       description:
-        '문서 글에서 「법령명 제N조(의M) 제N항 제N호」 인용(「같은 법」·「동법」·「같은 영」 포함)을 뽑아, 그날(asOf, 기본 오늘) 시행 중인 판의 조문 원문과 대조한다(env LAW_OC 필요). ' +
-        '판정 = 일치 / 법령 없음 / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 숫자 원문에 없음(같은 문장의 100분의 N·N일·N퍼센트·N만원 같은 수량이 묶은 조문 원문에 없음 — 경고) / 확인 못 함 / 대조 대상 아님(법령 목록에 없는 행정규칙 — 훈령·예규·고시·규정·지침). ' +
-        '문서 글은 이 PC 에서만 읽고 법제처에는 법령 이름만 보낸다. 법령 이름 없이 「제N조」만 쓴 인용은 무엇을 가리키는지 몰라 대조하지 않는다. 판결 인용문 대조는 check_citations.',
+        '문서 글에서 조문 인용(「법령명 제N조(의M)(제목) 제N항 제N호(의M) 가목 단서」, 「, 제N조」「및 제N항」「같은 조」 열거, 「같은 법」「동법」「같은 영」「시행령」, 문서 안 「(이하 "X")」 약칭)을 뽑아, 그날(asOf, 기본 오늘) 시행 중인 판의 조문 구조(항·호·목 번호)와 대조한다(env LAW_OC 필요). ' +
+        '법령 이름은 엔진에 든 목록(노동·민사·형사·행정·세법 등 주요 법령과 그 시행령·시행규칙, 흔한 약칭)에 있는 것만 법령으로 읽고 법제처에는 그 공식 이름만 보낸다 — 목록 밖 이름(취업규칙·단체협약·사내 규정·행정규칙 등)은 묻지 않고 「대조 대상 아님」. ' +
+        '판정 = 일치(인용 전체를 확인) / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 목 없음 / 삭제된 목 / 단서 없음(여기까지 차단) / 제목 다름 · 확인 못 함(조회 실패·응답 불완전·기준일 뒤 시행 부분·어느 항인지 모름 — 보류) / 대조 대상 아님(목록 밖 이름·구법·부칙·인용블록). ' +
+        'gate = block(차단 판정 있음) · hold(보류 판정 있음) · pass. 법령 이름 없이 쓴 「제N조」는 대조하지 않고 unbound 로 줄 번호를 센다. 수량(일수·금액) 대조는 하지 않는다. 판결 인용문 대조는 check_citations.',
       inputSchema: {
         text: z.string().min(1).max(300_000).describe('대조할 문서 글(마크다운·평문)'),
-        asOf: z.string().optional().describe('이날 시행 중인 판과 대조(YYYY-MM-DD). 비우면 오늘(KST)'),
+        asOf: z.string().optional().describe('이날 시행 중인 판과 대조(YYYY-MM-DD). 비우면 오늘(KST). 사건 당시 법령이면 그날을 넣는다'),
       },
       annotations: READ_ONLY_LIVE,
     },
     async (a) => {
-      if (rrnLines(a.text).length) return fail('글에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 지운 뒤 다시 넣어 주세요.');
+      if (textHasRrn(a.text)) return fail('글에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 지운 뒤 다시 넣어 주세요.');
       const day = dayOf(a.asOf);
       if (!day) return fail('asOf 는 YYYY-MM-DD 로 적어 주세요.');
       const ymd = day.replace(/-/g, '');
-      const cites = parseLawCitations(a.text);
+      const { cites, unbound } = parseLawCitations(a.text);
       if (cites.length > MAX_CITES) return fail(`조문 인용이 ${cites.length}개입니다. ${MAX_CITES}개까지 한 번에 대조합니다 — 문서를 나눠 넣어 주세요.`);
-      const laws = new Map(); // 이름 → { arts, version, law } | { verdict, note }
-      for (const name of new Set(cites.map((c) => c.law))) {
-        if (laws.size >= MAX_LAWS) {
-          laws.set(name, { verdict: '확인 못 함', note: `한 번에 법령 ${MAX_LAWS}개까지 봅니다.` });
-          continue;
-        }
+      const deadline = Date.now() + VERIFY_DEADLINE_MS();
+      const laws = new Map(); // 공식 이름 → { units, version, law } | { verdict, note }
+      for (const c of cites) {
+        if (c.kind !== 'check' || laws.has(c.law)) continue;
+        if (laws.size >= MAX_LAWS) { laws.set(c.law, { verdict: '확인 못 함', note: `한 번에 법령 ${MAX_LAWS}개까지 봅니다.` }); continue; }
+        const left = deadline - Date.now();
+        if (left <= 0) { laws.set(c.law, { verdict: '확인 못 함', note: '도구 시간 한도를 넘어 조회하지 않았습니다.' }); continue; }
         try {
-          const at = await lawAt(name, null, ymd, day);
-          // 법령 목록에 없는 이름 중 행정규칙(훈령·예규·고시·규정·지침 등, 예: 근로감독관 집무규정)은 이 도구가 대조하지 않는다 — 차단하지 않고 따로 센다
-          if (at.result?.candidates && ADMIN_RULE.test(name)) laws.set(name, { verdict: '대조 대상 아님', note: '행정규칙(훈령·예규·고시 등)은 아직 대조하지 않습니다.' });
-          else if (at.result) laws.set(name, at.result.candidates ? { verdict: '법령 없음', candidates: at.result.candidates } : { verdict: '확인 못 함', note: at.result.error });
-          else laws.set(name, { arts: lawArticles(at.body), version: at.version, law: lawInfo(at.body).law || at.official });
+          // 목록 이름(공식 이름 또는 그 시행령·시행규칙)만 보낸다. 법률은 목록의 법령 ID 와 맞는지도 본다
+          const at = await withTimeout(lawAt(c.law, c.lawId, ymd, day), left);
+          if (at.result) {
+            const note = at.result.candidates ? '목록에 있는 이름이지만 그날 시행 중인 판을 법제처에서 찾지 못했습니다.' : at.result.error;
+            laws.set(c.law, { verdict: '확인 못 함', note });
+            continue;
+          }
+          const units = articleUnits(at.body);
+          laws.set(c.law, units
+            ? { units, version: at.version, law: lawInfo(at.body).law || at.official }
+            : { verdict: '확인 못 함', note: '법제처가 준 본문에 조문이 없습니다(응답 불완전).' });
         } catch (err) {
-          laws.set(name, { verdict: '확인 못 함', note: errMsg(err) });
+          laws.set(c.law, { verdict: '확인 못 함', note: err?.name === 'VerifyTimeout' ? '도구 시간 한도를 넘었습니다.' : errMsg(err) });
         }
       }
       const rows = cites.map((c) => {
+        const base = { citation: c.label, line: c.line, ...(c.viaSame ? { resolvedFrom: c.viaSame } : {}) };
+        if (c.kind === 'skip') return { ...base, verdict: '대조 대상 아님', note: c.reason };
+        if (c.kind === 'unresolved') return { ...base, verdict: '확인 못 함', note: '「같은 법」이 가리키는 법령이 같은 묶음(제목·인용블록 경계 안)에 없습니다.' };
         const L = laws.get(c.law);
-        const base = { citation: c.citation, line: c.line };
-        if (!L.arts) return { ...base, verdict: L.verdict, ...(L.note ? { note: L.note } : {}), ...(L.candidates ? { candidates: L.candidates } : {}) };
-        const art = findArticle(L.arts, c.article);
-        const j = judgeCitation(art, c);
-        const row = { ...base, verdict: j.verdict, ...(art ? { articleTitle: art.title } : {}) };
-        if (j.verdict !== '일치') return row;
-        // 같은 문장에 인용된 조문 전부의 원문에서 수량을 찾는다
-        const peers = cites.filter((x) => x.line === c.line && x.sentence === c.sentence);
-        const texts = peers.map((x) => laws.get(x.law)?.arts && findArticle(laws.get(x.law).arts, x.article)?.text).filter(Boolean);
-        const miss = numbersMissing(sentenceQuantities(c.sentence), texts);
-        return miss.length ? { ...row, verdict: '숫자 원문에 없음', numbers: miss } : row;
+        if (!L.units) return { ...base, verdict: L.verdict, ...(L.note ? { note: L.note } : {}) };
+        return { ...base, ...judgeUnit(L.units, c.path, ymd) };
       });
       const version = Object.fromEntries([...laws].filter(([, L]) => L.version).map(([, L]) => [L.law, { mst: L.version.mst, effective: L.version.effective, link: L.version.link }]));
       const summary = {
         total: rows.length,
         ok: rows.filter((r) => r.verdict === '일치').length,
         blocking: rows.filter((r) => BLOCKING.has(r.verdict)).length,
-        warning: rows.filter((r) => r.verdict === '숫자 원문에 없음').length,
-        unverified: rows.filter((r) => r.verdict === '확인 못 함').length,
+        review: rows.filter((r) => REVIEW.has(r.verdict)).length,
         skipped: rows.filter((r) => r.verdict === '대조 대상 아님').length,
+        unbound: unbound.length,
       };
+      const gate = summary.blocking ? 'block' : summary.review ? 'hold' : 'pass';
       const retrievedAt = `${nowKst()} KST`;
       return text({
         ok: true,
+        gate,
         asOf: day,
         rows,
         summary,
+        ...(unbound.length ? { unboundLines: [...new Set(unbound)].slice(0, 50) } : {}),
         version,
-        ...(summary.unverified ? { notice: '확인 못 한 인용이 있습니다(법제처 조회 실패 등). 「없다」는 뜻이 아닙니다 — 다시 대조하기 전에는 내보내지 않습니다.' } : {}),
+        ...(gate === 'hold' ? { notice: '확인 못 한 인용이 있습니다. 「없다」는 뜻이 아닙니다 — 다시 대조하거나 사람이 확인하기 전에는 내보내지 않습니다.' } : {}),
         retrievedAt,
-        source: `${DRF_SOURCE} — ${retrievedAt} 조회. 법제처에는 법령 이름만 보냈습니다.`,
+        source: `${DRF_SOURCE} — ${retrievedAt} 조회. 법제처에는 목록에 있는 법령 이름만 보냈습니다.`,
       });
     },
   );
