@@ -10,7 +10,8 @@ import JSZip from 'jszip';
 import { mdToHwpx } from '@/lib/md-hwpx';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
 import { loadKordoc } from '../../tools/k-labor/lib/hangul-kordoc.mjs';
-import { newRrnNumbers, rrnNumbers, valuesHaveRrn } from '../../tools/k-labor/lib/common.mjs';
+import { createHash } from 'node:crypto';
+import { newRrnNumbers, paragraphTexts, rrnNumbers, textHasRrn, valuesHaveRrn } from '../../tools/k-labor/lib/common.mjs';
 
 type Reg = { name: string; handler: (a: object) => Promise<{ content: { text: string }[] }> };
 const tools: Reg[] = [];
@@ -45,6 +46,7 @@ describe('공용 — 번호 목록·새 번호·값 검사', () => {
     expect(newRrnNumbers('번호 900304-1234567', '고친 글 900304-1234567')).toBe(false);
     expect(newRrnNumbers('번호 900304-1234567', '900304-1234567 · 900304-1234567')).toBe(true);
     expect(newRrnNumbers('번호 900304-1234567', '번호 900304-1234567 · 910101-2234567')).toBe(true);
+    expect(newRrnNumbers('a 900304-1234567 b 900304-1234567', 'a 900304-1234567 c 900304-1234567')).toBe(false);
   });
   it('valuesHaveRrn 은 글·숫자·키를 하나씩 본다(64자 해시는 뺀다)', () => {
     expect(valuesHaveRrn({ a: ['가', '900304ㅡ1234567'] })).toBe(true);
@@ -157,5 +159,115 @@ describe.skipIf(!HAS)('patch_hwp_from_markdown', () => {
     const rh = await call('patch_hwp_from_markdown', { file: hwp, markdownFile: mdh, outFile: outh });
     expect(rh, JSON.stringify(rh)).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
     expect(fs.existsSync(outh)).toBe(false);
+  });
+});
+
+// ── #338 G4(아스트라·오푸스·페이블) 재현 입력 ──
+const u = (cp: number) => String.fromCodePoint(cp);
+describe('#338 G4 — 공용 규칙', () => {
+  it('구분 기호·보이지 않는 글자·원문자·줄 구분자로 바꾼 번호를 잡는다', () => {
+    for (const s of [
+      '900304--1234567',
+      '900304.1234567',
+      '900304/1234567',
+      '900304_1234567',
+      '900304(-)1234567',
+      u(0x2460) + '900304-1234567',
+      '900304-1234567' + u(0xb9),
+      '900304-\r1234567',
+      '900304-' + u(0x2028) + '1234567',
+      '900304-' + u(0x2029) + '1234567',
+      '900304-' + u(0x2065) + '1234567',
+      '900304-' + u(0xfff0) + '1234567',
+      '900304-' + u(0x85) + '1234567',
+      '900304-' + u(0x7f) + '1234567',
+      '900304-' + u(0x2800) + '1234567',
+      '900304-' + u(0xfffc) + '1234567',
+      '900304-' + u(0xe000) + '1234567',
+      '9003' + u(0x7f) + '04-1234567',
+      '9003' + u(0x2065) + '04-1234567',
+      '900304-12' + u(0xe000) + '34567',
+      '9003' + u(0x2028) + '04-1234567',
+    ]) expect(textHasRrn(s), JSON.stringify(s)).toBe(true);
+  });
+  it('번호 아닌 숫자는 그대로 통과한다(전화·사업자번호·다른 줄 날짜와 금액·실제 SHA-256)', () => {
+    const sha = createHash('sha256').update('G4-fixture-106657').digest('hex');
+    for (const s of ['010-1234-5678', '123-45-67890', '261201\n1250000', sha, `해시 ${sha} 끝`, '접수 20261201-0012345'])
+      expect(textHasRrn(s), s).toBe(false);
+    expect(valuesHaveRrn({ h: sha })).toBe(false);
+  });
+  it('문단 안 표를 사이에 둔 바깥 문단 글은 한 줄로 잇는다(안쪽 칸은 따로)', () => {
+    const xml =
+      '<hp:p id="1"><hp:run><hp:t>번호 900304-</hp:t><hp:tbl><hp:tc><hp:subList><hp:p id="2"><hp:run><hp:t>칸</hp:t></hp:run></hp:p></hp:subList></hp:tc></hp:tbl><hp:t>1234567 끝</hp:t></hp:run></hp:p>';
+    const ps = paragraphTexts(xml, 'hp:p', 'hp:t');
+    expect(ps).toContain('칸');
+    expect(ps).toContain('번호 900304-1234567 끝');
+  });
+});
+
+describe('#338 G4 — 도구', () => {
+  it('edit_hwpx_text: 원래 번호를 찾을 글자로 주어 가리는 편집, 실제 SHA-256 을 넣는 편집은 막지 않는다', async () => {
+    const src = await make('g1.hwpx', '# 견본\n\n등록 900304-1234567 확인.\n\n해시 자리.');
+    const sha = createHash('sha256').update('G4-fixture-106657').digest('hex');
+    const r = await call('edit_hwpx_text', { file: src, edits: [{ old: '900304-1234567', new: '[삭제]' }, { old: '해시 자리', new: `해시 ${sha}` }], outFile: path.join(dir, 'out-g1.hwpx') });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+  });
+  it('edit_hwpx_text: 구분 기호를 바꾼 새 번호는 입력에서 멈춘다', async () => {
+    const src = await make('g2.hwpx', '# 견본\n\n바꿀 칸.');
+    for (const nu of ['900304--1234567', u(0x2460) + '900304-1234567', '900304-' + u(0x2028) + '1234567']) {
+      const r = await call('edit_hwpx_text', { file: src, edits: [{ old: '바꿀 칸', new: nu }], outFile: path.join(dir, 'out-g2.hwpx') });
+      expect(r, JSON.stringify(nu)).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+    }
+    expect(fs.existsSync(path.join(dir, 'out-g2.hwpx'))).toBe(false);
+  });
+  it('edit_hwpx_text: 결과 검사의 안내문은 입력 검사와 다르다', async () => {
+    const src = await make('g3.hwpx', '# 견본\n\n번호 AAA-BBB 끝.');
+    const r = await call('edit_hwpx_text', { file: src, edits: [{ old: 'AAA', new: '900304' }, { old: 'BBB', new: '1234567' }], outFile: path.join(dir, 'out-g3.hwpx') });
+    expect(r).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+    expect(r.error).toMatch(/고친 문서/);
+  });
+});
+
+describe.skipIf(!HAS)('#338 G4 — HWP 5.x', () => {
+  const toHwp = async (x: string, name: string) => {
+    const k = await loadKordoc();
+    const h = path.join(dir, name);
+    fs.writeFileSync(h, await k.hwpxToHwp(new Uint8Array(fs.readFileSync(x)), { warnings: [] }));
+    return h;
+  };
+  it('fill_hwp_form: 기울임·굵은 기울임·일부 밑줄로 쓴 원래 번호, 미리보기에만 있는 번호가 든 hwp 를 hwpx·hwp 로 채워도 막지 않는다', async () => {
+    const FORM2 = '# 합성 신청서\n\n| 구분 | 성명 |  |\n|---|---|---|\n| 신청인 | 주소 |  |\n\n가 900304-*1234567* 나 ***910101-2234567*** 다 920202-<u>2345678</u>.';
+    const x = await make('g4.hwpx', FORM2);
+    const zip = await JSZip.loadAsync(fs.readFileSync(x));
+    zip.file('Preview/PrvText.txt', '합성 신청서\r\n미리보기 930303-1456789');
+    const xp = path.join(dir, 'g4p.hwpx');
+    fs.writeFileSync(xp, await zip.generateAsync({ type: 'uint8array' }));
+    const h = await toHwp(xp, 'g4.hwp');
+    for (const ext of ['hwpx', 'hwp']) {
+      const r = await call('fill_hwp_form', { file: h, values: { 성명: '가상인' }, outFile: path.join(dir, `out-g4.${ext}`) });
+      expect(r.ok, `${ext} ${JSON.stringify(r)}`).toBe(true);
+    }
+  });
+  it('patch_hwp_from_markdown: hwp 원본에 기울임·밑줄·취소선·위첨자로 감싼 새 번호는 되쓰지 않는다', async () => {
+    const x = await make('g5.hwpx', '# 견본\n\n바꿀 칸 하나.');
+    const h = await toHwp(x, 'g5.hwp');
+    const md = path.join(dir, 'g5.md');
+    expect((await call('read_hwp_as_markdown', { file: h, outFile: md, layout: 'keep' })).ok).toBe(true);
+    const orig = fs.readFileSync(md, 'utf8');
+    for (const [i, nu] of ['900304-*1234567*', '900304-<u>1234567</u>', '900304-~~1234567~~', '900304-<sup>1234567</sup>', '900304-_1234567_'].entries()) {
+      fs.writeFileSync(md, orig.replace('바꿀 칸', nu));
+      const out = path.join(dir, `out-g5-${i}.hwp`);
+      const r = await call('patch_hwp_from_markdown', { file: h, markdownFile: md, outFile: out });
+      expect(r, nu).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(fs.existsSync(out)).toBe(false);
+    }
+  });
+  it('patch_hwp_from_markdown: 다른 문단의 날짜 다음 금액을 고치는 것은 막지 않는다', async () => {
+    const x = await make('g6.hwpx', '# 견본\n\n작성 261201\n\n금액칸');
+    const md = path.join(dir, 'g6.md');
+    expect((await call('read_hwp_as_markdown', { file: x, outFile: md, layout: 'keep' })).ok).toBe(true);
+    fs.writeFileSync(md, fs.readFileSync(md, 'utf8').replace('금액칸', '1250000'));
+    const r = await call('patch_hwp_from_markdown', { file: x, markdownFile: md, outFile: path.join(dir, 'out-g6.hwpx') });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
   });
 });

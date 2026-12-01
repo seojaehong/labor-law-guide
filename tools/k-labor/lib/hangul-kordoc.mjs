@@ -10,7 +10,7 @@
 
 let kordocP = null;
 /** kordoc 을 처음 쓸 때 한 번만 불러온다. 실패하면 다음 호출에서 다시 시도한다(실패한 약속을 붙잡아 두지 않는다) */
-import { docParts } from './common.mjs';
+import { docParts, newRrnNumbers } from './common.mjs';
 
 export function loadKordoc() {
   kordocP ??= import('kordoc').catch((e) => {
@@ -40,18 +40,26 @@ export async function hangulKind(bytes) {
 const NOT_HANGUL = '한글 문서(HWP 5.x 또는 hwpx)가 아닙니다. 옛 HWP 3.x·암호 문서는 한글에서 hwpx 로 저장해 다시 주세요.';
 
 /**
- * 주민번호 검사용 글 { body, preview } — hwpx 는 문단 글(body)과 미리보기 글(preview), HWP 5.x 는 kordoc 으로 다시 읽은 마크다운에서
- * 강조 표시(**·__)를 지우고 표 칸·태그·<br> 를 줄로 나눈 것(body, preview 없음). 옆 칸 숫자끼리 잇지 않는다. 읽지 못하면 null.
+ * 주민번호 검사용 글 { body, preview } — 두 형식을 같은 추출기로 본다: hwpx 는 그대로, HWP 5.x 는 서식 그대로 hwpx 로 바꿔(미리보기 글 PrvText 도 옮겨진다)
+ * 문단 글(body)과 미리보기 글(preview)을 낸다. 마크다운 다시 읽기는 기울임·밑줄·취소선·태그마다 숫자를 끊어 새 번호를 놓쳤다(#338 G4 C1·F4).
+ * 끝까지 읽지 못하면(서식 그대로 못 바꿈·일부만 읽음·손상 복구) null — 부르는 쪽은 쓰지 않는다.
  */
 export async function hangulText(bytes) {
-  if (startsWith(bytes, ZIP_MAGIC)) {
-    const { body, preview } = await docParts(bytes, 'hwpx');
+  try {
+    let x = bytes;
+    if (!startsWith(bytes, ZIP_MAGIC)) {
+      const k = await loadKordoc();
+      const pre = await k.parse(toAb(bytes), PARSE_OPTS);
+      if (!pre.success || badParseWarnings(pre.warnings ?? []).length) return null;
+      const c = await k.convertToHwpx(bytes, { engine: 'kordoc' });
+      if (c.mode !== 'preserve') return null;
+      x = new Uint8Array(c.data);
+    }
+    const { body, preview } = await docParts(x, 'hwpx');
     return { body: body.join('\n'), preview };
+  } catch {
+    return null;
   }
-  const k = await loadKordoc();
-  const r = await k.parse(toAb(bytes), { ocr: false, images: false, layoutTables: 'keep' });
-  if (!r.success) return null;
-  return { body: String(r.markdown).replace(/\*\*|__/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '\n').replace(/\|/g, '\n'), preview: '' };
 }
 
 // ── 판정·정리 도우미(순수 함수, 시험에서 직접 부른다) ──
@@ -166,12 +174,13 @@ export function forcedBreakEdits(original, edited) {
 }
 
 // 주민번호 모양(입력 거름과 같은 날짜 조건 없이 넓게) · 응답 가림 표시
-const RRN_ANY = /(?<!\d)\d{6}\s*-?\s*[1-8]\d{6}(?!\d)/g;
+// 줄을 넘어 잇지 않는다(다른 문단의 날짜·금액이 붙는 오탐, #338 G4) — 공백은 줄바꿈을 뺀 것만
+const RRN_ANY = /(?<!\d)\d{6}[^\S\n]*-?[^\S\n]*[1-8]\d{6}(?!\d)/g;
 const MASK_MARK = /\*{6}-\*{7}/g;
 /** 원본 원고에 없던 주민번호 모양·가림 표시가 편집본에 생겼나(A8) */
 export function newSensitive(originalMd, editedMd) {
   const count = (s, re) => (s.match(re) ?? []).length;
-  return count(editedMd, RRN_ANY) > count(originalMd, RRN_ANY) || count(editedMd, MASK_MARK) > count(originalMd, MASK_MARK);
+  return count(editedMd, RRN_ANY) > count(originalMd, RRN_ANY) || newRrnNumbers(originalMd, editedMd) || count(editedMd, MASK_MARK) > count(originalMd, MASK_MARK);
 }
 
 const PARSE_OPTS = { ocr: false, images: false };
@@ -295,7 +304,7 @@ export async function patchHangul(bytes, markdown, { structure = false } = {}) {
   const k = await loadKordoc();
   const orig = await k.parse(toAb(bytes), { ...PARSE_OPTS, layoutTables: 'keep' });
   if (orig.success && newSensitive(orig.markdown, markdown)) {
-    return { refused: '원본에 없던 주민등록번호 모양이나 가림 표시(******-*******)가 원고에 있어 되쓰지 않았습니다. 응답 글을 붙여 넣지 말고 read_hwp_as_markdown 이 쓴 파일을 고쳐 주세요.' };
+    return { refused: '원본에 없던 주민등록번호 모양이나 가림 표시(******-*******)가 원고에 있어 되쓰지 않았습니다. 응답 글을 붙여 넣지 말고 read_hwp_as_markdown 이 쓴 파일을 고쳐 주세요.', code: 'RRN_BLOCKED' };
   }
   const r = kind === 'hwp'
     ? await k.patchHwp(bytes, markdown, { verify: true })
