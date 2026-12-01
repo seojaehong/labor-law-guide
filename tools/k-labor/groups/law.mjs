@@ -91,7 +91,8 @@ async function lawAt(name, lawIdArg, ymd, day, { strict = false } = {}) {
     if (!official) return { result: { ok: false, error: `법령 ID ${lawId}의 법령을 법제처에서 찾지 못했습니다.` } };
   }
   const shift = `${Number(ymd.slice(0, 4)) - 3}${ymd.slice(4)}`;
-  const { version: v, complete } = await searchVersionAt({ query: official }, (x) => x.lawId === lawId, ymd, { stopBefore: strict ? null : shift, maxPages: 5 });
+  // strict(조문 인용 대조)는 뒤 조회에도 목록 이름을 그대로 보낸다 — 응답이 돌려준 표기를 다시 보내지 않는다(G4 3차)
+  const { version: v, complete } = await searchVersionAt({ query: strict ? name : official }, (x) => x.lawId === lawId, ymd, { stopBefore: strict ? null : shift, maxPages: 5 });
   if (strict && !complete) return { result: { ok: false, error: `${official} 판 목록을 끝까지 읽지 못해 ${day}에 시행 중인 판을 확정하지 못했습니다.`, searchComplete: false } };
   if (!v) {
     return {
@@ -109,6 +110,9 @@ async function lawAt(name, lawIdArg, ymd, day, { strict = false } = {}) {
     link: versionLink(v.mst, v.effective),
   };
   const body = idLaw?.조문 && !versionMismatch(idLaw, v).length ? idLaw : await fetchLawVerified(v);
+  if (strict && normName(lawInfo(body).law) !== normName(name)) {
+    return { result: { ok: false, error: `법제처가 준 본문의 법령명(${lawInfo(body).law || '없음'})이 「${name}」과 다릅니다.` } };
+  }
   return { version, body, lawId, official, vLaw: v.law };
 }
 /** asOf(YYYY-MM-DD) 검사 — 비우면 오늘(KST). 잘못되면 null */
@@ -483,7 +487,7 @@ export function registerLaw(server) {
       description:
         '문서 글에서 조문 인용(「법령명 제N조(의M)(제목) 제N항 제N호(의M) 가목 단서」, 「, 제N조」「및 제N항」「같은 조」 열거, 「같은 법」「동법」「같은 영」「시행령」, 문서 안 「(이하 "X")」 약칭)을 뽑아, 그날(asOf, 기본 오늘) 시행 중인 판의 조문 구조(항·호·목 번호)와 대조한다(env LAW_OC 필요). ' +
         '법령 이름은 엔진에 든 목록(노동·민사·형사·행정·세법 등 주요 법령과 그 시행령·시행규칙, 흔한 약칭)에 있는 것만 법령으로 읽고 법제처에는 그 공식 이름만 보낸다 — 목록 밖 이름(취업규칙·단체협약·사내 규정·행정규칙 등)은 묻지 않고 「대조 대상 아님」. ' +
-        '판정 = 일치(인용 전체를 확인) / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 목 없음 / 삭제된 목(여기까지 차단 — 완전한 본문에서 확인한 것만) / 제목 다름 · 확인 못 함(조회 실패·응답 불완전·공식 이름 불일치·기준일 뒤 시행 부분·어느 항인지 모름·단서·전단·후단을 그 단위 글에서 확인 못 함·모법을 정할 수 없는 「같은 영」「시행령」 — 보류) / 대조 대상 아님(목록 밖 이름·구법·부칙·인용블록). ' +
+        '판정 = 일치(인용 전체를 확인) / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 목 없음 / 삭제된 목(여기까지 차단 — 완전한 본문의 정형 증거로 확인하고, 목록 이름을 그 조 바로 앞에 쓴 직접 인용만. 같은 법·같은 조·약칭·홀로 쓴 시행령으로 물려받은 인용과 범위 삭제는 확인 못 함) / 제목 다름 · 확인 못 함(조회 실패·응답 불완전·공식 이름 불일치·기준일 뒤 시행 부분·어느 항인지 모름·단서·전단·후단을 그 단위 글에서 확인 못 함·모법을 정할 수 없는 「같은 영」「시행령」 — 보류) / 대조 대상 아님(목록 밖 이름·구법·부칙·인용블록). ' +
         'gate = block(차단 판정 있음) · hold(보류 판정 있음) · pass. 법령 이름 없이 쓴 「제N조」는 대조하지 않고 unbound 로 줄 번호를 센다. 수량(일수·금액) 대조는 하지 않는다. 판결 인용문 대조는 check_citations.',
       inputSchema: {
         text: z.string().min(1).max(300_000).describe('대조할 문서 글(마크다운·평문)'),
@@ -529,7 +533,12 @@ export function registerLaw(server) {
         if (c.kind === 'unresolved') return { ...base, verdict: '확인 못 함', note: c.reason ?? '인용이 가리키는 법령·조문을 정하지 못했습니다.' };
         const L = laws.get(c.law);
         if (!L.units) return { ...base, verdict: L.verdict, ...(L.note ? { note: L.note } : {}) };
-        return { ...base, ...judgeUnit(L.units, c.path, ymd) };
+        const j = judgeUnit(L.units, c.path, ymd);
+        // 차단 자격: 목록 이름을 그 조 바로 앞에 쓴 직접 인용 + 모호하지 않게 읽은 경로만(G4 3차 — 물려받은 인용은 차단하지 않는다)
+        if (BLOCKING.has(j.verdict) && !c.direct) {
+          return { ...base, ...j, verdict: '확인 못 함', note: `법제처 본문에서는 「${j.verdict}」로 보이지만, 법령 이름을 앞 인용(같은 법·약칭·시행령 등)에서 물려받은 인용이라 차단하지 않습니다.` };
+        }
+        return { ...base, ...j };
       });
       const version = Object.fromEntries([...laws].filter(([, L]) => L.version).map(([, L]) => [L.law, { mst: L.version.mst, effective: L.version.effective, link: L.version.link }]));
       const summary = {

@@ -186,12 +186,14 @@ describe('G4 2차 — 리뷰어 재현 스크립트 보강', () => {
     expect(kinds('근로기준법 제5조. 국가를 당사자로 하는 계약에 관한 법률 시행령 제76조')).toEqual(['check', 'skip']);
     expect(kinds('근로기준법 제5조. 고용정책 기본법 시행령 제31조 제2항')).toEqual(['check', 'skip']);
     expect(rows('근로기준법 제5조. 그리고 중대재해 처벌 등에 관한 법률 제4조')).toEqual(['check 근로기준법 제5조', 'check 중대재해 처벌 등에 관한 법률 제4조']);
-    expect(rows('근로기준법 제5조. 국가를 당사자로 하는 계약에 관한 법률은 다르고, 같은 법 제7조')).toEqual(['check 근로기준법 제5조', 'skip 국가를 당사자로 하는 계약에 관한 법률 제7조']);
+    // 조 없이 언급한 띄어 쓴 목록 밖 법률 뒤 「같은 법」은 묶지 않고 보류(G4 3차)
+    expect(rows('근로기준법 제5조. 국가를 당사자로 하는 계약에 관한 법률은 다르고, 같은 법 제7조')).toEqual(['check 근로기준법 제5조', 'unresolved 같은 법 제7조']);
   });
 
   it('일반 낱말 약칭·앞에 다른 말이 붙은 이름·조 뒤 구법 괄호', () => {
     expect(kinds('근로기준법(이하 "규정"이라 한다) 제5조. 회사 규정 제300조')).toEqual(['check']);
-    expect(kinds('공무원 노조법 제17조, 국제 형법 제400조, 개정 근로기준법 제120조')).toEqual(['skip', 'skip', 'skip']);
+    // 「국제 형법」은 다른 법령, 「개정 근로기준법」은 시행 중인 개정법이라 대조한다(G4 3차)
+    expect(kinds('국제 형법 제400조, 개정 근로기준법 제120조, 프랑스의 민법 제1382조, 군 형법 제92조의6')).toEqual(['skip', 'check', 'skip', 'skip']);
     expect(kinds('산업안전보건법 제66조의2(2019. 1. 15. 전부 개정되기 전의 것)')).toEqual(['skip']);
   });
 
@@ -244,8 +246,9 @@ describe('G4 2차 — 판정(합성 조문 단위)', () => {
 
   it('범위 삭제·호가지번호 칸·항 배열 없이 ①② 든 본문', () => {
     const range = [U('20', { 조문내용: '제20조 내지 제22조 삭제 <2020.1.1>' }), U('23')];
-    expect(judge(range, { artNo: 21 })).toBe('삭제된 조문');
-    expect(judge(range, { artNo: 20 })).toBe('삭제된 조문');
+    // 범위 삭제는 차단하지 않고 보류(G4 3차 — 「삭제 여부는 위원회가 심의한다」 같은 살아 있는 글·가지조 범위를 가리지 못한다)
+    expect(judge(range, { artNo: 21 })).toBe('확인 못 함');
+    expect(judge(range, { artNo: 20 })).toBe('확인 못 함');
     expect(judge(range, { artNo: 30 })).toBe('조문 없음');
     const ho = [{ 항번호: '①', 항내용: '① 각 호', 호: [{ 호번호: '1.', 호내용: '1. 합성' }, { 호번호: '1.', 호가지번호: '2', 호내용: '1의2. 합성 가지호' }] }];
     expect(judge([U('5', { 항: ho })], { paragraph: 1, item: { n: 1, b: 2 } })).toBe('일치');
@@ -259,6 +262,98 @@ describe('G4 2차 — 판정(합성 조문 단위)', () => {
     expect(judge([U('5', { 항: badHo })], { paragraph: 1, item: { n: 2, b: null } })).toBe('확인 못 함');
     expect(judge([U('5', { 조문내용: '제5조 삭제 <2020.1.1>' })], {})).toBe('삭제된 조문');
     expect(judge([U('5')], { artNo: 6 })).toBe('조문 없음');
+  });
+});
+
+describe('G4 3차 — 차단 자격·경로 모호성·물려받기', () => {
+  const kinds = (s: string) => (parseLawCitations(s).cites as Cite[]).map((c) => c.kind);
+  const direct = (s: string) => (parseLawCitations(s).cites as (Cite & { direct?: boolean })[]).map((c) => `${c.kind}${c.kind === 'check' ? (c.direct ? '+' : '-') : ''} ${c.label}`);
+
+  it('직접 인용만 차단 자격(+), 같은 법·약칭·홀로 쓴 시행령·같은 조는 물려받은 인용(-)', () => {
+    expect(direct('근로기준법 제5조, 같은 법 제6조')).toEqual(['check+ 근로기준법 제5조', 'check- 근로기준법 제6조']);
+    expect(direct('「노동조합 및 노동관계조정법」(이하 "법"이라 한다) 제81조. 법 제82조')).toEqual(['check+ 노동조합 및 노동관계조정법 제81조', 'check- 노동조합 및 노동관계조정법 제82조']);
+    expect(direct('근로기준법 제17조, 시행령 제8조')).toEqual(['check+ 근로기준법 제17조', 'check- 근로기준법 시행령 제8조']);
+    expect(direct('근로기준법 제60조 제1항에 따른다. 같은 조 제2항')).toEqual(['check+ 근로기준법 제60조 제1항', 'check- 근로기준법 제60조 제2항']);
+    expect(direct('근로기준법 제60조 제1항 및 제2항')).toEqual(['check+ 근로기준법 제60조 제1항', 'check+ 근로기준법 제60조 제2항']);
+  });
+
+  it('붙여 쓴 목록 이름(「근로기준법대로」「…법소정의」)도 이름으로 읽는다 — 뒤 「같은 법」이 그 앞 법령에 묶이지 않는다', () => {
+    expect(rows('최저임금법 제6조와 달리 근로기준법대로 처리한다. 같은 법 제102조')).toEqual(['check 최저임금법 제6조', 'check 근로기준법 제102조']);
+    expect(rows('최저임금법 제6조에 따른다. 한편 근로기준법소정의 연차휴가는 같은 법 제60조 제1항에 따른다.')).toEqual(['check 최저임금법 제6조', 'check 근로기준법 제60조 제1항']);
+    expect(rows('근로기준법령 제5조')).toEqual(['skip 근로기준법령 제5조']);
+  });
+
+  it('일반 구절(「다른 법률」「해당 법률」「산정방법」「「해고통지서」」)은 앞 법령 자리를 바꾸지 않는다, 구 표지는 그대로', () => {
+    expect(rows('근로기준법 제23조. 다른 법률에 특별한 규정이 없으면 같은 법 제24조')).toEqual(['check 근로기준법 제23조', 'check 근로기준법 제24조']);
+    expect(rows('근로기준법 제2조. 평균임금의 산정방법은 같은 법 시행령 제2조')).toEqual(['check 근로기준법 제2조', 'check 근로기준법 시행령 제2조']);
+    expect(rows('근로기준법 제27조. 「해고통지서」로 알려야 하고, 같은 법 제28조')).toEqual(['check 근로기준법 제27조', 'check 근로기준법 제28조']);
+    expect(kinds('따라서 구 중대재해 처벌 등에 관한 법률 제9조 제5항')).toEqual(['skip']);
+  });
+
+  it('같은 조는 이름 없는 「제N조」·빈 줄을 건너 잇지 않고, 구법·부칙 표지를 물려받는다', () => {
+    const r = parseLawCitations('근로기준법 제23조 제1항에 따른다. 한편 회사 인사규정은 제45조에서 징계를 정하고, 같은 조 제5항은 감봉이다.');
+    expect((r.cites as Cite[]).map((c) => c.label)).toEqual(['근로기준법 제23조 제1항']);
+    expect(kinds('근로기준법 제60조(2016. 1. 1. 개정되기 전의 것). 같은 조 제3항')).toEqual(['skip', 'skip']);
+  });
+
+  it('(안)·외국법에 붙인 약칭은 그 상태를 물려받는다, 인용블록에서만 유효한 약칭이 본문의 시행령을 삼키지 않는다', () => {
+    expect(kinds('근로기준법(안)(이하 "법안"이라 한다) 제5조. 법안 제120조는 신설이다.')).toEqual(['skip', 'skip']);
+    expect(rows('> 최저임금법 시행령(이하 "시행령"이라 한다) 제1조.\n근로기준법 제54조. 시행령 제2조.')).toEqual(['skip 최저임금법 시행령 제1조', 'check 근로기준법 제54조', 'check 근로기준법 시행령 제2조']);
+  });
+
+  it('가지번호인지 수량인지 모르면 보류, 목 뒤 조사·「각 목」·숫자 든 제목', () => {
+    expect(kinds('근로기준법 제56조의 1.5배, 근로기준법 제23조의 1항, 근로기준법 제60조의 15~25일')).toEqual(['unresolved', 'unresolved', 'unresolved']);
+    expect(rows('근로기준법 제43조의6만 적용한다. 근로기준법 제76조의3인 경우')).toEqual(['check 근로기준법 제43조의6', 'check 근로기준법 제76조의3']);
+    expect(rows('근로기준법 제60조 제6항 제1호 가목에 따라')).toEqual(['check 근로기준법 제60조 제6항 제1호 가목']);
+    expect(rows('근로기준법 제60조 제6항 제1호 각 목에 해당')).toEqual(['check 근로기준법 제60조 제6항 제1호 각 목']);
+    expect(rows('근로기준법 제54조(연차 1일 부여)')).toEqual(['check 근로기준법 제54조(연차 1일 부여)']);
+    expect(kinds('근로기준법 제60조 제6항 제1호의0')).toEqual(['unresolved']);
+  });
+
+  it('줄 끝 법령 이름 + 다음 줄 사규 조문 머리는 잇지 않되, 괄호 뒤 조사·제N항이면 인용이다', () => {
+    expect(parseLawCitations('근로기준법\n제120조(징계) 제출 기한은 3일이다.').cites).toEqual([]);
+    expect(rows('근로기준법\n제23조(해고 등의 제한)에 위반된다')).toEqual(['check 근로기준법 제23조(해고 등의 제한)']);
+  });
+});
+
+describe('G4 3차 — 판정: 정형 증거만 차단', () => {
+  const law = (units: unknown[]) => ({ 조문: { 조문단위: units } });
+  const U = (no: string, extra: Record<string, unknown> = {}) => ({ 조문번호: no, 조문여부: '조문', 조문제목: '합성', 조문내용: `제${no}조(합성) 합성 본문이다.`, ...extra });
+  const P = (p: Record<string, unknown>) => ({ artNo: 5, artBranch: null, title: null, paragraph: null, item: null, mok: null, part: null, ...p });
+  const judge = (units: unknown[], p: Record<string, unknown>, ymd = '20261210') => judgeUnit(articleUnits(law(units)), P(p), ymd).verdict;
+
+  it('「제5조(삭제)」 머리 뒤에 살아 있는 항이 있으면 삭제가 아니다, 제목만 「삭제」이고 본문이 비면 보류', () => {
+    expect(judge([U('5', { 조문내용: '제5조(삭제)', 항: [{ 항번호: '①', 항내용: '① 보존기간이 끝나면 신청 기록을 삭제한다.' }] })], { paragraph: 1 })).toBe('일치');
+    expect(judge([U('5', { 조문제목: '삭제', 조문내용: '제5조' })], {})).toBe('확인 못 함');
+  });
+
+  it('꺾쇠 주석이 여럿 붙은 삭제 표지는 삭제, 본문이 빈 부모의 항·호는 보류', () => {
+    expect(judge([U('5', { 조문내용: '제5조 삭제 <2007.4.11> <종전 제5조는 제6조로 이동>' })], {})).toBe('삭제된 조문');
+    expect(judge([U('5', { 조문내용: '제5조(합성)' })], { paragraph: 2 })).toBe('확인 못 함');
+    expect(judge([U('5', { 조문내용: '제5조(합성)' })], { item: { n: 1, b: null } })).toBe('확인 못 함');
+  });
+
+  it('기준일 뒤 시행 목록을 다 읽지 못하면 그 조에서 차단하지 않는다(대상 없는 [시행일]·같은 조)', () => {
+    expect(judge([U('5', { 조문내용: '제5조 삭제 <2026.12.1>', 조문참고자료: '[시행일: 2027.7.1]' })], {})).toBe('확인 못 함');
+    const hs = [{ 항번호: '①', 항내용: '① 합성' }];
+    expect(judge([U('5', { 항: hs, 조문참고자료: '[시행일: 2027.7.1] 제5조제1항 및 같은 조 제2항' })], { paragraph: 2 })).toBe('확인 못 함');
+    // 목록을 다 읽었고 겹치지 않으면 그대로 차단
+    expect(judge([U('5', { 항: hs, 조문참고자료: '[시행일: 2027.7.1] 제5조제1항' })], { paragraph: 3 })).toBe('항 없음');
+  });
+
+  it('번호가 겹치거나 서로 어긋난 응답은 보류', () => {
+    const dupHo = [{ 항번호: '①', 항내용: '① 각 호', 호: [{ 호번호: '1의2.', 호가지번호: '3', 호내용: '1의3. 합성' }] }];
+    expect(judge([U('5', { 항: dupHo })], { paragraph: 1, item: { n: 1, b: 3 } })).toBe('확인 못 함');
+    const dupHang = [{ 항번호: '①', 항내용: '① 합성' }, { 항번호: '①', 항내용: '① 합성 둘' }];
+    expect(judge([U('5', { 항: dupHang })], { paragraph: 2 })).toBe('확인 못 함');
+  });
+
+  it('「본문」·「각 목」·인용 낱말 「다만」은 확인하지 못하면 보류', () => {
+    const one = [{ 항번호: '①', 항내용: '① 안내문에는 “다만”이라는 용어를 적지 않는다.' }];
+    expect(judge([U('5', { 항: one })], { paragraph: 1, part: '단서' })).toBe('확인 못 함');
+    expect(judge([U('5', { 항: one })], { paragraph: 1, part: '본문' })).toBe('확인 못 함');
+    const noMok = [{ 항번호: '①', 항내용: '① 각 호', 호: [{ 호번호: '1.', 호내용: '1. 합성' }] }];
+    expect(judge([U('5', { 항: noMok })], { paragraph: 1, item: { n: 1, b: null }, allMok: true })).toBe('확인 못 함');
   });
 });
 
