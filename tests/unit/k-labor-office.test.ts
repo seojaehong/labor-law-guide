@@ -400,9 +400,26 @@ describe('office 묶음 — 워드(docx) 만들기', () => {
         expect(rb, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
         expect(rb.base64, md).toBeUndefined();
       }
-      // 옆 칸 숫자를 이어 붙여 오탐하지 않는다
-      const ok = await call('make_docx_from_markdown_bytes', { markdown: '| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |' });
-      expect(ok.ok).toBe(true);
+      for (const md of [
+        '근로자 900304–1234567', '근로자 900304\u200b-1234567', '근로자 900304\u200e-1234567', '근로자 900304ㅡ1234567', '번호 9003041234567abc',
+        '| 가 |\n|---|\n| 900304-**1234567**<br>010-1234-5678 |', '![그림](900304-1234567.png)',
+      ]) {
+        const rb = await call('make_docx_from_markdown_bytes', { markdown: md });
+        expect(rb, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+        expect(rb.base64, md).toBeUndefined();
+      }
+      // 오탐 없이 — 다른 문단·칸 안 줄바꿈의 날짜와 금액
+      for (const md of ['# 집계\n\n261201\n\n1250000', '<table><tr><td>261201<br>1250000</td></tr></table>']) {
+        expect((await call('make_docx_from_markdown_bytes', { markdown: md })).ok, md).toBe(true);
+      }
+      // 원격 한도 크기의 긴 16진 낱말도 빨리 끝난다(#336 G4 — 종전 18~26초)
+      const t0 = Date.now();
+      await call('make_docx_from_markdown_bytes', { markdown: 'a9003041234567'.repeat(3290) });
+      expect(Date.now() - t0).toBeLessThan(5000);
+      // 통과 — 옆 칸 숫자를 잇지 않고, 줄인 해시(261119)는 한글 변환과 같게 면제
+      for (const md of ['| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |', '해시 b9001011234568e9 · xlsx']) {
+        expect((await call('make_docx_from_markdown_bytes', { markdown: md })).ok, md).toBe(true);
+      }
     }));
 
   it('옵션이 엔진까지 간다 — tribunal 여백·pageBreak false', () =>

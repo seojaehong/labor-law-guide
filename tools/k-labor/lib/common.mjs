@@ -52,6 +52,88 @@ export const argsLookLikeRrn = (a) => looksLikeRrn(JSON.stringify(a).replace(HEX
 const RRN_LIKE = /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\s*(?:-\s*)?[1-8]\d{6}(?!\d)/;
 export const looksLikeRrn = (s) => RRN_LIKE.test(s);
 const RRN_LIKE_G = new RegExp(RRN_LIKE.source, 'g');
+
+// ── 글·만든 문서의 주민번호 검사(261201 — #335·#336 G4) ──
+// 보이지 않는 글자(서식 문자 Cf·결합 표시 Mn·Me — ZWSP·LRM·RLM·방향 제어·이체자 선택자·SHY·BOM 등, 한글 채움 ᅟᅠㅤﾠ)는 지우고,
+// NFKC(전각 숫자) 뒤 대시 모양 글자(유니코드 Pd 전부와 −˗➖ㅡー─━一)는 「-」로 본다. hr-forms/rrn.ts 보다 넓게 잡는다.
+const INVISIBLE = /[\p{Cf}\p{Mn}\p{Me}\u115F\u1160\u3164\uFFA0]/gu;
+const DASHES = /[\p{Pd}\u2212\u02D7\u2796\u3161\u1173\u30FC\u2500\u2501\u4E00]/gu;
+const ALNUM = /[0-9A-Za-z]/;
+const HEX_LETTER = /[a-f]/i;
+/** 정규화한 글 — 줄 단위 검사 전에 */
+const rrnNorm = (s) => String(s ?? '').replace(INVISIBLE, '').normalize('NFKC').replace(DASHES, '-');
+/**
+ * 글에 주민번호 모양이 있나 — 줄마다 본다(줄을 넘어 잇지 않는다: 다른 문단·칸 안 줄바꿈의 날짜와 금액이 붙는 오탐, 줄 뒤 숫자를 붙여 숫자 경계를 깨는 우회 둘 다 막는다).
+ * 면제는 하나뿐 — 13자리가 16자 이상 16진 낱말 안에 통째로 들고, 그 앞과 뒤에 둘 다 영문 16진 글자가 있을 때
+ * (줄인 파일 해시, 261119 검수 기록 원고 「b9001011234568e9」). 한쪽에만 글자를 붙인 꼬리(9003041234567abc)·하이픈이 낀 매치는 면제하지 않는다.
+ * 낱말 경계는 낱말마다 한 번만 넓힌다(매치마다 다시 넓히면 긴 낱말에서 제곱 시간 — #336 G4 실측 46KB 18~26초).
+ */
+export function textHasRrn(s) {
+  for (const t of rrnNorm(s).split(/\r?\n|[\r\u2028\u2029]/)) {
+    let wl = -1;
+    let wr = -1;
+    let hexWord = false;
+    for (const m of t.matchAll(RRN_LIKE_G)) {
+      const ms = m.index;
+      const me = ms + m[0].length;
+      if (ms >= wr) {
+        wl = ms;
+        wr = me;
+        while (wl > 0 && ALNUM.test(t[wl - 1])) wl--;
+        while (wr < t.length && ALNUM.test(t[wr])) wr++;
+        const word = t.slice(wl, wr);
+        hexWord = word.length >= 16 && /^[0-9a-f]+$/i.test(word);
+      }
+      const exempt = hexWord && /^\d{13}$/.test(m[0]) && HEX_LETTER.test(t.slice(wl, ms)) && HEX_LETTER.test(t.slice(me, wr));
+      if (!exempt) return true;
+    }
+  }
+  return false;
+}
+const xmlText = (s) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+// 속성값 안의 「>」「/」 도 견디는 태그 속성 꼴
+const ATTRS = `(?:\\s(?:[^>"'/]|"[^"]*"|'[^']*'|/(?!>))*)?`;
+const BREAK = /^<(?:w:br|w:cr|hp:lineBreak)\b/;
+/**
+ * XML 의 문단별 글. 문단 열림·닫힘 태그 경계로 끊는다 — 한글(hwpx) 표 칸 문단은 바깥 문단 안에 중첩돼 쌍 맞추기가 어긋난다.
+ * 줄바꿈 요소(w:br·w:cr·hp:lineBreak)는 「\n」으로 남긴다(textHasRrn 이 줄마다 본다). 그 밖의 자식 요소(탭 등)는 지우고 잇는다.
+ * 문단끼리는 잇지 않는다(옆 칸 숫자끼리 붙어 오탐).
+ */
+export function paragraphTexts(xml, para, run) {
+  const unit = new RegExp(`<${run}${ATTRS}>([\\s\\S]*?)</${run}>|<(?:w:br|w:cr|hp:lineBreak)\\b${ATTRS}/>`, 'g');
+  const out = [];
+  for (const seg of xml.split(new RegExp(`</?${para}${ATTRS}/?>`))) {
+    let t = '';
+    for (const m of seg.matchAll(unit)) {
+      if (m[1] === undefined) t += BREAK.test(m[0]) ? '\n' : '';
+      else t += m[1].replace(/<(?:hp:lineBreak|w:br|w:cr)\b[^>]*\/>/g, '\n').replace(/<[^>]*>/g, '');
+    }
+    if (t.trim()) out.push(xmlText(t));
+  }
+  return out;
+}
+/** 만든 문서(docx·hwpx 바이트)의 문단마다(한글은 미리보기 글 Preview/PrvText.txt 까지) 주민번호 모양을 본다 */
+export async function docHasRrn(bytes, kind) {
+  const { default: JSZip } = await import('jszip');
+  const zip = await JSZip.loadAsync(bytes);
+  const [re, para, run] = kind === 'docx' ? [/^word\/(document|header\d*|footer\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
+  for (const name of Object.keys(zip.files).filter((n) => re.test(n))) {
+    if (paragraphTexts(await zip.files[name].async('string'), para, run).some(textHasRrn)) return true;
+  }
+  if (kind !== 'docx') {
+    const prv = Object.keys(zip.files).find((n) => /^Preview\/PrvText\.txt$/i.test(n));
+    if (prv && textHasRrn(await zip.files[prv].async('string'))) return true;
+  }
+  return false;
+}
 /**
  * 문서 글(원문)에서 주민번호 모양이 시작하는 줄 번호(1부터, 겹치지 않게). 숫자는 돌려주지 않는다.
  * argsLookLikeRrn 은 입력 전체를 JSON 으로 감싸 보므로 글 안의 탭·줄바꿈이 「\t」「\n」 글자로 바뀌어 그 사이로 나눈 번호를 놓친다(261124 G4) —

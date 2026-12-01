@@ -4,7 +4,6 @@
 // ★ stdio 판(server.mjs)은 파일 경로로 받는다. 결과 파일은 writeNew(덮어쓰지 않음).
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 묶음의 글(설명·결과)에 쓰지 않는다.
 import { z } from 'zod';
-import JSZip from 'jszip';
 import fs from 'node:fs';
 import path from 'node:path';
 // 엔진은 라이브러리 입구(k-labor/office) 하나로만 부른다 — SafeClaw·작업자와 같은 함수·같은 Result
@@ -16,7 +15,7 @@ import {
   REMOTE_OFFICE_MAX_INPUT_BYTES,
   REMOTE_OFFICE_MAX_OUTPUT_BYTES,
 } from '@/lib/mcp/request-boundary';
-import { argsLookLikeRrn, looksLikeRrn, text, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, looksLikeRrn, text, textHasRrn, writeNew } from '../lib/common.mjs';
 
 /** 파일 경로 입출력 — 이 PC 에서만 */
 export const officeLocalOnly = ['inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'make_meeting_pptx', 'extract_pptx', 'make_docx_from_markdown'];
@@ -118,21 +117,11 @@ const docxOpts = {
 const RRN_FAIL = { code: 'RRN_BLOCKED' };
 const MAX_MD_FILE = 2 * 1024 * 1024;
 const runDocx = (md, a, ctx) => makeDocxFromMarkdown(md, { ...ctx, preset: a.preset, orientation: a.orientation, pageBreak: a.pageBreak, footer: a.footer });
-// 주민번호 검사는 원고가 아니라 만든 문서의 글(문단·칸 하나씩)에 건다 — 굵게 표시로 나눈 번호·HTML 엔티티·전각 숫자가 문서에서는 이어지므로(G4 261201).
-// 문단을 가로질러 잇지 않는다(옆 칸 숫자끼리 붙어 오탐). 16진 해시 예외는 두지 않는다 — 문서 글에 남는 번호는 해시든 아니든 막는다
-async function docxHasRrn(bytes) {
-  const xml = await (await JSZip.loadAsync(bytes)).file('word/document.xml').async('string');
-  const unescape = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  for (const m of xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
-    const t = [...m[0].matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((x) => unescape(x[1])).join('');
-    if (t && looksLikeRrn(t.normalize('NFKC'))) return true;
-  }
-  return false;
-}
+// 주민번호 — 원고(문서에 안 실리는 자리)와 만든 문서의 문단·칸 글(굵게·엔티티로 나눈 번호) 둘 다 본다. 규칙은 common.mjs textHasRrn(한글 변환과 같다)
 /** 엔진 Result → 도구. 성공이어도 문서 글에 주민번호 모양이 있으면 막는다 */
 async function docxChecked(r) {
   if (!r.ok) return r.code === 'INPUT_TOO_LARGE' ? { ...toTool(r), hint: '긴 원고는 로컬 판(make_docx_from_markdown)으로 만든다.' } : toTool(r);
-  if (await docxHasRrn(r.files[0].bytes)) return { ok: false, error: RRN_STOP, ...RRN_FAIL };
+  if (await docHasRrn(r.files[0].bytes, 'docx')) return { ok: false, error: RRN_STOP, ...RRN_FAIL };
   return null;
 }
 /** 로컬(stdio) 판 한도 — 라이브러리 기본값 */
@@ -354,6 +343,7 @@ export function registerOffice(server) {
         }
       }
       if (!md.trim()) return fail('markdown 이나 markdownFile 중 하나를 주세요.', { code: 'INVALID_ARGS' });
+      if (textHasRrn(md)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, src, '.docx');
       if (typeof o === 'string') return fail(o, { code: 'INVALID_ARGS', ...(o === EXISTS ? { exists: String(a.outFile).trim() } : {}) });
       const r = await runDocx(md, a, LOCAL);
@@ -539,6 +529,7 @@ function registerOfficeRemote(server) {
       annotations: REMOTE_MAKE,
     },
     async (a) => {
+      if (textHasRrn(a.markdown)) return fail(RRN_STOP, RRN_FAIL);
       const r = await runDocx(a.markdown, a, REMOTE);
       const stop = await docxChecked(r);
       return text(stop ?? remoteOut(r));

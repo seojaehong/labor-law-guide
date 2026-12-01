@@ -7,6 +7,7 @@ import JSZip from 'jszip';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { bannedHits } from '@/lib/tool-kit/banned';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
+import { docHasRrn, paragraphTexts } from '../../tools/k-labor/lib/common.mjs';
 
 const WORDS = ['적법', '확률', '체불', '위법', '승소', '받을 수 있는 금액', '포괄', '지도'];
 type Reg = { name: string; cfg: { title?: string; description?: string; inputSchema?: Record<string, { description?: string }> }; handler: (a: object) => Promise<{ content: { text: string }[] }> };
@@ -102,6 +103,94 @@ describe('docs 묶음', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('주민번호 — 원고가 아니라 만든 문서 글에서도 막는다(굵게·엔티티·전각·대시 변형·폭 없는 문자·16진 꼬리)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-hwpx-'));
+    try {
+      const blocked = [
+        '근로자 **900304**-1234567',
+        '<table><tr><td>900304&#45;1234567</td></tr></table>',
+        '근로자 ９００３０４-１２３４５６７',
+        '근로자 900304–1234567',
+        '근로자 900304−1234567',
+        '근로자 900304​-1234567',
+        '번호 900304-1234567abcde 참고',
+        '번호 abcdef900304-1234567 참고',
+        'A9003041234567',
+        '| 가 |\n|---|\n| 900304-**1234567** |',
+      ];
+      for (const [i, md] of blocked.entries()) {
+        const r = await call({ markdown: md, preset: 'internal', outDir: dir, fileBase: `b${i}` });
+        expect(r, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      }
+      expect(fs.readdirSync(dir)).toEqual([]);
+      // 통과해야 하는 쪽 — 줄인 해시(261119)·14자리 접수번호·법령 판 번호·옆 칸 숫자
+      const allowed = [
+        '해시 a1234567b1d1234f / b9001011234568e9 · xlsx',
+        '접수번호 90010112345678 · 판 000130-20261127',
+        '| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |',
+      ];
+      for (const [i, md] of allowed.entries()) {
+        const r = await call({ markdown: md, preset: 'internal', outDir: dir, fileBase: `a${i}` });
+        expect(r.ok, md).toBe(true);
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('주민번호 #336 G4 — 줄바꿈·보이지 않는 글자·대시 모양·한쪽 16진 꼬리·원고에만 있는 자리, 오탐 없이', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-hwpx-'));
+    try {
+      const blocked = [
+        '| 가 |\n|---|\n| 900304-**1234567**<br>010-1234-5678 |',
+        '<table><tr><td>abc<br>**900304**1234567</td></tr></table>',
+        '근로자 900304‎-1234567',
+        '근로자 900304⁦-1234567',
+        '근로자 900304ㅡ1234567',
+        '근로자 900304─1234567',
+        '번호 9003041234567abc',
+        '![그림](900304-1234567.png)',
+        `${'a9003041234567'.repeat(5)} 900304-1234567`,
+        '접수 abcdef9003041234567',
+        '<table><tr><td>가<!-- 900304-1234567 --></td></tr></table>',
+        '[링크](https://x.kr/900304-1234567)',
+      ];
+      for (const [i, md] of blocked.entries()) {
+        const r = await call({ markdown: md, preset: 'internal', outDir: dir, fileBase: `g${i}` });
+        expect(r, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      }
+      expect(fs.readdirSync(dir)).toEqual([]);
+      // 오탐 없이 — 다른 문단의 날짜·금액, 칸 안 줄바꿈의 날짜·금액
+      for (const [i, md] of ['# 집계\n\n261201\n\n1250000', '<table><tr><td>261201<br>1250000</td></tr></table>'].entries()) {
+        expect((await call({ markdown: md, preset: 'internal', outDir: dir, fileBase: `ok${i}` })).ok, md).toBe(true);
+      }
+      // 제목의 해시가 파일 이름이 되면 응답에서 가려진다 — 쓰기 전에 멈춤
+      const sub = path.join(dir, 'name');
+      const named = await call({ markdown: '# b9001011234568e9\n\n본문', preset: 'internal', outDir: sub });
+      expect(named).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      expect(fs.existsSync(sub)).toBe(false);
+      // 긴 16진 낱말에서도 빨리 끝난다(제곱 시간 아님)
+      const t = Date.now();
+      const long = await call({ markdown: 'b'.repeat(3) + '9003041234567a'.repeat(3200), preset: 'internal', outDir: dir, fileBase: 'long' });
+      expect(Date.now() - t).toBeLessThan(5000);
+      expect(long.ok).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('docHasRrn — 한글 미리보기 글(Preview/PrvText.txt)도 본다, paragraphTexts 는 속성의 「>」·줄바꿈 요소를 견딘다', async () => {
+    const z = new JSZip();
+    z.file('Contents/section0.xml', '<hs:sec><hp:p><hp:run><hp:t>본문</hp:t></hp:run></hp:p></hs:sec>');
+    z.file('Preview/PrvText.txt', '근로자 900304-1234567');
+    expect(await docHasRrn(await z.generateAsync({ type: 'uint8array' }), 'hwpx')).toBe(true);
+    z.file('Preview/PrvText.txt', '본문');
+    expect(await docHasRrn(await z.generateAsync({ type: 'uint8array' }), 'hwpx')).toBe(false);
+    expect(paragraphTexts('<w:p><w:r><w:t a="A>B">확인</w:t></w:r></w:p>', 'w:p', 'w:t')).toEqual(['확인']);
+    expect(paragraphTexts('<w:p><w:r><w:t>261201</w:t><w:br/><w:t>1250000</w:t></w:r></w:p>', 'w:p', 'w:t')).toEqual(['261201\n1250000']);
+    expect(paragraphTexts('<hp:p><hp:run><hp:t>900304<hp:lineBreak/>1234567</hp:t></hp:run></hp:p>', 'hp:p', 'hp:t')).toEqual(['900304\n1234567']);
   });
 
   it('edit_hwpx_text: 글자만 바꿔 새 파일로, 원본·있는 파일은 건드리지 않고 거부는 멈춘다', async () => {

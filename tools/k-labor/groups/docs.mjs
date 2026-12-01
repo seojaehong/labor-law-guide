@@ -14,7 +14,7 @@ import path from 'node:path';
 import { mdHwpxSummary, mdToHwpx, parseMarkdown } from '@/lib/md-hwpx';
 import { fillCells, replaceText } from '@/lib/md-hwpx/postedit';
 import { mdToHwpxWithTemplate } from '@/lib/md-hwpx/template';
-import { argsLookLikeRrn, looksLikeRrn, text, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, mask, text, textHasRrn, writeNew } from '../lib/common.mjs';
 import { DETAIL_SCHEMA, GENRE_SCHEMA, LABEL_SCHEMA, NORM_CHECKS_SCHEMA, normsResult, proseResult, rhetoricResult, rrnStop, semanticResult, TEXT_SCHEMA } from '../lib/prose/toego.mjs';
 import { capSkipped, decodeMarkdown, fillHangul, hangulKind, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
 import { rewriteResult, rewriteRrnStop } from '../lib/prose/preserve.mjs';
@@ -35,11 +35,10 @@ const EXISTS_MD = '이미 있는 파일은 덮어쓰지 않습니다. fileBase �
 const EXISTS_EDIT = '이미 있는 파일은 덮어쓰지 않습니다. outFile 을 바꿔 주세요.';
 // 마지막 쓰기는 공용 writeNew(없을 때만 만들기, wx) — 늦은 쪽은 앞 검사와 같은 거절을 받는다(261120 적대 검토)
 const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
+const RRN_FAIL = { code: 'RRN_BLOCKED' };
 const safeName = (s) => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_HANGUL = 30 * 1024 * 1024;
-// 원고 안의 16진 해시 조각(a-f 글자가 섞인 12자 이상)은 숫자 13자리가 이어져도 주민번호가 아니다 — 검사에서 뺀다(261119)
-const HEX_TOKEN = /\b(?=[0-9a-f]*[a-f])[0-9a-f]{12,}\b/gi;
 
 export function registerDocs(server) {
   server.registerTool(
@@ -97,7 +96,7 @@ export function registerDocs(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ ...a, markdown: '', outDir: '', markdownFile: '' })) return fail(RRN_STOP);
+      if (argsLookLikeRrn({ ...a, markdown: '', outDir: '', markdownFile: '' })) return fail(RRN_STOP, RRN_FAIL);
       let md = a.markdown ?? '';
       if (!md && a.markdownFile) {
         const p = String(a.markdownFile).trim();
@@ -106,13 +105,16 @@ export function registerDocs(server) {
         md = fs.readFileSync(p, 'utf8').replace(/^﻿/, '');
       }
       if (!md.trim()) return fail('markdown 이나 markdownFile 중 하나를 주세요.');
-      if (looksLikeRrn(md.replace(HEX_TOKEN, ''))) return fail(RRN_STOP);
+      // 원고 검사(주석·그림 경로처럼 문서에 안 실리는 자리) + 아래 결과 글 검사(굵게·엔티티로 나눈 번호)
+      if (textHasRrn(md)) return fail(RRN_STOP, RRN_FAIL);
       const items = parseMarkdown(md, { pageBreak: a.pageBreak, features: a.features });
       const h1 = items.find((x) => x.kind === 'h1');
       const base = safeName(
         (a.fileBase ?? '').trim() || (h1 && 'text' in h1 ? h1.text : '') || (a.markdownFile ? path.basename(a.markdownFile, path.extname(a.markdownFile)) : '') || '문서',
       );
       const out = path.join(a.outDir, `${base}.hwpx`);
+      // 파일 이름(제목에서 온 해시 등)이 응답에서 가려지면 그 경로로 다시 열 수 없다 — 쓰기 전에 멈춘다(#336 G4)
+      if (mask(out) !== out) return fail('만들 파일 이름에 주민등록번호 모양의 숫자가 있습니다. fileBase 로 다른 이름을 주세요.', { code: 'INVALID_ARGS' });
       if (fs.existsSync(out)) return fail(EXISTS_MD, { exists: out });
       const images = {};
       for (const x of items) {
@@ -131,6 +133,7 @@ export function registerDocs(server) {
       } catch (e) {
         return fail(e instanceof Error ? e.message : String(e));
       }
+      if (await docHasRrn(bytes, 'hwpx')) return fail(RRN_STOP, RRN_FAIL);
       fs.mkdirSync(a.outDir, { recursive: true });
       if (!writeNew(out, bytes)) return fail(EXISTS_MD, { exists: out });
       const summary = mdHwpxSummary(items, a.features);
