@@ -5,7 +5,7 @@
 // 생성 규칙은 docs/office-generation-rules.md D1~D10(XSD 요소 순서·폴더 항목 없음·pgSz·dxa 표 폭·shd clear·numPr·br·keepNext).
 // fs·네트워크 없음. jszip 만 쓴다.
 import JSZip from 'jszip';
-import { CASE_FULL, CASE_SPLIT, fitWidths, parseMarkdown, type CellAlign, type MdItem, type MdPreset } from '../md/parse';
+import { CASE_FULL, CASE_SPLIT, fitWidths, LITERAL_MARK, maxOf, parseMarkdown, type CellAlign, type MdItem, type MdPreset } from '../md/parse';
 
 export type DocxOrientation = 'portrait' | 'landscape';
 
@@ -21,28 +21,46 @@ export interface DocxMakeSettings {
 }
 
 export interface DocxMakeResult {
+  ok: true;
   bytes: Uint8Array;
   headings: number;
+  /** 본문·목록 문단 수(한글 요약 mdHwpxSummary 의 paragraphs 와 같은 기준) */
   paragraphs: number;
   tables: number;
   listItems: number;
   warnings: string[];
 }
+export interface DocxMakeFailure {
+  ok: false;
+  code: 'INVALID_ARGS' | 'UNSUPPORTED_INPUT' | 'WORKLOAD_TOO_LARGE';
+  message: string;
+  details?: unknown;
+}
 
 const FONT = '휴먼명조';
 const BODY_PT = 12;
 const TABLE_PT = 10;
+/** 7열 이상 표는 한글 경로처럼 8pt(md-hwpx 글자 모양 15/16) */
+const WIDE_TABLE_PT = 8;
+const WIDE_TABLE_COLS = 7;
 const TABLE_RATIO = 150;
+/** 워드 표 열 상한(Word 는 63열까지) */
+export const MAX_TABLE_COLS = 63;
 const HEAD_PT: Record<'h1' | 'h2' | 'h3' | 'h4', number> = { h1: 16, h2: 14, h3: 12, h4: 12 };
 /** 제목 앞·뒤 간격(pt) — md-hwpx HEAD_SPACE 와 같은 값 */
 const HEAD_SPACE: Record<'h1' | 'h2' | 'h3' | 'h4', [number, number]> = { h1: [16, 6], h2: [12, 3], h3: [8, 0], h4: [6, 0] };
-const PRESET: Record<MdPreset, { ratio: number; top: number; bottom: number; side: number }> = {
-  // 한글 여백(HWPUNIT, 1/7200 인치) ÷ 5 = twip(1/1440 인치). 5670 → 1134(20mm), 12758 → 2552(45mm), 8505 → 1701(30mm)
-  internal: { ratio: 160, top: 1134, bottom: 1134, side: 1134 },
-  tribunal: { ratio: 200, top: 2552, bottom: 1701, side: 1134 },
+/** 본문 문단 앞 간격 — 한글 문단 모양 20 의 prev 85(HWPUNIT 1/100pt) = 0.85pt ≈ 17twip */
+const BODY_BEFORE = 17;
+// 한글 쪽 모델: 본문은 「위쪽 여백 + 머리말 띠(4252)」 아래에서 시작하고 「아래쪽 여백 + 꼬리말 띠(4252)」 위에서 끝난다.
+// 워드는 pgMar top/bottom 이 본문까지, header/footer 가 쪽 끝에서 머리말·꼬리말까지라 → 본문 = 여백+띠, 꼬리말 거리 = 여백.
+// HWPUNIT(1/7200 인치) ÷ 5 = twip(1/1440 인치). 5670+4252 → 1984, 12758+4252 → 3402, 8505+4252 → 2551
+const BAND = 4252;
+const hw = (u: number) => Math.round(u / 5);
+const PRESET: Record<MdPreset, { ratio: number; top: number; bottom: number; side: number; header: number; footer: number }> = {
+  internal: { ratio: 160, top: hw(5670 + BAND), bottom: hw(5670 + BAND), side: hw(5670), header: hw(5670), footer: hw(5670) },
+  tribunal: { ratio: 200, top: hw(12758 + BAND), bottom: hw(8505 + BAND), side: hw(5670), header: hw(12758), footer: hw(8505) },
 };
 const A4 = { w: 11906, h: 16838 };
-const HEAD_FOOT = 850; // 머리말·꼬리말 거리 15mm(한글 4252)
 const INDENT_PER_SPACE = 120; // 원고 앞 공백 1칸 = 12pt 글자 반 칸
 const HEAD_FILL = 'D9D9D9';
 const CELL_PAD = 108; // 워드 기본 칸 좌우 여백(twip)
@@ -50,36 +68,40 @@ const CELL_PAD = 108; // 워드 기본 칸 좌우 여백(twip)
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+/** 결과물에 글자로 남으면 옮기지 못한 표시다(한글 요약 leftovers 와 같은 취지) */
+const LEFTOVER_MARKS = ['**', '](', '<u>', '~~', '`', '<table', '<tr', '<td', '<th', '<img'];
 
-/** 제어 문자 제거·줄바꿈은 빈칸으로(w:t 안에 줄바꿈을 넣지 않는다, D7)·XML 이스케이프 */
+/** XML 1.0 에 못 넣는 글자(제어 문자·U+FFFE/FFFF·짝 없는 서로게이트) 제거, 줄바꿈은 빈칸으로(D7), 이스케이프 */
 const esc = (s: string) =>
   s
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
     .replace(/[\r\n\t]+/g, ' ')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 const lineOf = (pt: number, ratio: number) => Math.round(pt * ratio * 0.2); // pt × 비율% × 20twip/pt
 const tw = (pt: number) => Math.round(pt * 20);
+const BR = /(<br\s*\/?>)/i;
 
-/** **굵게**·판례 번호를 굵은 런으로, <br> 은 w:br 로 */
+/** **굵게**·판례 번호를 굵은 런으로, <br> 은 w:br 로. 굵게가 <br> 을 넘어도 짝을 먼저 찾는다 */
 function runsXml(text: string, bold = false): string {
   const out: string[] = [];
   const r = (inner: string, b: boolean) => `<w:r>${b ? '<w:rPr><w:b/></w:rPr>' : ''}${inner}</w:r>`;
-  for (const seg of text.split(/(<br\s*\/?>)/i)) {
-    if (!seg) continue;
-    if (/^<br\s*\/?>$/i.test(seg)) {
-      out.push(r('<w:br/>', bold));
-      continue;
-    }
-    for (const part of seg.split(/(\*\*.+?\*\*)/)) {
-      if (!part) continue;
-      if (part.length >= 4 && part.startsWith('**') && part.endsWith('**')) {
-        out.push(r(`<w:t xml:space="preserve">${esc(part.slice(2, -2))}</w:t>`, true));
+  const plain = (seg: string, b: boolean) => {
+    for (const piece of seg.split(BR)) {
+      if (!piece) continue;
+      if (BR.test(piece) && /^<br\s*\/?>$/i.test(piece)) {
+        out.push(r('<w:br/>', b));
         continue;
       }
-      for (const sp of part.split(CASE_SPLIT)) if (sp) out.push(r(`<w:t xml:space="preserve">${esc(sp)}</w:t>`, bold || CASE_FULL.test(sp)));
+      if (b) out.push(r(`<w:t xml:space="preserve">${esc(piece)}</w:t>`, true));
+      else for (const sp of piece.split(CASE_SPLIT)) if (sp) out.push(r(`<w:t xml:space="preserve">${esc(sp)}</w:t>`, CASE_FULL.test(sp)));
     }
+  };
+  for (const part of text.split(/(\*\*[\s\S]+?\*\*)/)) {
+    if (!part) continue;
+    if (part.length >= 4 && part.startsWith('**') && part.endsWith('**')) plain(part.slice(2, -2), true);
+    else plain(part, bold);
   }
   return out.join('');
 }
@@ -88,10 +110,18 @@ function para(runs: string, ppr = ''): string {
   return `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ''}${runs}</w:p>`;
 }
 
-function tableXml(item: Extract<MdItem, { kind: 'table' }>, usable: number): string {
-  const n = Math.max(...item.rows.map((r) => r.length));
+/** 칸 글자 — 파서가 원고 「<」「^」 앞에 붙인 보이지 않는 표지를 떼고, HTML 병합 표시(표지 없는 「<」「^」)는 빈 칸으로 */
+function cellText(c: string, html: boolean): { text: string; merged: boolean } {
+  if (c.startsWith(LITERAL_MARK)) return { text: c.slice(LITERAL_MARK.length), merged: false };
+  if (html && (c === '<' || c === '^')) return { text: '', merged: true };
+  return { text: c, merged: false };
+}
+
+function tableXml(item: Extract<MdItem, { kind: 'table' }>, n: number, usable: number): { xml: string; merged: number } {
+  const wide = n >= WIDE_TABLE_COLS;
+  const pt = wide ? WIDE_TABLE_PT : TABLE_PT;
   const rows = item.rows.map((r) => Array.from({ length: n }, (_, j) => r[j] ?? ''));
-  const widths = fitWidths(rows, usable, tw(TABLE_PT) / 2, CELL_PAD * 2 + 40, item.dashes);
+  const widths = fitWidths(rows, usable, tw(pt) / 2, CELL_PAD * 2 + 40, item.dashes);
   widths[n - 1] += usable - widths.reduce((s, x) => s + x, 0);
   const head = item.headRows ?? 1;
   const jc: Record<CellAlign, string> = { LEFT: 'left', CENTER: 'center', RIGHT: 'right' };
@@ -101,17 +131,22 @@ function tableXml(item: Extract<MdItem, { kind: 'table' }>, usable: number): str
     `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>` +
     `<w:tblLayout w:type="fixed"/></w:tblPr>`;
   const grid = `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+  let merged = 0;
+  const style = wide ? 'TableTextSmall' : 'TableText';
   const trs = rows.map((cells, ri) => {
     const isHead = ri < head;
-    const trPr = `<w:trPr><w:cantSplit/>${isHead ? '<w:tblHeader/>' : ''}</w:trPr>`;
+    // 행 나누기는 막지 않는다 — 쪽보다 긴 행이 잘리지 않게(한글 경로 기본 CELL 과 같다). 머리행만 쪽마다 반복
+    const trPr = isHead ? '<w:trPr><w:tblHeader/></w:trPr>' : '';
     const tcs = cells.map((c, ci) => {
+      const t = cellText(c, item.html === true);
+      if (t.merged) merged++;
       const tcPr = `<w:tcPr><w:tcW w:w="${widths[ci]}" w:type="dxa"/>${isHead ? `<w:shd w:val="clear" w:color="auto" w:fill="${HEAD_FILL}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>`;
       const align = isHead ? 'center' : jc[item.aligns[ci] ?? 'LEFT'];
-      return `<w:tc>${tcPr}${para(runsXml(c, isHead), `<w:pStyle w:val="TableText"/><w:jc w:val="${align}"/>`)}</w:tc>`;
+      return `<w:tc>${tcPr}${para(runsXml(t.text, isHead), `<w:pStyle w:val="${style}"/><w:jc w:val="${align}"/>`)}</w:tc>`;
     });
     return `<w:tr>${trPr}${tcs.join('')}</w:tr>`;
   });
-  return `<w:tbl>${tblPr}${grid}${trs.join('')}</w:tbl>`;
+  return { xml: `<w:tbl>${tblPr}${grid}${trs.join('')}</w:tbl>`, merged };
 }
 
 function stylesXml(preset: MdPreset): string {
@@ -125,19 +160,22 @@ function stylesXml(preset: MdPreset): string {
       `<w:rPr><w:b/><w:bCs/><w:sz w:val="${HEAD_PT[k] * 2}"/><w:szCs w:val="${HEAD_PT[k] * 2}"/></w:rPr></w:style>`
     );
   };
+  const tableStyle = (id: string, name: string, pt: number) =>
+    `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/>` +
+    `<w:pPr><w:spacing w:before="0" w:after="0" w:line="${lineOf(pt, TABLE_RATIO)}" w:lineRule="exact"/></w:pPr><w:rPr><w:sz w:val="${pt * 2}"/><w:szCs w:val="${pt * 2}"/></w:rPr></w:style>`;
   return (
     XML +
     `<w:styles xmlns:w="${W_NS}">` +
     `<w:docDefaults><w:rPrDefault><w:rPr>${rFonts}<w:sz w:val="${BODY_PT * 2}"/><w:szCs w:val="${BODY_PT * 2}"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>` +
     `<w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="${lineOf(BODY_PT, ratio)}" w:lineRule="exact"/></w:pPr></w:pPrDefault></w:docDefaults>` +
-    `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="both"/></w:pPr></w:style>` +
+    `<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="${BODY_BEFORE}"/><w:jc w:val="both"/></w:pPr></w:style>` +
     heading('h1', 1) +
     heading('h2', 2) +
     heading('h3', 3) +
     heading('h4', 4) +
-    `<w:style w:type="paragraph" w:styleId="TableText"><w:name w:val="Table Text"/><w:basedOn w:val="Normal"/>` +
-    `<w:pPr><w:spacing w:after="0" w:line="${lineOf(TABLE_PT, TABLE_RATIO)}" w:lineRule="exact"/></w:pPr><w:rPr><w:sz w:val="${TABLE_PT * 2}"/><w:szCs w:val="${TABLE_PT * 2}"/></w:rPr></w:style>` +
-    `<w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr></w:style>` +
+    tableStyle('TableText', 'Table Text', TABLE_PT) +
+    tableStyle('TableTextSmall', 'Table Text Small', WIDE_TABLE_PT) +
+    `<w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="0"/><w:jc w:val="center"/></w:pPr></w:style>` +
     `<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/>` +
     `<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="${CELL_PAD}" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="${CELL_PAD}" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>` +
     `</w:styles>`
@@ -156,7 +194,18 @@ const FOOTER =
   `<w:r><w:t xml:space="preserve">- </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>` +
   `<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t xml:space="preserve"> -</w:t></w:r></w:p></w:ftr>`;
 
-export async function makeDocx(md: string, s: DocxMakeSettings = {}): Promise<DocxMakeResult> {
+/** 호환 모드(Word 2007 동작)로 열리지 않게 — 15 = Word 2013 이후 */
+const SETTINGS =
+  XML +
+  `<w:settings xmlns:w="${W_NS}"><w:defaultTabStop w:val="800"/><w:characterSpacingControl w:val="doNotCompress"/>` +
+  `<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
+
+/** 휴먼명조가 없는 PC 에서 워드가 고를 대체 글꼴(바탕) */
+const FONT_TABLE =
+  XML +
+  `<w:fonts xmlns:w="${W_NS}"><w:font w:name="${FONT}"><w:altName w:val="바탕"/><w:charset w:val="81"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font></w:fonts>`;
+
+export async function makeDocx(md: string, s: DocxMakeSettings = {}, maxCells = Infinity): Promise<DocxMakeResult | DocxMakeFailure> {
   const preset = s.preset ?? 'internal';
   const p = PRESET[preset];
   const land = s.orientation === 'landscape';
@@ -164,17 +213,38 @@ export async function makeDocx(md: string, s: DocxMakeSettings = {}): Promise<Do
   const pageH = land ? A4.w : A4.h;
   const usable = pageW - p.side * 2;
   const footer = s.footer !== false;
-  const items = parseMarkdown(md, { pageBreak: s.pageBreak, features: { image: true, table: { width: 'fit' } } });
+  const items = parseMarkdown(md.replace(/^﻿/, ''), { pageBreak: s.pageBreak, features: { image: true, table: { width: 'fit' } } });
+
+  // 작업량 — 격자를 채우기 전에 열 수·칸 수를 센다
+  let cells = 0;
+  const cols = new Map<MdItem, number>();
+  for (const x of items) {
+    if (x.kind !== 'table') continue;
+    const n = maxOf(
+      x.rows.map((r) => r.length),
+      0,
+    );
+    if (n > MAX_TABLE_COLS) return { ok: false, code: 'UNSUPPORTED_INPUT', message: `워드 표는 ${MAX_TABLE_COLS}열까지입니다(${n}열 표가 있습니다).`, details: { columns: n } };
+    cols.set(x, n);
+    cells += n * x.rows.length;
+    if (cells > maxCells) return { ok: false, code: 'WORKLOAD_TOO_LARGE', message: `표 칸이 한도 ${maxCells} 개를 넘습니다.`, details: { cells } };
+  }
+  if (!items.some((x) => x.kind !== 'empty')) return { ok: false, code: 'INVALID_ARGS', message: '문서로 옮길 내용이 없습니다.' };
 
   const warnings: string[] = [];
   const body: string[] = [];
   let headings = 0;
   let tables = 0;
   let listItems = 0;
+  let paragraphs = 0;
   let images = 0;
-  let merges = 0;
+  let merged = 0;
+  let prevTable = false;
   for (const x of items) {
     const first = body.length === 0;
+    // 표 두 개가 문단 없이 붙으면 워드가 한 표로 합쳐 연다 — 사이에 빈 문단
+    if (x.kind === 'table' && prevTable) body.push('<w:p><w:pPr><w:spacing w:before="0"/></w:pPr></w:p>');
+    prevTable = x.kind === 'table';
     switch (x.kind) {
       case 'h1':
       case 'h2':
@@ -182,17 +252,23 @@ export async function makeDocx(md: string, s: DocxMakeSettings = {}): Promise<Do
       case 'h4': {
         headings++;
         const lvl = Number(x.kind.slice(1));
-        body.push(para(runsXml(x.text), `<w:pStyle w:val="Heading${lvl}"/>${x.pageBreak && !first ? '<w:pageBreakBefore/>' : ''}`));
+        const brk = x.pageBreak && !first;
+        // 문서 첫 줄·새 쪽 첫 제목은 앞 간격 0(한글 경로와 같다)
+        body.push(para(runsXml(x.text), `<w:pStyle w:val="Heading${lvl}"/>${brk ? '<w:pageBreakBefore/>' : ''}${first || brk ? '<w:spacing w:before="0"/>' : ''}`));
         break;
       }
       case 'table': {
         tables++;
-        if (x.rows.some((r) => r.some((c) => c === '^' || c === '<'))) merges++;
-        body.push(tableXml(x, usable));
+        const t = tableXml(x, cols.get(x)!, usable);
+        merged += t.merged;
+        body.push(t.xml);
         break;
       }
       case 'list':
-      case 'body': {
+      case 'body':
+      case 'quote': {
+        // quote 는 parseMarkdown 에 features.quote 를 주지 않아 지금은 나오지 않는다(한글 기본 출력과 같게 > 를 글자로 둔다)
+        paragraphs++;
         const lead = x.text.length - x.text.trimStart().length;
         const t = x.text.trimStart();
         const bullet = x.kind === 'list' && /^-\s+/.test(t);
@@ -205,27 +281,25 @@ export async function makeDocx(md: string, s: DocxMakeSettings = {}): Promise<Do
       case 'sig':
         body.push(para(runsXml(x.text), '<w:jc w:val="right"/>'));
         break;
-      case 'quote':
-        body.push(para(runsXml(x.text), `<w:ind w:left="${4 * INDENT_PER_SPACE}"/>`));
-        break;
       case 'image':
         images++;
-        body.push(para(runsXml(`[그림] ${x.text}`)));
+        body.push(para(runsXml(x.text ? `[그림] ${x.text}` : '[그림]')));
         break;
       default:
         body.push('<w:p/>');
     }
   }
   if (images) warnings.push(`그림 ${images}개는 넣지 않고 캡션 글자만 남겼습니다(워드 그림은 아직 지원하지 않음).`);
-  if (merges) warnings.push(`표 ${merges}개에 병합 표시(^ <)가 있습니다. 칸을 합치지 않고 글자 그대로 두었습니다.`);
+  if (merged) warnings.push(`HTML 표의 병합 칸 ${merged}개를 합치지 않고 빈 칸으로 두었습니다(워드 병합은 아직 지원하지 않음).`);
 
   const sect =
     `<w:sectPr>${footer ? '<w:footerReference w:type="default" r:id="rId3"/>' : ''}` +
     `<w:pgSz w:w="${pageW}" w:h="${pageH}"${land ? ' w:orient="landscape"' : ''}/>` +
-    `<w:pgMar w:top="${p.top}" w:right="${p.side}" w:bottom="${p.bottom}" w:left="${p.side}" w:header="${HEAD_FOOT}" w:footer="${HEAD_FOOT}" w:gutter="0"/></w:sectPr>`;
+    `<w:pgMar w:top="${p.top}" w:right="${p.side}" w:bottom="${p.bottom}" w:left="${p.side}" w:header="${p.header}" w:footer="${p.footer}" w:gutter="0"/></w:sectPr>`;
   const docXml = XML + `<w:document xmlns:w="${W_NS}" xmlns:r="${R_NS}"><w:body>${body.join('')}${sect}</w:body></w:document>`;
-  const leftover = [...docXml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].some((m) => m[1].includes('**'));
-  if (leftover) warnings.push('짝이 맞지 않는 ** 가 글자로 남았습니다.');
+  const texts = [...docXml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')).join('\n');
+  const left = LEFTOVER_MARKS.filter((m) => texts.includes(m));
+  if (left.length) warnings.push(`옮기지 못한 마크다운·HTML 표시가 글자로 남았습니다: ${left.join(' ')}`);
 
   const rels =
     XML +
@@ -233,6 +307,8 @@ export async function makeDocx(md: string, s: DocxMakeSettings = {}): Promise<Do
     `<Relationship Id="rId1" Type="${R_NS}/styles" Target="styles.xml"/>` +
     `<Relationship Id="rId2" Type="${R_NS}/numbering" Target="numbering.xml"/>` +
     (footer ? `<Relationship Id="rId3" Type="${R_NS}/footer" Target="footer1.xml"/>` : '') +
+    `<Relationship Id="rId4" Type="${R_NS}/settings" Target="settings.xml"/>` +
+    `<Relationship Id="rId5" Type="${R_NS}/fontTable" Target="fontTable.xml"/>` +
     `</Relationships>`;
   const ct =
     XML +
@@ -241,6 +317,8 @@ export async function makeDocx(md: string, s: DocxMakeSettings = {}): Promise<Do
     `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
     `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
     `<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>` +
+    `<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>` +
+    `<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>` +
     (footer ? `<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>` : '') +
     `</Types>`;
 
@@ -252,9 +330,9 @@ export async function makeDocx(md: string, s: DocxMakeSettings = {}): Promise<Do
   put('word/_rels/document.xml.rels', rels);
   put('word/styles.xml', stylesXml(preset));
   put('word/numbering.xml', NUMBERING);
+  put('word/settings.xml', SETTINGS);
+  put('word/fontTable.xml', FONT_TABLE);
   if (footer) put('word/footer1.xml', FOOTER);
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
-  const paragraphs = items.filter((x) => x.kind !== 'table').length;
-  return { bytes, headings, paragraphs, tables, listItems, warnings };
+  return { ok: true, bytes, headings, paragraphs, tables, listItems, warnings };
 }
-

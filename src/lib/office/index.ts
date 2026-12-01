@@ -129,7 +129,12 @@ function file(name: string, mime: string, bytes: Uint8Array): OutputFile {
 
 /** 공통 앞뒤 처리 — 한도 검사, 바이트 검사, 예외를 INTERNAL 로 */
 async function run<T>(op: OfficeOp, ctx: OfficeContext | undefined, bytes: Uint8Array | null, body: (limits: Limits) => Promise<Result<T>>): Promise<Result<T>> {
-  const bad = checkLimits(ctx?.limits);
+  let bad: string | null;
+  try {
+    bad = checkLimits(ctx?.limits);
+  } catch (e) {
+    return failure(op, 'INVALID_ARGS', `limits 를 읽지 못했습니다: ${(e as Error)?.message ?? String(e)}`);
+  }
   if (bad) return failure(op, 'INVALID_ARGS', bad);
   const limits = ctx!.limits;
   if (bytes !== null) {
@@ -289,7 +294,10 @@ export function makeDocxFromMarkdown(markdown: string, opts: MakeDocxOptions): P
     if (size > limits.maxInputBytes) return failure('docx.make', 'INPUT_TOO_LARGE', `입력이 ${limits.maxInputBytes} 바이트를 넘습니다.`, { bytes: size });
     if (opts.preset !== undefined && opts.preset !== 'internal' && opts.preset !== 'tribunal') return failure('docx.make', 'INVALID_ARGS', `preset 은 internal·tribunal 중 하나: ${String(opts.preset)}`);
     if (opts.orientation !== undefined && opts.orientation !== 'portrait' && opts.orientation !== 'landscape') return failure('docx.make', 'INVALID_ARGS', `orientation 은 portrait·landscape 중 하나: ${String(opts.orientation)}`);
-    const r = await engineMakeDocx(markdown, { preset: opts.preset, orientation: opts.orientation, pageBreak: opts.pageBreak, footer: opts.footer });
+    for (const k of ['pageBreak', 'footer'] as const) if (opts[k] !== undefined && typeof opts[k] !== 'boolean') return failure('docx.make', 'INVALID_ARGS', `${k} 는 true·false 여야 합니다: ${String(opts[k])}`);
+    if (opts.outName !== undefined && (typeof opts.outName !== 'string' || !opts.outName.trim())) return failure('docx.make', 'INVALID_ARGS', `outName 은 빈 칸 아닌 문자열이어야 합니다: ${String(opts.outName)}`);
+    const r = await engineMakeDocx(markdown, { preset: opts.preset, orientation: opts.orientation, pageBreak: opts.pageBreak, footer: opts.footer }, limits.maxCells);
+    if (!r.ok) return failure('docx.make', r.code, r.message, r.details);
     const data: MakeDocxData = { headings: r.headings, paragraphs: r.paragraphs, tables: r.tables, listItems: r.listItems };
     return { ok: true, data, files: [file(opts.outName ?? 'document.docx', DOCX_MIME, r.bytes)], warnings: notices(r.warnings), meta: meta('docx.make') };
   });

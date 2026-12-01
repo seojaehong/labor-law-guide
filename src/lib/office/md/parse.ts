@@ -1,5 +1,6 @@
 // 마크다운 → 줄 단위 항목(MdItem). 한글(md-hwpx)·워드(office/docx)가 함께 쓰는 중간 표현이다.
-// md-hwpx/index.ts 에서 글자 그대로 옮겼다(261201) — 한글 출력이 바뀌지 않게 동작은 손대지 않는다.
+// md-hwpx/index.ts 에서 옮겼다(261201). 파서 동작과 md-hwpx 의 공개 이름은 그대로다. 바뀐 것 — 내부 선언을 내보냄,
+// parseMarkdown 옵션 타입을 인라인으로, 그리고 G4 에서 나온 지수·제곱 시간 경로를 같은 결과의 선형 처리로 바꿈(표시 폭 상한 30자 법원명 포함).
 // ★ MdItem.text 에는 한글 관행이 남아 있다(본문 앞 공백 2칸, 목록 「  - 」, h2 「□ 」 접두, **굵게** 표시). 워드는 office/docx 가 따로 정리한다.
 // fs·네트워크 없음.
 
@@ -52,7 +53,7 @@ export interface TableFeatures {
 
 // 판례 번호 자동 굵게 — 「대법원 2017. 12. 22. 선고 2016다202947 판결」·「중앙노동위원회 2024차별34」
 export const CASE_CITE =
-  '((?:대법원|서울고등법원|서울중앙지방법원|청주지방법원|춘천지방법원|중앙노동위원회|지방노동위원회|서울행정법원|서울고법|부산고등법원|[가-힣]+(?:법원|노동위원회))\\s*(?:\\p{Nd}{4}\\.\\s*\\p{Nd}+\\.\\s*\\p{Nd}+\\.\\s*선고\\s*)?[0-9]{4}[가-힣]+\\p{Nd}+(?:\\s*판결)?)';
+  '((?:대법원|서울고등법원|서울중앙지방법원|청주지방법원|춘천지방법원|중앙노동위원회|지방노동위원회|서울행정법원|서울고법|부산고등법원|[가-힣]{1,30}(?:법원|노동위원회))\\s*(?:\\p{Nd}{4}\\.\\s*\\p{Nd}+\\.\\s*\\p{Nd}+\\.\\s*선고\\s*)?[0-9]{4}[가-힣]+\\p{Nd}+(?:\\s*판결)?)';
 // 숫자는 \p{Nd} — 파이썬 re 의 \d 는 전각 숫자(１)도 잡는다. JS \d 로 두면 같은 원고가 다른 문단이 된다(261119 루브릭)
 export const CASE_SPLIT = new RegExp(CASE_CITE, 'u');
 export const CASE_FULL = new RegExp(`^${CASE_CITE}$`, 'u');
@@ -101,11 +102,39 @@ export function htmlTableRows(html: string): string[][] | null {
 /** 원고 값이 병합 표시 글자(「<」「^」)와 같으면 앞에 단어 잇기(U+2060, 보이지 않음)를 붙여 병합으로 오인하지 않게 한다 */
 export const LITERAL_MARK = '⁠';
 
+/** <!-- … --> 를 지운다. 닫는 짝이 없으면 거기서 멈춘다(정규식 /<!--[\s\S]*?-->/g 와 같은 결과) */
+function stripComments(html: string): string {
+  let out = '';
+  let pos = 0;
+  for (;;) {
+    const a = html.indexOf('<!--', pos);
+    const b = a < 0 ? -1 : html.indexOf('-->', a + 4);
+    if (b < 0) return out + html.slice(pos);
+    out += html.slice(pos, a);
+    pos = b + 3;
+  }
+}
+
+/** <tr …>…</tr> 덩어리들(대소문자 무시). 정규식 /<tr\b[\s\S]*?<\/tr>/gi 와 같은 결과를 닫는 짝 찾기 한 번으로 */
+function trBlocks(html: string): string[] | null {
+  const low = html.toLowerCase();
+  const open = /<tr\b/gi;
+  const out: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(html))) {
+    const end = low.indexOf('</tr>', m.index + 3);
+    if (end < 0) break;
+    out.push(html.slice(m.index, end + 5));
+    open.lastIndex = end + 5;
+  }
+  return out.length ? out : null;
+}
+
 /** htmlTableRows + 머리행 수(<thead> 안 또는 <th> 만 있는 앞쪽 행) + <caption> 글자 */
 export function htmlTable(html: string): { rows: string[][]; headRows: number; caption: string } | null {
-  html = html.replace(/<!--[\s\S]*?-->/g, ''); // 주석으로 지운 행·칸은 인쇄하지 않는다
-  if (/<table\b[\s\S]*<table\b/i.test(html)) return null; // 중첩 표는 격자로 못 옮긴다 — 글자로 두고 leftovers 가 알린다
-  const trs = html.match(/<tr\b[\s\S]*?<\/tr>/gi);
+  html = stripComments(html); // 주석으로 지운 행·칸은 인쇄하지 않는다
+  if ((html.match(/<table\b/gi)?.length ?? 0) > 1) return null; // 중첩 표는 격자로 못 옮긴다 — 글자로 두고 leftovers 가 알린다
+  const trs = trBlocks(html);
   if (!trs?.length) return null;
   const theadEnd = (() => {
     const m = /<\/thead>/i.exec(html);
@@ -128,7 +157,7 @@ export function htmlTable(html: string): { rows: string[][]; headRows: number; c
       .replace(/&([a-z]+|#39);/gi, (m, e) => HTML_ENT[e] ?? m)
       .replace(/\s*\n\s*/g, ' ')
       // 블록 끝 자리표가 낀 줄바꿈 묶음만 하나로 — 원고가 쓴 <br><br> 은 그대로 둔다
-      .replace(/(?:\s*(?:\u0001|<br>)\s*)*\u0001(?:\s*(?:\u0001|<br>)\s*)*/g, '<br>')
+      .replace(/(?:\s|\u0001|<br>)+/g, (m) => (m.includes('\u0001') ? '<br>' : m))
       .replace(/^(?:\s*<br>)+|(?:<br>\s*)+$/g, '')
       .trim();
     return t === '<' || t === '^' ? LITERAL_MARK + t : t;
@@ -192,6 +221,12 @@ export function parseMarkdown(md: string, opts: { pageBreak?: boolean; features?
       break;
     }
   }
+  // 줄 k 이후(자기 포함) 처음 나오는 </table> 줄 — 없으면 -1
+  const closeAt: number[] = new Array(raw.length);
+  for (let k = raw.length - 1, next = -1; k >= 0; k--) {
+    if (/<\/table>/i.test(raw[k])) next = k;
+    closeAt[k] = next;
+  }
   const out: MdItem[] = [];
   let i = 0;
   while (i < raw.length) {
@@ -231,7 +266,7 @@ export function parseMarkdown(md: string, opts: { pageBreak?: boolean; features?
       i++;
       continue;
     }
-    if (/^<table\b/i.test(t)) {
+    if (/^<table\b/i.test(t) && closeAt[i] >= 0) {
       // pandoc 이 병합 칸이 있는 표를 내는 모양. </table> 까지 모아 한글 표로 — 못 읽으면 글자로 두고 leftovers 가 알린다
       let j = i;
       const buf: string[] = [];
@@ -288,8 +323,15 @@ export function parseMarkdown(md: string, opts: { pageBreak?: boolean; features?
   return out.filter((x, k) => x.kind !== 'empty' || out[k + 1]?.kind === 'sig');
 }
 
+/** 배열 최댓값 — Math.max(...배열) 은 원소가 수만 개를 넘으면 호출 인자 한도로 RangeError 가 난다 */
+export function maxOf(xs: Iterable<number>, init = -Infinity): number {
+  let m = init;
+  for (const x of xs) if (x > m) m = x;
+  return m;
+}
+
 /** 표시 폭 근사 — 한글·전각 2, 그 밖 1. 칸 안 <br> 이 있으면 가장 긴 줄 */
-export const dispLen = (s: string) => Math.max(...s.split(/<br\s*\/?>/i).map((seg) => [...stripBold(seg)].reduce((n, ch) => n + (ch.codePointAt(0)! > 0x2e7f ? 2 : 1), 0)));
+export const dispLen = (s: string) => maxOf(s.split(/<br\s*\/?>/i).map((seg) => [...stripBold(seg)].reduce((n, ch) => n + (ch.codePointAt(0)! > 0x2e7f ? 2 : 1), 0)));
 
 /** S6 열 폭(A11) — 비례 축소 대신: 균등 상한 → 내용이 짧은 열은 제 폭만 갖고 남는 폭을 나머지가 균등히 나눔 →
  *  칸 안 최장 낱말·머리글 한 줄 하한을 채우되 여유 있는 열에서 비례로 덜어 온다. 구분행 대시 수가 열마다 다르면 그 비율 */
@@ -300,7 +342,7 @@ export function fitWidths(rows: string[][], usable: number, half: number, pad: n
     const sum = dashes.reduce((s, x) => s + x, 0);
     w = dashes.map((d) => Math.floor((usable * d) / sum));
   } else {
-    const natural = Array.from({ length: n }, (_, j) => Math.max(...rows.map((r) => dispLen(r[j] ?? ''))) * half + pad);
+    const natural = Array.from({ length: n }, (_, j) => maxOf(rows.map((r) => dispLen(r[j] ?? ''))) * half + pad);
     w = Array(n).fill(0);
     let open = Array.from({ length: n }, (_, j) => j);
     let left = usable;
@@ -323,8 +365,8 @@ export function fitWidths(rows: string[][], usable: number, half: number, pad: n
         break;
       }
     }
-    const word = (s: string) => Math.max(0, ...stripBold(s).split(/\s+|<br\s*\/?>/i).map(dispLen));
-    const floor = Array.from({ length: n }, (_, j) => Math.max(dispLen(rows[0][j] ?? ''), ...rows.map((r) => word(r[j] ?? ''))) * half + pad);
+    const word = (s: string) => maxOf(stripBold(s).split(/\s+|<br\s*\/?>/i).map(dispLen), 0);
+    const floor = Array.from({ length: n }, (_, j) => maxOf(rows.map((r) => word(r[j] ?? '')), dispLen(rows[0][j] ?? '')) * half + pad);
     if (floor.reduce((s, x) => s + x, 0) <= usable) {
       const need = w.reduce((s, x, j) => s + Math.max(0, floor[j] - x), 0);
       const spare = w.reduce((s, x, j) => s + Math.max(0, x - floor[j]), 0);
