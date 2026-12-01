@@ -149,6 +149,18 @@ describe('POST /jobs — 서명 URL 방식', () => {
     assert.equal(ex.json.data.slides.length, mk.json.data.slides.length);
   });
 
+  test('docx.make → 결과 docx 를 outputUrl 로 PUT(입력 파일 없음)', { skip: noOffice }, async () => {
+    const r = await job(w.url, { op: 'docx.make', outputUrl: `${st.base}/obj/out/op.docx`, args: { markdown: '# 합성\n\n| 가 |\n|---|\n| 1 |', preset: 'tribunal' } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.data.tables, 1);
+    const out = st.objects.get('/obj/out/op.docx');
+    assert.equal(out.subarray(0, 2).toString('latin1'), 'PK');
+    assert.equal(r.json.output.sha256, sha(out));
+    const bad = await job(w.url, { op: 'docx.make', outputUrl: `${st.base}/obj/out/bad.docx`, args: { markdown: '' } });
+    assert.equal(bad.status, 422);
+    assert.equal(bad.json.code, 'INVALID_ARGS');
+  });
+
   test('office op 실패는 Result 코드 그대로(UNSUPPORTED_INPUT 422), PUT 하지 않는다', { skip: noOffice }, async () => {
     st.objects.set('/obj/in/not.xlsx', Buffer.from('plain text'));
     const before = st.hits.length;
