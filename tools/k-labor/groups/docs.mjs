@@ -14,7 +14,7 @@ import path from 'node:path';
 import { mdHwpxSummary, mdToHwpx, parseMarkdown } from '@/lib/md-hwpx';
 import { fillCells, replaceText } from '@/lib/md-hwpx/postedit';
 import { mdToHwpxWithTemplate } from '@/lib/md-hwpx/template';
-import { argsLookLikeRrn, docHasRrn, text, textHasRrn, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, mask, text, textHasRrn, writeNew } from '../lib/common.mjs';
 import { DETAIL_SCHEMA, GENRE_SCHEMA, LABEL_SCHEMA, NORM_CHECKS_SCHEMA, normsResult, proseResult, rhetoricResult, rrnStop, semanticResult, TEXT_SCHEMA } from '../lib/prose/toego.mjs';
 import { capSkipped, decodeMarkdown, fillHangul, hangulKind, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
 import { rewriteResult, rewriteRrnStop } from '../lib/prose/preserve.mjs';
@@ -96,7 +96,7 @@ export function registerDocs(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ ...a, markdown: '', outDir: '', markdownFile: '' })) return fail(RRN_STOP);
+      if (argsLookLikeRrn({ ...a, markdown: '', outDir: '', markdownFile: '' })) return fail(RRN_STOP, RRN_FAIL);
       let md = a.markdown ?? '';
       if (!md && a.markdownFile) {
         const p = String(a.markdownFile).trim();
@@ -113,6 +113,8 @@ export function registerDocs(server) {
         (a.fileBase ?? '').trim() || (h1 && 'text' in h1 ? h1.text : '') || (a.markdownFile ? path.basename(a.markdownFile, path.extname(a.markdownFile)) : '') || '문서',
       );
       const out = path.join(a.outDir, `${base}.hwpx`);
+      // 파일 이름(제목에서 온 해시 등)이 응답에서 가려지면 그 경로로 다시 열 수 없다 — 쓰기 전에 멈춘다(#336 G4)
+      if (mask(out) !== out) return fail('만들 파일 이름에 주민등록번호 모양의 숫자가 있습니다. fileBase 로 다른 이름을 주세요.', { code: 'INVALID_ARGS' });
       if (fs.existsSync(out)) return fail(EXISTS_MD, { exists: out });
       const images = {};
       for (const x of items) {
