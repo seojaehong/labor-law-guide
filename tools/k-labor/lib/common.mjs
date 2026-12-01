@@ -68,7 +68,7 @@ const rrnNorm = (s) => String(s ?? '').replace(INVISIBLE, '').normalize('NFKC').
  * (줄인 파일 해시, 261119 검수 기록 원고 「b9001011234568e9」). 한쪽에만 글자를 붙인 꼬리(9003041234567abc)·하이픈이 낀 매치는 면제하지 않는다.
  * 낱말 경계는 낱말마다 한 번만 넓힌다(매치마다 다시 넓히면 긴 낱말에서 제곱 시간 — #336 G4 실측 46KB 18~26초).
  */
-export function textHasRrn(s) {
+function* rrnMatches(s) {
   for (const t of rrnNorm(s).split(/\r?\n|[\r\u2028\u2029]/)) {
     let wl = -1;
     let wr = -1;
@@ -85,9 +85,38 @@ export function textHasRrn(s) {
         hexWord = word.length >= 16 && /^[0-9a-f]+$/i.test(word);
       }
       const exempt = hexWord && /^\d{13}$/.test(m[0]) && HEX_LETTER.test(t.slice(wl, ms)) && HEX_LETTER.test(t.slice(me, wr));
-      if (!exempt) return true;
+      if (!exempt) yield m[0].replace(/\D/g, '');
     }
   }
+}
+export function textHasRrn(s) {
+  return !rrnMatches(s).next().done;
+}
+/** 글 속 주민번호 모양을 숫자 13자리로 — textHasRrn 과 같은 규칙·면제 */
+export const rrnNumbers = (s) => [...rrnMatches(s)];
+/**
+ * 고친 글(after)에 원래 글(before)보다 많이 나오는 번호가 있나 — 번호별 개수로 비교한다.
+ * 원본에 이미 있던 번호는 막지 않고(서식·고객 문서를 고치는 도구), 편집으로 새로 생긴 번호만 잡는다(#336 G4 후속 261201).
+ */
+export function newRrnNumbers(before, after) {
+  const n = new Map();
+  for (const x of rrnMatches(before)) n.set(x, (n.get(x) ?? 0) + 1);
+  for (const x of rrnMatches(after)) {
+    const c = n.get(x) ?? 0;
+    if (c <= 0) return true;
+    n.set(x, c - 1);
+  }
+  return false;
+}
+/**
+ * 도구 입력 값을 하나씩(글·숫자·객체 키) textHasRrn 으로 본다. 64자 16진 해시는 뺀다.
+ * argsLookLikeRrn(JSON 한 줄)은 「\n」 글자·따옴표에 끊기고 대시 모양·보이지 않는 글자를 못 본다 — 서로 다른 값끼리 잇지는 않는다(옆 칸 오탐).
+ */
+export function valuesHaveRrn(v) {
+  if (typeof v === 'string') return textHasRrn(v.replace(HEX64_IN, ''));
+  if (typeof v === 'number' || typeof v === 'bigint') return textHasRrn(String(v));
+  if (Array.isArray(v)) return v.some(valuesHaveRrn);
+  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => textHasRrn(k) || valuesHaveRrn(x));
   return false;
 }
 const xmlText = (s) =>
@@ -120,19 +149,22 @@ export function paragraphTexts(xml, para, run) {
   }
   return out;
 }
-/** 만든 문서(docx·hwpx 바이트)의 문단마다(한글은 미리보기 글 Preview/PrvText.txt 까지) 주민번호 모양을 본다 */
-export async function docHasRrn(bytes, kind) {
+/** 문서(docx·hwpx 바이트)의 문단별 글 — 한글은 미리보기 글(Preview/PrvText.txt)을 끝에 붙인다 */
+export async function docTexts(bytes, kind) {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
   const [re, para, run] = kind === 'docx' ? [/^word\/(document|header\d*|footer\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
-  for (const name of Object.keys(zip.files).filter((n) => re.test(n))) {
-    if (paragraphTexts(await zip.files[name].async('string'), para, run).some(textHasRrn)) return true;
-  }
+  const out = [];
+  for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) out.push(...paragraphTexts(await zip.files[name].async('string'), para, run));
   if (kind !== 'docx') {
     const prv = Object.keys(zip.files).find((n) => /^Preview\/PrvText\.txt$/i.test(n));
-    if (prv && textHasRrn(await zip.files[prv].async('string'))) return true;
+    if (prv) out.push(await zip.files[prv].async('string'));
   }
-  return false;
+  return out;
+}
+/** 만든 문서의 문단마다(한글은 미리보기 글까지) 주민번호 모양을 본다 */
+export async function docHasRrn(bytes, kind) {
+  return (await docTexts(bytes, kind)).some(textHasRrn);
 }
 /**
  * 문서 글(원문)에서 주민번호 모양이 시작하는 줄 번호(1부터, 겹치지 않게). 숫자는 돌려주지 않는다.

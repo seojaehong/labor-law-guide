@@ -10,6 +10,8 @@
 
 let kordocP = null;
 /** kordoc 을 처음 쓸 때 한 번만 불러온다. 실패하면 다음 호출에서 다시 시도한다(실패한 약속을 붙잡아 두지 않는다) */
+import { docTexts } from './common.mjs';
+
 export function loadKordoc() {
   kordocP ??= import('kordoc').catch((e) => {
     kordocP = null;
@@ -36,6 +38,18 @@ export async function hangulKind(bytes) {
 }
 
 const NOT_HANGUL = '한글 문서(HWP 5.x 또는 hwpx)가 아닙니다. 옛 HWP 3.x·암호 문서는 한글에서 hwpx 로 저장해 다시 주세요.';
+
+/**
+ * 주민번호 검사용 본문 글(줄 단위) — hwpx 는 문단 글(+미리보기), HWP 5.x 는 kordoc 으로 다시 읽은 마크다운에서
+ * 강조 표시(**·__)를 지우고 표 칸·태그·<br> 를 줄로 나눈다(옆 칸 숫자끼리 잇지 않게). 읽지 못하면 null.
+ */
+export async function hangulText(bytes) {
+  if (startsWith(bytes, ZIP_MAGIC)) return (await docTexts(bytes, 'hwpx')).join('\n');
+  const k = await loadKordoc();
+  const r = await k.parse(toAb(bytes), { ocr: false, images: false, layoutTables: 'keep' });
+  if (!r.success) return null;
+  return String(r.markdown).replace(/\*\*|__/g, '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '\n').replace(/\|/g, '\n');
+}
 
 // ── 판정·정리 도우미(순수 함수, 시험에서 직접 부른다) ──
 

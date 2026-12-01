@@ -14,9 +14,9 @@ import path from 'node:path';
 import { mdHwpxSummary, mdToHwpx, parseMarkdown } from '@/lib/md-hwpx';
 import { fillCells, replaceText } from '@/lib/md-hwpx/postedit';
 import { mdToHwpxWithTemplate } from '@/lib/md-hwpx/template';
-import { argsLookLikeRrn, docHasRrn, mask, text, textHasRrn, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, docTexts, mask, newRrnNumbers, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
 import { DETAIL_SCHEMA, GENRE_SCHEMA, LABEL_SCHEMA, NORM_CHECKS_SCHEMA, normsResult, proseResult, rhetoricResult, rrnStop, semanticResult, TEXT_SCHEMA } from '../lib/prose/toego.mjs';
-import { capSkipped, decodeMarkdown, fillHangul, hangulKind, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
+import { capSkipped, decodeMarkdown, fillHangul, hangulKind, hangulText, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
 import { rewriteResult, rewriteRrnStop } from '../lib/prose/preserve.mjs';
 import { StampStop, stampExhibitPdf } from '../lib/exhibit-stamp.mjs';
 import { fileURLToPath } from 'node:url';
@@ -165,7 +165,7 @@ export function registerDocs(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ edits: a.edits, fills: a.fills })) return fail(RRN_STOP);
+      if (valuesHaveRrn({ edits: a.edits, fills: a.fills })) return fail(RRN_STOP, RRN_FAIL);
       const src = String(a.file).trim();
       if (!/\.hwpx$/i.test(src)) return fail('hwpx 파일만 받습니다.');
       if (!fs.existsSync(src) || !fs.statSync(src).isFile()) return fail(`파일이 없습니다: ${src}`);
@@ -178,6 +178,9 @@ export function registerDocs(server) {
         let preview = [];
         if (a.edits?.length) ({ bytes, preview } = await replaceText(bytes, a.edits));
         if (a.fills?.length) bytes = await fillCells(bytes, a.fills);
+        // 편집 둘을 이어 붙여 생긴 번호처럼 원본에 없던 번호가 만든 문서에 생기면 쓰기 전에 멈춘다(원본에 있던 번호는 그대로 둔다, #336 G4 후속)
+        const orig = new Uint8Array(fs.readFileSync(src));
+        if (newRrnNumbers((await docTexts(orig, 'hwpx')).join('\n'), (await docTexts(bytes, 'hwpx')).join('\n'))) return fail(RRN_STOP, RRN_FAIL);
         fs.mkdirSync(path.dirname(out), { recursive: true });
         if (!writeNew(out, bytes)) return fail(EXISTS_EDIT, { exists: out });
         return text({ ok: true, file: { path: out, bytes: bytes.length }, edits: preview, fills: a.fills?.length ?? 0, notice: '서식(header)은 그대로입니다. 한글에서 열어 고치기 전후 쪽마다 첫 줄과 끝 줄을 대조해 주세요.' });
@@ -231,6 +234,12 @@ export function registerDocs(server) {
     }
   };
   const written = (w, out) => (w.exists ? fail(EXISTS_EDIT, { exists: out }) : fail(w.error));
+  /** 결과 문서에 원본에 없던 주민번호 모양이 생겼나(번호별 개수, 굵게로 나눈 번호·대시 모양 포함). 결과를 못 읽으면 멈추는 쪽으로 */
+  const newRrnIn = async (srcBytes, outBytes) => {
+    const after = await hangulText(outBytes);
+    if (after === null) return true;
+    return newRrnNumbers((await hangulText(srcBytes)) ?? '', after);
+  };
 
   server.registerTool(
     'read_hwp_as_markdown',
@@ -293,7 +302,7 @@ export function registerDocs(server) {
       annotations: WRITES,
     },
     guard(async (a) => {
-      if (argsLookLikeRrn({ values: a.values })) return fail(RRN_STOP);
+      if (valuesHaveRrn({ values: a.values })) return fail(RRN_STOP, RRN_FAIL);
       const f = readHangulFile(a.file);
       if (f.error) return fail(f.error);
       const out = String(a.outFile ?? '').trim();
@@ -302,6 +311,7 @@ export function registerDocs(server) {
       if (!a.values || !Object.keys(a.values).length) return fail('values 를 주세요.');
       const r = await fillHangul(f.bytes, a.values, { out: out.toLowerCase().endsWith('.hwpx') ? 'hwpx' : 'hwp', requireUnique: a.requireUnique !== false });
       if (r.refused) return fail(r.refused, { collisions: r.collisions });
+      if (await newRrnIn(f.bytes, r.bytes)) return fail(RRN_STOP, RRN_FAIL);
       const w = writeOut(out, r.bytes);
       if (!w.ok) return written(w, out);
       const missing = r.verified?.missing ?? [];
@@ -363,6 +373,7 @@ export function registerDocs(server) {
       const capped = capSkipped(r.skipped);
       const report = { applied: r.applied, ...capped, partialCount: v.partialCount, warnings: r.warnings, verification: r.verification, changes: r.changes };
       if (!r.success) return fail(`되쓰지 못했습니다: ${r.error}`, report);
+      if (await newRrnIn(f.bytes, r.bytes)) return fail(RRN_STOP, RRN_FAIL);
       const w = writeOut(out, r.bytes);
       if (!w.ok) return written(w, out);
       return text({
