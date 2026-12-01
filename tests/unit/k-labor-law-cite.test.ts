@@ -1,7 +1,7 @@
 // verify_law_citations 의 인용 추출(parseLawCitations)·법령명 목록 — 네트워크 없음. G4 3인 재현 입력(261201)
 import { describe, expect, it } from 'vitest';
 
-import { parseLawCitations } from '../../tools/k-labor/lib/law-cite.mjs';
+import { articleUnits, BLOCKING, judgeUnit, parseLawCitations } from '../../tools/k-labor/lib/law-cite.mjs';
 import { LAW_BY_KEY, LAW_NAMES, nameKey } from '../../tools/k-labor/lib/law-names.mjs';
 
 type Cite = { kind: string; label: string; law?: string; lawId?: string | null; reason?: string; viaSame?: string };
@@ -88,6 +88,177 @@ describe('조문 인용 추출 — 법령 이름은 목록에 있는 것만', ()
       parseLawCitations(s.slice(0, 300_000));
       expect(performance.now() - t0, s.slice(0, 12)).toBeLessThan(3_000);
     }
+  });
+});
+
+// G4 2차(아스트라·오푸스·페이블, 40a8bd21 대상) 재현 입력 — G4r2_수렴표.md A1~A17
+describe('G4 2차 — 인용 추출', () => {
+  const kinds = (s: string) => (parseLawCitations(s).cites as Cite[]).map((c) => c.kind);
+
+  it('A11 「조의 + 수량」은 가지번호가 아니다', () => {
+    expect(rows('근로기준법 제26조의 30일 전에 예고한다')).toEqual(['check 근로기준법 제26조']);
+    expect(rows('근로기준법 제60조 제6항 제2호의 3가지 경우')).toEqual(['check 근로기준법 제60조 제6항 제2호']);
+    expect(rows('근로기준법 제76조의3 제1항')).toEqual(['check 근로기준법 제76조의3 제1항']);
+  });
+
+  it('A12 「각 목」「각 호」는 목·호 번호가 아니다', () => {
+    expect(rows('근로기준법 제60조 제6항 제1호 각 목 외의 부분')).toEqual(['check 근로기준법 제60조 제6항 제1호']);
+    expect(rows('근로기준법 제60조 제6항 각 호')).toEqual(['check 근로기준법 제60조 제6항']);
+  });
+
+  it('A10 낫표 안 시행령(「근로기준법 시행령」 제N조)과 그 뒤 약칭', () => {
+    expect(rows('「근로기준법 시행령」 제2조 제1항')).toEqual(['check 근로기준법 시행령 제2조 제1항']);
+    expect(rows('「근로기준법 시행령」(이하 "영"이라 한다) 제2조. 영 제3조')).toEqual(['check 근로기준법 시행령 제2조', 'check 근로기준법 시행령 제3조']);
+  });
+
+  it('A7 목록 밖 법령(조 없이 언급·시행령 포함)은 앞 법령 자리를 바꾼다, 모법 없는 시행령은 보류', () => {
+    expect(rows('근로기준법 제60조. 「가상지원법」에 따른 업무는 같은 법 제102조에 따른다.')).toEqual(['check 근로기준법 제60조', 'skip 가상지원법 제102조']);
+    expect(rows('근로기준법 제43조. 출입국관리법 시행령 제88조')).toEqual(['check 근로기준법 제43조', 'skip 출입국관리법 시행령 제88조']);
+    expect(rows('근로기준법 제60조. 출입국관리법은 체류를 정하고, 같은 법 제120조가 벌칙이다.')).toEqual(['check 근로기준법 제60조', 'skip 출입국관리법 제120조']);
+    expect(rows('근로기준법 제60조. 공무원연금법상 제64조, 같은 법 제65조')).toEqual(['check 근로기준법 제60조', 'skip 공무원연금법 제64조', 'skip 공무원연금법 제65조']);
+    expect(kinds('회사 취업규칙은 근로기준법 제23조를 따르고 같은 규칙 제45조가 절차를 정한다.')).toEqual(['check', 'unresolved']);
+    expect(rows('산업안전보건기준에 관한 규칙 제42조, 같은 규칙 제43조')).toEqual(['check 산업안전보건기준에 관한 규칙 제42조', 'check 산업안전보건기준에 관한 규칙 제43조']);
+    expect(rows('안전보건규칙 제42조. 같은 규칙 제43조')).toEqual(['check 산업안전보건기준에 관한 규칙 제42조', 'check 산업안전보건기준에 관한 규칙 제43조']);
+    expect(kinds('## 2\n시행령 제5조')).toEqual(['unresolved']);
+    // 「방법」「적법」 같은 낱말은 법령 이름이 아니다 — 앞 법령을 끊지 않는다
+    expect(rows('근로기준법 제60조. 이 방법은 적법하고, 같은 법 제54조도 같다.')).toEqual(['check 근로기준법 제60조', 'check 근로기준법 제54조']);
+  });
+
+  it('A8 구법 표지는 같은 법·동법·시행령·약칭이 물려받는다, 약칭 정의 괄호는 구법이 아니다', () => {
+    expect(rows('구 근로기준법 제60조 및 같은 법 제102조')).toEqual(['skip 구 근로기준법 제60조', 'skip 구 근로기준법 제102조']);
+    expect(kinds('구 근로기준법(2019. 1. 15. 법률 제16270호로 개정되기 전의 것) 제60조, 같은 법 제102조, 동법 시행령 제2조')).toEqual(['skip', 'skip', 'skip']);
+    expect(kinds('구 근로기준법(이하 "구법"이라 한다) 제60조. 구법 제102조')).toEqual(['skip', 'skip']);
+    expect(kinds('(구) 근로기준법 제60조')).toEqual(['skip']);
+    expect(rows('근로기준법(이하 "개정법"이라 한다) 제102조')).toEqual(['check 근로기준법 제102조']);
+  });
+
+  it('A9 약칭은 정의한 자리부터, 인용블록 정의는 블록 안만, 「(이하 같다)」는 약칭 아님', () => {
+    expect(rows('근로기준법(이하 "준거법"이라 한다). 준거법 제102조.\n> 최저임금법(이하 "준거법"이라 한다).')).toEqual(['check 근로기준법 제102조']);
+    expect(rows('근로기준법(이하 "법"이라 한다) 제60조. 법 제54조. 최저임금법(이하 "법"이라 한다) 제6조. 법 제7조')).toEqual([
+      'check 근로기준법 제60조', 'check 근로기준법 제54조', 'check 최저임금법 제6조', 'check 최저임금법 제7조',
+    ]);
+    const before = parseLawCitations('법 제5조. 「근로기준법」(이하 "법"이라 한다) 제23조. 법 제26조');
+    expect((before.cites as Cite[]).map((c) => c.label)).toEqual(['근로기준법 제23조', '근로기준법 제26조']);
+    expect(before.unbound).toEqual([1]);
+    expect(rows('「근로기준법」(이하 같다) 제60조. 같다 제1조')).toEqual(['check 근로기준법 제60조']);
+    // 정의 약칭이 목록 이름을 덮지 않는다
+    expect(rows('「최저임금법」(이하 "근로기준법"이라 한다) 제6조. 근로기준법 제60조')).toEqual(['check 최저임금법 제6조', 'check 근로기준법 제60조']);
+  });
+
+  it('A2 빈 약칭은 등록하지 않는다', () => {
+    expect(rows('「근로기준법」(이하 "··"이라 한다) 제1조')).toEqual(['check 근로기준법 제1조']);
+  });
+
+  it('A13 경로 읽기 — CRLF·조와 항 사이 줄바꿈·문장 뒤 같은 조·같은 조는 조만 물려받음·가목 및 나목·제1항, 2항', () => {
+    expect(rows('근로기준법\r\n제102조')).toEqual(['check 근로기준법 제102조']);
+    expect(rows('근로기준법 제60조\n제3항')).toEqual(['check 근로기준법 제60조 제3항']);
+    expect(rows('근로기준법 제54조제2항. 같은 조 제9항.')).toEqual(['check 근로기준법 제54조 제2항', 'check 근로기준법 제54조 제9항']);
+    expect(rows('근로기준법 제60조제6항제1호 및 같은 조 제2호')).toEqual(['check 근로기준법 제60조 제6항 제1호', 'check 근로기준법 제60조 제2호']);
+    expect(rows('근로기준법 제60조제6항제1호 가목 및 나목')).toEqual(['check 근로기준법 제60조 제6항 제1호 가목', 'check 근로기준법 제60조 제6항 제1호 나목']);
+    expect(rows('근로기준법 제60조 제1항, 2항')).toEqual(['check 근로기준법 제60조 제1항', 'check 근로기준법 제60조 제2항']);
+    expect(rows('근로기준법 제60조(2020. 3. 31. 개정) 제1항')).toEqual(['check 근로기준법 제60조 제1항']);
+    expect(parseLawCitations('같은 조 제2항은 이렇다').unbound).toEqual([1]);
+    expect(kinds('근로기준법 제60조제4항부터 제2항까지')).toEqual(['unresolved', 'unresolved']);
+    expect(kinds('근로기준법 제60조의0')).toEqual(['unresolved']);
+  });
+
+  it('A17 외국법·개정안·글자마다 띄운 이름은 대조하지 않는다', () => {
+    expect(kinds('프랑스 민법 제1382조')).toEqual(['skip']);
+    expect(kinds('근로기준법(안) 제120조')).toEqual(['skip']);
+    expect(kinds('보 상 법 제5조').filter((k) => k === 'check')).toEqual([]);
+    expect(rows('근로자퇴직급여보장법 제8조')).toEqual(['check 근로자퇴직급여 보장법 제8조']);
+  });
+
+  it('A14 공백 덩어리·약칭 정의 반복도 빠르다', () => {
+    const cases = [`근로기준법 제60조${' '.repeat(299_000)}`, `가법${' '.repeat(299_000)}`, '「근로기준법」(이하 "가나"이라 한다) 제1조 '.repeat(8_000), `근로기준법${'\t'.repeat(299_000)}제1조`];
+    for (const s of cases) {
+      const t0 = performance.now();
+      parseLawCitations(s.slice(0, 300_000));
+      expect(performance.now() - t0, s.slice(0, 12)).toBeLessThan(3_000);
+    }
+  });
+});
+
+describe('G4 2차 — 리뷰어 재현 스크립트 보강', () => {
+  const kinds = (s: string) => (parseLawCitations(s).cites as Cite[]).map((c) => c.kind);
+
+  it('띄어 쓴 긴 목록 밖 법령·그 시행령은 대조하지 않고, 끝이 목록 이름이면 목록 법령으로 읽는다', () => {
+    expect(kinds('근로기준법 제5조. 국가를 당사자로 하는 계약에 관한 법률 시행령 제76조')).toEqual(['check', 'skip']);
+    expect(kinds('근로기준법 제5조. 고용정책 기본법 시행령 제31조 제2항')).toEqual(['check', 'skip']);
+    expect(rows('근로기준법 제5조. 그리고 중대재해 처벌 등에 관한 법률 제4조')).toEqual(['check 근로기준법 제5조', 'check 중대재해 처벌 등에 관한 법률 제4조']);
+    expect(rows('근로기준법 제5조. 국가를 당사자로 하는 계약에 관한 법률은 다르고, 같은 법 제7조')).toEqual(['check 근로기준법 제5조', 'skip 국가를 당사자로 하는 계약에 관한 법률 제7조']);
+  });
+
+  it('일반 낱말 약칭·앞에 다른 말이 붙은 이름·조 뒤 구법 괄호', () => {
+    expect(kinds('근로기준법(이하 "규정"이라 한다) 제5조. 회사 규정 제300조')).toEqual(['check']);
+    expect(kinds('공무원 노조법 제17조, 국제 형법 제400조, 개정 근로기준법 제120조')).toEqual(['skip', 'skip', 'skip']);
+    expect(kinds('산업안전보건법 제66조의2(2019. 1. 15. 전부 개정되기 전의 것)')).toEqual(['skip']);
+  });
+
+  it('전각 괄호·같은 법률·동령·줄 끝 법령 이름 뒤 사규 조문 줄·읽지 못한 목 번호', () => {
+    expect(rows('근로기준법（이하 “법”） 제5조. 법 제6조')).toEqual(['check 근로기준법 제5조', 'check 근로기준법 제6조']);
+    expect(rows('근로기준법 제5조. 같은 법률 제6조')).toEqual(['check 근로기준법 제5조', 'check 근로기준법 제6조']);
+    expect(rows('근로기준법 시행령 제5조, 동령 제9조')).toEqual(['check 근로기준법 시행령 제5조', 'check 근로기준법 시행령 제9조']);
+    const head = parseLawCitations('이 사건에 적용되는 법령은 근로기준법\n제120조(징계) 회사는 다음 각 호의 징계를 할 수 있다.');
+    expect(head.cites).toEqual([]);
+    expect(head.unbound).toEqual([2]);
+    expect(rows('근로기준법 제12조 제3호 허목, 근로기준법 제12조 제3호 갸목')).toEqual(['check 근로기준법 제12조 제3호 허목', 'unresolved 근로기준법 제12조 제3호']);
+  });
+});
+
+describe('G4 2차 — 판정(합성 조문 단위)', () => {
+  const law = (units: unknown[]) => ({ 조문: { 조문단위: units } });
+  const U = (no: string, extra: Record<string, unknown> = {}) => ({ 조문번호: no, 조문여부: '조문', 조문제목: '합성', 조문내용: `제${no}조(합성) 합성 본문이다.`, ...extra });
+  const P = (p: Record<string, unknown>) => ({ artNo: 5, artBranch: null, title: null, paragraph: null, item: null, mok: null, part: null, ...p });
+  const judge = (units: unknown[], p: Record<string, unknown>, ymd = '20261210') => judgeUnit(articleUnits(law(units)), P(p), ymd).verdict;
+
+  it('A3 손상 응답 — 조문여부 없는 단위·항 번호 못 읽음·빈 항 내용은 차단·일치하지 않는다', () => {
+    expect(articleUnits(law([U('1'), { 조문번호: '5', 조문내용: '제5조 합성' }]))).toBeNull();
+    const hs = [{ 항번호: '①', 항내용: '① 합성 첫째' }, { 항내용: '② 번호 칸 없는 둘째' }];
+    expect(judge([U('5', { 항: hs })], { paragraph: 2 })).toBe('확인 못 함');
+    expect(judge([U('5', { 항: [{ 항번호: '①', 항내용: '① 합성' }, { 항번호: '②', 항내용: '' }] })], { paragraph: 2 })).toBe('확인 못 함');
+  });
+
+  it('A4 기준일 뒤 시행 — 조문시행일자·참고자료 나열(및·축약), 삭제 판정보다 먼저', () => {
+    expect(judge([U('5', { 조문시행일자: '20270101' })], {})).toBe('확인 못 함');
+    const hs = [{ 항번호: '①', 항내용: '① 합성' }, { 항번호: '②', 항내용: '② 합성' }];
+    expect(judge([U('5', { 항: hs, 조문참고자료: '[시행일: 2027.1.1] 제5조제1항 및 제2항' })], { paragraph: 2 })).toBe('확인 못 함');
+    expect(judge([U('5', { 조문내용: '제5조 삭제 <2026.12.1>', 조문참고자료: '[시행일: 2027.1.1] 제5조' })], {})).toBe('확인 못 함');
+  });
+
+  it('A5 조 제목 「삭제」여도 본문이 살아 있으면 삭제된 조문이 아니다', () => {
+    expect(judge([U('5', { 조문제목: '삭제', 조문내용: '제5조(삭제) 합성 기록의 보존기간이 지나면 해당 기록을 삭제한다.' })], {})).toBe('일치');
+    expect(judge([U('5', { 조문제목: '삭제', 조문내용: '제5조(삭제)' })], {})).toBe('삭제된 조문');
+  });
+
+  it('A6 단서·전단·후단 — 그 단위 자체 글로만 확인, 못 하면 보류(차단 아님)', () => {
+    const one = [{ 항번호: '①', 항내용: '① 합성 책임을 진다. 그러나 합성 사유가 있으면 그러하지 아니하다.' }];
+    expect(judge([U('5', { 항: one })], { paragraph: 1, part: '단서' })).toBe('확인 못 함');
+    const child = [{ 항번호: '①', 항내용: '① 다음 각 호와 같다.', 호: [{ 호번호: '1.', 호내용: '1. 합성. 다만, 합성 예외' }] }];
+    expect(judge([U('5', { 항: child })], { paragraph: 1, part: '단서' })).toBe('확인 못 함');
+    expect(judge([U('5', { 항: [{ 항번호: '①', 항내용: '① 합성 원칙이다. 다만, 합성 예외이다.' }] })], { paragraph: 1, part: '단서' })).toBe('일치');
+    expect(judge([U('5', { 항: [{ 항번호: '①', 항내용: '① 한 문장뿐이다.' }] })], { paragraph: 1, part: '후단' })).toBe('확인 못 함');
+    expect(judge([U('5', { 항: [{ 항번호: '①', 항내용: '① 앞 문장이다. 이 경우 뒤 문장이다.' }] })], { paragraph: 1, part: '후단' })).toBe('일치');
+    expect(BLOCKING.has('단서 없음')).toBe(false);
+  });
+
+  it('범위 삭제·호가지번호 칸·항 배열 없이 ①② 든 본문', () => {
+    const range = [U('20', { 조문내용: '제20조 내지 제22조 삭제 <2020.1.1>' }), U('23')];
+    expect(judge(range, { artNo: 21 })).toBe('삭제된 조문');
+    expect(judge(range, { artNo: 20 })).toBe('삭제된 조문');
+    expect(judge(range, { artNo: 30 })).toBe('조문 없음');
+    const ho = [{ 항번호: '①', 항내용: '① 각 호', 호: [{ 호번호: '1.', 호내용: '1. 합성' }, { 호번호: '1.', 호가지번호: '2', 호내용: '1의2. 합성 가지호' }] }];
+    expect(judge([U('5', { 항: ho })], { paragraph: 1, item: { n: 1, b: 2 } })).toBe('일치');
+    expect(judge([U('5', { 조문내용: '제5조(합성) ① 합성 첫째. ② 합성 둘째.' })], { paragraph: 2 })).toBe('확인 못 함');
+  });
+
+  it('A16 가드 — 목 구조 없음·호 번호 못 읽음은 보류, 삭제 표지만 남은 조는 차단', () => {
+    const ho = [{ 항번호: '①', 항내용: '① 각 호', 호: [{ 호번호: '1.', 호내용: '1. 합성' }] }];
+    expect(judge([U('5', { 항: ho })], { paragraph: 1, item: { n: 1, b: null }, mok: '가' })).toBe('확인 못 함');
+    const badHo = [{ 항번호: '①', 항내용: '① 각 호', 호: [{ 호번호: '1.', 호내용: '1. 합성' }, { 호번호: '둘', 호내용: '둘 합성' }] }];
+    expect(judge([U('5', { 항: badHo })], { paragraph: 1, item: { n: 2, b: null } })).toBe('확인 못 함');
+    expect(judge([U('5', { 조문내용: '제5조 삭제 <2020.1.1>' })], {})).toBe('삭제된 조문');
+    expect(judge([U('5')], { artNo: 6 })).toBe('조문 없음');
   });
 });
 

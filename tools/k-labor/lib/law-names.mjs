@@ -64,11 +64,15 @@ export const nameKey = (s) => String(s ?? '').replace(/[\s·ㆍ・.]/g, '');
 export const LAW_BY_KEY = new Map();
 for (const [law, lawId, ...alias] of LAW_NAMES) for (const n of [law, ...alias]) LAW_BY_KEY.set(nameKey(n), { law, lawId });
 
-/** 문서 글에서 목록 이름을 찾는 정규식 조각 — 긴 이름 먼저, 공백은 있어도 없어도, 가운뎃점은 ㆍ·・. 아무거나 */
+/**
+ * 문서 글에서 목록 이름을 찾는 정규식 조각 — 긴 이름 먼저. 공백은 공식 이름에 공백이 있는 자리만(있어도 없어도),
+ * 가운뎃점은 ㆍ·・. 아무거나. 글자마다 띄운 「보 상 법」을 상법으로 읽지 않는다(G4 2차 A17). 글의 공백 덩어리는 parseLawCitations 가 한 칸으로 접는다.
+ */
 export function lawNamePattern(extra = []) {
-  const forms = [...new Set([...LAW_NAMES.flatMap(([law, , ...a]) => [law, ...a]), ...extra])].sort((a, b) => nameKey(b).length - nameKey(a).length);
+  const forms = [...new Set([...LAW_NAMES.flatMap(([law, , ...a]) => [law, ...a]), ...extra])]
+    .filter((f) => nameKey(f))
+    .sort((a, b) => nameKey(b).length - nameKey(a).length);
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return forms
-    .map((f) => [...f.replace(/\s+/g, '')].map((ch) => (/[ㆍ·・.]/.test(ch) ? '[ㆍ·・.]?' : esc(ch))).join('[ \\t]*'))
-    .join('|');
+  const word = (w) => [...w].map((ch) => (/[ㆍ·・.]/.test(ch) ? '[ㆍ·・.]?' : esc(ch))).join('');
+  return forms.map((f) => f.trim().split(/\s+/).map(word).join(' ?')).join('|');
 }

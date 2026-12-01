@@ -47,8 +47,9 @@ const errMsg = (e) => (e instanceof DrfError ? e.message : `법제처 조회 중
 const N = (max) => z.number().int().min(1).max(max);
 const MAX_CITES = 300;
 const MAX_LAWS = 15;
-// verify_law_citations 도구 전체 시간 한도 — 넘으면 남은 법령은 「확인 못 함」(시험은 env 로 줄인다)
-const VERIFY_DEADLINE_MS = () => Number(process.env.K_LABOR_LAW_VERIFY_DEADLINE_MS ?? 90_000);
+const MAX_ROWS = 5_000;
+// verify_law_citations 도구 전체 시간 한도(처리기 진입부터) — 넘으면 남은 법령은 「확인 못 함」. MCP 클라이언트 기본 요청 시한(60초)보다 짧게(시험은 env 로 줄인다)
+const VERIFY_DEADLINE_MS = () => Number(process.env.K_LABOR_LAW_VERIFY_DEADLINE_MS ?? 50_000);
 /** 약속을 ms 안에 못 끝내면 VerifyTimeout 으로 거절(진행 중인 조회는 버린다) */
 function withTimeout(p, ms) {
   let t;
@@ -69,8 +70,10 @@ const iso8 = (d) => (d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}
 /**
  * 법령 이름(또는 법령 ID)·날짜 → 그날 시행 중인 판과 그 본문. 못 찾으면 { result } (도구가 그대로 돌려줄 실패 JSON).
  * get_law_articles·verify_law_citations 가 같이 쓴다. 목록에서 고른 판과 받은 본문이 같은 판인지 대조한다(fetchLawVerified).
+ * strict(verify_law_citations): 법제처 공식 이름이 넣은 이름과 글자까지 같아야 하고(약칭으로 맞은 다른 법령을 쓰지 않는다),
+ * 판 목록은 일찍 멈추지 않고 끝까지 읽는다(다 읽지 못하면 판을 확정하지 않는다) — G4 2차 A1
  */
-async function lawAt(name, lawIdArg, ymd, day) {
+async function lawAt(name, lawIdArg, ymd, day, { strict = false } = {}) {
   let lawId = lawIdArg;
   let official = '';
   let idLaw = null; // 법령 ID 로 받은 현행 본문 — 고른 판과 같으면 다시 받지 않는다
@@ -78,6 +81,7 @@ async function lawAt(name, lawIdArg, ymd, day) {
     const { hit, candidates } = await resolveLaw(name);
     if (!hit) return { result: { ok: false, error: NOT_FOUND_LAW, candidates } };
     if (lawId && hit.lawId !== lawId) return { result: { ok: false, error: `law(${hit.law}, 법령 ID ${hit.lawId})와 lawId(${lawId})가 서로 다른 법령입니다.` } };
+    if (strict && normName(hit.law) !== normName(name)) return { result: { ok: false, error: `법제처가 찾은 법령(${hit.law})의 공식 이름이 「${name}」과 다릅니다.` } };
     lawId = hit.lawId;
     official = hit.law;
   } else {
@@ -87,7 +91,8 @@ async function lawAt(name, lawIdArg, ymd, day) {
     if (!official) return { result: { ok: false, error: `법령 ID ${lawId}의 법령을 법제처에서 찾지 못했습니다.` } };
   }
   const shift = `${Number(ymd.slice(0, 4)) - 3}${ymd.slice(4)}`;
-  const { version: v, complete } = await searchVersionAt({ query: official }, (x) => x.lawId === lawId, ymd, { stopBefore: shift, maxPages: 5 });
+  const { version: v, complete } = await searchVersionAt({ query: official }, (x) => x.lawId === lawId, ymd, { stopBefore: strict ? null : shift, maxPages: 5 });
+  if (strict && !complete) return { result: { ok: false, error: `${official} 판 목록을 끝까지 읽지 못해 ${day}에 시행 중인 판을 확정하지 못했습니다.`, searchComplete: false } };
   if (!v) {
     return {
       result: {
@@ -478,7 +483,7 @@ export function registerLaw(server) {
       description:
         '문서 글에서 조문 인용(「법령명 제N조(의M)(제목) 제N항 제N호(의M) 가목 단서」, 「, 제N조」「및 제N항」「같은 조」 열거, 「같은 법」「동법」「같은 영」「시행령」, 문서 안 「(이하 "X")」 약칭)을 뽑아, 그날(asOf, 기본 오늘) 시행 중인 판의 조문 구조(항·호·목 번호)와 대조한다(env LAW_OC 필요). ' +
         '법령 이름은 엔진에 든 목록(노동·민사·형사·행정·세법 등 주요 법령과 그 시행령·시행규칙, 흔한 약칭)에 있는 것만 법령으로 읽고 법제처에는 그 공식 이름만 보낸다 — 목록 밖 이름(취업규칙·단체협약·사내 규정·행정규칙 등)은 묻지 않고 「대조 대상 아님」. ' +
-        '판정 = 일치(인용 전체를 확인) / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 목 없음 / 삭제된 목 / 단서 없음(여기까지 차단) / 제목 다름 · 확인 못 함(조회 실패·응답 불완전·기준일 뒤 시행 부분·어느 항인지 모름 — 보류) / 대조 대상 아님(목록 밖 이름·구법·부칙·인용블록). ' +
+        '판정 = 일치(인용 전체를 확인) / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 목 없음 / 삭제된 목(여기까지 차단 — 완전한 본문에서 확인한 것만) / 제목 다름 · 확인 못 함(조회 실패·응답 불완전·공식 이름 불일치·기준일 뒤 시행 부분·어느 항인지 모름·단서·전단·후단을 그 단위 글에서 확인 못 함·모법을 정할 수 없는 「같은 영」「시행령」 — 보류) / 대조 대상 아님(목록 밖 이름·구법·부칙·인용블록). ' +
         'gate = block(차단 판정 있음) · hold(보류 판정 있음) · pass. 법령 이름 없이 쓴 「제N조」는 대조하지 않고 unbound 로 줄 번호를 센다. 수량(일수·금액) 대조는 하지 않는다. 판결 인용문 대조는 check_citations.',
       inputSchema: {
         text: z.string().min(1).max(300_000).describe('대조할 문서 글(마크다운·평문)'),
@@ -491,9 +496,11 @@ export function registerLaw(server) {
       const day = dayOf(a.asOf);
       if (!day) return fail('asOf 는 YYYY-MM-DD 로 적어 주세요.');
       const ymd = day.replace(/-/g, '');
+      const deadline = Date.now() + VERIFY_DEADLINE_MS(); // 처리기 진입부터 — 글 읽기 시간도 한도에 든다
       const { cites, unbound } = parseLawCitations(a.text);
-      if (cites.length > MAX_CITES) return fail(`조문 인용이 ${cites.length}개입니다. ${MAX_CITES}개까지 한 번에 대조합니다 — 문서를 나눠 넣어 주세요.`);
-      const deadline = Date.now() + VERIFY_DEADLINE_MS();
+      const nCheck = cites.filter((c) => c.kind === 'check').length; // 대조 대상 아님은 세지 않는다(G4 2차 A15)
+      if (nCheck > MAX_CITES) return fail(`대조할 조문 인용이 ${nCheck}개입니다. ${MAX_CITES}개까지 한 번에 대조합니다 — 문서를 나눠 넣어 주세요.`);
+      if (cites.length > MAX_ROWS) return fail(`조문 인용(대조 대상 아님 포함)이 ${cites.length}개입니다. ${MAX_ROWS}개까지 받습니다 — 문서를 나눠 넣어 주세요.`);
       const laws = new Map(); // 공식 이름 → { units, version, law } | { verdict, note }
       for (const c of cites) {
         if (c.kind !== 'check' || laws.has(c.law)) continue;
@@ -502,7 +509,7 @@ export function registerLaw(server) {
         if (left <= 0) { laws.set(c.law, { verdict: '확인 못 함', note: '도구 시간 한도를 넘어 조회하지 않았습니다.' }); continue; }
         try {
           // 목록 이름(공식 이름 또는 그 시행령·시행규칙)만 보낸다. 법률은 목록의 법령 ID 와 맞는지도 본다
-          const at = await withTimeout(lawAt(c.law, c.lawId, ymd, day), left);
+          const at = await withTimeout(lawAt(c.law, c.lawId, ymd, day, { strict: true }), left);
           if (at.result) {
             const note = at.result.candidates ? '목록에 있는 이름이지만 그날 시행 중인 판을 법제처에서 찾지 못했습니다.' : at.result.error;
             laws.set(c.law, { verdict: '확인 못 함', note });
@@ -519,7 +526,7 @@ export function registerLaw(server) {
       const rows = cites.map((c) => {
         const base = { citation: c.label, line: c.line, ...(c.viaSame ? { resolvedFrom: c.viaSame } : {}) };
         if (c.kind === 'skip') return { ...base, verdict: '대조 대상 아님', note: c.reason };
-        if (c.kind === 'unresolved') return { ...base, verdict: '확인 못 함', note: '「같은 법」이 가리키는 법령이 같은 묶음(제목·인용블록 경계 안)에 없습니다.' };
+        if (c.kind === 'unresolved') return { ...base, verdict: '확인 못 함', note: c.reason ?? '인용이 가리키는 법령·조문을 정하지 못했습니다.' };
         const L = laws.get(c.law);
         if (!L.units) return { ...base, verdict: L.verdict, ...(L.note ? { note: L.note } : {}) };
         return { ...base, ...judgeUnit(L.units, c.path, ymd) };
