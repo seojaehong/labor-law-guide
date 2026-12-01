@@ -218,6 +218,49 @@ describe('law 도구', () => {
     expect(calls.filter((c) => c.target === 'eflaw' && c.MST).length).toBe(1);
   });
 
+  it('verify_law_citations — 조문 인용을 원문과 대조(실존·삭제·항·호·숫자), 법제처에는 법령명만 보낸다', async () => {
+    const doc = [
+      '근로기준법 제60조제1항에 따라 1년간 80퍼센트 이상 출근한 근로자에게 15일의 유급휴가를 준다.',
+      '같은 법 제54조 제1항은 근로시간이 4시간이면 30분 이상의 휴게를 주도록 한다.',
+      '「근로기준법」 제43조의6에 따라 자료를 요청한다.',
+      '근로기준법 제116조 제1항에 따라 1천만원 이하의 과태료를 부과한다.',
+      '근로기준법 제60조 제1항에 따라 20일의 유급휴가를 준다.',
+      '근로기준법 제102조에 따른다.',
+      '근로기준법 제60조 제3항에 따른다.',
+      '근로기준법 제60조 제9항에 따른다.',
+      '근로기준법 제116조 제2항 제9호를 위반한 자.',
+      '근로기준법 제200조에 따른다.',
+      '없는특별법 제3조에 따른다.',
+      '「근로감독관 집무규정」 제68조에 따른다.',
+    ].join('\n');
+    const r = await run('verify_law_citations', { text: doc, asOf: '2026-12-10' });
+    expect(r.ok).toBe(true);
+    const v = r.rows.map((x: { citation: string; verdict: string }) => `${x.citation} → ${x.verdict}`);
+    expect(v).toEqual([
+      '근로기준법 제60조 제1항 → 일치',
+      '근로기준법 제54조 제1항 → 일치',
+      '근로기준법 제43조의6 → 일치',
+      '근로기준법 제116조 제1항 → 일치',
+      '근로기준법 제60조 제1항 → 숫자 원문에 없음',
+      '근로기준법 제102조 → 삭제된 조문',
+      '근로기준법 제60조 제3항 → 삭제된 항',
+      '근로기준법 제60조 제9항 → 항 없음',
+      '근로기준법 제116조 제2항 제9호 → 호 없음',
+      '근로기준법 제200조 → 조문 없음',
+      '없는특별법 제3조 → 법령 없음',
+      '근로감독관 집무규정 제68조 → 대조 대상 아님',
+    ]);
+    expect(r.rows[4].numbers).toEqual(['20일']);
+    expect(r.summary).toMatchObject({ total: 12, ok: 4, blocking: 6, warning: 1, unverified: 0, skipped: 1 });
+    expect(r.version['근로기준법']).toMatchObject({ mst: '285279', effective: '2026-12-08' });
+    // 문서 글은 법제처로 나가지 않는다 — 법령명 질의뿐
+    expect(JSON.stringify(calls)).not.toMatch(/유급휴가|휴게|과태료|자료를 요청/);
+    // 주민번호 모양이 있으면 멈춘다(로컬 처리여도 같은 규칙)
+    expect((await run('verify_law_citations', { text: `${doc}\n900101-1234567` })).ok).toBe(false);
+    // 인용이 없으면 ok·빈 목록
+    expect(await run('verify_law_citations', { text: '인용 없는 글', asOf: '2026-12-10' })).toMatchObject({ ok: true, rows: [] });
+  });
+
   it('get_law_articles — 법령 ID 만으로, 시행 예정 판의 신설 조문', async () => {
     const r = await run('get_law_articles', { lawId: '001872', articles: ['제44조의4'], asOf: '2027-01-01' });
     expect(r.ok).toBe(true);
@@ -326,7 +369,7 @@ describe('law 도구', () => {
   it('등록 이름 = lawTools 9개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(9);
+    expect(lawTools.length).toBe(10);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });

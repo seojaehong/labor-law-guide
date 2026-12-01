@@ -12,6 +12,7 @@
 //   get_interpretation     법령해석 본문                   lawService.do target=moelCgmExpc · expc
 //   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123)
 //   get_law_articles       조문 원문 여러 개(한 시점)       lawSearch.do target=eflaw → lawService.do target=eflaw(판 본문 1번)
+//   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·숫자) lib/law-cite.mjs — 법제처에는 법령 이름만 보낸다(261201)
 // 조문 원문 — 261127 바꾼 결정: 종전에는 「조문 원문은 work-rules 의 get_law_article 이 맡는다(여기서 다시 만들지 않는다)」였다.
 //   검토 문서에서 여러 법령의 여러 조문을 한 시점으로 받아야 해서 get_law_articles 를 여기 둔다(법령명·약칭·법령 ID, 판 본문은 한 번만 받는다).
 //   한 조문 보기 get_law_article 과 두 시점 비교 compare_law_versions 는 work-rules 묶음에 그대로 둔다. 법제처 신구조문대비 oldAndNew 는 계속 뺀다.
@@ -29,11 +30,12 @@ import {
   searchLaws, searchPrecedents, fetchPrecedent, searchInterps, fetchInterp, searchAnnexes, fetchArticleHistory,
 } from '../lib/law-open.mjs';
 import { checkCitations, drfFetchBody, NOT_FOUND_NOTE, parseCitationBlocks, VERDICT } from '../lib/cite-check.mjs';
+import { BLOCKING, judgeCitation, numbersMissing, parseLawCitations, sentenceQuantities } from '../lib/law-cite.mjs';
 
 export const lawTools = [
   'search_laws', 'list_law_forms', 'get_article_history',
   'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation',
-  'check_citations', 'get_law_articles',
+  'check_citations', 'get_law_articles', 'verify_law_citations',
 ];
 
 const READ_ONLY_LIVE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -43,6 +45,10 @@ const nowKst = () => new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul'
 const src = () => `${OPEN_SOURCE} — ${nowKst()} KST 조회`;
 const errMsg = (e) => (e instanceof DrfError ? e.message : `법제처 조회 중 오류: ${e instanceof Error ? e.name : 'error'}`);
 const N = (max) => z.number().int().min(1).max(max);
+const MAX_CITES = 300;
+const MAX_LAWS = 15;
+// 법령(법률·대통령령·부령)이 아닌 행정규칙 이름 끝말 — 법령 목록에서 못 찾았을 때만 본다
+const ADMIN_RULE = /(규정|지침|고시|훈령|예규|요령|기준|준칙|매뉴얼|업무처리\s*규칙)$/;
 
 /** 법령명 → 현행 법령 한 줄. 정확히 같은 이름(가운뎃점·공백 무시)이 없으면 후보 목록과 함께 null */
 async function resolveLaw(name) {
@@ -52,6 +58,54 @@ async function resolveLaw(name) {
   return { hit: hit ?? null, candidates: [...new Set(r.rows.map((x) => x.law))].slice(0, 10) };
 }
 const NOT_FOUND_LAW = '그 이름의 현행 법령을 법제처에서 찾지 못했습니다. 아래 이름 중 하나를 그대로 넣어 주세요.';
+
+const iso8 = (d) => (d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d ?? null);
+/**
+ * 법령 이름(또는 법령 ID)·날짜 → 그날 시행 중인 판과 그 본문. 못 찾으면 { result } (도구가 그대로 돌려줄 실패 JSON).
+ * get_law_articles·verify_law_citations 가 같이 쓴다. 목록에서 고른 판과 받은 본문이 같은 판인지 대조한다(fetchLawVerified).
+ */
+async function lawAt(name, lawIdArg, ymd, day) {
+  let lawId = lawIdArg;
+  let official = '';
+  let idLaw = null; // 법령 ID 로 받은 현행 본문 — 고른 판과 같으면 다시 받지 않는다
+  if (name) {
+    const { hit, candidates } = await resolveLaw(name);
+    if (!hit) return { result: { ok: false, error: NOT_FOUND_LAW, candidates } };
+    if (lawId && hit.lawId !== lawId) return { result: { ok: false, error: `law(${hit.law}, 법령 ID ${hit.lawId})와 lawId(${lawId})가 서로 다른 법령입니다.` } };
+    lawId = hit.lawId;
+    official = hit.law;
+  } else {
+    const j = await getJson('lawService.do', { target: 'eflaw', ID: lawId }, { timeoutMs: 40_000 });
+    idLaw = j?.법령 ?? null;
+    official = lawInfo(idLaw).law;
+    if (!official) return { result: { ok: false, error: `법령 ID ${lawId}의 법령을 법제처에서 찾지 못했습니다.` } };
+  }
+  const shift = `${Number(ymd.slice(0, 4)) - 3}${ymd.slice(4)}`;
+  const { version: v, complete } = await searchVersionAt({ query: official }, (x) => x.lawId === lawId, ymd, { stopBefore: shift, maxPages: 5 });
+  if (!v) {
+    return {
+      result: {
+        ok: false,
+        error: complete
+          ? `${day}에 시행 중인 ${official} 판을 찾지 못했습니다.`
+          : `${day}에 시행 중인 ${official} 판을 찾지 못했습니다. 법제처 판 목록을 5쪽까지만 읽어 그 뒤에 있을 수 있습니다(목록 미완료).`,
+        law: official, lawId, searchComplete: complete,
+      },
+    };
+  }
+  const version = {
+    mst: v.mst, effective: iso8(v.effective), promulgated: iso8(v.promulgated), promulgationNo: v.promulgationNo, revision: v.revision, status: v.status,
+    link: versionLink(v.mst, v.effective),
+  };
+  const body = idLaw?.조문 && !versionMismatch(idLaw, v).length ? idLaw : await fetchLawVerified(v);
+  return { version, body, lawId, official, vLaw: v.law };
+}
+/** asOf(YYYY-MM-DD) 검사 — 비우면 오늘(KST). 잘못되면 null */
+function dayOf(asOf) {
+  const day = asOf ?? (process.env.LLG_TODAY || new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10));
+  const t = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === day ? day : null;
+}
 
 /** 본문이 길면 자른다 */
 function cut(s, max) {
@@ -378,40 +432,9 @@ export function registerLaw(server) {
       if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== day) return fail('asOf 는 YYYY-MM-DD 로 적어 주세요.');
       const ymd = day.replace(/-/g, '');
       try {
-        // 법령 ID·공식 이름 — 이름이면 현행 법령 목록(약칭 포함)에서, ID 만이면 현행 본문의 기본정보에서
-        let lawId = a.lawId ?? null;
-        let official = '';
-        let idLaw = null; // 법령 ID 로 받은 현행 본문 — 고른 판과 같으면 다시 받지 않는다
-        if (name) {
-          const { hit, candidates } = await resolveLaw(name);
-          if (!hit) return text({ ok: false, error: NOT_FOUND_LAW, candidates });
-          if (lawId && hit.lawId !== lawId) return fail(`law(${hit.law}, 법령 ID ${hit.lawId})와 lawId(${lawId})가 서로 다른 법령입니다.`);
-          lawId = hit.lawId;
-          official = hit.law;
-        } else {
-          const j = await getJson('lawService.do', { target: 'eflaw', ID: lawId }, { timeoutMs: 40_000 });
-          idLaw = j?.법령 ?? null;
-          official = lawInfo(idLaw).law;
-          if (!official) return fail(`법령 ID ${lawId}의 법령을 법제처에서 찾지 못했습니다.`);
-        }
-        const shift = `${Number(ymd.slice(0, 4)) - 3}${ymd.slice(4)}`;
-        const { version: v, complete } = await searchVersionAt({ query: official }, (x) => x.lawId === lawId, ymd, { stopBefore: shift, maxPages: 5 });
-        if (!v) {
-          return text({
-            ok: false,
-            error: complete
-              ? `${day}에 시행 중인 ${official} 판을 찾지 못했습니다.`
-              : `${day}에 시행 중인 ${official} 판을 찾지 못했습니다. 법제처 판 목록을 5쪽까지만 읽어 그 뒤에 있을 수 있습니다(목록 미완료).`,
-            law: official, lawId, searchComplete: complete,
-          });
-        }
-        const iso = (d) => (d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d ?? null);
-        const version = {
-          mst: v.mst, effective: iso(v.effective), promulgated: iso(v.promulgated), promulgationNo: v.promulgationNo, revision: v.revision, status: v.status,
-          link: versionLink(v.mst, v.effective),
-        };
-        // 목록에서 고른 판과 받은 본문이 같은 판인지 대조한다(fetchLawVerified) — 다르면 출처를 붙이지 않는다
-        const body = idLaw?.조문 && !versionMismatch(idLaw, v).length ? idLaw : await fetchLawVerified(v);
+        const at = await lawAt(name, a.lawId ?? null, ymd, day);
+        if (at.result) return text(at.result);
+        const { version, body, lawId, official } = at;
         const arts = lawArticles(body);
         const found = [];
         const missing = [];
@@ -420,7 +443,7 @@ export function registerLaw(server) {
           if (art) found.push({ article: art.article, articleTitle: art.title, articleText: art.text });
           else missing.push(k);
         }
-        const law = lawInfo(body).law || v.law || official;
+        const law = lawInfo(body).law || at.vLaw || official;
         const retrievedAt = `${nowKst()} KST`;
         if (!found.length) return text({ ok: false, error: `이 판(${version.effective} 시행)에 ${missing.join(', ')}이(가) 없습니다.`, law, lawId, version });
         return text({
@@ -438,6 +461,81 @@ export function registerLaw(server) {
       } catch (err) {
         return fail(errMsg(err));
       }
+    },
+  );
+
+  // ── 10. 조문 인용 대조 ──
+  server.registerTool(
+    'verify_law_citations',
+    {
+      title: '문서의 조문 인용 대조(법제처 실시간)',
+      description:
+        '문서 글에서 「법령명 제N조(의M) 제N항 제N호」 인용(「같은 법」·「동법」·「같은 영」 포함)을 뽑아, 그날(asOf, 기본 오늘) 시행 중인 판의 조문 원문과 대조한다(env LAW_OC 필요). ' +
+        '판정 = 일치 / 법령 없음 / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 숫자 원문에 없음(같은 문장의 100분의 N·N일·N퍼센트·N만원 같은 수량이 묶은 조문 원문에 없음 — 경고) / 확인 못 함 / 대조 대상 아님(법령 목록에 없는 행정규칙 — 훈령·예규·고시·규정·지침). ' +
+        '문서 글은 이 PC 에서만 읽고 법제처에는 법령 이름만 보낸다. 법령 이름 없이 「제N조」만 쓴 인용은 무엇을 가리키는지 몰라 대조하지 않는다. 판결 인용문 대조는 check_citations.',
+      inputSchema: {
+        text: z.string().min(1).max(300_000).describe('대조할 문서 글(마크다운·평문)'),
+        asOf: z.string().optional().describe('이날 시행 중인 판과 대조(YYYY-MM-DD). 비우면 오늘(KST)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (rrnLines(a.text).length) return fail('글에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 지운 뒤 다시 넣어 주세요.');
+      const day = dayOf(a.asOf);
+      if (!day) return fail('asOf 는 YYYY-MM-DD 로 적어 주세요.');
+      const ymd = day.replace(/-/g, '');
+      const cites = parseLawCitations(a.text);
+      if (cites.length > MAX_CITES) return fail(`조문 인용이 ${cites.length}개입니다. ${MAX_CITES}개까지 한 번에 대조합니다 — 문서를 나눠 넣어 주세요.`);
+      const laws = new Map(); // 이름 → { arts, version, law } | { verdict, note }
+      for (const name of new Set(cites.map((c) => c.law))) {
+        if (laws.size >= MAX_LAWS) {
+          laws.set(name, { verdict: '확인 못 함', note: `한 번에 법령 ${MAX_LAWS}개까지 봅니다.` });
+          continue;
+        }
+        try {
+          const at = await lawAt(name, null, ymd, day);
+          // 법령 목록에 없는 이름 중 행정규칙(훈령·예규·고시·규정·지침 등, 예: 근로감독관 집무규정)은 이 도구가 대조하지 않는다 — 차단하지 않고 따로 센다
+          if (at.result?.candidates && ADMIN_RULE.test(name)) laws.set(name, { verdict: '대조 대상 아님', note: '행정규칙(훈령·예규·고시 등)은 아직 대조하지 않습니다.' });
+          else if (at.result) laws.set(name, at.result.candidates ? { verdict: '법령 없음', candidates: at.result.candidates } : { verdict: '확인 못 함', note: at.result.error });
+          else laws.set(name, { arts: lawArticles(at.body), version: at.version, law: lawInfo(at.body).law || at.official });
+        } catch (err) {
+          laws.set(name, { verdict: '확인 못 함', note: errMsg(err) });
+        }
+      }
+      const rows = cites.map((c) => {
+        const L = laws.get(c.law);
+        const base = { citation: c.citation, line: c.line };
+        if (!L.arts) return { ...base, verdict: L.verdict, ...(L.note ? { note: L.note } : {}), ...(L.candidates ? { candidates: L.candidates } : {}) };
+        const art = findArticle(L.arts, c.article);
+        const j = judgeCitation(art, c);
+        const row = { ...base, verdict: j.verdict, ...(art ? { articleTitle: art.title } : {}) };
+        if (j.verdict !== '일치') return row;
+        // 같은 문장에 인용된 조문 전부의 원문에서 수량을 찾는다
+        const peers = cites.filter((x) => x.line === c.line && x.sentence === c.sentence);
+        const texts = peers.map((x) => laws.get(x.law)?.arts && findArticle(laws.get(x.law).arts, x.article)?.text).filter(Boolean);
+        const miss = numbersMissing(sentenceQuantities(c.sentence), texts);
+        return miss.length ? { ...row, verdict: '숫자 원문에 없음', numbers: miss } : row;
+      });
+      const version = Object.fromEntries([...laws].filter(([, L]) => L.version).map(([, L]) => [L.law, { mst: L.version.mst, effective: L.version.effective, link: L.version.link }]));
+      const summary = {
+        total: rows.length,
+        ok: rows.filter((r) => r.verdict === '일치').length,
+        blocking: rows.filter((r) => BLOCKING.has(r.verdict)).length,
+        warning: rows.filter((r) => r.verdict === '숫자 원문에 없음').length,
+        unverified: rows.filter((r) => r.verdict === '확인 못 함').length,
+        skipped: rows.filter((r) => r.verdict === '대조 대상 아님').length,
+      };
+      const retrievedAt = `${nowKst()} KST`;
+      return text({
+        ok: true,
+        asOf: day,
+        rows,
+        summary,
+        version,
+        ...(summary.unverified ? { notice: '확인 못 한 인용이 있습니다(법제처 조회 실패 등). 「없다」는 뜻이 아닙니다 — 다시 대조하기 전에는 내보내지 않습니다.' } : {}),
+        retrievedAt,
+        source: `${DRF_SOURCE} — ${retrievedAt} 조회. 법제처에는 법령 이름만 보냈습니다.`,
+      });
     },
   );
 }
