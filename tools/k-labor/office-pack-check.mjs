@@ -14,8 +14,11 @@ const repo = path.resolve(here, '../..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'k-labor-office-pack-'));
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 // 윈도의 npm.cmd 만 셸로 띄운다(Node 는 .cmd 를 셸 없이 못 띄운다). node 는 셸 없이 — 경로의 빈칸이 깨지지 않게
+// `npm run` 이 넘기는 npm_config_* 는 자식 npm 에 「명령줄 설정」으로 읽힌다. 사용자 .npmrc 의 allow-scripts 가 그렇게 넘어가면
+// npm 11 이 임시 소비자 폴더 설치를 EALLOWSCRIPTS 로 거부한다(261201 실측) — 자식에게는 빼고 넘긴다
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^npm_config_/i.test(k)));
 const sh = (cmd, args, cwd) =>
-  execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: cmd === npm && process.platform === 'win32' });
+  execFileSync(cmd, args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: cmd === npm && process.platform === 'win32' });
 
 let ok = false;
 try {
