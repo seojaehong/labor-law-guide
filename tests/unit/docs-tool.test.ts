@@ -104,6 +104,41 @@ describe('docs 묶음', () => {
     }
   });
 
+  it('주민번호 — 원고가 아니라 만든 문서 글에서도 막는다(굵게·엔티티·전각·대시 변형·폭 없는 문자·16진 꼬리)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-hwpx-'));
+    try {
+      const blocked = [
+        '근로자 **900304**-1234567',
+        '<table><tr><td>900304&#45;1234567</td></tr></table>',
+        '근로자 ９００３０４-１２３４５６７',
+        '근로자 900304–1234567',
+        '근로자 900304−1234567',
+        '근로자 900304​-1234567',
+        '번호 900304-1234567abcde 참고',
+        '번호 abcdef900304-1234567 참고',
+        'A9003041234567',
+        '| 가 |\n|---|\n| 900304-**1234567** |',
+      ];
+      for (const [i, md] of blocked.entries()) {
+        const r = await call({ markdown: md, preset: 'internal', outDir: dir, fileBase: `b${i}` });
+        expect(r, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      }
+      expect(fs.readdirSync(dir)).toEqual([]);
+      // 통과해야 하는 쪽 — 줄인 해시(261119)·14자리 접수번호·법령 판 번호·옆 칸 숫자
+      const allowed = [
+        '해시 a1234567b1d1234f / b9001011234568e9 · xlsx',
+        '접수번호 90010112345678 · 판 000130-20261127',
+        '| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |',
+      ];
+      for (const [i, md] of allowed.entries()) {
+        const r = await call({ markdown: md, preset: 'internal', outDir: dir, fileBase: `a${i}` });
+        expect(r.ok, md).toBe(true);
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('edit_hwpx_text: 글자만 바꿔 새 파일로, 원본·있는 파일은 건드리지 않고 거부는 멈춘다', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-hwpx-'));
     try {

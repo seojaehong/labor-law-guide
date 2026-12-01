@@ -52,6 +52,62 @@ export const argsLookLikeRrn = (a) => looksLikeRrn(JSON.stringify(a).replace(HEX
 const RRN_LIKE = /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\s*(?:-\s*)?[1-8]\d{6}(?!\d)/;
 export const looksLikeRrn = (s) => RRN_LIKE.test(s);
 const RRN_LIKE_G = new RegExp(RRN_LIKE.source, 'g');
+
+// ── 글·만든 문서의 주민번호 검사(261201 — #335 G4) ──
+// 대시 변형(‐‑‒–—−﹣－)은 「-」로, 폭 없는 문자(ZWSP·ZWNJ·ZWJ·WJ·BOM·SHY)는 지운 뒤 NFKC(전각 숫자)로 본다.
+const DASHES = /[‐-―−﹘﹣－]/g;
+const ZERO_WIDTH = /[­​-‍⁠﻿]/g;
+const ALNUM = /[0-9A-Za-z]/;
+/**
+ * 글 하나에 주민번호 모양이 있나. 면제는 하나뿐 — 하이픈·공백 없는 13자리가 영문이 섞인 16자 이상 16진 낱말 안에
+ * 통째로 들어 있을 때(줄인 파일 해시, 261119 검수 기록 원고 「b9001011234568e9」). 14자 이하·하이픈이 끼면 면제하지 않는다.
+ */
+export function textHasRrn(s) {
+  const t = String(s ?? '').replace(ZERO_WIDTH, '').normalize('NFKC').replace(DASHES, '-');
+  for (const m of t.matchAll(RRN_LIKE_G)) {
+    // 매치 앞뒤로 영숫자를 넓혀 낱말 하나를 잡는다 — 하이픈·공백이 낀 매치는 낱말이 16진이 아니게 되어 면제되지 않는다
+    let l = m.index;
+    let r = m.index + m[0].length;
+    while (l > 0 && ALNUM.test(t[l - 1])) l--;
+    while (r < t.length && ALNUM.test(t[r])) r++;
+    const word = t.slice(l, r);
+    if (word.length >= 16 && /^[0-9a-f]+$/i.test(word) && /[a-f]/i.test(word)) continue;
+    return true;
+  }
+  return false;
+}
+const xmlText = (s) =>
+  s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+/**
+ * XML 의 문단별 글. 문단 열림·닫힘 태그 경계로 끊는다 — 한글(hwpx) 표 칸 문단은 바깥 문단 안에 중첩돼 쌍 맞추기가 어긋난다.
+ * 글 요소(run) 안 자식 요소(탭·줄바꿈) 뒤 글자까지 잇는다. 문단끼리는 잇지 않는다(옆 칸 숫자끼리 붙어 오탐).
+ */
+export function paragraphTexts(xml, para, run) {
+  const runRe = new RegExp(`<${run}(?:\\s[^>]*[^/])?>([\\s\\S]*?)</${run}>`, 'g');
+  const out = [];
+  for (const seg of xml.split(new RegExp(`</?${para}(?:\\s[^>]*)?/?>`))) {
+    const t = [...seg.matchAll(runRe)].map((m) => m[1].replace(/<[^>]*>/g, '')).join('');
+    if (t) out.push(xmlText(t));
+  }
+  return out;
+}
+/** 만든 문서(docx·hwpx 바이트)의 문단마다 주민번호 모양을 본다 */
+export async function docHasRrn(bytes, kind) {
+  const { default: JSZip } = await import('jszip');
+  const zip = await JSZip.loadAsync(bytes);
+  const [re, para, run] = kind === 'docx' ? [/^word\/(document|header\d*|footer\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
+  for (const name of Object.keys(zip.files).filter((n) => re.test(n))) {
+    if (paragraphTexts(await zip.files[name].async('string'), para, run).some(textHasRrn)) return true;
+  }
+  return false;
+}
 /**
  * 문서 글(원문)에서 주민번호 모양이 시작하는 줄 번호(1부터, 겹치지 않게). 숫자는 돌려주지 않는다.
  * argsLookLikeRrn 은 입력 전체를 JSON 으로 감싸 보므로 글 안의 탭·줄바꿈이 「\t」「\n」 글자로 바뀌어 그 사이로 나눈 번호를 놓친다(261124 G4) —

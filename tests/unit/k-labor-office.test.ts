@@ -400,9 +400,13 @@ describe('office 묶음 — 워드(docx) 만들기', () => {
         expect(rb, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
         expect(rb.base64, md).toBeUndefined();
       }
-      // 옆 칸 숫자를 이어 붙여 오탐하지 않는다
-      const ok = await call('make_docx_from_markdown_bytes', { markdown: '| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |' });
-      expect(ok.ok).toBe(true);
+      for (const md of ['근로자 900304–1234567', '근로자 900304\u200b-1234567', '<!-- 900304-1234567 -->\n\n본문']) {
+        expect(await call('make_docx_from_markdown_bytes', { markdown: md }), md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      }
+      // 통과 — 옆 칸 숫자를 잇지 않고, 줄인 해시(261119)는 한글 변환과 같게 면제
+      for (const md of ['| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |', '해시 b9001011234568e9 · xlsx']) {
+        expect((await call('make_docx_from_markdown_bytes', { markdown: md })).ok, md).toBe(true);
+      }
     }));
 
   it('옵션이 엔진까지 간다 — tribunal 여백·pageBreak false', () =>
