@@ -149,18 +149,33 @@ export function paragraphTexts(xml, para, run) {
   }
   return out;
 }
-/** 문서(docx·hwpx 바이트)의 문단별 글 — 한글은 미리보기 글(Preview/PrvText.txt)을 끝에 붙인다 */
-export async function docTexts(bytes, kind) {
+/** 문서(docx·hwpx 바이트)의 문단별 글(body)과 한글 미리보기 글(Preview/PrvText.txt, preview). docTexts 는 둘을 이은 목록 */
+export async function docParts(bytes, kind) {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
   const [re, para, run] = kind === 'docx' ? [/^word\/(document|header\d*|footer\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
-  const out = [];
-  for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) out.push(...paragraphTexts(await zip.files[name].async('string'), para, run));
+  const body = [];
+  for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) body.push(...paragraphTexts(await zip.files[name].async('string'), para, run));
+  let preview = '';
   if (kind !== 'docx') {
     const prv = Object.keys(zip.files).find((n) => /^Preview\/PrvText\.txt$/i.test(n));
-    if (prv) out.push(await zip.files[prv].async('string'));
+    if (prv) preview = await zip.files[prv].async('string');
   }
-  return out;
+  return { body, preview };
+}
+export async function docTexts(bytes, kind) {
+  const { body, preview } = await docParts(bytes, kind);
+  return preview ? [...body, preview] : body;
+}
+/**
+ * 고친 문서에 원본에 없던 번호가 생겼나 — 본문은 번호별 개수로, 미리보기 글(본문을 줄여 다시 만든 사본)은
+ * 「원본 본문·원본 미리보기·고친 본문 어디에도 없는 번호」가 있는지로만 본다(미리보기가 새로 생기거나 사라져도 두 번 세지 않게).
+ * 입력 = { body: string, preview: string }
+ */
+export function newRrnInParts(src, out) {
+  if (newRrnNumbers(src.body, out.body)) return true;
+  const known = new Set([...rrnNumbers(src.body), ...rrnNumbers(src.preview), ...rrnNumbers(out.body)]);
+  return rrnNumbers(out.preview).some((x) => !known.has(x));
 }
 /** 만든 문서의 문단마다(한글은 미리보기 글까지) 주민번호 모양을 본다 */
 export async function docHasRrn(bytes, kind) {

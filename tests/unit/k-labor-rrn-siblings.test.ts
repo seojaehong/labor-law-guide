@@ -6,6 +6,7 @@ import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import JSZip from 'jszip';
 import { mdToHwpx } from '@/lib/md-hwpx';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
 import { loadKordoc } from '../../tools/k-labor/lib/hangul-kordoc.mjs';
@@ -90,6 +91,27 @@ describe.skipIf(!HAS)('fill_hwp_form', () => {
       const r = await call('fill_hwp_form', { file: src, values: { 성명: '가상인' }, outFile: path.join(dir, `out-f1.${ext}`) });
       expect(r.ok, JSON.stringify(r)).toBe(true);
     }
+  });
+  it('원본 형식과 결과 형식이 달라도(hwp → hwpx), 미리보기 글에 번호가 있어도 원래 있던 번호는 막지 않는다', async () => {
+    const k = await loadKordoc();
+    const x = await make('f3.hwpx', FORM);
+    const hwp = path.join(dir, 'f3.hwp');
+    fs.writeFileSync(hwp, await k.hwpxToHwp(new Uint8Array(fs.readFileSync(x)), { warnings: [] }));
+    for (const [src, ext] of [[hwp, 'hwpx'], [hwp, 'hwp']] as const) {
+      const r = await call('fill_hwp_form', { file: src, values: { 성명: '가상인' }, outFile: path.join(dir, `out-f3-${path.extname(src).slice(1)}.${ext}`) });
+      expect(r.ok, `${src} → ${ext} ${JSON.stringify(r)}`).toBe(true);
+    }
+    // 미리보기 글(Preview/PrvText.txt)에 본문과 같은 번호가 든 hwpx 원본
+    const zip = await JSZip.loadAsync(fs.readFileSync(x));
+    zip.file('Preview/PrvText.txt', '합성 신청서\r\n등록 900304-1234567 확인.');
+    const xp = path.join(dir, 'f3p.hwpx');
+    fs.writeFileSync(xp, await zip.generateAsync({ type: 'uint8array' }));
+    for (const ext of ['hwpx', 'hwp']) {
+      const r = await call('fill_hwp_form', { file: xp, values: { 성명: '가상인' }, outFile: path.join(dir, `out-f3p.${ext}`) });
+      expect(r.ok, `미리보기 → ${ext} ${JSON.stringify(r)}`).toBe(true);
+    }
+    const e = await call('edit_hwpx_text', { file: xp, edits: [{ old: '확인', new: '확인함' }], outFile: path.join(dir, 'out-f3p-e.hwpx') });
+    expect(e.ok, JSON.stringify(e)).toBe(true);
   });
   it('대시 모양으로 쓴 값은 입력에서 멈춘다', async () => {
     const src = await make('f2.hwpx', FORM);

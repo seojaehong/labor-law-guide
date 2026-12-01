@@ -14,7 +14,7 @@ import path from 'node:path';
 import { mdHwpxSummary, mdToHwpx, parseMarkdown } from '@/lib/md-hwpx';
 import { fillCells, replaceText } from '@/lib/md-hwpx/postedit';
 import { mdToHwpxWithTemplate } from '@/lib/md-hwpx/template';
-import { argsLookLikeRrn, docHasRrn, docTexts, mask, newRrnNumbers, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, mask, newRrnInParts, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
 import { DETAIL_SCHEMA, GENRE_SCHEMA, LABEL_SCHEMA, NORM_CHECKS_SCHEMA, normsResult, proseResult, rhetoricResult, rrnStop, semanticResult, TEXT_SCHEMA } from '../lib/prose/toego.mjs';
 import { capSkipped, decodeMarkdown, fillHangul, hangulKind, hangulText, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
 import { rewriteResult, rewriteRrnStop } from '../lib/prose/preserve.mjs';
@@ -180,7 +180,7 @@ export function registerDocs(server) {
         if (a.fills?.length) bytes = await fillCells(bytes, a.fills);
         // 편집 둘을 이어 붙여 생긴 번호처럼 원본에 없던 번호가 만든 문서에 생기면 쓰기 전에 멈춘다(원본에 있던 번호는 그대로 둔다, #336 G4 후속)
         const orig = new Uint8Array(fs.readFileSync(src));
-        if (newRrnNumbers((await docTexts(orig, 'hwpx')).join('\n'), (await docTexts(bytes, 'hwpx')).join('\n'))) return fail(RRN_STOP, RRN_FAIL);
+        if (newRrnInParts(await hangulText(orig), await hangulText(bytes))) return fail(RRN_STOP, RRN_FAIL);
         fs.mkdirSync(path.dirname(out), { recursive: true });
         if (!writeNew(out, bytes)) return fail(EXISTS_EDIT, { exists: out });
         return text({ ok: true, file: { path: out, bytes: bytes.length }, edits: preview, fills: a.fills?.length ?? 0, notice: '서식(header)은 그대로입니다. 한글에서 열어 고치기 전후 쪽마다 첫 줄과 끝 줄을 대조해 주세요.' });
@@ -238,7 +238,7 @@ export function registerDocs(server) {
   const newRrnIn = async (srcBytes, outBytes) => {
     const after = await hangulText(outBytes);
     if (after === null) return true;
-    return newRrnNumbers((await hangulText(srcBytes)) ?? '', after);
+    return newRrnInParts((await hangulText(srcBytes)) ?? { body: '', preview: '' }, after);
   };
 
   server.registerTool(
