@@ -190,6 +190,12 @@ describe('#338 G4 — 공용 규칙', () => {
       '9003' + u(0x2028) + '04-1234567',
     ]) expect(textHasRrn(s), JSON.stringify(s)).toBe(true);
   });
+  it('긴 공백·기호 덩어리도 빨리 끝난다(종전 꼴 12만 칸 12초)', () => {
+    const t0 = Date.now();
+    expect(textHasRrn('900304' + ' '.repeat(120000) + 'x')).toBe(false);
+    expect(textHasRrn('900304' + ' '.repeat(60000) + '-' + ' '.repeat(60000) + 'x')).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
   it('번호 아닌 숫자는 그대로 통과한다(전화·사업자번호·다른 줄 날짜와 금액·실제 SHA-256)', () => {
     const sha = createHash('sha256').update('G4-fixture-106657').digest('hex');
     for (const s of ['010-1234-5678', '123-45-67890', '261201\n1250000', sha, `해시 ${sha} 끝`, '접수 20261201-0012345'])
@@ -211,6 +217,8 @@ describe('#338 G4 — 도구', () => {
     const sha = createHash('sha256').update('G4-fixture-106657').digest('hex');
     const r = await call('edit_hwpx_text', { file: src, edits: [{ old: '900304-1234567', new: '[삭제]' }, { old: '해시 자리', new: `해시 ${sha}` }], outFile: path.join(dir, 'out-g1.hwpx') });
     expect(r.ok, JSON.stringify(r)).toBe(true);
+    // 찾을 글자로 준 원래 번호가 응답(편집 전후 문맥)으로 새지 않는다
+    expect(JSON.stringify(r)).not.toMatch(/900304-?1234567/);
   });
   it('edit_hwpx_text: 구분 기호를 바꾼 새 번호는 입력에서 멈춘다', async () => {
     const src = await make('g2.hwpx', '# 견본\n\n바꿀 칸.');

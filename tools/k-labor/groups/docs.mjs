@@ -242,7 +242,9 @@ export function registerDocs(server) {
   const newRrnIn = async (srcBytes, outBytes) => {
     const after = await hangulText(outBytes);
     if (after === null) return RRN_UNREAD;
-    return newRrnInParts((await hangulText(srcBytes)) ?? { body: '', preview: '' }, after) ? RRN_OUT : null;
+    const before = await hangulText(srcBytes);
+    if (before === null) return RRN_UNREAD; // 원본을 못 읽으면 빈 원본으로 보지 않는다(원래 번호가 모두 새 번호로 잡힌다)
+    return newRrnInParts(before, after) ? RRN_OUT : null;
   };
 
   server.registerTool(
