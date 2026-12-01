@@ -1,6 +1,6 @@
 // k-labor/office — 라이브러리 입구(최소판). SafeClaw·변환 작업자·MCP 도구가 모두 이 함수를 부른다.
 // ★ 결과 모양은 하나다: { ok:true, data, files?, warnings, meta } | { ok:false, code, message, details?, warnings, meta }
-// ★ 던지지 않는다. 한도(Limits)는 부르는 쪽이 전부 주입한다(DEFAULT_LIMITS 를 그대로 넘겨도 된다).
+// ★ 던지지 않는다(예외 하나 — 순수 함수 getDeckTheme 은 잘못된 입력에 DeckThemeError(code INVALID_ARGS)를 던진다). 한도(Limits)는 부르는 쪽이 전부 주입한다(DEFAULT_LIMITS 를 그대로 넘겨도 된다).
 // ★ PRESERVATION_LOSS 는 경고 + 바이트 반환이 기본이고, strict:true 일 때만 실패다.
 // fs·네트워크 없음. MCP SDK·popbill·tesseract 의존 없음.
 import { createHash } from 'node:crypto';
@@ -39,6 +39,24 @@ export type {
   MeetingStatus,
 } from './pptx/meeting';
 export type { PptxSlide, PptxShape } from './pptx/extract';
+// 덱 테마 계약 — 순수 함수라 결과 틀(run) 밖에서 바로 내보낸다. 잘못된 입력은 DeckThemeError 를 던진다
+export { getDeckTheme, DECK_RULES, DECK_KINDS, COLOR_ROLES, DeckThemeError } from './pptx/theme/index';
+export type {
+  DeckKind,
+  DeckTheme,
+  DeckThemeOptions,
+  DeckThemeOverride,
+  DeckFonts,
+  DeckTypeScale,
+  DeckRulesData,
+  DeepReadonly,
+  TitleStyle,
+  TypeProfile,
+  TableStyle,
+  TableStyleName,
+  PaperName,
+  ColorRole,
+} from './pptx/theme/index';
 
 /** 실패 코드 — 열린 유니언(새 코드가 생겨도 받는 쪽 타입이 깨지지 않는다) */
 export type ErrorCode =
