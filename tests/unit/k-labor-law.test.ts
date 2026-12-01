@@ -393,6 +393,18 @@ describe('law 도구', () => {
     expect(JSON.stringify(calls)).not.toMatch(/가나다물산|취업규칙|인사규정|연차휴가|징계/);
   });
 
+  it('G4 4차 — 이름 왼쪽이 다른 법령을 가리키면 일치도 차단도 아님, 범위는 끝 단위만 확인했다고 적는다', async () => {
+    const foreign = await run('verify_law_citations', { text: '러시아 근로기준법 제60조 제1항. 러시아 근로기준법 제60조 제3항', asOf: '2026-12-10' });
+    expect(foreign.rows.map((r: { verdict: string }) => r.verdict)).toEqual(['확인 못 함', '확인 못 함']);
+    expect(foreign.rows[0].note).toMatch(/확신하지 못합니다/);
+    expect(foreign.gate).toBe('hold');
+    const direct = await run('verify_law_citations', { text: '근로기준법 제60조 제3항', asOf: '2026-12-10' });
+    expect(direct.rows[0].verdict).toBe('삭제된 항');
+    const range = await run('verify_law_citations', { text: '근로기준법 제60조 제2항부터 제4항까지', asOf: '2026-12-10' });
+    expect(range.rows.map((r: { verdict: string }) => r.verdict)).toEqual(['일치', '일치']);
+    expect(range.rows[0].note).toMatch(/범위 인용의 끝 단위만/);
+  });
+
   it('verify_law_citations — 통과·보류 gate, 응답 고장은 「확인 못 함」(부존재로 차단하지 않음), 시간 한도', async () => {
     const pass = await run('verify_law_citations', { text: '근로기준법 제60조 제1항과 제54조에 따른다.\n취업규칙 제3조', asOf: '2026-12-10' });
     expect(pass).toMatchObject({ gate: 'pass', summary: { ok: 2, blocking: 0, review: 0, skipped: 1 } });

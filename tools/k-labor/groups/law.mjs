@@ -535,9 +535,15 @@ export function registerLaw(server) {
         if (!L.units) return { ...base, verdict: L.verdict, ...(L.note ? { note: L.note } : {}) };
         const j = judgeUnit(L.units, c.path, ymd);
         // 차단 자격: 목록 이름을 그 조 바로 앞에 쓴 직접 인용 + 모호하지 않게 읽은 경로만(G4 3차 — 물려받은 인용은 차단하지 않는다)
-        if (BLOCKING.has(j.verdict) && !c.direct) {
-          return { ...base, ...j, verdict: '확인 못 함', note: `법제처 본문에서는 「${j.verdict}」로 보이지만, 법령 이름을 앞 인용(같은 법·약칭·시행령 등)에서 물려받은 인용이라 차단하지 않습니다.` };
+        // 일치 자격: 이름 왼쪽(「러시아 민법」)·이름과 조 사이(괄호·줄바꿈)가 수상하면 이 법령을 가리키는지 확신하지 못한다(G4 4차)
+        if ((BLOCKING.has(j.verdict) || j.verdict === '일치') && c.confident === false) {
+          return { ...base, ...j, verdict: '확인 못 함', note: `법제처 본문에서는 「${j.verdict}」로 보이지만, 법령 이름 앞뒤 글(외국·관할 표시·괄호·줄바꿈 등) 때문에 이 법령을 가리키는지 확신하지 못합니다.` };
         }
+        if (BLOCKING.has(j.verdict) && !c.direct) {
+          return { ...base, ...j, verdict: '확인 못 함', note: `법제처 본문에서는 「${j.verdict}」로 보이지만, 법령 이름을 앞 인용(같은 법·같은 조·약칭·시행령 등)에서 물려받은 인용이라 차단하지 않습니다.` };
+        }
+        // 범위(「제2항부터 제4항까지」)의 양 끝만 대조한다 — 가운데는 삭제돼 있어도 흔한 인용 꼴이라 보지 않는다
+        if (c.range && j.verdict === '일치') return { ...base, ...j, note: '범위 인용의 끝 단위만 확인했습니다(가운데 단위는 대조하지 않음).' };
         return { ...base, ...j };
       });
       const version = Object.fromEntries([...laws].filter(([, L]) => L.version).map(([, L]) => [L.law, { mst: L.version.mst, effective: L.version.effective, link: L.version.link }]));

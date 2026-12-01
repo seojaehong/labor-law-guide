@@ -35,7 +35,7 @@ const LB = '(?<![가-힣A-Za-z0-9])';
 function tokenRe(extraAliases) {
   const KNOWN = lawNamePattern(extraAliases);
   return new RegExp(
-    `${LB}${OLD_PRE}${OPENQ}(?<known>${KNOWN})(?!재판|소원|불합치)(?: ?(?<suf1>${SUBW}))?${CLOSEQ}(?: ?(?<suf2>${SUBW}))?(?<draft>\\(안\\))?${AFTER_NAME}` +
+    `${LB}${OLD_PRE}${OPENQ}(?<known>${KNOWN})(?!재판|소원|불합치)(?: ?(?<suf1>${SUBW}))?${CLOSEQ}(?: ?(?<suf2>${SUBW}))?(?<draft> ?\\([가-힣]{0,4}안\\))?${AFTER_NAME}` +
       `|${LB}(?<sameart>같은 ?조|동조)(?= ?제 ?\\d+ ?[항호])` +
       `|${LB}(?<same>${SAME})` +
       `|${LB}(?<lawish>${LAWISH})(?=[^가-힣A-Za-z0-9]|$|[상의은는이가을를에과와도만으로및])` +
@@ -60,11 +60,13 @@ const ALL_MOK_Y = / ?각 ?목(?! ?외)/y; // 「각 목 외의 부분」은 호�
 // 가지번호 뒤가 소수·범위·다른 낱말이면(「제56조의 1.5배」「제23조의 1항」「제24조의 4요건」) 가지번호인지 수량인지 모른다(G4 3차)
 const branchUnsure = (s, i) => {
   const t = s.slice(i, i + 3);
-  if (/^\.\d|^ ?[~∼～]/.test(t)) return true;
+  if (/^\.\d|^ ?[~∼～]|^,\d/.test(t)) return true;
+  if (/^(?:[만천억] ?원|[만인] ?(?:이상|이하|미만|초과|명|가구))/.test(s.slice(i, i + 5))) return true;
   return /^[가-힣]/.test(t) && !new RegExp(`^(?:${PARTICLE}|제)`).test(t);
 };
 const MOK_ANY_Y = / ?([가-힣]) ?목(?![가-힣])/y; // 읽지 못한 목 번호(「갸목」) — 버리지 않고 보류
 const PART_Y = / ?(본문|단서|전단|후단)/y;
+const ALL_HO_Y = / ?각 ?호(?! ?외)(?![가-힣])/y;
 const CONN_Y = / ?(?:부터|(?:까지 ?)?(?:,|ㆍ|·|및|와|과|또는|내지|그리고|이나|나)) ?/y;
 const SAME_ART_Y = /(?:같은 ?조|동조) ?/y;
 const SAME_HANG_Y = /(?:같은 ?항|동항) ?/y;
@@ -80,10 +82,31 @@ const GENERIC_ALIAS = /^(?:규정|내규|정관|약관|협약|지침|조례|고�
 const ART_HEADING_LINE = /^제 ?\d+ ?조(?: ?의 ?\d+)? ?\([^)\n]*\) ?(?!제 ?\d+ ?[항호]|[에의을를과와이가은는로]|$)\S/;
 // 「법」으로 끝나지만 법령 이름이 아닌 낱말 — 앞 법령 자리를 바꾸지 않는다(「산정방법」「위법」처럼 끝말로도 본다)
 const GENERIC = /^(?:기본법|특별법|일반법|노동법|현행법|개정법|모법|본법|이법|신법|구법|실정법|국내법|외국법|관계법|관련법|해당법|하위법|상위법|법률|관계법률|관련법률)$/;
-const GENERIC_END = /(?:방법|불법|위법|적법|합법|입법|사법|편법|문법|어법|기법|수법|용법|화법|해법|요법|비법|탈법|준법|무법|작법|헌법적|법적)$/;
+// (「사법」은 넣지 않는다 — 변호사법·약사법·세무사법 등 목록 밖 법령이 「…사법」으로 끝난다, G4 4차)
+const GENERIC_END = /(?:방법|불법|위법|적법|합법|입법|편법|문법|어법|기법|수법|용법|화법|해법|요법|비법|탈법|준법|무법|작법|헌법적|법적)$/;
 const LAW_LIKE = /(?:법률|법|령|규칙)(?: (?:시행령|시행규칙))?$/;
 const MAX_ALIASES = 30;
 const sticky = (re, s, i) => { re.lastIndex = i; return re.exec(s); };
+
+// 항·호 번호 바로 뒤에 붙을 수 있는 글자 — 그 밖이면 수량(「12항목」「3호기」)일 수 있다(G4 4차)
+const AFTER_UNIT_OK = new RegExp(`^(?:${PARTICLE}|제|본문|단서|전단|후단|각|[${MOK_SET}] ?목)`);
+const unitUnsure = (s, i) => /^[가-힣]/.test(s.slice(i, i + 1)) && !AFTER_UNIT_OK.test(s.slice(i, i + 3));
+// 인용 끝에 남은, 읽지 못한 조문 단위(「제60조 ③」「제60조의 제3항」「중 제3항」「제2문」「각 호 외의 부분」「단서 후단」)
+const TAIL_UNSURE_Y = /(?: ?[①-⑳㉑-㉟]| \d+\)| ?(?:의|중) ?제 ?\d| ?제 ?\d+ ?문| ?각 ?[호목] ?외의? ?부분 ?(?:본문|단서|전단|후단)| ?(?:본문|단서|전단|후단))/y;
+/** 이름 왼쪽이 이 법령 그 자체를 가리키는 꼴인가 — 「러시아 민법」「독일의 현행 민법」「합성국의 「…」」은 아니다(G4 4차) */
+const LEFT_FUNC = /^(?:경우|때|바|등|외|및|또는|한편|또한|특히|즉|아울러|이에|다만|단|그|이|위|상기|다음|각|해당|관련|관계|현행|개정|구|신|당시|종전|전|후|중|및|모든|우리|국내|한국|대한민국|그리고|그러나|따라서|또|곧|결국|이후|이전|현재|당해|본|동)$/;
+const LEFT_STEP = /^(?:현행|개정|구|신|당시|종전|관련|관계|해당|모든|국내)$/;
+function leftOk(s, at, depth = 0) {
+  if (at === 0) return true;
+  const c = s[at - 1];
+  if (c !== ' ') return !/[가-힣]/.test(c);
+  const w = s.slice(Math.max(0, at - 16), at - 1).match(/([가-힣]+)$/);
+  if (!w) return true;
+  if (/의$/.test(w[1]) && !/^(?:소정의|규정의)$/.test(w[1])) return false;
+  if (LEFT_STEP.test(w[1]) && depth < 1) return leftOk(s, at - 1 - w[1].length, depth + 1);
+  if (LEFT_FUNC.test(w[1])) return true;
+  return /(?:[은는이가을를에과와도며고서면니다요로든라여해써게지데나또한된른인할될던운]|및|또는)$/.test(w[1]);
+}
 
 /** 조문 경로 하나(제N조 … 단서)를 s 의 i 에서 읽는다. first 면 「제N조」로 시작해야 한다. 못 읽으면 null */
 function readPath(s, i0, base, first) {
@@ -104,11 +127,15 @@ function readPath(s, i0, base, first) {
       // 「(2020. 3. 31. 개정)」은 제목이 아니다 — 숫자가 들어도 날짜·개정 이력 꼴이 아니면 제목(「(연차 1일 부여)」, G4 3차)
       else if (!/^이하/.test(t) && !(/\d/.test(t) && (OLD_PAREN.test(t) || /\d+ ?\. ?\d+ ?\.|신설|시행|법률 ?제|전문/.test(t)))) p.title = t;
     }
-    if ((m = sticky(HANG_FIRST_Y, s, i))) { p.paragraph = Number(m[2]); i = HANG_FIRST_Y.lastIndex; }
+    if ((m = sticky(HANG_FIRST_Y, s, i))) {
+      p.paragraph = Number(m[2]); i = HANG_FIRST_Y.lastIndex;
+      if (unitUnsure(s, i)) hold ??= `「${p.paragraph}항」 뒤 글 때문에 항 번호인지 수량인지 정하지 못했습니다.`;
+    }
   } else if (first || p.artNo == null) return null;
   else if ((m = sticky(HANG_Y, s, i)) && (m[1] || base.paragraph != null)) {
     Object.assign(p, { paragraph: Number(m[2]), item: null, mok: null, part: null });
     i = HANG_Y.lastIndex;
+    if (unitUnsure(s, i)) hold ??= `「${p.paragraph}항」 뒤 글 때문에 항 번호인지 수량인지 정하지 못했습니다.`;
   } else if ((m = sticky(HO_Y, s, i)) && m[1]) {
     // 아래에서 호를 읽는다(열거 속 「제N호」= 같은 항의 다른 호)
   } else if (base.item && (m = sticky(MOK_Y, s, i))) {
@@ -122,11 +149,14 @@ function readPath(s, i0, base, first) {
     p.item = { n: Number(m[2]), b: m[3] != null ? Number(m[3]) : null }; p.mok = null; p.part = null; i = HO_Y.lastIndex;
     if (p.item.b === 0) hold ??= '「호의0」은 없는 가지번호입니다.';
     if (p.item.b != null && branchUnsure(s, i)) hold ??= `「제${p.item.n}호의${p.item.b}」가 가지번호인지 수량인지 정하지 못했습니다.`;
+    else if (unitUnsure(s, i)) hold ??= `「${p.item.n}호」 뒤 글 때문에 호 번호인지 수량인지 정하지 못했습니다.`;
   }
   if (p.item && (m = sticky(ALL_MOK_Y, s, i))) { p.allMok = true; i = ALL_MOK_Y.lastIndex; }
+  else if (!p.item && (m = sticky(ALL_HO_Y, s, i))) { p.allHo = true; i = ALL_HO_Y.lastIndex; }
   else if ((m = sticky(MOK_Y, s, i))) { p.mok = m[1]; i = MOK_Y.lastIndex; }
   else if ((m = sticky(MOK_ANY_Y, s, i)) && m[1] !== '각') { hold ??= `「${m[1]}목」을 목 번호로 읽지 못했습니다.`; i = MOK_ANY_Y.lastIndex; }
   if ((m = sticky(PART_Y, s, i))) { p.part = m[1]; i = PART_Y.lastIndex; }
+  if (sticky(TAIL_UNSURE_Y, s, i)) hold ??= '인용 뒤에 읽지 못한 조문 단위가 남아 인용 전체를 확인하지 못했습니다.';
   return { path: p, end: i, hold, old };
 }
 
@@ -148,12 +178,17 @@ function readChain(s, i0, base) {
   let i = i0;
   let paren = '';
   let buchik = false;
+  let gapUnsure = false; // 이름과 조 사이에 괄호(약칭 정의·구법 표지 밖) — 직접 인용 자격 없음, 일치도 보류(G4 4차)
+  let gapBreak = false; // 이름과 조 사이 줄바꿈 — 차단 자격만 없음(PDF 줄 넘김은 흔하다)
   let m;
   if (!base) {
     if ((m = sticky(GAP_Y, s, i))) {
       paren = m[1] ?? '';
       i = GAP_Y.lastIndex;
       if (m[0].includes('\n') && ART_HEADING_LINE.test(s.slice(i, i + 60))) return { end: i0, paths: [], paren };
+      if (m[0].includes('\n')) gapBreak = true;
+      if (/^ ?부칙 ?$/.test(paren)) buchik = true;
+      else if (paren && !/^ ?이하/.test(paren) && !OLD_PAREN.test(paren)) gapUnsure = true;
     }
     if ((m = sticky(BUCHIK_Y, s, i))) { buchik = true; i = BUCHIK_Y.lastIndex; }
   }
@@ -161,7 +196,7 @@ function readChain(s, i0, base) {
   let r = readPath(s, i, base ?? {}, !base);
   if (!r) return { end: i0, paths, paren };
   const old = (Boolean(paren) && !/^ ?이하/.test(paren) && OLD_PAREN.test(paren)) || r.old;
-  paths.push({ path: r.path, pos: i, flags: { buchik, old, hold: r.hold } });
+  paths.push({ path: r.path, pos: i, flags: { buchik, old, hold: r.hold, unsure: gapUnsure, inherited: Boolean(base) || gapBreak } });
   i = r.end;
   let last = r.path;
   for (;;) {
@@ -169,8 +204,9 @@ function readChain(s, i0, base) {
     if (!c) break;
     let j = CONN_Y.lastIndex;
     let b = last;
-    if ((m = sticky(SAME_ART_Y, s, j))) { b = { artNo: last.artNo, artBranch: last.artBranch }; j = SAME_ART_Y.lastIndex; }
-    else if ((m = sticky(SAME_HANG_Y, s, j))) { b = { artNo: last.artNo, artBranch: last.artBranch, paragraph: last.paragraph }; j = SAME_HANG_Y.lastIndex; }
+    let viaSameRef = false; // 열거 속 「같은 조」「같은 항」 — 물려받은 경로(G4 4차)
+    if ((m = sticky(SAME_ART_Y, s, j))) { b = { artNo: last.artNo, artBranch: last.artBranch }; j = SAME_ART_Y.lastIndex; viaSameRef = true; }
+    else if ((m = sticky(SAME_HANG_Y, s, j))) { b = { artNo: last.artNo, artBranch: last.artBranch, paragraph: last.paragraph }; j = SAME_HANG_Y.lastIndex; viaSameRef = true; }
     r = readPath(s, j, b, false);
     if (!r) break;
     let hold = r.hold;
@@ -178,7 +214,8 @@ function readChain(s, i0, base) {
       hold = '범위의 끝이 시작보다 앞섭니다(역순 범위).';
       paths[paths.length - 1].flags.hold ??= hold;
     }
-    paths.push({ path: r.path, pos: j, flags: { buchik, old: old || r.old, hold } });
+    paths.push({ path: r.path, pos: j, flags: { buchik, old: old || r.old, hold, unsure: gapUnsure, inherited: Boolean(base) || viaSameRef || gapBreak, rangeEnd: /부터/.test(c[0]) } });
+    if (/부터/.test(c[0])) paths[paths.length - 2].flags.rangeStart = true;
     last = r.path;
     i = r.end;
   }
@@ -203,7 +240,7 @@ function resolveSame(viaSame, prev) {
   } else if (prev.sub === '시행규칙') sub = '시행규칙';
   else if (!prev.sub && /규칙$/.test(prev.law)) sub = '';
   else return none('「같은 규칙」이 가리키는 규칙을 정할 수 없습니다(앞 법령이 규칙이 아님).');
-  return { kind: 'known', law: prev.law, lawId: prev.lawId, sub, old: prev.old };
+  return { kind: 'known', law: prev.law, lawId: prev.lawId, sub, old: prev.old, confident: prev.confident };
 }
 
 /**
@@ -238,16 +275,29 @@ export function parseLawCitations(text) {
   const re0 = tokenRe([]);
   blocks.forEach((b, bi) => {
     for (const m of b.s.matchAll(re0)) {
-      if (!m.groups.known) continue;
+      const unkName = m.groups.unk ?? m.groups.lawish;
+      if (!m.groups.known && !unkName) continue;
       const end = m.index + m[0].length;
       const d = sticky(DEF_ALIAS_Y, b.s, end);
       if (!d) continue;
-      const hit = LAW_BY_KEY.get(nameKey(m.groups.known));
       const a = sp(d[1]);
       const k = nameKey(a);
-      if (!hit || !k || /같다$/.test(a) || GENERIC_ALIAS.test(k) || LAW_BY_KEY.has(k)) continue;
-      if (!forms.has(a) && forms.size >= MAX_ALIASES) continue;
-      forms.add(a);
+      if (!k || /같다$/.test(a) || GENERIC_ALIAS.test(k)) continue;
+      if (LAW_BY_KEY.has(k) && nameKey(LAW_BY_KEY.get(k).law) === k) continue; // 목록 공식 이름은 약칭으로 덮지 않는다
+      if (unkName) {
+        // 목록 밖 법령에 붙인 약칭 — 목록 약칭과 같은 글자여도 그 자리부터는 목록 법령이 아니다(G4 4차 「합성기관 근무기준법」(이하 "근기법"))
+        if (!LAW_LIKE.test(sp(unkName.replace(/^[「『]|[」』]$/g, '')))) continue;
+        if (!LAW_BY_KEY.has(k)) { if (!forms.has(a) && forms.size >= MAX_ALIASES) continue; forms.add(a); }
+        if (!defs.has(k)) defs.set(k, []);
+        defs.get(k).push({ g: b.off + end, quoteBlock: b.quote ? bi : null, alias: true, unknownName: sp(unkName.replace(/^[「『]|[」』]$/g, '')) });
+        continue;
+      }
+      const hit = LAW_BY_KEY.get(nameKey(m.groups.known));
+      if (!hit || LAW_BY_KEY.get(k)?.law === hit.law) continue; // 목록 약칭이 같은 법령을 가리키면 등록할 것 없음
+      if (!LAW_BY_KEY.has(k)) {
+        if (!forms.has(a) && forms.size >= MAX_ALIASES) continue;
+        forms.add(a);
+      }
       if (!defs.has(k)) defs.set(k, []);
       // 외국법·개정안·(안)에 붙인 약칭은 그 상태를 물려받는다(G4 3차)
       const foreign = b.s.slice(Math.max(0, m.index - 12), m.index).match(FOREIGN);
@@ -258,15 +308,18 @@ export function parseLawCitations(text) {
   const re = tokenRe([...forms]);
   const reBaseY = new RegExp(re0.source, 'y'); // 그 자리에서 무효인 약칭이 「시행령」「영」을 삼키지 않게 약칭 없이 다시 읽는다(G4 3차)
   /** 표기 → 목록 이름(목록이 이긴다) 또는 그 자리에서 유효한 약칭. 정의 앞의 약칭이면 null */
+  // 문서가 정한 약칭이 목록 약칭보다 앞선다(G4 4차 — 「노조법」을 공무원노조법으로 정의한 문서). 정의 배열은 위치순 — 이분 탐색(같은 약칭 정의 수만 번에서 제곱 시간, G4 4차 F9)
   const lookup = (form, bi, g) => {
     const k = nameKey(form);
-    if (LAW_BY_KEY.has(k)) return { ...LAW_BY_KEY.get(k), sub: '', old: false, alias: false };
-    let best = null;
-    for (const d of defs.get(k) ?? []) {
-      if (d.g >= g) break;
-      if (d.quoteBlock == null || d.quoteBlock === bi) best = d;
+    const arr = defs.get(k);
+    if (arr) {
+      let lo = 0;
+      let hi = arr.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid].g < g) lo = mid + 1; else hi = mid; }
+      for (let i = lo - 1, n = 0; i >= 0 && n < 64; i--, n++) if (arr[i].quoteBlock == null || arr[i].quoteBlock === bi) return arr[i];
     }
-    return best;
+    if (LAW_BY_KEY.has(k)) return { ...LAW_BY_KEY.get(k), sub: '', old: false, alias: false };
+    return null;
   };
 
   const cites = [];
@@ -305,7 +358,14 @@ export function parseLawCitations(text) {
       if (old) cites.push({ ...row, kind: 'skip', reason: '구법(개정 전 법령) — 현행판과 대조하지 않음' });
       else if (flags.buchik) cites.push({ ...row, kind: 'skip', reason: '부칙 — 대조하지 않음' });
       else if (flags.hold) cites.push({ ...row, kind: 'unresolved', reason: flags.hold });
-      else cites.push({ ...row, kind: 'check', direct: Boolean(direct) });
+      else {
+        // direct = 차단 자격, confident = 일치 자격(이름 왼쪽·이름과 조 사이가 수상하면 둘 다 없음)
+        const confident = target.confident !== false && !flags.unsure;
+        cites.push({
+          ...row, kind: 'check', direct: Boolean(direct) && confident && !flags.inherited, confident,
+          ...(flags.rangeStart || flags.rangeEnd ? { range: true } : {}),
+        });
+      }
     };
     re.lastIndex = 0;
     let m;
@@ -314,6 +374,7 @@ export function parseLawCitations(text) {
       let g = m.groups;
       const at = m.index;
       let hit = g.known ? lookup(g.known, bi, b.off + at) : null;
+      if (hit?.alias && /^[가-힣]/.test(s.slice(at + m[0].length)) && !new RegExp(`^${PARTICLE}`).test(s.slice(at + m[0].length))) hit = null;
       if (g.known && !hit) {
         // 그 자리에서 무효인 약칭(정의 앞·다른 인용블록의 정의) — 약칭 없이 같은 자리를 다시 읽는다(「시행령」「영」이면 그 규칙대로)
         reBaseY.lastIndex = at;
@@ -338,7 +399,7 @@ export function parseLawCitations(text) {
         else {
           const pm = sticky(PAREN_Y, s, tokenEnd);
           const parenOld = Boolean(pm) && !/^ ?이하/.test(pm[1]) && OLD_PAREN.test(pm[1]);
-          target = { kind: 'known', law: hit.law, lawId: hit.lawId, sub: g.suf1 || g.suf2 || hit.sub || '', old: Boolean(g.old) || Boolean(hit.old) || parenOld };
+          target = { kind: 'known', law: hit.law, lawId: hit.lawId, sub: g.suf1 || g.suf2 || hit.sub || '', old: Boolean(g.old) || Boolean(hit.old) || parenOld, confident: leftOk(s, at) };
           direct = !hit.alias;
         }
         prev = target;
@@ -436,13 +497,14 @@ const ONLY_DELETED = /^\s*(?:[^\s가-힣]{1,4}\s*|\d+(?:\s*의\s*\d+)?\.\s*|[가
 // 단일 조의 정형 삭제 표지 — 「제23조 삭제 <2007.4.11> <종전 …>」처럼 꺾쇠·대괄호 주석은 여럿 붙을 수 있다(G4 3차)
 const DELETED_ART = /^제\s*\d+\s*조(?:\s*의\s*\d+)?\s*(?:\([^)]*\))?\s*\(?\s*삭\s*제\s*\)?(?:\s*(?:<[^>]*>|\[[^\]]*\]))*\s*$/;
 // 참고자료 안 기준일 뒤 시행일(대상 목록을 다 못 읽었을 수 있다) — 이런 단위·범위에서는 차단하지 않는다
-const FUTURE_RE = /\[\s*시행일\s*:\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})/g;
+const FUTURE_RE = /\[\s*시행일\s*:?\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})/g;
 const hasFuture = (u, ymd) => {
   const eff = String(u?.조문시행일자 ?? '').replace(/\D/g, '');
   if (/^\d{8}$/.test(eff) && eff > ymd) return true;
   for (const m of strOf(u?.조문참고자료).matchAll(FUTURE_RE)) if (`${m[1]}${m[2].padStart(2, '0')}${m[3].padStart(2, '0')}` > ymd) return true;
   return false;
 };
+const alive = (v) => { const t = strOf(v).trim(); return Boolean(t) && !ONLY_DELETED.test(t); };
 const ART_HEAD = /^제\s*\d+\s*조(?:\s*의\s*\d+)?\s*(?:\([^)]*\))?/;
 
 /**
@@ -457,7 +519,9 @@ export function articleUnits(law) {
     const no = Number(j.조문번호);
     if (!Number.isInteger(no) || no <= 0) return null;
     const br = j.조문가지번호 && Number(j.조문가지번호) > 0 ? Number(j.조문가지번호) : null;
-    out.set(`제${no}조${br ? `의${br}` : ''}`, j);
+    const key = `제${no}조${br ? `의${br}` : ''}`;
+    if (out.has(key)) (out.dups ??= new Set()).add(key);
+    out.set(key, j);
   }
   return out.size ? out : null;
 }
@@ -469,7 +533,7 @@ export function articleUnits(law) {
 function laterParts(unit, ymd) {
   const out = [];
   out.unsure = false; // 기준일 뒤 시행 목록을 다 읽지 못했다(대상 없음·모르는 꼴) — 이 조에서는 차단하지 않는다(G4 3차)
-  for (const m of strOf(unit.조문참고자료).matchAll(/\[\s*시행일\s*:\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*\]\s*([^[]*)/g)) {
+  for (const m of strOf(unit.조문참고자료).matchAll(/\[\s*시행일\s*:?\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*\]\s*([^[]*)/g)) {
     const d = `${m[1]}${m[2].padStart(2, '0')}${m[3].padStart(2, '0')}`;
     if (d <= ymd) continue;
     let art = null;
@@ -506,6 +570,7 @@ const NO = (verdict, note) => ({ verdict, ...(note ? { note } : {}) });
  * 차단은 정형 증거만(G4 3차): 범위 삭제·기준일 뒤 시행일이 걸린 단위·번호가 겹친 응답·본문이 빈 부모에서는 차단하지 않고 「확인 못 함」.
  */
 export function judgeUnit(units, path, ymd) {
+  if (units.dups?.has(articleLabel(path))) return NO('확인 못 함', '같은 조 번호가 두 번 온 응답입니다(응답 불완전).');
   const unit = units.get(articleLabel(path));
   if (!unit) {
     const label = articleLabel(path);
@@ -517,7 +582,15 @@ export function judgeUnit(units, path, ymd) {
     return NO('조문 없음');
   }
   const r = judgeInner(unit, path, ymd);
-  if (BLOCKING.has(r.verdict) && futureUnsure(unit, ymd)) return { ...r, verdict: '확인 못 함', note: `이 조에 기준일 뒤 시행되는 부분이 있어 「${r.verdict}」로 차단하지 않습니다.` };
+  const decisive = BLOCKING.has(r.verdict) || r.verdict === '일치';
+  if (decisive && futureUnsure(unit, ymd)) return { ...r, verdict: '확인 못 함', note: `이 조에 기준일 뒤 시행되는 부분이 있어 「${r.verdict}」로 확정하지 않습니다.` };
+  // 다른 조의 참고자료에 이 조를 가리키는 기준일 뒤 시행 표지가 있으면 확정하지 않는다(G4 4차)
+  if (decisive) {
+    const me = new RegExp(`${articleLabel(path)}(?![의\\d])`);
+    for (const u of units.values()) {
+      if (u !== unit && hasFuture(u, ymd) && me.test(strOf(u.조문참고자료).replace(/\s/g, ''))) return { ...r, verdict: '확인 못 함', note: `다른 조의 참고자료에 이 조의 기준일 뒤 시행 표지가 있어 「${r.verdict}」로 확정하지 않습니다.` };
+    }
+  }
   return r;
 }
 
@@ -532,7 +605,12 @@ function judgeInner(unit, path, ymd) {
   const body = strOf(unit.조문내용).trim();
   const hs = asList(unit.항).filter(isObj);
   // 삭제는 항 없이 본문이 단일 조 삭제 표지뿐일 때만(조 제목 「삭제」·「제5조(삭제)」 머리 뒤에 항이 있으면 아니다, G4 2차 A5·3차)
-  if (!hs.length && DELETED_ART.test(body)) return res('삭제된 조문');
+  if (!hs.length && DELETED_ART.test(body)) {
+    const dm = body.match(/^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?/);
+    if (Number(dm[1]) !== path.artNo || (dm[2] != null ? Number(dm[2]) : null) !== (path.artBranch ?? null)) return res('확인 못 함', `삭제 표지의 조 번호(「${sp(dm[0])}」)가 응답 단위 번호와 다릅니다(응답 불완전).`);
+    if (asList(unit.호).some((x) => isObj(x) && alive(x.호내용))) return res('확인 못 함', '조는 삭제로 표시됐지만 살아 있는 호가 딸려 있습니다(응답 불완전).');
+    return res('삭제된 조문');
+  }
   if (RANGE_DELETED.test(body)) return res('확인 못 함', '범위 삭제 표기라 차단하지 않습니다.');
   const rest = body.replace(ART_HEAD, '').trim();
   if (!rest && !hs.length && !asList(unit.호).length) return res('확인 못 함', articleTitle.trim() === '삭제' ? '조 제목만 「삭제」이고 본문이 비어 있습니다(응답 불완전).' : '조문 내용이 비어 있습니다(응답 불완전).');
@@ -556,7 +634,7 @@ function judgeInner(unit, path, ymd) {
     }
     own = strOf(h.항내용).trim();
     if (!own) return res('확인 못 함', '항 내용이 비어 있습니다(응답 불완전).');
-    if (ONLY_DELETED.test(own)) return res('삭제된 항');
+    if (ONLY_DELETED.test(own)) return asList(h.호).some((x) => isObj(x) && alive(x.호내용)) ? res('확인 못 함', '항은 삭제로 표시됐지만 살아 있는 호가 딸려 있습니다(응답 불완전).') : res('삭제된 항');
     node = h;
     hoList = asList(h.호);
   } else if (path.item) {
@@ -574,7 +652,7 @@ function judgeInner(unit, path, ymd) {
     if (!hit) return res('호 없음');
     own = strOf(hit.x.호내용).trim();
     if (!own) return res('확인 못 함', '호 내용이 비어 있습니다(응답 불완전).');
-    if (ONLY_DELETED.test(own)) return res('삭제된 호');
+    if (ONLY_DELETED.test(own)) return asList(hit.x.목).some((x) => isObj(x) && alive(x.목내용)) ? res('확인 못 함', '호는 삭제로 표시됐지만 살아 있는 목이 딸려 있습니다(응답 불완전).') : res('삭제된 호');
     node = hit.x;
   }
 
@@ -582,6 +660,9 @@ function judgeInner(unit, path, ymd) {
     if (!path.item) return res('확인 못 함', '호 없이 목만 인용했습니다.');
     const moks = asList(node.목).filter(isObj);
     if (!moks.length) return res('확인 못 함', '이 호의 목 구조를 받지 못했습니다.');
+    const mk = moks.map((x) => mokNo(x.목번호));
+    if (mk.some((v) => !v)) return res('확인 못 함', '목 번호를 읽지 못한 목이 있습니다(응답 불완전).');
+    if (new Set(mk).size !== mk.length) return res('확인 못 함', '목 번호가 겹친 응답입니다(응답 불완전).');
     const hit = moks.find((x) => mokNo(x.목번호) === path.mok);
     if (!hit) return res('목 없음');
     own = strOf(hit.목내용).trim();
@@ -589,14 +670,19 @@ function judgeInner(unit, path, ymd) {
     if (ONLY_DELETED.test(own)) return res('삭제된 목');
   }
 
-  if (path.allMok && !asList(node.목).filter(isObj).length) return res('확인 못 함', '이 호의 목 구조를 받지 못해 「각 목」을 확인하지 못했습니다.');
+  if (path.allHo && !(path.paragraph != null ? asList(node.호) : [...hs.flatMap((h) => asList(h.호)), ...asList(unit.호)]).filter(isObj).length) return res('확인 못 함', '이 단위의 호 구조를 받지 못해 「각 호」를 확인하지 못했습니다.');
+  if (path.allMok && !asList(node.목).filter((x) => isObj(x) && mokNo(x.목번호) && strOf(x.목내용).trim()).length) return res('확인 못 함', '이 호의 목 구조를 받지 못해 「각 목」을 확인하지 못했습니다.');
   // 단서·본문·전단·후단은 인용한 단위 자체의 글로만 확인한다(자식 호의 「다만」으로 부모 항의 단서를 인정하지 않는다). 못 하면 보류(G4 2차 A6)
   // 「다만,」 꼴만 단서로 본다 — 「“다만”이라는 용어」 같은 인용 낱말은 아니다(G4 3차)
   if ((path.part === '단서' || path.part === '본문') && !/(?:^|[.\s])다만\s*,/.test(own)) {
     return res('확인 못 함', `인용한 단위의 글에서 「다만,」 단서를 찾지 못해 ${path.part}을 확인하지 못했습니다(「그러나」 등 다른 꼴일 수 있어 차단하지 않습니다).`);
   }
   if ((path.part === '전단' || path.part === '후단') && sentences(own) < 2) return res('확인 못 함', `인용한 단위의 글이 두 문장으로 나뉘지 않아 ${path.part}을 확인하지 못했습니다.`);
-  if (path.title && articleTitle && nameKey(path.title) !== nameKey(articleTitle)) return res('제목 다름', `법제처 조 제목은 「${articleTitle}」입니다.`);
+  if (path.title) {
+    const t = articleTitle.trim() || (body.match(ART_HEAD)?.[0].match(/\(([^)]*)\)/)?.[1] ?? '').trim();
+    if (!t) return res('확인 못 함', '법제처 응답에서 조 제목을 찾지 못해 인용한 제목을 확인하지 못했습니다.');
+    if (nameKey(path.title) !== nameKey(t)) return res('제목 다름', `법제처 조 제목은 「${t}」입니다.`);
+  }
   return res('일치');
 }
 
