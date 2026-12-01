@@ -61,6 +61,8 @@ const th = office.getDeckTheme('report', { paper: 'a4', theme: { colors: { prima
 need(th.titleStyle === 'label_lead' && th.paper.name === 'A4' && th.colors.primary === '103190', 'getDeckTheme');
 let thrown = null; try { office.getDeckTheme('report', { tableStyle: 'x' }); } catch (e) { thrown = e; }
 need(thrown instanceof office.DeckThemeError && thrown.code === 'INVALID_ARGS', 'DeckThemeError');
+const dx = await office.makeDocxFromMarkdown(['# 제목', '', '| 가 | 나 |', '|---|---|', '| 1 | 2 |'].join(String.fromCharCode(10)), L);
+need(dx.ok && dx.files[0].mime === office.DOCX_MIME && dx.data.tables === 1, 'makeDocxFromMarkdown');
 console.log(JSON.stringify({ engine: ENGINE, slides: deck.data.slides.length, fillSha256: fl.files[0].sha256.slice(0, 12) }));
 `,
   );

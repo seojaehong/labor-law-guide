@@ -18,6 +18,7 @@ import { buildContractHwpx, buildContractPdf, buildContractXlsx } from '@/lib/co
 import { nosaDocs, type NosaFormInput } from '@/lib/nosa-council/forms';
 import { formHwpx, formPdf } from '@/lib/work-rules-report/render';
 import { mdToHwpx } from '@/lib/md-hwpx';
+import { makeDocx } from '@/lib/office/docx/make';
 import { parseRegulation, type Regulation } from '@/lib/rules-review/model';
 import { runChecks } from '@/lib/rules-review/checks';
 import { bundleDocx, itemsFor, requestXlsx, reviewXlsx } from '@/lib/rules-review/outputs';
@@ -94,6 +95,9 @@ async function engineSamples(): Promise<Record<string, Uint8Array>> {
     ...Array.from({ length: 40 }, (_, i) => `| ${i + 1} | 합성 항목 ${i + 1}<br>둘째 줄 | ${(i + 1) * 1000} |`), '', '2026. 11. 19.', '', '가상상사'].join('\n');
   await make('md-internal.hwpx', () => mdToHwpx(MD, { preset: 'internal' }));
   await make('md-tribunal.hwpx', () => mdToHwpx(MD, { preset: 'tribunal' }));
+  await make('md-internal.docx', async () => (await makeDocx(MD)).bytes);
+  await make('md-tribunal-landscape.docx', async () => (await makeDocx(MD, { preset: 'tribunal', orientation: 'landscape' })).bytes);
+  await make('md-nofooter.docx', async () => (await makeDocx(MD, { footer: false })).bytes);
   const ws = workspace();
   await make('rules-bundle.docx', async () => bytesOf(await bundleDocx(ws)));
   await make('rules-review.xlsx', async () => bytesOf(await reviewXlsx(ws)));
