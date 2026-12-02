@@ -152,6 +152,8 @@ npx -y k-labor call check_min_wage args.json --groups calc
 | `law` | `search_laws` | 법령 이름(또는 본문 낱말)으로 현행 법령 찾기 — 법령ID·판 번호·공포일·시행일·법제처 화면 주소(법제처 Open API) |
 | `law` | `list_law_forms` | 법령 하나의 별표·별지 서식 목록 — 「별지 제8호서식」 표기·제목·공포일과 내려받을 파일 주소(한글·PDF) |
 | `law` | `get_article_history` | 조문 하나가 바뀐 판들(제정·조문변경, 공포일·시행일·판 번호, 시행 예정 판 포함) |
+| `law` | `get_three_tier_comparison` | 법률 조문과 그 위임을 받거나 그 조문을 인용하는 시행령·시행규칙 원문을 나란히 조회. `articles`로 조문을 고르고 `limit`으로 실을 수를 정한다(기본 20개). 위임 응답에 없는 하위 법령 ID·요약정보는 `null` |
+| `law` | `get_law_hierarchy` | 법령 이름이나 ID로 판 번호·공포·시행일과 상하위법 목록을 조회. 훈령·예규·고시 등 행정규칙은 일련번호로 `get_admin_rule`에서 이어 본다 |
 | `law` | `search_precedents` / `get_precedent` | 판례 검색(낱말·사건번호·법원) · 판시사항·판결요지·참조조문·참조판례·전문 |
 | `law` | `search_interpretations` / `get_interpretation` | 법령해석 검색·본문 — `source: moel` 고용노동부 법령해석(기본) · `moleg` 법제처 법령해석례 |
 | `law` | `check_citations` | 판례 인용 대조 — 문서의 `[관련 판결]` 블록마다 인용 조각이 그 판결 전문에 글자 그대로 있는지(공백·따옴표·문장부호 무시, 「(중략)」·「…」 조각별). 전문은 붙여 넣은 `bodies` 먼저, 없으면 법제처(사건번호만 보냄 — 대법원은 대부분 있고 하급심은 대부분 없음). 일치·근사(0.85 이상)·불일치·전문 못 찾음(판결이 없다는 뜻 아님)·다른 법원 판결만 있음·요약(대조 제외). 모델을 부르지 않는다 |
