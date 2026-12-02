@@ -8,7 +8,7 @@ import DecisionPage from '@/app/decisions/[id]/page';
 // 합성 입력 — 운영 bc_da125932 의 모양(바깥 원천 543자 부분본 + 우리 화면을 긁은 recollect-v3 행)을 본떴다.
 const stored = { id: 'bc_selfscrape_fixture', title: '합성 법원 자료', case_number: '2099다1', department: '대법원', decision_date: '2099-01-01', holding_points: '합성 AI 정리 '.repeat(20), holding_summary: '합성 AI 요약' };
 const judgment = '대법원\n판결\n[이유]\n상고이유를 판단한다.\n' + '해고가 무효인 이상 근로관계는 계속된다. '.repeat(60);
-const chrome = '\n원문 보기\n유사 판정례\nAI에게 질문하기\n전문가 상담이 필요하신가요?\n노무법인 위너스에서 사업장 맞춤 상담을 제공합니다.\n무료 상담 신청하기\n사건 정보\n판정결과\noverturned\n상담 문의';
+const chrome = '\n원문 보기\n유사 판정례\nAI에게 질문하기\n전문가 상담이 필요하신가요?\n노무법인 가나다에서 사업장 맞춤 상담을 제공합니다.\n무료 상담 신청하기\n사건 정보\n판정결과\noverturned\n상담 문의';
 const selfRow = {
   source_url: 'https://노란봉투법.com/decisions/bc_selfscrape_fixture',
   full_text_clean: `${judgment}\n판정 요지\n${judgment}${chrome}`,
@@ -37,7 +37,7 @@ function query(data: unknown) {
 function withRows(rows: unknown[]) {
   mock.from.mockImplementation((table: string) => query(table === 'nlrc_decisions' ? stored : table === 'decision_source_documents' ? rows : null));
 }
-const SITE_WORDS = /전문가 상담이 필요하신가요|무료 상담 신청하기|AI에게 질문하기|노무법인 위너스|판정결과|overturned/;
+const SITE_WORDS = /전문가 상담이 필요하신가요|무료 상담 신청하기|AI에게 질문하기|노무법인 가나다|판정결과|overturned/;
 
 beforeEach(() => vi.clearAllMocks());
 
