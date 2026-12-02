@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  ageInEffect, reachDate, resolveRetirement, simulate,
+  ageInEffect, companySteps, LEGAL_MIN_AGE, reachDate, resolveRetirement, simulate,
   CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP, PAY_BASIS_NEED, WEEKLY_HOURS_NEED,
   type Employee, type Scenario,
 } from '@/lib/calc/retirement-plan';
@@ -159,6 +159,20 @@ describe('연도별 집계', () => {
     // fromYear 를 주지 않거나 0 이면 종전대로 전 세대에 붙는다(자체 재고용 제도를 쓰는 회사)
     expect(simulate([emp], { ...base, rehire: { years: 1, payRate: 70 } }, OPT).people[0].rehireLastWorkDate).toBeTruthy();
     expect(simulate([emp], { ...base, rehire: { years: 1, payRate: 70, fromYear: 0 } }, OPT).people[0].rehireLastWorkDate).toBeTruthy();
+  });
+
+  // 🔴 2026-12-02 또치 지적 — 60 은 법정 최저이고 회사는 더 높게 정할 수 있다.
+  it('사내 정년이 법정 단계보다 높으면 그 해까지 사내 정년이 유지된다', () => {
+    expect(companySteps(63)).toEqual([{ fromYear: 0, age: 63 }]);
+    // 법정 최저보다 낮게 넣어도 법정 최저로 올라간다
+    expect(companySteps(58)).toEqual([{ fromYear: 0, age: LEGAL_MIN_AGE }]);
+    expect(companySteps(undefined)).toEqual([{ fromYear: 0, age: LEGAL_MIN_AGE }]);
+
+    const ext = [...companySteps(63), ...PROPOSED_STEPS.filter((r) => r.fromYear > 0)];
+    expect(ageInEffect(ext, 2029)).toBe(63);   // 법정 61 < 사내 63 → 63 유지
+    expect(ageInEffect(ext, 2033)).toBe(63);   // 법정 63 = 사내 63
+    expect(ageInEffect(ext, 2035)).toBe(64);   // 법정 64 > 사내 63 → 올라간다
+    expect(ageInEffect(ext, 2037)).toBe(65);
   });
 
   it('재고용이 안 붙으면 그 해 인건비·퇴직금에도 안 들어간다', () => {

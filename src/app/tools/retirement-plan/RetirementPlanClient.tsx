@@ -4,7 +4,7 @@
 //    명단은 브라우저 메모리에만 있고 새로고침하면 사라진다. 그렇게 화면에도 적는다.
 import { useMemo, useState } from 'react';
 import {
-  simulate, CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP,
+  simulate, CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP, companySteps, LEGAL_MIN_AGE,
   type PayBasis,
   type AgeStep, type Boundary, type Scenario, type SimResult,
 } from '@/lib/calc/retirement-plan';
@@ -56,6 +56,9 @@ export default function RetirementPlanClient() {
   // 🔴 특위 중재안(2026-12-02 보도자료)은 「2027년 준비기간을 거쳐 2028년부터 재고용」이다.
   //    연도를 안 보면 2028년 전에 정년에 이르는 사람에게도 재고용이 붙어 인원·비용이 과대 추정된다.
   const [rehireFrom, setRehireFrom] = useState('2028');
+  // 🔴 60 은 법정 최저다(고령자고용법 §19①). 회사는 61·62·65세로 정할 수 있다.
+  //    2026-12-02 또치 지적을 반영해 사내 정년을 따로 받는다 — 비우면 60세로 가정한다.
+  const [companyAge, setCompanyAge] = useState('60');
   const [tab, setTab] = useState<'year' | 'group' | 'person'>('year');
   // 🔴 기본값을 두지 않는다 — 고르지 않으면 금액을 내지 않는다
   const [payBasis, setPayBasis] = useState<PayBasis | ''>('');
@@ -65,8 +68,13 @@ export default function RetirementPlanClient() {
   const employerRate = useRate ? Number(rate) : undefined;
 
   const scenarios = useMemo<Scenario[]>(() => {
-    const out: Scenario[] = [{ key: 'cur', label: '현행 60세', steps: CURRENT_STEPS }];
-    const steps: AgeStep[] = [{ fromYear: 0, age: 60 }, ...rows.filter((r) => r.fromYear > 0 && r.age > 0)];
+    const base = companySteps(Number(companyAge));
+    const baseAge = base[0].age;
+    const curLabel = baseAge === LEGAL_MIN_AGE
+      ? `현행(법정 최저 ${LEGAL_MIN_AGE}세 가정)`
+      : `현행(사내 정년 ${baseAge}세)`;
+    const out: Scenario[] = [{ key: 'cur', label: curLabel, steps: base }];
+    const steps: AgeStep[] = [...base, ...rows.filter((r) => r.fromYear > 0 && r.age > 0)];
     if (onExt) out.push({ key: 'ext', label: '단계적 연장안', steps });
     if (onRehire) {
       const years = Math.max(0, Number(rehireYears) || 0);
@@ -75,12 +83,12 @@ export default function RetirementPlanClient() {
       out.push({
         key: 're',
         label: `재고용(${fromYear > 0 ? `${fromYear}년부터 · ` : ''}정년 후 ${years}년 · 임금 ${payRate}%)`,
-        steps: CURRENT_STEPS,
+        steps: base,
         rehire: { years, payRate, fromYear },
       });
     }
     return out;
-  }, [rows, onExt, onRehire, rehireYears, rehirePay, rehireFrom]);
+  }, [rows, onExt, onRehire, rehireYears, rehirePay, rehireFrom, companyAge]);
 
   const span = useMemo(() => {
     if (!parsed.rows.length) return { from: 2027, to: 2040 };
@@ -243,6 +251,23 @@ export default function RetirementPlanClient() {
         </div>
 
         <div className="mt-5 space-y-3">
+          <p className="text-sm font-semibold" style={ink}>지금 우리 회사 정년</p>
+          <div className="flex flex-wrap items-center gap-2 rounded-md border p-3" style={{ borderColor: 'var(--color-border)' }}>
+            <span className={small} style={muted}>취업규칙에 적힌 정년</span>
+            <input value={companyAge} onChange={(e) => setCompanyAge(e.target.value)} inputMode="numeric" aria-label="사내 정년(세)" className={`${inputCls} w-20 tabular-nums`} />
+            <span className={small} style={muted}>세</span>
+            <p className={`${small} w-full`} style={muted}>
+              <strong>60세는 법정 최저입니다.</strong> 고령자고용법 제19조 제1항은 「정년을 60세 <strong>이상으로</strong>
+              정하여야 한다」고만 합니다 — 회사가 61·62·65세로 정했다면 그 값을 넣으십시오.
+              비워 두면 60세로 가정합니다.
+            </p>
+            <p className={`${small} w-full`} style={muted}>
+              사내 정년이 법정 단계보다 높으면 <strong>그 해까지는 사내 정년이 그대로 유지됩니다.</strong>
+              제도가 올리는 것은 최저선이기 때문입니다. 예를 들어 정년이 63세면 단계적 연장안에서도
+              2033년(63세)까지는 63세이고 2035년(64세)부터 올라갑니다.
+            </p>
+          </div>
+
           <p className="text-sm font-semibold" style={ink}>겹쳐 볼 시나리오</p>
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
             <input type="checkbox" checked={onExt} onChange={(e) => setOnExt(e.target.checked)} />
@@ -279,7 +304,7 @@ export default function RetirementPlanClient() {
 
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
             <input type="checkbox" checked={onRehire} onChange={(e) => setOnRehire(e.target.checked)} />
-            <span className="text-sm" style={ink}>정년 후 재고용 <span style={muted}>(정년은 현행 60세 그대로 두고 다시 쓰는 경우)</span></span>
+            <span className="text-sm" style={ink}>정년 후 재고용 <span style={muted}>(정년은 사내 정년 그대로 두고 다시 쓰는 경우)</span></span>
           </label>
           {onRehire ? (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-3" style={{ borderColor: 'var(--color-border)' }}>
