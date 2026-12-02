@@ -202,6 +202,8 @@ function routeFixture(u: URL): unknown {
     case 'prec': return svc ? (p.ID === '608505' ? fix('prec-608505.json') : fix('not-found.json')) : fix('prec-search.json');
     case 'moelCgmExpc': return svc ? fix('moel-15234.json') : fix('moel-search.json');
     case 'expc': return svc ? fix('expc-325381.json') : fix('expc-search.json');
+    case 'nlrc': case 'detc': case 'decc': case 'ftc': case 'ppc': case 'acr': case 'ttSpecialDecc':
+      return fix(`${p.target}-${svc ? p.ID : 'search'}.json`);
     // get_law_articles — 시행일 판 목록·판 본문(tests/fixtures/laws/drf). 900001 은 smoke 와 같이 2027. 1. 1. 본문을 쓴다
     case 'eflaw': {
       if (!svc) return (p.query ?? '').includes('근로기준법') ? fix('../drf/search-lsa.json') : { LawSearch: { totalCnt: '0' } };
@@ -606,10 +608,10 @@ describe('law 도구', () => {
     expect((await run('get_law_articles', { law: '근로기준법', articles: ['제60조'], asOf: '2026-13-01' })).ok).toBe(false);
   });
 
-  it('등록 이름 = lawTools 10개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
+  it('등록 이름 = lawTools 12개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(10);
+    expect(lawTools.length).toBe(12);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });
@@ -706,6 +708,71 @@ describe('law 도구', () => {
     expect(calls[1].target).toBe('expc');
     const d = await run('get_interpretation', { id: '15234' });
     expect(d.answer).toContain('제61조');
+  });
+
+  it.each([
+    ['nlrc', 'nlrc', '15269', '2016부해OOO', '○ ○ ○ 부당해고 구제신청', '2016-05-09', null, null, '판정요지', '판정요지'],
+    ['detc', 'detc', '165679', '2021헌바101', '구 근로기준법 제109조 제1항 위헌소원', '2021-05-18', null, null, '전문', '전문'],
+    ['decc', 'decc', '227517', '2002-05604', '고용ㆍ산업재해보상보험관계성립신고서반려처분취소청구', '2002-10-28', '국민권익위원회', null, '청구취지', '청구취지'],
+    ['ftc', 'ftc', '15369', '2012카총2871', '“GS건설 발주 해외정유시설공사 중 여과시스템설치 하도급 입찰”관련 4개 사업자의 부당한 공동행위에 대한 건', '2013-07-24', '공정거래위원회', '의결서', '이유', '이유'],
+    ['ppc', 'ppc', '1283', '제2020-203-038호', '「건설근로자의 고용개선 등에 관한 법률 시행규칙」 일부개정안에 대한 개인정보 침해요인 평가 결과', '2020-09-09', '개인정보보호위원회', '심의ㆍ의결', '의결서', '주문'],
+    ['acr', 'acr', '509', '제2019-1소위33-복01호', '임금체불 신고사건 재조사 요구', '2019-09-30', '국민권익위원회', '의    결', '의결서', '이유'],
+    ['tax', 'ttSpecialDecc', '1017548', '조심 2022지1837', '1세대 2주택 취득세 중과세율 적용시, 세대별 주민등록표상 함께 기재되지 아니한 30세 미만 자녀의 국외근로소득을 포함하여 별도세대 여부를 판단하여야 한다는 청구주장의 당부', '2023-06-09', '조세심판원', '조세', '주문', '주문'],
+  ] as const)('%s 결정례 검색·본문 — 같은 기관의 일련번호로 원문 조회', async (source, target, id, caseNo, title, date, agency, kind, label, field) => {
+    const s = await run('search_decisions', { source, query: '근로', display: 5, page: 2, sort: 'date_desc' });
+    expect(s.ok).toBe(true);
+    expect(s.decisions[0]).toEqual({ id, caseNo, title, date, agency, kind });
+    expect(calls[0]).toMatchObject({ target, query: '근로', display: '5', page: '2', sort: 'ddes' });
+    const d = await run('get_decision', { source, id: s.decisions[0].id });
+    expect(calls[1]).toMatchObject({ target, ID: id });
+    expect(d).toMatchObject({ ok: true, source, id, caseNo: source === 'tax' ? '' : caseNo, title, date });
+    const [body] = Object.values<Record<string, string> & { 의결서?: Record<string, string> }>(fix(`${target}-${id}.json`));
+    const section = d.sections.find((x: { label: string }) => x.label === label);
+    if (body.의결서) {
+      expect(section.text).toContain(body.의결서[field]);
+      expect(d.agency).toBe(body.의결서.기관명);
+    } else {
+      expect(section.text).toBe(body[field]);
+      expect(d.agency).toBe(body.기관명 || body.재결청 || null);
+    }
+  });
+
+  it('결정례 한 행 객체·검색 강조·오래된 순서', async () => {
+    const { Nlrc } = fix('nlrc-search.json');
+    const row = { ...Nlrc.nlrc[0], 제목: '<strong class="tbl_tx_type">부당해고</strong>' };
+    vi.stubGlobal('fetch', async (url: URL) => {
+      expect(url.searchParams.get('sort')).toBe('dasc');
+      return Response.json({ Nlrc: { totalCnt: '1', nlrc: row } });
+    });
+    const s = await run('search_decisions', { source: 'nlrc', query: '부당해고', sort: 'date_asc' });
+    expect(s.total).toBe(1);
+    expect(s.decisions).toHaveLength(1);
+    expect(s.decisions[0].title).toBe('부당해고');
+  });
+
+  it('결정례 검색 0건은 안내를 준다', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ Decc: { totalCnt: '0' } }));
+    expect(await run('search_decisions', { source: 'tax', query: '빈 검색' })).toMatchObject({
+      ok: true, total: 0, decisions: [], notice: expect.stringContaining('없습니다'),
+    });
+  });
+
+  it.each([{}, { Law: '일치하는 결정문이 없습니다.' }, { PpcService: { 의결서: { 결정문일련번호: '1283', 이유: ' ' } } }])(
+    '결정문 원문이 없으면 번호와 기관을 확인하도록 안내한다 %#', async (body) => {
+      vi.stubGlobal('fetch', async () => Response.json(body));
+      expect(await run('get_decision', { source: 'ppc', id: '1283' })).toMatchObject({
+        ok: false, error: '법제처가 이 번호의 결정문을 주지 않았습니다. id 와 source 를 확인해 주세요.',
+      });
+    },
+  );
+
+  it('의결서 배열의 문서·본문 조각 순서와 원문 공백을 보존한다', async () => {
+    const doc = fix('ppc-1283.json').PpcService.의결서;
+    vi.stubGlobal('fetch', async () => Response.json({ PpcService: { 의결서: [
+      { 결정문일련번호: doc.결정문일련번호, 주문: [' 첫 줄 ', '둘째 줄'], 이유: '이유.' }, { 별지: doc.별지 },
+    ] } }));
+    const d = await run('get_decision', { source: 'ppc', id: '1283' });
+    expect(d.sections).toEqual([{ label: '의결서', text: [' 첫 줄 ', '둘째 줄', '이유.', doc.별지].join('\n') }]);
   });
 
   it('주민번호 모양 입력은 법제처에 보내지 않는다', async () => {

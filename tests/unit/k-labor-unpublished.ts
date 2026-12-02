@@ -7,7 +7,7 @@ export const UNPUBLISHED: Record<string, string[]> = {
   office: [...officeTools],
   docs: ['stamp_exhibit_pdf'], // 호증 날인(261124), 미게시
   calc: ['calc_childcare_reduction_pay'], // 육아기 근로시간 단축 급여·장려금(261127), 미게시
-  law: ['get_law_articles', 'verify_law_citations'], // 조문 원문 여러 개(261127)·조문 인용 대조(261201), 미게시
+  law: ['get_law_articles', 'verify_law_citations', 'search_decisions', 'get_decision'], // 조문 원문 여러 개(261127)·조문 인용 대조(261201), 미게시
 };
 
 export const unpublishedNames = (): string[] => Object.values(UNPUBLISHED).flat();
