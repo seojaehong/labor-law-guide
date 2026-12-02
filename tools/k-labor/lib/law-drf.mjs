@@ -136,6 +136,8 @@ export async function searchAll(params, { stopBefore = null, maxPages = 5, ...op
     if (stopBefore && r.rows.every((x) => (x.promulgated ?? '') < stopBefore)) { stopped = 'stopBefore'; break; }
     if (page >= maxPages) { complete = false; stopped = 'maxPages'; break; }
   }
+  // 빈 쪽으로 끝났는데 받은 줄이 총건수보다 적으면 목록을 다 받은 것이 아니다(G4 3차)
+  if (!stopped && rows.length < total) complete = false;
   return { total, rows: uniqVersions(rows), complete, stopped };
 }
 

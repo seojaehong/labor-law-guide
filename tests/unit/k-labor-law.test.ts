@@ -116,11 +116,85 @@ let mismatch900001 = false;
 let noInfo900001 = false;
 // 법령 ID 경로가 받는 현행 본문 — 기본은 시행 예정 판(900001)과 같은 본문이라 다시 받지 않아도 된다
 let idBody = '../drf/law-900001-20270101.json';
+// verify_law_citations 시험용 합성 법령(최저임금법 이름·법령 ID 만 빌린 가상 조문) — 「같은 법」·호 가지번호·목·단서·「제N조(제목) 삭제」 꼴
+const MW_ROW = { 현행연혁코드: '현행', 법령일련번호: '900129', 법령명한글: '최저임금법', 법령구분명: '법률', 법령ID: '000129', 시행일자: '20260101', 공포일자: '20251201', 공포번호: '90129', 제개정구분명: '일부개정', 법령약칭명: '' };
+const MW_BODY = {
+  법령: {
+    기본정보: { 법령명_한글: '최저임금법', 법령ID: '000129', 법종구분: { content: '법률' }, 제개정구분: '일부개정', 공포일자: '20251201', 공포번호: '90129', 시행일자: '20260101' },
+    조문: {
+      조문단위: [
+        { 조문번호: '1', 조문여부: '조문', 조문제목: '목적', 조문내용: '제1조(목적) 합성 목적 조문이다.' },
+        {
+          조문번호: '6', 조문여부: '조문', 조문제목: '최저임금의 효력', 조문내용: '제6조(최저임금의 효력)',
+          항: [
+            { 항번호: '①', 항내용: '① 합성 첫째 항이다.' },
+            { 항번호: '②', 항내용: '② 합성 둘째 항이다. 다만, 합성 단서 문장이다.' },
+            {
+              항번호: '③', 항내용: '③ 다음 각 호는 합성 목록이다.',
+              호: [
+                { 호번호: '1.', 호내용: '1. 합성 첫째 호', 목: [{ 목번호: '가.', 목내용: '가. 합성 목' }, { 목번호: '나.', 목내용: '나. 삭제 <2025.1.1>' }] },
+                { 호번호: '2.', 호내용: '2. 삭제한 자료는 복구하지 아니한다' },
+                { 호번호: '3.', 호내용: '3. 삭제 <2025.1.1>' },
+                { 호번호: '3의2.', 호내용: '3의2. 합성 가지호' },
+              ],
+            },
+          ],
+        },
+        { 조문번호: '7', 조문여부: '조문', 조문제목: '', 조문내용: '제7조(벌칙) 삭제 <2025.1.1>' },
+      ],
+    },
+  },
+};
+let lawSearchEmpty = false; // 법령 검색이 HTTP 200 + {} 인 경우
+let mwArticlesEmpty = false; // 판 본문의 조문이 {} 인 경우
+let officialMismatch = false; // 「근로기준법 시행령」 검색이 약칭만 같은 다른 규정을 돌려주는 경우(G4 2차 A1)
+let mwIdMismatch = false; // 최저임금법 검색 줄의 법령 ID 가 목록과 다른 경우
+let mwPaged = false; // 판 목록 1쪽에는 옛 판, 2쪽에 더 일찍 공포됐지만 기준일에 시행 중인 판(G4 2차 A1)
+let mwShort = false; // 판 목록 총 101건인데 2쪽이 비어 온다(G4 3차)
+let mwSpaced = false; // 법령 검색 응답의 이름 표기가 띄어 쓴 꼴(공백 무시하면 같음, G4 3차)
+let mwBodyName = false; // 판 본문 기본정보의 법령명만 다른 이름(G4 3차)
+const MW_OLD = { ...MW_ROW, 법령일련번호: '900128', 시행일자: '20200101', 공포일자: '20191201', 공포번호: '90128' };
+const MW_NEW = { ...MW_ROW, 법령일련번호: '900130', 시행일자: '20261201', 공포일자: '20190101', 공포번호: '90130' };
+const MW_NEW_BODY = {
+  법령: {
+    ...MW_BODY.법령,
+    기본정보: { ...MW_BODY.법령.기본정보, 공포일자: '20190101', 공포번호: '90130', 시행일자: '20261201' },
+    조문: { 조문단위: [...MW_BODY.법령.조문.조문단위, { 조문번호: '8', 조문여부: '조문', 조문제목: '신설', 조문내용: '제8조(신설) 합성 신설 조문이다.' }] },
+  },
+};
 function routeFixture(u: URL): unknown {
   const p = Object.fromEntries(u.searchParams);
   calls.push(p);
   if (p.OC !== SYN_OC) return fix('../drf/auth-fail.json');
   const svc = u.pathname.endsWith('lawService.do');
+  if (p.target === 'law' && lawSearchEmpty) return {};
+  if (p.target === 'law' && officialMismatch && p.query === '근로기준법 시행령') {
+    return { LawSearch: { totalCnt: '1', law: [{ ...MW_ROW, 법령명한글: '합성확인규정', 법령약칭명: '근로기준법 시행령', 법령ID: '900777' }] } };
+  }
+  if (p.target === 'law' && mwIdMismatch && p.query === '최저임금법') return { LawSearch: { totalCnt: '1', law: [{ ...MW_ROW, 법령ID: '999999' }] } };
+  // 뒤 단계(판 목록 ID·본문 이름)를 통과하는 꼴 — 앞 단계 검사만 막을 수 있다(G4 3차 변이 시험)
+  if (p.target === 'eflaw' && !svc && mwIdMismatch && p.query === '최저임금법') return { LawSearch: { totalCnt: '1', law: [{ ...MW_ROW, 법령ID: '999999' }] } };
+  if (p.target === 'eflaw' && !svc && officialMismatch && p.query === '근로기준법 시행령') return { LawSearch: { totalCnt: '1', law: [{ ...MW_ROW, 법령ID: '900777', 법령명한글: '근로기준법 시행령' }] } };
+  if (p.target === 'eflaw' && svc && mwIdMismatch && p.MST === '900129') return { 법령: { ...MW_BODY.법령, 기본정보: { ...MW_BODY.법령.기본정보, 법령ID: '999999' } } };
+  if (p.target === 'eflaw' && svc && officialMismatch && p.MST === '900129') return { 법령: { ...MW_BODY.법령, 기본정보: { ...MW_BODY.법령.기본정보, 법령ID: '900777', 법령명_한글: '근로기준법 시행령' } } };
+  if (mwShort && p.target === 'eflaw' && !svc && p.query === '최저임금법') {
+    const filler = Array.from({ length: 99 }, (_, k) => ({ ...MW_OLD, 법령일련번호: String(810000 + k), 법령ID: '000999' }));
+    return { LawSearch: { totalCnt: '101', law: (p.page ?? '1') === '1' ? [MW_ROW, ...filler] : [] } };
+  }
+  if (mwSpaced && p.target === 'law' && p.query === '최저임금법') return { LawSearch: { totalCnt: '1', law: [{ ...MW_ROW, 법령명한글: '최저 임금법' }] } };
+  if (mwBodyName && p.target === 'eflaw' && svc && p.MST === '900129') return { 법령: { ...MW_BODY.법령, 기본정보: { ...MW_BODY.법령.기본정보, 법령명_한글: '합성기록규정' } } };
+  if (mwPaged && p.query === '최저임금법' && !svc) {
+    if (p.target === 'law') return { LawSearch: { totalCnt: '1', law: [MW_OLD] } };
+    if (p.target === 'eflaw') {
+      const filler = Array.from({ length: 99 }, (_, k) => ({ ...MW_OLD, 법령일련번호: String(800000 + k), 법령ID: '000999', 법령명한글: '최저임금법' }));
+      return { LawSearch: { totalCnt: '101', law: (p.page ?? '1') === '1' ? [MW_OLD, ...filler] : [MW_NEW] } };
+    }
+  }
+  if (mwPaged && p.target === 'eflaw' && svc && p.MST === '900130') return MW_NEW_BODY;
+  if (mwPaged && p.target === 'eflaw' && svc && p.MST === '900128') return { 법령: { ...MW_BODY.법령, 기본정보: { ...MW_BODY.법령.기본정보, 공포일자: '20191201', 공포번호: '90128', 시행일자: '20200101' } } };
+  if (p.target === 'law' && p.query === '최저임금법') return { LawSearch: { totalCnt: '1', law: [MW_ROW] } };
+  if (p.target === 'eflaw' && !svc && p.query === '최저임금법') return { LawSearch: { totalCnt: '1', law: [MW_ROW] } };
+  if (p.target === 'eflaw' && svc && p.MST === '900129') return mwArticlesEmpty ? { 법령: { ...MW_BODY.법령, 조문: {} } } : MW_BODY;
   switch (p.target) {
     case 'law': return fix('law-search.json');
     case 'licbyl': return fix('licbyl-search.json');
@@ -150,6 +224,14 @@ describe('law 도구', () => {
   let tmp = '';
   beforeEach(() => {
     calls.length = 0;
+    lawSearchEmpty = false;
+    mwArticlesEmpty = false;
+    officialMismatch = false;
+    mwIdMismatch = false;
+    mwPaged = false;
+    mwShort = false;
+    mwSpaced = false;
+    mwBodyName = false;
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'k-labor-law-'));
     process.env.LAW_OC = SYN_OC;
     process.env.LLG_DRF_BASE = 'http://drf.invalid/DRF';
@@ -216,6 +298,203 @@ describe('law 도구', () => {
     expect(r.source).toMatch(/법제처 응답에서 옮겼고.*읽기용으로 정리/);
     // 본문은 한 번만 받는다
     expect(calls.filter((c) => c.target === 'eflaw' && c.MST).length).toBe(1);
+  });
+
+  // verify_law_citations — G4 3인(아스트라·오푸스·페이블) 재현 입력으로 만든 표. 차단은 「본문을 받았고 그 조·항·호·목이 없다/삭제됐다」일 때만
+  const VERIFY_DOC = [
+    '근로기준법 제60조제1항에 따라 연차휴가를 준다.', // 1 일치
+    '근로기준법 제60조 제1항 및 제2항, 제200조에 따른다.', // 2 열거 3건
+    '근로기준법 제60조 제3항에 따른다.', // 3 삭제된 항
+    '근로기준법 제60조(연차 유급휴가) 제9항', // 4 제목 괄호 뒤 항
+    '근로기준법 제60조(휴게) 제1항', // 5 제목 다름
+    '근로기준법 제60조 제0항', // 6 0항
+    '근로기준법 제1조 제1항, 근로기준법 제1조 제2항', // 7 항 없는 조문
+    '근로기준법 제116조 제2항 제4호', // 8 삭제된 호
+    '근로기준법 제116조 제2항 제9호', // 9 호 없음
+    '근로기준법 제116조 제3호', // 10 항 없이 호
+    '근로기준법 제116조 제1항 제2호', // 11 기준일 뒤 시행
+    '근로기준법 제102조', // 12 삭제된 조문
+    '근로기준법 제60조 제5항 단서 및 같은 조 제1항 단서', // 13 단서 있음·없음
+    '회사 취업규칙 제12조에 따라 징계한다.', // 14 목록 밖
+    '「주식회사 가나다물산 인사규정」 제5조', // 15 목록 밖(회사명 — 법제처로 안 나감)
+    '구 근로기준법 제102조', // 16 구법
+    '근로기준법 시행령 제2조', // 17 시행령 — 판 목록에 없음
+    '근로자퇴직급여 보장법 제8조', // 18 띄어 쓴 법령명 — 고정 응답에 없음
+    '최저임금법 제6조 제3항 제3호의2', // 19 가지호
+    '같은 법 제6조 제3항 제3호', // 20 삭제된 호지만 같은 법으로 물려받은 인용 — 차단하지 않고 보류(G4 3차)
+    '같은 법 제6조 제3항 제2호', // 21 「삭제한 …」으로 시작하는 살아 있는 호
+    '최저임금법 제6조 제3항 제1호 가목, 최저임금법 제6조 제3항 제1호 나목, 최저임금법 제6조 제3항 제1호 다목', // 22 목
+    '같은 법 제6조 제2항 단서', // 23 단서
+    '최저임금법 제7조', // 24 「제7조(벌칙) 삭제」
+    '근로기준법\n제54조 제1항', // 25·26 줄 넘김
+    '## 다음 절',
+    '같은 법 제999조', // 28 같은 법 — 묶음 안에 법령 없음
+    '> 근로기준법 제999조', // 29 인용블록
+    '',
+    '법 제60조처럼 이름 없이 쓴 인용', // 31 unbound
+  ].join('\n');
+
+  it('verify_law_citations — 판정표(차단·보류·대조 대상 아님), gate·summary, 줄 번호', async () => {
+    const r = await run('verify_law_citations', { text: VERIFY_DOC, asOf: '2026-12-10' });
+    expect(r.ok).toBe(true);
+    const v = r.rows.map((x: { citation: string; verdict: string; line: number }) => `${x.line} ${x.citation} → ${x.verdict}`);
+    expect(v).toEqual([
+      '1 근로기준법 제60조 제1항 → 일치',
+      '2 근로기준법 제60조 제1항 → 일치',
+      '2 근로기준법 제60조 제2항 → 일치',
+      '2 근로기준법 제200조 → 조문 없음',
+      '3 근로기준법 제60조 제3항 → 삭제된 항',
+      '4 근로기준법 제60조(연차 유급휴가) 제9항 → 항 없음',
+      '5 근로기준법 제60조(휴게) 제1항 → 제목 다름',
+      '6 근로기준법 제60조 제0항 → 항 없음',
+      '7 근로기준법 제1조 제1항 → 확인 못 함',
+      '7 근로기준법 제1조 제2항 → 항 없음',
+      '8 근로기준법 제116조 제2항 제4호 → 삭제된 호',
+      '9 근로기준법 제116조 제2항 제9호 → 호 없음',
+      '10 근로기준법 제116조 제3호 → 확인 못 함',
+      '11 근로기준법 제116조 제1항 제2호 → 확인 못 함',
+      '12 근로기준법 제102조 → 삭제된 조문',
+      '13 근로기준법 제60조 제5항 단서 → 일치',
+      '13 근로기준법 제60조 제1항 단서 → 확인 못 함',
+      '14 취업규칙 제12조 → 대조 대상 아님',
+      '15 주식회사 가나다물산 인사규정 제5조 → 대조 대상 아님',
+      '16 구 근로기준법 제102조 → 대조 대상 아님',
+      '17 근로기준법 시행령 제2조 → 확인 못 함',
+      '18 근로자퇴직급여 보장법 제8조 → 확인 못 함',
+      '19 최저임금법 제6조 제3항 제3호의2 → 일치',
+      '20 최저임금법 제6조 제3항 제3호 → 확인 못 함',
+      '21 최저임금법 제6조 제3항 제2호 → 일치',
+      '22 최저임금법 제6조 제3항 제1호 가목 → 일치',
+      '22 최저임금법 제6조 제3항 제1호 나목 → 삭제된 목',
+      '22 최저임금법 제6조 제3항 제1호 다목 → 목 없음',
+      '23 최저임금법 제6조 제2항 단서 → 일치',
+      '24 최저임금법 제7조 → 삭제된 조문',
+      '26 근로기준법 제54조 제1항 → 일치',
+      '28 같은 법 제999조 → 확인 못 함',
+      '29 근로기준법 제999조 → 대조 대상 아님',
+    ]);
+    const r20 = r.rows.find((x: { line: number }) => x.line === 20);
+    expect(r20.resolvedFrom).toBe('같은 법');
+    expect(r20.note).toMatch(/삭제된 호.*물려받은 인용이라 차단하지 않습니다/);
+    expect(r.summary).toMatchObject({ total: 33, ok: 9, blocking: 11, review: 9, skipped: 4, unbound: 1 });
+    expect(r.gate).toBe('block');
+    expect(r.unboundLines).toEqual([31]);
+    expect(r.version['근로기준법']).toMatchObject({ mst: '285279', effective: '2026-12-08' });
+    expect(r.version['최저임금법']).toMatchObject({ mst: '900129', effective: '2026-01-01' });
+  });
+
+  it('verify_law_citations — 법제처에는 목록의 법령 이름만 나간다(문서 글·회사명·목록 밖 이름 없음)', async () => {
+    const { LAW_NAMES } = await import('../../tools/k-labor/lib/law-names.mjs');
+    const allowed = new Set(LAW_NAMES.flatMap(([law]: string[]) => [law, `${law} 시행령`, `${law} 시행규칙`]));
+    await run('verify_law_citations', { text: VERIFY_DOC, asOf: '2026-12-10' });
+    const queries = calls.filter((c) => c.query != null).map((c) => c.query);
+    expect(queries.length).toBeGreaterThan(0);
+    for (const q of queries) expect(allowed.has(q)).toBe(true);
+    expect(JSON.stringify(calls)).not.toMatch(/가나다물산|취업규칙|인사규정|연차휴가|징계/);
+  });
+
+  it('G4 4차 — 이름 왼쪽이 다른 법령을 가리키면 일치도 차단도 아님, 범위는 끝 단위만 확인했다고 적는다', async () => {
+    const foreign = await run('verify_law_citations', { text: '러시아 근로기준법 제60조 제1항. 러시아 근로기준법 제60조 제3항', asOf: '2026-12-10' });
+    expect(foreign.rows.map((r: { verdict: string }) => r.verdict)).toEqual(['확인 못 함', '확인 못 함']);
+    expect(foreign.rows[0].note).toMatch(/확신하지 못합니다/);
+    expect(foreign.gate).toBe('hold');
+    const direct = await run('verify_law_citations', { text: '근로기준법 제60조 제3항', asOf: '2026-12-10' });
+    expect(direct.rows[0].verdict).toBe('삭제된 항');
+    const range = await run('verify_law_citations', { text: '근로기준법 제60조 제2항부터 제4항까지', asOf: '2026-12-10' });
+    expect(range.rows.map((r: { verdict: string }) => r.verdict)).toEqual(['일치', '일치']);
+    expect(range.rows[0].note).toMatch(/범위 인용의 끝 단위만/);
+  });
+
+  it('verify_law_citations — 통과·보류 gate, 응답 고장은 「확인 못 함」(부존재로 차단하지 않음), 시간 한도', async () => {
+    const pass = await run('verify_law_citations', { text: '근로기준법 제60조 제1항과 제54조에 따른다.\n취업규칙 제3조', asOf: '2026-12-10' });
+    expect(pass).toMatchObject({ gate: 'pass', summary: { ok: 2, blocking: 0, review: 0, skipped: 1 } });
+    expect(pass.notice).toBeUndefined();
+    const hold = await run('verify_law_citations', { text: '근로기준법 시행령 제2조', asOf: '2026-12-10' });
+    expect(hold).toMatchObject({ gate: 'hold', summary: { review: 1, blocking: 0 } });
+    expect(hold.notice).toMatch(/내보내지 않습니다/);
+    // 법령 검색이 HTTP 200 + {} → 법령 없음이 아니라 확인 못 함
+    lawSearchEmpty = true;
+    const empty = await run('verify_law_citations', { text: '근로기준법 제999조', asOf: '2026-12-10' });
+    expect(empty.rows[0].verdict).toBe('확인 못 함');
+    expect(empty.gate).toBe('hold');
+    lawSearchEmpty = false;
+    // 판 본문의 조문이 {} → 조문 없음이 아니라 확인 못 함
+    mwArticlesEmpty = true;
+    const noArts = await run('verify_law_citations', { text: '최저임금법 제999조', asOf: '2026-12-10' });
+    expect(noArts.rows[0]).toMatchObject({ verdict: '확인 못 함' });
+    mwArticlesEmpty = false;
+    // 시간 한도 0 → 조회하지 않고 확인 못 함
+    process.env.K_LABOR_LAW_VERIFY_DEADLINE_MS = '0';
+    calls.length = 0;
+    const late = await run('verify_law_citations', { text: '근로기준법 제999조', asOf: '2026-12-10' });
+    expect(late.rows[0].verdict).toBe('확인 못 함');
+    expect(calls.length).toBe(0);
+    delete process.env.K_LABOR_LAW_VERIFY_DEADLINE_MS;
+  });
+
+  it('verify_law_citations — 법제처 연결 실패는 「확인 못 함」(일치로 통과시키지 않음)', async () => {
+    process.env.K_LABOR_LAW_VERIFY_DEADLINE_MS = '200';
+    vi.stubGlobal('fetch', async () => { throw new TypeError('fetch failed'); });
+    const r = await run('verify_law_citations', { text: '근로기준법 제60조 제1항', asOf: '2026-12-10' });
+    expect(r.rows[0].verdict).toBe('확인 못 함');
+    expect(r.gate).toBe('hold');
+  });
+
+  it('verify_law_citations G4 2차 A1 — 검색 응답의 다른 공식 이름으로 다시 묻지 않는다(보류), 법령 ID 가 다르면 보류', async () => {
+    officialMismatch = true;
+    const r = await run('verify_law_citations', { text: '근로기준법 시행령 제102조', asOf: '2026-12-10' });
+    expect(r.rows[0].verdict).toBe('확인 못 함');
+    expect(r.gate).toBe('hold');
+    expect(calls.some((c) => c.query === '합성확인규정')).toBe(false);
+    mwIdMismatch = true;
+    const id = await run('verify_law_citations', { text: '최저임금법 제999조', asOf: '2026-12-10' });
+    expect(id.rows[0].verdict).toBe('확인 못 함');
+  });
+
+  it('verify_law_citations G4 2차 A1 — 판 목록을 끝까지 읽어 기준일에 시행 중인 판과 대조한다', async () => {
+    mwPaged = true;
+    const r = await run('verify_law_citations', { text: '최저임금법 제8조', asOf: '2026-12-10' });
+    expect(r.rows[0].verdict).toBe('일치');
+    expect(r.version['최저임금법']).toMatchObject({ mst: '900130', effective: '2026-12-01' });
+  });
+
+  it('verify_law_citations G4 3차 — 판 목록이 총건수보다 적게 오면 보류, 뒤 조회에도 목록 이름, 본문 법령명이 다르면 보류', async () => {
+    mwShort = true;
+    const short = await run('verify_law_citations', { text: '최저임금법 제999조', asOf: '2026-12-10' });
+    expect(short.rows[0].verdict).toBe('확인 못 함');
+    expect(short.gate).toBe('hold');
+    mwShort = false;
+    mwSpaced = true;
+    calls.length = 0;
+    const spaced = await run('verify_law_citations', { text: '최저임금법 제6조', asOf: '2026-12-10' });
+    expect(spaced.rows[0].verdict).toBe('일치');
+    expect(calls.filter((c) => c.query).every((c) => c.query === '최저임금법')).toBe(true);
+    mwSpaced = false;
+    mwBodyName = true;
+    const body = await run('verify_law_citations', { text: '최저임금법 제999조', asOf: '2026-12-10' });
+    expect(body.rows[0].verdict).toBe('확인 못 함');
+    expect(body.gate).toBe('hold');
+  });
+
+  it('verify_law_citations G4 2차 A15 — 인용 300개 한도는 대조할 인용만 센다', async () => {
+    const many = `${Array.from({ length: 301 }, (_, i) => `취업규칙 제${i + 1}조`).join('\n')}\n근로기준법 제60조 제1항`;
+    const r = await run('verify_law_citations', { text: many, asOf: '2026-12-10' });
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatchObject({ ok: 1, skipped: 301 });
+  });
+
+  it('verify_law_citations — 법령 한도 15개 넘으면 확인 못 함, 인용 300개 넘으면 거절, 주민번호·잘못된 날짜 멈춤', async () => {
+    const { LAW_NAMES } = await import('../../tools/k-labor/lib/law-names.mjs');
+    process.env.K_LABOR_LAW_VERIFY_DEADLINE_MS = '60000';
+    const many = LAW_NAMES.slice(0, 16).map(([law]: string[]) => `${law} 제1조`).join('\n');
+    const r = await run('verify_law_citations', { text: many, asOf: '2026-12-10' });
+    expect(r.rows[15]).toMatchObject({ verdict: '확인 못 함', note: expect.stringMatching(/15개/) });
+    expect(new Set(calls.filter((c) => c.target === 'law').map((c) => c.query)).size).toBeLessThanOrEqual(15);
+    const over = Array.from({ length: 301 }, (_, i) => `근로기준법 제${i + 1}조`).join('\n');
+    expect((await run('verify_law_citations', { text: over, asOf: '2026-12-10' })).ok).toBe(false);
+    expect((await run('verify_law_citations', { text: '근로기준법 제60조\n900101-1234567' })).ok).toBe(false);
+    expect((await run('verify_law_citations', { text: '근로기준법 제60조', asOf: '2026-02-30' })).ok).toBe(false);
+    expect(await run('verify_law_citations', { text: '인용 없는 글', asOf: '2026-12-10' })).toMatchObject({ ok: true, rows: [], gate: 'pass' });
   });
 
   it('get_law_articles — 법령 ID 만으로, 시행 예정 판의 신설 조문', async () => {
@@ -323,10 +602,10 @@ describe('law 도구', () => {
     expect((await run('get_law_articles', { law: '근로기준법', articles: ['제60조'], asOf: '2026-13-01' })).ok).toBe(false);
   });
 
-  it('등록 이름 = lawTools 9개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
+  it('등록 이름 = lawTools 10개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(9);
+    expect(lawTools.length).toBe(10);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });
