@@ -13,6 +13,7 @@ import { makeXlsxFromSpec as engineMake, type XlsxSpec } from './xlsx/make';
 import { makeMeetingPptx as engineMeeting, type MeetingChange, type MeetingOptions, type MeetingSlideInfo, type MeetingSnapshot, type OverflowEstimate, type PriorItem } from './pptx/meeting';
 import { extractPptx as engineExtractPptx, type PptxSlide } from './pptx/extract';
 import { makeDocx as engineMakeDocx, type DocxMakeSettings } from './docx/make';
+import { extractDocx as engineExtractDocx, type DocxBlock, type DocxMarks } from './docx/extract';
 
 export { DEFAULT_LIMITS };
 export type { Limits, Warning };
@@ -41,6 +42,7 @@ export type {
 } from './pptx/meeting';
 export type { PptxSlide, PptxShape } from './pptx/extract';
 export type { DocxMakeSettings, DocxOrientation } from './docx/make';
+export type { DocxBlock, DocxMarks } from './docx/extract';
 // 덱 테마 계약 — 순수 함수라 결과 틀(run) 밖에서 바로 내보낸다. 잘못된 입력은 DeckThemeError 를 던진다
 export { getDeckTheme, DECK_RULES, DECK_KINDS, COLOR_ROLES, DeckThemeError } from './pptx/theme/index';
 export type {
@@ -104,7 +106,7 @@ export interface OfficeContext {
   limits: Limits;
 }
 
-export const OFFICE_OPS = ['xlsx.inspect', 'xlsx.extract', 'xlsx.fill', 'xlsx.make', 'pptx.meeting', 'pptx.extract', 'docx.make'] as const;
+export const OFFICE_OPS = ['xlsx.inspect', 'xlsx.extract', 'xlsx.fill', 'xlsx.make', 'pptx.meeting', 'pptx.extract', 'docx.make', 'docx.extract'] as const;
 export type OfficeOp = (typeof OFFICE_OPS)[number];
 
 declare const __K_LABOR_OFFICE_ENGINE__: EngineInfo | undefined;
@@ -309,5 +311,15 @@ export function makeDocxFromMarkdown(markdown: string, opts: MakeDocxOptions): P
     if (!r.ok) return failure('docx.make', r.code, r.message, r.details);
     const data: MakeDocxData = { headings: r.headings, paragraphs: r.paragraphs, tables: r.tables, listItems: r.listItems };
     return { ok: true, data, files: [file(opts.outName ?? 'document.docx', DOCX_MIME, r.bytes)], warnings: notices(r.warnings), meta: meta('docx.make') };
+  });
+}
+
+/** docx 본문 문단·표 글자(문서 순서). 변경 추적·취소선·글자색·형광펜·메모·각주는 글자로 잃으므로 marks 로 세고 warnings 로 알린다 */
+export function extractDocx(bytes: Uint8Array, ctx: OfficeContext): Promise<Result<{ blocks: DocxBlock[]; marks: DocxMarks; needsReview?: true }>> {
+  return run('docx.extract', ctx, bytes, async (limits) => {
+    const r = await engineExtractDocx(bytes, limits);
+    if (!r.ok) return openFail('docx.extract', r);
+    // 구조가 깨진 문서는 읽은 만큼 내되 data.needsReview 로 표시(성공으로만 보이지 않게)
+    return { ok: true, data: { blocks: r.blocks, marks: r.marks, ...(r.needsReview ? { needsReview: true as const } : {}) }, warnings: notices(r.warnings), meta: meta('docx.extract') };
   });
 }
