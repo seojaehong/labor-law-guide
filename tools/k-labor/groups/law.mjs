@@ -1,4 +1,4 @@
-/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 8개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
+/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 10개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
  * 도구 구성(법령 검색·별표서식·조문 연혁·판례·법령해석례)은 korean-law-mcp v2.1.6 을 참고해 노무 실무에 쓰는 것만 골랐다.
  *   korean-law-mcp — MIT License, Copyright (c) 2025 Chris — https://github.com/chrisryugj/korean-law-mcp
  *   (전문은 tools/k-labor/THIRD_PARTY_NOTICES.md)
@@ -10,6 +10,8 @@
 //   get_precedent          판례 본문                      lawService.do target=prec
 //   search_interpretations 법령해석 검색(고용노동부·법제처) lawSearch.do  target=moelCgmExpc · expc
 //   get_interpretation     법령해석 본문                   lawService.do target=moelCgmExpc · expc
+//   search_admin_rules     행정규칙 검색                   lawSearch.do  target=admrul
+//   get_admin_rule         행정규칙 본문                   lawService.do target=admrul
 //   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123)
 //   get_law_articles       조문 원문 여러 개(한 시점)       lawSearch.do target=eflaw → lawService.do target=eflaw(판 본문 1번)
 //   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·목) lib/law-cite.mjs — 법제처에는 목록(lib/law-names.mjs)의 법령 이름만 보낸다(261201)
@@ -28,6 +30,7 @@ import {
 import {
   OPEN_SOURCE, INTERP, joCode, precLink,
   searchLaws, searchPrecedents, fetchPrecedent, searchInterps, fetchInterp, searchAnnexes, fetchArticleHistory,
+  searchAdminRules, fetchAdminRule,
 } from '../lib/law-open.mjs';
 import { checkCitations, drfFetchBody, NOT_FOUND_NOTE, parseCitationBlocks, VERDICT } from '../lib/cite-check.mjs';
 import { articleUnits, BLOCKING, judgeUnit, parseLawCitations, REVIEW } from '../lib/law-cite.mjs';
@@ -35,6 +38,7 @@ import { articleUnits, BLOCKING, judgeUnit, parseLawCitations, REVIEW } from '..
 export const lawTools = [
   'search_laws', 'list_law_forms', 'get_article_history',
   'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation',
+  'search_admin_rules', 'get_admin_rule',
   'check_citations', 'get_law_articles', 'verify_law_citations',
 ];
 
@@ -375,6 +379,62 @@ export function registerLaw(server) {
         return text({ ok: true, source, sourceName: INTERP[source].label, ...e, id: e.id ?? a.id, from: src() });
       } catch (err) {
         return fail(errMsg(err));
+      }
+    },
+  );
+
+  server.registerTool(
+    'search_admin_rules',
+    {
+      title: '행정규칙 검색 — 고시·훈령·예규 등(법제처 실시간)',
+      description:
+        '법제처 국가법령정보 Open API에서 낱말로 행정규칙을 찾습니다(env LAW_OC 필요). 받은 쪽에서 현행 여부와 소관부처를 거릅니다. ' +
+        'total은 조건을 적용하기 전 법제처 전체 건수입니다. 본문은 get_admin_rule에 결과의 일련번호(id)를 넣어 확인합니다.',
+      inputSchema: {
+        query: z.string().trim().min(1).max(100).describe('찾을 낱말(예: 최저임금)'),
+        ministry: z.string().trim().min(1).max(100).optional().describe('소관부처명에 포함된 낱말(예: 해양수산부)'),
+        history: z.boolean().optional().describe('연혁도 포함할지 여부(기본 false = 현행만)'),
+        display: N(100).optional().describe('법제처에서 한 쪽에 받을 수(기본 20)'),
+        page: N(1000).optional().describe('쪽 번호(기본 1)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a)) return fail(RRN_STOP);
+      try {
+        const r = await searchAdminRules({ query: a.query, display: a.display, pageNo: a.page });
+        const rules = r.rows.filter((x) => (a.history || x.status === '현행') && (!a.ministry || x.ministry?.includes(a.ministry)));
+        return text({
+          ok: true, total: r.total, rules,
+          ...(rules.length ? {} : { notice: r.total ? '이 쪽에는 조건에 맞는 행정규칙이 없습니다. 다른 쪽이나 검색 조건을 확인해 주세요.' : '찾은 행정규칙이 없습니다. 검색할 낱말을 바꿔 보세요.' }),
+          from: src(),
+        });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
+  server.registerTool(
+    'get_admin_rule',
+    {
+      title: '행정규칙 본문 — 고시·훈령·예규 등(법제처 실시간)',
+      description:
+        '검색 결과의 일련번호(id)로 조문·부칙·제개정이유를 법제처 Open API에서 조회합니다(env LAW_OC 필요). 글자는 법제처 응답 그대로입니다. ' +
+        '별표는 번호와 제목만, 첨부파일은 이름만 표시합니다.',
+      inputSchema: {
+        id: z.string().regex(/^\d{1,13}$/).describe('행정규칙 일련번호(search_admin_rules의 id)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a)) return fail(RRN_STOP);
+      try {
+        const r = await fetchAdminRule(a.id);
+        if (!r) return fail('법제처가 이 번호의 행정규칙 본문을 주지 않았습니다. 검색 결과의 일련번호(id)를 확인해 주세요.');
+        return text({ ok: true, ...r, id: r.id ?? a.id, from: src() });
+      } catch (e) {
+        return fail(errMsg(e));
       }
     },
   );

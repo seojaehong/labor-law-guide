@@ -21,6 +21,7 @@ export const LAW_OPEN_TEXT_FIELDS = [
   'kind', 'label', 'caseNo',
   'piece', 'near', // check_citations — 사용자 인용 조각·판결 원문 근접 구간(261123)
   'articleTitle', 'articleText', // get_law_articles — 조문 제목·원문(261127)
+  'name', 'supplementary', 'attachments', // 행정규칙 이름·부칙·첨부파일명
 ];
 
 // ── 글자 다듬기 ─────────────────────────────
@@ -153,6 +154,52 @@ export function parseInterp(j, source) {
   };
 }
 
+// ── 행정규칙(target=admrul) ──────────────────
+
+function adminRuleInfo(x) {
+  return {
+    id: x.행정규칙일련번호 ?? null,
+    ruleId: x.행정규칙ID ?? null,
+    name: clean(x.행정규칙명),
+    kind: x.행정규칙종류 || null,
+    ministry: x.소관부처명 || null,
+    issuedAt: isoDay(x.발령일자),
+    issueNo: x.발령번호 || null,
+    effectiveAt: isoDay(x.시행일자),
+    revisionType: x.제개정구분명 || null,
+  };
+}
+
+export function parseAdminRuleSearch(j) {
+  const r = j?.AdmRulSearch ?? {};
+  return {
+    total: Number(r.totalCnt || 0),
+    rows: asList(r.admrul).map((x) => ({ ...adminRuleInfo(x), status: x.현행연혁구분 || null })),
+  };
+}
+
+// 조문은 문자열 또는 문단 배열, 제개정이유는 문단 배열이 한 번 더 감싸져 있다.
+function paragraphs(value) {
+  return (typeof value === 'string' ? value.split(/\r\n|[\r\n]/) : asList(value).flat())
+    .filter((line) => typeof line === 'string');
+}
+
+export function parseAdminRule(j) {
+  const r = j?.AdmRulService;
+  const articles = paragraphs(r?.조문내용);
+  if (!articles.some((line) => line.trim())) return null;
+  const info = r.행정규칙기본정보 ?? {};
+  return {
+    ...adminRuleInfo(info),
+    current: info.현행여부 || null,
+    articles,
+    annexes: asList(r.별표?.별표단위).map((x) => ({ number: x.별표번호 ?? null, title: clean(x.별표제목) })),
+    supplementary: asList(r.부칙).flatMap((x) => paragraphs(x.부칙내용)),
+    reason: paragraphs(r.제개정이유?.제개정이유내용),
+    attachments: asList(r.첨부파일?.첨부파일명).filter((name) => typeof name === 'string'),
+  };
+}
+
 // ── 별표·서식(lawSearch.do?target=licbyl) ─────
 
 /** 별표번호 「000800」 + 종류 「서식」 → 「별지 제8호서식」, 「001002」+「별표」 → 「별표 10의2」 */
@@ -246,6 +293,25 @@ export async function searchInterps(source, { query, display = 20, pageNo = 1, s
 
 export async function fetchInterp(source, id) {
   return parseInterp(await call('lawService.do', { target: INTERP[source].target, ID: id }), source);
+}
+
+async function adminRuleRequest(endpoint, params) {
+  try {
+    return await call(endpoint, { target: 'admrul', ...params });
+  } catch (e) {
+    if (e instanceof DrfError && e.code === 'not-found') return null;
+    if (e instanceof DrfError && e.code === 'auth') throw new DrfError('auth', '법제처가 사용자 정보를 확인하지 못했습니다.');
+    throw e;
+  }
+}
+
+export async function searchAdminRules({ query, display = 20, pageNo = 1 }) {
+  // 법제처 문서 확인 필요: 행정규칙 종류 코드표와 연혁 요청 인자. 현재는 응답의 종류·현행연혁구분을 쓴다.
+  return parseAdminRuleSearch(await adminRuleRequest('lawSearch.do', { query, display: page(display), page: page(pageNo, 1000) }));
+}
+
+export async function fetchAdminRule(id) {
+  return parseAdminRule(await adminRuleRequest('lawService.do', { ID: id }));
 }
 
 /** knd: 1 별표 · 2 서식 · 3 부칙별표 · 4 부칙서식. 한 쪽 100개라 쪽을 넘기며 모은다(고용보험법 시행규칙 173개, 2026-11-22 실측) */
