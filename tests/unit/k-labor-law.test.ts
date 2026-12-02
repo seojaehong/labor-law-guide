@@ -403,6 +403,10 @@ describe('law 도구', () => {
     const range = await run('verify_law_citations', { text: '근로기준법 제60조 제2항부터 제4항까지', asOf: '2026-12-10' });
     expect(range.rows.map((r: { verdict: string }) => r.verdict)).toEqual(['일치', '일치']);
     expect(range.rows[0].note).toMatch(/범위 인용의 끝 단위만/);
+    // 판 목록은 연혁·시행예정·현행을 다 받는다(nw 를 빼면 법제처가 현행판 하나만 준다, 2026-12-02)
+    const lists = calls.filter((c) => c.target === 'eflaw' && !c.MST);
+    expect(lists.length).toBeGreaterThan(0);
+    expect(lists.every((c) => c.nw === '1,2,3')).toBe(true);
   });
 
   it('verify_law_citations — 통과·보류 gate, 응답 고장은 「확인 못 함」(부존재로 차단하지 않음), 시간 한도', async () => {

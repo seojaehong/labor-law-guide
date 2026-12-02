@@ -113,9 +113,13 @@ export function uniqVersions(rows) {
   });
 }
 
-/** 판 목록 한 쪽 */
+/**
+ * 판 목록 한 쪽.
+ * nw=1,2,3(연혁·시행예정·현행)을 꼭 붙인다 — 2026-12 무렵 법제처가 기본값을 바꿔, 빼면 현행판 하나만 준다.
+ * 그러면 기준일 판(시행예정·과거 판)을 못 찾고 현행판으로 잘못 대조한다(2026-12-02 실측: 근로기준법 3건 → 148건).
+ */
 export async function searchPage(params, opts) {
-  return parseSearch(await getJson('lawSearch.do', { target: 'eflaw', display: 100, sort: 'ddes', ...params }, opts));
+  return parseSearch(await getJson('lawSearch.do', { target: 'eflaw', nw: '1,2,3', display: 100, sort: 'ddes', ...params }, opts));
 }
 
 /**
