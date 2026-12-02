@@ -491,15 +491,19 @@ describe('office 묶음 — 워드(docx) 만들기', () => {
 
 // docx 읽기(D7)·양식 바탕(D6) MCP 연결 — 합성 문서만
 const WNS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
-async function synthDocx(body: string, header?: string): Promise<Uint8Array> {
+async function synthDocx(body: string, header?: string, footer?: string): Promise<Uint8Array> {
   const z = new JSZip();
   z.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
-  const sect = header ? '<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>' : '<w:sectPr/>';
+  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const refs = (header ? '<w:headerReference w:type="default" r:id="rIdH"/>' : '') + (footer ? '<w:footerReference w:type="default" r:id="rIdF"/>' : '');
+  const sect = header || footer ? `<w:sectPr>${refs}<w:pgSz w:w="11906" w:h="16838"/></w:sectPr>` : '<w:sectPr/>';
   z.file('word/document.xml', `<?xml version="1.0"?><w:document ${WNS}><w:body>${body}${sect}</w:body></w:document>`);
-  if (header) {
-    z.file('word/_rels/document.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>');
-    z.file('word/header1.xml', `<?xml version="1.0"?><w:hdr ${WNS}><w:p><w:r><w:t>${header}</w:t></w:r></w:p></w:hdr>`);
+  if (header || footer) {
+    const rels = (header ? `<Relationship Id="rIdH" Type="${R}/header" Target="header1.xml"/>` : '') + (footer ? `<Relationship Id="rIdF" Type="${R}/footer" Target="footer1.xml"/>` : '');
+    z.file('word/_rels/document.xml.rels', `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`);
   }
+  if (header) z.file('word/header1.xml', `<?xml version="1.0"?><w:hdr ${WNS}><w:p><w:r><w:t>${header}</w:t></w:r></w:p></w:hdr>`);
+  if (footer) z.file('word/footer1.xml', `<?xml version="1.0"?><w:ftr ${WNS}><w:p><w:r><w:t>${footer}</w:t></w:r></w:p></w:ftr>`);
   return z.generateAsync({ type: 'uint8array' });
 }
 const para = (t: string, rpr = '') => `<w:p><w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
@@ -588,6 +592,27 @@ describe('office 묶음 — 워드(docx) 양식 바탕', () => {
       const rb = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(tpl) });
       expect(rb).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
       expect(rb.base64).toBeUndefined();
+    }));
+
+  it('양식 꼬리말 글에 주민번호 모양이 있어도 막고, 머리말·꼬리말이 깨끗하면 둘 다 옮긴다', () =>
+    withDir(async (dir) => {
+      const bad = await synthDocx(para('예시'), '합성 머리말', '담당 900304-1234567');
+      const tf = path.join(dir, '양식.docx');
+      fs.writeFileSync(tf, bad);
+      const out = path.join(dir, 'o.docx');
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: tf, outFile: out })).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(fs.existsSync(out)).toBe(false);
+      const rb = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(bad) });
+      expect(rb).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(rb.base64).toBeUndefined();
+      const good = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(await synthDocx(para('예시'), '합성 머리말', '합성 꼬리말')) });
+      expect(good.ok).toBe(true);
+      const z = await JSZip.loadAsync(Buffer.from(good.base64, 'base64'));
+      const names = Object.keys(z.files);
+      expect(names.some((n) => /^word\/tplheader\d+\.xml$/.test(n))).toBe(true);
+      const ftr = names.find((n) => /^word\/tplfooter\d+\.xml$/.test(n));
+      expect(ftr).toBeTruthy();
+      expect(await z.file(ftr!)!.async('string')).toContain('합성 꼬리말');
     }));
 
   it('양식 입력 오류 — 없는 파일·zip 아님·base64 아님', () =>
