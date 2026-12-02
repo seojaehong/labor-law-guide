@@ -13,6 +13,7 @@ import { makeXlsxFromSpec as engineMake, type XlsxSpec } from './xlsx/make';
 import { makeMeetingPptx as engineMeeting, type MeetingChange, type MeetingOptions, type MeetingSlideInfo, type MeetingSnapshot, type OverflowEstimate, type PriorItem } from './pptx/meeting';
 import { extractPptx as engineExtractPptx, type PptxSlide } from './pptx/extract';
 import { makeDocx as engineMakeDocx, type DocxMakeSettings } from './docx/make';
+import { readDocxTemplate, type DocxTemplate } from './docx/base';
 import { extractDocx as engineExtractDocx, type DocxBlock, type DocxMarks } from './docx/extract';
 
 export { DEFAULT_LIMITS };
@@ -280,6 +281,8 @@ export function extractPptx(bytes: Uint8Array, ctx: OfficeContext): Promise<Resu
 
 export interface MakeDocxOptions extends OfficeContext, DocxMakeSettings {
   outName?: string;
+  /** 기관 양식 docx 바이트 — 주면 스타일·번호·테마·용지·머리말/꼬리말을 양식에서 가져온다(본문 예시·메타·메모 등은 옮기지 않음) */
+  template?: Uint8Array;
 }
 export interface MakeDocxData {
   headings: number;
@@ -307,7 +310,14 @@ export function makeDocxFromMarkdown(markdown: string, opts: MakeDocxOptions): P
     if (opts.orientation !== undefined && opts.orientation !== 'portrait' && opts.orientation !== 'landscape') return failure('docx.make', 'INVALID_ARGS', `orientation 은 portrait·landscape 중 하나: ${shown(opts.orientation)}`);
     for (const k of ['pageBreak', 'footer'] as const) if (opts[k] !== undefined && typeof opts[k] !== 'boolean') return failure('docx.make', 'INVALID_ARGS', `${k} 는 true·false 여야 합니다: ${shown(opts[k])}`);
     if (opts.outName !== undefined && (typeof opts.outName !== 'string' || !opts.outName.trim())) return failure('docx.make', 'INVALID_ARGS', `outName 은 빈 칸 아닌 문자열이어야 합니다: ${shown(opts.outName)}`);
-    const r = await engineMakeDocx(markdown, { preset: opts.preset, orientation: opts.orientation, pageBreak: opts.pageBreak, footer: opts.footer }, limits.maxCells);
+    let tpl: DocxTemplate | undefined;
+    if (opts.template !== undefined) {
+      if (!(opts.template instanceof Uint8Array)) return failure('docx.make', 'INVALID_ARGS', `template 은 docx 바이트(Uint8Array)여야 합니다: ${shown(typeof opts.template)}`);
+      const t = readDocxTemplate(opts.template, limits);
+      if (!t.ok) return failure('docx.make', t.code, t.message, t.code === 'UNSUPPORTED_INPUT' ? { needsReview: true } : undefined);
+      tpl = t.tpl;
+    }
+    const r = await engineMakeDocx(markdown, { preset: opts.preset, orientation: opts.orientation, pageBreak: opts.pageBreak, footer: opts.footer }, limits.maxCells, tpl);
     if (!r.ok) return failure('docx.make', r.code, r.message, r.details);
     const data: MakeDocxData = { headings: r.headings, paragraphs: r.paragraphs, tables: r.tables, listItems: r.listItems };
     return { ok: true, data, files: [file(opts.outName ?? 'document.docx', DOCX_MIME, r.bytes)], warnings: notices(r.warnings), meta: meta('docx.make') };
