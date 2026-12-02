@@ -61,7 +61,7 @@
 - D2 위치 — 추천: **yellowenvelope.kr/api/mcp** (F5 도메인 일치, 처리방침·문서 URL을 사이트에 둠). 별도 Vercel 프로젝트는 도메인이 갈라져 F5 위험
 - D3 인증 — 추천: **무인증**(F1·F2). 남용은 Vercel WAF 속도 제한으로
 - D4 산재 도우미 — OAuth 를 붙여 디렉터리로 갈지, 로컬판·웹 편집기만 둘지. 주민번호를 받는 도구라 무인증 공개는 권하지 않는다
-- D5 디렉터리 등재 문구의 Company 칸 — 개인 / ITW / 위너스 중 무엇으로. 처리방침 운영자와 같아야 한다([[feedback_itw_entity_no_dual_job]] 참고)
+- D5 디렉터리 등재 문구의 Company 칸 — 개인 / 법인 중 무엇으로. 처리방침 운영자와 같아야 한다([[feedback_itw_entity_no_dual_job]] 참고)
 
 ## 개발게이트 관문
 
