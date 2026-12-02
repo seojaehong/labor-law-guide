@@ -23,7 +23,7 @@ const drfFix = fileURLToPath(new URL('../../tests/fixtures/laws/drf/', import.me
 const hasDrfFix = fs.existsSync(drfFix);
 const DRF_LAW_FILES = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
 const drfCalls = [];
-const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'admrul', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
+const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'admrul', 'nlrc', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
 const mockDrf = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://mock');
   const p = Object.fromEntries(u.searchParams);
@@ -43,6 +43,7 @@ const mockDrf = http.createServer((req, res) => {
   const OPEN = {
     law: 'law-search.json', licbyl: 'licbyl-search.json', lsJoHstInf: 'johst-001872-006000.json',
     prec: svc ? (p.ID === '608505' ? 'prec-608505.json' : 'not-found.json') : 'prec-search.json',
+    nlrc: svc ? 'nlrc-15269.json' : 'nlrc-search.json',
     moelCgmExpc: svc ? 'moel-15234.json' : 'moel-search.json', expc: svc ? 'expc-325381.json' : 'expc-search.json',
     admrul: svc ? (p.ID === '2100000269386' ? 'admrul-2100000269386.json' : 'not-found.json') : 'admrul-search.json',
   };
@@ -212,7 +213,7 @@ const ANN = {
   make_docx_from_markdown: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
-  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations']
+  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
@@ -1160,6 +1161,10 @@ if (tools.includes('search_laws') && hasDrfFix) {
   check(`get_precedent 없는 번호(${gpNo.error})`, gpNo.ok === false);
   const si = await callLaw('search_interpretations', { query: '연차' });
   check(`search_interpretations 기본 고용노동부(${si.interpretations?.[0]?.caseNo})`, si.ok && si.source === 'moel' && si.interpretations?.[0]?.id === '15234');
+  const decisions = await callLaw('search_decisions', { source: 'nlrc', query: '부당해고' });
+  check('search_decisions 노동위원회 일련번호', decisions.ok && decisions.decisions?.[0]?.id === '15269');
+  const gd = await callLaw('get_decision', { source: 'nlrc', id: '15269' });
+  check(`get_decision 노동위원회 본문(${gd.sections?.map((x) => x.label).join(',')})`, gd.ok && gd.caseNo === '2016부해OOO' && gd.sections?.length > 0);
   const gi = await callLaw('get_interpretation', { id: '325381', source: 'moleg' });
   check(`get_interpretation 법제처(${gi.caseNo})`, gi.ok && gi.caseNo === '07-0039' && gi.reason?.length > 0);
   const sr = await callLaw('search_admin_rules', { query: '최저임금' });

@@ -153,6 +153,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
 | `law` | `list_law_forms` | 법령 하나의 별표·별지 서식 목록 — 「별지 제8호서식」 표기·제목·공포일과 내려받을 파일 주소(한글·PDF) |
 | `law` | `get_article_history` | 조문 하나가 바뀐 판들(제정·조문변경, 공포일·시행일·판 번호, 시행 예정 판 포함) |
 | `law` | `search_precedents` / `get_precedent` | 판례 검색(낱말·사건번호·법원) · 판시사항·판결요지·참조조문·참조판례·전문 |
+| `law` | `search_decisions` / `get_decision` | 기관 결정례 검색·원문 조회. `source`는 노동위원회(`nlrc`), 헌법재판소(`detc`), 행정심판(`decc`), 공정거래위원회(`ftc`), 개인정보보호위원회(`ppc`), 국민권익위원회(`acr`), 조세심판원(`tax`) 중 하나. 검색 결과의 `source`와 `id`로 결정문을 조회합니다. |
 | `law` | `search_interpretations` / `get_interpretation` | 법령해석 검색·본문 — `source: moel` 고용노동부 법령해석(기본) · `moleg` 법제처 법령해석례 |
 | `law` | `search_admin_rules` / `get_admin_rule` | 행정규칙(고시·훈령·예규 등)을 검색합니다. 받은 쪽에서 현행만 표시하며, `history: true`로 연혁을 포함하거나 `ministry`로 소관부처를 거를 수 있습니다. `total`은 필터 적용 전 전체 건수입니다. 결과의 일련번호(`id`)로 조문·별표 번호와 제목·부칙·제개정이유·첨부파일명을 조회합니다. |
 | `law` | `check_citations` | 판례 인용 대조 — 문서의 `[관련 판결]` 블록마다 인용 조각이 그 판결 전문에 글자 그대로 있는지(공백·따옴표·문장부호 무시, 「(중략)」·「…」 조각별). 전문은 붙여 넣은 `bodies` 먼저, 없으면 법제처(사건번호만 보냄 — 대법원은 대부분 있고 하급심은 대부분 없음). 일치·근사(0.85 이상)·불일치·전문 못 찾음(판결이 없다는 뜻 아님)·다른 법원 판결만 있음·요약(대조 제외). 모델을 부르지 않는다 |

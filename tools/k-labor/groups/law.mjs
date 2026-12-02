@@ -1,4 +1,4 @@
-/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 11개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
+/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 13개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
  * 도구 구성(법령 검색·별표서식·조문 연혁·판례·법령해석례)은 korean-law-mcp v2.1.6 을 참고해 노무 실무에 쓰는 것만 골랐다.
  *   korean-law-mcp — MIT License, Copyright (c) 2025 Chris — https://github.com/chrisryugj/korean-law-mcp
  *   (전문은 tools/k-labor/THIRD_PARTY_NOTICES.md)
@@ -10,6 +10,8 @@
 //   get_precedent          판례 본문                      lawService.do target=prec
 //   search_interpretations 법령해석 검색(고용노동부·법제처) lawSearch.do  target=moelCgmExpc · expc
 //   get_interpretation     법령해석 본문                   lawService.do target=moelCgmExpc · expc
+//   search_decisions       기관 결정례 검색                lawSearch.do  target=DECISION[source].target
+//   get_decision           기관 결정문 본문                lawService.do target=DECISION[source].target
 //   search_admin_rules     행정규칙 검색                   lawSearch.do  target=admrul
 //   get_admin_rule         행정규칙 본문                   lawService.do target=admrul
 //   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123)
@@ -33,6 +35,7 @@ import {
   searchLaws, searchPrecedents, fetchPrecedent, searchInterps, fetchInterp, searchAnnexes, fetchArticleHistory,
   searchAdminRules, fetchAdminRule,
 } from '../lib/law-open.mjs';
+import { DECISION, fetchDecision, searchDecisions } from '../lib/law-decisions.mjs';
 import { checkCitations, drfFetchBody, NOT_FOUND_NOTE, parseCitationBlocks, VERDICT } from '../lib/cite-check.mjs';
 import { articleUnits, BLOCKING, judgeUnit, parseLawCitations, REVIEW } from '../lib/law-cite.mjs';
 
@@ -40,7 +43,7 @@ export const lawTools = [
   'search_laws', 'list_law_forms', 'get_article_history',
   'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation',
   'search_admin_rules', 'get_admin_rule',
-  'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations',
+  'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision',
 ];
 
 const READ_ONLY_LIVE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -712,6 +715,59 @@ export function registerLaw(server) {
         retrievedAt,
         source: `${DRF_SOURCE} — ${retrievedAt} 조회. 법제처에는 목록에 있는 법령 이름만 보냈습니다.`,
       });
+    },
+  );
+
+  const decisionSource = z.enum(Object.keys(DECISION)).describe(
+    '결정례 기관 — ' + Object.entries(DECISION).map(([source, spec]) => `${source}(${spec.label})`).join(', '),
+  );
+  server.registerTool(
+    'search_decisions',
+    {
+      title: '기관 결정례 검색(법제처 실시간)',
+      description: '기관과 낱말로 결정례를 찾아 번호·제목·날짜를 준다. 결정문은 같은 source 와 검색 결과의 id 로 get_decision 에서 본다.',
+      inputSchema: {
+        source: decisionSource,
+        query: z.string().min(1).max(100).describe('찾을 낱말(예: 부당해고, 근로소득)'),
+        display: N(100).optional().describe('한 쪽에 실을 수(기본 20)'),
+        page: N(1000).optional().describe('쪽 번호(기본 1)'),
+        sort: z.enum(['date_desc', 'date_asc']).optional().describe('날짜 순서(기본 법제처 순서)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a)) return fail(RRN_STOP);
+      try {
+        const { total, rows } = await searchDecisions(a.source, a);
+        return text({
+          ok: true, source: a.source, sourceName: DECISION[a.source].label, total, decisions: rows,
+          ...(total ? {} : { notice: '찾은 결정례가 없습니다. 낱말을 줄이거나 source 를 바꿔 보세요.' }), from: src(),
+        });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
+  server.registerTool(
+    'get_decision',
+    {
+      title: '기관 결정문 본문(법제처 실시간)',
+      description: 'search_decisions 에서 찾은 결정문을 조회한다. sections 에 기관별 본문 칸 이름과 원문을 싣는다.',
+      inputSchema: {
+        source: decisionSource,
+        id: z.string().regex(/^\d{1,12}$/).describe('결정문 일련번호(search_decisions 의 id)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async ({ source, id }) => {
+      try {
+        const decision = await fetchDecision(source, id);
+        if (!decision) return fail('법제처가 이 번호의 결정문을 주지 않았습니다. id 와 source 를 확인해 주세요.');
+        return text({ ok: true, source, sourceName: DECISION[source].label, ...decision, from: src() });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
     },
   );
 }
