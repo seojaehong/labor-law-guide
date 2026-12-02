@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { TOOLS } from '@/content/tools-registry';
+import { PENDING_TOOLS, TOOLS } from '@/content/tools-registry';
 
 // 🔴 2026-10-22. /duties 를 만들고도 사이트맵에 안 넣어 구글이 모르는 채였다.
 //   실측: 사이트맵 1,129건 중 /duties 0건. 같은 상태인 페이지가 여덟이었다.
@@ -61,6 +61,13 @@ describe('만든 페이지는 사이트맵에 들어간다', () => {
   it('검색에 올릴 페이지가 전부 사이트맵에 있다', () => {
     const missing = routes.filter(r => !inSitemap.has(r) && !isNoindex(r) && !(r in EXCLUDED));
     expect(missing, `사이트맵에 넣거나, 뺄 거면 EXCLUDED 에 이유와 함께 적으세요`).toEqual([]);
+  });
+
+  it('게시 대기 도구(PENDING_TOOLS)는 사이트맵에 없다', () => {
+    for (const r of Object.keys(PENDING_TOOLS)) {
+      expect(routes, r).toContain(r);
+      expect(inSitemap.has(r), r).toBe(false);
+    }
   });
 
   it('EXCLUDED 에 적은 것은 실제로 존재하는 경로다 — 죽은 줄을 남기지 않는다', () => {
