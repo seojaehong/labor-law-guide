@@ -162,8 +162,8 @@ describe('office 묶음 — 입력 오류', () => {
 describe('office 원격판 — base64 입출력', () => {
   const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
 
-  it('officeRemoteSafe 7개가 등록되고 title·readOnlyHint true', () => {
-    expect([...officeRemoteSafe].sort()).toEqual(['extract_pptx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'inspect_xlsx_bytes', 'make_docx_from_markdown_bytes', 'make_meeting_pptx_bytes', 'make_xlsx_from_spec_bytes']);
+  it('officeRemoteSafe 8개가 등록되고 title·readOnlyHint true', () => {
+    expect([...officeRemoteSafe].sort()).toEqual(['extract_docx_bytes', 'extract_pptx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'inspect_xlsx_bytes', 'make_docx_from_markdown_bytes', 'make_meeting_pptx_bytes', 'make_xlsx_from_spec_bytes']);
     for (const n of officeRemoteSafe) {
       expect(tools.has(n), n).toBe(true);
       expect(cfgs.get(n)!.title, n).toBeTruthy();
@@ -487,4 +487,116 @@ describe('office 묶음 — 워드(docx) 만들기', () => {
     const wide = await call('make_docx_from_markdown_bytes', { markdown: `|${'a|'.repeat(64)}\n|${'---|'.repeat(64)}` });
     expect(wide.code).toBe('UNSUPPORTED_INPUT');
   });
+});
+
+// docx 읽기(D7)·양식 바탕(D6) MCP 연결 — 합성 문서만
+const WNS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+async function synthDocx(body: string, header?: string): Promise<Uint8Array> {
+  const z = new JSZip();
+  z.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+  const sect = header ? '<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>' : '<w:sectPr/>';
+  z.file('word/document.xml', `<?xml version="1.0"?><w:document ${WNS}><w:body>${body}${sect}</w:body></w:document>`);
+  if (header) {
+    z.file('word/_rels/document.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>');
+    z.file('word/header1.xml', `<?xml version="1.0"?><w:hdr ${WNS}><w:p><w:r><w:t>${header}</w:t></w:r></w:p></w:hdr>`);
+  }
+  return z.generateAsync({ type: 'uint8array' });
+}
+const para = (t: string, rpr = '') => `<w:p><w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
+
+describe('office 묶음 — 워드(docx) 읽기', () => {
+  it('로컬 extract_docx·원격 extract_docx_bytes 가 등록되고 둘 다 읽기 전용', () => {
+    expect(officeLocalOnly).toContain('extract_docx');
+    expect(officeRemoteSafe).toContain('extract_docx_bytes');
+    for (const n of ['extract_docx', 'extract_docx_bytes']) {
+      expect(cfgs.get(n)!.title, n).toBeTruthy();
+      expect(cfgs.get(n)!.annotations!.readOnlyHint, n).toBe(true);
+    }
+  });
+
+  it('stdio — 문단·표 글자와 표시 경고(취소선), 우리가 만든 docx 도 다시 읽는다', () =>
+    withDir(async (dir) => {
+      const f = path.join(dir, '합성.docx');
+      fs.writeFileSync(f, await synthDocx(para('남는 조항') + para('지운 조항', '<w:strike/>')));
+      const r = await call('extract_docx', { file: f });
+      expect(r.ok).toBe(true);
+      expect(r.file).toBe(f);
+      expect(r.blocks.map((b: { text: string }) => b.text)).toEqual(['남는 조항', '지운 조항']);
+      expect(r.marks.strike).toBe(1);
+      expect(r.warnings.map((w: { message: string }) => w.message).join('\n')).toMatch(/취소선 1곳/);
+      const out = path.join(dir, 'made.docx');
+      expect((await call('make_docx_from_markdown', { markdown: '# 합성 제목\n\n본문', outFile: out })).ok).toBe(true);
+      const again = await call('extract_docx', { file: out });
+      expect(again.blocks.map((b: { text: string }) => b.text)).toContain('합성 제목');
+    }));
+
+  it('결과 글의 주민번호 모양은 가린다(로컬·원격), 깨진 문서는 needsReview 를 그대로 싣는다', () =>
+    withDir(async (dir) => {
+      const bytes = await synthDocx(para('근로자 900304-1234567 확인'));
+      const f = path.join(dir, 'r.docx');
+      fs.writeFileSync(f, bytes);
+      for (const r of [await call('extract_docx', { file: f }), await call('extract_docx_bytes', { base64: b64(bytes) })]) {
+        expect(r.ok).toBe(true);
+        expect(JSON.stringify(r)).not.toContain('1234567');
+        expect(r.blocks[0].text).toContain('******-*******');
+      }
+      const z = new JSZip();
+      z.file('word/document.xml', `<?xml version="1.0"?><w:document ${WNS}><w:body><w:p><w:r><w:t>잘린`);
+      const broken = await call('extract_docx_bytes', { base64: b64(await z.generateAsync({ type: 'uint8array' })) });
+      expect(broken).toMatchObject({ ok: true, needsReview: true });
+    }));
+
+  it('원격 — zip 아님은 needsReview, 5MB 초과는 구조화 오류', async () => {
+    expect(await call('extract_docx_bytes', { base64: b64(new TextEncoder().encode('not a zip')) })).toMatchObject({ ok: false, needsReview: true });
+    expect(await call('extract_docx_bytes', { base64: b64(new Uint8Array(MAX_REMOTE_INPUT_BYTES + 1)) })).toMatchObject({ ok: false, code: 'INPUT_TOO_LARGE' });
+  });
+});
+
+describe('office 묶음 — 워드(docx) 양식 바탕', () => {
+  const MD = '# 합성 의견\n\n본문 문단';
+  const hdrs = async (u: Uint8Array) => {
+    const z = await JSZip.loadAsync(u);
+    return Promise.all(Object.keys(z.files).filter((n) => /^word\/tplheader\d+\.xml$/.test(n)).map((n) => z.file(n)!.async('string')));
+  };
+
+  it('로컬 templateFile·원격 templateBase64 로 양식 머리말을 옮긴다', () =>
+    withDir(async (dir) => {
+      const tpl = await synthDocx(para('양식 예시 본문'), '합성 기관 머리말');
+      const tf = path.join(dir, '양식.docx');
+      fs.writeFileSync(tf, tpl);
+      const out = path.join(dir, 'o.docx');
+      const r = await call('make_docx_from_markdown', { markdown: MD, templateFile: tf, outFile: out });
+      expect(r.ok, JSON.stringify(r).slice(0, 300)).toBe(true);
+      const local = new Uint8Array(fs.readFileSync(out));
+      expect((await hdrs(local)).join('')).toContain('합성 기관 머리말');
+      const xml = await (await JSZip.loadAsync(local)).file('word/document.xml')!.async('string');
+      expect(xml).not.toContain('양식 예시 본문');
+      const rb = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(tpl) });
+      expect(rb.ok).toBe(true);
+      expect((await hdrs(new Uint8Array(Buffer.from(rb.base64, 'base64')))).join('')).toContain('합성 기관 머리말');
+    }));
+
+  it('양식 머리말 글에 주민번호 모양이 있으면 결과를 만들지 않는다(결과 검사가 양식 머리말까지 본다)', () =>
+    withDir(async (dir) => {
+      const tpl = await synthDocx(para('예시'), '담당 900304-1234567');
+      const tf = path.join(dir, '양식.docx');
+      fs.writeFileSync(tf, tpl);
+      const out = path.join(dir, 'o.docx');
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: tf, outFile: out })).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(fs.existsSync(out)).toBe(false);
+      const rb = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(tpl) });
+      expect(rb).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(rb.base64).toBeUndefined();
+    }));
+
+  it('양식 입력 오류 — 없는 파일·zip 아님·base64 아님', () =>
+    withDir(async (dir) => {
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: path.join(dir, '없음.docx'), outFile: path.join(dir, 'a.docx') })).toMatchObject({ ok: false });
+      const bad = path.join(dir, 'bad.docx');
+      fs.writeFileSync(bad, 'not a zip');
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: bad, outFile: path.join(dir, 'b.docx') })).toMatchObject({ ok: false, code: 'UNSUPPORTED_INPUT' });
+      expect(fs.existsSync(path.join(dir, 'b.docx'))).toBe(false);
+      expect(await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: '***' })).toMatchObject({ ok: false, code: 'BAD_BASE64' });
+    }));
 });
