@@ -22,6 +22,7 @@ export const LAW_OPEN_TEXT_FIELDS = [
   'piece', 'near', // check_citations — 사용자 인용 조각·판결 원문 근접 구간(261123)
   'articleTitle', 'articleText', // get_law_articles — 조문 제목·원문(261127)
   'name', 'supplementary', 'attachments', // 행정규칙 이름·부칙·첨부파일명
+  'before', 'after', // get_upcoming_changes — 개정 전·후 조문 원문(261202)
 ];
 
 // ── 글자 다듬기 ─────────────────────────────

@@ -212,7 +212,7 @@ const ANN = {
   make_docx_from_markdown: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
-  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'verify_law_citations']
+  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
@@ -1171,6 +1171,9 @@ if (tools.includes('search_laws') && hasDrfFix) {
   const la = await callLaw('get_law_articles', { law: '근로기준법', articles: ['제60조', '제54조', '제999조'], asOf: '2026-12-31' });
   check(`get_law_articles 여러 조문·판 본문 1번(${la.articles?.map((x) => x.article).join(',')} · 없음 ${la.missing?.join(',')} · 판 ${la.version?.effective})`,
     la.ok && la.articles?.[0]?.articleText?.startsWith('제60조(연차 유급휴가)') && la.articles?.[1]?.article === '제54조' && la.missing?.[0] === '제999조' && la.version?.link?.startsWith('https://www.law.go.kr/lsInfoP.do') && /KST$/.test(la.retrievedAt ?? ''));
+  const uc = await callLaw('get_upcoming_changes', { law: '근로기준법', effective: '2027-01-01' });
+  check(`get_upcoming_changes 예정일 비교(${uc.base?.effective} → ${uc.target?.effective} · ${uc.changes?.map((x) => x.article + x.kind).join(',')})`,
+    uc.ok && uc.base?.effective === '2026-12-08' && uc.target?.mst === '900001' && uc.changes?.some((x) => x.article === '제44조의4' && x.kind === '신설') && uc.upcoming?.map((x) => x.effective).join(',') === '2026-12-08,2027-01-01');
   const vc = await callLaw('verify_law_citations', { text: '근로기준법 제60조 제1항에 따라 15일의 유급휴가를 준다.\n근로기준법 제999조.\n회사 취업규칙 제3조에 따른다.', asOf: '2026-12-31' });
   check(`verify_law_citations 조문 인용 대조(${vc.rows?.map((x) => x.verdict).join(',')} · gate ${vc.gate})`,
     vc.ok && vc.rows?.map((x) => x.verdict).join(',') === '일치,조문 없음,대조 대상 아님' && vc.gate === 'block' && vc.summary?.blocking === 1 && !drfCalls.slice(before).some((x) => /유급휴가|취업규칙/.test(JSON.stringify(x))));
