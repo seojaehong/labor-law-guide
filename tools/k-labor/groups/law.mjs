@@ -1,4 +1,4 @@
-/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 8개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
+/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 9개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
  * 도구 구성(법령 검색·별표서식·조문 연혁·판례·법령해석례)은 korean-law-mcp v2.1.6 을 참고해 노무 실무에 쓰는 것만 골랐다.
  *   korean-law-mcp — MIT License, Copyright (c) 2025 Chris — https://github.com/chrisryugj/korean-law-mcp
  *   (전문은 tools/k-labor/THIRD_PARTY_NOTICES.md)
@@ -12,6 +12,7 @@
 //   get_interpretation     법령해석 본문                   lawService.do target=moelCgmExpc · expc
 //   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123)
 //   get_law_articles       조문 원문 여러 개(한 시점)       lawSearch.do target=eflaw → lawService.do target=eflaw(판 본문 1번)
+//   get_upcoming_changes   시행 예정 개정과 바뀌는 조문     lawSearch.do target=eflaw(nw) → 예정일 전날 판·예정일 판 전문 비교(261202)
 //   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·목) lib/law-cite.mjs — 법제처에는 목록(lib/law-names.mjs)의 법령 이름만 보낸다(261201)
 // 조문 원문 — 261127 바꾼 결정: 종전에는 「조문 원문은 work-rules 의 get_law_article 이 맡는다(여기서 다시 만들지 않는다)」였다.
 //   검토 문서에서 여러 법령의 여러 조문을 한 시점으로 받아야 해서 get_law_articles 를 여기 둔다(법령명·약칭·법령 ID, 판 본문은 한 번만 받는다).
@@ -23,7 +24,7 @@
 import { z } from 'zod';
 import { argsLookLikeRrn, rrnLines, text, textHasRrn } from '../lib/common.mjs';
 import {
-  articleKey, articles as lawArticles, DRF_SOURCE, DrfError, fetchLawVerified, findArticle, getJson, lawInfo, normName, searchVersionAt, versionLink, versionMismatch,
+  articleKey, articles as lawArticles, compareArticles, DRF_SOURCE, DrfError, fetchLawVerified, findArticle, getJson, lawInfo, normName, searchVersionAt, versionAt, versionLink, versionMismatch,
 } from '../lib/law-drf.mjs';
 import {
   OPEN_SOURCE, INTERP, joCode, precLink,
@@ -35,7 +36,7 @@ import { articleUnits, BLOCKING, judgeUnit, parseLawCitations, REVIEW } from '..
 export const lawTools = [
   'search_laws', 'list_law_forms', 'get_article_history',
   'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation',
-  'check_citations', 'get_law_articles', 'verify_law_citations',
+  'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations',
 ];
 
 const READ_ONLY_LIVE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -72,8 +73,9 @@ const iso8 = (d) => (d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}
  * get_law_articles·verify_law_citations 가 같이 쓴다. 목록에서 고른 판과 받은 본문이 같은 판인지 대조한다(fetchLawVerified).
  * strict(verify_law_citations): 법제처 공식 이름이 넣은 이름과 글자까지 같아야 하고(약칭으로 맞은 다른 법령을 쓰지 않는다),
  * 판 목록은 일찍 멈추지 않고 끝까지 읽는다(다 읽지 못하면 판을 확정하지 않는다) — G4 2차 A1
+ * noBody(get_upcoming_changes): 그날 판의 정보만 — 본문은 받지 않는다(법령 ID 로 받은 본문이 같은 판이면 그것은 돌려준다).
  */
-async function lawAt(name, lawIdArg, ymd, day, { strict = false } = {}) {
+async function lawAt(name, lawIdArg, ymd, day, { strict = false, noBody = false } = {}) {
   let lawId = lawIdArg;
   let official = '';
   let idLaw = null; // 법령 ID 로 받은 현행 본문 — 고른 판과 같으면 다시 받지 않는다
@@ -92,7 +94,7 @@ async function lawAt(name, lawIdArg, ymd, day, { strict = false } = {}) {
   }
   const shift = `${Number(ymd.slice(0, 4)) - 3}${ymd.slice(4)}`;
   // strict(조문 인용 대조)는 뒤 조회에도 목록 이름을 그대로 보낸다 — 응답이 돌려준 표기를 다시 보내지 않는다(G4 3차)
-  const { version: v, complete } = await searchVersionAt({ query: strict ? name : official }, (x) => x.lawId === lawId, ymd, { stopBefore: strict ? null : shift, maxPages: 5 });
+  const { version: v, complete, rows } = await searchVersionAt({ query: strict ? name : official }, (x) => x.lawId === lawId, ymd, { stopBefore: strict ? null : shift, maxPages: 5 });
   if (strict && !complete) return { result: { ok: false, error: `${official} 판 목록을 끝까지 읽지 못해 ${day}에 시행 중인 판을 확정하지 못했습니다.`, searchComplete: false } };
   if (!v) {
     return {
@@ -109,11 +111,11 @@ async function lawAt(name, lawIdArg, ymd, day, { strict = false } = {}) {
     mst: v.mst, effective: iso8(v.effective), promulgated: iso8(v.promulgated), promulgationNo: v.promulgationNo, revision: v.revision, status: v.status,
     link: versionLink(v.mst, v.effective),
   };
-  const body = idLaw?.조문 && !versionMismatch(idLaw, v).length ? idLaw : await fetchLawVerified(v);
+  const body = idLaw?.조문 && !versionMismatch(idLaw, v).length ? idLaw : noBody ? null : await fetchLawVerified(v);
   if (strict && normName(lawInfo(body).law) !== normName(name)) {
     return { result: { ok: false, error: `법제처가 준 본문의 법령명(${lawInfo(body).law || '없음'})이 「${name}」과 다릅니다.` } };
   }
-  return { version, body, lawId, official, vLaw: v.law };
+  return { version, body, lawId, official, vLaw: v.law, rows, complete };
 }
 /** asOf(YYYY-MM-DD) 검사 — 비우면 오늘(KST). 잘못되면 null */
 function dayOf(asOf) {
@@ -472,6 +474,87 @@ export function registerLaw(server) {
           ...(missing.length ? { notice: `이 판(${version.effective} 시행)에 없는 조문: ${missing.join(', ')}. 조문 번호를 확인하거나 asOf 를 바꿔 보세요.` } : {}),
           retrievedAt,
           source: `${DRF_SOURCE} — ${retrievedAt} 조회. 조문 글자는 법제처 응답에서 옮겼고 항·호의 줄바꿈·들여쓰기만 읽기용으로 정리했습니다. 조문참고자료(「[본조신설 …]」 등)는 싣지 않습니다.`,
+        });
+      } catch (err) {
+        return fail(errMsg(err));
+      }
+    },
+  );
+
+  // ── 9의2. 시행 예정 개정(261202 조각 2) ──
+  // 공식 MCP get_upcoming_changes 와 같은 질문(곧 바뀌나·언제부터·무엇이)에 답한다. 신구조문대비(oldAndNew)는 쓰지 않고
+  // 예정일 전날 시행 판과 예정일 시행 판의 전문을 조문 단위로 비교한다 — 분할 시행·같은 날 공포 둘도 그날 실제로 바뀌는 조만 나온다.
+  server.registerTool(
+    'get_upcoming_changes',
+    {
+      title: '시행 예정 개정과 바뀌는 조문(법제처 실시간)',
+      description:
+        '법령 하나의 공포됐지만 아직 시행되지 않은 개정(시행 예정) 목록과, 그중 한 예정일(effective, 기본 가장 이른 날)에 바뀌는 조문을 법제처 Open API 에서 받는다(env LAW_OC 필요). ' +
+        '그 예정일 전날 시행 중인 판(base)과 예정일 시행 판(target)의 전문을 조문 단위로 비교해 신설·개정·삭제와 개정 전·후 원문을 준다. 같은 날 공포가 둘 이상이면 나중 공포 판이 그날의 전문이다. ' +
+        '시행 예정 개정은 아직 효력이 없다 — 지금 효력이 있는 것은 current 판이다. 두 시점 비교는 compare_law_versions, 그날 조문 원문은 get_law_articles(asOf) 로 본다.',
+      inputSchema: {
+        law: z.string().min(1).max(100).optional().describe('법령 이름 또는 약칭(예: 근로기준법). lawId 를 주면 비워도 된다'),
+        lawId: z.string().regex(/^\d{6}$/).optional().describe('법령 ID 6자리(search_laws 의 lawId)'),
+        effective: z.string().optional().describe('볼 예정일 YYYY-MM-DD(upcoming 목록의 effective). 비우면 가장 이른 예정일'),
+        article: z.string().max(20).optional().describe('이 조문만 보기(예: 제60조, 별표 1)'),
+        limit: N(100).optional().describe('실을 조문 수(기본 30)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a) || rrnLines(a.law ?? '').length) return fail(RRN_STOP);
+      const name = a.law?.trim() || '';
+      if (!name && !a.lawId) return fail('law(법령 이름·약칭)나 lawId(법령 ID) 중 하나를 주세요.');
+      const want = a.effective === undefined ? null : dayOf(a.effective);
+      if (a.effective !== undefined && (!want || want !== a.effective)) return fail('effective 는 YYYY-MM-DD 로 적어 주세요.');
+      const key = a.article ? articleKey(a.article) : null;
+      if (a.article && !key) return fail('article 은 「제60조」「제76조의2」「별표 1」처럼 적어 주세요.');
+      const day = dayOf(undefined);
+      const today = day.replace(/-/g, '');
+      try {
+        const at = await lawAt(name, a.lawId ?? null, today, day, { noBody: true });
+        if (at.result) return text(at.result);
+        const { lawId, rows } = at;
+        const law = at.official || at.vLaw;
+        // 예정일별로 묶는다 — 같은 날 공포가 둘이면 promulgations 에 둘
+        const byDay = new Map();
+        for (const r of rows.filter((x) => x.effective && x.effective > today)) {
+          if (!byDay.has(r.effective)) byDay.set(r.effective, []);
+          byDay.get(r.effective).push({ mst: r.mst, promulgated: iso8(r.promulgated), promulgationNo: r.promulgationNo, revision: r.revision, link: versionLink(r.mst, r.effective) });
+        }
+        const upcoming = [...byDay.keys()].sort().map((d) => ({ effective: iso8(d), promulgations: byDay.get(d) }));
+        const head = { law, lawId, today: day, current: at.version };
+        const listNote = at.complete ? {} : { incomplete: '법제처 판 목록을 끝까지 읽지 못했습니다. 더 뒤의 예정 개정이 빠졌을 수 있습니다.' };
+        if (!upcoming.length) {
+          return text({ ok: true, ...head, upcoming: [], changes: [], notice: `${day} 기준 법제처 판 목록에 시행 예정인 개정이 없습니다. 지금 효력이 있는 것은 current 판입니다.`, ...listNote, source: src() });
+        }
+        const pick = want ? want.replace(/-/g, '') : [...byDay.keys()].sort()[0];
+        if (!byDay.has(pick)) return text({ ok: false, error: `${want}에 시행 예정인 ${law} 개정이 없습니다. upcoming 의 effective 중에서 골라 주세요.`, ...head, upcoming });
+        const prevDay = new Date(Date.parse(`${iso8(pick)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
+        const tv = versionAt(rows, pick);
+        const bv = versionAt(rows, prevDay);
+        if (!bv) return text({ ok: false, error: `${iso8(pick)} 전날 시행 중인 ${law} 판을 목록에서 찾지 못해 비교하지 못했습니다.`, ...head, upcoming });
+        const same = (v) => String(v.mst) === String(at.version.mst) && iso8(v.effective) === at.version.effective;
+        const bodyOf = (v) => (same(v) && at.body ? at.body : fetchLawVerified(v));
+        const [bb, tb] = [await bodyOf(bv), await bodyOf(tv)];
+        let changes = compareArticles(lawArticles(bb), lawArticles(tb));
+        if (key) changes = changes.filter((c) => c.article === key);
+        const limit = a.limit ?? 30;
+        const ver = (v) => ({ mst: v.mst, effective: iso8(v.effective), promulgated: iso8(v.promulgated), promulgationNo: v.promulgationNo, revision: v.revision, link: versionLink(v.mst, v.effective) });
+        return text({
+          ok: true,
+          ...head,
+          upcoming,
+          target: { ...ver(tv), promulgations: byDay.get(pick) },
+          base: ver(bv),
+          count: changes.length,
+          changes: changes.slice(0, limit),
+          ...(changes.length > limit ? { truncated: `바뀐 조문 ${changes.length}개 중 앞의 ${limit}개만 실었습니다. article 로 좁히거나 limit 을 늘리세요.` } : {}),
+          ...(key && !changes.length ? { notice: `${iso8(pick)}에 ${key}은(는) 바뀌지 않습니다. 시행 예정 개정은 아직 효력이 없습니다.` } : {
+            notice: `시행 예정 개정은 아직 효력이 없습니다. 지금 효력이 있는 것은 current 판(${at.version.effective} 시행)이고, changes 는 ${iso8(pick)}부터 적용됩니다. 비교 기준은 그 전날 시행 중인 base 판입니다.`,
+          }),
+          ...listNote,
+          source: `${DRF_SOURCE} — ${nowKst()} KST 조회. 두 판 전문을 조문 단위로 비교했고 조문 글자는 법제처 응답에서 옮겼습니다.`,
         });
       } catch (err) {
         return fail(errMsg(err));
