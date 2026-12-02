@@ -315,10 +315,11 @@ export function makeDocxFromMarkdown(markdown: string, opts: MakeDocxOptions): P
 }
 
 /** docx 본문 문단·표 글자(문서 순서). 변경 추적·취소선·글자색·형광펜·메모·각주는 글자로 잃으므로 marks 로 세고 warnings 로 알린다 */
-export function extractDocx(bytes: Uint8Array, ctx: OfficeContext): Promise<Result<{ blocks: DocxBlock[]; marks: DocxMarks }>> {
+export function extractDocx(bytes: Uint8Array, ctx: OfficeContext): Promise<Result<{ blocks: DocxBlock[]; marks: DocxMarks; needsReview?: true }>> {
   return run('docx.extract', ctx, bytes, async (limits) => {
     const r = await engineExtractDocx(bytes, limits);
     if (!r.ok) return openFail('docx.extract', r);
-    return { ok: true, data: { blocks: r.blocks, marks: r.marks }, warnings: notices(r.warnings), meta: meta('docx.extract') };
+    // 구조가 깨진 문서는 읽은 만큼 내되 data.needsReview 로 표시(성공으로만 보이지 않게)
+    return { ok: true, data: { blocks: r.blocks, marks: r.marks, ...(r.needsReview ? { needsReview: true as const } : {}) }, warnings: notices(r.warnings), meta: meta('docx.extract') };
   });
 }

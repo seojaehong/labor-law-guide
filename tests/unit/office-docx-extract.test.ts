@@ -77,6 +77,37 @@ describe('office/docx 읽기(D7)', () => {
     expect(warn(res)).toMatch(/취소선 3곳/);
   });
 
+  it('취소선 — pStyle 없는 문단은 기본 문단 스타일, 그다음 문서 기본값(docDefaults)을 본다', async () => {
+    // 기본 문단 스타일에 취소선 — pStyle 을 안 적은 문단도 삭제 표시된 글이다(PR #350 리뷰 지적)
+    const byDefault = STYLES('<w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/><w:rPr><w:strike/></w:rPr></w:style>');
+    const a = await ok(await docx(p(r('지운 조항')) + p(r('살린 조항'), '') , { 'word/styles.xml': byDefault }));
+    expect(a.data.marks.strike).toBe(2);
+    expect(warn(a)).toMatch(/취소선 2곳/);
+    // 런에서 val=false 로 끄면 세지 않는다
+    const off = await ok(await docx(p(r('살림', '<w:strike w:val="false"/>')), { 'word/styles.xml': byDefault }));
+    expect(off.data.marks.strike).toBe(0);
+    // docDefaults 의 rPrDefault 취소선 — 스타일 사슬 어디에도 값이 없을 때
+    const dd = STYLES('<w:docDefaults><w:rPrDefault><w:rPr><w:strike/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="b"><w:name w:val="Plain"/><w:rPr><w:strike w:val="0"/></w:rPr></w:style>');
+    const d = await ok(await docx(p(r('기본값 취소선')) + p(r('스타일이 끔'), '<w:pStyle w:val="b"/>'), { 'word/styles.xml': dd }));
+    expect(d.data.marks.strike).toBe(1);
+  });
+
+  it('구조가 깨진 문서 — 읽은 만큼 내되 data.needsReview 와 경고를 붙인다, 온전한 문서는 붙이지 않는다', async () => {
+    const z = new JSZip();
+    z.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+    z.file('word/document.xml', `<?xml version="1.0"?><w:document ${W}><w:body><w:p><w:r><w:t>잘린 문단</w:t></w:r><w:tbl><w:tr><w:tc><w:p><w:r><w:t>칸`);
+    const broken = await ok(await z.generateAsync({ type: 'uint8array' }));
+    expect(broken.data.needsReview).toBe(true);
+    expect(warn(broken)).toMatch(/구조가 온전하지 않/);
+    expect(JSON.stringify(broken.data.blocks)).toContain('잘린 문단');
+    // 닫는 태그는 다 있지만 </w:document> 가 없는 잘린 파일도
+    const z2 = new JSZip();
+    z2.file('word/document.xml', `<?xml version="1.0"?><w:document ${W}><w:body><w:p><w:r><w:t>끝까지</w:t></w:r></w:p>`);
+    expect((await ok(await z2.generateAsync({ type: 'uint8array' }))).data.needsReview).toBe(true);
+    const fine = await ok(await docx(p(r('온전'))));
+    expect(fine.data.needsReview).toBeUndefined();
+  });
+
   it('같은 문단에서 이어진 런은 한 곳, 사이에 표시 없는 런이 끼면 두 곳', async () => {
     const res = await ok(await docx(p(r('취소선', '<w:strike/>') + r(' 글자', '<w:strike/>')) + p(r('가', '<w:color w:val="FF0000"/>') + r('나') + r('다', '<w:color w:val="FF0000"/>'))));
     expect(res.data.marks).toMatchObject({ strike: 1, colored: 2 });

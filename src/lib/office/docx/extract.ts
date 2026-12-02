@@ -94,22 +94,37 @@ const isOn = (attrs: string) => {
 
 interface StyleInfo {
   names: Map<string, string>;
-  strike: Set<string>;
+  /** 스타일 id → 취소선 값(basedOn 사슬에서 처음 만난 값). 사슬 어디에도 값이 없으면 없음 */
+  strike: Map<string, boolean>;
   defaultPara?: string;
+  /** docDefaults 의 rPrDefault 취소선 */
+  docStrike: boolean;
 }
 
-/** styles.xml — 스타일 이름표, 취소선이 걸린 스타일(basedOn 상속 포함), 기본 문단 스타일 */
+/** styles.xml — 스타일 이름표, 스타일별 취소선 값(basedOn 상속 포함), 기본 문단 스타일, 문서 기본 취소선 */
 function readStyles(xml: string | null): StyleInfo {
   const names = new Map<string, string>();
   const based = new Map<string, string>();
   const direct = new Map<string, boolean>();
   let defaultPara: string | undefined;
+  let docStrike = false;
   if (xml) {
     let cur: string | null = null;
     let inChange = 0;
     let inRPr = false;
+    let inRPrDefault = false;
     for (const t of tokens(xml)) {
       if ('text' in t) continue;
+      if (t.name === 'w:rPrDefault') {
+        if (!t.self) inRPrDefault = !t.close;
+        continue;
+      }
+      if (inRPrDefault && !cur) {
+        if (t.name === 'w:rPrChange') {
+          if (!t.self) inChange += t.close ? -1 : 1;
+        } else if (!inChange && (t.name === 'w:strike' || t.name === 'w:dstrike') && !t.close) docStrike = isOn(t.attrs) || docStrike;
+        continue;
+      }
       if (t.name === 'w:style') {
         if (t.close) cur = null;
         else {
@@ -133,18 +148,18 @@ function readStyles(xml: string | null): StyleInfo {
       } else if (inRPr && (t.name === 'w:strike' || t.name === 'w:dstrike') && !t.close) direct.set(cur, isOn(t.attrs) || direct.get(cur) === true);
     }
   }
-  const strike = new Set<string>();
+  const strike = new Map<string, boolean>();
   for (const id of names.keys()) {
     const seen = new Set<string>();
     for (let s: string | undefined = id; s && !seen.has(s); s = based.get(s)) {
       seen.add(s);
       if (direct.has(s)) {
-        if (direct.get(s)) strike.add(id);
+        strike.set(id, direct.get(s) === true);
         break;
       }
     }
   }
-  return { names, strike, defaultPara };
+  return { names, strike, defaultPara, docStrike };
 }
 
 const countMatches = (xml: string | null, re: RegExp) => (xml ? (xml.match(re) ?? []).length : 0);
@@ -193,9 +208,11 @@ export async function extractDocx(bytes: Uint8Array, limits: Limits = DEFAULT_LI
   const closeRun = () => {
     if (!run) return;
     if (run.text) {
-      const pStyle = paras[paras.length - 1]?.style;
-      const styled = (run.rStyle !== undefined && st.strike.has(run.rStyle)) || (pStyle !== undefined && st.strike.has(pStyle));
-      const now = { strike: run.strike === true || (run.strike === undefined && styled), color: run.color && !link, highlight: run.highlight };
+      // 워드 우선순위 = 런 직접 서식 → 글자 스타일 → 문단 스타일(없으면 기본 문단 스타일) → docDefaults (PR #350 리뷰)
+      const pStyle = paras[paras.length - 1]?.style ?? st.defaultPara;
+      const strike =
+        run.strike ?? (run.rStyle !== undefined ? st.strike.get(run.rStyle) : undefined) ?? (pStyle !== undefined ? st.strike.get(pStyle) : undefined) ?? st.docStrike;
+      const now = { strike, color: run.color && !link, highlight: run.highlight };
       // 같은 문단에서 이어진 런은 한 곳으로 센다(워드는 글 한 덩이를 런 여러 개로 쪼개 저장한다)
       const on = paras[paras.length - 1]?.on;
       if (now.strike && !on?.strike) marks.strike++;
@@ -335,8 +352,9 @@ export async function extractDocx(bytes: Uint8Array, limits: Limits = DEFAULT_LI
       }
     }
   }
-  // 닫히지 않은 문단·표(깨진 문서)도 읽은 만큼은 낸다
+  // 닫히지 않은 문단·표(깨진 문서)도 읽은 만큼은 낸다 — 대신 검토 필요로 표시한다(PR #350 리뷰: 깨진 문서를 성공처럼만 내면 안 된다)
   closeRun();
+  const broken = paras.length > 0 || tables.length > 0 || removed !== 0 || change !== 0 || fallback !== 0 || link !== 0 || !doc.includes('</w:document>');
   const openParas = paras.splice(0);
   const openTables = tables.splice(0);
   for (const pp of openParas) if (pp.text) blocks.push({ kind: 'p', text: pp.text });
@@ -347,6 +365,7 @@ export async function extractDocx(bytes: Uint8Array, limits: Limits = DEFAULT_LI
   }
 
   const warnings: string[] = [];
+  if (broken) warnings.push('문서 구조가 온전하지 않습니다(닫히지 않은 문단·표 또는 잘린 파일). 읽은 만큼만 냈으니 원본을 열어 확인하세요.');
   if (marks.insertions || marks.deletions || marks.moves) {
     const parts = [`삽입 ${marks.insertions}`, `삭제 ${marks.deletions}`, ...(marks.moves ? [`이동 ${marks.moves}`] : [])];
     warnings.push(`변경 추적이 남아 있습니다(${parts.join('·')}). 읽은 글은 삽입·이동 뒤 글을 넣고 삭제된 글을 뺀 상태입니다.`);
@@ -356,5 +375,5 @@ export async function extractDocx(bytes: Uint8Array, limits: Limits = DEFAULT_LI
   if (marks.highlighted) warnings.push(`형광펜·음영 ${marks.highlighted}곳은 글자로는 표시되지 않습니다.`);
   if (marks.comments) warnings.push(`메모 ${marks.comments}개는 읽지 않았습니다.`);
   if (marks.footnotes) warnings.push(`각주 ${marks.footnotes}개는 읽지 않았습니다.`);
-  return { ok: true, blocks, marks, warnings };
+  return { ok: true, ...(broken ? { needsReview: true } : {}), blocks, marks, warnings };
 }
