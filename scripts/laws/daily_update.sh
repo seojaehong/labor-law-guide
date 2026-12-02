@@ -55,6 +55,24 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "작업 트리가 깨끗하지 않다 — 손대지 않고 멈춘다"; git status --short; exit 1
 fi
 start=$(git rev-parse --abbrev-ref HEAD)
+# 🔴 어떤 경로로 끝나도 작업트리를 되돌리고 원래 브랜치로 돌아온다 (2026-12-02 신설).
+#   종전에는 실패 경로마다 복구 줄을 따로 뒀는데, `build_site_data.py` 가
+#   「✗ 매핑이 개정 조문과 안 맞음」에서 sys.exit(2) 하면 `set -e` 로 **여기서 즉사**해
+#   그 복구 줄에 **도달하지 못했다.** 12-01·12-02 에 깎인 생성물 119·120개가 작업트리에
+#   그대로 남았고, 그러면 다음 날 수집은 위 「작업 트리가 깨끗하지 않다」로 아예 멈춘다.
+#   그래서 복구를 trap 으로 올린다 — 종료 경로를 하나도 빼놓지 않는다.
+cleanup() {
+  local rc=$?
+  git checkout -q -- . 2>/dev/null || true
+  git clean -fdq -- data/law-diffs public/data/laws 2>/dev/null || true
+  git checkout -q "$start" 2>/dev/null || true
+  if [ "$rc" -ne 0 ] && [ "${HANDLED:-0}" != "1" ]; then
+    notify "🔴 /laws 매일 수집 — 예상 못 한 종료(코드 $rc)로 멈췄습니다. 작업트리는 되돌렸습니다.
+로그: logs/law-revisions.log 의 마지막 줄을 봅니다. PR 은 열지 않았습니다."
+  fi
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 git fetch -q origin master
 git checkout -q --detach origin/master
 
@@ -93,7 +111,7 @@ $(cat "$TMP/guard.txt")
 생성물(public/data/laws)을 직접 고치고 원본(scripts/laws/work_rules_map.json)에
 안 넣으면 이렇게 됩니다. 원본을 고치고 다시 돌리면 풀립니다. PR 은 열지 않았습니다."
   git checkout -q -- . && git clean -fdq -- data/law-diffs public/data/laws && git checkout -q "$start"
-  exit 3
+  HANDLED=1; exit 3
 fi
 
 # 🔴 관리자 검토기록의 RULE_VERSION 이 새 공개 데이터와 같아야 한다 (2026-11-03).
@@ -112,7 +130,7 @@ $(cat "$TMP/rule_version.txt")
 
 node scripts/laws/rule_version.mjs --write 로 맞추면 풀립니다(node 가 없으면 PATH 를 확인). PR 은 열지 않았습니다."
   git checkout -q -- . && git clean -fdq -- data/law-diffs public/data/laws && git checkout -q "$start"
-  exit 4
+  HANDLED=1; exit 4
 fi
 
 python3 scripts/laws/fingerprint.py --compare "$TMP/before.txt" > "$TMP/changes.md"
@@ -162,5 +180,5 @@ git checkout -q "$start"
 if [ "$pr_rc" -ne 0 ]; then
   notify "🔴 /laws 매일 수집 — 수집은 됐는데 PR 열기/갱신이 실패했습니다(gh 종료코드 $pr_rc).
 브랜치 $BRANCH 는 푸시돼 있으니 수집분은 남아 있습니다."
-  exit "$pr_rc"
+  HANDLED=1; exit "$pr_rc"
 fi
