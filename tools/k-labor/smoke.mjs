@@ -23,7 +23,7 @@ const drfFix = fileURLToPath(new URL('../../tests/fixtures/laws/drf/', import.me
 const hasDrfFix = fs.existsSync(drfFix);
 const DRF_LAW_FILES = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
 const drfCalls = [];
-const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
+const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'ordin', 'lstrm', 'dlytrm', 'aiSearch', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
 const mockDrf = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://mock');
   const p = Object.fromEntries(u.searchParams);
@@ -43,6 +43,8 @@ const mockDrf = http.createServer((req, res) => {
   const OPEN = {
     law: 'law-search.json', licbyl: 'licbyl-search.json', lsJoHstInf: 'johst-001872-006000.json',
     prec: svc ? (p.ID === '608505' ? 'prec-608505.json' : 'not-found.json') : 'prec-search.json',
+    ordin: svc ? 'ordin-1367046.json' : 'ordin-search.json', lstrm: svc ? 'lstrm-20700.json' : 'lstrm-search.json',
+    dlytrm: 'dlytrm-search.json', aiSearch: 'aiSearch-search.json',
     moelCgmExpc: svc ? 'moel-15234.json' : 'moel-search.json', expc: svc ? 'expc-325381.json' : 'expc-search.json',
   };
   if (OPEN[p.target]) return file(`../drf-open/${OPEN[p.target]}`);
@@ -211,7 +213,8 @@ const ANN = {
   make_docx_from_markdown: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
-  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'check_citations', 'get_law_articles', 'verify_law_citations']
+  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'check_citations', 'get_law_articles', 'verify_law_citations',
+    'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
@@ -1158,6 +1161,14 @@ if (tools.includes('search_laws') && hasDrfFix) {
   check(`get_precedent 없는 번호(${gpNo.error})`, gpNo.ok === false);
   const si = await callLaw('search_interpretations', { query: '연차' });
   check(`search_interpretations 기본 고용노동부(${si.interpretations?.[0]?.caseNo})`, si.ok && si.source === 'moel' && si.interpretations?.[0]?.id === '15234');
+  const so = await callLaw('search_ordinances', { query: '생활임금' });
+  check(`search_ordinances 생활임금(${so.ordinances?.length ?? so.rows?.length}건)`, so.ok && (so.ordinances ?? so.rows)?.length > 0);
+  const go = await callLaw('get_ordinance', { id: '1367046' });
+  check(`get_ordinance 본문(조문 ${go.articles?.length}개)`, go.ok && go.articles?.length > 0);
+  const lt = await callLaw('explain_legal_term', { term: '통상임금' });
+  check('explain_legal_term 출처는 법령정의사전 행에만', lt.ok && lt.definitions?.[0]?.source === null && /선원법/.test(lt.definitions?.[1]?.source ?? ''));
+  const sa = await callLaw('search_articles_by_situation', { query: '연차휴가 미사용 수당' });
+  check(`search_articles_by_situation(${sa.articles?.[0]?.law ?? sa.rows?.[0]?.law} ${sa.articles?.[0]?.article ?? sa.rows?.[0]?.article})`, sa.ok && (sa.articles ?? sa.rows)?.length > 0);
   const gi = await callLaw('get_interpretation', { id: '325381', source: 'moleg' });
   check(`get_interpretation 법제처(${gi.caseNo})`, gi.ok && gi.caseNo === '07-0039' && gi.reason?.length > 0);
   const cc = await callLaw('check_citations', { text: '> [관련 판결] 대법원 2024. 12. 19. 선고 2023다216777 판결\n> 근로기준법 시행령 제6조 제1항은 통상임금을 "근로자에게 정기적이고 일률적으로 소정근로 또는 총근로' });

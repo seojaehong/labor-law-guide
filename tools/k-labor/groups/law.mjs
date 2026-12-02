@@ -1,4 +1,4 @@
-/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 8개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
+/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 12개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
  * 도구 구성(법령 검색·별표서식·조문 연혁·판례·법령해석례)은 korean-law-mcp v2.1.6 을 참고해 노무 실무에 쓰는 것만 골랐다.
  *   korean-law-mcp — MIT License, Copyright (c) 2025 Chris — https://github.com/chrisryugj/korean-law-mcp
  *   (전문은 tools/k-labor/THIRD_PARTY_NOTICES.md)
@@ -13,6 +13,10 @@
 //   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123)
 //   get_law_articles       조문 원문 여러 개(한 시점)       lawSearch.do target=eflaw → lawService.do target=eflaw(판 본문 1번)
 //   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·목) lib/law-cite.mjs — 법제처에는 목록(lib/law-names.mjs)의 법령 이름만 보낸다(261201)
+//   search_ordinances      자치법규 검색                   lawSearch.do  target=ordin
+//   get_ordinance          자치법규 본문                   lawService.do target=ordin (MST)
+//   explain_legal_term     법령용어 뜻·일상용어             lawSearch.do  target=lstrm · dlytrm, lawService.do target=lstrm (query)
+//   search_articles_by_situation 자연어 조문 검색           lawSearch.do  target=aiSearch
 // 조문 원문 — 261127 바꾼 결정: 종전에는 「조문 원문은 work-rules 의 get_law_article 이 맡는다(여기서 다시 만들지 않는다)」였다.
 //   검토 문서에서 여러 법령의 여러 조문을 한 시점으로 받아야 해서 get_law_articles 를 여기 둔다(법령명·약칭·법령 ID, 판 본문은 한 번만 받는다).
 //   한 조문 보기 get_law_article 과 두 시점 비교 compare_law_versions 는 work-rules 묶음에 그대로 둔다. 법제처 신구조문대비 oldAndNew 는 계속 뺀다.
@@ -28,6 +32,7 @@ import {
 import {
   OPEN_SOURCE, INTERP, joCode, precLink,
   searchLaws, searchPrecedents, fetchPrecedent, searchInterps, fetchInterp, searchAnnexes, fetchArticleHistory,
+  searchOrdinances, fetchOrdinance, explainLegalTerm, searchSituationArticles,
 } from '../lib/law-open.mjs';
 import { checkCitations, drfFetchBody, NOT_FOUND_NOTE, parseCitationBlocks, VERDICT } from '../lib/cite-check.mjs';
 import { articleUnits, BLOCKING, judgeUnit, parseLawCitations, REVIEW } from '../lib/law-cite.mjs';
@@ -36,6 +41,7 @@ export const lawTools = [
   'search_laws', 'list_law_forms', 'get_article_history',
   'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation',
   'check_citations', 'get_law_articles', 'verify_law_citations',
+  'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation',
 ];
 
 const READ_ONLY_LIVE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -569,6 +575,93 @@ export function registerLaw(server) {
         retrievedAt,
         source: `${DRF_SOURCE} — ${retrievedAt} 조회. 법제처에는 목록에 있는 법령 이름만 보냈습니다.`,
       });
+    },
+  );
+
+  server.registerTool(
+    'search_ordinances',
+    {
+      title: '자치법규 검색(법제처 실시간)',
+      description: '낱말로 지방자치단체의 조례·규칙을 법제처에서 찾는다(env LAW_OC 필요). 본문은 get_ordinance 에 검색 결과의 일련번호(id)를 넣어 본다.',
+      inputSchema: {
+        query: z.string().min(1).max(100).describe('찾을 낱말(예: 생활임금)'),
+        display: N(100).optional().describe('한 쪽에 실을 수(기본 20)'),
+        page: N(1000).optional().describe('쪽 번호(기본 1)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a) || rrnLines(a.query).length) return fail(RRN_STOP);
+      try {
+        const { total, rows } = await searchOrdinances(a);
+        return text({ ok: true, total, ordinances: rows,
+          ...(rows.length ? {} : { notice: '이 쪽에서 찾은 자치법규가 없습니다. 낱말이나 쪽 번호를 확인해 주세요.' }), from: src() });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
+  server.registerTool(
+    'get_ordinance',
+    {
+      title: '자치법규 본문(법제처 실시간)',
+      description: '검색한 조례·규칙의 시행일·공포일·담당부서와 조문·부칙 원문을 법제처에서 받는다(env LAW_OC 필요).',
+      inputSchema: { id: z.string().regex(/^\d{1,12}$/).describe('자치법규 일련번호(search_ordinances 의 id)') },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a)) return fail(RRN_STOP);
+      try {
+        const ordinance = await fetchOrdinance(a.id);
+        if (!ordinance) return fail('법제처가 이 번호의 자치법규 본문을 주지 않았습니다. 일련번호를 확인해 주세요.');
+        return text({ ok: true, ...ordinance, from: src() });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
+  server.registerTool(
+    'explain_legal_term',
+    {
+      title: '법령용어 뜻(법제처 실시간)',
+      description: '법제처 사전에서 용어를 찾고 뜻과 한자·출처를 원문 그대로 보여 준다(env LAW_OC 필요). 같은 뜻이 여러 법령에 있으면 각각 싣는다.',
+      inputSchema: {
+        term: z.string().min(1).max(100).describe('뜻을 찾을 용어(예: 통상임금)'),
+        everyday: z.boolean().optional().describe('일상용어도 함께 찾을지(기본 끔)'),
+        limit: N(100).optional().describe('사전 뜻과 일상용어를 각각 몇 개까지 실을지(기본 10)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a) || rrnLines(a.term).length) return fail(RRN_STOP);
+      try {
+        const r = await explainLegalTerm(a);
+        return text({ ok: true, ...r, ...(r.definitions.length ? {} : { notice: '이 용어의 사전 뜻을 찾지 못했습니다.' }), from: src() });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
+  server.registerTool(
+    'search_articles_by_situation',
+    {
+      title: '질문으로 조문 찾기(법제처 실시간)',
+      description: '질문 글을 법제처 지능형 검색에 보내 관련 조문과 시행일·소관 부처를 받는다(env LAW_OC 필요).',
+      inputSchema: { query: z.string().min(1).max(1000).describe('조문을 찾을 상황이나 질문(예: 연차휴가 미사용 수당)') },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a) || rrnLines(a.query).length) return fail(RRN_STOP);
+      try {
+        const { total, rows } = await searchSituationArticles(a.query);
+        const note = '법제처 검색이 고른 조문이라 질문에 맞는 조문이 아닐 수 있습니다. get_law_articles 로 원문과 시행일을 확인하세요.';
+        return text({ ok: true, total, articles: rows, notice: rows.length ? note : `찾은 조문이 없습니다. ${note}`, from: src() });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
     },
   );
 }
