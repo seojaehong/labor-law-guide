@@ -89,12 +89,14 @@ const MAX_ALIASES = 30;
 const sticky = (re, s, i) => { re.lastIndex = i; return re.exec(s); };
 
 // 항·호 번호 바로 뒤에 붙을 수 있는 글자 — 그 밖이면 수량(「12항목」「3호기」)일 수 있다(G4 4차)
-const AFTER_UNIT_OK = new RegExp(`^(?:${PARTICLE}|제|본문|단서|전단|후단|각|[${MOK_SET}] ?목)`);
+const MORE_PARTICLE = '대로|처럼|마다|뿐|보다|내지|이나|이며|이고|이므로|에서|부터|까지|조차|마저|밖에|으로|로';
+const AFTER_UNIT_OK = new RegExp(`^(?:${MORE_PARTICLE}|${PARTICLE}|제|본문|단서|전단|후단|각|[${MOK_SET}] ?목)`);
+const AFTER_ALIAS_OK = new RegExp(`^(?:${MORE_PARTICLE}|${PARTICLE}|제 ?\\d|시행령|시행규칙)`);
 const unitUnsure = (s, i) => /^[가-힣]/.test(s.slice(i, i + 1)) && !AFTER_UNIT_OK.test(s.slice(i, i + 3));
 // 인용 끝에 남은, 읽지 못한 조문 단위(「제60조 ③」「제60조의 제3항」「중 제3항」「제2문」「각 호 외의 부분」「단서 후단」)
-const TAIL_UNSURE_Y = /(?: ?[①-⑳㉑-㉟]| \d+\)| ?(?:의|중) ?제 ?\d| ?제 ?\d+ ?문| ?각 ?[호목] ?외의? ?부분 ?(?:본문|단서|전단|후단)| ?(?:본문|단서|전단|후단))/y;
+const TAIL_UNSURE_Y = /(?: ?[①-⑳㉑-㉟]| \d+\)| ?(?:의|중) ?제 ?\d+ ?(?:항|호|조|목)(?![가-힣])| ?제 ?\d+ ?문| ?각 ?[호목] ?외의? ?부분 ?(?:본문|단서|전단|후단)| ?(?:본문|단서|전단|후단))/y;
 /** 이름 왼쪽이 이 법령 그 자체를 가리키는 꼴인가 — 「러시아 민법」「독일의 현행 민법」「합성국의 「…」」은 아니다(G4 4차) */
-const LEFT_FUNC = /^(?:경우|때|바|등|외|및|또는|한편|또한|특히|즉|아울러|이에|다만|단|그|이|위|상기|다음|각|해당|관련|관계|현행|개정|구|신|당시|종전|전|후|중|및|모든|우리|국내|한국|대한민국|그리고|그러나|따라서|또|곧|결국|이후|이전|현재|당해|본|동)$/;
+const LEFT_FUNC = /^(?:예컨대|가령|일단|만약|만일|예를|들어|예로|단지|다시|먼저|우선|끝으로|아예|이미|역시|비록|설령|오히려|물론|경우|때|바|등|외|및|또는|한편|또한|특히|즉|아울러|이에|다만|단|그|이|위|상기|다음|각|해당|관련|관계|현행|개정|구|신|당시|종전|전|후|중|및|모든|우리|국내|한국|대한민국|그리고|그러나|따라서|또|곧|결국|이후|이전|현재|당해|본|동)$/;
 const LEFT_STEP = /^(?:현행|개정|구|신|당시|종전|관련|관계|해당|모든|국내)$/;
 function leftOk(s, at, depth = 0) {
   if (at === 0) return true;
@@ -111,7 +113,7 @@ function leftOk(s, at, depth = 0) {
 /** 조문 경로 하나(제N조 … 단서)를 s 의 i 에서 읽는다. first 면 「제N조」로 시작해야 한다. 못 읽으면 null */
 function readPath(s, i0, base, first) {
   let i = i0;
-  const p = { artNo: null, artBranch: null, title: null, paragraph: null, item: null, mok: null, part: null, ...base };
+  const p = { artNo: null, artBranch: null, title: null, paragraph: null, item: null, mok: null, part: null, ...base, allHo: false, allMok: false };
   let hold = null;
   let old = false;
   let m;
@@ -270,7 +272,13 @@ export function parseLawCitations(text) {
 
   // 문서 안 정의 약칭(「노동조합 및 노동관계조정법」(이하 "노조법"이라 한다)) — 목록 이름 바로 뒤의 정의만, 정의한 자리부터 적용.
   // 인용블록 안 정의는 그 블록 안에서만. 목록 이름·「같다」·빈 약칭은 등록하지 않는다. 약칭 30개까지(G4 2차 A2·A9·A14)
-  const defs = new Map(); // 열쇠 → [{ g: 글 전체 위치, quoteBlock: 블록 번호|null, law, lawId, sub, old }]
+  const defs = new Map(); // 열쇠 → { main: [정의…], quote: Map(블록 번호 → [정의…]) } — 정의 = { g: 글 전체 위치, law, lawId, sub, old, alias, unknownName }
+  const addDef = (k, bi, quote, def) => {
+    if (!defs.has(k)) defs.set(k, { main: [], quote: new Map() });
+    const e = defs.get(k);
+    if (!quote) e.main.push(def);
+    else { if (!e.quote.has(bi)) e.quote.set(bi, []); e.quote.get(bi).push(def); }
+  };
   const forms = new Set();
   const re0 = tokenRe([]);
   blocks.forEach((b, bi) => {
@@ -288,35 +296,42 @@ export function parseLawCitations(text) {
         // 목록 밖 법령에 붙인 약칭 — 목록 약칭과 같은 글자여도 그 자리부터는 목록 법령이 아니다(G4 4차 「합성기관 근무기준법」(이하 "근기법"))
         if (!LAW_LIKE.test(sp(unkName.replace(/^[「『]|[」』]$/g, '')))) continue;
         if (!LAW_BY_KEY.has(k)) { if (!forms.has(a) && forms.size >= MAX_ALIASES) continue; forms.add(a); }
-        if (!defs.has(k)) defs.set(k, []);
-        defs.get(k).push({ g: b.off + end, quoteBlock: b.quote ? bi : null, alias: true, unknownName: sp(unkName.replace(/^[「『]|[」』]$/g, '')) });
+        addDef(k, bi, b.quote, { g: b.off + end, alias: true, unknownName: sp(unkName.replace(/^[「『]|[」』]$/g, '')) });
         continue;
       }
       const hit = LAW_BY_KEY.get(nameKey(m.groups.known));
-      if (!hit || LAW_BY_KEY.get(k)?.law === hit.law) continue; // 목록 약칭이 같은 법령을 가리키면 등록할 것 없음
+      if (!hit) continue;
+      // 목록 약칭을 같은 법령으로 다시 정의해도 기록한다 — 앞선 재정의를 되돌리는 정의다(G4 5차). 이때는 목록 이름처럼 직접 인용
+      const sameAsList = LAW_BY_KEY.get(k)?.law === hit.law;
       if (!LAW_BY_KEY.has(k)) {
         if (!forms.has(a) && forms.size >= MAX_ALIASES) continue;
         forms.add(a);
       }
-      if (!defs.has(k)) defs.set(k, []);
       // 외국법·개정안·(안)에 붙인 약칭은 그 상태를 물려받는다(G4 3차)
       const foreign = b.s.slice(Math.max(0, m.index - 12), m.index).match(FOREIGN);
       const unknownName = foreign || m.groups.draft ? `${foreign ? `${foreign[1]} ` : ''}${sp(m.groups.known)}${m.groups.draft ? '(안)' : ''}` : null;
-      defs.get(k).push({ g: b.off + end, quoteBlock: b.quote ? bi : null, law: hit.law, lawId: hit.lawId, sub: m.groups.suf1 || m.groups.suf2 || '', old: Boolean(m.groups.old), alias: true, unknownName });
+      addDef(k, bi, b.quote, { g: b.off + end, law: hit.law, lawId: hit.lawId, sub: m.groups.suf1 || m.groups.suf2 || '', old: Boolean(m.groups.old), alias: !(sameAsList && !unknownName), unknownName });
     }
   });
   const re = tokenRe([...forms]);
   const reBaseY = new RegExp(re0.source, 'y'); // 그 자리에서 무효인 약칭이 「시행령」「영」을 삼키지 않게 약칭 없이 다시 읽는다(G4 3차)
   /** 표기 → 목록 이름(목록이 이긴다) 또는 그 자리에서 유효한 약칭. 정의 앞의 약칭이면 null */
   // 문서가 정한 약칭이 목록 약칭보다 앞선다(G4 4차 — 「노조법」을 공무원노조법으로 정의한 문서). 정의 배열은 위치순 — 이분 탐색(같은 약칭 정의 수만 번에서 제곱 시간, G4 4차 F9)
-  const lookup = (form, bi, g) => {
+  const lastBefore = (arr, g) => {
+    if (!arr) return null;
+    let lo = 0;
+    let hi = arr.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid].g < g) lo = mid + 1; else hi = mid; }
+    return lo ? arr[lo - 1] : null;
+  };
+  const lookup = (form, bi, g, noDefs = false) => {
     const k = nameKey(form);
-    const arr = defs.get(k);
-    if (arr) {
-      let lo = 0;
-      let hi = arr.length;
-      while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid].g < g) lo = mid + 1; else hi = mid; }
-      for (let i = lo - 1, n = 0; i >= 0 && n < 64; i--, n++) if (arr[i].quoteBlock == null || arr[i].quoteBlock === bi) return arr[i];
+    const e = noDefs ? null : defs.get(k);
+    if (e) {
+      const a = lastBefore(e.main, g);
+      const q = lastBefore(e.quote.get(bi), g);
+      const best = a && q ? (a.g > q.g ? a : q) : a ?? q;
+      if (best) return best;
     }
     if (LAW_BY_KEY.has(k)) return { ...LAW_BY_KEY.get(k), sub: '', old: false, alias: false };
     return null;
@@ -374,7 +389,7 @@ export function parseLawCitations(text) {
       let g = m.groups;
       const at = m.index;
       let hit = g.known ? lookup(g.known, bi, b.off + at) : null;
-      if (hit?.alias && /^[가-힣]/.test(s.slice(at + m[0].length)) && !new RegExp(`^${PARTICLE}`).test(s.slice(at + m[0].length))) hit = null;
+      if (hit?.alias && /^[가-힣]/.test(s.slice(at + m[0].length)) && !AFTER_ALIAS_OK.test(s.slice(at + m[0].length))) continue;
       if (g.known && !hit) {
         // 그 자리에서 무효인 약칭(정의 앞·다른 인용블록의 정의) — 약칭 없이 같은 자리를 다시 읽는다(「시행령」「영」이면 그 규칙대로)
         reBaseY.lastIndex = at;
@@ -569,6 +584,30 @@ const NO = (verdict, note) => ({ verdict, ...(note ? { note } : {}) });
  * 조문 단위 Map + 인용 경로 + 기준일(YYYYMMDD) → { verdict, note?, articleTitle? }
  * 차단은 정형 증거만(G4 3차): 범위 삭제·기준일 뒤 시행일이 걸린 단위·번호가 겹친 응답·본문이 빈 부모에서는 차단하지 않고 「확인 못 함」.
  */
+/** 판 전체에서 기준일 뒤 시행 표지가 가리키는 조 → 그 표지를 가진 단위들. 표지(시행일)별로 대상 글을 나눠 읽는다(G4 5차) */
+const FUTURE_IDX = new WeakMap();
+function futureTargets(units, ymd) {
+  let byDay = FUTURE_IDX.get(units);
+  if (!byDay) FUTURE_IDX.set(units, (byDay = new Map()));
+  if (byDay.has(ymd)) return byDay.get(ymd);
+  const idx = new Map();
+  for (const u of units.values()) {
+    const ref = strOf(u?.조문참고자료);
+    const marks = [...ref.matchAll(FUTURE_RE)];
+    marks.forEach((m, i) => {
+      if (`${m[1]}${m[2].padStart(2, '0')}${m[3].padStart(2, '0')}` <= ymd) return;
+      const seg = ref.slice(m.index, i + 1 < marks.length ? marks[i + 1].index : ref.length).replace(/\s/g, '');
+      for (const t of seg.matchAll(/제(\d+)조(?:의(\d+))?/g)) {
+        const key = `제${t[1]}조${t[2] ? `의${t[2]}` : ''}`;
+        if (!idx.has(key)) idx.set(key, []);
+        idx.get(key).push(u);
+      }
+    });
+  }
+  byDay.set(ymd, idx);
+  return idx;
+}
+
 export function judgeUnit(units, path, ymd) {
   if (units.dups?.has(articleLabel(path))) return NO('확인 못 함', '같은 조 번호가 두 번 온 응답입니다(응답 불완전).');
   const unit = units.get(articleLabel(path));
@@ -585,11 +624,8 @@ export function judgeUnit(units, path, ymd) {
   const decisive = BLOCKING.has(r.verdict) || r.verdict === '일치';
   if (decisive && futureUnsure(unit, ymd)) return { ...r, verdict: '확인 못 함', note: `이 조에 기준일 뒤 시행되는 부분이 있어 「${r.verdict}」로 확정하지 않습니다.` };
   // 다른 조의 참고자료에 이 조를 가리키는 기준일 뒤 시행 표지가 있으면 확정하지 않는다(G4 4차)
-  if (decisive) {
-    const me = new RegExp(`${articleLabel(path)}(?![의\\d])`);
-    for (const u of units.values()) {
-      if (u !== unit && hasFuture(u, ymd) && me.test(strOf(u.조문참고자료).replace(/\s/g, ''))) return { ...r, verdict: '확인 못 함', note: `다른 조의 참고자료에 이 조의 기준일 뒤 시행 표지가 있어 「${r.verdict}」로 확정하지 않습니다.` };
-    }
+  if (decisive && futureTargets(units, ymd).get(articleLabel(path))?.some((u) => u !== unit)) {
+    return { ...r, verdict: '확인 못 함', note: `다른 조의 참고자료에 이 조의 기준일 뒤 시행 표지가 있어 「${r.verdict}」로 확정하지 않습니다.` };
   }
   return r;
 }
@@ -679,7 +715,9 @@ function judgeInner(unit, path, ymd) {
   }
   if ((path.part === '전단' || path.part === '후단') && sentences(own) < 2) return res('확인 못 함', `인용한 단위의 글이 두 문장으로 나뉘지 않아 ${path.part}을 확인하지 못했습니다.`);
   if (path.title) {
-    const t = articleTitle.trim() || (body.match(ART_HEAD)?.[0].match(/\(([^)]*)\)/)?.[1] ?? '').trim();
+    const head = body.match(/^제\s*(\d+)\s*조(?:\s*의\s*(\d+))?\s*\(([^)]*)\)/);
+    const headOk = head && Number(head[1]) === path.artNo && (head[2] != null ? Number(head[2]) : null) === (path.artBranch ?? null);
+    const t = articleTitle.trim() || (headOk ? head[3].trim() : '');
     if (!t) return res('확인 못 함', '법제처 응답에서 조 제목을 찾지 못해 인용한 제목을 확인하지 못했습니다.');
     if (nameKey(path.title) !== nameKey(t)) return res('제목 다름', `법제처 조 제목은 「${t}」입니다.`);
   }

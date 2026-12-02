@@ -481,3 +481,60 @@ describe('G4 4차 — 판정: 모순된 응답에서는 확정하지 않는다',
     expect(judge([U('5', { 조문제목: '', 조문내용: '제5조 합성 기록을 보관한다.' })], { title: '기록보존' })).toBe('확인 못 함');
   });
 });
+
+describe('G4 5차 — 4차 수정의 회귀', () => {
+  const q = (s: string) =>
+    (parseLawCitations(s).cites as (Cite & { direct?: boolean; confident?: boolean })[]).map(
+      (c) => `${c.kind}${c.kind === 'check' ? `${c.direct ? '+' : '-'}${c.confident === false ? '?' : ''}` : ''} ${c.label}`,
+    );
+
+  it('목록 약칭을 원래 법령으로 다시 정의하면 앞선 재정의를 되돌린다(직접 인용)', () => {
+    expect(q('최저임금법(이하 "근기법"이라 한다). 근로기준법(이하 "근기법"이라 한다). 근기법 제6조')).toEqual(['check+ 근로기준법 제6조']);
+    expect(q('「공무원의 노동조합 설립 및 운영 등에 관한 법률」(이하 "노조법"이라 한다).\n「노동조합 및 노동관계조정법」(이하 "노조법"이라 한다).\n노조법 제7조.')).toEqual(['check+ 노동조합 및 노동관계조정법 제7조']);
+  });
+
+  it('약칭 뒤 조사 「뿐」은 약칭, 조사 아닌 글자로 거절한 약칭은 되살리지 않는다', () => {
+    expect(rows('최저임금법(이하 "법"이라 한다). 근로기준법과 대조할 대상은 법뿐이다. 같은 법 제1조')).toEqual(['check 최저임금법 제1조']);
+    expect(rows('공무원의 노동조합 설립 및 운영 등에 관한 법률(이하 "노조법"이라 한다).\n노동조합 및 노동관계조정법 제1조. 노조법적 쟁점을 검토한다. 같은 법 제1조.')).toEqual([
+      'check 노동조합 및 노동관계조정법 제1조', 'check 노동조합 및 노동관계조정법 제1조',
+    ]);
+  });
+
+  it('인용블록 정의가 64개를 넘어도 문서 정의를 찾는다', () => {
+    const t = '최저임금법(이하 "법"이라 한다).\n' + '> 근로기준법(이하 "법"이라 한다).\n'.repeat(64) + '근로기준법 제1조. 법 제6조. 같은 법 제6조.';
+    expect(rows(t)).toEqual(['check 근로기준법 제1조', 'check 최저임금법 제6조', 'check 최저임금법 제6조']);
+  });
+
+  it('평범한 문장 부사·조사 뒤 인용은 그대로(예컨대·가령·일단, 대로·처럼·마다, 내지, 「의 제3자」, 「각 호 및」)', () => {
+    for (const t of ['예컨대 근로기준법 제60조 제1항에 따른다.', '가령 근로기준법 제60조 제1항에 따른다.', '일단 「근로기준법」 제60조 제3항이 해당한다.']) expect(q(t)[0]).toMatch(/^check\+ /);
+    for (const t of ['근로기준법 제60조제1항대로 처리한다.', '근로기준법 제60조 제1항처럼', '근로기준법 제60조 제1항마다', '최저임금법 제6조 제1항의 제3자에 대한 효력']) expect(rows(t)[0]).toMatch(/^check /);
+    expect(rows('최저임금법 제6조 제1항내지 제2항')).toEqual(['check 최저임금법 제6조 제1항', 'check 최저임금법 제6조 제2항']);
+    const c = parseLawCitations('최저임금법 제6조 제3항 각 호 및 제1항').cites as (Cite & { path: { allHo?: boolean } })[];
+    expect(c.map((x) => Boolean(x.path.allHo))).toEqual([true, false]);
+  });
+});
+
+describe('G4 5차 — 판정 회귀', () => {
+  const law = (units: unknown[]) => ({ 조문: { 조문단위: units } });
+  const U = (no: string, extra: Record<string, unknown> = {}) => ({ 조문번호: no, 조문여부: '조문', 조문제목: '합성', 조문내용: `제${no}조(합성) 합성 본문이다.`, ...extra });
+  const P = (p: Record<string, unknown>) => ({ artNo: 5, artBranch: null, title: null, paragraph: null, item: null, mok: null, part: null, ...p });
+  const judge = (units: unknown[], p: Record<string, unknown>, ymd = '20261210') => judgeUnit(articleUnits(law(units)), P(p), ymd).verdict;
+
+  it('제목은 본문 머리의 조 번호가 이 조일 때만 머리 괄호로 대조', () => {
+    expect(judge([U('5', { 조문제목: ' ', 조문내용: '제6조(목적) 합성 본문이다.' })], { title: '목적' })).toBe('확인 못 함');
+  });
+
+  it('과거 시행 표지의 대상은 미래 표지로 묶지 않는다', () => {
+    expect(judge([U('5'), U('8', { 조문참고자료: '[시행일: 2025.1.1] 제5조 [시행일: 2027.1.1] 제8조' })], {})).toBe('일치');
+    expect(judge([U('5'), U('8', { 조문참고자료: '[시행일: 2025.1.1] 제8조 [시행일: 2027.1.1] 제5조' })], {})).toBe('확인 못 함');
+    expect(judge([U('5'), U('8', { 조문참고자료: '[시행일: 2027.1.1] 제8조 [시행일: 2025.1.1] 제5조' })], {})).toBe('일치');
+  });
+
+  it('인용 300건 × 단위 3,000개 판정이 1초 안(미래 표지 색인)', () => {
+    const units = Array.from({ length: 3000 }, (_, i) => U(String(i + 1), i >= 300 ? { 조문참고자료: `[시행일: 2025.1.1] 제${i + 1}조 [시행일: 2027.1.1] 제${i + 1}조` } : {}));
+    const map = articleUnits(law(units));
+    const t0 = performance.now();
+    for (let n = 1; n <= 300; n++) judgeUnit(map, P({ artNo: n }), '20261210');
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+});
