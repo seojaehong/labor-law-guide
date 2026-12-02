@@ -142,6 +142,33 @@ describe('연도별 집계', () => {
     expect(r.years.find((x) => x.year === 2030)!.payroll).toBeLessThan(60_000_000);
     expect(r.years.find((x) => x.year === 2030)!.severancePaid).toBe(p.rehireSeverance);
   });
+
+  // 🔴 2026-12-02. 특위 중재안은 「2027년 준비기간을 거쳐 2028년부터 재고용」이다.
+  //    종전에는 연도를 보지 않아 **모든 세대에 재고용이 붙었다** — 회사용 계산에서 과대 추정이다.
+  it('재고용 시작 연도 전에 정년에 이르면 재고용이 안 붙는다', () => {
+    const base = { key: 're', label: '재고용', steps: CURRENT_STEPS } as const;
+    const 정년연도 = Number(simulate([emp], CUR, OPT).people[0].lastWorkDate.slice(0, 4));
+
+    const 붙는다 = simulate([emp], { ...base, rehire: { years: 1, payRate: 70, fromYear: 정년연도 } }, OPT);
+    expect(붙는다.people[0].rehireLastWorkDate).toBeTruthy();
+
+    const 안붙는다 = simulate([emp], { ...base, rehire: { years: 1, payRate: 70, fromYear: 정년연도 + 1 } }, OPT);
+    expect(안붙는다.people[0].rehireLastWorkDate).toBeUndefined();
+    expect(안붙는다.people[0].rehireSeverance).toBeUndefined();
+
+    // fromYear 를 주지 않거나 0 이면 종전대로 전 세대에 붙는다(자체 재고용 제도를 쓰는 회사)
+    expect(simulate([emp], { ...base, rehire: { years: 1, payRate: 70 } }, OPT).people[0].rehireLastWorkDate).toBeTruthy();
+    expect(simulate([emp], { ...base, rehire: { years: 1, payRate: 70, fromYear: 0 } }, OPT).people[0].rehireLastWorkDate).toBeTruthy();
+  });
+
+  it('재고용이 안 붙으면 그 해 인건비·퇴직금에도 안 들어간다', () => {
+    const 정년연도 = Number(simulate([emp], CUR, OPT).people[0].lastWorkDate.slice(0, 4));
+    const off = simulate([emp], { key: 're', label: '재고용', steps: CURRENT_STEPS,
+      rehire: { years: 1, payRate: 70, fromYear: 정년연도 + 1 } }, OPT);
+    const nextYear = off.years.find((x) => x.year === 정년연도 + 1);
+    expect(nextYear ? nextYear.payroll ?? 0 : 0).toBe(0);
+    expect(nextYear ? nextYear.severancePaid : 0).toBe(0);
+  });
 });
 
 describe('개인정보 — 받지 않으면 샐 수 없다 (#311 §3)', () => {

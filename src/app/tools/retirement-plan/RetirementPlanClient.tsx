@@ -53,6 +53,9 @@ export default function RetirementPlanClient() {
   const [onRehire, setOnRehire] = useState(false);
   const [rehireYears, setRehireYears] = useState('1');
   const [rehirePay, setRehirePay] = useState('70');
+  // 🔴 특위 중재안(2026-12-02 보도자료)은 「2027년 준비기간을 거쳐 2028년부터 재고용」이다.
+  //    연도를 안 보면 2028년 전에 정년에 이르는 사람에게도 재고용이 붙어 인원·비용이 과대 추정된다.
+  const [rehireFrom, setRehireFrom] = useState('2028');
   const [tab, setTab] = useState<'year' | 'group' | 'person'>('year');
   // 🔴 기본값을 두지 않는다 — 고르지 않으면 금액을 내지 않는다
   const [payBasis, setPayBasis] = useState<PayBasis | ''>('');
@@ -68,10 +71,16 @@ export default function RetirementPlanClient() {
     if (onRehire) {
       const years = Math.max(0, Number(rehireYears) || 0);
       const payRate = Math.max(0, Number(rehirePay) || 0);
-      out.push({ key: 're', label: `재고용(정년 후 ${years}년 · 임금 ${payRate}%)`, steps: CURRENT_STEPS, rehire: { years, payRate } });
+      const fromYear = Math.max(0, Number(rehireFrom) || 0);
+      out.push({
+        key: 're',
+        label: `재고용(${fromYear > 0 ? `${fromYear}년부터 · ` : ''}정년 후 ${years}년 · 임금 ${payRate}%)`,
+        steps: CURRENT_STEPS,
+        rehire: { years, payRate, fromYear },
+      });
     }
     return out;
-  }, [rows, onExt, onRehire, rehireYears, rehirePay]);
+  }, [rows, onExt, onRehire, rehireYears, rehirePay, rehireFrom]);
 
   const span = useMemo(() => {
     if (!parsed.rows.length) return { from: 2027, to: 2040 };
@@ -279,8 +288,16 @@ export default function RetirementPlanClient() {
               <span className={small} style={muted}>년 · 임금은 정년 전의</span>
               <input value={rehirePay} onChange={(e) => setRehirePay(e.target.value)} inputMode="numeric" aria-label="재고용 임금률(%)" className={`${inputCls} w-20 tabular-nums`} />
               <span className={small} style={muted}>%</span>
+              <span className={`${small} w-full sm:w-auto`} style={muted}>·</span>
+              <input value={rehireFrom} onChange={(e) => setRehireFrom(e.target.value)} inputMode="numeric" aria-label="재고용 시작 연도" className={`${inputCls} w-24 tabular-nums`} />
+              <span className={small} style={muted}>년부터</span>
               <p className={`${small} w-full`} style={muted}>
                 재고용 기간이 1년 이상이면 그 기간에 대한 퇴직금이 한 번 더 발생합니다. 결과에 그렇게 반영됩니다.
+              </p>
+              <p className={`${small} w-full`} style={muted}>
+                <strong>시작 연도 전에 정년에 이르는 사람에게는 재고용이 붙지 않습니다.</strong> 특위 중재안은
+                2027년 준비기간을 거쳐 2028년부터이므로 기본값을 2028로 두었습니다. 회사가 이미 재고용을
+                하고 있어 세대를 가리지 않는다면 <strong>0</strong>을 넣으십시오.
               </p>
             </div>
           ) : null}

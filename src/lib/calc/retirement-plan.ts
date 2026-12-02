@@ -121,6 +121,16 @@ export interface Employee {
 export interface Rehire {
   years: number;
   payRate: number;
+  /**
+   * 재고용이 시작되는 해. **그 해 전에 정년에 이르는 사람에게는 붙지 않는다.**
+   *
+   * 🔴 2026-12-02 신설. 종전에는 연도를 보지 않아 **모든 세대에 재고용이 붙었다.**
+   *    회사용 인원 구조 계산에서 그러면 인원·비용을 **과대 추정**한다.
+   *    정년연장특위 중재안(2026-12-02 보도자료)은 「2027년 준비기간을 거쳐
+   *    **2028년부터** 희망자를 중심으로 재고용을 실시」다. 그래서 기본값이 2028 이다.
+   *    회사가 자체 재고용 제도를 이미 운영하는 경우에는 0 을 주면 종전처럼 전 세대에 붙는다.
+   */
+  fromYear?: number;
 }
 
 export interface Scenario {
@@ -295,7 +305,15 @@ export function simulate(employees: Employee[], scenario: Scenario, opts: SimOpt
       row.severance = (r.eligible ? r.amount : 0) ?? 0;
       if (!r.eligible) row.note = r.status === 'under-1y' ? '정년까지 1년 미만 — 퇴직금 대상이 아닙니다' : undefined;
     }
-    if (scenario.rehire && scenario.rehire.years > 0) {
+    // 재고용 시작 해 전에 **정년에 이르면** 재고용이 없다 — 그 사람은 정년에서 끝난다.
+    // 🔴 기준은 「재고용이 시작되는 해」가 아니라 **정년 도달 연도**다. 서울경제 2026-12-02 보도가
+    //    「2028년 만 60세로 정년을 맞는 1968년생부터 적용」이라고 환산했고, 1967년생(정년 2027)은
+    //    빠진다. 정년 도달 연도로 보지 않으면 1967년생까지 붙어 한 세대가 더 들어간다.
+    //    ⚠ 보도자료 자체는 「2028년부터 재고용을 실시」까지만 적었다 — 생년별 표는 보도의 환산이다.
+    //    다른 읽기(재고용 개시 연도 기준)를 쓰려면 화면에서 시작 연도를 한 해 내리면 된다.
+    const rehireOn = !!scenario.rehire && scenario.rehire.years > 0
+      && Number(lastWorkDate.slice(0, 4)) >= (scenario.rehire.fromYear ?? 0);
+    if (scenario.rehire && rehireOn) {
       const start = addDays(lastWorkDate, 1);
       const end = addDays(reachDate(e.birthYM, age + scenario.rehire.years, opts.boundary), 0);
       row.rehireLastWorkDate = end;
