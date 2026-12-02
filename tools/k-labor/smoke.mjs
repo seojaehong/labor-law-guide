@@ -23,7 +23,7 @@ const drfFix = fileURLToPath(new URL('../../tests/fixtures/laws/drf/', import.me
 const hasDrfFix = fs.existsSync(drfFix);
 const DRF_LAW_FILES = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
 const drfCalls = [];
-const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
+const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'admrul', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
 const mockDrf = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://mock');
   const p = Object.fromEntries(u.searchParams);
@@ -44,6 +44,7 @@ const mockDrf = http.createServer((req, res) => {
     law: 'law-search.json', licbyl: 'licbyl-search.json', lsJoHstInf: 'johst-001872-006000.json',
     prec: svc ? (p.ID === '608505' ? 'prec-608505.json' : 'not-found.json') : 'prec-search.json',
     moelCgmExpc: svc ? 'moel-15234.json' : 'moel-search.json', expc: svc ? 'expc-325381.json' : 'expc-search.json',
+    admrul: svc ? (p.ID === '2100000269386' ? 'admrul-2100000269386.json' : 'not-found.json') : 'admrul-search.json',
   };
   if (OPEN[p.target]) return file(`../drf-open/${OPEN[p.target]}`);
   if (u.pathname === '/DRF/lawSearch.do') {
@@ -211,7 +212,7 @@ const ANN = {
   make_docx_from_markdown: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
-  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations']
+  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
@@ -1131,6 +1132,7 @@ if (tools.includes('search_laws') && hasDrfFix) {
   const { LAW_OPEN_TEXT_FIELDS } = await import('./lib/law-open.mjs');
   const OPEN_SKIP = new Set(LAW_OPEN_TEXT_FIELDS);
   const own = (v, key = '') => {
+    if (key === 'articles' && Array.isArray(v) && v.every((x) => typeof x === 'string')) return [];
     if (OPEN_SKIP.has(key)) return [];
     if (typeof v === 'string') return [v];
     if (Array.isArray(v)) return v.flatMap((x) => own(x));
@@ -1160,6 +1162,10 @@ if (tools.includes('search_laws') && hasDrfFix) {
   check(`search_interpretations 기본 고용노동부(${si.interpretations?.[0]?.caseNo})`, si.ok && si.source === 'moel' && si.interpretations?.[0]?.id === '15234');
   const gi = await callLaw('get_interpretation', { id: '325381', source: 'moleg' });
   check(`get_interpretation 법제처(${gi.caseNo})`, gi.ok && gi.caseNo === '07-0039' && gi.reason?.length > 0);
+  const sr = await callLaw('search_admin_rules', { query: '최저임금' });
+  check('search_admin_rules 현행 선원 최저임금 고시', sr.ok && sr.rules?.[0]?.id === '2100000269386' && sr.rules.every((x) => x.status === '현행'));
+  const gr = await callLaw('get_admin_rule', { id: '2100000269386' });
+  check('get_admin_rule 선원 최저임금 고시 본문', gr.ok && gr.name === '2026년 선원 최저임금 고시' && gr.articles?.length > 0);
   const cc = await callLaw('check_citations', { text: '> [관련 판결] 대법원 2024. 12. 19. 선고 2023다216777 판결\n> 근로기준법 시행령 제6조 제1항은 통상임금을 "근로자에게 정기적이고 일률적으로 소정근로 또는 총근로' });
   check(`check_citations 법제처 전문 대조(${cc.rows?.[0]?.verdict})`, cc.ok && cc.rows?.[0]?.verdict === '일치' && cc.rows[0].source === '법제처');
   const la = await callLaw('get_law_articles', { law: '근로기준법', articles: ['제60조', '제54조', '제999조'], asOf: '2026-12-31' });

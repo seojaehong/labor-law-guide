@@ -202,6 +202,10 @@ function routeFixture(u: URL): unknown {
     case 'prec': return svc ? (p.ID === '608505' ? fix('prec-608505.json') : fix('not-found.json')) : fix('prec-search.json');
     case 'moelCgmExpc': return svc ? fix('moel-15234.json') : fix('moel-search.json');
     case 'expc': return svc ? fix('expc-325381.json') : fix('expc-search.json');
+    case 'admrul':
+      if (svc) return p.ID === '2100000269386' ? fix('admrul-2100000269386.json') : fix('not-found.json');
+      if (u.pathname.endsWith('/lawSearch.do') && p.query === '최저임금') return fix('admrul-search.json');
+      return { AdmRulSearch: { totalCnt: '0' } };
     // get_law_articles — 시행일 판 목록·판 본문(tests/fixtures/laws/drf). 900001 은 smoke 와 같이 2027. 1. 1. 본문을 쓴다
     case 'eflaw': {
       if (!svc) return (p.query ?? '').includes('근로기준법') ? fix('../drf/search-lsa.json') : { LawSearch: { totalCnt: '0' } };
@@ -659,10 +663,10 @@ describe('law 도구', () => {
     expect((await run('get_law_articles', { law: '근로기준법', articles: ['제60조'], asOf: '2026-13-01' })).ok).toBe(false);
   });
 
-  it('등록 이름 = lawTools 11개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
+  it('등록 이름 = lawTools 13개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(11);
+    expect(lawTools.length).toBe(13);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });
@@ -759,6 +763,73 @@ describe('law 도구', () => {
     expect(calls[1].target).toBe('expc');
     const d = await run('get_interpretation', { id: '15234' });
     expect(d.answer).toContain('제61조');
+  });
+
+  it('search_admin_rules — 현행 행과 출처, 연혁 포함·부처 조건과 쪽 요청', async () => {
+    const r = await run('search_admin_rules', { query: '최저임금', display: 5, page: 1 });
+    expect(r).toMatchObject({ ok: true, total: 7, from: expect.stringContaining('법제처') });
+    expect(r.rules.map((x: { status: string }) => x.status)).toEqual(['현행', '현행', '현행']);
+    expect(r.rules[0]).toEqual({
+      id: '2100000269386', ruleId: '2002396', name: '2026년 선원 최저임금 고시', kind: '고시', ministry: '해양수산부',
+      issuedAt: '2025-12-08', issueNo: '2025-200', effectiveAt: '2026-01-01', status: '현행', revisionType: '폐지제정',
+    });
+    expect(calls[0]).toMatchObject({ target: 'admrul', query: '최저임금', display: '5', page: '1' });
+    const h = await run('search_admin_rules', { query: '최저임금', ministry: '고용노동부', history: true });
+    expect(h.rules.map((x: { id: string }) => x.id)).toEqual(['2100000262710', '2100000283564', '2100000282670', '2100000118064']);
+  });
+
+  it('search_admin_rules — 검색 0건과 이 쪽의 조건 일치 0건 모두 안내한다', async () => {
+    expect(await run('search_admin_rules', { query: '가상규칙' })).toMatchObject({
+      ok: true, total: 0, rules: [], notice: expect.stringContaining('찾은 행정규칙이 없습니다'),
+    });
+    expect(await run('search_admin_rules', { query: '최저임금', ministry: '기상청' })).toMatchObject({
+      ok: true, total: 7, rules: [], notice: expect.stringContaining('이 쪽에는'),
+    });
+    vi.stubGlobal('fetch', async () => Response.json(fix('not-found.json')));
+    expect(await run('search_admin_rules', { query: '가상규칙' })).toMatchObject({
+      ok: true, total: 0, rules: [], notice: expect.stringContaining('찾은 행정규칙이 없습니다'),
+    });
+  });
+
+  it('get_admin_rule — 일련번호로 받은 조문·별표 제목·부칙·이유와 첨부 이름', async () => {
+    const body = fix('admrul-2100000269386.json').AdmRulService;
+    const r = await run('get_admin_rule', { id: '2100000269386' });
+    expect(calls[0]).toMatchObject({ target: 'admrul', ID: '2100000269386' });
+    expect(r).toMatchObject({
+      ok: true, id: '2100000269386', ruleId: '2002396', name: '2026년 선원 최저임금 고시', kind: '고시',
+      ministry: '해양수산부', issuedAt: '2025-12-08', issueNo: '2025-200', effectiveAt: '2026-01-01', current: 'Y',
+      articles: [body.조문내용], supplementary: [body.부칙.부칙내용], reason: body.제개정이유.제개정이유내용.flat(),
+      attachments: body.첨부파일.첨부파일명, from: expect.stringContaining('법제처'),
+    });
+    expect(r.annexes).toEqual([{ number: '0000', title: '선원 최저임금에 산입하거나 산입하지 않는 임금의 범위' }]);
+  });
+
+  it('행정규칙 검색 한 건이 객체여도 읽고, 조문 배열의 문단·공백을 보존한다', async () => {
+    const row = fix('admrul-search.json').AdmRulSearch.admrul[0];
+    const body = fix('admrul-2100000269386.json').AdmRulService;
+    const paragraphs = body.제개정이유.제개정이유내용[0];
+    vi.stubGlobal('fetch', async (input: URL) => Response.json(input.pathname.endsWith('lawSearch.do')
+      ? { AdmRulSearch: { totalCnt: '1', admrul: row } }
+      : { AdmRulService: { ...body, 조문내용: paragraphs } }));
+    expect((await run('search_admin_rules', { query: '최저임금' })).rules).toHaveLength(1);
+    expect((await run('get_admin_rule', { id: row.행정규칙일련번호 })).articles).toEqual(paragraphs);
+  });
+
+  it('get_admin_rule — 없는 번호와 조문이 빈 본문은 오류로 알린다', async () => {
+    const missing = { ok: false, error: expect.stringContaining('법제처가 이 번호의 행정규칙 본문을 주지 않았습니다') };
+    expect(await run('get_admin_rule', { id: '1' })).toMatchObject(missing);
+    const body = fix('admrul-2100000269386.json').AdmRulService;
+    vi.stubGlobal('fetch', async () => Response.json({ AdmRulService: { ...body, 조문내용: '  ' } }));
+    expect(await run('get_admin_rule', { id: '2100000269386' })).toMatchObject(missing);
+  });
+
+  it('행정규칙 인증 오류는 빈 검색 결과와 구분하고, 응답에 포함된 요청 주소를 내보내지 않는다', async () => {
+    const error = fix('../drf/auth-fail.json');
+    const row = fix('admrul-search.json').AdmRulSearch.admrul[0];
+    vi.stubGlobal('fetch', async () => Response.json({ ...error, msg: row.행정규칙상세링크 }));
+    expect(await run('search_admin_rules', { query: '최저임금' })).toMatchObject({
+      ok: false, error: expect.stringContaining('사용자 정보'),
+    });
   });
 
   it('주민번호 모양 입력은 법제처에 보내지 않는다', async () => {
