@@ -1,5 +1,5 @@
 // 엔진 needs·assumptions 후속 2(261128) — docs/engine-needs-assumptions-261127.md 「후속」 4·5·2번.
-// 261128 재홍님 결정: 지연이자 = 재직 여부 입력 추가, 출근율 = 일수 미입력이면 되묻기, 통상임금 = 판정을 뒤집는 빈칸만 되묻기.
+// 261128 결정: 지연이자 = 재직 여부 입력 추가, 출근율 = 일수 미입력이면 되묻기, 통상임금 = 판정을 뒤집는 빈칸만 되묻기.
 // 웹은 칸·선택지가 다 보이는 화면이라 그대로 두고, 빈칸이 조용히 기본값이 되던 MCP 를 엔진의 Checked 함수로 바꾼다.
 import { describe, expect, it } from 'vitest';
 import { calcWageDelayInterest, calcWageDelayInterestChecked } from '@/lib/calc/wage-delay-interest';
@@ -71,7 +71,7 @@ describe('임금 지연이자 — 재직 여부를 비우면 재직 중으로 �
 });
 
 // ── 2. 통상임금 점검 ──
-// 빈칸을 양쪽 값으로 넣어 보고 판정(들어감·빠짐·보류, 일부 여부)이 달라질 때만 묻는다(261128 재홍님 결정). 금액만 바뀌는 칸은 assumptions
+// 빈칸을 양쪽 값으로 넣어 보고 판정(들어감·빠짐·보류, 일부 여부)이 달라질 때만 묻는다(261128 결정). 금액만 바뀌는 칸은 assumptions
 const BONUS = { kind: 'bonus' as const, name: '정기상여금', amount: 1_000_000, timesPerYear: 6 as const, regular: 'yes' as const, uniform: 'yes' as const, forWork: 'yes' as const };
 
 describe('통상임금 점검 — 판정을 뒤집는 빈칸만 되묻는다', () => {

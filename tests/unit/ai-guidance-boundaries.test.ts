@@ -6,7 +6,7 @@ const safeclaw = AI_TOOLS.find((tool) => tool.id === 'safeclaw')!;
 const page = readFileSync('src/app/ai-tools/page.tsx', 'utf8');
 
 describe('AI guidance: public connection and data boundaries', () => {
-  // 261122 재홍님 — 일의 무늬는 SafeClaw 를 다른 MCP 처럼 「설치하고 연결」만 안내한다.
+  // 261122 — 일의 무늬는 SafeClaw 를 다른 MCP 처럼 「설치하고 연결」만 안내한다.
   // 토큰 발급·관리자 로그인은 SafeClaw 사이트가 맡는다(이 사이트에서 안내하지 않는다).
   it('guides SafeClaw like other MCPs: install and connect only, no token or admin login', () => {
     expect(safeclaw.install?.claudeCode).not.toMatch(/Bearer|Authorization|토큰/);

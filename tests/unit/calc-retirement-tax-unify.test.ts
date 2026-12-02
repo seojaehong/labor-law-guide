@@ -71,7 +71,7 @@ function expectSame(pay: number, hire: string, last: string) {
 const SEV_BASIS =
   '근로자퇴직급여 보장법 제8조 + 시행령 제3조 / 퇴직금 = 1일평균임금 × 30 × 재직일수 ÷ 365 (고용노동부 퇴직금 계산기와 같은 끝수: 평균임금 소수 둘째 자리 올림, 퇴직금 원 단위 반올림) / 평균임금 = 퇴직 직전 3개월 임금총액 / 총일수 (상여금·연차수당 가산) / 통상임금이 더 높으면 통상임금 사용';
 
-// 261126 재홍님 결정 D2 — eligible 이 웹 엔진과 같은 뜻(1년 그리고 주 15시간)이 되고 status·one_year·hours_15 가 붙었다.
+// 261126 결정 D2 — eligible 이 웹 엔진과 같은 뜻(1년 그리고 주 15시간)이 되고 status·one_year·hours_15 가 붙었다.
 // 261127 needs — 시간을 넣지 않으면 금액·세액을 내지 않는다(severance-d2d3·engine-needs 시험). 그래서 이 스냅숏은 주 40시간으로 본다.
 // 금액·세액은 종전 스냅숏 그대로다. needs·assumptions 두 키가 severance_pay 뒤에 붙었다.
 

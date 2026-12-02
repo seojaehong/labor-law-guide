@@ -32,7 +32,7 @@ export default function ExitClient() {
   const [wage, setWage] = useState('');
   const [hours, setHours] = useState('40');
   const [leave, setLeave] = useState('');
-  // 재직 중 주 15시간 이상·미만이 바뀐 적 — 켜면 퇴직금은 엔진 문장으로 멈춘다(261126 재홍님 결정 E3). 주소에는 남기지 않는다
+  // 재직 중 주 15시간 이상·미만이 바뀐 적 — 켜면 퇴직금은 엔진 문장으로 멈춘다(261126 결정 E3). 주소에는 남기지 않는다
   const [hoursChanged, setHoursChanged] = useState(false);
   const [toast, setToast] = useState('');
 

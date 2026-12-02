@@ -2,7 +2,7 @@
 // 조항은 근로기준법 §17·시행령 §8(서면 명시 사항)과 기간제법 §17(단시간 근로일·근로일별 시간)을 기준으로 직접 썼다.
 // 화면 금지어(src/lib/tool-kit/banned.ts)는 계약서 본문에도 적용한다 — tests/unit/contract-write-document.test.ts.
 // 「포괄」은 쓰지 않는다(공개 명칭 = 임금 구성).
-// 사업장 양식의 자동 종료 조항(매년 재계약 자동종료·불응 시 자동만료)은 넣지 않는다(HRMS 수원 건 재홍님 결정).
+// 사업장 양식의 자동 종료 조항(매년 재계약 자동종료·불응 시 자동만료)은 넣지 않는다(HRMS 수원 건 결정).
 
 import { monthlyHolidayWeekDrop, ROUNDING_UNIT, weeklySchedule, type DesignResult, type ItemKey } from './design';
 import { dailyWorkHours, EMPLOYMENT_INSURANCE_INCOME_FROM, employmentInsuranceCase, leaveTerms, PROBATION_PCT, probationIssue, rateText, reducedMonthsOf, restDayTerm, type WriteForm } from './contract';
@@ -76,12 +76,12 @@ function basisText(key: ItemKey, period: DesignResult['period'], fivePlus: boole
   }
 }
 
-/** 파트 일 지급액에 나눠 넣은 주휴수당을 결근한 주에 어떻게 할지(재홍님 261103 — 선택, 기본 = 공제) */
+/** 파트 일 지급액에 나눠 넣은 주휴수당을 결근한 주에 어떻게 할지(261103 — 선택, 기본 = 공제) */
 function absentWeekLines(form: WriteForm, design: DesignResult): string[] {
   const weekly = design.items.find((i) => i.key === 'weeklyHoliday');
   if (!weekly || weekly.amount <= 0) return [];
   const lead = '일 지급액의 주휴수당은 1주 소정근로일을 개근한 주의 주휴수당을 근무일마다 나누어 미리 지급하는 것이다.';
-  // 공제 문구 = PR #144 검토(결근 아닌 날·정산 한도·시기·명세서) 뒤 재홍님 261103 확정 문구. 법조는 개근 요건(시행령 제30조 제1항)이라
+  // 공제 문구 = PR #144 검토(결근 아닌 날·정산 한도·시기·명세서) 뒤 261103 확정 문구. 법조는 개근 요건(시행령 제30조 제1항)이라
   // 명세서 기재(제48조 제2항 영역) 뒤가 아니라 「주휴일이 발생하지 않은 주 … 정산하고」 뒤에 둔다
   return form.absentWeekHoliday === 'keep'
     ? [`${lead} 소정근로일에 결근한 주에도 그 주 근무일에 지급한 주휴수당은 공제하지 않는다.`]
@@ -97,7 +97,7 @@ function absentWeekLines(form: WriteForm, design: DesignResult): string[] {
 }
 
 /**
- * 파트 일 지급액은 근무한 날에만 생긴다 — 유급휴일·법정 유급휴가로 쉰 소정근로일에 줄 금액(PR #140 검토 6, 재홍님 261103 확정 문구).
+ * 파트 일 지급액은 근무한 날에만 생긴다 — 유급휴일·법정 유급휴가로 쉰 소정근로일에 줄 금액(PR #140 검토 6, 261103 확정 문구).
  * 문장이 드는 공휴일 유급휴일(제55조 제2항)·연차(제60조)는 5명 이상·1주 15시간 이상에만 있다. 5명 미만은 둘 다 적용하지 않고
  * (시행령 제7조 별표 1, 제4·6조가 그렇게 적는다) 15시간 미만은 제55조·제60조 자체가 없어(제18조 제3항) 확정 문구는 넣지 않는다.
  * 노동절은 확정 문구의 「등 유급휴일」이 덮는다(관공서의 공휴일에 관한 규정 제2조 제6호에도 든다 — 2026.4.30. 개정 대통령령 제36290호,

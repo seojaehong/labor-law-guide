@@ -180,7 +180,7 @@ export default function RootLayout({
             <p className="font-semibold">{BRAND_NAME}</p>
             <p className="text-sm">{BRAND_DESCRIPTION}</p>
           </div>
-          {/* 261112 재홍님 — 「노란봉투법 껍데기는 벗는다」. 노란봉투법 전용 페이지(가이드·교섭절차·체크리스트·
+          {/* 261112 — 「노란봉투법 껍데기는 벗는다」. 노란봉투법 전용 페이지(가이드·교섭절차·체크리스트·
               핵심판례·뉴스) 링크를 푸터에서 뺐다. 페이지와 사이트맵은 그대로 두어 검색 유입은 유지한다. */}
           <div className="layout-wide layout-wide--chrome mb-8 grid grid-cols-2 gap-x-6 gap-y-7 text-left sm:grid-cols-3">
             {[

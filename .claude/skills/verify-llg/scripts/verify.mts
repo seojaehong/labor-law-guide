@@ -377,7 +377,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await form.locator('input[inputmode=decimal]').first().fill('40');
       step('퇴직금 추정(정본 엔진)', '8,812,389원', await answer(p, 'section[aria-label="확인용 추정"]'));
       step('기준일 = 법령 원문 확인일(CHECKED)', '법제처 현행 법령 원문 기준 · 확인 2026.10.21.', await answer(p, 'section[aria-label="확인용 추정"]'));
-      // 261126 재홍님 결정 E3 — 「시간이 바뀐 적」을 켜면 퇴직금은 엔진 문장으로 멈추고, 계산기 링크에 hoursChanged=1 을 싣는다
+      // 261126 결정 E3 — 「시간이 바뀐 적」을 켜면 퇴직금은 엔진 문장으로 멈추고, 계산기 링크에 hoursChanged=1 을 싣는다
       const changed = form.getByLabel(/15시간 이상과 미만 사이에서 바뀐 적이 있다/);
       await changed.check();
       step('시간이 바뀐 적 — 퇴직금 계산하지 않음', /4주 단위로 나눠.*퇴직연금복지과-5254.*퇴직금 추정 계산하지 않음/, await answer(p, 'section[aria-label="확인용 추정"]'));
@@ -889,7 +889,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('연장 419,652 · 휴일 211,788 · 연차 72,721', /연장근로수당 36\.93시간 419,652원 휴일근로수당 18\.64시간 211,788원 연차수당 6\.4시간 72,721원/, result);
       step('통상시급 11,362.67원 · 최저시급 이상', /통상시급 11,362\.67원 \(2026년 최저시급 10,320원 이상\)/, result);
       step('점검 규칙 되먹임 — 손볼 항목 없음', /손볼 항목이 없습니다/, result);
-      // 단위·흡수 선택(재홍님 261103)
+      // 단위·흡수 선택(261103)
       await p.getByRole('button', { name: '100원 단위 올림', exact: true }).click();
       step('100원 단위 올림 — 기본급 1,895,700원·되먹임 손볼 항목 없음', /1,895,700원.*419,700원.*211,800원.*72,800원.*손볼 항목이 없습니다/, await answer(p, '#cw-result'));
       await p.getByRole('button', { name: '원 단위(반올림)', exact: true }).click();

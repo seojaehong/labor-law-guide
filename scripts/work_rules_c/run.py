@@ -23,7 +23,7 @@ from work_rules_c.report import build_rows, write_outputs  # noqa: E402
 from work_rules_c.triage import Triage, TriageBackend, Usage, force_escalate  # noqa: E402
 
 
-DEFAULT_JUDGE_MODEL = "claude-sonnet-5-5"  # 2026-10-21 재홍님 「소넷만 가도 되지 않을까」
+DEFAULT_JUDGE_MODEL = "claude-sonnet-5-5"  # 2026-10-21 「소넷만 가도 되지 않을까」
 
 
 def pipeline(new_text: str, old_text: str | None, asof: date, since: date, triage: TriageBackend,
