@@ -219,7 +219,7 @@ test('빼는 기간 일수만 넣고 임금 칸을 비우면 멈추고, 0 을 �
   await expect(page.locator('#resultArea .result-block .result-amount')).toContainText('3,000,000');
 });
 
-// 261126 재홍님 결정 D3 — 1주 소정근로시간이 15시간 이상·미만 사이에서 바뀐 적 있으면 계산하지 않는다
+// 261126 결정 D3 — 1주 소정근로시간이 15시간 이상·미만 사이에서 바뀐 적 있으면 계산하지 않는다
 test('「시간이 바뀐 적이 있다」를 켜면 계산하지 않고 4주 단위 안내를 낸다', async ({ page }) => {
   await page.goto(PATH);
   await page.locator('#startDate').fill('2025-01-01');

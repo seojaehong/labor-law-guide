@@ -59,7 +59,7 @@ export const CAUSES = {
   'employer-shutdown': { cls: 'excluded', alt: 'deemed' }, // 근로개선정책과-3190 ↔ 판례 법리
   'unfair-suspension': { cls: 'excluded', alt: 'deemed' }, // 근로기준과-3296 ↔ 2011다95519 유추
   absence: { cls: 'absent' }, // 근로기준과-3937
-  suspension: { cls: 'absent' }, // 근로기준과-3296(해석 변경). 2008다41666은 취업규칙 규정의 유효성 — 두 값으로 낼지는 재홍님 결정(#124)
+  suspension: { cls: 'absent' }, // 근로기준과-3296(해석 변경). 2008다41666은 취업규칙 규정의 유효성 — 두 값으로 낼지는 결정(#124)
   'unjust-strike': { cls: 'absent' }, // 2015다66052(정당성이 없는 쟁의행위)
 } as const satisfies Record<string, { cls: AttendanceClass; alt?: AttendanceClass }>;
 

@@ -226,7 +226,7 @@ export function calcSeverance(input: {
   hours_changed?: boolean;
 }) {
   checkSeveranceArgs(input as unknown as Record<string, unknown>);
-  // 정본 엔진(src/lib/calc/severance.ts) — /tools/severance.html·/exit·MCP 와 같은 값·같은 지급 대상(261126 재홍님 결정 D2)
+  // 정본 엔진(src/lib/calc/severance.ts) — /tools/severance.html·/exit·MCP 와 같은 값·같은 지급 대상(261126 결정 D2)
   const r = severanceEngine({
     hireDate: input.hire_date,
     lastWorkDate: input.last_work_date,

@@ -1,6 +1,6 @@
 # 계산 도구 공통 형식 — 빠진 사실(needs)과 가정한 값(assumptions)
 
-2026-11-27 재홍님 승인. 형식 정의 = `src/lib/calc/needs.ts`. 이 문서는 개발게이트 G1(지도)·G2(상태어)다.
+2026-11-27 승인. 형식 정의 = `src/lib/calc/needs.ts`. 이 문서는 개발게이트 G1(지도)·G2(상태어)다.
 
 ## 형식
 
@@ -59,10 +59,10 @@
 결론을 바꿀 수 있는 순서:
 
 1. ✅(교정 261127 후속 PR) 공휴일 근로수당 — `calcHolidayPayChecked`. 시급제 관공서 공휴일(또는 시급에 주휴 포함)에 주 시간 없음 → needs `weekly_hours`, 일용직 계속 근로 여부 없음 → needs `paid_continuously`, 월 209·1일 8 → assumptions. 웹은 시급제 주 시간 빈칸을 알림으로 막는다.
-2. ✅(261128 후속 PR, 재홍님 결정 「뒤집는 것만 되묻기」) 통상임금 점검 — `ordinaryWageNeeds`. 고정 목록 없이 비운 칸을 양쪽 값으로 넣어 checkItem 판정(방향·일부)이 바뀔 때만 needs: 기준일(두 기준 판정이 갈릴 때만, 같으면 오늘 assumptions)·`items[n].employedOnPayday`·성과급 `minimum`·가족수당 `baseForAll`. 실측(종류 12 × 기준 2 × 답 27) — 지급 횟수·휴직 제한은 판정을 안 바꿔 assumptions(횟수·209). 웹은 체크 칸이 늘 값이 있어 그대로.
+2. ✅(261128 후속 PR, 결정 「뒤집는 것만 되묻기」) 통상임금 점검 — `ordinaryWageNeeds`. 고정 목록 없이 비운 칸을 양쪽 값으로 넣어 checkItem 판정(방향·일부)이 바뀔 때만 needs: 기준일(두 기준 판정이 갈릴 때만, 같으면 오늘 assumptions)·`items[n].employedOnPayday`·성과급 `minimum`·가족수당 `baseForAll`. 실측(종류 12 × 기준 2 × 답 27) — 지급 횟수·휴직 제한은 판정을 안 바꿔 assumptions(횟수·209). 웹은 체크 칸이 늘 값이 있어 그대로.
 3. ✅(교정 261127 후속 PR) 해고예고수당 — `noticed`·`noticeDate` 둘 다 없으면 `needs-input`(needs `noticed`, 금액 null). 3개월 미만은 묻지 않는다. 웹은 라디오라 늘 값이 있다. **바꾼 결정** — 261124 P2 #12 의 「생략 = 예고 안 함」을 뒤집음.
-4. ✅(261128 후속 PR, 재홍님 결정 「재직 여부 칸 추가」) 임금체불 지연이자 — MCP `employed` 입력. 재직 여부도 마지막 근무일도 없으면 needs `employed`, 퇴직(또는 퇴직 때 정산 항목)인데 날짜 없음 → needs `lastWorkDay`(종전 오류). 웹은 재직·퇴직 라디오가 늘 값이 있어 그대로. **바꾼 결정** — 「비우면 재직 중」 입력 계약을 MCP 에서 폐기.
-5. ✅(261128 후속 PR, 재홍님 결정 「일수 미입력이면 되묻기」) 출근율 — `calcAttendanceRateChecked`. days 가 없거나 한 칸도 없으면 needs `days`(결근 0 을 넣으면 종전 계산), 1년 미만은 묻지 않음. 웹은 원인별 칸이 다 보여 그대로.
+4. ✅(261128 후속 PR, 결정 「재직 여부 칸 추가」) 임금체불 지연이자 — MCP `employed` 입력. 재직 여부도 마지막 근무일도 없으면 needs `employed`, 퇴직(또는 퇴직 때 정산 항목)인데 날짜 없음 → needs `lastWorkDay`(종전 오류). 웹은 재직·퇴직 라디오가 늘 값이 있어 그대로. **바꾼 결정** — 「비우면 재직 중」 입력 계약을 MCP 에서 폐기.
+5. ✅(261128 후속 PR, 결정 「일수 미입력이면 되묻기」) 출근율 — `calcAttendanceRateChecked`. days 가 없거나 한 칸도 없으면 needs `days`(결근 0 을 넣으면 종전 계산), 1년 미만은 묻지 않음. 웹은 원인별 칸이 다 보여 그대로.
 6. 상시근로자 수 — `openDays ?? 월~금`(메모 없음). 퇴직소득세 `payout ?? cash`.
 7. 휴업수당 — 제외일수가 있는데 제외임금 빈칸을 0 으로(퇴직금 I8 과 같은 규칙으로 맞출지).
 8. 웹·MCP 최저임금 — 해·상여·복리 기본값을 assumptions 로.

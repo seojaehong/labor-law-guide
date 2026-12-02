@@ -1,6 +1,6 @@
 // 261126 G4 검수(PR #298) I16(O7·A2) — 계산기가 ?weeklyHours= 를 받게 됐는데 계산기로 넘기는 형제 링크(/exit·챗봇)가
 // 그 값을 싣지 않아, 넘어간 계산기는 늘 「지급 대상인지는 따지지 않았습니다」(hours-unknown)였다.
-// (갱신 261126 재홍님 결정 D2) weekly_hours 는 이제 챗봇 계산(status·eligible)에도 쓰인다 — tests/unit/severance-d2d3-261126.test.ts.
+// (갱신 261126 결정 D2) weekly_hours 는 이제 챗봇 계산(status·eligible)에도 쓰인다 — tests/unit/severance-d2d3-261126.test.ts.
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

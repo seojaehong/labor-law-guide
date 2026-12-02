@@ -1,4 +1,4 @@
-// 261126 재홍님 결정 — G4 판정표 D2·D3(PR #298).
+// 261126 결정 — G4 판정표 D2·D3(PR #298).
 //   D2(I7) 챗봇·/api/tools/calc 의 calc_severance 가 eligible = 1년만이라 주 10시간 근로자도 「지급 대상」이었고, 제외기간을 받지 않았다.
 //     → 웹 엔진과 같은 status·eligible(1년 그리고 4주 평균 주 15시간). 시간을 받지 않으면 hours-unknown·eligible false
 //       (「판정 보류 — 1주 소정근로시간을 알려 주세요」). 1년 여부는 one_year 로 따로 둔다. excluded_days·excluded_wage 를 받는다.

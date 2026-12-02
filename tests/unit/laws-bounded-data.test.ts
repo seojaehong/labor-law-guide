@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { matchArticles, splitArticles, type StdArticle, type StdRule } from '@/lib/laws/standard-check';
 const read = (f: string) => JSON.parse(readFileSync(`public/data/laws/${f}.json`, 'utf8'));
 describe('bounded production review data (structural checks, not legal verification)', () => {
-  // 2026-10-05 재홍님 지시로 2023.1. 이후 데이터·매핑(검수 목록 docs/work-rules-mapping-review.md)을 병합 — 22건·20251001 고정을 풀었다
+  // 2026-10-05 지시로 2023.1. 이후 데이터·매핑(검수 목록 docs/work-rules-mapping-review.md)을 병합 — 22건·20251001 고정을 풀었다
   it('collection window starts 2023 and every mapping links to a standard article', () => {
     expect(read('index').since).toBe('20230101');
     const rules: StdRule[] = read('rules').rules;

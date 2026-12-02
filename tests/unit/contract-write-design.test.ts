@@ -76,7 +76,7 @@ describe('designMonthlyWage — 기본값(원 단위 반올림, 기본급이 잔
   });
 });
 
-describe('designMonthlyWage — 단위·흡수 항목 선택(재홍님 261103)', () => {
+describe('designMonthlyWage — 단위·흡수 항목 선택(261103)', () => {
   // #139 적대 검토 4 — 버리면 연장·휴일 수당이 「통상시급 × 시간 × 가산율」보다 적어진다. 올리고 기본급이 나머지를 받는다
   it('10원 단위 올림: 흡수하지 않는 항목은 10원 단위로 올리고 기본급이 나머지를 받는다', () => {
     const a = amounts({ ...UIJEONGBU, rounding: 'ceil10' });

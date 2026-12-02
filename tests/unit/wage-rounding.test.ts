@@ -6,7 +6,7 @@ import { calcShutdownAllowance } from '@/lib/calc/shutdown-allowance';
 import { calcHolidayPay } from '@/lib/holiday-pay';
 import { estimateLeavePay } from '@/app/exit/exit-calc';
 
-// 통상임금 끝수 규칙(261112 재홍님 결정) — 시간급·1일 통상임금은 끝수 그대로, 원 미만은 지급액에서 한 번 올린다.
+// 통상임금 끝수 규칙(261112 결정) — 시간급·1일 통상임금은 끝수 그대로, 원 미만은 지급액에서 한 번 올린다.
 // 근거와 방향의 이유는 src/lib/calc/wage-rounding.ts 머리말. 입력은 모두 합성 값이다.
 
 const EXACT_HOURLY = 3_000_000 / 209; // 14,354.0669…

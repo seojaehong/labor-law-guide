@@ -1,4 +1,4 @@
-// 261112 재홍님 「추천안대로」 — /ai 는 「근거 자료 찾기」다. 자료 목록이 먼저, 요약은 그 자료만 정리한 참고용.
+// 261112 「추천안대로」 — /ai 는 「근거 자료 찾기」다. 자료 목록이 먼저, 요약은 그 자료만 정리한 참고용.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 const m = vi.hoisted(() => ({

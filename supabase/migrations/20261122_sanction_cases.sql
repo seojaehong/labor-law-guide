@@ -1,7 +1,7 @@
 -- 양정 사례(법원 판결 발췌) — 계획서 PLAN_양정코퍼스_261119 P4 1차 조각.
 -- 원천 = legal-data-pipeline p4_export.py → data/sanction_corpus/p4_export/cases.jsonl (행 = 판결×유형)
 -- 기존 nlrc_decisions·검색 RPC 는 건드리지 않는다(새 표만).
--- 1차는 우리만 쓴다(261122 재홍님 결정) — RLS 를 켜고 정책을 두지 않아 anon·authenticated 는 읽지 못한다. 서버 역할로만 읽는다.
+-- 1차는 우리만 쓴다(261122 결정) — RLS 를 켜고 정책을 두지 않아 anon·authenticated 는 읽지 못한다. 서버 역할로만 읽는다.
 -- quote·evidence = 판결 원문 글자 그대로(문장 통째). generated_note = 모델 메모라 원문 칸과 이름을 가른다.
 
 create table if not exists public.sanction_cases (
