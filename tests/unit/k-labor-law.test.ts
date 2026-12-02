@@ -100,6 +100,7 @@ describe('law 파서 — 고정 응답', () => {
 
   it('원문 칸 목록에 이 묶음이 쓰는 안내 칸은 없다', () => {
     for (const k of ['notice', 'error', 'source', 'from', 'truncated', 'incomplete', 'fileNote', 'sourceName']) expect(LAW_OPEN_TEXT_FIELDS).not.toContain(k);
+    for (const k of ['articleTitle', 'articleText', 'supplementary', 'definition', 'dictionary', 'term', 'hanja']) expect(LAW_OPEN_TEXT_FIELDS).toContain(k);
   });
 });
 
@@ -164,7 +165,7 @@ const MW_NEW_BODY = {
 };
 function routeFixture(u: URL): unknown {
   const p = Object.fromEntries(u.searchParams);
-  calls.push(p);
+  calls.push({ ...p, endpoint: u.pathname.split('/').pop()! });
   if (p.OC !== SYN_OC) return fix('../drf/auth-fail.json');
   const svc = u.pathname.endsWith('lawService.do');
   if (p.target === 'law' && lawSearchEmpty) return {};
@@ -204,6 +205,19 @@ function routeFixture(u: URL): unknown {
     case 'prec': return svc ? (p.ID === '608505' ? fix('prec-608505.json') : fix('not-found.json')) : fix('prec-search.json');
     case 'moelCgmExpc': return svc ? fix('moel-15234.json') : fix('moel-search.json');
     case 'expc': return svc ? fix('expc-325381.json') : fix('expc-search.json');
+    case 'ordin':
+      if (svc) {
+        const { LawService } = fix('ordin-1367046.json');
+        if (p.MST === '1367046') return { LawService };
+        // 기본정보·부칙은 두고, 조문은 조문여부 N(조문 아닌 제목 줄) 하나만 남긴다.
+        return { LawService: { ...LawService, 조문: { 조: { ...LawService.조문.조[0], 조문여부: 'N' } } } };
+      }
+      return p.query === '생활임금' ? fix('ordin-search.json') : { OrdinSearch: { totalCnt: '0' } };
+    case 'lstrm':
+      if (svc) return p.query === '통상임금' ? fix('lstrm-20700.json') : {};
+      return ['통상임금', '통상임금액'].includes(p.query) ? fix('lstrm-search.json') : { LsTrmSearch: { totalCnt: '0' } };
+    case 'dlytrm': return p.query === '월급' ? fix('dlytrm-search.json') : { dlytrmSearch: { 검색결과개수: '0' } };
+    case 'aiSearch': return p.query === '연차휴가 미사용 수당' ? fix('aiSearch-search.json') : { aiSearch: { 검색결과개수: '0' } };
     case 'nlrc': case 'detc': case 'decc': case 'ftc': case 'ppc': case 'acr': case 'ttSpecialDecc':
       return fix(`${p.target}-${svc ? p.ID : 'search'}.json`);
     case 'admrul':
@@ -667,10 +681,10 @@ describe('law 도구', () => {
     expect((await run('get_law_articles', { law: '근로기준법', articles: ['제60조'], asOf: '2026-13-01' })).ok).toBe(false);
   });
 
-  it('등록 이름 = lawTools 17개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
+  it('등록 이름 = lawTools 21개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(17);
+    expect(lawTools.length).toBe(21);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });
@@ -971,6 +985,83 @@ describe('law 도구', () => {
     const r = await run('search_precedents', { query: '900101-1234568 해고' });
     expect(r.ok).toBe(false);
     expect(calls.length).toBe(0);
+  });
+
+  it('search_ordinances — 일련번호와 자치법규ID, 날짜와 쪽 번호, 빈 검색', async () => {
+    const r = await run('search_ordinances', { query: '생활임금', display: 5, page: 2 });
+    expect(calls[0]).toMatchObject({ endpoint: 'lawSearch.do', target: 'ordin', query: '생활임금', display: '5', page: '2' });
+    expect(r).toMatchObject({ ok: true, total: 146, from: expect.stringContaining('법제처') });
+    expect(r.ordinances[0]).toEqual({
+      id: '1367046', ordinanceId: '2165564', name: '가평군 생활임금 조례', government: '경기도 가평군', kind: '조례',
+      field: '제5장 맑은도시', effective: '2018-11-05', promulgated: '2018-11-05', promulgationNo: '2704', revision: '일부개정',
+    });
+    expect(await run('search_ordinances', { query: '없는 조례' })).toMatchObject({ ok: true, total: 0, ordinances: [], notice: expect.any(String) });
+  });
+
+  it('get_ordinance — MST로 본문을 받아 담당부서와 조문·부칙 원문만 옮긴다', async () => {
+    const raw = fix('ordin-1367046.json').LawService;
+    const r = await run('get_ordinance', { id: '1367046' });
+    expect(calls[0]).toMatchObject({ endpoint: 'lawService.do', target: 'ordin', MST: '1367046' });
+    expect(calls[0]).not.toHaveProperty('ID');
+    expect(r).toMatchObject({ ok: true, name: '가평군 생활임금 조례', government: '경기도 가평군', department: '경제산업국 일자리정책과',
+      effective: '2018-11-05', promulgated: '2018-11-05', promulgationNo: '2704', supplementary: raw.부칙.부칙내용, from: expect.stringContaining('법제처') });
+    expect(r.articles).toEqual(raw.조문.조.map((x: { 조제목: string; 조내용: string }) => ({ articleTitle: x.조제목, articleText: x.조내용 })));
+    expect(JSON.stringify(r)).not.toContain(raw.자치법규기본정보.전화번호);
+    expect(await run('get_ordinance', { id: '1' })).toMatchObject({ ok: false, error: expect.stringContaining('본문') });
+  });
+
+  it('explain_legal_term — 출처는 법령정의사전 행에만 순서대로 붙고 다른 사전 행은 비운다', async () => {
+    const raw = fix('lstrm-20700.json').LsTrmService;
+    const r = await run('explain_legal_term', { term: '통상임금' });
+    const rows = r.definitions as { dictionary: string; definition: string; source: string | null }[];
+    expect(rows[0]).toMatchObject({ dictionary: '법령용어사전', source: null });
+    expect(rows[8]).toMatchObject({ dictionary: '법령한영사전', source: null });
+    expect(rows[1].definition).toContain('선원에게');
+    expect(rows[1].source).toContain('선원법');
+    expect(rows[7].source).toContain('근로기준법 시행령');
+    expect(rows.filter((x) => x.source).map((x) => x.source)).toEqual(raw.출처);
+  });
+
+  it('explain_legal_term — 입력한 용어로 뜻을 받아 같은 자리의 사전·한자와 묶고 반복과 공백을 보존한다', async () => {
+    const raw = fix('lstrm-20700.json').LsTrmService;
+    const r = await run('explain_legal_term', { term: '통상임금' });
+    expect(calls.map(({ endpoint, target, query }) => [endpoint, target, query])).toEqual([
+      ['lawSearch.do', 'lstrm', '통상임금'], ['lawService.do', 'lstrm', '통상임금'],
+    ]);
+    expect(r).toMatchObject({ ok: true, from: expect.stringContaining('법제처') });
+    expect(r).not.toHaveProperty('everydayTerms');
+    expect(r.definitions).toEqual(raw.법령용어정의.map((definition: string, i: number) => expect.objectContaining({
+      definition, dictionary: raw.법령용어코드명[i], term: raw.법령용어명_한글[i], hanja: raw.법령용어명_한자[i],
+    })));
+    expect((await run('explain_legal_term', { term: '통상임금', limit: 2 })).definitions).toEqual(r.definitions.slice(0, 2));
+    expect(await run('explain_legal_term', { term: '통상임금액' })).toMatchObject({ definitions: [], notice: expect.any(String) });
+  });
+
+  it('explain_legal_term — 사전 0건이어도 요청한 일상용어를 원래 검색어로 찾는다', async () => {
+    const r = await run('explain_legal_term', { term: '월급', everyday: true });
+    expect(calls.map(({ endpoint, target, query }) => [endpoint, target, query])).toEqual([
+      ['lawSearch.do', 'lstrm', '월급'], ['lawSearch.do', 'dlytrm', '월급'],
+    ]);
+    expect(r).toMatchObject({ ok: true, definitions: [], notice: expect.any(String) });
+    expect(r.everydayTerms).toEqual(fix('dlytrm-search.json').dlytrmSearch.일상용어.map((x: { 일상용어명: string; 출처: string }) => ({ term: x.일상용어명, source: x.출처 })));
+  });
+
+  it('search_articles_by_situation — 질문으로 받은 조문·가지번호·시행일과 안내, 빈 검색', async () => {
+    const query = '연차휴가 미사용 수당';
+    const r = await run('search_articles_by_situation', { query });
+    expect(calls[0]).toMatchObject({ endpoint: 'lawSearch.do', target: 'aiSearch', query });
+    expect(r).toMatchObject({ ok: true, total: 5, from: expect.stringContaining('법제처'),
+      notice: '법제처 검색이 고른 조문이라 질문에 맞는 조문이 아닐 수 있습니다. get_law_articles 로 원문과 시행일을 확인하세요.' });
+    expect(r.articles[0]).toEqual({ law: '근로기준법', lawId: '001872', mst: '285279', article: '제60조',
+      articleText: fix('aiSearch-search.json').aiSearch.법령조문[0].조문내용, effective: '2026-10-08', ministry: '고용노동부' });
+    expect(r.articles[2].article).toBe('제7조의2');
+    expect(await run('search_articles_by_situation', { query: '없는 조문' })).toMatchObject({ ok: true, total: 0, articles: [], notice: expect.any(String) });
+  });
+
+  it.each(['900101-1234568', '900101\t1234568', '900101\n1234568'])('주민번호 모양이 든 질문은 조회 전에 멈춘다 (%#)', async (number) => {
+    const r = await run('search_articles_by_situation', { query: `휴가 ${number} 질문` });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining('주민등록번호') });
+    expect(calls).toHaveLength(0);
   });
 
   it('OC 가 없으면 LAW_OC 를 알려 주고 부르지 않는다', async () => {

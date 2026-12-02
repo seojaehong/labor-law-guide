@@ -23,7 +23,7 @@ const drfFix = fileURLToPath(new URL('../../tests/fixtures/laws/drf/', import.me
 const hasDrfFix = fs.existsSync(drfFix);
 const DRF_LAW_FILES = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
 const drfCalls = [];
-const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'admrul', 'nlrc', 'thdCmp', 'lsStmd', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
+const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'admrul', 'nlrc', 'thdCmp', 'lsStmd', 'ordin', 'lstrm', 'dlytrm', 'aiSearch', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
 const mockDrf = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://mock');
   const p = Object.fromEntries(u.searchParams);
@@ -43,6 +43,8 @@ const mockDrf = http.createServer((req, res) => {
   const OPEN = {
     law: 'law-search.json', licbyl: 'licbyl-search.json', lsJoHstInf: 'johst-001872-006000.json',
     prec: svc ? (p.ID === '608505' ? 'prec-608505.json' : 'not-found.json') : 'prec-search.json',
+    ordin: svc ? 'ordin-1367046.json' : 'ordin-search.json', lstrm: svc ? 'lstrm-20700.json' : 'lstrm-search.json',
+    dlytrm: 'dlytrm-search.json', aiSearch: 'aiSearch-search.json',
     thdCmp: p.knd === '1' ? 'thdCmp-001872-k1.json' : 'thdCmp-001872-k2.json', lsStmd: 'lsStmd-001872.json',
     nlrc: svc ? 'nlrc-15269.json' : 'nlrc-search.json',
     moelCgmExpc: svc ? 'moel-15234.json' : 'moel-search.json', expc: svc ? 'expc-325381.json' : 'expc-search.json',
@@ -214,7 +216,7 @@ const ANN = {
   make_docx_from_markdown: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
-  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision', 'get_three_tier_comparison', 'get_law_hierarchy']
+  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision', 'get_three_tier_comparison', 'get_law_hierarchy', 'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
@@ -1162,6 +1164,14 @@ if (tools.includes('search_laws') && hasDrfFix) {
   check(`get_precedent 없는 번호(${gpNo.error})`, gpNo.ok === false);
   const si = await callLaw('search_interpretations', { query: '연차' });
   check(`search_interpretations 기본 고용노동부(${si.interpretations?.[0]?.caseNo})`, si.ok && si.source === 'moel' && si.interpretations?.[0]?.id === '15234');
+  const so = await callLaw('search_ordinances', { query: '생활임금' });
+  check(`search_ordinances 생활임금(${so.ordinances?.length ?? so.rows?.length}건)`, so.ok && (so.ordinances ?? so.rows)?.length > 0);
+  const go = await callLaw('get_ordinance', { id: '1367046' });
+  check(`get_ordinance 본문(조문 ${go.articles?.length}개)`, go.ok && go.articles?.length > 0);
+  const lt = await callLaw('explain_legal_term', { term: '통상임금' });
+  check('explain_legal_term 출처는 법령정의사전 행에만', lt.ok && lt.definitions?.[0]?.source === null && /선원법/.test(lt.definitions?.[1]?.source ?? ''));
+  const sa = await callLaw('search_articles_by_situation', { query: '연차휴가 미사용 수당' });
+  check(`search_articles_by_situation(${sa.articles?.[0]?.law ?? sa.rows?.[0]?.law} ${sa.articles?.[0]?.article ?? sa.rows?.[0]?.article})`, sa.ok && (sa.articles ?? sa.rows)?.length > 0);
   const ttc = await callLaw('get_three_tier_comparison', { lawId: '001872', articles: ['제33조'] });
   check(`get_three_tier_comparison 위임 제33조(시행령 ${ttc.rows?.[0]?.decree?.length}개)`, ttc.ok && ttc.rows?.[0]?.article === '제33조' && ttc.rows[0].decree.length > 0);
   const lh = await callLaw('get_law_hierarchy', { lawId: '001872' });

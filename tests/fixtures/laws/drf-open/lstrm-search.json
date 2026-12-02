@@ -1,0 +1,19 @@
+{"LsTrmSearch": {
+    "resultMsg": "success",
+    "키워드": "통상임금",
+    "page": "1",
+    "resultCode": "00",
+    "target": "lstrm",
+    "lstrm": {
+        "id": "1",
+        "법령용어상세링크": "/DRF/lawService.do?OC=synthetic-smoke-oc&target=lstrm&trmSeqs=20700&mobile=&type=XML",
+        "법령종류코드": "010101",
+        "법령용어ID": "20700",
+        "법령용어명": "통상임금액",
+        "법령용어상세검색": "/LSW/lsTrmInfoR.do?trmSeqs=20700&mobile=",
+        "사전구분코드": "011403"
+    },
+    "totalCnt": "1",
+    "section": "tn_lstrm_list",
+    "numOfRows": "1"
+}}

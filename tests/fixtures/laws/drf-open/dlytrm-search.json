@@ -1,0 +1,40 @@
+{"dlytrmSearch": {
+    "검색결과개수": "21",
+    "키워드": "월급",
+    "page": "1",
+    "target": "dlytrm",
+    "일상용어": [
+        {
+            "용어간관계링크": "/DRF/lawService.do?OC=synthetic-smoke-oc&target=dlytrmRlt&type=XML&MST=24949",
+            "id": "1",
+            "일상용어명": "월급금액",
+            "출처": ""
+        },
+        {
+            "용어간관계링크": "/DRF/lawService.do?OC=synthetic-smoke-oc&target=dlytrmRlt&type=XML&MST=63151",
+            "id": "2",
+            "일상용어명": "월급명세서",
+            "출처": ""
+        },
+        {
+            "용어간관계링크": "/DRF/lawService.do?OC=synthetic-smoke-oc&target=dlytrmRlt&type=XML&MST=171697",
+            "id": "3",
+            "일상용어명": "월급조정",
+            "출처": ""
+        },
+        {
+            "용어간관계링크": "/DRF/lawService.do?OC=synthetic-smoke-oc&target=dlytrmRlt&type=XML&MST=10167",
+            "id": "4",
+            "일상용어명": "월급액수",
+            "출처": ""
+        },
+        {
+            "용어간관계링크": "/DRF/lawService.do?OC=synthetic-smoke-oc&target=dlytrmRlt&type=XML&MST=356145",
+            "id": "5",
+            "일상용어명": "월급산정",
+            "출처": ""
+        }
+    ],
+    "section": "dlyTrm",
+    "numOfRows": "5"
+}}

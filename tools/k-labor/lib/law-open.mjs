@@ -25,6 +25,8 @@ export const LAW_OPEN_TEXT_FIELDS = [
   'sections', // get_decision — 기관 결정문 본문 칸(261202)
   'name', 'supplementary', 'attachments', // 행정규칙 이름·부칙·첨부파일명
   'before', 'after', // get_upcoming_changes — 개정 전·후 조문 원문(261202)
+  'government', 'field', 'department', 'supplementary',
+  'dictionary', 'term', 'hanja', 'definition', 'definitions', 'everydayTerms', // 법령용어 사전 응답의 출처 칸 포함
 ];
 
 // ── 글자 다듬기 ─────────────────────────────
@@ -156,6 +158,72 @@ export function parseInterp(j, source) {
     relatedLaws: clean(e.관련법령),
   };
 }
+function ordinanceInfo(x) {
+  return {
+    id: x.자치법규일련번호 ?? null,
+    ordinanceId: x.자치법규ID ?? null,
+    name: x.자치법규명 ?? '',
+    government: x.지자체기관명 ?? null,
+    effective: isoDay(x.시행일자),
+    promulgated: isoDay(x.공포일자),
+    promulgationNo: x.공포번호 ?? null,
+  };
+}
+
+function parseOrdinanceSearch(j) {
+  const r = j?.OrdinSearch ?? {};
+  return {
+    total: Number(r.totalCnt || 0),
+    rows: asList(r.law).map((x) => ({
+      ...ordinanceInfo(x), kind: x.자치법규종류 ?? null, field: x.자치법규분야명 ?? null, revision: x.제개정구분명 ?? null,
+    })),
+  };
+}
+
+function parseOrdinance(j) {
+  const r = j?.LawService;
+  const info = r?.자치법규기본정보;
+  const articles = asList(r?.조문?.조)
+    .filter((x) => x.조문여부 === 'Y' && typeof x.조내용 === 'string' && x.조내용.trim())
+    .map((x) => ({ articleTitle: x.조제목 ?? '', articleText: x.조내용 }));
+  if (!info || !articles.length) return null;
+  return {
+    ...ordinanceInfo(info), department: info.담당부서명 ?? null, articles,
+    supplementary: asList(r.부칙).map((x) => x.부칙내용).filter(Boolean).join('\n'),
+  };
+}
+
+function parseTermDefinitions(j, limit) {
+  const r = j?.LsTrmService ?? {};
+  const dictionaries = asList(r.법령용어코드명);
+  const terms = asList(r.법령용어명_한글);
+  const hanja = asList(r.법령용어명_한자);
+  const definitions = asList(r.법령용어정의);
+  // 출처는 법령정의사전 행에만 붙는다(통상임금 실측: 9행 중 법령정의사전 7행 = 출처 7개, 법령용어사전·법령한영사전은 출처 없음).
+  // 개수가 맞을 때만 짝짓고, 안 맞으면 엇갈려 붙이지 않고 비운다.
+  const sources = asList(r.출처);
+  const defRows = definitions.map((_, i) => i).filter((i) => dictionaries[i] === '법령정의사전');
+  const sourceAt = new Map(
+    sources.length === defRows.length ? defRows.map((row, k) => [row, sources[k]])
+      : sources.length === definitions.length ? sources.map((s, i) => [i, s]) : [],
+  );
+  return definitions.map((definition, i) => ({
+    dictionary: dictionaries[i] ?? null, term: terms[i] ?? null, hanja: hanja[i] ?? null, definition, source: sourceAt.get(i) ?? null,
+  })).filter((row) => typeof row.definition === 'string' && row.definition.trim()).slice(0, limit);
+}
+
+function parseSituationArticles(j) {
+  const r = j?.aiSearch ?? {};
+  return {
+    total: Number(r.검색결과개수 || 0),
+    rows: asList(r.법령조문).map((x) => ({
+      law: x.법령명 ?? '', lawId: x.법령ID ?? null, mst: x.법령일련번호 ?? null,
+      article: joLabel(`${x.조문번호 ?? ''}${x.조문가지번호 ?? '00'}`), articleText: x.조문내용 ?? '',
+      effective: isoDay(x.시행일자?.slice(0, 8)), ministry: x.소관부처명 ?? null,
+    })),
+  };
+}
+
 
 // ── 행정규칙(target=admrul) ──────────────────
 
@@ -375,6 +443,31 @@ export async function searchInterps(source, { query, display = 20, pageNo = 1, s
 export async function fetchInterp(source, id) {
   return parseInterp(await call('lawService.do', { target: INTERP[source].target, ID: id }), source);
 }
+export async function searchOrdinances({ query, display = 20, page: pageNo = 1 }) {
+  return parseOrdinanceSearch(await call('lawSearch.do', { target: 'ordin', query, display: page(display), page: page(pageNo, 1000) }));
+}
+
+export async function fetchOrdinance(id) {
+  return parseOrdinance(await call('lawService.do', { target: 'ordin', MST: id }));
+}
+
+export async function explainLegalTerm({ term, limit = 10, everyday = false }) {
+  const search = await call('lawSearch.do', { target: 'lstrm', query: term, display: limit });
+  const candidates = asList(search?.LsTrmSearch?.lstrm).map((x) => x.법령용어명).filter(Boolean);
+  // 검색은 비슷한 이름(통상임금액 등)을 줄 수 있어, 뜻은 사용자가 넣은 용어 그대로 조회한다.
+  const definitions = candidates.length
+    ? parseTermDefinitions(await call('lawService.do', { target: 'lstrm', query: term }), limit)
+    : [];
+  if (!everyday) return { candidates, definitions };
+  const daily = await call('lawSearch.do', { target: 'dlytrm', query: term, display: limit });
+  const everydayTerms = asList(daily?.dlytrmSearch?.일상용어).slice(0, limit).map((x) => ({ term: x.일상용어명, source: x.출처 ?? null }));
+  return { candidates, definitions, everydayTerms };
+}
+
+export async function searchSituationArticles(query) {
+  return parseSituationArticles(await call('lawSearch.do', { target: 'aiSearch', query }));
+}
+
 
 async function adminRuleRequest(endpoint, params) {
   try {
