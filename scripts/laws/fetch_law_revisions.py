@@ -38,7 +38,9 @@ def norm(s: str) -> str:
 
 def search(query: str, page: int) -> dict:
     qs = urllib.parse.urlencode({
-        "OC": OC, "target": "eflaw", "type": "JSON", "query": query,
+        # nw=1,2,3(연혁·시행예정·현행) — 2026-12 무렵 법제처가 기본값을 바꿔 빼면 현행판 하나만 준다.
+        # 12-01·12-02 수집이 법령 119 → 4 로 깎인 뿌리(2026-12-02 실측: 근로기준법 3건 → 148건).
+        "OC": OC, "target": "eflaw", "type": "JSON", "query": query, "nw": "1,2,3",
         "display": PAGE, "page": page, "sort": "ddes",
     })
     for attempt in range(3):
