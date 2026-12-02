@@ -32,7 +32,7 @@ select
   (select count(*) from ids) ids_with_source_rows,
   (select count(*) from pick_before) ids_with_text_before,
   (select count(*) from pick_before where own) ids_showing_own_page_before,
-  (select count(*) from pick_before where own and c ~ '(전문가 상담이 필요하신가요|무료 상담 신청하기|AI에게 질문하기|노무법인 위너스)') ids_showing_ad_words_before,
+  (select count(*) from pick_before where own and c ~ '(전문가 상담이 필요하신가요|무료 상담 신청하기|AI에게 질문하기|노무법인 [^ ]+에(서 사업장| 문의))') ids_showing_ad_words_before,
   (select count(*) from pick_before b join pick_after a using (iid) where b.own) own_then_external_text_after,
   (select count(*) from pick_before b left join pick_after a using (iid) where b.own and a.iid is null) own_then_no_text_after,
   (select count(*) from pick_after) ids_with_text_after,

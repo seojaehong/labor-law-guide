@@ -24,13 +24,13 @@ const CHROME_TAIL = [
   'AI에게 질문하기',
   '이 판정례가 우리 사안에 적용되는지 확인',
   '전문가 상담이 필요하신가요?',
-  '노무법인 위너스에서 사업장 맞춤 상담을 제공합니다.',
+  '노무법인 가나다에서 사업장 맞춤 상담을 제공합니다.',
   '무료 상담 신청하기',
   '사건 정보',
   '판정결과',
   'overturned',
   '전문가 상담',
-  '이 판정례와 유사한 사안이라면 노무법인 위너스에 문의하세요.',
+  '이 판정례와 유사한 사안이라면 노무법인 가나다에 문의하세요.',
   '상담 문의',
 ].join('\n');
 const OWN_HEADER_A = '2099고정1 | 합성지방법원 granted 판정 | 노란봉투법 가이드\n판정례 검색\n핵심 쟁점\n합성 쟁점\n결과 요약\n합성 요약';
@@ -75,7 +75,7 @@ describe('looksLikeOwnPage', () => {
 describe('stripSiteChrome', () => {
   it('판결문 뒤에 붙은 화면 글자를 첫 표지 줄부터 끝까지 잘라 낸다', () => {
     const out = stripSiteChrome(`${JUDGMENT}\n판정 요지\n${JUDGMENT}\n${CHROME_TAIL}`);
-    expect(out).not.toMatch(/전문가 상담|무료 상담 신청하기|AI에게 질문하기|노무법인 위너스|판정결과|상담 문의/);
+    expect(out).not.toMatch(/전문가 상담|무료 상담 신청하기|AI에게 질문하기|노무법인 가나다|판정결과|상담 문의/);
     expect(out.startsWith(JUDGMENT)).toBe(true);
   });
   it('화면 글자가 없으면 한 글자도 바꾸지 않는다', () => {
