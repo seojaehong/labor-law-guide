@@ -23,7 +23,7 @@ const drfFix = fileURLToPath(new URL('../../tests/fixtures/laws/drf/', import.me
 const hasDrfFix = fs.existsSync(drfFix);
 const DRF_LAW_FILES = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
 const drfCalls = [];
-const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'ordin', 'lstrm', 'dlytrm', 'aiSearch', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
+const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'admrul', 'nlrc', 'thdCmp', 'lsStmd', 'ordin', 'lstrm', 'dlytrm', 'aiSearch', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
 const mockDrf = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://mock');
   const p = Object.fromEntries(u.searchParams);
@@ -45,7 +45,10 @@ const mockDrf = http.createServer((req, res) => {
     prec: svc ? (p.ID === '608505' ? 'prec-608505.json' : 'not-found.json') : 'prec-search.json',
     ordin: svc ? 'ordin-1367046.json' : 'ordin-search.json', lstrm: svc ? 'lstrm-20700.json' : 'lstrm-search.json',
     dlytrm: 'dlytrm-search.json', aiSearch: 'aiSearch-search.json',
+    thdCmp: p.knd === '1' ? 'thdCmp-001872-k1.json' : 'thdCmp-001872-k2.json', lsStmd: 'lsStmd-001872.json',
+    nlrc: svc ? 'nlrc-15269.json' : 'nlrc-search.json',
     moelCgmExpc: svc ? 'moel-15234.json' : 'moel-search.json', expc: svc ? 'expc-325381.json' : 'expc-search.json',
+    admrul: svc ? (p.ID === '2100000269386' ? 'admrul-2100000269386.json' : 'not-found.json') : 'admrul-search.json',
   };
   if (OPEN[p.target]) return file(`../drf-open/${OPEN[p.target]}`);
   if (u.pathname === '/DRF/lawSearch.do') {
@@ -213,8 +216,7 @@ const ANN = {
   make_docx_from_markdown: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
-  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'check_citations', 'get_law_articles', 'verify_law_citations',
-    'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
+  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision', 'get_three_tier_comparison', 'get_law_hierarchy', 'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
@@ -1134,6 +1136,7 @@ if (tools.includes('search_laws') && hasDrfFix) {
   const { LAW_OPEN_TEXT_FIELDS } = await import('./lib/law-open.mjs');
   const OPEN_SKIP = new Set(LAW_OPEN_TEXT_FIELDS);
   const own = (v, key = '') => {
+    if (key === 'articles' && Array.isArray(v) && v.every((x) => typeof x === 'string')) return [];
     if (OPEN_SKIP.has(key)) return [];
     if (typeof v === 'string') return [v];
     if (Array.isArray(v)) return v.flatMap((x) => own(x));
@@ -1169,13 +1172,28 @@ if (tools.includes('search_laws') && hasDrfFix) {
   check('explain_legal_term 출처는 법령정의사전 행에만', lt.ok && lt.definitions?.[0]?.source === null && /선원법/.test(lt.definitions?.[1]?.source ?? ''));
   const sa = await callLaw('search_articles_by_situation', { query: '연차휴가 미사용 수당' });
   check(`search_articles_by_situation(${sa.articles?.[0]?.law ?? sa.rows?.[0]?.law} ${sa.articles?.[0]?.article ?? sa.rows?.[0]?.article})`, sa.ok && (sa.articles ?? sa.rows)?.length > 0);
+  const ttc = await callLaw('get_three_tier_comparison', { lawId: '001872', articles: ['제33조'] });
+  check(`get_three_tier_comparison 위임 제33조(시행령 ${ttc.rows?.[0]?.decree?.length}개)`, ttc.ok && ttc.rows?.[0]?.article === '제33조' && ttc.rows[0].decree.length > 0);
+  const lh = await callLaw('get_law_hierarchy', { lawId: '001872' });
+  check(`get_law_hierarchy 근로기준법(${lh.rows?.length}건)`, lh.ok && lh.basic?.id === '001872' && lh.rows?.length > 0);
+  const decisions = await callLaw('search_decisions', { source: 'nlrc', query: '부당해고' });
+  check('search_decisions 노동위원회 일련번호', decisions.ok && decisions.decisions?.[0]?.id === '15269');
+  const gd = await callLaw('get_decision', { source: 'nlrc', id: '15269' });
+  check(`get_decision 노동위원회 본문(${gd.sections?.map((x) => x.label).join(',')})`, gd.ok && gd.caseNo === '2016부해OOO' && gd.sections?.length > 0);
   const gi = await callLaw('get_interpretation', { id: '325381', source: 'moleg' });
   check(`get_interpretation 법제처(${gi.caseNo})`, gi.ok && gi.caseNo === '07-0039' && gi.reason?.length > 0);
+  const sr = await callLaw('search_admin_rules', { query: '최저임금' });
+  check('search_admin_rules 현행 선원 최저임금 고시', sr.ok && sr.rules?.[0]?.id === '2100000269386' && sr.rules.every((x) => x.status === '현행'));
+  const gr = await callLaw('get_admin_rule', { id: '2100000269386' });
+  check('get_admin_rule 선원 최저임금 고시 본문', gr.ok && gr.name === '2026년 선원 최저임금 고시' && gr.articles?.length > 0);
   const cc = await callLaw('check_citations', { text: '> [관련 판결] 대법원 2024. 12. 19. 선고 2023다216777 판결\n> 근로기준법 시행령 제6조 제1항은 통상임금을 "근로자에게 정기적이고 일률적으로 소정근로 또는 총근로' });
   check(`check_citations 법제처 전문 대조(${cc.rows?.[0]?.verdict})`, cc.ok && cc.rows?.[0]?.verdict === '일치' && cc.rows[0].source === '법제처');
   const la = await callLaw('get_law_articles', { law: '근로기준법', articles: ['제60조', '제54조', '제999조'], asOf: '2026-12-31' });
   check(`get_law_articles 여러 조문·판 본문 1번(${la.articles?.map((x) => x.article).join(',')} · 없음 ${la.missing?.join(',')} · 판 ${la.version?.effective})`,
     la.ok && la.articles?.[0]?.articleText?.startsWith('제60조(연차 유급휴가)') && la.articles?.[1]?.article === '제54조' && la.missing?.[0] === '제999조' && la.version?.link?.startsWith('https://www.law.go.kr/lsInfoP.do') && /KST$/.test(la.retrievedAt ?? ''));
+  const uc = await callLaw('get_upcoming_changes', { law: '근로기준법', effective: '2027-01-01' });
+  check(`get_upcoming_changes 예정일 비교(${uc.base?.effective} → ${uc.target?.effective} · ${uc.changes?.map((x) => x.article + x.kind).join(',')})`,
+    uc.ok && uc.base?.effective === '2026-12-08' && uc.target?.mst === '900001' && uc.changes?.some((x) => x.article === '제44조의4' && x.kind === '신설') && uc.upcoming?.map((x) => x.effective).join(',') === '2026-12-08,2027-01-01');
   const vc = await callLaw('verify_law_citations', { text: '근로기준법 제60조 제1항에 따라 15일의 유급휴가를 준다.\n근로기준법 제999조.\n회사 취업규칙 제3조에 따른다.', asOf: '2026-12-31' });
   check(`verify_law_citations 조문 인용 대조(${vc.rows?.map((x) => x.verdict).join(',')} · gate ${vc.gate})`,
     vc.ok && vc.rows?.map((x) => x.verdict).join(',') === '일치,조문 없음,대조 대상 아님' && vc.gate === 'block' && vc.summary?.blocking === 1 && !drfCalls.slice(before).some((x) => /유급휴가|취업규칙/.test(JSON.stringify(x))));
