@@ -204,11 +204,23 @@ function routeFixture(u: URL): unknown {
     case 'prec': return svc ? (p.ID === '608505' ? fix('prec-608505.json') : fix('not-found.json')) : fix('prec-search.json');
     case 'moelCgmExpc': return svc ? fix('moel-15234.json') : fix('moel-search.json');
     case 'expc': return svc ? fix('expc-325381.json') : fix('expc-search.json');
+    case 'nlrc': case 'detc': case 'decc': case 'ftc': case 'ppc': case 'acr': case 'ttSpecialDecc':
+      return fix(`${p.target}-${svc ? p.ID : 'search'}.json`);
+    case 'admrul':
+      if (svc) return p.ID === '2100000269386' ? fix('admrul-2100000269386.json') : fix('not-found.json');
+      if (u.pathname.endsWith('/lawSearch.do') && p.query === '최저임금') return fix('admrul-search.json');
+      return { AdmRulSearch: { totalCnt: '0' } };
     // get_law_articles — 시행일 판 목록·판 본문(tests/fixtures/laws/drf). 900001 은 smoke 와 같이 2027. 1. 1. 본문을 쓴다
     case 'eflaw': {
       if (!svc) return (p.query ?? '').includes('근로기준법') ? fix('../drf/search-lsa.json') : { LawSearch: { totalCnt: '0' } };
       if (p.ID) return p.ID === '001872' ? fix(idBody) : {};
       const files: Record<string, string> = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
+      // get_upcoming_changes 의 비교 기준(2026. 10. 8. 시행 판) — 12. 8. 판에서 제43조의6 을 빼고 제54조 글자를 바꾼 합성본
+      if (p.MST === '285279' && p.efYd === '20261008') {
+        const b = fix('../drf/law-285279-20261208.json') as { 법령: { 기본정보: Record<string, unknown>; 조문: { 조문단위: { 조문키: string; 조문내용?: string }[] } } };
+        const units = b.법령.조문.조문단위.filter((u) => u.조문키 !== '0043061').map((u) => (u.조문키 === '0054001' ? { ...u, 조문내용: '제54조(휴게) 합성 종전 휴게 조문이다.', 항: undefined } : u));
+        return { 법령: { ...b.법령, 기본정보: { ...b.법령.기본정보, 시행일자: '20261008' }, 조문: { 조문단위: units } } };
+      }
       const m = files[`${p.MST}-${p.efYd}`];
       if (!m) return {};
       const b = fix(`../drf/${m}`);
@@ -525,6 +537,53 @@ describe('law 도구', () => {
     }
   });
 
+  it('get_upcoming_changes — 시행 예정 목록과 가장 이른 예정일에 바뀌는 조문(그 전날 시행 판과 비교)', async () => {
+    process.env.LLG_TODAY = '2026-12-02';
+    const r = await run('get_upcoming_changes', { law: '근로기준법' });
+    expect(r.ok).toBe(true);
+    expect(r.law).toBe('근로기준법');
+    expect(r.current.effective).toBe('2026-10-08');
+    expect(r.upcoming.map((u: { effective: string }) => u.effective)).toEqual(['2026-12-08', '2027-01-01']);
+    expect(r.upcoming[1].promulgations.map((p: { mst: string }) => p.mst).sort()).toEqual(['285279', '900001']);
+    expect(r.target.effective).toBe('2026-12-08');
+    expect(r.base.effective).toBe('2026-10-08');
+    const kinds = Object.fromEntries(r.changes.map((c: { article: string; kind: string }) => [c.article, c.kind]));
+    expect(kinds).toEqual({ '제43조의6': '신설', '제54조': '개정' });
+    const c54 = r.changes.find((c: { article: string }) => c.article === '제54조');
+    expect(c54.before).toBe('제54조(휴게) 합성 종전 휴게 조문이다.');
+    expect(c54.after).toContain('제54조(휴게)');
+    expect(r.notice).toContain('아직 효력이 없습니다');
+    // 목록은 연혁·시행예정·현행을 다 달라고 한다(nw)
+    expect(calls.filter((c) => c.target === 'eflaw' && !c.MST && !c.ID).every((c) => c.nw === '1,2,3')).toBe(true);
+  });
+
+  it('get_upcoming_changes — 예정일을 고르면 그날 시행 판(같은 날 공포 둘이면 나중 공포)과 그 전날 판을 비교, article 로 좁힌다', async () => {
+    process.env.LLG_TODAY = '2026-12-02';
+    const r = await run('get_upcoming_changes', { law: '근로기준법', effective: '2027-01-01' });
+    expect(r.ok).toBe(true);
+    expect(r.target.mst).toBe('900001');
+    expect(r.base.effective).toBe('2026-12-08');
+    expect(r.changes.map((c: { article: string; kind: string }) => `${c.article}:${c.kind}`)).toContain('제44조의4:신설');
+    const one = await run('get_upcoming_changes', { lawId: '001872', effective: '2027-01-01', article: '44조의4' });
+    expect(one.changes.map((c: { article: string }) => c.article)).toEqual(['제44조의4']);
+  });
+
+  it('get_upcoming_changes — 목록에 없는 예정일은 목록과 함께 실패, 예정 개정이 없으면 빈 목록과 안내, 날짜 꼴 검사', async () => {
+    process.env.LLG_TODAY = '2026-12-02';
+    const bad = await run('get_upcoming_changes', { law: '근로기준법', effective: '2026-12-31' });
+    expect(bad.ok).toBe(false);
+    expect(bad.upcoming.map((u: { effective: string }) => u.effective)).toEqual(['2026-12-08', '2027-01-01']);
+    expect((await run('get_upcoming_changes', { law: '근로기준법', effective: '2026/12/08' })).ok).toBe(false);
+    expect((await run('get_upcoming_changes', { law: '근로기준법', article: '제가조' })).ok).toBe(false);
+    process.env.LLG_TODAY = '2027-06-01';
+    calls.length = 0;
+    const none = await run('get_upcoming_changes', { law: '근로기준법' });
+    expect(none.ok).toBe(true);
+    expect(none.upcoming).toEqual([]);
+    expect(none.notice).toContain('시행 예정인 개정이 없습니다');
+    expect(calls.some((c) => c.target === 'eflaw' && c.MST && c.efYd !== '20270101')).toBe(false);
+  });
+
   it('get_law_article·compare_law_versions 도 받은 본문의 판을 목록과 대조한다(interrogate 후속 ③)', async () => {
     const s = fakeServer();
     registerWorkRules(s);
@@ -608,10 +667,10 @@ describe('law 도구', () => {
     expect((await run('get_law_articles', { law: '근로기준법', articles: ['제60조'], asOf: '2026-13-01' })).ok).toBe(false);
   });
 
-  it('등록 이름 = lawTools 12개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
+  it('등록 이름 = lawTools 17개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(12);
+    expect(lawTools.length).toBe(17);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });
@@ -774,6 +833,138 @@ describe('law 도구', () => {
     expect(calls[1].target).toBe('expc');
     const d = await run('get_interpretation', { id: '15234' });
     expect(d.answer).toContain('제61조');
+  });
+
+  it.each([
+    ['nlrc', 'nlrc', '15269', '2016부해OOO', '○ ○ ○ 부당해고 구제신청', '2016-05-09', null, null, '판정요지', '판정요지'],
+    ['detc', 'detc', '165679', '2021헌바101', '구 근로기준법 제109조 제1항 위헌소원', '2021-05-18', null, null, '전문', '전문'],
+    ['decc', 'decc', '227517', '2002-05604', '고용ㆍ산업재해보상보험관계성립신고서반려처분취소청구', '2002-10-28', '국민권익위원회', null, '청구취지', '청구취지'],
+    ['ftc', 'ftc', '15369', '2012카총2871', '“GS건설 발주 해외정유시설공사 중 여과시스템설치 하도급 입찰”관련 4개 사업자의 부당한 공동행위에 대한 건', '2013-07-24', '공정거래위원회', '의결서', '이유', '이유'],
+    ['ppc', 'ppc', '1283', '제2020-203-038호', '「건설근로자의 고용개선 등에 관한 법률 시행규칙」 일부개정안에 대한 개인정보 침해요인 평가 결과', '2020-09-09', '개인정보보호위원회', '심의ㆍ의결', '의결서', '주문'],
+    ['acr', 'acr', '509', '제2019-1소위33-복01호', '임금체불 신고사건 재조사 요구', '2019-09-30', '국민권익위원회', '의    결', '의결서', '이유'],
+    ['tax', 'ttSpecialDecc', '1017548', '조심 2022지1837', '1세대 2주택 취득세 중과세율 적용시, 세대별 주민등록표상 함께 기재되지 아니한 30세 미만 자녀의 국외근로소득을 포함하여 별도세대 여부를 판단하여야 한다는 청구주장의 당부', '2023-06-09', '조세심판원', '조세', '주문', '주문'],
+  ] as const)('%s 결정례 검색·본문 — 같은 기관의 일련번호로 원문 조회', async (source, target, id, caseNo, title, date, agency, kind, label, field) => {
+    const s = await run('search_decisions', { source, query: '근로', display: 5, page: 2, sort: 'date_desc' });
+    expect(s.ok).toBe(true);
+    expect(s.decisions[0]).toEqual({ id, caseNo, title, date, agency, kind });
+    expect(calls[0]).toMatchObject({ target, query: '근로', display: '5', page: '2', sort: 'ddes' });
+    const d = await run('get_decision', { source, id: s.decisions[0].id });
+    expect(calls[1]).toMatchObject({ target, ID: id });
+    expect(d).toMatchObject({ ok: true, source, id, caseNo: source === 'tax' ? '' : caseNo, title, date });
+    const [body] = Object.values<Record<string, string> & { 의결서?: Record<string, string> }>(fix(`${target}-${id}.json`));
+    const section = d.sections.find((x: { label: string }) => x.label === label);
+    if (body.의결서) {
+      expect(section.text).toContain(body.의결서[field]);
+      expect(d.agency).toBe(body.의결서.기관명);
+    } else {
+      expect(section.text).toBe(body[field]);
+      expect(d.agency).toBe(body.기관명 || body.재결청 || null);
+    }
+  });
+
+  it('결정례 한 행 객체·검색 강조·오래된 순서', async () => {
+    const { Nlrc } = fix('nlrc-search.json');
+    const row = { ...Nlrc.nlrc[0], 제목: '<strong class="tbl_tx_type">부당해고</strong>' };
+    vi.stubGlobal('fetch', async (url: URL) => {
+      expect(url.searchParams.get('sort')).toBe('dasc');
+      return Response.json({ Nlrc: { totalCnt: '1', nlrc: row } });
+    });
+    const s = await run('search_decisions', { source: 'nlrc', query: '부당해고', sort: 'date_asc' });
+    expect(s.total).toBe(1);
+    expect(s.decisions).toHaveLength(1);
+    expect(s.decisions[0].title).toBe('부당해고');
+  });
+
+  it('결정례 검색 0건은 안내를 준다', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ Decc: { totalCnt: '0' } }));
+    expect(await run('search_decisions', { source: 'tax', query: '빈 검색' })).toMatchObject({
+      ok: true, total: 0, decisions: [], notice: expect.stringContaining('없습니다'),
+    });
+  });
+
+  it.each([{}, { Law: '일치하는 결정문이 없습니다.' }, { PpcService: { 의결서: { 결정문일련번호: '1283', 이유: ' ' } } }])(
+    '결정문 원문이 없으면 번호와 기관을 확인하도록 안내한다 %#', async (body) => {
+      vi.stubGlobal('fetch', async () => Response.json(body));
+      expect(await run('get_decision', { source: 'ppc', id: '1283' })).toMatchObject({
+        ok: false, error: '법제처가 이 번호의 결정문을 주지 않았습니다. id 와 source 를 확인해 주세요.',
+      });
+    },
+  );
+
+  it('의결서 배열의 문서·본문 조각 순서와 원문 공백을 보존한다', async () => {
+    const doc = fix('ppc-1283.json').PpcService.의결서;
+    vi.stubGlobal('fetch', async () => Response.json({ PpcService: { 의결서: [
+      { 결정문일련번호: doc.결정문일련번호, 주문: [' 첫 줄 ', '둘째 줄'], 이유: '이유.' }, { 별지: doc.별지 },
+    ] } }));
+    const d = await run('get_decision', { source: 'ppc', id: '1283' });
+    expect(d.sections).toEqual([{ label: '의결서', text: [' 첫 줄 ', '둘째 줄', '이유.', doc.별지].join('\n') }]);
+  });
+
+  it('search_admin_rules — 현행 행과 출처, 연혁 포함·부처 조건과 쪽 요청', async () => {
+    const r = await run('search_admin_rules', { query: '최저임금', display: 5, page: 1 });
+    expect(r).toMatchObject({ ok: true, total: 7, from: expect.stringContaining('법제처') });
+    expect(r.rules.map((x: { status: string }) => x.status)).toEqual(['현행', '현행', '현행']);
+    expect(r.rules[0]).toEqual({
+      id: '2100000269386', ruleId: '2002396', name: '2026년 선원 최저임금 고시', kind: '고시', ministry: '해양수산부',
+      issuedAt: '2025-12-08', issueNo: '2025-200', effectiveAt: '2026-01-01', status: '현행', revisionType: '폐지제정',
+    });
+    expect(calls[0]).toMatchObject({ target: 'admrul', query: '최저임금', display: '5', page: '1' });
+    const h = await run('search_admin_rules', { query: '최저임금', ministry: '고용노동부', history: true });
+    expect(h.rules.map((x: { id: string }) => x.id)).toEqual(['2100000262710', '2100000283564', '2100000282670', '2100000118064']);
+  });
+
+  it('search_admin_rules — 검색 0건과 이 쪽의 조건 일치 0건 모두 안내한다', async () => {
+    expect(await run('search_admin_rules', { query: '가상규칙' })).toMatchObject({
+      ok: true, total: 0, rules: [], notice: expect.stringContaining('찾은 행정규칙이 없습니다'),
+    });
+    expect(await run('search_admin_rules', { query: '최저임금', ministry: '기상청' })).toMatchObject({
+      ok: true, total: 7, rules: [], notice: expect.stringContaining('이 쪽에는'),
+    });
+    vi.stubGlobal('fetch', async () => Response.json(fix('not-found.json')));
+    expect(await run('search_admin_rules', { query: '가상규칙' })).toMatchObject({
+      ok: true, total: 0, rules: [], notice: expect.stringContaining('찾은 행정규칙이 없습니다'),
+    });
+  });
+
+  it('get_admin_rule — 일련번호로 받은 조문·별표 제목·부칙·이유와 첨부 이름', async () => {
+    const body = fix('admrul-2100000269386.json').AdmRulService;
+    const r = await run('get_admin_rule', { id: '2100000269386' });
+    expect(calls[0]).toMatchObject({ target: 'admrul', ID: '2100000269386' });
+    expect(r).toMatchObject({
+      ok: true, id: '2100000269386', ruleId: '2002396', name: '2026년 선원 최저임금 고시', kind: '고시',
+      ministry: '해양수산부', issuedAt: '2025-12-08', issueNo: '2025-200', effectiveAt: '2026-01-01', current: 'Y',
+      articles: [body.조문내용], supplementary: [body.부칙.부칙내용], reason: body.제개정이유.제개정이유내용.flat(),
+      attachments: body.첨부파일.첨부파일명, from: expect.stringContaining('법제처'),
+    });
+    expect(r.annexes).toEqual([{ number: '0000', title: '선원 최저임금에 산입하거나 산입하지 않는 임금의 범위' }]);
+  });
+
+  it('행정규칙 검색 한 건이 객체여도 읽고, 조문 배열의 문단·공백을 보존한다', async () => {
+    const row = fix('admrul-search.json').AdmRulSearch.admrul[0];
+    const body = fix('admrul-2100000269386.json').AdmRulService;
+    const paragraphs = body.제개정이유.제개정이유내용[0];
+    vi.stubGlobal('fetch', async (input: URL) => Response.json(input.pathname.endsWith('lawSearch.do')
+      ? { AdmRulSearch: { totalCnt: '1', admrul: row } }
+      : { AdmRulService: { ...body, 조문내용: paragraphs } }));
+    expect((await run('search_admin_rules', { query: '최저임금' })).rules).toHaveLength(1);
+    expect((await run('get_admin_rule', { id: row.행정규칙일련번호 })).articles).toEqual(paragraphs);
+  });
+
+  it('get_admin_rule — 없는 번호와 조문이 빈 본문은 오류로 알린다', async () => {
+    const missing = { ok: false, error: expect.stringContaining('법제처가 이 번호의 행정규칙 본문을 주지 않았습니다') };
+    expect(await run('get_admin_rule', { id: '1' })).toMatchObject(missing);
+    const body = fix('admrul-2100000269386.json').AdmRulService;
+    vi.stubGlobal('fetch', async () => Response.json({ AdmRulService: { ...body, 조문내용: '  ' } }));
+    expect(await run('get_admin_rule', { id: '2100000269386' })).toMatchObject(missing);
+  });
+
+  it('행정규칙 인증 오류는 빈 검색 결과와 구분하고, 응답에 포함된 요청 주소를 내보내지 않는다', async () => {
+    const error = fix('../drf/auth-fail.json');
+    const row = fix('admrul-search.json').AdmRulSearch.admrul[0];
+    vi.stubGlobal('fetch', async () => Response.json({ ...error, msg: row.행정규칙상세링크 }));
+    expect(await run('search_admin_rules', { query: '최저임금' })).toMatchObject({
+      ok: false, error: expect.stringContaining('사용자 정보'),
+    });
   });
 
   it('주민번호 모양 입력은 법제처에 보내지 않는다', async () => {
