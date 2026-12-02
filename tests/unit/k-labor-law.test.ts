@@ -154,6 +154,7 @@ let mwPaged = false; // 판 목록 1쪽에는 옛 판, 2쪽에 더 일찍 공포
 let mwShort = false; // 판 목록 총 101건인데 2쪽이 비어 온다(G4 3차)
 let mwSpaced = false; // 법령 검색 응답의 이름 표기가 띄어 쓴 꼴(공백 무시하면 같음, G4 3차)
 let mwBodyName = false; // 판 본문 기본정보의 법령명만 다른 이름(G4 3차)
+let lsaShort = false; // 근로기준법 판 목록 총건수가 받은 줄보다 많고 2쪽이 비어 온다(목록 미완료, #341 리뷰)
 const MW_OLD = { ...MW_ROW, 법령일련번호: '900128', 시행일자: '20200101', 공포일자: '20191201', 공포번호: '90128' };
 const MW_NEW = { ...MW_ROW, 법령일련번호: '900130', 시행일자: '20261201', 공포일자: '20190101', 공포번호: '90130' };
 const MW_NEW_BODY = {
@@ -226,6 +227,10 @@ function routeFixture(u: URL): unknown {
       return { AdmRulSearch: { totalCnt: '0' } };
     // get_law_articles — 시행일 판 목록·판 본문(tests/fixtures/laws/drf). 900001 은 smoke 와 같이 2027. 1. 1. 본문을 쓴다
     case 'eflaw': {
+      if (!svc && lsaShort && (p.query ?? '').includes('근로기준법')) {
+        const s = fix('../drf/search-lsa.json') as { LawSearch: Record<string, unknown> };
+        return { LawSearch: { ...s.LawSearch, totalCnt: '150', ...((p.page ?? '1') === '1' ? {} : { law: [] }) } };
+      }
       if (!svc) return (p.query ?? '').includes('근로기준법') ? fix('../drf/search-lsa.json') : { LawSearch: { totalCnt: '0' } };
       if (p.ID) return p.ID === '001872' ? fix(idBody) : {};
       const files: Record<string, string> = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
@@ -260,7 +265,8 @@ describe('law 도구', () => {
     mwShort = false;
     mwSpaced = false;
     mwBodyName = false;
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'k-labor-law-'));
+    lsaShort = false;
+    tmp =fs.mkdtempSync(path.join(os.tmpdir(), 'k-labor-law-'));
     process.env.LAW_OC = SYN_OC;
     process.env.LLG_DRF_BASE = 'http://drf.invalid/DRF';
     vi.stubGlobal('fetch', async (input: string | URL) => {
@@ -596,6 +602,23 @@ describe('law 도구', () => {
     expect(none.upcoming).toEqual([]);
     expect(none.notice).toContain('시행 예정인 개정이 없습니다');
     expect(calls.some((c) => c.target === 'eflaw' && c.MST && c.efYd !== '20270101')).toBe(false);
+    expect(none.complete).toBe(true);
+  });
+
+  it('get_upcoming_changes — 판 목록을 끝까지 못 읽었으면 「없음」이라 하지 않고 확인하지 못했다고 한다(#341 리뷰)', async () => {
+    lsaShort = true;
+    process.env.LLG_TODAY = '2027-06-01';
+    const r = await run('get_upcoming_changes', { law: '근로기준법' });
+    expect(r.upcoming).toEqual([]);
+    expect(r.complete).toBe(false);
+    expect(r.notice).not.toContain('없습니다');
+    expect(r.notice).toContain('확인하지 못했습니다');
+    // 목록에 없는 예정일을 골랐을 때도 미완료를 함께 알린다
+    process.env.LLG_TODAY = '2026-12-02';
+    const bad = await run('get_upcoming_changes', { law: '근로기준법', effective: '2026-12-31' });
+    expect(bad.ok).toBe(false);
+    expect(bad.complete).toBe(false);
+    expect(bad.error).toContain('끝까지 읽지 못해');
   });
 
   it('get_law_article·compare_law_versions 도 받은 본문의 판을 목록과 대조한다(interrogate 후속 ③)', async () => {
@@ -923,8 +946,13 @@ describe('law 도구', () => {
       issuedAt: '2025-12-08', issueNo: '2025-200', effectiveAt: '2026-01-01', status: '현행', revisionType: '폐지제정',
     });
     expect(calls[0]).toMatchObject({ target: 'admrul', query: '최저임금', display: '5', page: '1' });
+    // 현행만 볼 때는 연혁 요청 인자를 보내지 않는다
+    expect(calls[0].nw).toBeUndefined();
+    calls.length = 0;
     const h = await run('search_admin_rules', { query: '최저임금', ministry: '고용노동부', history: true });
     expect(h.rules.map((x: { id: string }) => x.id)).toEqual(['2100000262710', '2100000283564', '2100000282670', '2100000118064']);
+    // 연혁은 nw=2 로 달라고 해야 온다(인자 없으면 법제처가 7건, nw=2 면 66건 — 2026-12-02 실측, #342 리뷰)
+    expect(calls[0]).toMatchObject({ target: 'admrul', nw: '2' });
   });
 
   it('search_admin_rules — 검색 0건과 이 쪽의 조건 일치 0건 모두 안내한다', async () => {

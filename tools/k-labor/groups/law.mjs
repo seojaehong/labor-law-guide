@@ -430,7 +430,7 @@ export function registerLaw(server) {
     async (a) => {
       if (argsLookLikeRrn(a)) return fail(RRN_STOP);
       try {
-        const r = await searchAdminRules({ query: a.query, display: a.display, pageNo: a.page });
+        const r = await searchAdminRules({ query: a.query, display: a.display, pageNo: a.page, history: a.history === true });
         const rules = r.rows.filter((x) => (a.history || x.status === '현행') && (!a.ministry || x.ministry?.includes(a.ministry)));
         return text({
           ok: true, total: r.total, rules,
@@ -609,13 +609,22 @@ export function registerLaw(server) {
           byDay.get(r.effective).push({ mst: r.mst, promulgated: iso8(r.promulgated), promulgationNo: r.promulgationNo, revision: r.revision, link: versionLink(r.mst, r.effective) });
         }
         const upcoming = [...byDay.keys()].sort().map((d) => ({ effective: iso8(d), promulgations: byDay.get(d) }));
-        const head = { law, lawId, today: day, current: at.version };
+        // complete = 판 목록을 끝까지 읽었는가. 못 읽었으면 「없다」고 단정하지 않는다(#341 리뷰)
+        const head = { law, lawId, today: day, current: at.version, complete: at.complete };
         const listNote = at.complete ? {} : { incomplete: '법제처 판 목록을 끝까지 읽지 못했습니다. 더 뒤의 예정 개정이 빠졌을 수 있습니다.' };
         if (!upcoming.length) {
-          return text({ ok: true, ...head, upcoming: [], changes: [], notice: `${day} 기준 법제처 판 목록에 시행 예정인 개정이 없습니다. 지금 효력이 있는 것은 current 판입니다.`, ...listNote, source: src() });
+          const notice = at.complete
+            ? `${day} 기준 법제처 판 목록에 시행 예정인 개정이 없습니다. 지금 효력이 있는 것은 current 판입니다.`
+            : `법제처 판 목록을 끝까지 읽지 못해 ${day} 기준 시행 예정인 개정이 있는지 확인하지 못했습니다. 법제처 화면에서 확인해 주세요. 지금 효력이 있는 것은 current 판입니다.`;
+          return text({ ok: true, ...head, upcoming: [], changes: [], notice, ...listNote, source: src() });
         }
         const pick = want ? want.replace(/-/g, '') : [...byDay.keys()].sort()[0];
-        if (!byDay.has(pick)) return text({ ok: false, error: `${want}에 시행 예정인 ${law} 개정이 없습니다. upcoming 의 effective 중에서 골라 주세요.`, ...head, upcoming });
+        if (!byDay.has(pick)) {
+          const error = at.complete
+            ? `${want}에 시행 예정인 ${law} 개정이 없습니다. upcoming 의 effective 중에서 골라 주세요.`
+            : `읽은 판 목록에는 ${want}에 시행 예정인 ${law} 개정이 없습니다. 다만 목록을 끝까지 읽지 못해 빠졌을 수 있습니다.`;
+          return text({ ok: false, error, ...head, upcoming, ...listNote });
+        }
         const prevDay = new Date(Date.parse(`${iso8(pick)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10).replace(/-/g, '');
         const tv = versionAt(rows, pick);
         const bv = versionAt(rows, prevDay);

@@ -479,9 +479,10 @@ async function adminRuleRequest(endpoint, params) {
   }
 }
 
-export async function searchAdminRules({ query, display = 20, pageNo = 1 }) {
-  // 법제처 문서 확인 필요: 행정규칙 종류 코드표와 연혁 요청 인자. 현재는 응답의 종류·현행연혁구분을 쓴다.
-  return parseAdminRuleSearch(await adminRuleRequest('lawSearch.do', { query, display: page(display), page: page(pageNo, 1000) }));
+export async function searchAdminRules({ query, display = 20, pageNo = 1, history = false }) {
+  // 연혁은 nw=2 로 달라고 해야 온다 — 인자 없음·nw=1 은 「최저임금」 7건, nw=2 는 66건(연혁 61·현행 5), 2026-12-02 실측(#342 리뷰).
+  // 행정규칙 종류 코드표는 아직 확인 전이라 응답의 종류·현행연혁구분을 쓴다.
+  return parseAdminRuleSearch(await adminRuleRequest('lawSearch.do', { query, display: page(display), page: page(pageNo, 1000), ...(history ? { nw: '2' } : {}) }));
 }
 
 export async function fetchAdminRule(id) {
