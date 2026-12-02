@@ -1,5 +1,5 @@
 // 근로계약서 점검 엔진 — 교차 검토 3차(fable·opus)가 엔진을 돌려 찾은 결함 13건의 회귀시험.
-// 법리 A~E 는 b4fc9bd 커밋 메시지·contract-check-part-time-law.test.ts 머리말. 2·8·12 는 재홍님 승인안.
+// 법리 A~E 는 b4fc9bd 커밋 메시지·contract-check-part-time-law.test.ts 머리말. 2·8·12 는 승인안.
 // 시험값은 전부 가상값이다. 분기가 갈리는 것은 양쪽을 다 넣는다.
 
 import { describe, expect, it } from 'vitest';
@@ -332,7 +332,7 @@ describe('10 자정 넘는 근무', () => {
 
 // 법정 휴게(근기법 §54)는 하한이라 더 길게 준 휴게도 근로시간이 아니다 — 기본 근무시간(시업·종업)에서는 적힌 분을
 // 전부 빼고 0 미만만 막는다. 법정 휴게 상한은 근로일별 행(daily_schedules)에 시각 없는 하루 휴게가 일괄 적용될 때만
-// (폼 「하루 휴게 60」이 3.5시간 행에서도 60분 빠지던 문제). 261102 재홍님 결정.
+// (폼 「하루 휴게 60」이 3.5시간 행에서도 60분 빠지던 문제). 261102 결정.
 describe('11 시각 없는 분 휴게 — 기본 근무시간은 전부 차감, 근로일별 행만 법정 휴게까지, 0 미만 금지', () => {
   const wk = (start: string, end: string, minutes: number) =>
     computeWeeklyHours({ days_per_week: 5, start, end, breaks: [{ minutes }] })[0];

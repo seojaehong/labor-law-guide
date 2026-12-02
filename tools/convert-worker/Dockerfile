@@ -32,14 +32,17 @@ ENV HOME=/tmp \
 WORKDIR /app
 COPY --from=ric /app/node_modules ./node_modules
 COPY package.json core.mjs jobs.mjs xlsx-links.mjs office-thread.mjs server.mjs lambda.mjs docker-entrypoint.sh ./
-# /jobs 의 office op 는 k-labor/office 묶음(/app/office/index.mjs 또는 K_LABOR_OFFICE_MODULE)이 있어야 돈다.
-# 묶음은 이 빌드 컨텍스트 밖(tools/k-labor/dist/office)이라 지금은 이미지에 없다 → office op 는 503 MISCONFIGURED.
-# 넣으려면 빌드 전에 office/ 로 복사하고 아래에 `COPY office ./office` 를 더하거나, 마운트 + K_LABOR_OFFICE_MODULE(미실측).
+# /jobs 의 office op 는 k-labor/office 묶음(/app/office/index.mjs)이 있어야 돈다.
+# 묶음은 빌드 컨텍스트 밖(tools/k-labor/dist/office)이라 배포 워크플로가 빌드 전에 office/ 로 복사한다
+# (261201 운영 실측 — 묶음 없이 올라가 xlsx.make 가 503 MISCONFIGURED). 묶음은 node 내장 모듈만 쓴다(3MB).
+COPY office ./office
 RUN chmod 0755 /app/docker-entrypoint.sh && chmod -R a+rX /app
 
 # HTTP 모드에서는 root 로 돌 이유가 없다(Lambda 는 자체 사용자로 실행).
 USER node
 EXPOSE 8080
-# tini = PID 1. 시간 초과로 죽인 soffice.bin 이 node(PID 1) 밑에서 좀비로 남지 않게 거둔다(261123 실측).
-ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker-entrypoint.sh"]
+# tini 는 HTTP 모드에서만 진입점 스크립트가 붙인다(PID 1 로 soffice.bin 좀비를 거둔다, 261123 실측).
+# Lambda 안에서는 tini 가 PID 1 이 아니고 subreaper 등록(-s)도 막혀 있다
+# (261130 운영 실측 — [FATAL tini] Failed to register as child subreaper: Operation not permitted → Runtime.ExitError).
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
 CMD ["lambda.handler"]

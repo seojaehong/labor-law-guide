@@ -28,6 +28,7 @@ describe('챗봇 → 퇴직금 계산기 링크', () => {
     wages_3months: [3_000_000, 3_000_000, 3_000_000] as [number, number, number],
     annual_bonus: 1_200_000,
     annual_leave_pay: 400_000,
+    weekly_hours: 40, // 261127 — 시간이 없으면 양쪽 다 금액을 내지 않는다. 링크에 weeklyHours 로 실린다
   };
 
   it('링크로 연 계산기가 챗봇 답과 같은 금액을 낸다(링크 end = 퇴직일, 칸 = 마지막 근무일)', () => {
@@ -38,7 +39,7 @@ describe('챗봇 → 퇴직금 계산기 링크', () => {
     const last = run<string>(`lastWorkDateFromQuery(k => (${query})[k] ?? null)`);
     expect(last).toBe(args.last_work_date);
     const r = run<{ severancePay: number }>(
-      `calculateSeverance({...createDefaultWorker(),startDate:'${p.get('start')}',endDate:'${last}',wage1:'${p.get('w1')}',wage2:'${p.get('w2')}',wage3:'${p.get('w3')}',bonusTotal:'${p.get('bonusTotal')}',annualLeave:'${p.get('annualLeave') ?? 0}'})`,
+      `calculateSeverance({...createDefaultWorker(),startDate:'${p.get('start')}',endDate:'${last}',wage1:'${p.get('w1')}',wage2:'${p.get('w2')}',wage3:'${p.get('w3')}',bonusTotal:'${p.get('bonusTotal')}',annualLeave:'${p.get('annualLeave') ?? 0}',weeklyHours:'${p.get('weeklyHours')}'})`,
     );
     expect(r.severancePay).toBe(calcSeverance(args).severance_pay);
   });
@@ -61,7 +62,7 @@ describe('챗봇 → 퇴직금 계산기 링크', () => {
 
 describe('챗봇 최저임금 — rates.ts 와 정본 엔진', () => {
   it('2027년은 10,700원으로 본다', () => {
-    const r = chatMinWage({ base_pay: 2_200_000, year: 2027 });
+    const r = chatMinWage({ base_pay: 2_200_000, year: 2027, weekly_hours: 40 });
     expect(r.min_hourly).toBe(10_700);
     expect(r.ok).toBe(false);
     expect(r.shortfall).toBe(36_300);
@@ -85,7 +86,7 @@ describe('챗봇 도구 오류는 답변을 죽이지 않는다', () => {
 });
 
 describe('해고예고 3개월 경계 — 같은 날이 없으면 그 달 말일(민법 §160③)', () => {
-  const base = { unit: 'month' as const, amount: 2_156_880, weeklyHours: 40, dailyHours: 8 };
+  const base = { unit: 'month' as const, amount: 2_156_880, weeklyHours: 40, dailyHours: 8, noticed: false };
   it.each([
     ['2025-11-30', '2026-02-28'],
     ['2026-01-31', '2026-04-30'],
@@ -100,7 +101,7 @@ describe('해고예고 3개월 경계 — 같은 날이 없으면 그 달 말일
   });
 
   it('1일 통상임금은 끝수 그대로 곱하고 원 미만은 30일분에서 올린다 — 2,500,000 × 8 × 30 ÷ 209 = 2,870,813.40 → 2,870,814', () => {
-    const r = calcNoticePay({ unit: 'month', amount: 2_500_000, weeklyHours: 40, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30' });
+    const r = calcNoticePay({ unit: 'month', amount: 2_500_000, weeklyHours: 40, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30', noticed: false });
     expect(r.dailyOrdinary).toBeCloseTo(95_693.779904, 5);
     expect(r.amount).toBe(2_870_814);
     expect(r.amount).toBeLessThan(95_694 * 30); // 1일 통상임금을 원 단위로 반올림한 뒤 곱하던 값(2,870,820)보다 정확한 값에 가깝다
@@ -117,7 +118,7 @@ describe('퇴직소득세', () => {
   });
 
   it('근속연수는 챗봇과 계산기가 같은 날까지 센다', () => {
-    const r = calcSeverance({ hire_date: '2023-01-01', last_work_date: '2026-01-01', wages_3months: [3_000_000, 3_000_000, 3_000_000], include_tax: true });
+    const r = calcSeverance({ hire_date: '2023-01-01', last_work_date: '2026-01-01', wages_3months: [3_000_000, 3_000_000, 3_000_000], weekly_hours: 40, include_tax: true });
     expect(r.tax!.service_years).toBe(run<number>(`calcServiceYears('2023-01-01','2026-01-02')`));
     expect(r.tax!.service_years).toBe(4);
   });

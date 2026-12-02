@@ -1,5 +1,5 @@
 'use client';
-// 취업규칙 점검 — 챗 화면. 아래 입력창에 본문을 붙여넣거나 파일을 올리면 결과가 답변 말풍선으로 쌓인다(261022 재홍님 요청).
+// 취업규칙 점검 — 챗 화면. 아래 입력창에 본문을 붙여넣거나 파일을 올리면 결과가 답변 말풍선으로 쌓인다(261022 요청).
 // 판정은 창(/laws)과 같은 부품을 쓴다: 기간별 대조(PeriodResults, 브라우저 안) → AI 정밀 점검(PreciseCheck, 실행할 때만 전송).
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import Link from 'next/link';
@@ -70,7 +70,7 @@ export default function WorkRulesClient() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [attached, setAttached] = useState<{ name: string; source: RulesSource | null; rulesOnly: boolean } | null>(null);
-  // 수집 시작이 2023.1.1. 로 내려가 기본값을 「2025년 초에 고친 취업규칙」으로 둔다(재홍님 예시)
+  // 수집 시작이 2023.1.1. 로 내려가 기본값을 「2025년 초에 고친 취업규칙」으로 둔다(예시)
   const [from, setFrom] = useState('20250101');
   const [to, setTo] = useState(today);
   const [showPeriod, setShowPeriod] = useState(false);

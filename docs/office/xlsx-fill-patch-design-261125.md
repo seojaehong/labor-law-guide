@@ -70,7 +70,7 @@ SafeClaw 실서식 12+1개 로컬 왕복(`safeclaw-risk-p1/artifacts/risk-ledger
 - 하나라도 걸리면 §2-5b(닫힌 밀기)를 시도한다. 그것도 안 되면 `OVERFLOW` + 초과 행 수를 낸다. SafeClaw는 「서식에 빈 행을 더 만들어 다시 올려 주세요」로 안내한다.
 - 실측 대입: S01·S02·S03·S05·S12 = 덧붙이기, S04 = §2-4로 해결, S09(바닥글)·S11(도형 고정점) = §2-5b.
 
-### 2-5b. 닫힌 밀기 — 허용 목록 안에서만 (261126 재홍님 「9·11 우리가 처리」, 2차 검수 반영 v2.1)
+### 2-5b. 닫힌 밀기 — 허용 목록 안에서만 (261126 「9·11 우리가 처리」, 2차 검수 반영 v2.1)
 - 근거: 오푸스 A1안 + 페이블·오푸스 엑셀 COM 실측(`G4_판정표_2차.md`). 열거로는 목록이 닫히지 않으므로 **기본 거부**로 뒤집는다: 아래 「허용 요소」 밖의 요소·확장이 통합문서 어디에든 있으면 밀지 않고 OVERFLOW.
 - **허용 요소(그 밖은 OVERFLOW)**
   - 시트: `sheetPr`(행 주소 속성 없음), `dimension`, `sheetViews`(아래 밀기 규칙), `sheetFormatPr`, `cols`, `sheetData`, `mergeCells`, `hyperlinks`, `printOptions`, `pageMargins`, `pageSetup`, `headerFooter`, `rowBreaks`, `colBreaks`(행 범위 없는 것), `drawing`, `legacyDrawingHF`, `protectedRanges`, `ignoredErrors`, `cellWatches`, `phoneticPr`, `sheetProtection`, 행과 무관함이 확인된 `extLst` 항목(경로 메타데이터·스타일 선언).
@@ -98,7 +98,7 @@ SafeClaw 실서식 12+1개 로컬 왕복(`safeclaw-risk-p1/artifacts/risk-ledger
 - B(직접 계산)는 후속으로 둔다. 엑셀 계산값과 대조하는 시험 없이 넣지 않는다.
 - **조각 6 반영(261126)**: `patch.ts` `hideColumns`·`clearFormulaValues`·`formulaTexts`, `fill.ts` `setFullCalcOnLoad`. 바뀐 칸이 없으면(같은 값만) 캐시도 calcPr 도 그대로. calcPr 가 없으면 CT_Workbook 순서 자리(oleSize·…·extLst 앞)에 만든다. 「이름정의」 판정에서 인쇄영역·인쇄제목·필터 이름과 `#REF!` 이름은 뺀다. 열 숨김은 `<col>` 를 앞·한 열·뒤로 쪼개고(속성 그대로), 없으면 한 열짜리 `<col hidden="1"/>`, `<cols>` 가 없으면 sheetData 앞에 만든다. 이로써 **모든 요청이 칸 패치 경로**이고 옛 ExcelJS 통째 저장 경로와 도우미 4개는 지웠다 — 「열 숨김 요청이면 차트·x14 드롭다운·drawing rels 를 잃는다」던 시험 4건은 「잃지 않음」으로 뒤집혔다. 시험 = `office-xlsx-fill-calc-hide.test.ts`(12).
 
-### 2-7. sst 정리 — 덮어쓴 옛 글 지우기 (261126 재홍님 「정리기능 넣어주되」, 2차 검수 반영 v2.1)
+### 2-7. sst 정리 — 덮어쓴 옛 글 지우기 (261126 「정리기능 넣어주되」, 2차 검수 반영 v2.1)
 - **후보** = 쓰기 전에 `t="s"`였던 모든 변경 칸의 sst 번호(글·숫자·날짜·빈칸 어느 것으로 바꿨든).
 - 모든 시트(숨김·매우 숨김 포함)의 `t="s"` 칸을 관계를 따라 전수로 세고, 후보 가운데 **아무 칸도 가리키지 않는 번호**만 `<si>`의 자식(본문 `t`·런 `r`·`rPh`)을 지워 `<si><t/></si>`로 둔다. 번호는 당기지 않고 `count`·`uniqueCount`도 그대로 둔다 — 엑셀이 빈 슬롯 중복·카운터 불일치를 복구 없이 연다(오푸스·페이블 실측, 2:1 결정).
 - 판독하지 못한 셀 부품·손상된 번호가 있거나 변경 이력(`revisions`) 부품이 있으면 정리하지 않고 `SST_CLEANUP_SKIPPED` 경고.
@@ -134,6 +134,6 @@ SafeClaw 실서식 12+1개 로컬 왕복(`safeclaw-risk-p1/artifacts/risk-ledger
 6b. sst 정리(§2-7) — 옛 글 합성 반례 RED 먼저.
 7. SafeClaw 로컬 왕복 12개 재실행 + 엑셀 COM 열기.
 
-## 6. 열린 질문 (재홍님) — 261126 답: 1 = 정리 기능 넣음(§2-7), 2 = OVERFLOW 대신 우리가 처리(§2-5b)
+## 6. 열린 질문 — 261126 답: 1 = 정리 기능 넣음(§2-7), 2 = OVERFLOW 대신 우리가 처리(§2-5b)
 1. 덮어쓴 옛 글이 `sharedStrings.xml`에 남는다(엑셀에선 안 보이고 압축을 풀면 보인다). v2는 sst를 건드리지 않는다. 덮어쓰는 칸은 대부분 원래 빈 칸이라 실제 피해는 작지만, 실명 등을 지우는 용도로 쓰이면 남는다. 정리 기능(쓰이지 않는 sst 항목 비우기)을 후속으로 둘지.
 2. S09·S11처럼 바닥글·도형이 표 바로 아래 있는 서식은 OVERFLOW로 돌려 사용자가 빈 행을 만들어 다시 올리게 한다. 이 불편을 v1에서 감수할지.

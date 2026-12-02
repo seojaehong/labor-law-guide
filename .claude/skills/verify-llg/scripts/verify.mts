@@ -149,19 +149,37 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       const RRN = '900101-1000000';
       const sent: string[] = [];
       p.on('request', (r: any) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
-      // 사업자번호 → 공개 사업장 목록(여럿) → 고르면 주소·명칭이 채워진다(삼성전자 공개 번호)
+      // 사업자번호 → 공개 사업장 목록(여럿) → 고르면 주소·명칭이 채워진다.
+      // 사업자번호 → 주소 한 단계만 공공데이터(근복)를 거친다. 그 단계는 합성 응답으로 바꿔 끼운다 — 인원 확인 여정과 같은 방식.
+      // 261127~28 근복 API 504(SERVICETIMEOUT)로 이 기능 전체가 멈췄다. 고른 뒤의 주소 → 지사 찾기는 실제 서버로 간다
       await p.getByLabel('사업자등록번호').fill('123');
       await p.getByRole('button', { name: '사업자번호로 찾기' }).click();
       await p.getByText('사업자등록번호 10자리를 확인해 주세요.').waitFor({ timeout: 15000 });
       step('사업자번호 자릿수 틀림 안내', /10자리를 확인/, await answer(p, '[data-step=branch]'));
-      await p.getByLabel('사업자등록번호').fill('124-81-00998');
-      await p.getByRole('button', { name: '사업자번호로 찾기' }).click();
-      await p.locator('[data-biz-pick] button').first().waitFor({ timeout: 30000 });
-      await p.locator('[data-biz-pick] button').first().click();
-      await p.waitForFunction(() => (document.querySelector('[data-branch-name]') as HTMLInputElement | null)?.value, null, { timeout: 30000 });
-      // 공개 사업장 목록의 순서는 공단 자료를 따라 바뀐다(261104 첫 줄이 수원 → 천안). 어느 사업장이든 시·군·구 주소가 채워지면 된다
-      step('사업자번호 → 주소 채움', /^[가-힣]+ [가-힣]+[시군구] /, await p.getByLabel('사업장 주소').inputValue());
-      step('사업자번호 → 명칭 채움', /삼성전자/, await p.getByLabel('사업장 명칭').inputValue());
+      const bizPattern = '**/api/tools/branch-directory?bizNo=*';
+      let bizReply: object = { ok: false, reason: 'upstream' };
+      await p.route(bizPattern, async (route: any) => { await route.fulfill({ json: bizReply }); });
+      try {
+        // 공단 조회 실패 → 직접 적으라는 안내(화면이 멈추지 않는다)
+        await p.getByLabel('사업자등록번호').fill('124-81-00998');
+        await p.getByRole('button', { name: '사업자번호로 찾기' }).click();
+        await p.getByText(/오류가 났습니다/).waitFor({ timeout: 15000 });
+        step('공단 조회 실패 → 직접 적기 안내', /직접 적어 주세요/, await answer(p, '[data-step=branch]'));
+        bizReply = { ok: true, pick: [
+          { name: '합성상사 본점', address: '충청북도 청주시 상당구 상당로81번길 63 (서문동)' },
+          { name: '합성상사 지점', address: '서울특별시 영등포구 여의공원로 101' },
+        ] };
+        await p.getByRole('button', { name: '사업자번호로 찾기' }).click();
+        await p.locator('[data-biz-pick] button').first().waitFor({ timeout: 15000 });
+        step('사업장 여럿 → 고를 목록', '2', String(await p.locator('[data-biz-pick] button').count()));
+        await p.locator('[data-biz-pick] button').first().click();
+        await p.waitForFunction(() => (document.querySelector('[data-branch-name]') as HTMLInputElement | null)?.value, null, { timeout: 30000 });
+      } finally {
+        await p.unroute(bizPattern);
+      }
+      step('사업자번호 → 주소 채움', /^충청북도 청주시 상당구 /, await p.getByLabel('사업장 주소').inputValue());
+      step('사업자번호 → 명칭 채움', '합성상사 본점', await p.getByLabel('사업장 명칭').inputValue());
+      step('고른 주소 → 건보 지사(실제 서버)', '청주동부지사', await p.locator('[data-branch-name]').inputValue());
       await p.getByLabel('사업장 명칭').fill('');
       await p.getByLabel('사업장 주소').fill('충청북도 청주시 상당구 상당로81번길 63 (서문동)');
       await p.locator('[data-branch-name]').fill('');
@@ -322,6 +340,10 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('퇴직일(산정사유발생일) = 마지막 근무일 다음 날', '2026-01-01', await p.inputValue('#retireDate'));
       await p.fill('#wage1', '9000000');
       await p.dispatchEvent('#wage1', 'input');
+      // 261127 needs — 1주 소정근로시간을 비우면 금액 없이 묻는다(1년 이상 재직). 넣으면 종전 금액
+      await p.click('button.btn-primary:has-text("계산하기")');
+      step('주 시간 비움 → 금액 없이 질문(엔진 needs)', /1주 근로시간이 몇 시간인가요.*금액을 내지 않습니다/, (await p.textContent('#calcStatus')) ?? '');
+      await p.fill('#weeklyHours', '40');
       await p.click('button.btn-primary:has-text("계산하기")');
       await p.waitForSelector('#resultArea:visible');
       step('퇴직금 계산기(고용노동부 계산기 값)', '97,826.09 × 30 × 1,096일 ÷ 365 = 8,812,389원', await answer(p, '#resultArea'));
@@ -332,13 +354,16 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       const periods = await p.evaluate(() => [1, 2, 3].map((i) => document.getElementById('periodText' + i)?.textContent).join(' '));
       step('5.30 마지막 근무(5.31 퇴직) → 3.1부터', '3.1~3.31 4.1~4.30 5.1~5.30', periods);
       // /exit 와 같은 사람 — 입사 2023-03-01 · 마지막 근무일 2026-10-31 · 월 300만 → 1,341일 · 10,782,311원(/exit 운영 실측값)
-      await p.goto(`${BASE}/tools/severance.html?start=2023-03-01&last=2026-10-31&w1=3000000&w2=3000000&w3=3000000&run=1`, { waitUntil: 'networkidle' });
+      await p.goto(`${BASE}/tools/severance.html?start=2023-03-01&last=2026-10-31&w1=3000000&w2=3000000&w3=3000000&weeklyHours=40&run=1`, { waitUntil: 'networkidle' });
       await p.waitForSelector('#resultArea:visible');
       step('?last= 마지막 근무일 = /exit 와 같은 퇴직금', /× 30 × 1,341일 ÷ 365 = 10,782,311원/, await answer(p, '#resultArea'));
       // 챗봇 답 끝 링크(src/lib/chat/severance-link.ts)와 같은 모양 — end = 퇴직일(마지막 근무일 다음 날), 계산기가 하루 뺀다. ?run=1 자동 계산
+      // 챗봇이 주 시간을 받지 않았으면 링크에 weeklyHours 가 없다 — 계산기도 금액 없이 묻는다(261127 needs, 챗봇 답도 severance_pay null)
       await p.goto(`${BASE}/tools/severance.html?start=2023-01-01&end=2026-01-01&w1=3000000&w2=3000000&w3=3000000&run=1`, { waitUntil: 'networkidle' });
-      await p.waitForSelector('#resultArea:visible');
       step('옛 ?end= 링크 → 마지막 근무일 칸 2025-12-31', '2025-12-31', await p.inputValue('#endDate'));
+      step('주 시간 없는 챗봇 링크 → 금액 없이 질문', /1주 근로시간이 몇 시간인가요/, (await p.textContent('#calcStatus')) ?? '');
+      await p.goto(`${BASE}/tools/severance.html?start=2023-01-01&end=2026-01-01&w1=3000000&w2=3000000&w3=3000000&weeklyHours=40&run=1`, { waitUntil: 'networkidle' });
+      await p.waitForSelector('#resultArea:visible');
       step('챗봇 링크로 연 계산기 = 챗봇 답', /8,812,389원/, await answer(p, '#resultArea'));
     },
   },
@@ -352,7 +377,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await form.locator('input[inputmode=decimal]').first().fill('40');
       step('퇴직금 추정(정본 엔진)', '8,812,389원', await answer(p, 'section[aria-label="확인용 추정"]'));
       step('기준일 = 법령 원문 확인일(CHECKED)', '법제처 현행 법령 원문 기준 · 확인 2026.10.21.', await answer(p, 'section[aria-label="확인용 추정"]'));
-      // 261126 재홍님 결정 E3 — 「시간이 바뀐 적」을 켜면 퇴직금은 엔진 문장으로 멈추고, 계산기 링크에 hoursChanged=1 을 싣는다
+      // 261126 결정 E3 — 「시간이 바뀐 적」을 켜면 퇴직금은 엔진 문장으로 멈추고, 계산기 링크에 hoursChanged=1 을 싣는다
       const changed = form.getByLabel(/15시간 이상과 미만 사이에서 바뀐 적이 있다/);
       await changed.check();
       step('시간이 바뀐 적 — 퇴직금 계산하지 않음', /4주 단위로 나눠.*퇴직연금복지과-5254.*퇴직금 추정 계산하지 않음/, await answer(p, 'section[aria-label="확인용 추정"]'));
@@ -747,7 +772,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       const money = () => answer(p, '[data-part="money"] section[aria-live]');
       // 보기 글자가 입력 뒤에 와서 getByLabel 정규식(/^예/)은 앞 공백 때문에 못 찾는다 — radio 이름으로 고른다
       const pick = async (q: RegExp, option: RegExp) => p.getByRole('group', { name: q }).getByRole('radio', { name: option }).check();
-      const Q = [/^회사가 업무 내용을/, /^회사가 근무시간과/, /^일에 쓰는 비품/, /^다른 사람을 써서/, /^보수가 일한 시간/, /^기본급이나 고정급/, /^보수에서 근로소득세를/, /^회사 취업규칙/];
+      const Q = [/^회사가 업무 내용을/, /^회사가 근무시간과/, /^일에 쓰는 비품/, /^다른 사람을 고용해/, /^보수가 일한 시간/, /^기본급이나 고정급/, /^보수에서 근로소득세를/, /^회사 취업규칙/];
       step('답 없음 = 확인이 필요합니다', '확인이 필요합니다', await check());
       step('M1 300만 — 나란히', /3\.3%로 떼면 2,901,000원, 근로소득으로 떼면 2,626,700원/, await money());
       // P3 — 2004다29736 사실관계형: Q1·Q2 예, Q3·Q4 아니요, Q5 시간·일수, Q6~Q8 아니요(고정급 없음·3.3%·취업규칙 미적용)
@@ -864,7 +889,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('연장 419,652 · 휴일 211,788 · 연차 72,721', /연장근로수당 36\.93시간 419,652원 휴일근로수당 18\.64시간 211,788원 연차수당 6\.4시간 72,721원/, result);
       step('통상시급 11,362.67원 · 최저시급 이상', /통상시급 11,362\.67원 \(2026년 최저시급 10,320원 이상\)/, result);
       step('점검 규칙 되먹임 — 손볼 항목 없음', /손볼 항목이 없습니다/, result);
-      // 단위·흡수 선택(재홍님 261103)
+      // 단위·흡수 선택(261103)
       await p.getByRole('button', { name: '100원 단위 올림', exact: true }).click();
       step('100원 단위 올림 — 기본급 1,895,700원·되먹임 손볼 항목 없음', /1,895,700원.*419,700원.*211,800원.*72,800원.*손볼 항목이 없습니다/, await answer(p, '#cw-result'));
       await p.getByRole('button', { name: '원 단위(반올림)', exact: true }).click();
@@ -983,15 +1008,44 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('A6·B 지각 8시간 — 정했으면 96,000 / 없으면 0 · 192,000 공제 = 초과 96,000 · 1회 한도(한 번이라면)', /정했으면 그 시간분 96,000원, 정한 것이 없으면 0원.*96,000원 많습니다.*한 번의 감급이라면 1회 한도 40,891\.3원보다 큽니다.*법무811-21010 처럼/, await answer(p));
     },
   },
+  // 육아기 근로시간 단축 — 기대값 출처 = tests/unit/calc-childcare-reduction.test.ts(상한 걸림 865,000 · 고시 금액 30만+10만)
+  'childcare-reduction': {
+    path: '/tools/childcare-reduction',
+    journey: async (p, step) => {
+      const yes = (legend: RegExp, choice: string) => p.getByRole('group', { name: legend }).getByLabel(choice, { exact: true }).check();
+      step('빈 화면 — 금액 대신 더 알려 줄 사실', /더 알려 주면 계산하는 것.*월 통상임금/, await answer(p));
+      await p.getByLabel(/^월 통상임금/).fill('3000000');
+      await p.getByLabel('단축 전 1주 소정근로시간', { exact: true }).fill('40');
+      await p.getByLabel('단축 후 1주 소정근로시간', { exact: true }).fill('24');
+      await p.getByLabel('단축 시작일', { exact: true }).fill('2027-02-01');
+      step('상한 걸림 300만·40→24 = 625,000 + 240,000(§104의2②)', '한 달 865,000원', await answer(p));
+      await p.getByLabel(/^단축 종료일/).fill('2027-07-31');
+      step('6개월 합계 5,190,000 · 신청 기간', /5,190,000원.*2027\.03\.01\.부터 2028\.07\.31\.까지/, await answer(p));
+      await yes(/우선지원대상기업입니까/, '예');
+      await yes(/첫~세 번째 사례입니까/, '예');
+      step('사업주 장려금 30만 + 10만 = 40만 × 6 = 240만(고시 별표 5 제2호)', /사업주 장려금 월액 400,000원.*2,400,000원/, await answer(p));
+      await yes(/180일 이상입니까/, '아니오');
+      step('180일 아니오 → 미충족', '미충족', await answer(p));
+      await p.getByLabel('단축 후 1주 소정근로시간', { exact: true }).fill('10');
+      step('단축 후 10시간 → 범위 오류(남녀고용평등법 §19의2③)', '15시간 이상 35시간 이하', await answer(p));
+    },
+  },
 };
 
 async function api(step: (n: string, e: string | RegExp, g: string) => void) {
   const r = await fetch(`${BASE}/api/tools/calc`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tool: 'calc_severance', args: { hire_date: '2023-01-01', last_work_date: '2025-12-31', wages_3months: [3000000, 3000000, 3000000] } }),
+    body: JSON.stringify({ tool: 'calc_severance', args: { hire_date: '2023-01-01', last_work_date: '2025-12-31', wages_3months: [3000000, 3000000, 3000000], weekly_hours: 40 } }),
   }).then((x) => x.json());
   step('챗봇 계산 API 퇴직금', '8812389', String(r?.result?.severance_pay));
+  // 261127 needs — 주 시간 없이 부르면 금액 null·needs 에 물을 질문
+  const n = await fetch(`${BASE}/api/tools/calc`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ tool: 'calc_severance', args: { hire_date: '2023-01-01', last_work_date: '2025-12-31', wages_3months: [3000000, 3000000, 3000000] } }),
+  }).then((x) => x.json());
+  step('챗봇 계산 API 주 시간 없음 → 금액 null·needs', 'null weekly_hours', `${n?.result?.severance_pay} ${n?.result?.needs?.[0]?.key}`);
 }
 
 async function drive(id: string) {

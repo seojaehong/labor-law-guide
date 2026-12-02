@@ -208,7 +208,7 @@ function clauseNegated(c: string, w: string): boolean {
  * ok 낱말이 든 절마다 그 서술어가 부정인데 표준 문안(clause)의 같은 낱말은 부정이 아닌가.
  * 「불리한 처우를 하지 아니한다」처럼 표준 문안 자체가 부정형인 금지 조항은 그대로 둔다.
  * 규칙의 ok·keywords 자체가 부정을 품으면 보지 않는다.
- * F3(261127 재홍님 결정) — 줄을 넓게 이어 읽느냐, 「하고·하되·되고·있고」에서 끊느냐에 따라 판정이 갈리면
+ * F3(261127 결정) — 줄을 넓게 이어 읽느냐, 「하고·하되·되고·있고」에서 끊느냐에 따라 판정이 갈리면
  * 어느 한 읽기라도 부정이면 같은 값(미반영·negated = 원문 확인 필요)으로 낸다. 표준 문안도 같은 읽기로 본다.
  */
 const READINGS: [boolean, boolean][] = [[false, false], [true, false], [false, true], [true, true]];

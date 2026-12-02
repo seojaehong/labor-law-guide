@@ -20,7 +20,7 @@ import type { Contract, FixturesInput, WorkBreak, WorkTime } from './types';
 
 export const MONTHLY_BASE_HOURS = 209;
 export const WEEKLY_STANDARD_HOURS = 40.0;
-/** 1일 소정근로시간 상한 — 근로기준법 §50②(1일 8시간). 넘는 시간은 연장근로라 소정에 넣지 않는다(재홍님 261103) */
+/** 1일 소정근로시간 상한 — 근로기준법 §50②(1일 8시간). 넘는 시간은 연장근로라 소정에 넣지 않는다(261103) */
 export const DAILY_SCHEDULED_MAX_MINUTES = 8 * 60;
 /** 규칙들이 함께 쓰는 상수 — 규칙 파일끼리 import 하지 않도록 여기 둔다 */
 export const WAGE_MATH_TOLERANCE = 10;

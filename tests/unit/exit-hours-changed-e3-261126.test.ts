@@ -1,4 +1,4 @@
-// 재홍님 결정 E3(261126) — /exit 「확인용 추정」에도 D3 체크(재직 중 1주 소정근로시간이 15시간 이상과 미만 사이에서 바뀐 적 있음).
+// 결정 E3(261126) — /exit 「확인용 추정」에도 D3 체크(재직 중 1주 소정근로시간이 15시간 이상과 미만 사이에서 바뀐 적 있음).
 // 켜면 퇴직금은 엔진과 같은 문장으로 멈추고, 계산기 링크에 hoursChanged=1 을 싣는다(계산기도 켜진 채 열린다).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ function view(o: { hire?: string; weeklyHours?: number; hoursChanged?: boolean }
   return exitResultView({
     check: severanceCheck(hire, LAST, o.weeklyHours ?? 40),
     // 부르는 쪽이 금액을 넘겨도 체크가 켜져 있으면 쓰지 않아야 한다
-    sev: estimateSeverance(hire, LAST, 3_000_000),
+    sev: estimateSeverance(hire, LAST, 3_000_000, 40),
     lv: estimateLeavePay(3_000_000, 40, 5),
     ent: null,
     unusedLeaveDays: 5,
@@ -40,7 +40,7 @@ describe('E3 — /exit 「시간이 바뀐 적」을 켜면 퇴직금은 엔진 
 
   it('퇴직금 칸은 금액 없이 「계산하지 않음」 — 넘겨받은 추정 금액도 쓰지 않는다', () => {
     const v = view({ weeklyHours: 40, hoursChanged: true });
-    const sev = estimateSeverance(HIRE, LAST, 3_000_000);
+    const sev = estimateSeverance(HIRE, LAST, 3_000_000, 40);
     expect(v.amounts[0]).toEqual({ label: '퇴직금 추정', value: '계산하지 않음' });
     expect(allText(v)).not.toContain(Math.round(sev.amount).toLocaleString('ko-KR'));
     expect(allText(v)).not.toMatch(/요건에 해당/);

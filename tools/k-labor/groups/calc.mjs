@@ -19,8 +19,8 @@ import { headline as hcHeadline, whyLines as hcWhy, leaveLines as hcLeave, tenLi
   leaveMonthsHead as hcLeaveHead, leaveMonthLine as hcLeaveMonth } from '@/app/tools/headcount/copy';
 import { headline as thHeadline, items as thItems, formulaLines as thFormula, NOTICE as TH_NOTICE } from '@/app/tools/take-home-pay/copy';
 import { headline as lpHeadline, formulaLines as lpFormula, effectLines as lpEffect } from '@/app/tools/leave-pay/copy';
-import { calcSeverance, HOURS_CHANGED_MESSAGE } from '@/lib/calc/severance';
-import { calcHolidayPay } from '@/lib/holiday-pay';
+import { calcSeverance, HOURS_CHANGED_MESSAGE, WEEKLY_HOURS_NEED } from '@/lib/calc/severance';
+import { calcHolidayPayChecked } from '@/lib/holiday-pay';
 import { calcProration, calcAbsence } from '@/lib/calc/pay-proration';
 import {
   headline as ppHeadline, effectLines as ppEffect, methodLines as ppMethods, formulaLines as ppFormula, referenceLines as ppReference,
@@ -34,15 +34,18 @@ import * as ordinaryWage from './more/check_ordinary_wage.mjs';
 import * as wageDelay from './more/calc_wage_delay_interest.mjs';
 import * as contractor from './more/check_contractor.mjs';
 import * as monthlyPay from './more/check_monthly_pay.mjs';
+import * as childcareReduction from './more/calc_childcare_reduction_pay.mjs';
 
-const MORE = [ordinaryWage, wageDelay, contractor, monthlyPay];
+const MORE = [ordinaryWage, wageDelay, contractor, monthlyPay, childcareReduction];
 export const calcTools = [
   'check_min_wage', 'calc_weekly_holiday_pay', 'count_regular_workers', 'calc_take_home_pay', 'calc_notice_pay', 'calc_leave_pay',
   'calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance',
   ...MORE.map((m) => m.name),
 ];
-/** 원격(HTTP)판에 실어도 되는 도구 — 전부 */
-export const calcRemoteSafe = [...calcTools];
+/** npm 게시 전까지 원격판에 싣지 않는 도구 — 게시(0.3.3)할 때 이 목록에서 지운다(261127 결정: 병합만으로 원격 MCP 에 먼저 실리지 않게) */
+export const calcRemoteHeld = ['calc_childcare_reduction_pay'];
+/** 원격(HTTP)판에 실어도 되는 도구 — 게시 보류분을 뺀 전부 */
+export const calcRemoteSafe = calcTools.filter((n) => !calcRemoteHeld.includes(n));
 
 const SITE = 'https://yellowenvelope.kr';
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -122,14 +125,15 @@ export function registerCalc(server) {
     {
       title: '주휴수당 계산',
       description:
-        '1주 주휴수당과 한 달 평균을 계산한다(사이트 /tools/weekly-holiday-pay 와 같은 엔진). 주휴수당 = 시급 × 1일 소정근로시간, 1일 소정근로시간 = 1주 소정근로시간 ÷ 통상근로자 1주 소정근로일 수(보통 5일, 8시간까지). 주 15시간 미만이면 없고, 그 주 소정근로일을 개근해야 생긴다. 퇴사하는 주는 1주(회사가 정한 연속 7일)의 마지막 날(7일째)까지 근로관계가 이어져야 생기므로(주휴일 요일과 상관없음), 퇴사일(근로관계 마지막 날, 마지막으로 출근한 날이 아니다. 인사기록·4대보험의 상실일은 그다음 날)이 7일째 전이면 없다(임금근로시간과-1736(2021. 8. 4.)). 그 주 첫날보다 늦게 입사한 주는 직접 다룬 행정해석을 찾지 못했고 입사일부터 7일을 채우면 생긴다고 보는 해석(임금근로시간과-1743 취지)도 있어 금액을 내지 않는다(status joined-unclear, amount null — 확인 필요, checkNote 에 확인할 것). 같은 주에 입사·퇴사했으면 둘 다 true 로 넣는다(7일째 전 퇴사가 앞서 0원).',
+        '1주 주휴수당과 한 달 평균을 계산한다(사이트 /tools/weekly-holiday-pay 와 같은 엔진). 주휴수당 = 시급 × 1일 소정근로시간, 1일 소정근로시간 = 1주 소정근로시간 ÷ 통상근로자 1주 소정근로일 수(보통 5일, 8시간까지). 주 15시간 미만이면 없고, 그 주 소정근로일을 개근해야 생긴다. 퇴사하는 주는 1주(회사가 정한 연속 7일)의 마지막 날(7일째)까지 근로관계가 이어져야 생기므로(주휴일 요일과 상관없음), 퇴사일(근로관계 마지막 날, 마지막으로 출근한 날이 아니다. 인사기록·4대보험의 상실일은 그다음 날)이 7일째 전이면 없다(임금근로시간과-1736(2021. 8. 4.)). 그 주 첫날보다 늦게 입사한 주는 직접 다룬 행정해석을 찾지 못했고 입사일부터 7일을 채우면 생긴다고 보는 해석(임금근로시간과-1743 취지)도 있어 금액을 내지 않는다(status joined-unclear, amount null — 확인 필요, checkNote 에 확인할 것). 같은 주에 입사·퇴사했으면 둘 다 true 로 넣는다(7일째 전 퇴사가 앞서 0원). ' +
+        'fullAttendance·joinedMidWeek·endsBeforeWeekEnd 는 사용자가 말한 값만 넣는다 — 평상 주면 joinedMidWeek·endsBeforeWeekEnd 를 false 로 넣는다. 비우면 금액을 내지 않고(status needs-input, amount null) needs 에 물을 질문이 온다(15시간 미만·7일째 전 퇴사·결근처럼 어느 답이든 0원이면 묻지 않는다). needs 의 question 을 사용자에게 묻고 답을 넣어 다시 부른다.',
       inputSchema: {
         hourlyWage: z.number().describe('시급(원)'),
         weeklyHours: z.number().describe('1주 소정근로시간(4주 평균, 연장근로 제외)'),
-        fullAttendance: z.boolean().optional().describe('그 주 소정근로일을 모두 나왔나(기본 true)'),
+        fullAttendance: z.boolean().optional().describe('그 주 소정근로일을 모두 나왔나. 비우면 금액 없이 needs 로 묻는다(종전 기본 true 는 없앴다)'),
         fullTimeDays: z.number().int().optional().describe('같은 일을 하는 통상근로자의 1주 소정근로일 수(기본 5)'),
-        joinedMidWeek: z.boolean().optional().describe('입사한 주에만: 입사일이 그 주(연속 7일)의 첫날보다 늦으면 true(예: 월~일 주에 수요일 입사). true 면 금액을 내지 않고 확인 필요(joined-unclear)로 멈춘다 — 0원이 아니다. 그 주 첫날 입사·평상 주는 비운다'),
-        endsBeforeWeekEnd: z.boolean().optional().describe('퇴사하는 주에만: 퇴사일(근로관계가 이어진 마지막 날 — 마지막으로 출근한 날이 아니고, 인사기록·4대보험의 상실일은 그다음 날이라 그 날짜도 아니다)이 그 주(연속 7일)의 마지막 날(7일째) 전이면 true(월~일 주에 금요일 퇴사, 주휴일이 수요일이어도 목요일 퇴사면 true), 7일째이거나 그 뒤면 false(일요일 퇴사). 평상 주는 비운다'),
+        joinedMidWeek: z.boolean().optional().describe('입사한 주에만: 입사일이 그 주(연속 7일)의 첫날보다 늦으면 true(예: 월~일 주에 수요일 입사). true 면 금액을 내지 않고 확인 필요(joined-unclear)로 멈춘다 — 0원이 아니다. 그 주 첫날 입사·평상 주는 false. 비우면 금액 없이 needs 로 묻는다'),
+        endsBeforeWeekEnd: z.boolean().optional().describe('퇴사하는 주에만: 퇴사일(근로관계가 이어진 마지막 날 — 마지막으로 출근한 날이 아니고, 인사기록·4대보험의 상실일은 그다음 날이라 그 날짜도 아니다)이 그 주(연속 7일)의 마지막 날(7일째) 전이면 true(월~일 주에 금요일 퇴사, 주휴일이 수요일이어도 목요일 퇴사면 true), 7일째이거나 그 뒤면 false(일요일 퇴사). 퇴사하는 주가 아닌 평상 주도 false. 비우면 금액 없이 needs 로 묻는다'),
         // G4 R9(261127) — 옛 입력(주휴일 전 퇴사)을 스키마가 조용히 버리면 평상 주로 계산돼 금액이 나간다. 받아서 거절한다
         endsBeforeRestDay: z.unknown().optional().describe('없어진 입력 — 넣으면 계산하지 않고 거절한다. 퇴사하는 주는 endsBeforeWeekEnd 로 넣는다'),
       },
@@ -141,9 +145,11 @@ export function registerCalc(server) {
         if (endsBeforeRestDay !== undefined) {
           throw new Error('endsBeforeRestDay(퇴사일이 주휴일 전인가)는 없어진 입력입니다. 퇴사일이 그 주(연속 7일)의 마지막 날(7일째) 전인지 endsBeforeWeekEnd(true/false)로 다시 넣어 주세요.');
         }
-        const r = calcWeeklyHoliday({ ...input, fullAttendance: input.fullAttendance ?? true });
+        // 261127 — 개근을 비우면 개근으로 보지 않는다(종전 ?? true). 엔진이 비운 사실을 needs 로 돌려준다
+        const r = calcWeeklyHoliday(input);
         const headline =
           r.status === 'under15' ? [`1주 ${hoursText(a.weeklyHours)}이면 주휴수당이 없습니다.`, '4주를 평균한 1주 소정근로시간이 15시간 미만입니다.']
+            : r.status === 'needs-input' ? ['이번 주 주휴수당은 금액을 내지 않습니다.', '금액을 정하려면 needs 의 사실을 알아야 합니다.']
             : r.status === 'joined-unclear' ? WHP_JOINED
             : r.status === 'ended' ? WHP_ENDED
             : r.status === 'absent' ? ['이번 주는 주휴수당이 없습니다.', '그 주 소정근로일을 모두 나와야 생깁니다.']
@@ -155,7 +161,7 @@ export function registerCalc(server) {
           ...(span ? { basisNote: span } : {}),
           // 입사 주 — 무엇을 확인할지(웹 nextNote 와 같은 공통 문장, G4 R4). 다시 계산하는 방법만 입력 이름으로
           ...(r.status === 'joined-unclear'
-            ? { checkNote: `${WHP_JOINED_NEXT} 입사일이 그 주 첫날이었다면 joinedMidWeek 를 비우고 다시 계산합니다.` }
+            ? { checkNote: `${WHP_JOINED_NEXT} 입사일이 그 주 첫날이었다면 joinedMidWeek 를 false 로 넣어 다시 계산합니다.` }
             : {}),
           basis: [
             '근로기준법 제55조제1항(유급휴일)', '근로기준법 시행령 별표2 제2호나목(1일 소정근로시간)', '근로기준법 제18조제3항(주 15시간 미만)', '근로기준법 시행령 제30조제1항(개근)',
@@ -309,7 +315,7 @@ export function registerCalc(server) {
         dailyHours: z.number().describe('1일 소정근로시간'),
         hireDate: z.string().describe('입사일 YYYY-MM-DD'),
         dismissalDate: z.string().describe('해고일(근로관계가 끝나는 날) YYYY-MM-DD'),
-        noticeDate: z.string().optional().describe('해고를 알린 날 YYYY-MM-DD. noticed 를 주지 않고 이 값도 비우면 예고하지 않은 것으로 본다. 빈 문자열은 오류'),
+        noticeDate: z.string().optional().describe('해고를 알린 날 YYYY-MM-DD. noticed 를 주지 않고 이 값도 비우면 금액 없이 needs 로 묻는다(종전에는 예고하지 않은 것으로 봤다). 알리지 않았으면 noticed false 를 넣는다. 빈 문자열은 오류'),
         noticed: z.boolean().optional().describe('해고를 예고했는가. true 인데 noticeDate 가 없거나, false 인데 noticeDate 가 있으면 계산할 수 없어 오류를 낸다'),
         partTime: z.object({
           fullTimeWeeklyDays: z.number().optional().describe('같은 일을 하는 통상 근로자의 1주 소정근로일 수(1~7, 기본 5). 4주 평균이라 소수도 받는다 — 4주 교대 5·4·5·4일이면 4.5'),
@@ -326,6 +332,8 @@ export function registerCalc(server) {
           noticed: ['해고예고수당이 없습니다.', `해고일 ${r.noticeDays}일 전에 예고했습니다.`],
           short: [`해고예고수당은 ${won(r.amount)}입니다.`, `예고가 해고일 ${r.noticeDays}일 전이라 30일에 못 미쳐 30일분 전액입니다.`],
           pay: [`해고예고수당은 ${won(r.amount)}입니다.`, '30일 전에 예고하지 않았으면 30일분 통상임금입니다.'],
+          // 261127 — 예고 여부를 비우면 「예고 안 함」으로 보지 않는다(종전에는 30일분을 냈다)
+          'needs-input': ['해고예고수당은 금액을 내지 않습니다.', '금액을 정하려면 needs 의 사실(해고를 미리 알렸는지)을 알아야 합니다.'],
         }[r.status];
         // 261126 G4 I6 — partTime 을 빼면 단시간 산식을 쓰지 않는다. 주 소정이 40시간보다 짧거나 주 시간을 모르면 알린다(금액은 그대로)
         const paid = r.status === 'pay' || r.status === 'short';
@@ -375,7 +383,7 @@ export function registerCalc(server) {
         otherPaidHours: z.boolean().optional().describe('주휴 말고 소정근로시간 밖에 유급으로 정한 시간(토요일 유급 등)이 있다 — 월급·주급이면 계산하지 않는다'),
         promotion: z.enum(['none', 'claimed', 'unknown']).optional().describe('회사가 사용 촉진을 했다고 하는가(금액은 바뀌지 않는다)'),
         arisenBeforeTermination: z.boolean().optional().describe('퇴직: 퇴직 전에 이미 지급 사유가 생겨 있던 수당인가(퇴직금 평균임금 산입 표시)'),
-        alreadyPaid: z.number().optional().describe('회사가 지급했거나 지급하려는 금액(대조용)'),
+        alreadyPaid: z.number().optional().describe('회사가 연차수당으로 지급했거나 지급하려는 금액(대조용). 급여명세서에 연차수당으로 따로 적힌 금액이 있으면 그 합계를 넣는다. 모르거나 구분되지 않으면 비운다 — 0 은 회사가 지급한 돈이 없을 때만 넣는다. 결과 difference 는 넣은 두 금액을 뺀 값이고 회사가 더 줄 돈을 정한 것이 아니다(같은 연차 일수·같은 기간의 돈인지는 보지 않는다)'),
         asOf: z.string().optional().describe('기준일 YYYY-MM-DD(기본 오늘, 조문 번호 표시)'),
       },
       annotations: READ_ONLY,
@@ -389,6 +397,7 @@ export function registerCalc(server) {
           formula: lpFormula(r),
           effect: lpEffect(r),
           result: r,
+          needs: r.needs, assumptions: r.assumptions,
           basis: [`근로기준법 ${r.payArticle}(통상임금 또는 평균임금 지급)`, '근로기준법 시행령 제6조(통상임금)', '대법원 2005. 5. 27. 선고 2003다48549 판결(근로관계가 끝나도 수당 청구권은 남는다)'],
           site: `${SITE}/tools/leave-pay`,
         });
@@ -413,7 +422,10 @@ export function registerCalc(server) {
         annualBonus: z.number().min(0).optional().describe('퇴직 전 1년 동안 받은 상여금 총액(원) — 3/12을 더한다'),
         annualLeavePay: z.number().min(0).optional().describe('퇴직 전 1년 연차수당 중 평균임금에 넣는 금액(원) — 3/12을 더한다'),
         dailyOrdinaryWage: z.number().min(0).optional().describe('1일 통상임금(원, 알면) — 평균임금보다 높으면 이 값으로 계산한다(근로기준법 제2조제2항)'),
-        weeklyHours: z.number().min(0).max(168).describe('4주 평균 1주 소정근로시간 — 15시간 미만이면 지급 대상이 아니다(근로자퇴직급여 보장법 제4조제1항 단서)'),
+        // 🔴 선택 입력이어야 한다. #298 에서 필수가 되며 기존 3필드 호출(hireDate·lastWorkDate·wageTotal)이
+        //    핸들러에 닿기도 전에 거절됐다(#307). 엔진은 시간을 모르면 `hours-unknown` 으로 돌려주도록
+        //    설계돼 있다(src/lib/calc/severance.ts: hours15 === null). 필수로 두면 그 분기가 영원히 안 쓰인다.
+        weeklyHours: z.number().min(0).max(168).optional().describe('4주 평균 1주 소정근로시간 — 15시간 미만이면 지급 대상이 아니다(근로자퇴직급여 보장법 제4조제1항 단서). 비우면 지급 대상인지 따지지 않고 금액도 내지 않는다(status=hours-unknown, amount null) — needs 의 question 을 사용자에게 묻고 답을 넣어 다시 부른다. 미입력을 대상·비대상으로 단정하지 않는다'),
         excludedDays: z.number().int().min(0).optional().describe('산정기간 중 평균임금에서 빼는 기간의 일수 — 산정기간 일수에서 뺀다. 근로기준법 시행령 제2조제1항: 수습을 시작한 날부터 3개월 이내의 기간·사용자 귀책 휴업·출산전후휴가와 유산·사산 휴가·업무상 요양·육아휴직·쟁의행위·병역 등 의무 이행 기간(그 기간에 임금을 받았으면 빼지 않는다, 제7호 단서)·사용자 승인 휴업. 남녀고용평등법 제19조의3제4항: 육아기 근로시간 단축 기간. 남녀고용평등법 제22조의4제4항: 가족돌봄 등을 위한 근로시간 단축 기간'),
         excludedWage: z.number().min(0).optional().describe('그 제외기간에 받은 임금(원) — wageTotal 에 들어 있는 금액이라 임금총액에서 뺀다. excludedDays 가 0보다 크면 반드시 넣는다(받지 않았으면 0). 비우면 오류, 임금총액과 같으면(남은 기간 임금 0) 오류'),
         hoursChanged: z.boolean().optional().describe('재직 중 1주 소정근로시간이 15시간 이상과 미만 사이에서 바뀐 적이 있으면 true — 계산하지 않고 오류로 이 글을 돌려준다(weeklyHours 한 값으로 셀 수 없다): ' + HOURS_CHANGED_MESSAGE),
@@ -429,12 +441,15 @@ export function registerCalc(server) {
           eligible: [`퇴직금은 ${won(r.amount)}입니다.`, formula],
           'under-1y': ['계속근로 기간이 1년이 되지 않아 퇴직금 지급 대상이 아닙니다.', `퇴직일 ${r.retirementDate}까지 재직 ${r.serviceDays}일입니다(근로자퇴직급여 보장법 제4조제1항). 같은 식으로 세면 ${won(r.amount)}입니다.`],
           'under-15h': ['4주 평균 1주 소정근로시간이 15시간 미만이라 퇴직금 지급 대상이 아닙니다.', `1주 ${a.weeklyHours}시간입니다(근로자퇴직급여 보장법 제4조제1항 단서). 같은 식으로 세면 ${won(r.amount)}입니다.`],
-          'hours-unknown': ['1주 소정근로시간을 몰라 지급 대상인지는 따지지 않았습니다.', `같은 식으로 세면 ${won(r.amount)}입니다.`],
+          // 261127 — needs 가 남으면 「같은 식으로 세면」 금액도 내지 않는다(호출한 AI 가 뒤 문장만 옮기면 개별 금액이 된다). #308 로 weeklyHours 가 선택 입력이라 이 분기에 실제로 닿는다
+          'hours-unknown': ['1주 소정근로시간을 몰라 금액을 내지 않습니다.', WEEKLY_HOURS_NEED.why],
         }[r.status];
         if (r.eligible && r.applied === 'ordinary') headline.push(`1일 평균임금 ${dec2(r.dailyAverage)}원이 1일 통상임금보다 낮아 통상임금으로 계산했습니다(근로기준법 제2조제2항).`);
         if (r.excludedDays > 0) headline.push(`산정기간 ${r.periodDays}일 중 제외기간 ${r.excludedDays}일을 빼고 ${r.averageDays}일로 나눴습니다(근로기준법 시행령 제2조제1항 등).`);
         return text({
           ok: true, headline, result: r,
+          // 공통 형식(src/lib/calc/needs.ts) — needs 가 있으면 result.amount 는 null 이고 needs 의 question 을 사용자에게 묻는다
+          needs: r.needs, assumptions: [],
           notice: '1주 소정근로시간이 15시간 이상과 미만 사이에서 바뀐 적이 있으면 hoursChanged: true 로 다시 부릅니다 — 이 계산은 시간 한 값으로 셉니다. 퇴직소득세는 calc_retirement_tax 로 계산합니다. 55세 전 퇴직이면 퇴직금은 IRP(개인형퇴직연금) 계정으로 옮겨 지급하는 것이 원칙이고(근로자퇴직급여 보장법 제9조제2항), 그때는 지급할 때 퇴직소득세를 떼지 않아 이전액이 퇴직금 전액입니다(소득세법 제146조제2항). calc_retirement_tax 의 받는 방법 기본값은 현금 수령이고, IRP 이전은 payout: irp 로 고릅니다.',
           basis: ['근로자퇴직급여 보장법 제8조제1항(30일분 이상의 평균임금 × 계속근로기간 1년)', '근로기준법 제2조제1항제6호(평균임금)·제2항(평균임금이 통상임금보다 적으면 통상임금)', '근로자퇴직급여 보장법 제4조제1항(계속근로기간 1년 이상·4주 평균 1주 15시간 이상)', '근로기준법 시행령 제2조제1항(평균임금 산정기간에서 빼는 기간)'],
           site: `${SITE}/tools/severance.html`,
@@ -444,6 +459,8 @@ export function registerCalc(server) {
 
   // ── 공휴일 근로 수당 ──
   const HOLIDAY_KIND = { labor_day: '노동절(5월 1일)', public_holiday: '관공서 공휴일' };
+  // 엔진 입력 이름 → MCP 입력 이름(needs·assumptions 의 key 는 호출한 AI 가 다시 넣을 이름이어야 한다)
+  const HOLIDAY_KEY = { weekly_hours: 'weeklyHours', paid_continuously: 'paidContinuously', monthly_hours: 'monthlyHours', daily_hours: 'dailyHours' };
   server.registerTool(
     'calc_holiday_pay',
     {
@@ -451,7 +468,8 @@ export function registerCalc(server) {
       description:
         '노동절(5월 1일)·관공서 공휴일에 일했을 때 더 주는 임금을 계산한다(사이트 /tools/holiday-pay 와 같은 엔진). 상시 5명 이상이면 휴일근로 8시간까지 1.5배·8시간 넘는 부분 2배, 야간(22시~6시) 0.5배 가산. ' +
         'total 은 그날 일한 대가(휴일근로 임금 1.0배 + 가산)로 월급·일용·시급제가 같다 — 월급제는 월급 외에 더 줄 금액이다(월급에 들어 있는 것은 쉬어도 받는 유급휴일 1일분). ' +
-        '일용·시급제의 유급휴일 1일분은 total 과 따로 result.paid_holiday_day 에 받는 조건과 함께 낸다. 4명 이하 사업장은 가산하지 않고, 관공서 공휴일은 유급휴일 의무도 없다(노동절은 규모와 상관없이 유급휴일). 야간 시간은 일한 시간을 넘을 수 없다.',
+        '일용·시급제의 유급휴일 1일분은 total 과 따로 result.paid_holiday_day 에 받는 조건과 함께 낸다. 4명 이하 사업장은 가산하지 않고, 관공서 공휴일은 유급휴일 의무도 없다(노동절은 규모와 상관없이 유급휴일). 야간 시간은 일한 시간을 넘을 수 없다. ' +
+        '사용자가 말한 값만 넣는다 — 시급제 관공서 공휴일(또는 시급에 주휴 포함)의 weeklyHours, 일용직의 paidContinuously 를 비우면 금액을 내지 않고(status needs-input, result.total null) needs 에 물을 질문이 온다. needs 의 question 을 사용자에게 묻고 답을 넣어 다시 부른다. 넣지 않아 기본값을 쓴 것(월 209시간·1일 8시간)은 assumptions 에 온다.',
       inputSchema: {
         workerType: z.enum(['monthly', 'daily', 'hourly']).describe('monthly = 월급제 · daily = 일용직(일급) · hourly = 시급제'),
         fivePlus: z.boolean().describe('상시 근로자 5명 이상'),
@@ -462,10 +480,10 @@ export function registerCalc(server) {
         monthlyHours: z.number().optional().describe('월급제: 월 소정근로시간(기본 209)'),
         dailyWage: z.number().optional().describe('일용직: 일급(원)'),
         dailyHours: z.number().optional().describe('일용직: 1일 근로시간(기본 8)'),
-        paidContinuously: z.boolean().optional().describe('일용직: 같은 사업장에서 계속 일해 왔다(기본 true). false = 하루만 일하고 끝난 경우라 휴일 가산은 보지 않고, 5명 이상이면 연장(1일 8시간 초과)·야간 가산만 계산한다'),
+        paidContinuously: z.boolean().optional().describe('일용직: 같은 사업장에서 계속 일해 왔다. 비우면 금액 없이 needs 로 묻는다(종전 기본 true 는 없앴다). false = 하루만 일하고 끝난 경우라 휴일 가산은 보지 않고, 5명 이상이면 연장(1일 8시간 초과)·야간 가산만 계산한다'),
         hourlyWage: z.number().optional().describe('시급제: 시급(원)'),
         hourlyIncludesWeekly: z.boolean().optional().describe('시급제: 시급에 주휴수당이 들어 있다'),
-        weeklyHours: z.number().optional().describe('시급제: 1주 소정근로시간'),
+        weeklyHours: z.number().optional().describe('시급제: 1주 소정근로시간(4주 평균, 연장근로 제외). 관공서 공휴일이거나 시급에 주휴가 들어 있으면 비울 때 금액 없이 needs 로 묻는다'),
       },
       annotations: READ_ONLY,
     },
@@ -475,16 +493,29 @@ export function registerCalc(server) {
         let input;
         if (a.workerType === 'monthly') {
           if (!(a.monthlyPay > 0)) throw new Error('월 통상임금 항목 합계를 입력해주세요.');
-          input = { ...common, worker_type: 'monthly', monthly_pay: a.monthlyPay, monthly_hours: a.monthlyHours || 209 };
+          input = { ...common, worker_type: 'monthly', monthly_pay: a.monthlyPay, monthly_hours: a.monthlyHours };
         } else if (a.workerType === 'daily') {
           if (!(a.dailyWage > 0)) throw new Error('일급을 입력해주세요.');
-          input = { ...common, worker_type: 'daily', daily_wage: a.dailyWage, daily_hours: a.dailyHours || 8, paid_continuously: a.paidContinuously ?? true };
+          // 261127 — 계속 근로 여부를 비우면 계속 근로로 보지 않는다(종전 ?? true). 엔진이 needs 로 돌려준다
+          input = { ...common, worker_type: 'daily', daily_wage: a.dailyWage, daily_hours: a.dailyHours, paid_continuously: a.paidContinuously };
         } else {
           if (!(a.hourlyWage > 0)) throw new Error('시급을 입력해주세요.');
-          input = { ...common, worker_type: 'hourly', hourly_wage: a.hourlyWage, hourly_includes_weekly: !!a.hourlyIncludesWeekly, weekly_hours: a.weeklyHours || 0 };
+          // 261127 — 주 시간을 비우면 0 으로 보지 않는다(종전 || 0 은 15시간 미만 검사를 건너뛰었다)
+          input = { ...common, worker_type: 'hourly', hourly_wage: a.hourlyWage, hourly_includes_weekly: !!a.hourlyIncludesWeekly, weekly_hours: a.weeklyHours };
         }
-        const r = calcHolidayPay(input);
+        const checked = calcHolidayPayChecked(input);
+        const needs = checked.needs.map((n) => ({ ...n, key: HOLIDAY_KEY[n.key] ?? n.key }));
+        const assumptions = checked.assumptions.map((x) => ({ ...x, key: HOLIDAY_KEY[x.key] ?? x.key }));
         const day = HOLIDAY_KIND[a.holidayKind];
+        if (checked.status === 'needs-input') {
+          return text({
+            ok: true, status: 'needs-input', needs, assumptions,
+            headline: [`${day}에 일한 대가는 금액을 내지 않습니다.`, '금액을 정하려면 needs 의 사실을 알아야 합니다.'],
+            result: { total: null },
+            site: `${SITE}/tools/holiday-pay`,
+          });
+        }
+        const { status: _s, needs: _n, assumptions: _x, ...r } = checked;
         const premium = r.total - r.regular_pay_equivalent;
         // 통상시급은 끝수 그대로 온다 — 소수 둘째 자리까지 보인다(사이트와 같은 표시)
         const hourly = `${(Math.round(r.base_hourly * 100) / 100).toLocaleString('ko-KR')}원`;
@@ -495,7 +526,7 @@ export function registerCalc(server) {
           ? [`${day}에 ${hoursText(common.worked_hours)} 일했을 때 월급 외에 더 줄 금액은 ${won(r.total)}입니다.`, r.paid_holiday_day.status === 'in_monthly_pay' ? `${parts}. 쉬어도 받는 유급휴일 1일분은 월급에 들어 있습니다.` : r.paid_holiday_day.note]
           : [`${day}에 ${hoursText(common.worked_hours)} 일한 대가는 ${won(r.total)}입니다.`, `${parts}.`, r.paid_holiday_day.note];
         return text({
-          ok: true, headline, result: { ...r, base_hourly: Math.round(r.base_hourly * 100) / 100 },
+          ok: true, status: 'ok', needs, assumptions, headline, result: { ...r, base_hourly: Math.round(r.base_hourly * 100) / 100 },
           basis: r.legal_basis,
           site: `${SITE}/tools/holiday-pay`,
         });

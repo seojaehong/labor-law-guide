@@ -106,6 +106,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
 | `calc` | `calc_wage_delay_interest` | 늦게 준 임금·퇴직금의 지연이자(연 20%) — 퇴직 정산분은 마지막 근무일 + 14일, 재직 중 임금은 정기지급일부터 |
 | `calc` | `check_contractor` | 3.3% 계약(도급·프리랜서)이 근로자에 가까운지 — 질문 8개의 답으로 요소별 정리 |
 | `calc` | `check_monthly_pay` | 월급 대조 — 중도입사·중도퇴사·결근 공제·시급제 주휴가 있는 달의 월급을 다시 계산해 받은 금액과 나란히(이름·주민등록번호는 받지 않음) |
+| `calc` | `calc_childcare_reduction_pay` | 육아기 근로시간 단축 급여(앞 10시간분 월 통상임금 100%·나머지 80%, 곱하기 전 상한·하한, 1개월 미만 일할, 지급대상 기간이 속한 날의 판) + 사업주 출산육아기 고용안정장려금(단축 지원금·처음 허용 추가분·업무분담 지원금)과 신청 시기. 요건은 충족·미충족·확인 필요로 나누고, 빠진 사실은 `needs`. 회사가 주는 단축 후 임금은 계산하지 않음 |
 | `leave` | `calc_annual_leave` | 입사일 기준 연차 발생일수(1년 미만 월 1일·15일·2년마다 1일, 최대 25일) |
 | `leave` | `settle_leave_on_exit` | 퇴직 때 연차 재정산 — 입사일 기준 누계와 회계연도 부여 누계 중 유리한 쪽에서 쓴 일수를 뺀 일수 |
 | `leave` | `calc_attendance_rate` | 출근율 — 연차 발생 요건(1년 80% 이상)을 출근으로 보는 날·빼는 날을 나눠 계산 |
@@ -128,8 +129,8 @@ npx -y k-labor call check_min_wage args.json --groups calc
 | `nosa` | `export_council_vault` | **로컬 전용(파일 쓰기).** 기록 폴더 → 옵시디언 보관함(노드 = md 파일, YAML 앞머리 + `[[위키링크]]`; 선은 안건 ID·결과·법조문 분류·제안 측·이행 기록에서만, 자유 글은 링크가 되지 않게) + `_대시보드.md`(미이행·기한 경과 의결, 3회 이상 이월, 1년간 다루지 않은 제20조제1항 호, 정기회의 간격, 보고사항 누락, 고충 통보 기한 경과) · 고충 노드(협의회 부의 선) + `_회의록대장.md·.xlsx`(서명·공지·보존 만료·해시 점검). 덮어쓰지 않고, 대소문자만 다른 안건 ID 는 막습니다. 같은 기록 폴더를 사이트 [노사협의회 회의록 그래프](https://yellowenvelope.kr/tools/council-graph)에서 열면 브라우저 안에서 그래프로 봅니다 |
 | `nosa` | `import_council_minutes` | **로컬 전용(파일 쓰기).** 옛 회의록(hwp·hwpx·docx·pdf·txt·png·jpg)을 기록 폴더로 가져오기. ① 글자·SHA-256·기록 폴더의 회의 키와 안건 ID 를 돌려줌(쓰지 않음) → ② 모델이 원문에서 읽은 구조(회의·정원·안건 ID·제목·구분·법조문·제안 측·결과·이월)를 넣으면 도구가 확인(구분과 결과의 짝·ID·날짜·원문에 개최일과 제목이 있는지·원본 변경)하고 「가져옴 — 확인 전」 `.json` 을 씀. 원본은 옮기지 않고 경로·해시만, 확인(`record_council_history` 가져옴 확인) 전에는 잇지 않음, 제목만 비슷하면 「후보」. 글자층 없는 pdf 쪽·사진은 이 PC 안에서 문자 인식(tesseract.js 한국어, 네트워크 없음 — optionalDependencies)으로 읽고 `ocrPages` 로 알림 |
 | `nosa` | `make_council_rules_comparison` | **로컬 전용(파일 쓰기).** 현행·개정 협의회규정(글 또는 hwp·hwpx·docx·pdf·txt 파일) → 신·구조문대비표. `check_council_rules` 와 같은 조·항·호 나누기로 표지·조·항·호·부칙·별지 서식을 글자 비슷한 것끼리 짝지음(번호가 밀린 호도 내용으로), 바뀐 곳만 「현 행 \| 개 정 안」 줄로, 바뀐 어절에 양쪽 밑줄, 안 바뀐 항·호는 「(생략)」/「(현행과 같음)」, 「<신 설>」/「<삭 제>」. 마크다운을 돌려주고 docx·hwpx(가로 A4, 쪽을 넘는 표)·xlsx(밑줄 없음)를 씀. 덮어쓰지 않음 |
-| `forms` | `list_hr_forms` | 모성보호·일가정 양립 서식 7종(법정 서식 「출산전후휴가(배우자 출산전후휴가)ㆍ육아휴직 통합 신청서」(시행규칙 별지 제7호의2, 원본 칸에 그대로 채움) + 사내 서식 6종: 육아휴직·단기 육아휴직·배우자 출산전후휴가·난임치료휴가 신청서, 육아휴직 허용·단기 육아휴직 시기변경 통지서)의 칸(이름·종류·필수·선택지)과 근거 조문. 원격판에도 있음 |
-| `forms` | `check_hr_form` | 파일을 만들지 않고 칸 검사 — problems(빈 필수 칸·날짜 형식·주민등록번호 모양) / notes(신청 기한 30일·7일 전, 기간 1년·추가 6개월, 출산예정일 50일 전·출산일부터 120일, 연 6일, 허용 통지 14일 같은 조문 대조 안내) / 원고. 이름이 실리므로 로컬 전용 |
+| `forms` | `list_hr_forms` | 모성보호·일가정 양립 서식 13종(법정 서식 「출산전후휴가(배우자 출산전후휴가)ㆍ육아휴직 통합 신청서」(시행규칙 별지 제7호의2, 원본 칸에 그대로 채움) + 사내 서식 11종: 출산전후휴가·육아휴직·단기 육아휴직·배우자 출산전후휴가·난임치료휴가 신청서, 임신기·육아기 근로시간 단축 신청서, 육아기 근로시간 단축 근로조건 서면, 가족돌봄휴직·가족돌봄휴가 신청서, 육아휴직 허용·단기 육아휴직 시기변경 통지서)의 칸(이름·종류·필수·선택지)과 근거 조문. 원격판에도 있음 |
+| `forms` | `check_hr_form` | 파일을 만들지 않고 칸 검사 — problems(빈 필수 칸·날짜 형식·주민등록번호 모양) / notes(신청 기한 30일·7일·3일 전, 기간 1년·추가 6개월, 출산전후휴가 90·100·120일, 육아기 단축 주 15~35시간·1회 1개월 이상, 가족돌봄휴직 1회 30일 이상·연간 90일, 가족돌봄휴가 연간 10일, 출산예정일 50일 전·출산일부터 120일, 연 6일, 허용 통지 14일 같은 조문 대조 안내) / 원고. 이름이 실리므로 로컬 전용 |
 | `forms` | `make_hr_form` | **로컬 전용(파일 쓰기).** 칸 검사 뒤 서식을 한글(hwpx)로. 주민등록번호 칸 없음(생년월일만). 덮어쓰지 않고, 호출끼리 상태가 없어 여러 건을 동시에 불러도 된다. 웹판 https://yellowenvelope.kr/tools/hr-forms |
 | `docs` | `make_hwpx_from_markdown` | **로컬 전용(파일 쓰기).** 마크다운 원고 → 한글(hwpx). 제목 4단계(## 앞 □, Ⅰ~Ⅹ 장 앞 쪽나눔) · 본문 굵게 · 판례 번호 자동 굵게 · 목록 · 표(머리행 음영·반복, 열 폭 자동, 정렬, 칸 안 줄바꿈, 7열 이상 작은 글자, 긴 표는 쪽을 넘김, 칸은 어절 단위 줄 나눔·줄간격 150%) · 끝 15줄 안 날짜 줄부터 서명부 · 쪽번호. 프리셋 internal(행간 160%·여백 20mm)·tribunal(행간 200%·위 45·아래 30mm). `orientation: 'landscape'` = A4 가로(표 폭·배치도 가로 본문 폭, 양식 모드에서는 양식 쪽 설정 우선) · `tableLineSpacing` = 표 칸 줄간격 100~250%(기본 150). 제목 앞·뒤 간격(h1 16/6·h2 12/3·h3 8·h4 6pt, 문서 첫 제목·쪽 나눔 제목은 앞 간격 0), 본문·제목·표 칸 모두 어절 단위 줄 나눔. 양식 모드 `templateSamples.cell`·`cellHead` = 표 칸·머리행 칸 모양을 양식에서 이식(테두리·음영은 엔진 것). `features.table.align: 'left'` = 표 본문 칸 왼쪽 정렬(양식 칸이 양쪽 정렬이라 좁은 칸 글자가 벌어질 때, 양식 칸 문단을 복제해 정렬만 바꿈 · 가운데·오른쪽 칸과 머리행은 그대로 · 기본 = 종전). 병합 칸·밑줄·인용 블록·링크는 못 만들고 `leftovers` 로 알림. 덮어쓰지 않음 |
 | `docs` | `read_hwp_as_markdown` | **로컬 전용(파일 쓰기).** 한글(HWP 5.x·hwpx) → 마크다운 파일. 병합 표는 colspan·rowspan HTML 표로 남김. `layout`: `visual`(기본, 읽기용) · `keep`(원본 표 구조 그대로 — `patch_hwp_from_markdown` 으로 되쓸 원고). 그림 추출·OCR 안 함. 일부만 읽음·손상 복구·빈 본문·배포용 안내문뿐이면 파일은 쓰고 `ok:false`·`incomplete:true`·`problems`. 본문은 응답에 싣지 않고 파일로만(응답은 주민번호 모양을 가림) |
@@ -146,13 +147,24 @@ npx -y k-labor call check_min_wage args.json --groups calc
 | `office` | `make_xlsx_from_spec` / `make_xlsx_from_spec_bytes` | 사양(JSON)으로 서식 만들기 — 시트·열·머리행·병합·유효성 목록·틀고정·A4 가로 인쇄 |
 | `office` | `make_meeting_pptx` / `make_meeting_pptx_bytes` | 회의 스냅숏(JSON) → 위험성평가 회의 덱(pptx, A4 가로) — 회의 전 검토안 / 회의 후 확정본, 장마다 상태 배지·notes 근거 목록 |
 | `office` | `extract_pptx` / `extract_pptx_bytes` | pptx 의 장별 도형 글자·표·notes 읽기 |
+| `office` | `make_docx_from_markdown` / `make_docx_from_markdown_bytes` | 마크다운 → 워드(docx). 한글 변환과 같은 서식(휴먼명조·제목 크기·표·쪽번호), 줄간격 고정값, internal / tribunal, A4 세로·가로 |
 | `docs` | `stamp_exhibit_pdf` | **로컬 전용(파일 쓰기).** 제출 서증 PDF 첫 장 상단 여백에 세로형 호증 표시(10×50mm, 「사 제19호증」·「소갑 제9호증의 1」·번호 빈칸)를 그려 새 PDF 로. 첫 장에만, 기본 우측 상단(오른쪽 12mm·위 8mm, 대법원 전자민원센터 안내), `side` 로 왼쪽, 쪽 높이 25% 를 넘으면 줄임. `pad: always` 면 첫 장을 34mm 넓혀 그 여백에 찍음. 글자는 글꼴을 넣지 않고 윤곽선으로 그림(파일이 거의 안 커짐). 본문과 겹치는지는 보지 않음(`overlapChecked:false`, 첫 장을 눈으로 확인). 돌아간 첫 장·암호 PDF 는 멈춤. 덮어쓰지 않음 |
 | `law` | `search_laws` | 법령 이름(또는 본문 낱말)으로 현행 법령 찾기 — 법령ID·판 번호·공포일·시행일·법제처 화면 주소(법제처 Open API) |
 | `law` | `list_law_forms` | 법령 하나의 별표·별지 서식 목록 — 「별지 제8호서식」 표기·제목·공포일과 내려받을 파일 주소(한글·PDF) |
 | `law` | `get_article_history` | 조문 하나가 바뀐 판들(제정·조문변경, 공포일·시행일·판 번호, 시행 예정 판 포함) |
+| `law` | `get_three_tier_comparison` | 법률 조문과 그 위임을 받거나 그 조문을 인용하는 시행령·시행규칙 원문을 나란히 조회. `articles`로 조문을 고르고 `limit`으로 실을 수를 정한다(기본 20개). 위임 응답에 없는 하위 법령 ID·요약정보는 `null` |
+| `law` | `get_law_hierarchy` | 법령 이름이나 ID로 판 번호·공포·시행일과 상하위법 목록을 조회. 훈령·예규·고시 등 행정규칙은 일련번호로 `get_admin_rule`에서 이어 본다 |
 | `law` | `search_precedents` / `get_precedent` | 판례 검색(낱말·사건번호·법원) · 판시사항·판결요지·참조조문·참조판례·전문 |
+| `law` | `search_decisions` / `get_decision` | 기관 결정례 검색·원문 조회. `source`는 노동위원회(`nlrc`), 헌법재판소(`detc`), 행정심판(`decc`), 공정거래위원회(`ftc`), 개인정보보호위원회(`ppc`), 국민권익위원회(`acr`), 조세심판원(`tax`) 중 하나. 검색 결과의 `source`와 `id`로 결정문을 조회합니다. |
 | `law` | `search_interpretations` / `get_interpretation` | 법령해석 검색·본문 — `source: moel` 고용노동부 법령해석(기본) · `moleg` 법제처 법령해석례 |
+| `law` | `search_ordinances` / `get_ordinance` | 자치법규(지방자치단체의 조례·규칙)를 검색하고 결과의 일련번호(`id`)로 조문·부칙·시행일·담당부서 조회 |
+| `law` | `explain_legal_term` | 법령용어의 사전 뜻·한자·출처 조회. `everyday: true`면 일상용어도 함께 검색하며, 기본 10개까지 표시 |
+| `law` | `search_articles_by_situation` | 상황이나 질문에 대해 법제처가 고른 조문 원문·시행일·소관 부처 조회. `get_law_articles`로 원문과 시행일 확인 |
+| `law` | `search_admin_rules` / `get_admin_rule` | 행정규칙(고시·훈령·예규 등)을 검색합니다. 받은 쪽에서 현행만 표시하며, `history: true`로 연혁을 포함하거나 `ministry`로 소관부처를 거를 수 있습니다. `total`은 필터 적용 전 전체 건수입니다. 결과의 일련번호(`id`)로 조문·별표 번호와 제목·부칙·제개정이유·첨부파일명을 조회합니다. |
 | `law` | `check_citations` | 판례 인용 대조 — 문서의 `[관련 판결]` 블록마다 인용 조각이 그 판결 전문에 글자 그대로 있는지(공백·따옴표·문장부호 무시, 「(중략)」·「…」 조각별). 전문은 붙여 넣은 `bodies` 먼저, 없으면 법제처(사건번호만 보냄 — 대법원은 대부분 있고 하급심은 대부분 없음). 일치·근사(0.85 이상)·불일치·전문 못 찾음(판결이 없다는 뜻 아님)·다른 법원 판결만 있음·요약(대조 제외). 모델을 부르지 않는다 |
+| `law` | `verify_law_citations` | 문서 글의 조문 인용(「법령명 제N조(의M)(제목) 제N항 제N호(의M) 가목 단서」, 열거·「같은 조」·「같은 법」·「같은 영」·홀로 쓴 「시행령」·문서 안 「(이하 "X")」 약칭)을 그날 시행 중인 판의 항·호·목 구조와 대조. 법령 이름은 엔진 목록(`lib/law-names.mjs`, 공식 이름·법령 ID·약칭)에 있는 것만 읽고 법제처에는 그 공식 이름만 보낸다 — 목록 밖 이름(취업규칙·단체협약·사내 규정·행정규칙)은 묻지 않고 `대조 대상 아님`. 차단 = 조문 없음·삭제된 조문·항 없음·삭제된 항·호 없음·삭제된 호·목 없음·삭제된 목(완전한 본문의 정형 증거로 확인하고, 목록 이름을 그 조 바로 앞에 쓴 직접 인용만 — 같은 법·같은 조·약칭·홀로 쓴 시행령으로 물려받은 인용과 범위 삭제는 보류) · 보류 = 확인 못 함(조회 실패·응답 불완전·공식 이름 불일치·기준일 뒤 시행 부분·어느 항인지 모름·단서·전단·후단 미확인·모법 미정)·제목 다름 · `대조 대상 아님` = 목록 밖 이름·구법·부칙·인용블록. 호출자는 `gate`(block·hold·pass) 한 칸을 읽는다. 이름 없이 쓴 「제N조」는 `unbound` 로 줄만 센다. 수량(일수·금액) 대조는 하지 않는다. 도구 전체 50초 한도(처리기 진입부터), 판 목록은 끝까지 읽는다 |
+| `law` | `get_law_articles` | 법령 하나의 조문 여러 개를 그날(`asOf`) 시행 중인 판에서 원문 그대로 — 법령은 이름·약칭·법령 ID, 판 본문은 한 번만 받는다. 판 번호·시행일·공포번호·판 화면 주소·조회 시각을 붙이고, 그 판에 없는 조문은 `missing` |
+| `law` | `get_upcoming_changes` | 법령 하나의 시행 예정 개정 목록(예정일·공포)과 한 예정일(`effective`, 기본 가장 이른 날)에 바뀌는 조문 — 그 전날 시행 판과 예정일 판 전문을 조문 단위로 비교한 신설·개정·삭제와 개정 전·후 원문. 같은 날 공포가 둘이면 나중 공포 판이 그날의 전문 |
 | `nosa` | `make_council_meeting_docs` | **로컬 전용(파일 쓰기).** 회의 하나의 서류를 `kind` 로 골라 PDF·hwpx 로 — notice(소집 통보서·공고, 통보가 개최일 − 8일보다 늦으면 만들지 않음) · materials(회의자료: 안건 목록·보고사항 4칸·안건별 배경·현황·노사 제안·쟁점·요청 결정·전분기 이행 점검표) · minutes(별지 제3호서식 칸 7개 그대로 + 참석위원 서명 칸, 상세 회의록, 같은 이름의 `.json` 구조화 원본 — 안건 ID·구분·법조문 분류·제안 측·결과·이월) · resolution(의결사항 공지). 정족수·의결 문장은 `check_council_meeting` 과 같은 계산으로 넣고, 안건 설명·발언 요지는 입력만 싣습니다. 서명 칸은 비워 둡니다. 덮어쓰지 않습니다 |
 
 ### 묶음 고르기
@@ -245,7 +257,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 법제처 국가법령정보 Open API(DRF)에서 법령 검색·별표서식·조문 연혁·판례·법령해석을 그때그때 받습니다. 도구 구성과 요청 대상은 [korean-law-mcp](https://github.com/chrisryugj/korean-law-mcp)(MIT) v2.1.6 을 참고해 노무 실무에 쓰는 7개만 골랐습니다 — 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - **OC 는 `LAW_OC` 로만** 받습니다(도구 인자로 받지 않음). 없으면 도구가 부르지 않고 `LAW_OC` 를 넣으라고 알립니다.
-- 조문 원문과 두 시점 비교는 `work-rules` 묶음의 `get_law_article`·`compare_law_versions` 가 맡습니다(이 묶음은 다시 만들지 않음 — 법제처 신구조문대비도 넣지 않음). `law` 만 켜면 조문 원문을 볼 수 없습니다. 함께 쓰려면 `--groups work-rules,law`.
+- 조문 원문 여러 개를 한 시점으로 받는 것은 이 묶음의 `get_law_articles` 입니다(2026. 11. 27. 추가 — 종전에는 이 묶음에 조문 원문 도구를 두지 않았습니다). 한 조문 보기 `get_law_article` 과 두 시점 비교 `compare_law_versions` 는 `work-rules` 묶음에 있습니다(법제처 신구조문대비는 넣지 않음). 함께 쓰려면 `--groups work-rules,law`.
 - 법제처 응답의 상세 주소에는 OC 가 들어 있어 옮기지 않습니다. 돌려주는 주소는 OC 가 없는 법제처 화면(`lsInfoP.do`·`precInfoP.do`)과 별표·서식 파일(`flDownload.do`)뿐입니다.
 - 판례·해석·조문 글자는 법제처 응답 그대로이고 `<br/>` 줄바꿈과 영문 태그만 정리합니다. 판례 전문은 기본 3만 자에서 자르고 `truncated` 로 알립니다.
 - **원격(HTTP)판에 싣지 않습니다.** 법제처가 등록 IP 와 이용자별 OC 로만 받아, 서버 쪽 OC 를 어떻게 둘지 정하기 전까지 로컬 전용입니다.
@@ -263,8 +275,8 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 
 | 판 | 도구 | 입출력 |
 |---|---|---|
-| 로컬 전용(stdio) | `inspect_xlsx` · `extract_xlsx_rows` · `fill_xlsx_template` · `make_xlsx_from_spec` · `make_meeting_pptx` · `extract_pptx` | 파일 경로. 입력 파일 20MB 까지. 결과 파일은 **이미 있으면 쓰지 않습니다**(덮어쓰기 금지, 원본 경로에도 쓰지 않음) |
-| 원격(HTTP)판에도 실림 | `inspect_xlsx_bytes` · `extract_xlsx_rows_bytes` · `fill_xlsx_template_bytes` · `make_xlsx_from_spec_bytes` · `make_meeting_pptx_bytes` · `extract_pptx_bytes` | base64. 서버에 파일을 남기지 않습니다 |
+| 로컬 전용(stdio) | `inspect_xlsx` · `extract_xlsx_rows` · `fill_xlsx_template` · `make_xlsx_from_spec` · `make_meeting_pptx` · `extract_pptx` · `make_docx_from_markdown` | 파일 경로. 입력 파일 20MB 까지(`make_docx_from_markdown` 의 markdownFile 은 UTF-8 2MB). 결과 파일은 **이미 있으면 쓰지 않습니다**(덮어쓰기 금지, 원본 경로에도 쓰지 않음) |
+| 원격(HTTP)판에도 실림 | `inspect_xlsx_bytes` · `extract_xlsx_rows_bytes` · `fill_xlsx_template_bytes` · `make_xlsx_from_spec_bytes` · `make_meeting_pptx_bytes` · `extract_pptx_bytes` · `make_docx_from_markdown_bytes` | base64. 서버에 파일을 남기지 않습니다 |
 
 - **크기 상한(base64 판)** — 입력은 디코드한 뒤 5MB, zip 을 푼 합계 50MB(zip 폭탄 방어), 결과도 5MB. 넘으면 `INPUT_TOO_LARGE`·`ZIP_TOO_LARGE`·`OUTPUT_TOO_LARGE` 코드로 돌려줍니다. 공개 원격 주소는 요청 본문 자체가 이보다 작게 막혀 있습니다.
 - **`needsReview: true`** — 이 엔진이 열지 않은 파일이라는 뜻입니다. 예외로 끝내지 않고 `reason` 을 붙여 돌려주며, 채우기 도구는 이런 입력이면 아무것도 쓰지 않습니다. 사람이 엑셀에서 열어 보고 `.xlsx` 로 다시 저장해 넣어 주세요.
@@ -307,7 +319,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 - 주민등록번호는 이 PC 안에서 PDF 로만 만들어집니다. 도구 응답에는 싣지 않고, 응답에 주민등록번호 모양이 섞이면 나가기 전에 가립니다.
 - 문자 본문에 주민등록번호 모양이 있으면 `send_sms` 가 보내지 않습니다.
 - 팩스·문자는 `confirm:true` 를 준 호출에서만 실제로 나갑니다. 그 전에는 미리보기만 돌려줍니다.
-- 밖으로 나가는 것은 네 가지뿐입니다. ① `find_branch` 에 사업자등록번호를 주면 그 번호만 일의 무늬 사이트로 보내 주소를 받아 옵니다(주소를 주면 아무것도 나가지 않습니다). ② `send_fax`·`send_sms` 는 본인 팝빌 계정으로 PDF·문자를 보냅니다. ③ `work-rules` 묶음은 법제처 Open API 에 법령명·날짜·판 번호만 묻습니다. 취업규칙 본문과 사업장 정보는 보내지 않습니다. ④ `law` 묶음은 법제처 Open API 에 사용자가 넣은 검색 낱말·법령명·번호를 보냅니다. 입력에 주민등록번호 모양이 있으면 보내지 않고 멈춥니다.
+- 밖으로 나가는 것은 네 가지뿐입니다. ① `find_branch` 에 사업자등록번호를 주면 그 번호만 일의 무늬 사이트로 보내 주소를 받아 옵니다(주소를 주면 아무것도 나가지 않습니다). ② `send_fax`·`send_sms` 는 본인 팝빌 계정으로 PDF·문자를 보냅니다. ③ `work-rules` 묶음은 법제처 Open API 에 법령명·날짜·판 번호만 묻습니다. 취업규칙 본문과 사업장 정보는 보내지 않습니다. ④ `law` 묶음은 법제처 Open API 에 검색 낱말·법령명·번호를 보내며, `search_articles_by_situation`은 사용자가 입력한 질문 글을 보냅니다. 입력에 주민등록번호 모양이 있으면 보내지 않고 멈춥니다.
 - 취업규칙 본문·파일은 이 PC 안에서만 대조합니다. 본문에 주민등록번호 모양이 있으면 점검하지 않고, 신고 서류 도구는 주민등록번호를 받지 않습니다.
 
 ## 🙅 하지 않는 일

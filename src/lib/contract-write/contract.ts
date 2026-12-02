@@ -173,7 +173,7 @@ function prepaysLeave(design: DesignResult): boolean {
 }
 
 /** 연차유급휴가 조항 — 계약서 본문(제6조)과 점검 입력이 같은 문장을 쓴다.
- * 선지급·정산 문장은 표에 연차수당이 있을 때만(PR #140 검토 7, 재홍님 261103 확정 문구) */
+ * 선지급·정산 문장은 표에 연차수당이 있을 때만(PR #140 검토 7, 261103 확정 문구) */
 export function leaveTerms(form: WriteForm, design: DesignResult): string[] {
   if (isUnder15(form)) return ['1주 소정근로시간이 15시간 미만이므로 연차유급휴가는 적용하지 않는다(근로기준법 제18조 제3항).'];
   if (!form.employeeCount5plus) {
@@ -271,7 +271,7 @@ export interface WrittenReview {
 
 /**
  * 연차수당 선지급 안내 — 점검 규칙 ANNUAL-LEAVE(사소한 위험)는 연차수당을 미리 주는 계약마다 나와 손볼 것에 올리지 않는다.
- * 계약서 제6조가 차액 정산을 적었으므로 「손볼 것」이 아니라 계약 뒤 확인할 일로 한 줄 알린다(PR #140 검토 7, 재홍님 261103)
+ * 계약서 제6조가 차액 정산을 적었으므로 「손볼 것」이 아니라 계약 뒤 확인할 일로 한 줄 알린다(PR #140 검토 7, 운영자 261103)
  */
 const LEAVE_PREPAID_NOTE = '미리 지급하는 연차수당이 실제 발생분보다 적을 수 있으니 연차 사용기간이 끝날 때와 퇴직할 때 차액을 확인하세요';
 

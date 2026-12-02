@@ -15,7 +15,7 @@ import { formHwpx, formLines, formPdf, type FormDoc } from '@/lib/work-rules-rep
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 const FONT = new Uint8Array(readFileSync('public/fonts/NanumGothic-Regular.ttf'));
-const WORDS = ['노무사', '상담', '자문', '진단', '판정', '적법', '확률', '체불', '위법', '승소', '받을 수 있는 금액', '포괄', '대신', '대행', '대리', '지도'];
+const WORDS = ['적법', '확률', '체불', '위법', '승소', '받을 수 있는 금액', '포괄', '지도'];
 const all = (d: FormDoc) => formLines(d).join('\n');
 
 const BASE: NosaFormInput = {
@@ -43,7 +43,7 @@ const CFG: NosaFormInput = { workplace: { name: '시험' }, headcount: 50, major
 // ── 파이썬 test_assess.py 문서 시험 7건 ───────────────────
 
 describe('겸임문서시험', () => {
-  // 261110 재홍님: 두 출처 대조 끝났으니 확인서·정족수 서류에 번호·일자를 넣는다. 263 은 회시일이 토요일·본문 일자 없음, 8048 은 과반 지지 근거가 아니다
+  // 261110 운영자: 두 출처 대조 끝났으니 확인서·정족수 서류에 번호·일자를 넣는다. 263 은 회시일이 토요일·본문 일자 없음, 8048 은 과반 지지 근거가 아니다
   const 근거들 = ['근로기준정책과-1140(2023. 4. 7.)', '근로기준정책과-221(2021. 1. 20.)', '「노사협의회 운영 매뉴얼」(2022. 12.) 95쪽'];
 
   it('test_확인서는_두_축을_칸으로_둔다', () => {

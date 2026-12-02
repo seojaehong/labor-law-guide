@@ -30,7 +30,7 @@ function renderHome(latestBlogArticles = articles) {
 // 261122 — SafeClaw 토큰 발급 화면(관리자 로그인) 직링크를 뺐다. 연결 안내는 /ai-tools#safeclaw 가 맡는다.
 // 261124 — 도구 우선 재배치로 AI 지면을 줄였다(묶음 세부 링크 #list·#checks·#work-rules 는 /ai-tools 안에서 찾는다).
 const AI_LINKS = ['/ai-tools', '/ai-tools#calc', '/ai-tools#sanjae-apply', '/ai-tools#safeclaw'];
-// 261124 — 첫 화면 대표 도구 4개(재홍님 결정 「도구 먼저」). 퇴사 점검표는 /exit 이다.
+// 261124 — 첫 화면 대표 도구 4개(결정 「도구 먼저」). 퇴사 점검표는 /exit 이다.
 const REP_LINKS = ['/tools/severance.html', '/tools/weekly-holiday-pay', '/tools/notice-pay', '/exit'];
 
 describe('Home launch scope', () => {

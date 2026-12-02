@@ -424,7 +424,7 @@ export default async function BlogArticlePage({
             </section>
 
             {/* 뉴스레터 구독 폼 — 글 다 읽은 사용자에게 가장 자연스러운 CTA */}
-            {/* 2026-11-01 위의 베타 신청 폼을 뺐다(재홍님). 간격을 mt-6 → mt-8 로 올린다 */}
+            {/* 2026-11-01 위의 베타 신청 폼을 뺐다. 간격을 mt-6 → mt-8 로 올린다 */}
             <section className="mt-8">
               <SubscribeForm source="article-footer" sourceSlug={article.slug} />
             </section>

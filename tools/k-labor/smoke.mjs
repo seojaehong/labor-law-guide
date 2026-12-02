@@ -21,9 +21,9 @@ const REAL_OC = process.env.LAW_OC || null;
 const MOCK_OC = 'synthetic-smoke-oc';
 const drfFix = fileURLToPath(new URL('../../tests/fixtures/laws/drf/', import.meta.url));
 const hasDrfFix = fs.existsSync(drfFix);
-const DRF_LAW_FILES = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-285279-20270101.json' };
+const DRF_LAW_FILES = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
 const drfCalls = [];
-const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc']);
+const LAW_TARGETS = new Set(['law', 'licbyl', 'lsJoHstInf', 'prec', 'moelCgmExpc', 'expc', 'admrul', 'nlrc', 'thdCmp', 'lsStmd', 'ordin', 'lstrm', 'dlytrm', 'aiSearch', 'eflaw']); // eflaw = get_law_articles(판 목록·판 본문)
 const mockDrf = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://mock');
   const p = Object.fromEntries(u.searchParams);
@@ -43,7 +43,12 @@ const mockDrf = http.createServer((req, res) => {
   const OPEN = {
     law: 'law-search.json', licbyl: 'licbyl-search.json', lsJoHstInf: 'johst-001872-006000.json',
     prec: svc ? (p.ID === '608505' ? 'prec-608505.json' : 'not-found.json') : 'prec-search.json',
+    ordin: svc ? 'ordin-1367046.json' : 'ordin-search.json', lstrm: svc ? 'lstrm-20700.json' : 'lstrm-search.json',
+    dlytrm: 'dlytrm-search.json', aiSearch: 'aiSearch-search.json',
+    thdCmp: p.knd === '1' ? 'thdCmp-001872-k1.json' : 'thdCmp-001872-k2.json', lsStmd: 'lsStmd-001872.json',
+    nlrc: svc ? 'nlrc-15269.json' : 'nlrc-search.json',
     moelCgmExpc: svc ? 'moel-15234.json' : 'moel-search.json', expc: svc ? 'expc-325381.json' : 'expc-search.json',
+    admrul: svc ? (p.ID === '2100000269386' ? 'admrul-2100000269386.json' : 'not-found.json') : 'admrul-search.json',
   };
   if (OPEN[p.target]) return file(`../drf-open/${OPEN[p.target]}`);
   if (u.pathname === '/DRF/lawSearch.do') {
@@ -137,8 +142,8 @@ const callTool = async (name, args) => {
   return JSON.parse(t);
 };
 
-// 사이트 도구 7개 — 도구마다 smoke-more/<이름>.mjs 가 엔진 단위 시험의 기대값으로 부른다(callNew·check)
-const MORE_TOOLS = ['calc_midyear_settlement', 'calc_daily_worker_tax', 'check_ordinary_wage', 'calc_wage_delay_interest', 'calc_attendance_rate', 'check_contractor', 'check_monthly_pay'];
+// 사이트 도구 8개 — 도구마다 smoke-more/<이름>.mjs 가 엔진 단위 시험의 기대값으로 부른다(callNew·check)
+const MORE_TOOLS = ['calc_midyear_settlement', 'calc_daily_worker_tax', 'check_ordinary_wage', 'calc_wage_delay_interest', 'calc_attendance_rate', 'check_contractor', 'check_monthly_pay', 'calc_childcare_reduction_pay'];
 const ANN = {
   design_contract_wage: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   check_contract: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -207,8 +212,11 @@ const ANN = {
   make_meeting_pptx: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   extract_pptx_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   make_meeting_pptx_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  // office 워드 — 만들기는 새 파일(원격판은 바이트만 돌려줌)
+  make_docx_from_markdown: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
-  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'check_citations']
+  ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision', 'get_three_tier_comparison', 'get_law_hierarchy', 'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
@@ -219,7 +227,7 @@ const ANN = {
 }
 // 이 판에서 더한 도구 8개 + 사이트 도구 7개(groups/more) — 「대신·대행·대리」도 함께 막는다
 const NOSA_TOOLS = ['assess_labor_council', 'check_council_meeting', 'make_labor_council_forms', 'make_council_meeting_docs', 'make_council_election_docs', 'check_council_rules', 'record_council_history', 'export_council_vault', 'import_council_minutes', 'make_council_rules_comparison'];
-const NEW_TOOLS = ['calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance', 'calc_annual_leave', 'settle_leave_on_exit', 'calc_retirement_tax', 'list_employer_duties', ...MORE_TOOLS, ...NOSA_TOOLS, 'make_hwpx_from_markdown', 'stamp_exhibit_pdf', 'edit_hwpx_text', 'read_hwp_as_markdown', 'fill_hwp_form', 'patch_hwp_from_markdown', 'check_prose', 'check_norms', 'check_semantic', 'check_rhetoric', 'check_rewrite', 'list_hr_forms', 'check_hr_form', 'make_hr_form', 'inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx', 'extract_pptx', 'make_meeting_pptx_bytes', 'extract_pptx_bytes'];
+const NEW_TOOLS = ['calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance', 'calc_annual_leave', 'settle_leave_on_exit', 'calc_retirement_tax', 'list_employer_duties', ...MORE_TOOLS, ...NOSA_TOOLS, 'make_hwpx_from_markdown', 'stamp_exhibit_pdf', 'edit_hwpx_text', 'read_hwp_as_markdown', 'fill_hwp_form', 'patch_hwp_from_markdown', 'check_prose', 'check_norms', 'check_semantic', 'check_rhetoric', 'check_rewrite', 'list_hr_forms', 'check_hr_form', 'make_hr_form', 'inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx', 'extract_pptx', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'make_docx_from_markdown', 'make_docx_from_markdown_bytes'];
 const NEW_WORDS = [...WORDS, '대신', '대행', '대리'];
 const bannedNew = (s) => (banned ? banned.bannedHits(s, NEW_WORDS) : []);
 // 공식 서식 칸 이름(「대리인」 등, banned.FORM_FIELD_NAMES)을 그대로 받거나 찍는 도구 — 칸 이름만 걸지 않는다(D5 261126)
@@ -331,8 +339,13 @@ if (tools.includes('check_min_wage')) {
   check(`min_wage 2027 79,420원 모자람(${m27.rows?.[0]?.line})`, m27.rows?.[0]?.required === 2_236_300 && m27.rows[0].shortfall === 79_420);
 }
 if (tools.includes('calc_weekly_holiday_pay')) {
-  const w = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 22.5 });
+  // 261127 — 평상 주는 개근·입사 주·퇴사 주를 말해야 금액이 나온다. 비우면 needs-input·금액 null·needs 3개
+  const PLAIN = { fullAttendance: true, joinedMidWeek: false, endsBeforeWeekEnd: false };
+  const w = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 22.5, ...PLAIN });
   check(`weekly_holiday 주 22.5시간 → 4.5시간 46,440원(${w.headline?.[0]})`, w.dailyHours === 4.5 && w.amount === 46_440);
+  const n = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 22.5 });
+  check(`weekly_holiday 개근·입사·퇴사 주를 비우면 금액 없음·needs(${n.needs?.map((x) => x.key).join(',')})`,
+    n.status === 'needs-input' && n.amount === null && n.needs?.length === 3 && !/\d원/.test((n.headline ?? []).join(' ')));
   const u = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 14.5 });
   check('weekly_holiday 주 15시간 미만은 없음', u.status === 'under15' && u.amount === 0);
   // G4 D1 — 그 주(연속 7일) 7일째 전 퇴사(월~일 주 금요일, 또는 수요일 주휴·목요일 퇴사)는 0원
@@ -349,17 +362,17 @@ if (tools.includes('calc_weekly_holiday_pay')) {
   // G4 R9 — 옛 입력 endsBeforeRestDay 는 조용히 버려 82,560원을 내지 않고 거절한다
   const legacy = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 40, endsBeforeRestDay: true });
   check(`weekly_holiday 옛 입력 endsBeforeRestDay 거절(${legacy.error})`, legacy.ok === false && /endsBeforeWeekEnd/.test(legacy.error ?? '') && legacy.amount === undefined);
-  const sun = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 40, endsBeforeWeekEnd: false });
+  const sun = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 40, ...PLAIN, endsBeforeWeekEnd: false });
   check('weekly_holiday 퇴사일이 7일째(일요일)면 82,560원(근거 줄 없음)', sun.status === 'paid' && sun.amount === 82_560 && sun.basisNote === undefined);
   // G4 E1 — 수요일 입사(주 24시간): 종전 49,536원 → 0원으로 단정하지 않고 금액 없음·확인 필요
-  const wed = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 24, joinedMidWeek: true });
+  const wed = await callTool('calc_weekly_holiday_pay', { hourlyWage: 10_320, weeklyHours: 24, ...PLAIN, joinedMidWeek: true });
   check(`weekly_holiday 주중 입사면 금액 없음·확인 필요(${wed.headline?.[0]})`,
     wed.status === 'joined-unclear' && wed.amount === null && wed.monthly === null && /확인 필요/.test(wed.headline?.[0] ?? '')
       && /1743/.test(wed.headline?.[1] ?? '') && /근로를 시작한이후에/.test(wed.basisNote ?? '') && /제2조 제1항 제7호/.test(wed.basisNote ?? ''));
   // G4 R4 — 무엇을 확인할지(1350 답변의 사후 정산·법적 효력 없음)를 웹 nextNote 와 같은 문장으로
   check('weekly_holiday 주중 입사 확인 안내(checkNote) — 1350 사후 정산·법적 효력 없음',
     /이후에 이를 정산하여/.test(wed.checkNote ?? '') && /법적 효력이 있는 해석이 아닙니다/.test(wed.checkNote ?? '')
-      && /joinedMidWeek 를 비우고/.test(wed.checkNote ?? '') && !/체크/.test(wed.checkNote ?? ''));
+      && /joinedMidWeek 를 false 로/.test(wed.checkNote ?? '') && !/체크/.test(wed.checkNote ?? ''));
 }
 if (tools.includes('count_regular_workers')) {
   // 4명 원래부터 + 계약직 1명 2026-11-02~11-30, 월~금
@@ -406,15 +419,18 @@ if (tools.includes('calc_take_home_pay')) {
   check(`take_home 2027-02-28 계산·2027-03-01 멈춤(${after.error})`, last.ok === true && after.ok === false && /2027-03-01/.test(after.error ?? ''));
 }
 if (tools.includes('calc_notice_pay')) {
-  const n = await callTool('calc_notice_pay', { unit: 'month', amount: 2_156_880, weeklyHours: 40, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30' });
+  const n = await callTool('calc_notice_pay', { unit: 'month', amount: 2_156_880, weeklyHours: 40, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30', noticed: false });
   check(`notice_pay 월급 2,156,880 → 2,476,800(${n.headline?.[0]})`, n.status === 'pay' && n.amount === 2_476_800);
   const sh = await callTool('calc_notice_pay', { unit: 'hour', amount: 10_320, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30', noticeDate: '2026-11-01' });
   check('notice_pay 29일 전 예고는 30일분 전액', sh.status === 'short' && sh.noticeDays === 29 && sh.amount === 2_476_800);
   // 261126 G4 I6·I13 — partTime 을 빼고 주 24시간이면 알림(금액 그대로), 통상 근로자 4주 평균 4.5일은 소수로 받는다
-  const pt = await callTool('calc_notice_pay', { unit: 'month', amount: 1_200_000, weeklyHours: 24, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30' });
+  const pt = await callTool('calc_notice_pay', { unit: 'month', amount: 1_200_000, weeklyHours: 24, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30', noticed: false });
   check(`notice_pay partTime 없이 주 24시간은 알림(${pt.headline?.[2]})`, pt.amount === 2_304_000 && pt.partTimeCheck === true && /40시간보다 짧/.test(pt.headline?.join(' ') ?? ''));
-  const rot = await callTool('calc_notice_pay', { unit: 'hour', amount: 12_000, weeklyHours: 24, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30', partTime: { fullTimeWeeklyDays: 4.5 } });
+  const rot = await callTool('calc_notice_pay', { unit: 'hour', amount: 12_000, weeklyHours: 24, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30', partTime: { fullTimeWeeklyDays: 4.5 }, noticed: false });
   check(`notice_pay 통상 근로자 4.5일(5·4·5·4) → 1,920,000(${rot.amount ?? rot.error})`, rot.amount === 1_920_000);
+  // 261127 needs — 예고 여부를 비우면 「예고 안 함」(30일분)으로 보지 않고 묻는다
+  const nn = await callTool('calc_notice_pay', { unit: 'month', amount: 2_156_880, weeklyHours: 40, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30' });
+  check(`notice_pay 예고 여부 없음 → needs noticed, 금액 없음(${nn.status})`, nn.status === 'needs-input' && nn.amount === null && nn.needs?.[0]?.key === 'noticed');
 }
 if (tools.includes('calc_leave_pay')) {
   const l = await callTool('calc_leave_pay', {
@@ -448,7 +464,7 @@ if (tools.includes('calc_daily_worker_tax')) {
   try { parsed = JSON.parse(raw); } catch { /* 깨진 JSON */ }
   check('13자리 금액 응답이 올바른 JSON(주민번호 가림이 숫자를 바꾸지 않음)', parsed !== null && !raw.includes('******'));
 }
-// 새 도구 7개는 설명·입력 설명에도 금지어(대신·대행·대리·포괄 포함)가 없다
+// 새 도구 8개는 설명·입력 설명에도 금지어(대신·대행·대리·포괄 포함)가 없다
 for (const t of (await c.listTools()).tools.filter((x) => MORE_TOOLS.includes(x.name))) {
   const h = banned ? banned.bannedHits(JSON.stringify([t.title, t.description, t.inputSchema]), [...NEW_WORDS, '포괄']) : [];
   check(`${t.name}: 설명 금지어 없음${h.length ? ` (${h.join(',')})` : ''}`, h.length === 0);
@@ -490,6 +506,9 @@ if (tools.includes('calc_holiday_pay')) {
   check('holiday_pay 4명 이하 관공서 공휴일은 가산 없음·안내', small.ok && small.result?.total === 0 && !!small.result.warning);
   const zero = await callNew('calc_holiday_pay', { workerType: 'daily', fivePlus: true, holidayKind: 'public_holiday', dailyWage: 0, workedHours: 8 });
   check(`holiday_pay 일급 0이면 오류(${zero.error})`, zero.ok === false && /일급/.test(zero.error ?? ''));
+  // 261127 needs — 시급제 관공서 공휴일에 주 시간을 비우면 금액 없이 묻는다(종전 || 0 은 15시간 검사를 건너뛰고 1.5배)
+  const need = await callNew('calc_holiday_pay', { workerType: 'hourly', fivePlus: true, holidayKind: 'public_holiday', hourlyWage: 12_000, workedHours: 8 });
+  check(`holiday_pay 시급제 공휴일 주 시간 없음 → needs weeklyHours, 금액 없음(${need.status})`, need.ok && need.status === 'needs-input' && need.result?.total === null && need.needs?.[0]?.key === 'weeklyHours');
 }
 if (tools.includes('calc_pay_proration')) {
   // calc-pay-proration.test.ts C1 — 2026-03 월급 2,508,000, 3/16 입사, 5명 이상
@@ -783,10 +802,12 @@ if (tools.includes('make_meeting_pptx')) {
 // ── forms 묶음 ── 합성 값 → 서식 hwpx(동시 호출 · 같은 이름 거절 · 주민번호 모양 거절)
 if (tools.includes('make_hr_form')) {
   const lf = await callNew('list_hr_forms', {});
-  check(`forms 목록 ${lf.forms?.length}종`, lf.ok && lf.forms?.length === 7 && lf.forms.every((f) => f.fields.length > 0));
+  check(`forms 목록 ${lf.forms?.length}종`, lf.ok && lf.forms?.length === 13 && lf.forms.every((f) => f.fields.length > 0));
   const V = { name: '김가상', birth: '1990-03-04', reason: 'child', childName: '김가가', childBirth: '2022-05-01', start: '2027-01-04', end: '2027-07-03', appliedOn: '2026-12-10', company: '가상상사' };
   const ck = await callNew('check_hr_form', { formId: 'childcare-leave', values: V });
   check(`forms 검사 — 30일 전 신청 안내(${ck.notes?.length})`, ck.ok && ck.notes.some((n) => n.includes('30일 전까지')));
+  const ck2 = await callNew('check_hr_form', { formId: 'childcare-hours-reduction', values: { name: '김가상', birth: '1990-03-04', childName: '김가가', childBirth: '2020-05-01', start: '2027-02-01', end: '2027-07-31', weeklyAfter: '40', workStart: '10:00', workEnd: '17:00', appliedOn: '2027-01-20', company: '가상상사' } });
+  check(`forms 검사 — 육아기 단축 30일 전·주 15~35시간 안내(${ck2.notes?.length})`, ck2.ok && ck2.notes.some((n) => n.includes('30일 전까지')) && ck2.notes.some((n) => n.includes('주당 15시간 이상')));
   const dir = path.join(tmp, 'forms');
   const [a, b] = await Promise.all([
     callNew('make_hr_form', { formId: 'childcare-leave', values: V, outDir: dir }),
@@ -1115,6 +1136,7 @@ if (tools.includes('search_laws') && hasDrfFix) {
   const { LAW_OPEN_TEXT_FIELDS } = await import('./lib/law-open.mjs');
   const OPEN_SKIP = new Set(LAW_OPEN_TEXT_FIELDS);
   const own = (v, key = '') => {
+    if (key === 'articles' && Array.isArray(v) && v.every((x) => typeof x === 'string')) return [];
     if (OPEN_SKIP.has(key)) return [];
     if (typeof v === 'string') return [v];
     if (Array.isArray(v)) return v.flatMap((x) => own(x));
@@ -1142,10 +1164,41 @@ if (tools.includes('search_laws') && hasDrfFix) {
   check(`get_precedent 없는 번호(${gpNo.error})`, gpNo.ok === false);
   const si = await callLaw('search_interpretations', { query: '연차' });
   check(`search_interpretations 기본 고용노동부(${si.interpretations?.[0]?.caseNo})`, si.ok && si.source === 'moel' && si.interpretations?.[0]?.id === '15234');
+  const so = await callLaw('search_ordinances', { query: '생활임금' });
+  check(`search_ordinances 생활임금(${so.ordinances?.length ?? so.rows?.length}건)`, so.ok && (so.ordinances ?? so.rows)?.length > 0);
+  const go = await callLaw('get_ordinance', { id: '1367046' });
+  check(`get_ordinance 본문(조문 ${go.articles?.length}개)`, go.ok && go.articles?.length > 0);
+  const lt = await callLaw('explain_legal_term', { term: '통상임금' });
+  check('explain_legal_term 출처는 법령정의사전 행에만', lt.ok && lt.definitions?.[0]?.source === null && /선원법/.test(lt.definitions?.[1]?.source ?? ''));
+  const sa = await callLaw('search_articles_by_situation', { query: '연차휴가 미사용 수당' });
+  check(`search_articles_by_situation(${sa.articles?.[0]?.law ?? sa.rows?.[0]?.law} ${sa.articles?.[0]?.article ?? sa.rows?.[0]?.article})`, sa.ok && (sa.articles ?? sa.rows)?.length > 0);
+  const ttc = await callLaw('get_three_tier_comparison', { lawId: '001872', articles: ['제33조'] });
+  check(`get_three_tier_comparison 위임 제33조(시행령 ${ttc.rows?.[0]?.decree?.length}개)`, ttc.ok && ttc.rows?.[0]?.article === '제33조' && ttc.rows[0].decree.length > 0);
+  const lh = await callLaw('get_law_hierarchy', { lawId: '001872' });
+  check(`get_law_hierarchy 근로기준법(${lh.rows?.length}건)`, lh.ok && lh.basic?.id === '001872' && lh.rows?.length > 0);
+  const decisions = await callLaw('search_decisions', { source: 'nlrc', query: '부당해고' });
+  check('search_decisions 노동위원회 일련번호', decisions.ok && decisions.decisions?.[0]?.id === '15269');
+  const gd = await callLaw('get_decision', { source: 'nlrc', id: '15269' });
+  check(`get_decision 노동위원회 본문(${gd.sections?.map((x) => x.label).join(',')})`, gd.ok && gd.caseNo === '2016부해OOO' && gd.sections?.length > 0);
   const gi = await callLaw('get_interpretation', { id: '325381', source: 'moleg' });
   check(`get_interpretation 법제처(${gi.caseNo})`, gi.ok && gi.caseNo === '07-0039' && gi.reason?.length > 0);
+  const sr = await callLaw('search_admin_rules', { query: '최저임금' });
+  check('search_admin_rules 현행 선원 최저임금 고시', sr.ok && sr.rules?.[0]?.id === '2100000269386' && sr.rules.every((x) => x.status === '현행'));
+  const gr = await callLaw('get_admin_rule', { id: '2100000269386' });
+  check('get_admin_rule 선원 최저임금 고시 본문', gr.ok && gr.name === '2026년 선원 최저임금 고시' && gr.articles?.length > 0);
   const cc = await callLaw('check_citations', { text: '> [관련 판결] 대법원 2024. 12. 19. 선고 2023다216777 판결\n> 근로기준법 시행령 제6조 제1항은 통상임금을 "근로자에게 정기적이고 일률적으로 소정근로 또는 총근로' });
   check(`check_citations 법제처 전문 대조(${cc.rows?.[0]?.verdict})`, cc.ok && cc.rows?.[0]?.verdict === '일치' && cc.rows[0].source === '법제처');
+  const la = await callLaw('get_law_articles', { law: '근로기준법', articles: ['제60조', '제54조', '제999조'], asOf: '2026-12-31' });
+  check(`get_law_articles 여러 조문·판 본문 1번(${la.articles?.map((x) => x.article).join(',')} · 없음 ${la.missing?.join(',')} · 판 ${la.version?.effective})`,
+    la.ok && la.articles?.[0]?.articleText?.startsWith('제60조(연차 유급휴가)') && la.articles?.[1]?.article === '제54조' && la.missing?.[0] === '제999조' && la.version?.link?.startsWith('https://www.law.go.kr/lsInfoP.do') && /KST$/.test(la.retrievedAt ?? ''));
+  const uc = await callLaw('get_upcoming_changes', { law: '근로기준법', effective: '2027-01-01' });
+  check(`get_upcoming_changes 예정일 비교(${uc.base?.effective} → ${uc.target?.effective} · ${uc.changes?.map((x) => x.article + x.kind).join(',')})`,
+    uc.ok && uc.base?.effective === '2026-12-08' && uc.target?.mst === '900001' && uc.changes?.some((x) => x.article === '제44조의4' && x.kind === '신설') && uc.upcoming?.map((x) => x.effective).join(',') === '2026-12-08,2027-01-01');
+  const vc = await callLaw('verify_law_citations', { text: '근로기준법 제60조 제1항에 따라 15일의 유급휴가를 준다.\n근로기준법 제999조.\n회사 취업규칙 제3조에 따른다.', asOf: '2026-12-31' });
+  check(`verify_law_citations 조문 인용 대조(${vc.rows?.map((x) => x.verdict).join(',')} · gate ${vc.gate})`,
+    vc.ok && vc.rows?.map((x) => x.verdict).join(',') === '일치,조문 없음,대조 대상 아님' && vc.gate === 'block' && vc.summary?.blocking === 1 && !drfCalls.slice(before).some((x) => /유급휴가|취업규칙/.test(JSON.stringify(x))));
+  const laNo = await callLaw('get_law_articles', { law: '가상법', articles: ['제1조'] });
+  check('get_law_articles 못 찾은 법령은 이름 목록과 함께 오류', laNo.ok === false && Array.isArray(laNo.candidates));
   const rrn = await callLaw('search_precedents', { query: '900101-1234568' });
   const sent = drfCalls.slice(before);
   check('law 주민번호 모양 입력은 멈춤', rrn.ok === false && !sent.some((x) => (x.query ?? '').includes('900101')));
@@ -1176,6 +1229,8 @@ if (tools.includes('search_laws') && hasDrfFix) {
     check(`실제 법제처 — 고용보험법 시행규칙 별표·서식 ${f5.total ?? f5.error}건(100개 넘는 목록을 쪽 넘겨 모음)`, f5.ok && f5.total > 100 && !f5.incomplete && f5.forms.every((x) => x.file?.includes('flDownload.do')));
     const i5 = await callLaw('search_interpretations', { query: '연차 사용촉진', display: 3 }, c5);
     check(`실제 법제처 — 고용노동부 해석 ${i5.total ?? i5.error}건`, i5.ok && i5.total > 0);
+    const a5 = await callLaw('get_law_articles', { law: '남녀고용평등법', articles: ['제19조의2', '제19조의3'] }, c5);
+    check(`실제 법제처 — 약칭 「남녀고용평등법」 조문 2개(${a5.law ?? a5.error} ${a5.version?.effective ?? ''})`, a5.ok && a5.articles?.length === 2 && a5.articles[0].articleText.startsWith('제19조의2(육아기 근로시간 단축)'));
     await c5.close();
   }
 }

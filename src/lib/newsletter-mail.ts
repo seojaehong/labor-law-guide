@@ -5,7 +5,7 @@ import { CONTACT_EMAIL } from './site-contact';
 // Resend에 verified된 root 도메인 사용 — send. subdomain은 미인증 (2026-05-08)
 // 🔴 2026-10-16 개명. 종전 「노동법 위클리」인데 **실제로는 매일 나간다**(크론 0 0 * * *).
 // 구독자가 「왜 위클리냐」고 물었고, 동의 문구도 「주 1~2회」였다 — 표기가 아니라 **동의 문제**였다.
-// 재홍님 결정: 발송은 매일 그대로 두고 이름·문구를 실제에 맞춘다.
+// 결정: 발송은 매일 그대로 두고 이름·문구를 실제에 맞춘다.
 const FROM = '일의 무늬 · 오늘의 일 <news@yellowenvelope.kr>';
 const REPLY_TO = CONTACT_EMAIL;
 // mailto 해지도 같은 사람이 읽는 주소로 보낸다. 자동 처리는 없으므로 사람이 손으로 뺀다.
@@ -253,7 +253,7 @@ export async function sendDailyNewsletter(opts: {
   safeContent = safeContent.replace(/src="\/(?!\/)/g, `src="${SITE_URL}/`);
 
   // 🔴 2026-11-11 — 「한 줄 브리핑」은 메일에서만 줄인다.
-  //   재홍님 지적: 「뉴스링크(레터 하단에)가 아직 그대론거같은데」.
+  //   지적: 「뉴스링크(레터 하단에)가 아직 그대론거같은데」.
   //   원칙은 「전부 싣는다」인데 그 원칙이 적용되는 곳은 **글**이다. 메일에 59개 링크가
   //   들어가면 읽는 사람은 아무것도 누르지 않는다. 글은 그대로 두고 메일만 자른다.
   //   실측(2026-11-11): 한 줄 브리핑 59항목 · 글 전체 링크 69개. 11-10 은 79/86 이었다.
@@ -269,7 +269,7 @@ export async function sendDailyNewsletter(opts: {
   const BORDER = '#e5e8eb';
 
   // 🔴 2026-10-16 — 이름 바뀐 것을 **따로 메일 보내지 않고 이 메일 머리에 한 번만** 붙인다.
-  //   재홍님 지시: 「변경안내는 따로 하지 말고 내일 보낼 때 앞에나 뒤에 추가해서 같이」
+  //   지시: 「변경안내는 따로 하지 말고 내일 보낼 때 앞에나 뒤에 추가해서 같이」
   //   별도 발송은 받는 쪽에 메일 두 통이 되고, 읽을 이유도 약하다. 오는 메일에 붙이면 반드시 본다.
   //   **기한이 지나면 저절로 사라진다** — 지우는 걸 기억할 필요가 없게 한다.
   const NOTICE_UNTIL = '2026-10-18';            // 이 날짜까지만 보인다(KST). 10-17·18 두 번으로 끝낸다
@@ -311,7 +311,7 @@ export async function sendDailyNewsletter(opts: {
       <p style="margin:0 0 4px;font-size:13px"><a href="${SITE_URL}/blog" style="color:${ACCENT};text-decoration:none">→ 지난 딥다이브 모음</a></p>
       <p style="margin:0 0 4px;font-size:13px"><a href="${SITE_URL}/ai" style="color:${ACCENT};text-decoration:none">→ 근거 자료 찾기 (조문·판례·행정해석)</a></p>
       <p style="margin:0 0 4px;font-size:13px"><a href="${SITE_URL}/decisions" style="color:${ACCENT};text-decoration:none">→ 판정례·판례 검색 (6만건)</a></p>
-      <!-- 261112 재홍님 지시 — 「뉴스레터에도 하단에 에이아이도구 넣어주고」.
+      <!-- 261112 지시 — 「뉴스레터에도 하단에 에이아이도구 넣어주고」.
            홈 전면 배치(PR #190)와 같은 곳으로 보낸다. 한 줄 설명을 붙인다 —
            「AI 도구」만 적으면 위 줄(근거 자료 찾기)과 구분이 안 된다. 261124 이름은 「AI 연결」로 통일.
            261124 — 위 줄의 종전 챗봇 이름(홈으로 가던 링크)을 제품 결정 261112 이름 「근거 자료 찾기」·/ai 로 바꿨다. -->
