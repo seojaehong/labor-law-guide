@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToolShell from '@/components/tool/ToolShell';
+import { notFound } from 'next/navigation';
 import RetirementPlanClient from './RetirementPlanClient';
 
 export const metadata: Metadata = publicMetadata({
@@ -19,9 +20,13 @@ export const metadata: Metadata = publicMetadata({
     locale: 'ko_KR',
     images: [{ url: `${SITE_URL}/opengraph-image` }],
   },
+  // 게시 대기(PENDING_TOOLS) — 검색에 올리지 않는다
+  robots: { index: false, follow: false },
 });
 
 export default function RetirementPlanPage() {
+  // 게시 대기 — 운영 배포에서는 직접 주소로도 열리지 않게 404. 미리보기·로컬에서만 검수한다
+  if (process.env.VERCEL_ENV === 'production') notFound();
   return (
     <ToolShell
       title="정년 대비 시뮬레이터"
