@@ -21,6 +21,7 @@ export const LAW_OPEN_TEXT_FIELDS = [
   'kind', 'label', 'caseNo',
   'piece', 'near', // check_citations — 사용자 인용 조각·판결 원문 근접 구간(261123)
   'articleTitle', 'articleText', // get_law_articles — 조문 제목·원문(261127)
+  'name', 'lawText', 'text', // 3단 비교·체계도의 법령명과 조내용
   'sections', // get_decision — 기관 결정문 본문 칸(261202)
   'name', 'supplementary', 'attachments', // 행정규칙 이름·부칙·첨부파일명
   'before', 'after', // get_upcoming_changes — 개정 전·후 조문 원문(261202)
@@ -260,6 +261,84 @@ export function parseArticleHistory(j) {
   return { law: r.법령명한글 ?? '', lawId: r.법령ID ?? null, total: Number(r.totalCnt || rows.length), rows };
 }
 
+// ── 3단 비교(thdCmp) ───────────────────────
+
+function comparisonArticle(x) {
+  if (!x.조번호 || (!x.조제목 && /^\s*제\s*\d+\s*[편장절관]/.test(x.조내용))) return null;
+  return { article: joLabel(x.조번호 + x.조가지번호), title: x.조제목, text: x.조내용 };
+}
+
+export function parseThreeTierComparison(j, mode) {
+  const citation = mode === 'citation';
+  const service = citation ? j?.ThdCmpLawXService : j?.LspttnThdCmpLawXService;
+  const info = service?.기본정보;
+  if (!info?.법령ID) return null;
+  const table = citation ? service.인용조문삼단비교 : service.위임조문삼단비교;
+  const rows = new Map();
+  const names = { decree: new Set(), rule: new Set() };
+  for (const x of asList(table?.법률조문)) {
+    const parent = comparisonArticle(x);
+    if (!parent) continue;
+    const { article, title, text: lawText } = parent;
+    if (!rows.has(article)) rows.set(article, { article, title, lawText, decree: [], rule: [] });
+    const row = rows.get(article);
+    for (const [tier, field] of [['decree', '시행령조문'], ['rule', '시행규칙조문']]) {
+      const children = citation ? x[`${field}목록`]?.[field] : x[field];
+      for (const child of asList(children)) {
+        const item = comparisonArticle(child);
+        if (!item) continue;
+        if (child.법령명) names[tier].add(child.법령명);
+        if (!row[tier].some((v) => v.article === item.article && v.text === item.text && v.title === item.title)) row[tier].push(item);
+      }
+    }
+  }
+  const tierInfo = (prefix, found) => ({
+    name: info[`${prefix}명`] ?? (found.size === 1 ? [...found][0] : null),
+    id: info[`${prefix}ID`] ?? null, summary: info[`${prefix}요약정보`] ?? null,
+  });
+  return {
+    basic: {
+      law: { name: info.법령명, id: info.법령ID, summary: info.법령요약정보 ?? info.기준법령요약정보 ?? null },
+      decree: tierInfo('시행령', names.decree), rule: tierInfo('시행규칙', names.rule),
+    },
+    rows: [...rows.values()],
+  };
+}
+
+// ── 법령 체계도(lsStmd) ─────────────────────
+
+function hierarchyEntry(info, kind) {
+  return {
+    kind, name: info.법령명 ?? info.행정규칙명 ?? info.자치법규명,
+    id: info.법령ID ?? info.행정규칙ID ?? info.자치법규ID ?? null,
+    serial: info.법령일련번호 ?? info.행정규칙일련번호 ?? info.자치법규일련번호 ?? null,
+    issuedAt: isoDay(info.공포일자 ?? info.발령일자), effectiveAt: isoDay(info.시행일자),
+  };
+}
+
+export function parseLawHierarchy(j) {
+  const service = j?.법령체계도;
+  const info = service?.기본정보;
+  if (!info?.법령ID) return null;
+  const basic = { ...hierarchyEntry(info, info.법종구분?.content), promulgationNo: info.공포번호 ?? null };
+  const rows = new Map();
+  function collect(value, kind) {
+    for (const node of asList(value)) {
+      if (!node || typeof node !== 'object') continue;
+      for (const record of asList(node.기본정보)) {
+        const entry = hierarchyEntry(record, kind);
+        if (!entry.name || (entry.id === basic.id && entry.serial === basic.serial)) continue;
+        rows.set(JSON.stringify([entry.kind, entry.id, entry.serial, entry.name]), entry);
+      }
+      for (const [branch, child] of Object.entries(node)) {
+        if (branch !== '기본정보' && child && typeof child === 'object') collect(child, branch);
+      }
+    }
+  }
+  collect(service.상하위법, null);
+  return { basic, rows: [...rows.values()] };
+}
+
 // ── 요청 ─────────────────────────────────
 
 /** getJson + 「일치하는 … 없습니다」({"Law": "…"}) 를 not-found 로 */
@@ -333,6 +412,14 @@ export async function searchAnnexes(lawName, knd, { maxPages = 5 } = {}) {
 
 export async function fetchArticleHistory(lawId, jo) {
   return parseArticleHistory(await call('lawService.do', { target: 'lsJoHstInf', ID: lawId, JO: jo }));
+}
+
+export async function fetchThreeTierComparison(lawId, mode) {
+  return parseThreeTierComparison(await call('lawService.do', { target: 'thdCmp', ID: lawId, knd: mode === 'citation' ? 1 : 2 }), mode);
+}
+
+export async function fetchLawHierarchy(lawId) {
+  return parseLawHierarchy(await call('lawService.do', { target: 'lsStmd', ID: lawId }));
 }
 
 export const OPEN_HOST = HOST;

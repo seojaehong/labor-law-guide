@@ -199,6 +199,8 @@ function routeFixture(u: URL): unknown {
     case 'law': return fix('law-search.json');
     case 'licbyl': return fix('licbyl-search.json');
     case 'lsJoHstInf': return fix('johst-001872-006000.json');
+    case 'thdCmp': return svc && p.ID === '001872' && ['1', '2'].includes(p.knd) ? fix(`thdCmp-001872-k${p.knd}.json`) : fix('not-found.json');
+    case 'lsStmd': return svc && p.ID === '001872' ? fix('lsStmd-001872.json') : fix('not-found.json');
     case 'prec': return svc ? (p.ID === '608505' ? fix('prec-608505.json') : fix('not-found.json')) : fix('prec-search.json');
     case 'moelCgmExpc': return svc ? fix('moel-15234.json') : fix('moel-search.json');
     case 'expc': return svc ? fix('expc-325381.json') : fix('expc-search.json');
@@ -665,10 +667,10 @@ describe('law 도구', () => {
     expect((await run('get_law_articles', { law: '근로기준법', articles: ['제60조'], asOf: '2026-13-01' })).ok).toBe(false);
   });
 
-  it('등록 이름 = lawTools 15개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
+  it('등록 이름 = lawTools 17개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(15);
+    expect(lawTools.length).toBe(17);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });
@@ -713,6 +715,72 @@ describe('law 도구', () => {
     const none = await run('get_article_history', { law: '가상법', article: '제1조' });
     expect(none.ok).toBe(false);
     expect(Array.isArray(none.candidates)).toBe(true);
+  });
+
+  it('위임 3단 비교 — 같은 법률 조문의 위임을 모으고 원문과 빈 목록을 보존한다', async () => {
+    const r = await run('get_three_tier_comparison', { law: '근로기준법', articles: ['제33조', '제60조', '제999조'] });
+    expect(calls.map((c) => c.target)).toEqual(['law', 'thdCmp']);
+    expect(calls[1]).toMatchObject({ ID: '001872', knd: '2' });
+    expect(r).toMatchObject({ ok: true, mode: 'delegation', missing: ['제999조'], source: expect.stringContaining('법제처'),
+      basic: { law: { name: '근로기준법', id: '001872', summary: expect.stringContaining('21533호') },
+        decree: { name: '근로기준법 시행령', id: null, summary: null }, rule: { name: '근로기준법 시행규칙' } } });
+    expect(r.rows.map((x: { article: string }) => x.article)).toEqual(['제33조', '제60조']);
+    const [row, leave] = r.rows;
+    const raw = fix('thdCmp-001872-k2.json').LspttnThdCmpLawXService.위임조문삼단비교.법률조문
+      .find((x: { 조번호: string }) => x.조번호 === '0033');
+    expect(row).toMatchObject({ title: raw.조제목, lawText: raw.조내용 });
+    expect(row.decree.map((x: { article: string }) => x.article)).toEqual(['제12조', '제13조', '제14조', '제15조']);
+    expect(row.rule.map((x: { article: string }) => x.article)).toEqual(['제6조', '제7조']);
+    expect(row.decree[0]).toEqual({ article: '제12조', title: raw.시행령조문.조제목, text: raw.시행령조문.조내용 });
+    expect(row.rule[0]).toEqual({ article: '제6조', title: raw.시행규칙조문.조제목, text: raw.시행규칙조문.조내용 });
+    expect(leave).toMatchObject({ decree: [], rule: [] });
+  });
+
+  it('인용 3단 비교 — 목록 안의 단건·여러 건과 가지번호를 읽는다', async () => {
+    const r = await run('get_three_tier_comparison', { lawId: '001872', mode: 'citation', articles: ['제43조의2', '제60조'] });
+    expect(calls).toEqual([expect.objectContaining({ target: 'thdCmp', knd: '1', ID: '001872' })]);
+    expect(r).toMatchObject({ ok: true, mode: 'citation', missing: [], basic: {
+      decree: { name: '근로기준법 시행령', id: '003058', summary: expect.stringContaining('35436호') },
+      rule: { name: '근로기준법 시행규칙', id: '006859', summary: expect.stringContaining('436호') } } });
+    expect(r.rows).toMatchObject([
+      { article: '제43조의2', decree: [{ article: '제23조의2' }, { article: '제23조의3' }], rule: [{ article: '제7조의2' }] },
+      { article: '제60조', decree: [{ article: '제7조의2' }, { article: '제33조' }], rule: [] },
+    ]);
+  });
+
+  it.each(['citation', 'delegation'])('3단 비교(%s) — 장 제목을 빼고 기본 20개, 잘린 조문은 missing 에 넣지 않는다', async (mode) => {
+    const r = await run('get_three_tier_comparison', { lawId: '001872', mode });
+    expect(r.rows).toHaveLength(20);
+    expect(r.rows[0]).toMatchObject({ article: '제1조', title: '제1조(목적)' });
+    expect(r.rows.every((x: { title: string }) => x.title.length > 0)).toBe(true);
+    const filtered = await run('get_three_tier_comparison', { lawId: '001872', mode, articles: ['제60조', '제76조의2', '제999조'], limit: 1 });
+    expect(filtered.rows).toHaveLength(1);
+    expect(filtered.missing).toEqual(['제999조']);
+  });
+
+  it('체계도 — 기본정보와 중첩된 상하위법을 읽고 같은 판은 한 번 싣는다', async () => {
+    const r = await run('get_law_hierarchy', { law: '근로기준법' });
+    expect(calls.map((c) => c.target)).toEqual(['law', 'lsStmd']);
+    expect(calls[1].ID).toBe('001872');
+    expect(r).toMatchObject({ ok: true, source: expect.stringContaining('법제처'), notice: expect.stringContaining('get_admin_rule'),
+      basic: { name: '근로기준법', id: '001872', serial: '285279', effectiveAt: '2026-10-08', issuedAt: '2026-04-07', promulgationNo: '21533' } });
+    expect(r.rows).toEqual(expect.arrayContaining([
+      { kind: '시행령', name: '근로기준법 시행령', id: '003058', serial: '270551', issuedAt: '2025-04-08', effectiveAt: '2025-10-23' },
+      expect.objectContaining({ kind: '시행규칙', name: '근로감독관증 규칙' }),
+      expect.objectContaining({ kind: '훈령', id: '40504', serial: '2100000015166', issuedAt: '2015-02-27' }),
+      expect.objectContaining({ kind: '예규', name: '퇴직의 효력발생시기' }),
+      expect.objectContaining({ kind: '고시', name: '평균임금산정 특례 고시' }),
+    ]));
+    expect(r.rows).toHaveLength(15);
+    expect(new Set(r.rows.map((x: { serial: string }) => x.serial)).size).toBe(15);
+  });
+
+  it.each(['get_law_hierarchy', 'get_three_tier_comparison'])('%s — 이름·ID 누락, 불일치, 없는 ID 를 알린다', async (tool) => {
+    expect((await run(tool, {})).ok).toBe(false);
+    expect(calls).toHaveLength(0);
+    expect((await run(tool, { law: '근로기준법', lawId: '999999' })).ok).toBe(false);
+    expect(calls.map((c) => c.target)).toEqual(['law']);
+    expect((await run(tool, { lawId: '999999' })).ok).toBe(false);
   });
 
   it('list_law_forms — 한 쪽 100개를 넘으면 쪽을 넘겨 모으고, 5쪽에서 멈추면 incomplete 로 알린다', async () => {

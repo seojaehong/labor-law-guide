@@ -1,4 +1,4 @@
-/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 13개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
+/*! law 묶음 — 법제처 국가법령정보 Open API(DRF) 조회 도구 15개 + 판례 인용 대조 1개 + 조문 인용 대조 1개.
  * 도구 구성(법령 검색·별표서식·조문 연혁·판례·법령해석례)은 korean-law-mcp v2.1.6 을 참고해 노무 실무에 쓰는 것만 골랐다.
  *   korean-law-mcp — MIT License, Copyright (c) 2025 Chris — https://github.com/chrisryugj/korean-law-mcp
  *   (전문은 tools/k-labor/THIRD_PARTY_NOTICES.md)
@@ -18,6 +18,8 @@
 //   get_law_articles       조문 원문 여러 개(한 시점)       lawSearch.do target=eflaw → lawService.do target=eflaw(판 본문 1번)
 //   get_upcoming_changes   시행 예정 개정과 바뀌는 조문     lawSearch.do target=eflaw(nw) → 예정일 전날 판·예정일 판 전문 비교(261202)
 //   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·목) lib/law-cite.mjs — 법제처에는 목록(lib/law-names.mjs)의 법령 이름만 보낸다(261201)
+//   get_three_tier_comparison  법률·시행령·시행규칙 조문 3단 비교   lawService.do target=thdCmp
+//   get_law_hierarchy          법령 체계도                        lawService.do target=lsStmd
 // 조문 원문 — 261127 바꾼 결정: 종전에는 「조문 원문은 work-rules 의 get_law_article 이 맡는다(여기서 다시 만들지 않는다)」였다.
 //   검토 문서에서 여러 법령의 여러 조문을 한 시점으로 받아야 해서 get_law_articles 를 여기 둔다(법령명·약칭·법령 ID, 판 본문은 한 번만 받는다).
 //   한 조문 보기 get_law_article 과 두 시점 비교 compare_law_versions 는 work-rules 묶음에 그대로 둔다. 법제처 신구조문대비 oldAndNew 는 계속 뺀다.
@@ -33,6 +35,7 @@ import {
 import {
   OPEN_SOURCE, INTERP, joCode, precLink,
   searchLaws, searchPrecedents, fetchPrecedent, searchInterps, fetchInterp, searchAnnexes, fetchArticleHistory,
+  fetchThreeTierComparison, fetchLawHierarchy,
   searchAdminRules, fetchAdminRule,
 } from '../lib/law-open.mjs';
 import { DECISION, fetchDecision, searchDecisions } from '../lib/law-decisions.mjs';
@@ -44,6 +47,7 @@ export const lawTools = [
   'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation',
   'search_admin_rules', 'get_admin_rule',
   'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision',
+  'get_three_tier_comparison', 'get_law_hierarchy',
 ];
 
 const READ_ONLY_LIVE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -73,6 +77,19 @@ async function resolveLaw(name) {
   return { hit: hit ?? null, candidates: [...new Set(r.rows.map((x) => x.law))].slice(0, 10) };
 }
 const NOT_FOUND_LAW = '그 이름의 현행 법령을 법제처에서 찾지 못했습니다. 아래 이름 중 하나를 그대로 넣어 주세요.';
+
+const lawLookupSchema = {
+  law: z.string().trim().min(1).max(100).optional().describe('법령 이름(예: 근로기준법)'),
+  lawId: z.string().regex(/^\d{6}$/).optional().describe('법령 ID 6자리(예: 001872)'),
+};
+
+async function lookupLawId({ law, lawId }) {
+  if (!law) return lawId ? { lawId } : { error: '법령 이름(law)이나 법령 ID(lawId)를 넣어 주세요.' };
+  const { hit, candidates } = await resolveLaw(law.trim());
+  if (!hit) return { error: NOT_FOUND_LAW, candidates };
+  if (lawId && lawId !== hit.lawId) return { error: `「${hit.law}」의 법령 ID(${hit.lawId})가 입력한 법령 ID(${lawId})와 다릅니다.` };
+  return { lawId: hit.lawId };
+}
 
 const iso8 = (d) => (d && /^\d{8}$/.test(d) ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : d ?? null);
 /**
@@ -765,6 +782,66 @@ export function registerLaw(server) {
         const decision = await fetchDecision(source, id);
         if (!decision) return fail('법제처가 이 번호의 결정문을 주지 않았습니다. id 와 source 를 확인해 주세요.');
         return text({ ok: true, source, sourceName: DECISION[source].label, ...decision, from: src() });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
+  // ── 11. 조문 3단 비교 ──
+  server.registerTool(
+    'get_three_tier_comparison',
+    {
+      title: '법률·시행령·시행규칙 조문 3단 비교(법제처 실시간)',
+      description: '법률 조문과 그 위임을 받은 시행령·시행규칙 조문을 나란히 본다. 인용 모드는 그 법률 조문을 인용하는 하위 조문을 준다. 법제처 응답의 조내용을 그대로 싣는다.',
+      inputSchema: {
+        ...lawLookupSchema,
+        mode: z.enum(['delegation', 'citation']).optional().describe('비교 기준(기본 delegation = 위임, citation = 인용)'),
+        articles: z.array(z.string().max(20)).min(1).optional().describe('찾을 법률 조문 목록(예: 제60조, 제76조의2). 비우면 전체에서 찾는다.'),
+        limit: N(100).optional().describe('실을 법률 조문 수(기본 20, 최대 100)'),
+      },
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a)) return fail(RRN_STOP);
+      const requested = new Set(a.articles?.map(articleKey));
+      if ([...requested].some((key) => !joCode(key))) return fail('조문은 「제60조」「제76조의2」처럼 적어 주세요.');
+      try {
+        const lookup = await lookupLawId(a);
+        if (lookup.error) return text({ ok: false, ...lookup });
+        const mode = a.mode ?? 'delegation';
+        const r = await fetchThreeTierComparison(lookup.lawId, mode);
+        if (r?.basic.law.id !== lookup.lawId) return fail('요청한 법령의 3단 비교 기본정보를 확인하지 못했습니다.');
+        const rows = requested.size ? r.rows.filter((row) => requested.has(row.article)) : r.rows;
+        const found = new Set(rows.map((row) => row.article));
+        const limit = a.limit ?? 20;
+        return text({ ok: true, mode, basic: r.basic, total: rows.length, rows: rows.slice(0, limit),
+          missing: [...requested].filter((key) => !found.has(key)),
+          ...(rows.length > limit ? { truncated: `${rows.length}개 중 앞의 ${limit}개만 실었습니다. 조문 목록으로 좁혀 주세요.` } : {}),
+          source: src() });
+      } catch (e) {
+        return fail(errMsg(e));
+      }
+    },
+  );
+
+  // ── 12. 법령 체계도 ──
+  server.registerTool(
+    'get_law_hierarchy',
+    {
+      title: '법령 체계도(법제처 실시간)',
+      description: '법령의 판 번호·공포일·시행일과 그 법령에 연결된 규정을 본다. 시행령·시행규칙·행정규칙·자치법규마다 이름과 일련번호를 준다.',
+      inputSchema: lawLookupSchema,
+      annotations: READ_ONLY_LIVE,
+    },
+    async (a) => {
+      if (argsLookLikeRrn(a)) return fail(RRN_STOP);
+      try {
+        const lookup = await lookupLawId(a);
+        if (lookup.error) return text({ ok: false, ...lookup });
+        const r = await fetchLawHierarchy(lookup.lawId);
+        if (r?.basic.id !== lookup.lawId) return fail('요청한 법령의 체계도 기본정보를 확인하지 못했습니다.');
+        return text({ ok: true, ...r, notice: '행정규칙은 일련번호(serial)로 get_admin_rule 에서 이어 볼 수 있습니다.', source: src() });
       } catch (e) {
         return fail(errMsg(e));
       }
