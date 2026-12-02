@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mdHwpxSummary, mdSectionXml, parseMarkdown } from '@/lib/md-hwpx';
 
-// 261123 한글 실측(dev/claude-setup/docs/hangul-io-261123) — 한글 2024 COM 으로 열어 드러난 결함 두 가지
+// 261123 한글 실측 — 한글 2024 COM 으로 열어 드러난 결함 두 가지
 
 describe('쪽번호 꼬리말 — 한글이 읽는 자리', () => {
   // 한글은 secPr 안 subList(FOOTER) 를 읽지 않는다(꼬리말 컨트롤 0, 다시 저장하면 autoNum 0).
