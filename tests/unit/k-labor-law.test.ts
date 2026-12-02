@@ -207,6 +207,12 @@ function routeFixture(u: URL): unknown {
       if (!svc) return (p.query ?? '').includes('근로기준법') ? fix('../drf/search-lsa.json') : { LawSearch: { totalCnt: '0' } };
       if (p.ID) return p.ID === '001872' ? fix(idBody) : {};
       const files: Record<string, string> = { '285279-20261208': 'law-285279-20261208.json', '285279-20270101': 'law-285279-20270101.json', '900001-20270101': 'law-900001-20270101.json' };
+      // get_upcoming_changes 의 비교 기준(2026. 10. 8. 시행 판) — 12. 8. 판에서 제43조의6 을 빼고 제54조 글자를 바꾼 합성본
+      if (p.MST === '285279' && p.efYd === '20261008') {
+        const b = fix('../drf/law-285279-20261208.json') as { 법령: { 기본정보: Record<string, unknown>; 조문: { 조문단위: { 조문키: string; 조문내용?: string }[] } } };
+        const units = b.법령.조문.조문단위.filter((u) => u.조문키 !== '0043061').map((u) => (u.조문키 === '0054001' ? { ...u, 조문내용: '제54조(휴게) 합성 종전 휴게 조문이다.', 항: undefined } : u));
+        return { 법령: { ...b.법령, 기본정보: { ...b.법령.기본정보, 시행일자: '20261008' }, 조문: { 조문단위: units } } };
+      }
       const m = files[`${p.MST}-${p.efYd}`];
       if (!m) return {};
       const b = fix(`../drf/${m}`);
@@ -523,6 +529,53 @@ describe('law 도구', () => {
     }
   });
 
+  it('get_upcoming_changes — 시행 예정 목록과 가장 이른 예정일에 바뀌는 조문(그 전날 시행 판과 비교)', async () => {
+    process.env.LLG_TODAY = '2026-12-02';
+    const r = await run('get_upcoming_changes', { law: '근로기준법' });
+    expect(r.ok).toBe(true);
+    expect(r.law).toBe('근로기준법');
+    expect(r.current.effective).toBe('2026-10-08');
+    expect(r.upcoming.map((u: { effective: string }) => u.effective)).toEqual(['2026-12-08', '2027-01-01']);
+    expect(r.upcoming[1].promulgations.map((p: { mst: string }) => p.mst).sort()).toEqual(['285279', '900001']);
+    expect(r.target.effective).toBe('2026-12-08');
+    expect(r.base.effective).toBe('2026-10-08');
+    const kinds = Object.fromEntries(r.changes.map((c: { article: string; kind: string }) => [c.article, c.kind]));
+    expect(kinds).toEqual({ '제43조의6': '신설', '제54조': '개정' });
+    const c54 = r.changes.find((c: { article: string }) => c.article === '제54조');
+    expect(c54.before).toBe('제54조(휴게) 합성 종전 휴게 조문이다.');
+    expect(c54.after).toContain('제54조(휴게)');
+    expect(r.notice).toContain('아직 효력이 없습니다');
+    // 목록은 연혁·시행예정·현행을 다 달라고 한다(nw)
+    expect(calls.filter((c) => c.target === 'eflaw' && !c.MST && !c.ID).every((c) => c.nw === '1,2,3')).toBe(true);
+  });
+
+  it('get_upcoming_changes — 예정일을 고르면 그날 시행 판(같은 날 공포 둘이면 나중 공포)과 그 전날 판을 비교, article 로 좁힌다', async () => {
+    process.env.LLG_TODAY = '2026-12-02';
+    const r = await run('get_upcoming_changes', { law: '근로기준법', effective: '2027-01-01' });
+    expect(r.ok).toBe(true);
+    expect(r.target.mst).toBe('900001');
+    expect(r.base.effective).toBe('2026-12-08');
+    expect(r.changes.map((c: { article: string; kind: string }) => `${c.article}:${c.kind}`)).toContain('제44조의4:신설');
+    const one = await run('get_upcoming_changes', { lawId: '001872', effective: '2027-01-01', article: '44조의4' });
+    expect(one.changes.map((c: { article: string }) => c.article)).toEqual(['제44조의4']);
+  });
+
+  it('get_upcoming_changes — 목록에 없는 예정일은 목록과 함께 실패, 예정 개정이 없으면 빈 목록과 안내, 날짜 꼴 검사', async () => {
+    process.env.LLG_TODAY = '2026-12-02';
+    const bad = await run('get_upcoming_changes', { law: '근로기준법', effective: '2026-12-31' });
+    expect(bad.ok).toBe(false);
+    expect(bad.upcoming.map((u: { effective: string }) => u.effective)).toEqual(['2026-12-08', '2027-01-01']);
+    expect((await run('get_upcoming_changes', { law: '근로기준법', effective: '2026/12/08' })).ok).toBe(false);
+    expect((await run('get_upcoming_changes', { law: '근로기준법', article: '제가조' })).ok).toBe(false);
+    process.env.LLG_TODAY = '2027-06-01';
+    calls.length = 0;
+    const none = await run('get_upcoming_changes', { law: '근로기준법' });
+    expect(none.ok).toBe(true);
+    expect(none.upcoming).toEqual([]);
+    expect(none.notice).toContain('시행 예정인 개정이 없습니다');
+    expect(calls.some((c) => c.target === 'eflaw' && c.MST && c.efYd !== '20270101')).toBe(false);
+  });
+
   it('get_law_article·compare_law_versions 도 받은 본문의 판을 목록과 대조한다(interrogate 후속 ③)', async () => {
     const s = fakeServer();
     registerWorkRules(s);
@@ -606,10 +659,10 @@ describe('law 도구', () => {
     expect((await run('get_law_articles', { law: '근로기준법', articles: ['제60조'], asOf: '2026-13-01' })).ok).toBe(false);
   });
 
-  it('등록 이름 = lawTools 10개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
+  it('등록 이름 = lawTools 11개, 전부 읽기 전용·외부 조회 표시, 원격판에 없음', () => {
     const t = reg();
     expect(t.map((x) => x.name)).toEqual(lawTools);
-    expect(lawTools.length).toBe(10);
+    expect(lawTools.length).toBe(11);
     for (const x of t) expect(x.cfg.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
     for (const n of lawTools) expect(REMOTE_TOOLS).not.toContain(n);
   });
