@@ -16,6 +16,15 @@ export interface ToolEntry {
   sitemap?: { lastModified: string; changeFrequency: 'daily' | 'weekly' | 'monthly'; priority: number };
 }
 
+/**
+ * 게시 대기 도구 — 페이지는 있지만 아직 공개하지 않는다. 등록부(TOOLS)·/tools 목록·사이트맵에 싣지 않고,
+ * 운영 배포에서는 페이지가 404 다(미리보기·로컬에서만 연다). 공개할 때 여기서 빼고 TOOLS 에 한 줄을 더한다.
+ * tests/unit/tools-registry.test.ts 가 이 상태(목록·사이트맵 제외, 접근 제한, noindex)를 확인한다.
+ */
+export const PENDING_TOOLS: Record<string, string> = {
+  '/tools/retirement-plan': '#312 정년 시뮬레이터 — #352(사내 정년 따로 받기)와 화면·CSV 검수 뒤 공개 여부를 다시 정한다',
+};
+
 export const TOOLS: ToolEntry[] = [
   { href: '/duties', title: '사업장 규모별 사업주 의무', desc: '상시 근로자 수(5인 미만~50인 이상)를 고르면 지켜야 할 노동법 의무와 법정 의무교육, 위반 시 제재를 조문 기준으로 보여줍니다. 규모가 커질 때 새로 생기는 의무도 함께 봅니다.', badge: '기준 정리', icon: 'file-check',
     sitemap: { lastModified: '2026-10-21', changeFrequency: 'monthly', priority: 0.9 } },
