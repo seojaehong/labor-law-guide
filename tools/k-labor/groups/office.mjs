@@ -83,13 +83,23 @@ const residualScore = (key, what) => {
 const hazardItem = item
   .and(z.object({ residualFrequency: residualScore('residualFrequency', '빈도'), residualSeverity: residualScore('residualSeverity', '강도') }))
   .refine((h) => (h.residualFrequency == null) === (h.residualSeverity == null), { message: 'residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다' });
+// 사진 한 모양(회의·TBM·교안 공용) — 상한 data 8,000,000자·200장은 원격 요청 본문 상한과 별개로 둔 값이라 바꾸지 않는다.
+// 엔진이 머리까지 읽어 PNG·JPEG 만 받고(깨진 사진은 INVALID_ARGS), 실을 때 EXIF·글 덩어리를 걷어 내고 EXIF 방향을 반영한다
 const photoSchema = z.object({
-  itemId: z.string().max(100),
-  side: z.enum(['before', 'after']),
-  data: z.string().max(8_000_000).optional().describe('사진 바이트(base64, 데이터 URL 머리 없이)'),
+  itemId: z.string().max(100).describe('before·after = 전회 조치 id(prior[].id), site = 위험요인 id(hazards[].id)'),
+  side: z.enum(['before', 'after', 'site']).describe('before·after = 회의 P5 조치 전·후, site = 위험요인 현장 사진(회의 사전 P6 뒤·TBM 작업 장 뒤·교안 E3 뒤)'),
+  data: z.string().max(8_000_000).optional().describe('사진 바이트(base64, 데이터 URL 머리 없이) — PNG·JPEG'),
   file: z.string().max(400).optional().describe('사진 파일 경로(로컬 판만, png·jpg)'),
-  mime: z.string().max(40).optional(),
+  mime: z.string().max(40).optional().describe('image/png·image/jpeg(없으면 바이트로 판정)'),
+  caption: z.string().max(200).optional().describe('사진 설명(200자) — 사진 곁에 보이고 대체 텍스트로도 쓴다'),
 });
+/** TBM·교안 사진 — 위험요인 현장 사진(site)만 */
+const sitePhotoSchema = photoSchema.extend({ side: z.literal('site').describe('site 만 — itemId 는 위험요인 id') });
+const PHOTO_DESC = '사진은 PNG·JPEG(머리까지 읽어 깨지면 INVALID_ARGS), 실을 때 EXIF·위치·기기 정보를 걷어 내고 EXIF 방향대로 돌려 원본 비율로 싣는다.';
+const SITE_PHOTO_DESC = `photos(선택, side site 만) = 위험요인 현장 사진 — 덱에 실린 위험요인의 사진만 두 장씩 싣고 나머지는 warnings. ${PHOTO_DESC}`;
+const REMOTE_NO_FILE = '원격판은 사진 경로(file)를 받지 않습니다. data(base64)로 주세요.';
+/** 원격판 — 사진 경로(file)만 준 사진이 있나 */
+const hasFilePhoto = (snapshot) => Array.isArray(snapshot?.photos) && snapshot.photos.some((p) => p?.file && !p.data);
 const snapshotSchema = z
   .object({
     kind: z.enum(['pre', 'final']).optional(),
@@ -173,7 +183,8 @@ const runMeeting = (snapshot, a, ctx) => makeMeetingPptx(snapshot, { ...ctx, kin
 const MEETING_DESC =
   '회의 스냅숏(JSON)으로 위험성평가 회의 덱(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. kind pre = 회의 전 검토안(표지·개요·한눈 요약·전회 이행 현황·조치 전후·신규 후보·근로자 의견·회차 대비 변화·결정 필요 사항·근거), ' +
   'final = 회의 후 확정본(표지·참석·확정 결정·조치 계획·보류·우수 사례·다음 회차 이월·근거). 장마다 상태 배지(초안/확정 vN)와 notes 의 근거 anchor 목록을 넣는다. ' +
-  '결과에 장 목록(slides)·글자 수로 추정한 넘침 후보(overflowEstimates)·확정본 이월 목록(carryOver, 다음 회차 prior 로 그대로 쓰는 모양)을 돌려준다. 넘침 정밀 확인은 PowerPoint 에서 한다.';
+  '결과에 장 목록(slides)·글자 수로 추정한 넘침 후보(overflowEstimates)·확정본 이월 목록(carryOver, 다음 회차 prior 로 그대로 쓰는 모양)을 돌려준다. 넘침 정밀 확인은 PowerPoint 에서 한다. ' +
+  `photos = side before·after(전회 조치 id, P5 조치 전·후) · site(위험요인 id, 사전 P6 뒤 「현장 사진」 장 — P6 에 실린 신규·변경 위험요인의 사진만, 확정본은 싣지 않고 warnings). ${PHOTO_DESC}`;
 
 // TBM 카드 스냅숏 — 엔진(makeTbmPptx)이 내용을 검사하므로 여기서는 모양과 크기만 본다
 const tbmSnapshotSchema = z
@@ -185,9 +196,10 @@ const tbmSnapshotSchema = z
     revision: z.string().max(100).optional(),
     tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(hazardItem).max(200), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
     anchors: items(5000),
+    photos: z.array(sitePhotoSchema).max(200).optional(),
   })
   .passthrough()
-  .describe('TBM 스냅숏(사업장·작업일·기준일 + 작업별 위험요인·대책·확인 질문 + 근거 anchor)');
+  .describe('TBM 스냅숏(사업장·작업일·기준일 + 작업별 위험요인·대책·확인 질문 + 근거 anchor + 위험요인 현장 사진)');
 const tbmOpts = {
   maxHazards: z.number().int().min(1).max(3).optional().describe('장당 위험 개수(1~3, 기본 3)'),
   signatureRows: z.number().int().min(1).max(20).optional().describe('서명란 행 수(1~20, 기본 8)'),
@@ -198,7 +210,8 @@ const tbmOpts = {
 const runTbm = (snapshot, a, ctx) => makeTbmPptx(snapshot, { ...ctx, maxHazards: a.maxHazards, signatureRows: a.signatureRows, fontFace: a.fontFace, layout: a.layout, design: a.design });
 const TBM_DESC =
   'TBM 스냅숏(JSON)으로 작업 전 안전점검(TBM) 카드 덱(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. 작업마다 한 장 — 오늘 조심할 위험 3개 이내(허용 불가 → 조건부 → 신규·변경 → 중대재해 우려 순)·대책·확인 질문·빈 서명란. ' +
-  '문장은 입력 원문 그대로 싣고, 확인 질문이 없으면 빈 줄로 둔다. 결과에 장 목록(slides)·작업별로 실은 것과 뺀 것(picks)·글자 수로 추정한 넘침 후보(overflowEstimates)를 돌려준다.';
+  '문장은 입력 원문 그대로 싣고, 확인 질문이 없으면 빈 줄로 둔다. 결과에 장 목록(slides)·작업별로 실은 것과 뺀 것(picks)·글자 수로 추정한 넘침 후보(overflowEstimates)를 돌려준다. ' +
+  `${SITE_PHOTO_DESC} TBM 은 작업 장 뒤에, 카드 번호와 같은 번호로.`;
 
 const broadcastOpts = {
   signatureRows: z.number().int().min(1).max(30).optional().describe('공유 확인 서명란 행 수(1~30, 기본 12)'),
@@ -210,7 +223,8 @@ const runBroadcast = (snapshot, a, ctx) => makeBroadcastPptx(snapshot, { ...ctx,
 const BROADCAST_DESC =
   '확정된 회의 스냅숏(make_meeting_pptx 확정본과 같은 입력, status 확정)으로 근로자에게 전하는 회의 결과 전파본(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. ' +
   '한눈 요약 · 새로 생기거나 바뀐 위험 · 이번에 정한 대책(담당·기한) · 근로자 의견 처리 결과 · 지난 대책 이행 결과 · 다음으로 미룬 것 · 빈 공유 확인 서명란. ' +
-  '문장은 스냅숏 원문 그대로 싣고 초안은 만들지 않는다. 결과에 장 목록(slides)·의견별 처리 결과(opinionResults)·넘침 후보(overflowEstimates)를 돌려준다.';
+  '문장은 스냅숏 원문 그대로 싣고 초안은 만들지 않는다. 결과에 장 목록(slides)·의견별 처리 결과(opinionResults)·넘침 후보(overflowEstimates)를 돌려준다. ' +
+  '사진(photos)은 쓰지 않는다(검사도 하지 않는다) — 현장 사진(side site)을 주면 warnings 로 알린다.';
 
 // 교안 스냅숏 — 엔진(makeEducationPptx)이 내용을 검사하므로 여기서는 모양과 크기만 본다
 const educationSnapshotSchema = z
@@ -223,9 +237,10 @@ const educationSnapshotSchema = z
     hazards: z.array(hazardItem).max(1000),
     cases: z.array(item).max(20).optional(),
     quiz: z.array(item).max(20).optional(),
+    photos: z.array(sitePhotoSchema).max(200).optional(),
   })
   .passthrough()
-  .describe('교안 스냅숏(사업장·기준일·교육일·교육 종류 regular 정기/hire 채용 시/change 작업내용 변경 시 + 위험요인·사고 사례(출처 포함)·확인 문제)');
+  .describe('교안 스냅숏(사업장·기준일·교육일·교육 종류 regular 정기/hire 채용 시/change 작업내용 변경 시 + 위험요인·사고 사례(출처 포함)·확인 문제·위험요인 현장 사진)');
 const educationOpts = {
   topN: z.number().int().min(1).max(12).optional().describe('주요 위험 장에 싣는 개수(1~12, 기본 6)'),
   signatureRows: z.number().int().min(1).max(30).optional().describe('교육 확인 서명부 행 수(1~30, 기본 16)'),
@@ -237,7 +252,29 @@ const runEducation = (snapshot, a, ctx) => makeEducationPptx(snapshot, { ...ctx,
 const EDUCATION_DESC =
   '위험성평가 결과(위험요인 목록)로 근로자 안전보건교육 교안(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다 — 산업안전보건법 시행규칙 별표 5 제1호 가목(정기교육)·다목(채용 시·작업내용 변경 시 교육)의 「위험성 평가에 관한 사항」. ' +
   '표지(교육 종류·근거) · 결과 요약(허용 여부별 개수·재해 유형 상위) · 꼭 알아야 할 위험과 대책(TBM 과 같은 순서로 topN) · 사고 사례(입력한 것만, 출처 표시) · 확인 문제(답은 노트에만, 없으면 빈 줄) · 빈 교육 확인 서명부. ' +
-  '문장은 입력 원문 그대로 싣는다. 결과에 장 목록(slides)·요약(summary)·실은 것과 뺀 것(shown·omitted)·넘침 후보(overflowEstimates)를 돌려준다.';
+  '문장은 입력 원문 그대로 싣는다. 결과에 장 목록(slides)·요약(summary)·실은 것과 뺀 것(shown·omitted)·넘침 후보(overflowEstimates)를 돌려준다. ' +
+  `${SITE_PHOTO_DESC} 교안은 E3(topN) 뒤에.`;
+
+/**
+ * 로컬판 — 사진 경로(file)만 준 사진을 읽어 data(base64)로(회의·TBM·교안 공용). caption·mime 은 그대로 —
+ * mime 을 주지 않았으면 확장자가 아니라 엔진이 바이트로 판정한다. 오류면 문자열
+ */
+function loadPhotoFiles(snapshot) {
+  if (!hasFilePhoto(snapshot)) return snapshot;
+  const photos = [];
+  for (const p of snapshot.photos) {
+    if (!p?.file || p.data) {
+      photos.push(p);
+      continue;
+    }
+    const f = readInput(p.file);
+    if (typeof f === 'string') return `사진 ${p.itemId}: ${f}`;
+    const rest = { ...p };
+    delete rest.file;
+    photos.push({ ...rest, data: Buffer.from(f.bytes).toString('base64') });
+  }
+  return { ...snapshot, photos };
+}
 
 /** 입력 파일을 읽는다. 오류면 문자열 */
 function readInput(file) {
@@ -375,18 +412,9 @@ export function registerOffice(server) {
       if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
-      const photos = [];
-      for (const p of a.snapshot?.photos ?? []) {
-        if (p.data || !p.file) {
-          photos.push(p);
-          continue;
-        }
-        const f = readInput(p.file);
-        if (typeof f === 'string') return fail(`사진 ${p.itemId}: ${f}`);
-        const mime = p.mime ?? (/\.jpe?g$/i.test(f.path) ? 'image/jpeg' : 'image/png');
-        photos.push({ itemId: p.itemId, side: p.side, mime, data: Buffer.from(f.bytes).toString('base64') });
-      }
-      const r = await runMeeting({ ...a.snapshot, photos }, a, LOCAL);
+      const s = loadPhotoFiles(a.snapshot);
+      if (typeof s === 'string') return fail(s);
+      const r = await runMeeting(s, a, LOCAL);
       if (!r.ok) return text(toTool(r));
       if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
@@ -407,7 +435,9 @@ export function registerOffice(server) {
       if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
-      const r = await runTbm(a.snapshot, a, LOCAL);
+      const s = loadPhotoFiles(a.snapshot);
+      if (typeof s === 'string') return fail(s);
+      const r = await runTbm(s, a, LOCAL);
       if (!r.ok) return text(toTool(r));
       if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
@@ -449,7 +479,9 @@ export function registerOffice(server) {
       if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
-      const r = await runEducation(a.snapshot, a, LOCAL);
+      const s = loadPhotoFiles(a.snapshot);
+      if (typeof s === 'string') return fail(s);
+      const r = await runEducation(s, a, LOCAL);
       if (!r.ok) return text(toTool(r));
       if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
@@ -681,7 +713,7 @@ function registerOfficeRemote(server) {
     },
     async (a) => {
       if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
-      if ((a.snapshot?.photos ?? []).some((p) => p.file && !p.data)) return fail('원격판은 사진 경로(file)를 받지 않습니다. data(base64)로 주세요.');
+      if (hasFilePhoto(a.snapshot)) return fail(REMOTE_NO_FILE);
       const r = await runMeeting(a.snapshot, a, REMOTE);
       if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       return text(remoteOut(r));
@@ -692,12 +724,13 @@ function registerOfficeRemote(server) {
     'make_tbm_pptx_bytes',
     {
       title: 'TBM 카드 덱(pptx) 만들기(base64)',
-      description: `${TBM_DESC} 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지.`,
+      description: `${TBM_DESC} 사진은 data(base64)로만 받는다. 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지. 요청 본문은 ${KB(MAX_MCP_BODY_BYTES)} 까지라 사진은 작게 준다.`,
       inputSchema: { snapshot: tbmSnapshotSchema, ...tbmOpts },
       annotations: REMOTE_MAKE,
     },
     async (a) => {
       if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      if (hasFilePhoto(a.snapshot)) return fail(REMOTE_NO_FILE);
       const r = await runTbm(a.snapshot, a, REMOTE);
       if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       return text(remoteOut(r));
@@ -708,7 +741,7 @@ function registerOfficeRemote(server) {
     'make_broadcast_pptx_bytes',
     {
       title: '회의 결과 전파본(pptx) 만들기(base64)',
-      description: `${BROADCAST_DESC} 사진은 쓰지 않는다. 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지.`,
+      description: `${BROADCAST_DESC} 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지.`,
       inputSchema: { snapshot: snapshotSchema, ...broadcastOpts },
       annotations: REMOTE_MAKE,
     },
@@ -724,12 +757,13 @@ function registerOfficeRemote(server) {
     'make_education_pptx_bytes',
     {
       title: '위험성평가 교육 교안(pptx) 만들기(base64)',
-      description: `${EDUCATION_DESC} 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지.`,
+      description: `${EDUCATION_DESC} 사진은 data(base64)로만 받는다. 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지. 요청 본문은 ${KB(MAX_MCP_BODY_BYTES)} 까지라 사진은 작게 준다.`,
       inputSchema: { snapshot: educationSnapshotSchema, ...educationOpts },
       annotations: REMOTE_MAKE,
     },
     async (a) => {
       if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      if (hasFilePhoto(a.snapshot)) return fail(REMOTE_NO_FILE);
       const r = await runEducation(a.snapshot, a, REMOTE);
       if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       return text(remoteOut(r));

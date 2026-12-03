@@ -780,3 +780,90 @@ describe('office 묶음 — 워드(docx) 양식 바탕', () => {
       expect(await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: '***' })).toMatchObject({ ok: false, code: 'BAD_BASE64' });
     }));
 });
+
+// ── 덱 사진(사진 조각) — 회의·TBM·교안 사진 스키마(zod)·로컬 file 읽기·원격 file 거절·깨진 사진 INVALID_ARGS ──
+describe('office 묶음 — 덱 사진', () => {
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const TBM = { site: '합성', workDate: '2026-12-02', basisDate: '2026-12-01', tasks: [{ id: 'T-1', process: '합성 작업', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['대책'] }] }] };
+  const ED = { site: '합성', basisDate: '2026-11-20', educationDate: '2026-12-01', course: 'regular', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'] }] };
+  const PRE = { ...MEETING, hazards: [{ ...MEETING.hazards[0], kind: 'new' }] };
+  type Schema = { safeParse: (x: unknown) => { success: boolean } };
+  const snap = (n: string) => (cfgs.get(n) as unknown as { inputSchema: { snapshot: Schema } }).inputSchema.snapshot;
+  const site = (more: Record<string, unknown> = {}) => ({ itemId: 'H-1', side: 'site', data: PNG, ...more });
+  /** 결과 덱의 그림 대체 텍스트 */
+  const altsOf = async (bytes: Buffer) => {
+    const zip = await JSZip.loadAsync(bytes);
+    const out: string[] = [];
+    for (const n of Object.keys(zip.files).filter((x) => /^ppt\/slides\/slide\d+\.xml$/.test(x)))
+      for (const m of (await zip.file(n)!.async('string')).matchAll(/<p:pic>[\s\S]*?<p:cNvPr [^>]*descr="([^"]*)"/g)) out.push(m[1]);
+    return out.sort();
+  };
+
+  it('스키마 — side site·caption 200자, TBM·교안은 site 만. 상한 data 8,000,000자·200장은 그대로', () => {
+    for (const n of ['make_tbm_pptx', 'make_tbm_pptx_bytes']) {
+      expect(snap(n).safeParse({ ...TBM, photos: [site({ caption: '합성 설명' })] }).success, n).toBe(true);
+      expect(snap(n).safeParse({ ...TBM, photos: [site({ side: 'before' })] }).success, n).toBe(false);
+      expect(snap(n).safeParse({ ...TBM, photos: [site({ caption: '가'.repeat(201) })] }).success, n).toBe(false);
+      expect(snap(n).safeParse({ ...TBM, photos: Array.from({ length: 201 }, () => site()) }).success, n).toBe(false);
+      expect(snap(n).safeParse({ ...TBM, photos: [site({ data: 'A'.repeat(8_000_001) })] }).success, n).toBe(false);
+    }
+    for (const n of ['make_education_pptx', 'make_education_pptx_bytes']) {
+      expect(snap(n).safeParse({ ...ED, photos: [site()] }).success, n).toBe(true);
+      expect(snap(n).safeParse({ ...ED, photos: [site({ side: 'after' })] }).success, n).toBe(false);
+    }
+    for (const n of ['make_meeting_pptx', 'make_meeting_pptx_bytes', 'make_broadcast_pptx', 'make_broadcast_pptx_bytes']) {
+      expect(snap(n).safeParse({ ...PRE, photos: [site({ caption: '합성' }), { itemId: 'R-01', side: 'before', data: PNG }] }).success, n).toBe(true);
+      expect(snap(n).safeParse({ ...PRE, photos: [site({ side: 'other' })] }).success, n).toBe(false);
+      expect(snap(n).safeParse({ ...PRE, photos: Array.from({ length: 201 }, () => site()) }).success, n).toBe(false);
+      expect(snap(n).safeParse({ ...PRE, photos: [site({ data: 'A'.repeat(8_000_000) })] }).success, n).toBe(true);
+    }
+  });
+
+  it('로컬 — 사진 file 을 읽어 싣는다(caption 유지, mime 은 바이트로), 회의·TBM·교안', () =>
+    withDir(async (dir) => {
+      // 확장자는 jpg 지만 내용은 PNG — 확장자로 mime 을 정하지 않는다
+      const f = path.join(dir, '합성사진.jpg');
+      fs.writeFileSync(f, Buffer.from(PNG, 'base64'));
+      const ph = { itemId: 'H-1', side: 'site', file: f, caption: '합성 설명' };
+      const t = await call('make_tbm_pptx', { snapshot: { ...TBM, photos: [ph] }, outFile: path.join(dir, 't.pptx') });
+      expect(t.ok, JSON.stringify(t)).toBe(true);
+      expect(await altsOf(fs.readFileSync(path.join(dir, 't.pptx')))).toEqual(['합성 설명']);
+      const e = await call('make_education_pptx', { snapshot: { ...ED, photos: [ph] }, outFile: path.join(dir, 'e.pptx') });
+      expect(e.ok, JSON.stringify(e)).toBe(true);
+      expect(await altsOf(fs.readFileSync(path.join(dir, 'e.pptx')))).toEqual(['합성 설명']);
+      const m = await call('make_meeting_pptx', { snapshot: { ...PRE, photos: [{ ...ph, itemId: 'R-01' }, { itemId: 'R-01', side: 'before', file: f, caption: '합성 전' }] }, outFile: path.join(dir, 'm.pptx') });
+      expect(m.ok, JSON.stringify(m)).toBe(true);
+      expect(await altsOf(fs.readFileSync(path.join(dir, 'm.pptx')))).toEqual(['합성 설명', '합성 전']);
+      // 없는 파일은 멈춘다(사진 위치)
+      const miss = await call('make_tbm_pptx', { snapshot: { ...TBM, photos: [{ ...ph, file: path.join(dir, '없음.png') }] }, outFile: path.join(dir, 'x.pptx') });
+      expect(miss.ok).toBe(false);
+      expect(miss.error).toMatch(/H-1/);
+    }));
+
+  it('원격 — 사진 file 은 거절(TBM·교안·회의), data 는 싣는다', async () => {
+    const file = { itemId: 'H-1', side: 'site', file: '합성/사진.png' };
+    for (const [n, s] of [['make_tbm_pptx_bytes', TBM], ['make_education_pptx_bytes', ED], ['make_meeting_pptx_bytes', PRE]] as const) {
+      const r = await call(n, { snapshot: { ...s, photos: [file] } });
+      expect(r.ok, n).toBe(false);
+      expect(r.error, n).toMatch(/원격판은 사진 경로\(file\)를 받지 않습니다/);
+    }
+    const ok = await call('make_tbm_pptx_bytes', { snapshot: { ...TBM, photos: [site()] } });
+    expect(ok.ok).toBe(true);
+    expect(await altsOf(Buffer.from(ok.base64, 'base64'))).toEqual(['현장 사진 — 합성 위험']);
+  });
+
+  it('깨진 사진 — code INVALID_ARGS(로컬·원격)', () =>
+    withDir(async (dir) => {
+      const gif = Buffer.from('GIF89a', 'latin1').toString('base64');
+      for (const [n, s] of [['make_tbm_pptx_bytes', TBM], ['make_education_pptx_bytes', ED], ['make_meeting_pptx_bytes', PRE]] as const) {
+        const r = await call(n, { snapshot: { ...s, photos: [site({ data: gif, itemId: n.startsWith('make_meeting') ? 'R-01' : 'H-1' })] } });
+        expect(r, n).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+        expect(r.error, n).toMatch(/photos\[0\]/);
+      }
+      const f = path.join(dir, '깨짐.png');
+      fs.writeFileSync(f, Buffer.from('not a png', 'latin1'));
+      const r = await call('make_tbm_pptx', { snapshot: { ...TBM, photos: [{ itemId: 'H-1', side: 'site', file: f }] }, outFile: path.join(dir, 'b.pptx') });
+      expect(r).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      expect(fs.existsSync(path.join(dir, 'b.pptx'))).toBe(false);
+    }));
+});

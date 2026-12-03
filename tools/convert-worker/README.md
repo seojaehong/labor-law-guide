@@ -80,6 +80,8 @@ content-type: application/json
 
 위험요인 덱 op(`pptx.meeting`·`pptx.broadcast` 의 `snapshot.hazards[]`, `pptx.tbm` 의 `snapshot.tasks[].hazards[]`, `pptx.education` 의 `snapshot.hazards[]`)은 선택 칸 `residualFrequency`·`residualSeverity`(대책 뒤 빈도·강도, 1~5 정수 — 둘 다 주거나 둘 다 비운다, null = 없음)를 받는다. 지금은 검사만 하고 장에 그리지 않는다. 어기면 422 INVALID_ARGS.
 
+덱 사진 — `pptx.meeting` 의 `snapshot.photos[]`(side `before`·`after` = 전회 조치 id 의 조치 전·후, `site` = 위험요인 id 의 현장 사진)와 `pptx.tbm`·`pptx.education` 의 `snapshot.photos[]`(side `site` 만)는 같은 모양 `{itemId, side, data, mime?, caption?}` 이다 — `data` = PNG·JPEG base64(데이터 URL 머리 없이), `mime` 이 없으면 바이트로 판정, `caption` = 200자까지(사진 곁 글이자 대체 텍스트), 200장까지. 작업자는 사진 경로(`file`)를 읽지 않는다 — `data` 로 준다. 깨진 사진·PNG/JPEG 아님·`mime` 불일치·`side` 잘못은 422 INVALID_ARGS(PUT 없음). 실을 때 EXIF(위치·기기)·XMP·글 덩어리를 걷어 내고 EXIF 방향대로 돌려 원본 비율로 싣는다. 현장 사진은 덱에 실린 위험요인(회의 전 검토안 P6·TBM 작업 카드·교안 E3)의 것만 싣고 나머지는 `warnings`. `pptx.broadcast` 는 사진을 쓰지 않는다(현장 사진을 주면 `warnings`).
+
 **결과 개인정보 검사는 호출자 책임이다.** 이 작업자는 k-labor MCP 도구와 달리 만든 파일(덱·문서)의 글에서 주민등록번호 모양을 찾지 않고 그대로 올린다. 입력에 개인정보를 넣지 않는 것과 결과를 저장·배포하기 전에 검사하는 것은 부르는 쪽이 한다.
 
 성공 응답(200):
