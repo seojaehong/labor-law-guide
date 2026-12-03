@@ -8,8 +8,9 @@ import type { MeetingAnchor, OverflowEstimate } from './meeting';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead } from './design/head';
 import { koSlide } from './design/lang';
-import { drawSign, shortId, signRowsFit, type ListRow, type ListSpec } from './design/lists';
+import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, type Kit, type Page } from './design/deck';
+import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
 import { deckOptErrors } from './deck-common';
 
 export const TBM_TEMPLATE_VERSION = 'tbm-v0';
@@ -342,9 +343,8 @@ export const TBM_DESIGN_SPEC: Omit<ListSpec, 'area'> = {
   ],
   stripe: true,
 };
-/** 왼쪽 위험 목록 폭 비율 · 오른쪽 칸 사이 간격(px) */
-export const TBM_LEFT = 0.6;
-export const TBM_GAP = 48;
+// 왼쪽 위험 목록 폭 비율 · 오른쪽 칸 사이 간격 · 작업 장 제목은 담기 판정과 같이 쓴다(design/tbm-geometry)
+export { TBM_GAP, TBM_LEFT, tbmTitle } from './design/tbm-geometry';
 
 export function tbmDesignRows(shown: TbmHazard[]): ListRow[] {
   return shown.map((h, k) => {
@@ -366,8 +366,6 @@ export function tbmDesignRows(shown: TbmHazard[]): ListRow[] {
   });
 }
 
-/** 작업 장 제목 — 기본 출력과 같다 */
-export const tbmTitle = (task: TbmTask) => (task.place ? `${task.process}  ·  ${task.place}` : task.process);
 
 // ───── 프리셋 판(design) — 작업마다 한 장(글이 길면 이어지는 장) · 왼쪽 위험 목록 · 오른쪽 확인 질문 + 서명란 ─────
 // 고르는 순서·싣는 글·확인 질문 2개·노트(근거 anchor)는 기본 출력과 같다. 글 언어 ko-KR.
@@ -384,10 +382,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
   const X = D.head.left;
-  const BW = D.head.right - D.head.left;
-  const leftW = BW * TBM_LEFT;
-  const rx = X + leftW + TBM_GAP;
-  const rw = BW - leftW - TBM_GAP;
+  const { x: rx, w: rw, leftW } = tbmRight(D);
   const meta = `작업 전 안전점검(TBM)  ·  ${snapshot.workDate}${snapshot.cycle ? `  ·  ${snapshot.cycle}` : ''}`;
   const notesOf = (anchors: string[]) =>
     anchors.length
@@ -407,7 +402,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     if ((task.questions?.length ?? 0) > 2) warnings.push(`${task.id}: 확인 질문은 앞 2개만 싣는다`);
     const title = tbmTitle(task);
     const seriousNote = seriousOmitted(task.id, omitted, warnings);
-    const lead = `오늘 이 작업에서 조심할 것 ${shown.length}가지${omitted.length ? `  ·  외 ${omitted.length}건${seriousNote} — 위험성평가표에서 확인` : ''}`;
+    const lead = tbmLead(shown.length, omitted.length, seriousNote);
     const page = (pi: number, n: number, override?: string): Page => {
       const t = override ?? `${title}${n > 1 ? ` (${pi + 1}/${n})` : ''}`;
       const slide = koSlide(pptx.addSlide());
@@ -432,20 +427,18 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     const p = pages[0];
     const ctx = { ...kit, slide: p.slide };
     const top = p.box.top / S.k;
-    const qs = task.questions?.length ? task.questions.slice(0, 2) : ['', ''];
-    const qParts = [
-      { text: '확인 질문', bold: true, breakLine: true },
-      ...qs.map((q, i) => ({ text: `${i + 1}. ${q || '______________________'}`, tone: q ? ('ink' as const) : ('ink2' as const), breakLine: i < qs.length - 1 })),
-    ];
+    const { qs, parts: qParts } = tbmQuestionParts(task.questions);
     const qh = drawCallout(ctx, { x: rx, y: top, w: rw }, qParts);
     const room = (p.box.bottom - p.box.top) / S.k;
     checkCallout(kit, p.no, code, task.id, 'questions', qs.join(' '), rw, qh, room, overflow, warnings);
-    const labelY = top + qh + 28;
-    const labelH = D.tokens.type.label * 1.3;
-    const signTop = labelY + labelH + 12;
+    // 세로 배치는 담기 판정(designsFor)과 같은 계산(tbm-geometry)
+    const g = tbmFirstPage(D, S, room, qh);
+    const labelY = top + g.labelY;
+    const labelH = g.labelH;
+    const signTop = top + g.signTop;
     const signOpts = { headers: ['번호', '소속·역할', '서명'], ratios: [0.9, 2.1, 2.0] };
     // 질문이 길어 머리 행과 한 행도 들 자리가 없으면 첫 장에는 「확인 서명」 머리 글도 표도 그리지 않고 서명란 전체를 이어지는 장으로
-    const firstFits = signRowsFit(p.box.bottom - S.y(signTop)) >= 1;
+    const firstFits = g.signFits;
     if (firstFits) p.slide.addText('확인 서명', { x: S.x(rx), y: S.y(labelY), w: S.x(rw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: D.tokens.colors.ink, valign: 'middle', margin: 0 });
     const r = firstFits ? drawSign(ctx, { ...p.box, top: S.y(signTop) }, signatureRows, { ...signOpts, area: { x: rx, w: rw }, tables: 1 }) : { pt: 0, shrunk: false, drawn: 0, rest: signatureRows };
     if (r.shrunk) warnings.push(`${code}(${D.id}) ${p.no}장: 서명란 ${r.drawn}행이 본문 높이에 들도록 글자를 ${r.pt}pt 로 줄였다`);

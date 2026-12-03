@@ -13,6 +13,8 @@ import type { MeetingSnapshot } from '../meeting';
 import type { TbmSnapshot } from '../tbm';
 import type { EducationSnapshot } from '../education';
 import { b3LongFields } from './b3-geometry';
+// tbm-geometry 는 head·deck·lists 를 거쳐 이 모듈을 다시 가져온다 — 서로 함수 안에서만 부르므로 가져오는 순서와 무관하다
+import { tbmSignFitsFirstPage, tbmTitle } from './tbm-geometry';
 
 export const DESIGN_IDS = Object.freeze(['quiet', 'field', 'app', 'report', 'story'] as const);
 export type DesignId = (typeof DESIGN_IDS)[number];
@@ -255,6 +257,13 @@ export function broadcastKpis(s: MeetingSnapshot, reflected: number, opinionCoun
   ];
 }
 
+// ── 담기 판정 입력 거르기 — 판정은 던지지 않는다(원소는 객체만, 글 칸은 문자열만, 없는 디자인 이름은 이유로) ──
+const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const objs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
+const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+const presetOf = (id: unknown): DeckDesign | undefined => (isDesignId(id) ? PRESETS[id] : undefined);
+const unknownDesign = (id: unknown): DesignFit => ({ id: id as DesignId, ok: false, reason: `알 수 없는 디자인 「${String(id)}」 — ${DESIGN_IDS.join('·')} 중 하나` });
+
 export interface DesignFit {
   id: DesignId;
   ok: boolean;
@@ -267,25 +276,29 @@ export interface DesignFit {
  * ok=false 여도 makeBroadcastPptx 는 만든다 — 넘침 순서(축약 표시 → 한 번만 축소 → 「외 N건」 → 다음 장)로 처리하고 warnings 에 적는다.
  * 고르기 화면은 ok=false 디자인을 빼거나 이유와 함께 흐리게 둔다.
  */
-function broadcastFits(snapshot: MeetingSnapshot, ids: readonly DesignId[]): DesignFit[] {
-  const s = snapshot ?? ({} as MeetingSnapshot);
-  const actions = Array.isArray(s.actions) ? s.actions : [];
-  const opinions = Array.isArray(s.opinions) ? s.opinions : [];
+function broadcastFits(snapshot: unknown, ids: readonly DesignId[]): DesignFit[] {
+  const raw = asObj(snapshot);
+  const actions = objs(raw.actions);
+  const opinions = objs(raw.opinions);
+  const hazards = objs(raw.hazards);
+  // 요약 수는 객체 원소만으로 센다(null·숫자 원소에 던지지 않는다)
+  const s = { hazards, actions, deferred: objs(raw.deferred) } as unknown as MeetingSnapshot;
   const scale = designScale(13.333, 7.5);
-  // 대책 장에 실을 글 — 전파 덱과 같이 대상 위험 원문을 찾는다
-  const situation = new Map((Array.isArray(s.hazards) ? s.hazards : []).map((h) => [h.id, h.situation]));
-  const prior = new Map((Array.isArray(s.prior) ? s.prior : []).map((p) => [p.id, p.hazard]));
+  // 대책 장에 실을 글 — 전파 덱과 같이 대상 위험 원문을 찾는다(글 칸은 문자열만)
+  const situation = new Map(hazards.map((h) => [str(h.id), str(h.situation)]));
+  const prior = new Map(objs(raw.prior).map((p) => [str(p.id), str(p.hazard)]));
   const texts = actions.map((a) => {
-    const target = a.targetId ?? a.id;
-    return { id: a.id, risk: a.hazard ?? situation.get(target) ?? prior.get(target) ?? target ?? '-', measure: a.measure || '-', owner: a.owner || '-', due: a.due || '-' };
+    const target = str(a.targetId) ?? str(a.id);
+    return { id: str(a.id) ?? '-', risk: str(a.hazard) ?? situation.get(target) ?? prior.get(target) ?? target ?? '-', measure: str(a.measure) || '-', owner: str(a.owner) || '-', due: str(a.due) || '-' };
   });
   return ids.map((id) => {
-    const d = PRESETS[id];
+    const d = presetOf(id);
+    if (!d) return unknownDesign(id);
     const why: string[] = [];
     const n = actions.length;
     if (n > d.slots.B3.maxItems) why.push(`대책 ${n}건 — 이 디자인의 대책 장(${d.slots.B3.part})은 한 장에 ${d.slots.B3.maxItems}건까지(넘치면 축소·「외 N건」·다음 장으로 나눔)`);
-    const lacking = actions.filter((a) => d.slots.B3.needs.some((k) => !String((a as unknown as Record<string, unknown>)[k] ?? '').trim()));
-    if (lacking.length) why.push(`대책 ${lacking.map((a) => a.id).join('·')} 에 ${d.slots.B3.needs.join('·')} 중 빈 값이 있어 이 배치를 채울 수 없음`);
+    const lacking = actions.filter((a) => d.slots.B3.needs.some((k) => !(str(a[k]) ?? '').trim()));
+    if (lacking.length) why.push(`대책 ${lacking.map((a) => str(a.id) ?? '-').join('·')} 에 ${d.slots.B3.needs.join('·')} 중 빈 값이 있어 이 배치를 채울 수 없음`);
     const kpis = broadcastKpis(s, 0, opinions.length).map((k) => (k.key === 'opinions' ? { ...k, value: `${opinions.length}/${opinions.length}` } : k));
     const boxes = fixedTextBoxes(d, scale);
     // 첫 요약 수는 히어로 칸(quiet)에, 나머지는 숫자 칸에 — 그리기(parts.drawB1)와 같은 칸
@@ -307,7 +320,14 @@ export type DesignDeckKind = (typeof DESIGN_DECK_KINDS)[number];
 
 /**
  * 덱 종류별 프리셋 담기 판정. 둘째 인자가 덱 종류(문자열)면 그 덱 기준, 배열이거나 없으면 전파 덱 기준(기존 호출 그대로).
+ * 보는 것은 아래뿐이다(16:9 기준) — 그 밖의 넘침(목록·표 칸 글, 장 나눔)은 판정하지 않으니 만든 뒤 warnings·overflowEstimates 를 본다.
+ *   broadcast     : 대책 건수 · 대책 장 배치에 필요한 값(needs) · 요약 수 폭 · 대책 장 글 줄 수
+ *   meeting-pre   : 요약 수 폭 · 조치 전·후 장 제목
+ *   meeting-final : 판정 없음(늘 ok)
+ *   tbm           : 작업 장 제목 · 확인 질문 상자 아래 첫 장 서명란 자리(위험 3건 기준)
+ *   education     : 요약 수 폭
  * ok=false 여도 덱은 만든다 — 제목은 줄 수만큼 머리 칸을 늘리고, 목록은 장을 나누며, 이유는 warnings 에도 남는다.
+ * 던지지 않는다 — 단 없는 덱 종류(둘째 인자 글자)는 TypeError(조용히 ok 를 내지 않게). 없는 디자인 이름은 ok:false 와 이유.
  */
 export function designsFor(snapshot: MeetingSnapshot, ids?: readonly DesignId[]): DesignFit[];
 export function designsFor(snapshot: MeetingSnapshot | TbmSnapshot | EducationSnapshot, kind: DesignDeckKind, ids?: readonly DesignId[]): DesignFit[];
@@ -316,30 +336,39 @@ export function designsFor(snapshot: unknown, a?: DesignDeckKind | readonly Desi
   if (typeof a === 'string' && !(DESIGN_DECK_KINDS as readonly string[]).includes(a)) throw new TypeError(`designsFor: 알 수 없는 덱 종류 「${a}」 — ${DESIGN_DECK_KINDS.join('·')} 중 하나`);
   const kind: DesignDeckKind = typeof a === 'string' ? a : 'broadcast';
   const ids = (typeof a === 'string' ? b : a) ?? DESIGN_IDS;
-  if (kind === 'broadcast') return broadcastFits(snapshot as MeetingSnapshot, ids);
+  if (kind === 'broadcast') return broadcastFits(snapshot, ids);
   const scale = designScale(13.333, 7.5);
-  const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
-  const o = (snapshot ?? {}) as Record<string, unknown>;
+  const o = asObj(snapshot);
   // 덱마다 요약 수(B1 숫자 칸) · 입력 원문이 들어가는 제목
   let values: string[] = [];
   let titles: string[] = [];
+  let tasks: { id: string; process: string; place?: string; questions?: string[]; shown: number; omitted: number }[] = [];
   if (kind === 'meeting-pre') {
-    const prior = arr<{ status?: string; id: string }>(o.prior);
-    const hazards = arr<{ kind?: string }>(o.hazards);
+    const prior = objs(o.prior);
+    const hazards = objs(o.hazards);
     const done = prior.filter((p) => p.status === '완료');
-    values = [String(done.length), String(hazards.filter((h) => h.kind === 'new' || h.kind === 'changed').length), String(arr(o.questions).length)];
-    titles = done.map((p) => `조치 전·후 — ${p.id}`);
+    values = [String(done.length), String(hazards.filter((h) => h.kind === 'new' || h.kind === 'changed').length), String(Array.isArray(o.questions) ? o.questions.length : 0)];
+    titles = done.map((p) => `조치 전·후 — ${str(p.id) ?? '-'}`);
   } else if (kind === 'education') {
-    const hz = arr<{ acceptability?: string }>(o.hazards);
+    const hz = objs(o.hazards);
     const n = (k?: string) => String(hz.filter((h) => h.acceptability === k).length);
     values = [n('unacceptable'), n('conditional'), n('acceptable'), ...(hz.some((h) => !h.acceptability) ? [n(undefined)] : [])];
   } else if (kind === 'tbm') {
-    // 작업 장 제목 = 작업 이름 · 장소(그리기 tbm.tbmTitle 과 같은 글)
-    titles = arr<{ process: string; place?: string }>(o.tasks).map((t) => (t.place ? `${t.process}  ·  ${t.place}` : t.process));
+    // 작업 장 제목 = 작업 이름 · 장소(그리기 tbmTitle 과 같은 글) · 확인 질문 · 실을 위험 수(기본 maxHazards 3)
+    tasks = objs(o.tasks)
+      .filter((t) => str(t.process) !== undefined)
+      .map((t) => {
+        const n = objs(t.hazards).length;
+        return { id: str(t.id) ?? (t.process as string), process: t.process as string, place: str(t.place), questions: Array.isArray(t.questions) ? t.questions.filter((q): q is string => typeof q === 'string') : undefined, shown: Math.min(n, 3), omitted: Math.max(0, n - 3) };
+      });
+    titles = tasks.map(tbmTitle);
   }
   return ids.map((id) => {
-    const d = PRESETS[id];
+    const d = presetOf(id);
+    if (!d) return unknownDesign(id);
     const why: string[] = [];
+    const tight = tasks.filter((t) => !tbmSignFitsFirstPage(d, scale, t, t.shown, t.omitted));
+    if (tight.length) why.push(`작업 ${tight.map((t) => `「${t.id}」`).join('·')} 의 확인 질문이 길어 첫 장에 서명란이 들지 않음 — 서명란을 다음 장으로 넘김`);
     const boxes = fixedTextBoxes(d, scale);
     const wide = values.filter((v, i) => {
       const box = i === 0 && boxes.hero ? boxes.hero : boxes.kpiValue;

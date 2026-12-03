@@ -7,7 +7,7 @@ import { makeEducationPptx, type EducationSnapshot } from '../../src/lib/office/
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
 import { DEFAULT_LIMITS, makeBroadcastPptx as libBroadcast, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '@/lib/office';
-import { DESIGN_IDS } from '../../src/lib/office/pptx/design';
+import { DESIGN_IDS, designsFor } from '../../src/lib/office/pptx/design';
 import { education, meetingFinal, tbm } from './office-pptx-decks.fixture';
 
 const tbmOne = (h: Record<string, unknown>): TbmSnapshot => ({
@@ -314,6 +314,51 @@ describe('9 — 기본 글꼴은 맑은 고딕(받는 PC 에 있는 글꼴, 이�
         // 고른 글꼴은 그대로 쓴다
         expect([...(await typefaces((await make({ ...(design ? { design } : {}), fontFace: '합성 글꼴' })).bytes!))]).toContain('합성 글꼴');
       });
+});
+
+describe('10 — designsFor 는 이상한 원소·없는 디자인 이름에 던지지 않는다', () => {
+  it('null·숫자 원소, 글이 아닌 칸', () => {
+    const junk = [null, 5, '합성', { id: 7, process: 5, status: '완료', acceptability: 9 }];
+    const b = designsFor({ ...meetingFinal(), actions: junk, hazards: junk, prior: junk, opinions: junk } as never);
+    expect(b.map((x) => x.id)).toEqual([...DESIGN_IDS]);
+    for (const kind of ['meeting-pre', 'meeting-final', 'tbm', 'education'] as const) {
+      const r = designsFor({ prior: junk, hazards: junk, questions: junk, tasks: junk } as never, kind);
+      expect(r.map((x) => x.id), kind).toEqual([...DESIGN_IDS]);
+    }
+    expect(designsFor(null as never, 'tbm').length).toBe(DESIGN_IDS.length);
+  });
+  it('없는 디자인 이름은 ok:false 와 이유(덱 종류마다)', () => {
+    for (const kind of ['broadcast', 'meeting-pre', 'tbm', 'education'] as const) {
+      const r = designsFor(meetingFinal() as never, kind, ['quiet', 'neon' as never]);
+      expect(r[0]).toMatchObject({ id: 'quiet' });
+      expect(r[1], kind).toMatchObject({ id: 'neon', ok: false });
+      expect(r[1].reason, kind).toContain('neon');
+    }
+  });
+});
+
+describe('11 — designsFor tbm 은 확인 질문이 길어 첫 장에 서명란이 들지 않으면 ok:false', () => {
+  const withQ = (n: number): TbmSnapshot => {
+    const s = tbm();
+    s.tasks = s.tasks.map((t) => ({ ...t, questions: ['합성 확인 질문 '.repeat(Math.ceil(n / 9)).slice(0, n), '합성 확인 질문 '.repeat(Math.ceil(n / 9)).slice(0, n)] }));
+    return s;
+  };
+  it('질문 2×280자 — 모든 프리셋이 이유와 함께 ok:false, 그리기도 서명란을 첫 장에 두지 않는다', async () => {
+    const r = designsFor(withQ(280), 'tbm');
+    for (const x of r) {
+      expect(x.ok, x.id).toBe(false);
+      expect(x.reason, x.id).toContain('서명');
+      const deck = await makeTbmPptx(withQ(280), { design: x.id });
+      expect(deck.warnings.some((w) => w.includes('서명란 자리가 없다')), x.id).toBe(true);
+    }
+  });
+  it('짧은 질문은 그대로 ok(판정이 그리기와 같다)', async () => {
+    for (const x of designsFor(tbm(), 'tbm')) {
+      expect(x.ok, `${x.id} ${x.reason}`).toBe(true);
+      const deck = await makeTbmPptx(tbm(), { design: x.id });
+      expect(deck.warnings.some((w) => w.includes('서명란 자리가 없다')), x.id).toBe(false);
+    }
+  });
 });
 
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {

@@ -140,7 +140,7 @@ export interface CalloutPart {
 }
 
 /** 안내 상자 높이(px) — 글 줄 수만큼(위아래 여백 포함). 그리기와 장 나누기가 같이 쓴다 */
-export function calloutHeight(kit: Kit, wPx: number, parts: CalloutPart[], px = kit.d.tokens.type.body): number {
+export function calloutHeight(kit: Pick<Kit, 'd' | 's'>, wPx: number, parts: CalloutPart[], px = kit.d.tokens.type.body): number {
   const fam = listFamily(kit.d);
   const padX = fam === 'hairline' ? 0 : 40;
   const padY = fam === 'hairline' ? 18 : 26;
