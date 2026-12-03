@@ -20,6 +20,7 @@ export const BROADCAST_TEMPLATE_VERSION = 'broadcast-v0';
 export interface BroadcastOptions {
   /** 공유 확인 서명란 행 수 1~30. 기본 12 */
   signatureRows?: number;
+  /** 글꼴. 기본 「맑은 고딕」 */
   fontFace?: string;
   /** 판형. 기본 A4 가로 — 단 design 을 고르고 판형을 주지 않으면 16:9 */
   layout?: 'A4' | '16:9';
@@ -126,7 +127,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   if (errors.length) return fail(errors);
 
   const D: DeckDesign | null = opts.design ? getDeckDesign(opts.design) : null;
-  const fontFace = opts.fontFace ?? T.fonts.eastAsia;
+  const fontFace = opts.fontFace ?? T.fonts.fallback;
   const warnings: string[] = [];
   const pptx = new PptxGenJS();
   let W = 11.69;

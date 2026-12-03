@@ -382,7 +382,7 @@ export async function makeMeetingPptx(
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
   if (errors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors };
 
-  const fontFace = opts.fontFace ?? T.fonts.eastAsia;
+  const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pre = kind === 'pre';
   const warnings: string[] = [];
   const anchorMap = new Map(snapshot.anchors.map((a) => [a.id, a]));
@@ -1070,7 +1070,7 @@ async function makeMeetingDesign(
   warnings: string[],
   anchorMap: Map<string, MeetingAnchor>,
 ): Promise<MeetingPptxResult> {
-  const fontFace = opts.fontFace ?? T.fonts.eastAsia;
+  const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pptx = new PptxGenJS();
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };

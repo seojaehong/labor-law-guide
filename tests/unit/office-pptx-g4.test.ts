@@ -290,6 +290,32 @@ describe('12 — 전파본 B3 요점 줄은 담당·기한이 채워졌을 때�
   });
 });
 
+describe('9 — 기본 글꼴은 맑은 고딕(받는 PC 에 있는 글꼴, 이전 회의 덱과 같다)', () => {
+  const typefaces = async (bytes: Uint8Array) => {
+    const zip = await JSZip.loadAsync(bytes);
+    const xml = (await Promise.all(Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).map((n) => zip.file(n)!.async('string')))).join('');
+    return new Set([...xml.matchAll(/typeface="([^"]*)"/g)].map((m) => m[1]));
+  };
+  const decks = [
+    ['회의 pre', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'pre', ...o })],
+    ['회의 final', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],
+    ['TBM', (o: Record<string, unknown>) => makeTbmPptx(tbm(), o)],
+    ['전파본', (o: Record<string, unknown>) => makeBroadcastPptx(meetingFinal(), o)],
+    ['교안', (o: Record<string, unknown>) => makeEducationPptx(education(), o)],
+  ] as const;
+  for (const [name, make] of decks)
+    for (const design of [undefined, 'quiet'] as const)
+      it(`${name} ${design ?? '기본'}`, async () => {
+        const r = await make(design ? { design } : {});
+        expect(r.ok).toBe(true);
+        const tf = await typefaces(r.bytes!);
+        expect([...tf]).toContain('맑은 고딕');
+        expect([...tf].some((t) => /Pretendard/i.test(t)), [...tf].join(',')).toBe(false);
+        // 고른 글꼴은 그대로 쓴다
+        expect([...(await typefaces((await make({ ...(design ? { design } : {}), fontFace: '합성 글꼴' })).bytes!))]).toContain('합성 글꼴');
+      });
+});
+
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {
   const decks = [
     ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],

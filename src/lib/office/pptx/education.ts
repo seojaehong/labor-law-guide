@@ -49,6 +49,7 @@ export interface EducationOptions {
   topN?: number;
   /** 교육 확인 서명부 행 수 1~30. 기본 16 */
   signatureRows?: number;
+  /** 글꼴. 기본 「맑은 고딕」 */
   fontFace?: string;
   /** 판형. 기본 A4 가로 — 단 design 을 고르고 판형을 주지 않으면 16:9 */
   layout?: 'A4' | '16:9';
@@ -163,7 +164,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const s = snapshot;
   const topN = opts.topN ?? 6;
   const signatureRows = opts.signatureRows ?? 16;
-  const fontFace = opts.fontFace ?? T.fonts.eastAsia;
+  const fontFace = opts.fontFace ?? T.fonts.fallback;
   const course = COURSE[s.course];
   const warnings: string[] = [];
   const pptx = new PptxGenJS();
@@ -356,7 +357,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
 async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions, D: DeckDesign): Promise<EducationPptxResult> {
   const topN = opts.topN ?? 6;
   const signatureRows = opts.signatureRows ?? 16;
-  const fontFace = opts.fontFace ?? T.fonts.eastAsia;
+  const fontFace = opts.fontFace ?? T.fonts.fallback;
   const course = COURSE[s.course];
   const warnings: string[] = [];
   const overflow: OverflowEstimate[] = [];

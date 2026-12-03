@@ -176,7 +176,7 @@ const tbmSnapshotSchema = z
 const tbmOpts = {
   maxHazards: z.number().int().min(1).max(3).optional().describe('장당 위험 개수(1~3, 기본 3)'),
   signatureRows: z.number().int().min(1).max(20).optional().describe('서명란 행 수(1~20, 기본 8)'),
-  fontFace: z.string().max(60).optional().describe('글꼴'),
+  fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
   layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
   design: designOpt,
 };
@@ -187,7 +187,7 @@ const TBM_DESC =
 
 const broadcastOpts = {
   signatureRows: z.number().int().min(1).max(30).optional().describe('공유 확인 서명란 행 수(1~30, 기본 12)'),
-  fontFace: z.string().max(60).optional().describe('글꼴'),
+  fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
   layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
   design: designOpt,
 };
@@ -214,7 +214,7 @@ const educationSnapshotSchema = z
 const educationOpts = {
   topN: z.number().int().min(1).max(12).optional().describe('주요 위험 장에 싣는 개수(1~12, 기본 6)'),
   signatureRows: z.number().int().min(1).max(30).optional().describe('교육 확인 서명부 행 수(1~30, 기본 16)'),
-  fontFace: z.string().max(60).optional().describe('글꼴'),
+  fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
   layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
   design: designOpt,
 };

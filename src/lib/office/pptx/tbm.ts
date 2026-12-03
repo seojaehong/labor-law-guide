@@ -57,6 +57,7 @@ export interface TbmOptions {
   maxHazards?: number;
   /** 서명란 행 수 1~20. 기본 8 */
   signatureRows?: number;
+  /** 글꼴. 기본 「맑은 고딕」 */
   fontFace?: string;
   /** 판형. 기본 A4 가로 — 단 design 을 고르고 판형을 주지 않으면 16:9 */
   layout?: 'A4' | '16:9';
@@ -195,7 +196,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
 
   const maxHazards = opts.maxHazards ?? 3;
   const signatureRows = opts.signatureRows ?? 8;
-  const fontFace = opts.fontFace ?? T.fonts.eastAsia;
+  const fontFace = opts.fontFace ?? T.fonts.fallback;
   const warnings: string[] = [];
   const anchorMap = new Map((snapshot.anchors ?? []).map((a) => [a.id, a]));
 
@@ -373,7 +374,7 @@ export const tbmTitle = (task: TbmTask) => (task.place ? `${task.process}  ·  $
 async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDesign): Promise<TbmPptxResult> {
   const maxHazards = opts.maxHazards ?? 3;
   const signatureRows = opts.signatureRows ?? 8;
-  const fontFace = opts.fontFace ?? T.fonts.eastAsia;
+  const fontFace = opts.fontFace ?? T.fonts.fallback;
   const warnings: string[] = [];
   const overflow: OverflowEstimate[] = [];
   const slides: TbmSlideInfo[] = [];
