@@ -4,7 +4,7 @@ import type { DeckPptx, DeckSlide } from './slide-types';
 import { designScale, type DeckDesign, type DesignColorKey, type DesignScale } from './index';
 import { color, type HeadBox } from './head';
 import { LINE_H, wrapLines } from './b3-geometry';
-import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planList, splitTallRow, type ListRow, type ListSpec } from './lists';
+import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planList, shortId, splitTallRow, type ListRow, type ListSpec } from './lists';
 import { capacityOf, textUnits } from '../text-units';
 import type { OverflowEstimate } from '../meeting';
 
@@ -73,7 +73,7 @@ export function listPages(a: ListPagesArgs): Page[] {
   // 한 행만으로 본문 높이를 넘는 행 — 낱말 경계에서 이어지는 행으로 나눠 다음 장에(글은 그대로, 이으면 원문)
   const rows = a.rows.flatMap((r) => {
     const parts = splitTallRow(kit.d, kit.s, spec, r, room);
-    if (parts.length > 1) a.warnings.push(`${code}(${kit.d.id}): ${r.id} 한 행의 글이 본문 높이를 넘어 ${parts.length}행으로 나눠 이어지는 장에 실었다`);
+    if (parts.length > 1) a.warnings.push(`${code}(${kit.d.id}): ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${parts.length}행으로 나눠 이어지는 장에 실었다`);
     return parts;
   });
   const plan = planList(kit.d, kit.s, spec, rows, room, a.cap);
@@ -88,7 +88,7 @@ export function listPages(a: ListPagesArgs): Page[] {
     drawList(ctx, box, spec, page);
     for (const r of page.filter((x) => plan.overPage.includes(x.id))) {
       for (const k of listCapacity(kit.d, kit.s, spec, r, room)) if (textUnits(k.text) > k.capacity) a.overflow.push({ slide: p.no, code, ref: r.id, field: k.key, chars: k.text.length, capacity: k.capacity });
-      a.warnings.push(`${code}(${kit.d.id}) ${p.no}장: ${r.id} 한 행의 글만으로도 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
+      a.warnings.push(`${code}(${kit.d.id}) ${p.no}장: ${shortId(r.id)} 한 행의 글만으로도 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
     }
     return p;
   });
@@ -109,7 +109,7 @@ export function recordChecks(
     const capacity = capacityOf(k.wIn, k.pt, k.lines);
     if (textUnits(k.text) > capacity) {
       overflow.push({ slide: no, code, ref: k.ref, field: k.field, chars: k.text.length, capacity });
-      over.push(`${k.ref}.${k.field}`);
+      over.push(`${shortId(k.ref)}.${k.field}`);
     }
   }
   if (over.length) warnings.push(`${code}(${designId}) ${no}장: ${over.join('·')} 글이 칸보다 길다 — 원문은 그대로 실었으니 입력에서 줄여 주세요`);
@@ -121,7 +121,7 @@ export function checkCallout(kit: Kit, no: number, code: string, ref: string, fi
   const px = kit.d.tokens.type.body;
   const lines = Math.max(1, Math.floor((roomPx - 52) / (px * LINE_H)));
   overflow.push({ slide: no, code, ref, field, chars: text.length, capacity: capacityOf(kit.s.x(wPx - 80), kit.s.pt(px), lines) });
-  warnings.push(`${code}(${kit.d.id}) ${no}장: ${ref} ${field} 글이 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
+  warnings.push(`${code}(${kit.d.id}) ${no}장: ${shortId(ref)} ${field} 글이 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
 }
 
 export type Tone ='ink' | 'ink2' | 'positive' | 'caution' | 'negative' | 'accentText';

@@ -159,6 +159,20 @@ describe('3 — 긴 칸 행 나누기가 상한에 닿으면 일부만 싣지 �
   }, 60_000);
 });
 
+describe('17 — 경고에 싣는 행 id 는 앞 20자까지(넘침 후보 ref 는 원문 그대로)', () => {
+  it('교안 E2 재해 유형(입력 글이 id)이 길어도 경고는 입력만큼 길어지지 않는다', async () => {
+    const long = `합성재해유형${'가나다라마바사 '.repeat(300)}끝`;
+    const s = education();
+    s.hazards = s.hazards.map((h) => ({ ...h, consequence: long }));
+    const r = await makeEducationPptx(s, { design: 'quiet' });
+    expect(r.ok).toBe(true);
+    const e2 = r.warnings.filter((w) => w.startsWith('E2'));
+    expect(e2.length).toBeGreaterThan(0);
+    for (const w of r.warnings) expect(w.includes(long), w.slice(0, 80)).toBe(false);
+    expect(e2.some((w) => w.includes(`${[...long].slice(0, 20).join('')}…`))).toBe(true);
+  });
+});
+
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {
   const decks = [
     ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],
