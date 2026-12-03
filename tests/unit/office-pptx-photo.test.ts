@@ -214,7 +214,8 @@ describe('readPhoto — 실패 사유(입력 검사 단계에서 INVALID_ARGS �
     const sofSeg = jpg.subarray(sof, sof + 2 + jpg.readUInt16BE(sof + 2));
     const noSof = Buffer.concat([jpg.subarray(0, sof), jpg.subarray(sof + sofSeg.length)]);
     const late = Buffer.concat([noSof.subarray(0, noSof.length - 2), sofSeg, Buffer.from([0xff, 0xd9])]);
-    expect(readPhoto(late.toString('base64'))).toMatch(/SOF/);
+    // 성분 대조 같은 뒷 검사도 이 입력을 거절하므로 문구까지 본다(순서 검사를 지워도 시험이 잡게 — G4 17 변이)
+    expect(readPhoto(late.toString('base64'))).toBe('JPEG 프레임 머리(SOF)가 스캔보다 먼저 없다');
   });
 });
 
