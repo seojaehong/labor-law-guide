@@ -116,7 +116,7 @@ describe('describeDeckDesignOptions — 선택지 JSON 스키마', () => {
       { palette: [] },
       { palette: ['#FFFFFF'] },
       { palette: new Array(1) },
-      { palette: [, 'FFFFFF'] }, // eslint-disable-line no-sparse-arrays
+      { palette: [, 'FFFFFF'] },
       { palette: ['FFFFFF', 'FFFFFF', 'FFFFFF', 'FFFFFF', 'FFFFFF', 'FFFFFF'] },
       { density: 'tight' },
       { icons: 'yes' },
@@ -169,8 +169,8 @@ describe('deckDesignOptionErrors — 값 검사기(스키마와 같은 축 데�
       [{ palette: [1] }, /^palette:/],
       // 구멍 난 배열 — 빈 칸도 하나씩 본다(every 는 빈 칸을 건너뛴다)
       [{ palette: new Array(3) }, /^palette:/],
-      [{ palette: [, 'FFFFFF'] }, /^palette:/], // eslint-disable-line no-sparse-arrays
-      [{ palette: ['FFFFFF', , 'FFFFFF'] }, /^palette:/], // eslint-disable-line no-sparse-arrays
+      [{ palette: [, 'FFFFFF'] }, /^palette:/],
+      [{ palette: ['FFFFFF', , 'FFFFFF'] }, /^palette:/],
       [{ density: 'tight' }, /^density:/],
       [{ icons: 'yes' }, /^icons:/],
       [{ schedule: 'gantt' }, /^schedule:/],
