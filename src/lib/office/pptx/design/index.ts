@@ -1,6 +1,6 @@
 // 덱 디자인 프리셋 — 「디자인 = 제목 영역 모양 + 색·글자 토큰 + 장 코드별 부품 배치」를 데이터로 둔다.
 // 값의 정본은 같은 폴더 presets/*.json(1920×1080 디자인 px 좌표). 슬라이드 인치 환산은 designScale 한 곳에서만 한다.
-// 프리셋 5종 — quiet·field·app·report·story.
+// 프리셋 5종 — quiet·field·app·report·story(모두 숨김 legacy — 이름으로 부르면 작동, 목록 구분은 DESIGN_VISIBILITY).
 // 짜는 원리: 장 배치는 「부품 + 규격 데이터」로 나눈다 · 제목 영역을 따로 둔다 · 넘침 순서를 고정한다 · 배치에 필요한 값(needs)이 빈 입력은 거른다.
 // fs·네트워크 없음.
 import QUIET from './presets/quiet.json';
@@ -19,6 +19,31 @@ import { shortId } from './lists';
 
 export const DESIGN_IDS = Object.freeze(['quiet', 'field', 'app', 'report', 'story'] as const);
 export type DesignId = (typeof DESIGN_IDS)[number];
+
+/**
+ * 프리셋 목록 구분 — default = 고르는 목록·선택지 스키마(describeDeckDesignOptions)에 보이는 것,
+ * legacy = 이름으로 부르면 그대로 작동하지만 목록에서 숨긴 것(호환용). DESIGN_IDS 에 이름을 더하면 여기도 채워야 타입이 통과한다.
+ */
+export type DesignVisibility = 'default' | 'legacy';
+export const DESIGN_VISIBILITY: Readonly<Record<DesignId, DesignVisibility>> = Object.freeze({
+  quiet: 'legacy',
+  field: 'legacy',
+  app: 'legacy',
+  report: 'legacy',
+  story: 'legacy',
+});
+
+/** 목록에 보이는(default) 프리셋 — DESIGN_IDS 순서 */
+export function visibleDesignIds(): DesignId[] {
+  return DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] === 'default');
+}
+
+/**
+ * 다음 기본 프리셋 5종의 이름 — 안전 표지 · 대시보드 · 에디토리얼 · 컨설팅 보고서 · 친근한 카드.
+ * 그리기 전이라 DESIGN_IDS·DESIGN_VISIBILITY·선택지 스키마·MCP 선택값에 넣지 않는다(부르면 「알 수 없는 디자인」).
+ * 그린 프리셋은 presets/<이름>.json 과 DESIGN_IDS 에 더하고 DESIGN_VISIBILITY 를 default 로 둔다.
+ */
+export const NEXT_DEFAULT_DESIGN_IDS = Object.freeze(['safety', 'dashboard', 'editorial', 'consulting', 'friendly'] as const);
 
 export type HeadShape = 'plain' | 'left-band' | 'pill-meta' | 'ribbon' | 'capsule';
 export type B1Part = 'kpi-hero-list' | 'tile-grid' | 'chip-grid' | 'summary-table' | 'before-after';
