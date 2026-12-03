@@ -63,6 +63,29 @@ describe('5 — 교안 위험요인 검사는 TBM 과 같다', () => {
   });
 });
 
+describe('6 — 전파본: 배열이 아닌 hazards·prior·opinions 를 빈 배열로 덮지 않는다', () => {
+  for (const k of ['hazards', 'prior', 'opinions', 'questions', 'anchors'] as const)
+    for (const v of ['합성 글', { id: 'X' }, 5])
+      it(`${k} = ${JSON.stringify(v)}`, async () => {
+        const r = await makeBroadcastPptx({ ...meetingFinal(), [k]: v } as never);
+        expect(r.ok).toBe(false);
+        expect(r.errors!.join(' ')).toContain(k);
+      });
+  it('주지 않은 칸(undefined·null)은 빈 목록으로 만든다', async () => {
+    const s = { ...meetingFinal(), prior: undefined, opinions: null, questions: undefined } as never;
+    expect((await makeBroadcastPptx(s)).ok).toBe(true);
+  });
+});
+
+describe('19 — 전파본은 사진을 쓰지 않으므로 사진 검증에서 뺀다', () => {
+  it('로컬 회의 도구가 받는 사진 경로(file)만 있는 항목도 전파본은 만든다', async () => {
+    const s = { ...meetingFinal(), photos: [{ itemId: 'N-01', side: 'before', file: '합성/사진.png' }] } as never;
+    const r = await makeBroadcastPptx(s);
+    expect(r.ok, (r.errors ?? []).join()).toBe(true);
+    expect((await makeBroadcastPptx(s, { design: 'field' })).ok).toBe(true);
+  });
+});
+
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {
   const decks = [
     ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],

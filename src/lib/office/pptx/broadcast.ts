@@ -118,8 +118,10 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   if (opts.design !== undefined && !isDesignId(opts.design)) return fail([`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`]);
   const optErrors = deckOptErrors(opts);
   if (optErrors.length) return fail(optErrors);
-  const s: MeetingSnapshot = { ...snapshot };
-  for (const k of ['prior', 'hazards', 'photos', 'opinions', 'questions', 'anchors'] as const) if (!Array.isArray(s[k])) (s as unknown as Record<string, unknown[]>)[k] = [];
+  // 사진은 전파본에 싣지 않으므로 검사하지 않는다(로컬 회의 도구의 사진 경로 file 도 그대로 받는다).
+  // 생략 가능한 목록은 주지 않았을 때만 빈 배열 — 배열이 아닌 값을 덮으면 「위험 없음」 확정본이 나간다. 모양 검사는 meetingSnapshotErrors 가 한다
+  const s: MeetingSnapshot = { ...snapshot, photos: [] };
+  for (const k of ['prior', 'hazards', 'opinions', 'questions', 'anchors'] as const) if (s[k] === undefined || s[k] === null) (s as unknown as Record<string, unknown[]>)[k] = [];
   const errors = meetingSnapshotErrors(s, 'final');
   if (errors.length) return fail(errors);
 
