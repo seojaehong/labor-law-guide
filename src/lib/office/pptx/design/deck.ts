@@ -8,6 +8,7 @@ import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planLis
 import { capacityOf, textUnits } from '../text-units';
 import type { OverflowEstimate } from '../meeting';
 import { iconLabel, iconPngData, isDeckIconName, type DeckIconName } from './icons';
+import { readPhoto, type PhotoMime, type PhotoOrientation } from '../photo';
 
 export interface Kit {
   pptx: DeckPptx;
@@ -132,15 +133,23 @@ export interface ImageBox {
   w: number;
   h: number;
 }
-export type ImageMime = 'image/png' | 'image/jpeg';
-// 머리 없는 base64 — 길이 4의 배수와 함께 본다. 글자 하나짜리 반복이라 되짚기가 없다(4글자 묶음 반복식은 약 3.2MB 넘는 그림에서 스택을 넘겼다)
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
-const isBase64 = (s: string) => s.length % 4 === 0 && BASE64.test(s);
+export type ImageMime = PhotoMime;
 const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
-const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-/** PNG 명세 한 변 상한(2^31 − 1) */
-const PNG_MAX_SIDE = 0x7fffffff;
 const EMU_PER_IN = 914400;
+/**
+ * EXIF 방향 → 도형 뒤집기·회전(시계 방향 도). DrawingML xfrm 은 뒤집기를 먼저(도형 안에서), 회전을 나중에 한다.
+ * 5(주대각) = 좌우 뒤집고 270° · 7(부대각) = 좌우 뒤집고 90° — LibreOffice 렌더를 sharp 자동 회전과 대조해 정했다(사진 조각 G1 지도 4절)
+ */
+const ORIENT: Record<PhotoOrientation, { rotate: number; flipH: boolean; flipV: boolean }> = {
+  1: { rotate: 0, flipH: false, flipV: false },
+  2: { rotate: 0, flipH: true, flipV: false },
+  3: { rotate: 180, flipH: false, flipV: false },
+  4: { rotate: 0, flipH: false, flipV: true },
+  5: { rotate: 270, flipH: true, flipV: false },
+  6: { rotate: 90, flipH: false, flipV: false },
+  7: { rotate: 90, flipH: true, flipV: false },
+  8: { rotate: 270, flipH: false, flipV: false },
+};
 /** 도형 이름(img:<name>) 꼴 — 입력 글이 이름으로 새지 않게 영문 소문자·숫자·- 만 */
 const IMAGE_NAME = /^[a-z0-9-]{1,40}$/;
 // XML 1.0 에 쓸 수 없는 글자(제어 글자 · U+FFFE·U+FFFF · 짝 없는 대리 글자) — 그대로 실으면 장 XML 이 깨져 파일이 안 열린다
@@ -157,70 +166,53 @@ function cleanAlt(alt: unknown, what: string): string {
   return a;
 }
 
-/** 그림 원본 크기(px) — PNG 는 IHDR, JPEG 는 프레임 머리(SOF)에서 읽는다. 형식이 맞지 않거나 못 읽거나 0 크기·명세 밖 크기면 null */
-function imagePixelSize(b: Uint8Array, mime: ImageMime): { w: number; h: number } | null {
-  const u16 = (i: number) => (b[i] << 8) | b[i + 1];
-  const u32 = (i: number) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
-  let w = 0;
-  let h = 0;
-  if (mime === 'image/png') {
-    // IHDR 덩어리 길이는 늘 13
-    if (b.length < 24 || PNG_SIG.some((v, i) => b[i] !== v) || u32(8) !== 13 || String.fromCharCode(...b.subarray(12, 16)) !== 'IHDR') return null;
-    w = u32(16);
-    h = u32(20);
-    if (w > PNG_MAX_SIDE || h > PNG_MAX_SIDE) return null;
-  } else {
-    if (b[0] !== 0xff || b[1] !== 0xd8) return null;
-    let i = 2;
-    for (;;) {
-      while (b[i] === 0xff && b[i + 1] === 0xff) i++; // 채움 바이트
-      if (i + 4 > b.length || b[i] !== 0xff) return null;
-      const m = b[i + 1];
-      if (m === 0xd9 || m === 0xda) return null; // 프레임 머리 전에 그림 끝·스캔 시작
-      if ((m >= 0xd0 && m <= 0xd7) || m === 0x01) {
-        i += 2;
-        continue;
-      }
-      const len = u16(i + 2);
-      if (len < 2) return null;
-      // SOF0~SOF15(허프만 표 C4·산술 부호 DAC CC·예약 C8 제외)
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
-        if (i + 9 > b.length) return null;
-        h = u16(i + 5);
-        w = u16(i + 7);
-        break;
-      }
-      i += 2 + len;
-    }
-  }
-  return w > 0 && h > 0 ? { w, h } : null;
-}
-
 /**
- * 그림 하나를 장에 — 칸 안에 원본 가로세로 비율을 지켜 가운데에 맞춘다(contain, 자르거나 늘리지 않는다).
- * 원본 크기는 PNG IHDR·JPEG SOF 머리에서 읽는다 — pptxgenjs 의 sizing contain 은 원본 크기를 모르고 w·h 를 원본으로 보아 칸에 늘린다.
+ * 그림 하나를 장의 인치 칸에 — 칸 안에 보이는 가로세로 비율을 지켜 가운데에 맞춘다(contain, 자르거나 늘리지 않는다).
+ * 사진은 실을 때 정리한다(readPhoto) — PNG 는 필수·색 덩어리만, JPEG 는 EXIF·XMP·COM·ICC 아닌 APP2 등을 빼고, 끝 표지 뒤를 버린다.
+ * EXIF 방향(1~8)은 걷어 내기 전에 읽어 도형 회전·뒤집기로 반영한다 — 방향 5~8 은 보이는 가로세로가 바뀌므로 바뀐 비율로 칸에 맞추고,
+ * 회전 전 상자(xfrm 크기 = 저장 비율)의 중심을 칸 중심에 둔다. 저장 크기는 PNG IHDR·JPEG SOF 머리에서 읽는다
+ * (pptxgenjs 의 sizing contain 은 원본 크기를 모르고 칸에 늘린다).
  * 대체 텍스트(alt)는 필수(비면 pptxgenjs 가 파일 이름을 넣는다) — 줄바꿈·탭은 빈칸, XML 에 못 쓰는 글자는 지운다(cleanAlt).
  * PNG·JPEG 만 받는다 — SVG 는 pptxgenjs 가 대체 PNG 를 만들지 못해 옛판·변환기에서 빈 그림이 된다.
  * name 은 도형 이름(img:<name>) — 엔진이 정한 이름(영문 소문자·숫자·- 1~40자)만. 결과 검사는 도형 이름도 본다.
- * 잘못된 값(크기를 읽을 수 없는 그림·형식과 다른 바이트·칸에 넣으면 1 EMU 가 안 되는 크기 포함)은 TypeError — pptxgenjs 는 던지지 않고 그림을 빼고 넘어간다.
+ * 잘못된 값(읽을 수 없는 그림·형식과 다른 바이트·칸에 넣으면 1 EMU 가 안 되는 크기 포함)은 TypeError — pptxgenjs 는 던지지 않고 그림을 빼고 넘어간다.
+ * 덱 입력 사진은 그리기 전 입력 검사 단계에서 같은 readPhoto 로 먼저 걸러 입력 오류로 돌려준다.
  */
-export function placeImage(c: Kit & { slide: DeckSlide }, img: { data: string; mime: ImageMime }, at: ImageBox, alt: string, name = 'image'): void {
+export function placeImageIn(slide: DeckSlide, img: { data: string; mime: ImageMime }, box: ImageBox, alt: string, name = 'image'): void {
   const altText = cleanAlt(alt, '그림');
   if (typeof name !== 'string' || !IMAGE_NAME.test(name)) throw new TypeError('그림 이름(name)은 영문 소문자·숫자·- 1~40자');
   if (img?.mime !== 'image/png' && img?.mime !== 'image/jpeg') throw new TypeError(`그림 형식 「${String(img?.mime)}」 — image/png·image/jpeg 만`);
-  if (typeof img.data !== 'string' || !img.data || !isBase64(img.data)) throw new TypeError('그림 data 는 머리 없는 base64 여야 한다');
+  if (!finite(box?.x) || !finite(box?.y) || !finite(box?.w) || !finite(box?.h) || box.w <= 0 || box.h <= 0) throw new TypeError('그림 칸은 유한한 x·y 와 0 보다 큰 w·h');
+  const p = readPhoto(img.data, img.mime);
+  if (typeof p === 'string') throw new TypeError(`그림을 읽을 수 없다 — ${p}`);
+  const turn = p.orientation >= 5;
+  // 보이는 크기로 칸에 맞추고, 회전 전 상자(저장 비율)로 되돌린다
+  const r = Math.min(box.w / (turn ? p.h : p.w), box.h / (turn ? p.w : p.h));
+  const w = p.w * r;
+  const h = p.h * r;
+  // pptxgenjs 는 인치를 EMU 로 반올림한다 — 0 EMU 면 안 보이는 그림이 오류 없이 실린다
+  if (!(Math.round(w * EMU_PER_IN) >= 1 && Math.round(h * EMU_PER_IN) >= 1)) throw new TypeError(`그림이 칸에 맞추면 1 EMU 보다 작다(원본 ${p.w}×${p.h}px)`);
+  const t = ORIENT[p.orientation];
+  slide.addImage({
+    data: `${p.mime};base64,${p.data}`,
+    x: box.x + (box.w - w) / 2,
+    y: box.y + (box.h - h) / 2,
+    w,
+    h,
+    altText,
+    objectName: `img:${name}`,
+    ...(t.rotate ? { rotate: t.rotate } : {}),
+    ...(t.flipH ? { flipH: true } : {}),
+    ...(t.flipV ? { flipV: true } : {}),
+  });
+}
+
+/** 그림 하나를 장에 — 칸은 시안 px(1920×1080). 규칙은 placeImageIn 과 같다 */
+export function placeImage(c: Kit & { slide: DeckSlide }, img: { data: string; mime: ImageMime }, at: ImageBox, alt: string, name = 'image'): void {
   if (!finite(at?.x) || !finite(at?.y) || !finite(at?.w) || !finite(at?.h) || at.w <= 0 || at.h <= 0) throw new TypeError('그림 칸은 유한한 x·y 와 0 보다 큰 w·h');
-  const px = imagePixelSize(Buffer.from(img.data, 'base64'), img.mime);
-  if (!px) throw new TypeError(`그림 크기를 읽을 수 없다 — ${img.mime} 머리(PNG IHDR·JPEG SOF)가 없거나 0 크기·명세 밖 크기`);
   const { s } = c;
   // 인치 칸에서 맞춘다(가로·세로 배율이 달라도 원본 비율이 유지된다)
-  const box = { x: s.x(at.x), y: s.y(at.y), w: s.x(at.w), h: s.y(at.h) };
-  const r = Math.min(box.w / px.w, box.h / px.h);
-  const w = px.w * r;
-  const h = px.h * r;
-  // pptxgenjs 는 인치를 EMU 로 반올림한다 — 0 EMU 면 안 보이는 그림이 오류 없이 실린다
-  if (!(Math.round(w * EMU_PER_IN) >= 1 && Math.round(h * EMU_PER_IN) >= 1)) throw new TypeError(`그림이 칸에 맞추면 1 EMU 보다 작다(원본 ${px.w}×${px.h}px)`);
-  c.slide.addImage({ data: `${img.mime};base64,${img.data}`, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h, altText, objectName: `img:${name}` });
+  placeImageIn(c.slide, img, { x: s.x(at.x), y: s.y(at.y), w: s.x(at.w), h: s.y(at.h) }, alt, name);
 }
 
 /**

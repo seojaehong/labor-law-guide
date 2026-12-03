@@ -7,10 +7,11 @@ import PptxGenJS from 'pptxgenjs';
 // 결과 미디어를 실제로 풀어 보는 디코더(시험 전용 — 엔진은 sharp 를 쓰지 않는다)
 import sharp from 'sharp';
 import { getDeckDesign } from '../../src/lib/office/pptx/design';
-import { drawIcon, pickLayout, placeImage, type ImageBox, type ImageMime, type Kit } from '../../src/lib/office/pptx/design/deck';
+import { drawIcon, pickLayout, placeImage, placeImageIn, type ImageBox, type ImageMime, type Kit } from '../../src/lib/office/pptx/design/deck';
 import type { DeckPptx, DeckSlide } from '../../src/lib/office/pptx/design/slide-types';
 import { docHasRrn } from '../../tools/k-labor/lib/common.mjs';
 import { PNG_1PX } from './office-pptx-decks.fixture';
+import { exifSeg, jpegWith, leaks, phoneJpeg, rgbJpeg, taggedPng, tiff } from './office-pptx-photo.fixture';
 
 const EMU = 914400;
 /** 1×1 회색 점진(SOF2) JPEG — 디코더가 읽는 진짜 그림(sharp 로 만든 것) */
@@ -310,5 +311,75 @@ describe('결과 주민번호 검사 — 그림 대체 텍스트', () => {
       put(c);
       expect(await docHasRrn(await bytesOf(pptx), 'pptx'), why).toBe(true);
     }
+  });
+});
+
+describe('그림 배치 — 사진 정리·EXIF 방향(사진 조각)', () => {
+  /** 덱 안 모든 항목(장·미디어·rels·문서 속성)을 풀어 마커 글을 찾는다 */
+  async function allEntries(bytes: Uint8Array): Promise<Buffer[]> {
+    const zip = await JSZip.loadAsync(bytes);
+    return Promise.all(Object.keys(zip.files).filter((n) => !zip.files[n].dir).map(async (n) => Buffer.from(await zip.file(n)!.async('uint8array'))));
+  }
+  const xfrmOf = (xml: string) => {
+    const x = xml.match(/<p:pic>[\s\S]*?<a:xfrm([^>]*)>/)![1];
+    return { rot: Number(x.match(/rot="(-?\d+)"/)?.[1] ?? 0) / 60000, flipH: /flipH="1"/.test(x), flipV: /flipV="1"/.test(x) };
+  };
+
+  it('실을 때 EXIF·XMP·COM·MPF·꼬리(JPEG)와 글·eXIf·꼬리(PNG)를 걷어 낸다 — 덱 어디에도 기기·위치 글이 없다', async () => {
+    const { pptx, c } = kitOf();
+    placeImage(c, { data: await phoneJpeg(8, 6), mime: 'image/jpeg' }, { x: 0, y: 0, w: 300, h: 300 }, '합성 현장 사진');
+    placeImage(c, { data: await taggedPng(6, 4), mime: 'image/png' }, { x: 400, y: 0, w: 300, h: 300 }, '합성 현장 사진');
+    const bytes = await bytesOf(pptx);
+    for (const b of await allEntries(bytes)) expect(leaks(b)).toEqual([]);
+    const { zip, media } = await slide1(bytes);
+    expect((await decodeMedia(zip, media)).map(([, w, h]) => [w, h]).sort()).toEqual([[6, 4], [8, 6]]);
+    for (const m of media) expect((await sharp(Buffer.from(await zip.file(m)!.async('uint8array'))).metadata()).exif, m).toBeUndefined();
+  });
+
+  it('EXIF 방향 1~8 → 도형 뒤집기·회전(뒤집기 먼저, 회전 나중 — DrawingML xfrm). 표는 렌더 실측으로 정했다', async () => {
+    const want: Record<number, { rot: number; flipH: boolean; flipV: boolean }> = {
+      1: { rot: 0, flipH: false, flipV: false },
+      2: { rot: 0, flipH: true, flipV: false },
+      3: { rot: 180, flipH: false, flipV: false },
+      4: { rot: 0, flipH: false, flipV: true },
+      5: { rot: 270, flipH: true, flipV: false },
+      6: { rot: 90, flipH: false, flipV: false },
+      7: { rot: 90, flipH: true, flipV: false },
+      8: { rot: 270, flipH: false, flipV: false },
+    };
+    const base = await rgbJpeg(4, 2);
+    for (let o = 1; o <= 8; o++) {
+      const { pptx, c } = kitOf();
+      placeImage(c, { data: jpegWith(base, [exifSeg(tiff({ orientation: o }))]).toString('base64'), mime: 'image/jpeg' }, { x: 0, y: 0, w: 300, h: 300 }, '합성');
+      expect(xfrmOf((await slide1(await bytesOf(pptx))).xml), `방향 ${o}`).toEqual(want[o]);
+    }
+  });
+
+  it('방향 5~8 은 보이는 가로세로가 바뀐다 — 회전 전 상자(ext)는 저장 비율, 회전한 모습이 칸 안 가운데에 든다', async () => {
+    const base = await rgbJpeg(4, 2);
+    for (const o of [6, 8, 5, 7]) {
+      const { pptx, kit, c } = kitOf();
+      placeImage(c, { data: jpegWith(base, [exifSeg(tiff({ orientation: o }))]).toString('base64'), mime: 'image/jpeg' }, { x: 300, y: 0, w: 300, h: 200 }, '합성');
+      const [p] = pics((await slide1(await bytesOf(pptx))).xml);
+      const k = kit.s.k * EMU;
+      // 보이는 모습 2:4(세로) → 칸 300×200 에 100×200. 회전 전 상자는 200×100, 중심 (450, 100) — 회전을 안 하면 300×150 이 (300, 25) 에 놓인다
+      const got = [p.off[0], p.off[1], p.ext[0], p.ext[1]];
+      [350, 50, 200, 100].forEach((v, i) => expect(Math.abs(got[i] - v * k), `방향 ${o} [${i}]`).toBeLessThanOrEqual(2));
+    }
+    // 방향 3(180°)은 가로세로 그대로
+    const { pptx, kit, c } = kitOf();
+    placeImage(c, { data: jpegWith(base, [exifSeg(tiff({ orientation: 3 }))]).toString('base64'), mime: 'image/jpeg' }, { x: 300, y: 0, w: 300, h: 200 }, '합성');
+    const [p] = pics((await slide1(await bytesOf(pptx))).xml);
+    const k = kit.s.k * EMU;
+    [300, 25, 300, 150].forEach((v, i) => expect(Math.abs([p.off[0], p.off[1], p.ext[0], p.ext[1]][i] - v * k)).toBeLessThanOrEqual(2));
+  });
+
+  it('placeImageIn — 인치 칸(기본 판 덱용)도 같은 규칙. px 판은 배율만 다르다', async () => {
+    const a = kitOf();
+    placeImageIn(a.c.slide, { data: pngOf(4, 2), mime: 'image/png' }, { x: 1, y: 2, w: 2, h: 2 }, '합성', 'site');
+    const [p] = pics((await slide1(await bytesOf(a.pptx))).xml);
+    expect(p.name).toBe('img:site');
+    [1, 2.5, 2, 1].forEach((v, i) => expect(Math.abs([p.off[0], p.off[1], p.ext[0], p.ext[1]][i] - v * EMU)).toBeLessThanOrEqual(2));
+    expect(() => placeImageIn(a.c.slide, { data: 'AAAA', mime: 'image/png' }, { x: 0, y: 0, w: 1, h: 1 }, '합성')).toThrow(TypeError);
   });
 });
