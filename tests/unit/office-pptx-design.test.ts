@@ -1,4 +1,4 @@
-// 덱 디자인 프리셋(조각 1) — 시안 5종(quiet·field·app·report·story, 261128 채택)을 데이터로 두고
+// 덱 디자인 프리셋(조각 1) — 프리셋 5종(quiet·field·app·report·story)을 데이터로 두고
 // 전파 덱 B1·B3 만 부품 배치로 바꾼다. 프리셋을 고르지 않으면 지금 출력 그대로(슬라이드 XML 해시로 고정).
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';

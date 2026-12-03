@@ -1,4 +1,4 @@
-// 덱 디자인 프리셋 시험용 합성 스냅숏(가상 사업장). 시안 5종(261128)에 쓴 값과 같은 모양.
+// 덱 디자인 프리셋 시험용 합성 스냅숏(가상 사업장). 프리셋 5종 시험에 쓰는 값.
 import type { MeetingSnapshot } from '../../src/lib/office/pptx/meeting';
 
 export function finalSnapshotForDesign(): MeetingSnapshot {

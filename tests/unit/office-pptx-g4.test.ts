@@ -337,6 +337,14 @@ describe('10 — designsFor 는 이상한 원소·없는 디자인 이름에 던
       expect(r[1].reason, kind).toContain('neon');
     }
   });
+  it('이유 글은 입력을 다 되뇌지 않는다(긴 이름은 앞 20자) · 문자열이 아닌 이름에도 던지지 않는다', () => {
+    const long = `neon${'가'.repeat(100)}`;
+    const r = designsFor(meetingFinal() as never, 'tbm', [long as never, Object.create(null), 7 as never]);
+    expect(r[0].ok).toBe(false);
+    expect(r[0].reason).not.toContain(long);
+    expect(r[1].ok).toBe(false);
+    expect(r[2].ok).toBe(false);
+  });
 });
 
 describe('11 — designsFor tbm 은 확인 질문이 길어 첫 장에 서명란이 들지 않으면 ok:false', () => {
@@ -353,6 +361,15 @@ describe('11 — designsFor tbm 은 확인 질문이 길어 첫 장에 서명란
       const deck = await makeTbmPptx(withQ(280), { design: x.id });
       expect(deck.warnings.some((w) => w.includes('서명란 자리가 없다')), x.id).toBe(true);
     }
+  });
+  it('이유 글의 작업 id 는 앞 20자 · 작업이 많으면 3개까지 적고 「외 N건」', () => {
+    const s = withQ(280);
+    const base = s.tasks[0];
+    s.tasks = Array.from({ length: 5 }, (_, i) => ({ ...base, id: `T${i}-${'나'.repeat(60)}` }));
+    const x = designsFor(s, 'tbm', ['quiet'])[0];
+    expect(x.ok).toBe(false);
+    expect(x.reason).not.toContain('나'.repeat(60));
+    expect(x.reason).toContain('외 2건');
   });
   it('짧은 질문은 그대로 ok(판정이 그리기와 같다)', async () => {
     for (const x of designsFor(tbm(), 'tbm')) {

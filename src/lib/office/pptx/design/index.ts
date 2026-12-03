@@ -15,6 +15,7 @@ import type { EducationSnapshot } from '../education';
 import { b3LongFields } from './b3-geometry';
 // tbm-geometry 는 head·deck·lists 를 거쳐 이 모듈을 다시 가져온다 — 서로 함수 안에서만 부르므로 가져오는 순서와 무관하다
 import { tbmSignFitsFirstPage, tbmTitle } from './tbm-geometry';
+import { shortId } from './lists';
 
 export const DESIGN_IDS = Object.freeze(['quiet', 'field', 'app', 'report', 'story'] as const);
 export type DesignId = (typeof DESIGN_IDS)[number];
@@ -260,7 +261,9 @@ const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'objec
 const objs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 const presetOf = (id: unknown): DeckDesign | undefined => (isDesignId(id) ? PRESETS[id] : undefined);
-const unknownDesign = (id: unknown): DesignFit => ({ id: id as DesignId, ok: false, reason: `알 수 없는 디자인 「${String(id)}」 — ${DESIGN_IDS.join('·')} 중 하나` });
+const unknownDesign = (id: unknown): DesignFit => ({ id: id as DesignId, ok: false, reason: `알 수 없는 디자인 「${typeof id === 'string' ? shortId(id) : typeof id}」 — ${DESIGN_IDS.join('·')} 중 하나` });
+/** 이유 글에 적는 id 목록 — 앞 20자씩, 3개까지 적고 나머지는 「외 N건」 */
+const idList = (ids: string[]) => ids.slice(0, 3).map((i) => `「${shortId(i)}」`).join('·') + (ids.length > 3 ? ` 외 ${ids.length - 3}건` : '');
 
 export interface DesignFit {
   id: DesignId;
@@ -296,7 +299,7 @@ function broadcastFits(snapshot: unknown, ids: readonly DesignId[]): DesignFit[]
     const n = actions.length;
     if (n > d.slots.B3.maxItems) why.push(`대책 ${n}건 — 이 디자인의 대책 장(${d.slots.B3.part})은 한 장에 ${d.slots.B3.maxItems}건까지(넘치면 축소·「외 N건」·다음 장으로 나눔)`);
     const lacking = actions.filter((a) => d.slots.B3.needs.some((k) => !(str(a[k]) ?? '').trim()));
-    if (lacking.length) why.push(`대책 ${lacking.map((a) => str(a.id) ?? '-').join('·')} 에 ${d.slots.B3.needs.join('·')} 중 빈 값이 있어 이 배치를 채울 수 없음`);
+    if (lacking.length) why.push(`대책 ${idList(lacking.map((a) => str(a.id) ?? '-'))} 에 ${d.slots.B3.needs.join('·')} 중 빈 값이 있어 이 배치를 채울 수 없음`);
     const kpis = broadcastKpis(s, 0, opinions.length).map((k) => (k.key === 'opinions' ? { ...k, value: `${opinions.length}/${opinions.length}` } : k));
     const boxes = fixedTextBoxes(d, scale);
     // 첫 요약 수는 히어로 칸(quiet)에, 나머지는 숫자 칸에 — 그리기(parts.drawB1)와 같은 칸
@@ -306,7 +309,7 @@ function broadcastFits(snapshot: unknown, ids: readonly DesignId[]): DesignFit[]
     });
     if (wide.length) why.push(`요약 수 ${wide.map((k) => `「${k.value}」`).join('·')} 가 이 디자인의 숫자 칸에 보통 크기로 한 줄에 들지 않음`);
     const long = b3LongFields(d, scale, texts);
-    if (long.length) why.push(`대책 장 글이 시안 칸보다 길다 — ${long.map((x) => `${x.id} ${FIELD_LABEL[x.field]} ${x.need}줄(칸 ${x.lines}줄)`).join('·')} — 칸을 늘리거나 다음 장으로 나눔`);
+    if (long.length) why.push(`대책 장 글이 프리셋 칸보다 길다 — ${long.map((x) => `${shortId(x.id)} ${FIELD_LABEL[x.field]} ${x.need}줄(칸 ${x.lines}줄)`).join('·')} — 칸을 늘리거나 다음 장으로 나눔`);
     return { id, ok: why.length === 0, reason: why.join('; ') };
   });
 }
@@ -366,7 +369,7 @@ export function designsFor(snapshot: unknown, a?: DesignDeckKind | readonly Desi
     if (!d) return unknownDesign(id);
     const why: string[] = [];
     const tight = tasks.filter((t) => !tbmSignFitsFirstPage(d, scale, t, t.shown, t.omitted));
-    if (tight.length) why.push(`작업 ${tight.map((t) => `「${t.id}」`).join('·')} 의 확인 질문이 길어 첫 장에 서명란이 들지 않음 — 서명란을 다음 장으로 넘김`);
+    if (tight.length) why.push(`작업 ${idList(tight.map((t) => t.id))} 의 확인 질문이 길어 첫 장에 서명란이 들지 않음 — 서명란을 다음 장으로 넘김`);
     const boxes = fixedTextBoxes(d, scale);
     const wide = values.filter((v, i) => {
       const box = i === 0 && boxes.hero ? boxes.hero : boxes.kpiValue;

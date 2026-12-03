@@ -277,8 +277,8 @@ describe('한글은 낱말 사이에서 끊는다(대책 장)', () => {
   });
 });
 
-// story 시안(c5-story.html, 261128 채택) 대조 — 값은 시안 CSS 에서
-describe('story 시안 대조', () => {
+// story 프리셋 규격 대조 — 칸 크기·간격·선 모양
+describe('story 프리셋 규격 대조', () => {
   const S = designScale(13.333, 7.5);
   const px = (emu: number) => emu / 12700 / 72 / S.k;
   const spOf = (xml: string) =>
