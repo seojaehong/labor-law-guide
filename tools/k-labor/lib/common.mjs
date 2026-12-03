@@ -180,15 +180,18 @@ const DOC_PARTS = {
   // docx 머리말·꼬리말은 이름이 header1·footer1 만이 아니다 — 양식 바탕(D6)은 tplheader1·tplfooter2 로 넣는다(word/ 바로 아래 *header*·*footer* 전부)
   docx: [/^word\/(document|[A-Za-z0-9_]*(header|footer)\d*)\.xml$/, 'w:p', 'w:t'],
   hwpx: [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'],
-  // pptx — 장(표 칸 포함)과 발표자 메모, 그림·도형 대체 텍스트(p:cNvPr 의 descr·title 속성 — 장에 안 보여도 파일에 남는다)
+  // pptx — 장(표 칸 포함)과 발표자 메모, 그림·도형 대체 텍스트·이름(p:cNvPr 의 descr·title·name 속성 — 장에 안 보여도 파일에 남는다)
   pptx: [/^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+)\.xml$/, 'a:p', 'a:t'],
 };
 const CNVPR = new RegExp(`<p:cNvPr(${ATTRS})/?>`, 'g');
-const ALT_ATTR = /\s(?:descr|title)=(?:"([^"]*)"|'([^']*)')/g;
-/** pptx 그림·도형 대체 텍스트(속성 값) */
+const ALT_ATTR = /\s(?:descr|title|name)=(?:"([^"]*)"|'([^']*)')/g;
+// 속성값 정규화(XML 1.0 §3.3.3) — 읽는 쪽은 속성값 안의 날 줄바꿈(CRLF·CR·LF)·탭을 빈칸 하나로 읽는다(속성값은 한 줄).
+//   엔티티를 풀기 전에 같은 정규화를 한다 — 문자 참조(&#10;)로 적은 줄바꿈은 정규화 뒤에도 줄바꿈이라 그대로 둔다
+const attrNorm = (s) => s.replace(/\r\n?|[\n\t]/g, ' ');
+/** pptx 그림·도형 대체 텍스트·이름(속성 값) */
 function altTexts(xml) {
   const out = [];
-  for (const m of xml.matchAll(CNVPR)) for (const a of (m[1] ?? '').matchAll(ALT_ATTR)) if ((a[1] ?? a[2]).trim()) out.push(xmlText(a[1] ?? a[2]));
+  for (const m of xml.matchAll(CNVPR)) for (const a of (m[1] ?? '').matchAll(ALT_ATTR)) if ((a[1] ?? a[2]).trim()) out.push(xmlText(attrNorm(a[1] ?? a[2])));
   return out;
 }
 export async function docParts(bytes, kind) {

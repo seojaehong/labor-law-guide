@@ -133,20 +133,42 @@ export interface ImageBox {
   h: number;
 }
 export type ImageMime = 'image/png' | 'image/jpeg';
-const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+// 머리 없는 base64 — 길이 4의 배수와 함께 본다. 글자 하나짜리 반복이라 되짚기가 없다(4글자 묶음 반복식은 약 3.2MB 넘는 그림에서 스택을 넘겼다)
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const isBase64 = (s: string) => s.length % 4 === 0 && BASE64.test(s);
 const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+/** PNG 명세 한 변 상한(2^31 − 1) */
+const PNG_MAX_SIDE = 0x7fffffff;
+const EMU_PER_IN = 914400;
+/** 도형 이름(img:<name>) 꼴 — 입력 글이 이름으로 새지 않게 영문 소문자·숫자·- 만 */
+const IMAGE_NAME = /^[a-z0-9-]{1,40}$/;
+// XML 1.0 에 쓸 수 없는 글자(제어 글자 · U+FFFE·U+FFFF · 짝 없는 대리 글자) — 그대로 실으면 장 XML 이 깨져 파일이 안 열린다
+const XML_BAD = /[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/gu;
 
-/** 그림 원본 크기(px) — PNG 는 IHDR, JPEG 는 프레임 머리(SOF)에서 읽는다. 형식이 맞지 않거나 못 읽거나 0 크기면 null */
+/**
+ * 대체 텍스트 정리 — XML 에 못 쓰는 글자는 지우고, 줄바꿈·탭은 빈칸 하나로 바꾼다.
+ * 속성값 안의 줄바꿈은 읽는 쪽(XML 속성값 정규화)에서 어차피 빈칸이 된다 — 미리 바꿔 결과 검사가 읽는 쪽과 같은 한 줄을 보게 한다.
+ * 정리하고 빈 칸이면 TypeError.
+ */
+function cleanAlt(alt: unknown, what: string): string {
+  const a = typeof alt === 'string' ? alt.replace(XML_BAD, '').replace(/\r\n?|[\n\t]/g, ' ') : '';
+  if (!a.trim()) throw new TypeError(`${what} 대체 텍스트(alt)는 빈 칸 아닌 글자여야 한다`);
+  return a;
+}
+
+/** 그림 원본 크기(px) — PNG 는 IHDR, JPEG 는 프레임 머리(SOF)에서 읽는다. 형식이 맞지 않거나 못 읽거나 0 크기·명세 밖 크기면 null */
 function imagePixelSize(b: Uint8Array, mime: ImageMime): { w: number; h: number } | null {
   const u16 = (i: number) => (b[i] << 8) | b[i + 1];
   const u32 = (i: number) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
   let w = 0;
   let h = 0;
   if (mime === 'image/png') {
-    if (b.length < 24 || PNG_SIG.some((v, i) => b[i] !== v) || String.fromCharCode(...b.subarray(12, 16)) !== 'IHDR') return null;
+    // IHDR 덩어리 길이는 늘 13
+    if (b.length < 24 || PNG_SIG.some((v, i) => b[i] !== v) || u32(8) !== 13 || String.fromCharCode(...b.subarray(12, 16)) !== 'IHDR') return null;
     w = u32(16);
     h = u32(20);
+    if (w > PNG_MAX_SIDE || h > PNG_MAX_SIDE) return null;
   } else {
     if (b[0] !== 0xff || b[1] !== 0xd8) return null;
     let i = 2;
@@ -177,30 +199,33 @@ function imagePixelSize(b: Uint8Array, mime: ImageMime): { w: number; h: number 
 /**
  * 그림 하나를 장에 — 칸 안에 원본 가로세로 비율을 지켜 가운데에 맞춘다(contain, 자르거나 늘리지 않는다).
  * 원본 크기는 PNG IHDR·JPEG SOF 머리에서 읽는다 — pptxgenjs 의 sizing contain 은 원본 크기를 모르고 w·h 를 원본으로 보아 칸에 늘린다.
- * 대체 텍스트(alt)는 필수(비면 pptxgenjs 가 파일 이름을 넣는다).
+ * 대체 텍스트(alt)는 필수(비면 pptxgenjs 가 파일 이름을 넣는다) — 줄바꿈·탭은 빈칸, XML 에 못 쓰는 글자는 지운다(cleanAlt).
  * PNG·JPEG 만 받는다 — SVG 는 pptxgenjs 가 대체 PNG 를 만들지 못해 옛판·변환기에서 빈 그림이 된다.
- * name 은 도형 이름(img:<name>) — 입력 글이 아니라 엔진이 정한 이름만 준다(결과 검사는 도형 이름을 보지 않는다).
- * 잘못된 값(크기를 읽을 수 없는 그림·형식과 다른 바이트 포함)은 TypeError — pptxgenjs 는 던지지 않고 그림을 빼고 넘어간다.
+ * name 은 도형 이름(img:<name>) — 엔진이 정한 이름(영문 소문자·숫자·- 1~40자)만. 결과 검사는 도형 이름도 본다.
+ * 잘못된 값(크기를 읽을 수 없는 그림·형식과 다른 바이트·칸에 넣으면 1 EMU 가 안 되는 크기 포함)은 TypeError — pptxgenjs 는 던지지 않고 그림을 빼고 넘어간다.
  */
 export function placeImage(c: Kit & { slide: DeckSlide }, img: { data: string; mime: ImageMime }, at: ImageBox, alt: string, name = 'image'): void {
-  if (typeof alt !== 'string' || !alt.trim()) throw new TypeError('그림 대체 텍스트(alt)는 빈 칸 아닌 글자여야 한다');
+  const altText = cleanAlt(alt, '그림');
+  if (typeof name !== 'string' || !IMAGE_NAME.test(name)) throw new TypeError('그림 이름(name)은 영문 소문자·숫자·- 1~40자');
   if (img?.mime !== 'image/png' && img?.mime !== 'image/jpeg') throw new TypeError(`그림 형식 「${String(img?.mime)}」 — image/png·image/jpeg 만`);
-  if (typeof img.data !== 'string' || !img.data || !BASE64.test(img.data)) throw new TypeError('그림 data 는 머리 없는 base64 여야 한다');
+  if (typeof img.data !== 'string' || !img.data || !isBase64(img.data)) throw new TypeError('그림 data 는 머리 없는 base64 여야 한다');
   if (!finite(at?.x) || !finite(at?.y) || !finite(at?.w) || !finite(at?.h) || at.w <= 0 || at.h <= 0) throw new TypeError('그림 칸은 유한한 x·y 와 0 보다 큰 w·h');
   const px = imagePixelSize(Buffer.from(img.data, 'base64'), img.mime);
-  if (!px) throw new TypeError(`그림 크기를 읽을 수 없다 — ${img.mime} 머리(PNG IHDR·JPEG SOF)가 없거나 0 크기`);
+  if (!px) throw new TypeError(`그림 크기를 읽을 수 없다 — ${img.mime} 머리(PNG IHDR·JPEG SOF)가 없거나 0 크기·명세 밖 크기`);
   const { s } = c;
   // 인치 칸에서 맞춘다(가로·세로 배율이 달라도 원본 비율이 유지된다)
   const box = { x: s.x(at.x), y: s.y(at.y), w: s.x(at.w), h: s.y(at.h) };
   const r = Math.min(box.w / px.w, box.h / px.h);
   const w = px.w * r;
   const h = px.h * r;
-  c.slide.addImage({ data: `${img.mime};base64,${img.data}`, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h, altText: alt, objectName: `img:${name}` });
+  // pptxgenjs 는 인치를 EMU 로 반올림한다 — 0 EMU 면 안 보이는 그림이 오류 없이 실린다
+  if (!(Math.round(w * EMU_PER_IN) >= 1 && Math.round(h * EMU_PER_IN) >= 1)) throw new TypeError(`그림이 칸에 맞추면 1 EMU 보다 작다(원본 ${px.w}×${px.h}px)`);
+  c.slide.addImage({ data: `${img.mime};base64,${img.data}`, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h, altText, objectName: `img:${name}` });
 }
 
 /**
  * 아이콘 하나를 장에 — 정사각 size(시안 px). color = 프리셋 색 이름(ink·accent …) 또는 # 없는 6자리 hex.
- * 대체 텍스트를 주지 않으면 아이콘 한국어 이름. 없는 아이콘·색은 TypeError.
+ * 대체 텍스트를 주지 않으면 아이콘 한국어 이름(줄바꿈·XML 금지 글자 정리는 placeImage 와 같다). 없는 아이콘·색은 TypeError.
  */
 export function drawIcon(c: Kit & { slide: DeckSlide }, name: DeckIconName, at: { x: number; y: number; size: number }, o: { color: DesignColorKey | string; alt?: string }): void {
   if (!isDeckIconName(name)) throw new TypeError(`아이콘 「${String(name)}」 은 없다`);
@@ -211,9 +236,8 @@ export function drawIcon(c: Kit & { slide: DeckSlide }, name: DeckIconName, at: 
   const s = c.s;
   const box = { x: s.x(at.x), y: s.y(at.y), w: s.x(at.size), h: s.y(at.size) };
   if (!finite(box.x) || !finite(box.y)) throw new TypeError('아이콘 x·y 는 유한한 수');
-  const alt = o.alt ?? iconLabel(name);
-  if (typeof alt !== 'string' || !alt.trim()) throw new TypeError('아이콘 대체 텍스트(alt)는 빈 칸 아닌 글자여야 한다');
-  c.slide.addImage({ data: url, ...box, altText: alt, objectName: `icon:${name}` });
+  const altText = cleanAlt(o.alt ?? iconLabel(name), '아이콘');
+  c.slide.addImage({ data: url, ...box, altText, objectName: `icon:${name}` });
 }
 
 export type Tone ='ink' | 'ink2' | 'positive' | 'caution' | 'negative' | 'accentText';
