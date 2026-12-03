@@ -1366,6 +1366,12 @@ if (!/\.cmd$/i.test(target)) {
     info?.version === v1 && /^\d+\.\d+\.\d+$/.test(v1) && /^v\d+\./.test(info?.node ?? '') && !Number.isNaN(Date.parse(info?.builtAt ?? '')));
   check('build-info serverSha256 = 지금 server.mjs 의 sha256', info?.serverSha256 === sha(fs.readFileSync(target)));
   check('build-info officeSha256 = 지금 dist/office/index.mjs 의 sha256', info?.officeSha256 === sha(fs.readFileSync(path.join(path.dirname(target), 'office', 'index.mjs'))));
+  {
+    // 작업자 이미지는 dist/office 만 복사한다 — 묶음에 실린 아이콘 등의 라이선스 고지 전문이 그 폴더에 같이 있어야 한다
+    const nOffice = path.join(path.dirname(target), 'office', 'THIRD_PARTY_NOTICES.md');
+    const nPkg = path.join(path.dirname(path.dirname(target)), 'THIRD_PARTY_NOTICES.md');
+    check('dist/office/THIRD_PARTY_NOTICES.md = 꾸러미 고지 전문(작업자 이미지로 따라간다)', fs.existsSync(nOffice) && fs.existsSync(nPkg) && sha(fs.readFileSync(nOffice)) === sha(fs.readFileSync(nPkg)));
+  }
   check(`build-info 모양 — lockfileSha256(${String(info?.lockfileSha256).slice(0, 12)}) · commit(${String(info?.commit).slice(0, 12)}) · dirty(${info?.dirty})`,
     /^[0-9a-f]{64}$/.test(info?.lockfileSha256 ?? '') && (info?.commit === null || /^[0-9a-f]{40}$/.test(info?.commit ?? '')) && (info?.dirty === null || typeof info?.dirty === 'boolean') && /^[0-9a-f]{64}$/.test(info?.kLaborLockfileSha256 ?? ''));
   check('--version 첫 줄 = 맨 버전, 둘째 줄 = 커밋·server 해시 앞 12자·빌드 시각', v.status === 0 && !!info && v2.includes(info.serverSha256.slice(0, 12)) && v2.includes(info.builtAt)

@@ -44,6 +44,7 @@ jobs:
           npm ci --no-audit --no-fund --ignore-scripts --prefix tools/k-labor
           node tools/k-labor/build.mjs
           test -f tools/k-labor/dist/office/index.mjs
+          test -f tools/k-labor/dist/office/THIRD_PARTY_NOTICES.md
           rm -rf tools/convert-worker/office
           cp -r tools/k-labor/dist/office tools/convert-worker/office
 
