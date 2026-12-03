@@ -2,6 +2,7 @@
 // 덱에 실린 위험요인의 사진만, 한 장에 두 장씩. 싣지 않는 사진(없는 id·덱에 안 실린 위험요인·확정본·전파본)은 경고.
 // 사진이 없으면 지금 출력 그대로(고정 해시 시험), 깨진 사진은 그리기 전 INVALID_ARGS.
 import { describe, expect, it } from 'vitest';
+import zlib from 'node:zlib';
 import { makeMeetingPptx, type MeetingPhoto } from '../../src/lib/office/pptx/meeting';
 import { makeTbmPptx } from '../../src/lib/office/pptx/tbm';
 import { makeEducationPptx } from '../../src/lib/office/pptx/education';
@@ -9,7 +10,7 @@ import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import type { DeckPhoto } from '../../src/lib/office/pptx/photo';
 import { DEFAULT_LIMITS, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '../../src/lib/office';
 import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
-import { deckLeaks, deckPics, deckSlides, exifSeg, jpegWith, phoneJpeg, rgbJpeg, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
+import { deckLeaks, deckPics, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
 
 const site = (itemId: string, data = PNG_1PX, more: Partial<DeckPhoto> = {}): DeckPhoto => ({ itemId, side: 'site', data, ...more });
 const codes = (r: { slides: { code: string }[] }) => r.slides.map((s) => s.code).join(',');
@@ -175,6 +176,58 @@ describe('현장 사진 — 메타데이터가 덱에 남지 않는다', () => {
       const m = await makeMeetingPptx({ ...meetingPre(), photos: [site('N-01', await phoneJpeg(12, 8, 3)), site('R-02', await taggedPng(8, 6))] }, { kind: 'pre', design });
       expect(await deckLeaks(m.bytes!)).toEqual([]);
     }
+  });
+});
+
+describe('그리기에서 던지지 않는다 — 검사를 지난 입력', () => {
+  /** IHDR 만 극단인 PNG(픽셀은 읽지 않으므로 IDAT 은 작게) */
+  const pngOfSize = (w: number, h: number) => {
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0);
+    ihdr.writeUInt32BE(h, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 2;
+    return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(Buffer.alloc(16))), pngChunk('IEND', Buffer.alloc(0))]).toString('base64');
+  };
+  it('가로세로 비가 극단인 사진(1×5,000,000) — 입력 오류(INVALID_ARGS), 그리기 TypeError(INTERNAL) 아님', async () => {
+    const thin = pngOfSize(1, 5_000_000);
+    const wide = pngOfSize(5_000_000, 1);
+    for (const design of [undefined, 'quiet'] as const) {
+      for (const data of [thin, wide]) {
+        const m = await makeMeetingPptx({ ...meetingPre(), photos: [{ itemId: 'R-01', side: 'before', data }] }, { kind: 'pre', design });
+        expect(m.ok, `회의 ${design}`).toBe(false);
+        expect((m.errors ?? []).join(' ')).toMatch(/photos\[0\][^ ]* .*가로세로/);
+        const t = await makeTbmPptx({ ...tbm(), photos: [site('H-bad', data)] }, { design });
+        expect(t.ok, `TBM ${design}`).toBe(false);
+        const e = await makeEducationPptx({ ...education(), photos: [site('H-2', data)] }, { design });
+        expect(e.ok, `교안 ${design}`).toBe(false);
+      }
+    }
+    const lib = await libTbm({ ...tbm(), photos: [site('H-bad', thin)] }, { limits: DEFAULT_LIMITS });
+    expect(lib.ok).toBe(false);
+    if (!lib.ok) expect(lib.code).toBe('INVALID_ARGS');
+    // 파노라마 정도(1:20)는 받는다
+    expect((await makeTbmPptx({ ...tbm(), photos: [site('H-bad', pngOfSize(2000, 100))] })).ok).toBe(true);
+  });
+
+  it('TBM 프리셋 판 — 작업 이름·장소가 길어 머리가 본문을 먹어도 현장 사진 장은 만들고 경고', async () => {
+    const long = { ...tbm(), tasks: [{ ...tbm().tasks[0], process: '긴 작업 이름 '.repeat(42).slice(0, 300), place: '긴 장소 '.repeat(60).slice(0, 300) }], photos: [site('H-bad')] };
+    for (const design of ['quiet', 'field', 'app', 'report', 'story'] as const) {
+      const r = await makeTbmPptx(long, { design });
+      expect(r.ok, `${design} ${(r.errors ?? []).join()}`).toBe(true);
+      expect((await deckPics(r.bytes!)).filter((p) => p.name === 'img:site').length, design).toBe(1);
+      expect(r.warnings.some((w) => w.includes(`T1(${design})`) && w.includes('현장 사진 칸이 좁다')), design).toBe(true);
+    }
+  });
+
+  it('caption 의 줄바꿈·제어 글자 — 빈칸·지움, 장 XML 에 제어 글자가 남지 않는다', async () => {
+    const cap = '합성\n설명\u0001\u000b끝\t꼬리';
+    const r = await makeTbmPptx({ ...tbm(), photos: [site('H-bad', PNG_1PX, { caption: cap })] });
+    expect(r.ok, (r.errors ?? []).join()).toBe(true);
+    const [p] = (await deckPics(r.bytes!)).filter((x) => x.name === 'img:site');
+    expect(p.descr).toBe('합성 설명끝 꼬리');
+    for (const xml of await deckSlides(r.bytes!)) expect(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(xml)).toBe(false);
+    expect(slideText((await deckSlides(r.bytes!))[1])).toContain('합성 설명끝 꼬리');
   });
 });
 

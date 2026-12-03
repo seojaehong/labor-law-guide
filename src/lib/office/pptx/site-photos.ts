@@ -10,6 +10,8 @@ import { photoAlt, photoCaption, photoImage, type DeckPhoto } from './photo';
 
 /** 한 장에 싣는 사진 수 */
 export const SITE_PER_PAGE = 2;
+/** 사진 칸 최소 높이(in) — 회의 P5 프리셋 판의 사진 최소 160px 과 비슷한 값 */
+export const SITE_MIN_PHOTO_IN = 1.1;
 
 /** 덱에 실린 위험요인 하나 — 사진 아래 굵은 줄(label)·둘째 줄 앞 글(sub)·대체 텍스트 대상(subject) */
 export interface SiteHazard {
@@ -78,7 +80,7 @@ export function drawSitePages(
   shots: readonly SiteShot[],
   open: (pageIndex: number, pageCount: number, page: readonly SiteShot[]) => { slide: DeckSlide; no: number; box: { x: number; y: number; w: number; h: number } },
   st: SiteStyle,
-  record: (no: number, checks: SiteCheck[]) => void,
+  record: (no: number, checks: SiteCheck[], note?: string) => void,
 ): void {
   const pages: SiteShot[][] = [];
   for (let i = 0; i < shots.length; i += SITE_PER_PAGE) pages.push(shots.slice(i, i + SITE_PER_PAGE));
@@ -88,7 +90,10 @@ export function drawSitePages(
     const labelH = (2 * st.labelPt * LINE_H) / 72 + 0.04;
     const subH = (st.subPt * LINE_H) / 72 + 0.04;
     const gap = 0.12;
-    const photoH = box.h - gap - labelH - subH;
+    // 머리(제목·요점 줄)가 길어 본문이 좁으면 사진은 최소 높이로 싣고 알린다(그리기에서 던지지 않는다 — 칸 높이 0 이하)
+    const room = box.h - gap - labelH - subH;
+    const photoH = Math.max(SITE_MIN_PHOTO_IN, room);
+    const note = room < SITE_MIN_PHOTO_IN ? `머리 글이 길어 현장 사진 칸이 좁다 — 사진을 최소 높이 ${SITE_MIN_PHOTO_IN}in 로 실어 바닥을 넘을 수 있다(제목·장소 글을 줄여 주세요)` : undefined;
     const checks: SiteCheck[] = [];
     page.forEach((s, i) => {
       // 한 장뿐이면 가운데
@@ -103,7 +108,7 @@ export function drawSitePages(
         checks.push({ ref: s.id, field: 'site.caption', text: sub, wIn: colW, pt: st.subPt, lines: 1 });
       }
     });
-    record(no, checks);
+    record(no, checks, note);
   });
 }
 

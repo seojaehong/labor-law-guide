@@ -377,7 +377,10 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
         return { slide: ps, no: pno, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
       },
       { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
-      (pno, checks) => checks.forEach((k) => check(pno, code, k.ref, k.field, k.text, k.wIn, k.pt, k.lines)),
+      (pno, checks, note) => {
+        checks.forEach((k) => check(pno, code, k.ref, k.field, k.text, k.wIn, k.pt, k.lines));
+        if (note) warnings.push(`${code} ${pno}장: ${note}`);
+      },
     );
   });
   warnings.push(...tbmSiteWarnings(snapshot, siteUsed));
@@ -527,7 +530,10 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
         return { slide: ps.slide, no: ps.no, box: designSiteBox(kit, ps.box) };
       },
       designSiteStyle(kit),
-      (no, checks) => recordChecks(no, code, D.id, checks, overflow, warnings),
+      (no, checks, note) => {
+        recordChecks(no, code, D.id, checks, overflow, warnings);
+        if (note) warnings.push(`${code}(${D.id}) ${no}장: ${note}`);
+      },
     );
   });
   warnings.push(...tbmSiteWarnings(snapshot, siteUsed));

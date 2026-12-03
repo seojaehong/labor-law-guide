@@ -95,7 +95,7 @@ const photoSchema = z.object({
 });
 /** TBM·교안 사진 — 위험요인 현장 사진(site)만 */
 const sitePhotoSchema = photoSchema.extend({ side: z.literal('site').describe('site 만 — itemId 는 위험요인 id') });
-const PHOTO_DESC = '사진은 PNG·JPEG(머리까지 읽어 깨지면 INVALID_ARGS), 실을 때 EXIF·위치·기기 정보를 걷어 내고 EXIF 방향대로 돌려 원본 비율로 싣는다.';
+const PHOTO_DESC = '사진은 PNG·JPEG(머리까지 읽어 깨지거나 가로세로 비가 50:1 을 넘으면 INVALID_ARGS), 실을 때 EXIF·위치·기기 정보를 걷어 내고 EXIF 방향대로 돌려 원본 비율로 싣는다.';
 const SITE_PHOTO_DESC = `photos(선택, side site 만) = 위험요인 현장 사진 — 덱에 실린 위험요인의 사진만 두 장씩 싣고 나머지는 warnings. ${PHOTO_DESC}`;
 const REMOTE_NO_FILE = '원격판은 사진 경로(file)를 받지 않습니다. data(base64)로 주세요.';
 /** 원격판 — 사진 경로(file)만 준 사진이 있나 */

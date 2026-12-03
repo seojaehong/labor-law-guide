@@ -187,6 +187,9 @@ function concat(parts: Uint8Array[]): Uint8Array {
  * PNG 는 필수·색 덩어리만, JPEG 는 APP1(EXIF·XMP)·APP3~13·APP15·COM·ICC 아닌 APP2 를 빼고, 둘 다 끝 표지 뒤를 버린다.
  * 돌려줌 = 정리한 사진(base64·저장 크기·EXIF 방향) 또는 실패 사유(한국어 한 줄).
  */
+/** 가로세로 비 상한(파노라마 사진은 대개 10:1 안쪽) */
+export const PHOTO_MAX_ASPECT = 50;
+
 export function readPhoto(data: unknown, mime?: unknown): Photo | string {
   if (typeof data !== 'string' || !data) return 'data 는 빈 칸 아닌 base64(데이터 URL 머리 없이)여야 한다';
   if (!isBase64(data)) return 'data 가 base64 가 아니다(데이터 URL 머리·줄바꿈 없이 4글자 묶음)';
@@ -197,6 +200,8 @@ export function readPhoto(data: unknown, mime?: unknown): Photo | string {
   const b = Buffer.from(data, 'base64');
   const r = kind === 'image/png' ? cleanPng(b) : cleanJpeg(b);
   if (typeof r === 'string') return r;
+  // 머리만 극단인 사진(1×5,000,000 등)은 칸에 맞추면 보이지 않거나 1 EMU 아래로 떨어져 그리기에서 던진다 — 입력 단계에서 거른다
+  if (Math.max(r.w / r.h, r.h / r.w) > PHOTO_MAX_ASPECT) return `가로세로 비가 ${PHOTO_MAX_ASPECT}:1 을 넘는다(${r.w}×${r.h}px) — 칸에 맞추면 보이지 않는다`;
   return { data: Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.length).toString('base64'), mime: kind, w: r.w, h: r.h, orientation: r.orientation };
 }
 

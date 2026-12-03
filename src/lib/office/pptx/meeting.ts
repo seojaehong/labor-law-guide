@@ -744,7 +744,10 @@ export async function makeMeetingPptx(
         return { slide, no, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
       },
       { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
-      (no, checks) => checks.forEach((k) => check(no, 'P6', k.ref, k.field, k.text, k.wIn, k.lines, k.pt)),
+      (no, checks, note) => {
+        checks.forEach((k) => check(no, 'P6', k.ref, k.field, k.text, k.wIn, k.lines, k.pt));
+        if (note) warnings.push(`P6 ${no}장: ${note}`);
+      },
     );
   }
 
@@ -1374,7 +1377,10 @@ async function makeMeetingDesign(
           return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
         },
         designSiteStyle(kit),
-        (no, checks) => recordChecks(no, 'P6', D.id, checks, overflow, warnings),
+        (no, checks, note) => {
+          recordChecks(no, 'P6', D.id, checks, overflow, warnings);
+          if (note) warnings.push(`P6(${D.id}) ${no}장: ${note}`);
+        },
       );
     }
 

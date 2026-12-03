@@ -314,8 +314,9 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
       return { slide, no, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
     },
     { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
-    (no, checks) => {
+    (no, checks, note) => {
       for (const k of checks) if (textUnits(k.text) > capacityOf(k.wIn, k.pt, k.lines)) overflow.push({ slide: no, code: 'E3', ref: k.ref, field: k.field, chars: k.text.length, capacity: capacityOf(k.wIn, k.pt, k.lines) });
+      if (note) warnings.push(`E3 ${no}장: ${note}`);
     },
   );
 
@@ -506,7 +507,10 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
       return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box) };
     },
     designSiteStyle(kit),
-    (no, checks) => recordChecks(no, 'E3', D.id, checks, overflow, warnings),
+    (no, checks, note) => {
+      recordChecks(no, 'E3', D.id, checks, overflow, warnings);
+      if (note) warnings.push(`E3(${D.id}) ${no}장: ${note}`);
+    },
   );
 
   // E4 사고 사례 — 입력이 준 것만, 출처 표시
