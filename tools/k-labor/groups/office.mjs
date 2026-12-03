@@ -95,6 +95,8 @@ const photoSchema = z.object({
 });
 /** TBM·교안 사진 — 위험요인 현장 사진(site)만 */
 const sitePhotoSchema = photoSchema.extend({ side: z.literal('site').describe('site 만 — itemId 는 위험요인 id') });
+/** TBM 사진 — 현장 사진 + 실을 작업(taskId, 같은 위험요인 id 가 여러 작업에 있을 때) */
+const tbmPhotoSchema = sitePhotoSchema.extend({ taskId: z.string().max(100).optional().describe('이 사진을 실을 작업 id(tasks[].id, 선택) — 없으면 그 위험요인을 카드에 처음 실은 작업 뒤에 한 번만') });
 const PHOTO_DESC = '사진은 PNG·JPEG(머리까지 읽어 깨지거나 가로세로 비가 50:1 을 넘으면 INVALID_ARGS), 실을 때 EXIF·위치·기기 정보를 걷어 내고 EXIF 방향대로 돌려 원본 비율로 싣는다.';
 const SITE_PHOTO_DESC = `photos(선택, side site 만) = 위험요인 현장 사진 — 덱에 실린 위험요인의 사진만 두 장씩 싣고 나머지는 warnings. ${PHOTO_DESC}`;
 const REMOTE_NO_FILE = '원격판은 사진 경로(file)를 받지 않습니다. data(base64)로 주세요.';
@@ -196,7 +198,7 @@ const tbmSnapshotSchema = z
     revision: z.string().max(100).optional(),
     tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(hazardItem).max(200), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
     anchors: items(5000),
-    photos: z.array(sitePhotoSchema).max(200).optional(),
+    photos: z.array(tbmPhotoSchema).max(200).optional(),
   })
   .passthrough()
   .describe('TBM 스냅숏(사업장·작업일·기준일 + 작업별 위험요인·대책·확인 질문 + 근거 anchor + 위험요인 현장 사진)');
@@ -211,7 +213,7 @@ const runTbm = (snapshot, a, ctx) => makeTbmPptx(snapshot, { ...ctx, maxHazards:
 const TBM_DESC =
   'TBM 스냅숏(JSON)으로 작업 전 안전점검(TBM) 카드 덱(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. 작업마다 한 장 — 오늘 조심할 위험 3개 이내(허용 불가 → 조건부 → 신규·변경 → 중대재해 우려 순)·대책·확인 질문·빈 서명란. ' +
   '문장은 입력 원문 그대로 싣고, 확인 질문이 없으면 빈 줄로 둔다. 결과에 장 목록(slides)·작업별로 실은 것과 뺀 것(picks)·글자 수로 추정한 넘침 후보(overflowEstimates)를 돌려준다. ' +
-  `${SITE_PHOTO_DESC} TBM 은 작업 장 뒤에, 카드 번호와 같은 번호로.`;
+  `${SITE_PHOTO_DESC} TBM 은 작업 장 뒤에, 카드 번호와 같은 번호로. 사진은 덱 전체에서 한 번만 싣는다 — 같은 위험요인 id 가 여러 작업에 있으면 taskId 로 작업을 고른다(없으면 처음 실은 작업).`;
 
 const broadcastOpts = {
   signatureRows: z.number().int().min(1).max(30).optional().describe('공유 확인 서명란 행 수(1~30, 기본 12)'),

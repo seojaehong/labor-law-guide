@@ -11,7 +11,7 @@ import type { DeckPhoto } from '../../src/lib/office/pptx/photo';
 import { DEFAULT_LIMITS, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '../../src/lib/office';
 import { DESIGN_IDS } from '../../src/lib/office/pptx/design';
 import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
-import { deckLeaks, deckNotes, deckPics, deckShapes, deckSize, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, rgbPng, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
+import { deckEntries, deckLeaks, deckNotes, deckPics, deckShapes, deckSize, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, rgbPng, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
 
 const site = (itemId: string, data = PNG_1PX, more: Partial<DeckPhoto> = {}): DeckPhoto => ({ itemId, side: 'site', data, ...more });
 const codes = (r: { slides: { code: string }[] }) => r.slides.map((s) => s.code).join(',');
@@ -138,6 +138,66 @@ describe('TBM — 작업 장 뒤 「현장 사진」 장(카드 번호와 같은
     const r = await makeTbmPptx({ ...tbm(), photos: [site('H-s1', stored)] });
     const [p] = (await deckPics(r.bytes!)).filter((x) => x.name === 'img:site');
     expect(p.rot).toBe(90);
+  });
+});
+
+describe('TBM — 같은 위험요인 id 가 여러 작업에 있을 때 사진은 한 번만(G4 2·10)', () => {
+  /** 작업 3개가 모두 위험요인 id H-1 을 가진 TBM(위험 내용은 작업마다 다르다) */
+  const shared = () => ({
+    ...tbm(),
+    tasks: ['T-1', 'T-2', 'T-3'].map((id, i) => ({ id, process: `합성 작업 ${i + 1}`, hazards: [{ id: 'H-1', situation: `작업 ${i + 1}의 위험`, measures: ['대책'], acceptability: 'conditional' as const }] })),
+  });
+  const media = async (bytes: Uint8Array) => (await deckEntries(bytes)).names.filter((n) => n.startsWith('ppt/media/')).length;
+
+  for (const design of [undefined, 'quiet'] as const)
+    it(`${design ?? '기본'} — taskId 없으면 그 위험을 처음 실은 작업 뒤에만, taskId 있으면 그 작업 뒤에만(미디어 수 = 실은 사진 수)`, async () => {
+      const photos = [site('H-1', PNG_1PX, { caption: '합성 가' }), site('H-1', PNG_1PX, { caption: '합성 나', taskId: 'T-3' })];
+      const base = await makeTbmPptx(shared(), { design });
+      const r = await makeTbmPptx({ ...shared(), photos }, { design });
+      expect(r.ok, (r.errors ?? []).join()).toBe(true);
+      const pics = (await deckPics(r.bytes!)).filter((p) => p.name === 'img:site');
+      expect(pics.map((p) => [r.slides[p.slide - 1].taskId, p.descr])).toEqual([
+        ['T-1', '합성 가'],
+        ['T-3', '합성 나'],
+      ]);
+      expect((await media(r.bytes!)) - (await media(base.bytes!))).toBe(2);
+      // 현장 사진 장은 작업 1·3 뒤에만
+      expect(r.slides.filter((s) => s.title.includes('현장 사진')).map((s) => s.taskId)).toEqual(['T-1', 'T-3']);
+      const w = r.warnings.join('\n');
+      expect(w).toMatch(/photos\[0\]\(H-1\): 이 위험요인 id 가 작업 3개\(T-1·T-2·T-3\)에 있다 — 첫 작업\(T-1\) 뒤에만 실었다/);
+      expect(w).not.toMatch(/photos\[1\]/);
+    });
+
+  it('taskId 의 작업이 없거나 그 작업 카드에 안 실린 위험 — 싣지 않고 경고', async () => {
+    const photos = [site('H-1', PNG_1PX, { taskId: 'T-9' }), site('H-ok', PNG_1PX, { taskId: 'T-2' }), site('H-1', PNG_1PX, { taskId: 'T-2' }), site('H-2', PNG_1PX, { taskId: 'T-2' })];
+    const s = shared();
+    // 작업 2 에 덜 급한 위험 H-2 를 더하고 카드에는 하나만(maxHazards 1) — H-2 는 카드에서 빠진다
+    s.tasks[1].hazards.push({ id: 'H-2', situation: '덜 급한 위험', measures: ['대책'], acceptability: 'acceptable' as never });
+    const r = await makeTbmPptx({ ...s, photos }, { maxHazards: 1 });
+    expect(r.ok, (r.errors ?? []).join()).toBe(true);
+    const w = r.warnings.join('\n');
+    expect(w).toMatch(/photos\[0\]\(H-1\): taskId T-9 의 작업이 없다 — 현장 사진을 싣지 않았다/);
+    expect(w).toMatch(/photos\[1\]\(H-ok\): 작업 T-2 카드에 이 위험요인이 없다 — 현장 사진을 싣지 않았다/);
+    expect(w).toMatch(/photos\[3\]\(H-2\): 작업 T-2 카드에 이 위험요인이 실리지 않는다/);
+    expect(w).not.toMatch(/photos\[2\]/);
+    expect((await deckPics(r.bytes!)).filter((p) => p.name === 'img:site').length).toBe(1);
+  });
+
+  it('taskId 모양 — 글자가 아니거나 빈 글이면 INVALID_ARGS', async () => {
+    for (const taskId of [3, '', '  ', null]) {
+      const r = await makeTbmPptx({ ...tbm(), photos: [site('H-bad', PNG_1PX, { taskId: taskId as never })] });
+      expect(r.ok, String(taskId)).toBe(false);
+      expect((r.errors ?? []).join(' ')).toMatch(/photos\[0\]\.taskId: 글자/);
+    }
+  });
+
+  it('한 작업 안 위험요인 id 가 겹치면 경고(10)', async () => {
+    const s = tbm();
+    s.tasks[1].hazards.push({ ...s.tasks[1].hazards[0], situation: '다른 위험' });
+    const r = await makeTbmPptx(s);
+    expect(r.ok).toBe(true);
+    expect(r.warnings.join('\n')).toMatch(/T-2: 위험요인 id 가 겹친다\(H-s1\)/);
+    expect((await makeTbmPptx(tbm())).warnings.join('\n')).not.toMatch(/겹친다/);
   });
 });
 

@@ -59,7 +59,8 @@ export interface TbmSnapshot {
   anchors?: MeetingAnchor[];
   /**
    * 현장 사진(선택) — side 는 'site' 만, itemId = 위험요인 id(tasks[].hazards[].id). 작업 카드에 실린 위험의 사진만
-   * 그 작업 장 뒤 「현장 사진」 장에 두 장씩(카드 번호와 같은 번호). 카드에서 빠진 위험·없는 id 의 사진은 경고
+   * 그 작업 장 뒤 「현장 사진」 장에 두 장씩(카드 번호와 같은 번호). 카드에서 빠진 위험·없는 id 의 사진은 경고.
+   * 사진은 덱 전체에서 한 번만 — taskId 가 있으면 그 작업, 없으면 그 위험요인을 카드에 처음 실은 작업 뒤에
    */
   photos?: DeckPhoto[];
 }
@@ -154,6 +155,12 @@ function validate(s: unknown, opts: TbmOptions, photoErrors: readonly string[]):
   if (Array.isArray(o.anchors) && o.anchors.length > TBM_MAX.anchors) e.push(`anchors: ${TBM_MAX.anchors}개까지`);
   // 현장 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다
   e.push(...photoErrors);
+  // taskId(선택) — 실을 작업 id. 있는 작업인지는 그릴 때 보고 경고로
+  if (Array.isArray(o.photos))
+    (o.photos as unknown[]).forEach((p, i) => {
+      const t = (p as DeckPhoto | null)?.taskId;
+      if (t !== undefined && !(isStr(t) && t.trim())) e.push(`photos[${i}].taskId: 글자여야 한다(사진을 실을 작업 id)`);
+    });
   const mh = opts.maxHazards ?? 3;
   if (!Number.isInteger(mh) || mh < 1 || mh > 3) e.push('maxHazards 는 1~3');
   const sr = opts.signatureRows ?? 8;
@@ -191,6 +198,45 @@ const tbmSiteHazards = (shown: TbmHazard[]): SiteHazard[] => shown.map((h, k) =>
 const tbmSiteWarnings = (s: TbmSnapshot, used: ReadonlySet<number>): string[] =>
   siteWarnings(s.photos, used, new Set(s.tasks.flatMap((t) => t.hazards.map((h) => h.id))), '어느 작업 카드에도 실리지 않는다(작업마다 maxHazards 개만 싣는다)');
 
+/**
+ * 현장 사진마다 실을 작업(번호) — 사진은 덱 전체에서 한 번만 싣는다. taskId 가 있으면 그 작업, 없으면 그 위험요인을 카드에 처음 실은 작업.
+ * skip = taskId 때문에 싣지 못한 사진의 경고, warnings = 같은 위험요인 id 가 여러 작업에 있는데 taskId 가 없는 사진의 알림
+ */
+function tbmSiteOwners(s: TbmSnapshot, shown: readonly TbmHazard[][]): { owner: Map<number, number>; skip: Map<number, string>; warnings: string[] } {
+  const owner = new Map<number, number>();
+  const skip = new Map<number, string>();
+  const warnings: string[] = [];
+  (s.photos ?? []).forEach((p, i) => {
+    if (p.side !== 'site') return;
+    const at = `photos[${i}](${shortId(p.itemId)})`;
+    if (p.taskId !== undefined) {
+      const ti = s.tasks.findIndex((t) => t.id === p.taskId);
+      const tid = shortId(p.taskId);
+      if (ti < 0) skip.set(i, `${at}: taskId ${tid} 의 작업이 없다 — 현장 사진을 싣지 않았다`);
+      else if (shown[ti].some((h) => h.id === p.itemId)) owner.set(i, ti);
+      else if (s.tasks[ti].hazards.some((h) => h.id === p.itemId)) skip.set(i, `${at}: 작업 ${tid} 카드에 이 위험요인이 실리지 않는다(작업마다 maxHazards 개만 싣는다) — 현장 사진을 싣지 않았다`);
+      else skip.set(i, `${at}: 작업 ${tid} 카드에 이 위험요인이 없다 — 현장 사진을 싣지 않았다`);
+      return;
+    }
+    // taskId 없음 — 처음 실은 작업. 어느 카드에도 없으면 일반 경고(tbmSiteWarnings)
+    const ti = shown.findIndex((hs) => hs.some((h) => h.id === p.itemId));
+    if (ti < 0) return;
+    owner.set(i, ti);
+    const has = s.tasks.filter((t) => t.hazards.some((h) => h.id === p.itemId)).map((t) => shortId(t.id));
+    if (has.length > 1) warnings.push(`${at}: 이 위험요인 id 가 작업 ${has.length}개(${has.join('·')})에 있다 — 첫 작업(${shortId(s.tasks[ti].id)}) 뒤에만 실었다(다른 작업이면 taskId 를 주세요)`);
+  });
+  return { owner, skip, warnings };
+}
+
+/** 한 작업 안에서 겹치는 위험요인 id — 사진·근거가 엉뚱한 위험에 붙을 수 있어 알린다 */
+const tbmDupIds = (s: TbmSnapshot): string[] =>
+  s.tasks.flatMap((t) => {
+    const seen = new Set<string>();
+    const dup = new Set<string>();
+    for (const h of t.hazards) (seen.has(h.id) ? dup : seen).add(h.id);
+    return dup.size ? [`${t.id}: 위험요인 id 가 겹친다(${[...dup].map(shortId).join('·')}) — 현장 사진·근거가 엉뚱한 위험에 붙을 수 있으니 id 를 나눠 주세요`] : [];
+  });
+
 /** 고르는 순서(설계 §3): 허용 불가 → 조건부 → 신규·변경 → 중대재해 우려 → 위험도 큰 것 → 입력 순 */
 function rank(h: TbmHazard, i: number): number[] {
   const acc = h.acceptability === 'unacceptable' ? 0 : h.acceptability === 'conditional' ? 1 : 2;
@@ -224,7 +270,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
   const maxHazards = opts.maxHazards ?? 3;
   const signatureRows = opts.signatureRows ?? 8;
   const fontFace = opts.fontFace ?? T.fonts.fallback;
-  const warnings: string[] = [];
+  const warnings: string[] = tbmDupIds(snapshot);
   const anchorMap = new Map((snapshot.anchors ?? []).map((a) => [a.id, a]));
 
   const pptx = new PptxGenJS();
@@ -287,12 +333,14 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     );
   };
   const siteUsed = new Set<number>();
+  const picked = snapshot.tasks.map((t) => pick(t.hazards, maxHazards));
+  const sites = tbmSiteOwners(snapshot, picked.map((x) => x.shown));
 
   snapshot.tasks.forEach((task, ti) => {
     // 장 번호 = 쌓인 장 수 + 1(현장 사진 장이 끼면 작업 번호와 갈린다) · 코드 = 작업 번호
     const no = slides.length + 1;
     const code = `T${ti + 1}`;
-    const { shown, omitted } = pick(task.hazards, maxHazards);
+    const { shown, omitted } = picked[ti];
     picks.push({ taskId: task.id, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id) });
     const anchors = [...new Set(shown.flatMap((h) => h.anchors ?? []))];
     for (const a of anchors) if (!anchorMap.has(a)) warnings.push(`anchors 에 없는 근거 id: ${a}`);
@@ -365,8 +413,8 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     // 꼬리
     closeSlide(slide, no, anchors);
 
-    // 현장 사진 — 이 카드에 실린 위험의 사진(side site)을 두 장씩, 번호는 카드 번호
-    const shots = siteShots(snapshot.photos, tbmSiteHazards(shown));
+    // 현장 사진 — 이 카드에 실린 위험의 사진(side site, 이 작업에 실을 것)을 두 장씩, 번호는 카드 번호
+    const shots = siteShots(snapshot.photos, tbmSiteHazards(shown)).filter((x) => sites.owner.get(x.at) === ti);
     for (const x of shots) siteUsed.add(x.at);
     drawSitePages(
       shots,
@@ -387,7 +435,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       },
     );
   });
-  warnings.push(...tbmSiteWarnings(snapshot, siteUsed));
+  warnings.push(...sites.warnings, ...sites.skip.values(), ...tbmSiteWarnings(snapshot, new Set([...siteUsed, ...sites.skip.keys()])));
 
   const out = await pptx.write({ outputType: 'arraybuffer' });
   return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, picks, overflowEstimates: overflow, warnings };
@@ -434,7 +482,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
   const maxHazards = opts.maxHazards ?? 3;
   const signatureRows = opts.signatureRows ?? 8;
   const fontFace = opts.fontFace ?? T.fonts.fallback;
-  const warnings: string[] = [];
+  const warnings: string[] = tbmDupIds(snapshot);
   const overflow: OverflowEstimate[] = [];
   const slides: TbmSlideInfo[] = [];
   const picks: TbmPick[] = [];
@@ -455,9 +503,12 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
         })].join('\n')
       : '근거 anchor: 없음';
 
+  const picked = snapshot.tasks.map((t) => pick(t.hazards, maxHazards));
+  const sites = tbmSiteOwners(snapshot, picked.map((x) => x.shown));
+
   snapshot.tasks.forEach((task, ti) => {
     const code = `T${ti + 1}`;
-    const { shown, omitted } = pick(task.hazards, maxHazards);
+    const { shown, omitted } = picked[ti];
     picks.push({ taskId: task.id, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id) });
     const anchors = [...new Set(shown.flatMap((h) => h.anchors ?? []))];
     for (const a of anchors) if (!anchorMap.has(a)) warnings.push(`anchors 에 없는 근거 id: ${a}`);
@@ -523,8 +574,8 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
       next += rr.drawn;
       rest = rr.rest;
     }
-    // 현장 사진 — 이 카드에 실린 위험의 사진(side site)을 두 장씩, 번호는 카드 번호. 서명란 장 뒤에
-    const shots = siteShots(snapshot.photos, tbmSiteHazards(shown));
+    // 현장 사진 — 이 카드에 실린 위험의 사진(side site, 이 작업에 실을 것)을 두 장씩, 번호는 카드 번호. 서명란 장 뒤에
+    const shots = siteShots(snapshot.photos, tbmSiteHazards(shown)).filter((x) => sites.owner.get(x.at) === ti);
     for (const x of shots) siteUsed.add(x.at);
     drawSitePages(
       shots,
@@ -540,7 +591,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
       },
     );
   });
-  warnings.push(...tbmSiteWarnings(snapshot, siteUsed));
+  warnings.push(...sites.warnings, ...sites.skip.values(), ...tbmSiteWarnings(snapshot, new Set([...siteUsed, ...sites.skip.keys()])));
 
   const out = await pptx.write({ outputType: 'arraybuffer' });
   return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, picks, overflowEstimates: overflow, warnings };

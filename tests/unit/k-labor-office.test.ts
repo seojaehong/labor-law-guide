@@ -806,6 +806,10 @@ describe('office 묶음 — 덱 사진', () => {
       expect(snap(n).safeParse({ ...TBM, photos: [site({ caption: '가'.repeat(201) })] }).success, n).toBe(false);
       expect(snap(n).safeParse({ ...TBM, photos: Array.from({ length: 201 }, () => site()) }).success, n).toBe(false);
       expect(snap(n).safeParse({ ...TBM, photos: [site({ data: 'A'.repeat(8_000_001) })] }).success, n).toBe(false);
+      // G4 2 — TBM 사진의 taskId(실을 작업 id)는 스키마를 지나도 남는다
+      const parsed = (snap(n) as unknown as { parse: (x: unknown) => { photos: { taskId?: string }[] } }).parse({ ...TBM, photos: [site({ taskId: 'T-1' })] });
+      expect(parsed.photos[0].taskId, n).toBe('T-1');
+      expect(snap(n).safeParse({ ...TBM, photos: [site({ taskId: 'T'.repeat(101) })] }).success, n).toBe(false);
     }
     for (const n of ['make_education_pptx', 'make_education_pptx_bytes']) {
       expect(snap(n).safeParse({ ...ED, photos: [site()] }).success, n).toBe(true);
