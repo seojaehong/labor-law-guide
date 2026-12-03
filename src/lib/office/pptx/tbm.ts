@@ -8,7 +8,7 @@ import type { MeetingAnchor, OverflowEstimate } from './meeting';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead } from './design/head';
 import { koSlide } from './design/lang';
-import { drawSign, signRowsFit, type ListRow, type ListSpec } from './design/lists';
+import { drawSign, shortId, signRowsFit, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, type Kit, type Page } from './design/deck';
 import { deckOptErrors } from './deck-common';
 
@@ -112,6 +112,17 @@ export function hazardErrors(h: unknown, ht: string): string[] {
   if (hz.seriousConcern !== undefined && typeof hz.seriousConcern !== 'boolean') e.push(`${ht}.seriousConcern: 참·거짓이어야 한다`);
   if (hz.anchors !== undefined && !isStrs(hz.anchors)) e.push(`${ht}.anchors: 글자 배열이어야 한다`);
   return e;
+}
+
+/**
+ * 카드에서 빠진 위험요인 중 중대재해 우려 — 경고(id)를 남기고 「외 N건」 줄에 덧붙일 말을 돌려준다(없으면 빈 글).
+ * 조용히 빠지면 작업자에게 가장 알려야 할 위험이 TBM 에서 사라진다
+ */
+function seriousOmitted(taskId: string, omitted: TbmHazard[], warnings: string[]): string {
+  const serious = omitted.filter((h) => h.seriousConcern === true);
+  if (!serious.length) return '';
+  warnings.push(`${taskId}: 중대재해 우려 위험요인 ${serious.length}건(${serious.map((h) => shortId(h.id)).join('·')})이 카드에서 빠졌다 — maxHazards 를 늘리거나 위험성평가표로 함께 알려 주세요`);
+  return `(중대재해 우려 ${serious.length}건 포함)`;
 }
 
 /** 개수 상한 — MCP 스키마(zod)와 같은 값. 작업자·라이브러리 직접 호출도 그리기 전에 거른다 */
@@ -269,8 +280,9 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       check(no, code, h.id, 'situation', h.situation, tw, SITU_PT, 2);
       check(no, code, h.id, 'measures', h.measures.join('  /  '), tw, BODY_PT, 2);
     });
+    const seriousNote = seriousOmitted(task.id, omitted, warnings);
     if (omitted.length) {
-      slide.addText(`외 ${omitted.length}건 — 위험성평가표에서 확인`, { x: X0, y: bottom - 0.02, w: leftW, h: 0.3, fontFace, fontSize: T.typeScale.body, color: T.colors.muted });
+      slide.addText(`외 ${omitted.length}건${seriousNote} — 위험성평가표에서 확인`, { x: X0, y: bottom - 0.02, w: leftW, h: 0.3, fontFace, fontSize: T.typeScale.body, color: T.colors.muted });
     }
 
     // 오른쪽 — 확인 질문 + 서명란(빈칸)
@@ -393,7 +405,8 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     if (!task.questions?.length) warnings.push(`${task.id}: 확인 질문이 없어 빈 줄로 둔다(지어 쓰지 않음)`);
     if ((task.questions?.length ?? 0) > 2) warnings.push(`${task.id}: 확인 질문은 앞 2개만 싣는다`);
     const title = tbmTitle(task);
-    const lead = `오늘 이 작업에서 조심할 것 ${shown.length}가지${omitted.length ? `  ·  외 ${omitted.length}건 — 위험성평가표에서 확인` : ''}`;
+    const seriousNote = seriousOmitted(task.id, omitted, warnings);
+    const lead = `오늘 이 작업에서 조심할 것 ${shown.length}가지${omitted.length ? `  ·  외 ${omitted.length}건${seriousNote} — 위험성평가표에서 확인` : ''}`;
     const page = (pi: number, n: number, override?: string): Page => {
       const t = override ?? `${title}${n > 1 ? ` (${pi + 1}/${n})` : ''}`;
       const slide = koSlide(pptx.addSlide());

@@ -173,6 +173,43 @@ describe('17 — 경고에 싣는 행 id 는 앞 20자까지(넘침 후보 ref �
   });
 });
 
+describe('7 — 중대재해 우려 요인이 TBM 카드에서 빠지면 알린다', () => {
+  const snap = (): TbmSnapshot => ({
+    site: '합성 사업장',
+    workDate: '2026-12-02',
+    basisDate: '2026-12-01',
+    tasks: [{
+      id: 'T-1',
+      process: '합성 작업',
+      hazards: [
+        { id: 'H-a', situation: '합성 허용 불가 1', measures: ['x'], acceptability: 'unacceptable' },
+        { id: 'H-b', situation: '합성 허용 불가 2', measures: ['x'], acceptability: 'unacceptable' },
+        { id: 'H-s', situation: '합성 중대 우려', measures: ['x'], acceptability: 'acceptable', seriousConcern: true },
+        { id: 'H-c', situation: '합성 일반', measures: ['x'], acceptability: 'acceptable' },
+      ],
+    }],
+  });
+  const text = async (bytes: Uint8Array) => {
+    const zip = await JSZip.loadAsync(bytes);
+    return (await Promise.all(Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).map((n) => zip.file(n)!.async('string')))).join('');
+  };
+  for (const design of [undefined, 'quiet', 'field'] as const)
+    it(`${design ?? '기본'} — 경고(id)와 「외 N건」 줄의 「중대재해 우려 n건 포함」`, async () => {
+      const r = await makeTbmPptx(snap(), { maxHazards: 2, ...(design ? { design } : {}) });
+      expect(r.ok).toBe(true);
+      expect(r.picks[0].omitted).toContain('H-s');
+      expect(r.warnings.some((w) => w.includes('H-s') && w.includes('중대재해'))).toBe(true);
+      expect(await text(r.bytes!)).toContain('중대재해 우려 1건 포함');
+    });
+  it('빠진 것 중에 중대재해 우려가 없으면 덧붙이지 않는다', async () => {
+    const s = snap();
+    s.tasks[0].hazards[2].seriousConcern = false;
+    const r = await makeTbmPptx(s, { maxHazards: 2 });
+    expect(r.warnings.some((w) => w.includes('중대재해'))).toBe(false);
+    expect(await text(r.bytes!)).not.toContain('중대재해 우려');
+  });
+});
+
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {
   const decks = [
     ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],
