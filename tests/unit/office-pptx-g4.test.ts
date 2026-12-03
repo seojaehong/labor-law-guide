@@ -1,6 +1,7 @@
 // PR #357 G4 검수 반영 — 회의·TBM·전파본·교안 pptx 엔진. 합성 값만(실명·실제 회사명·실제 주민번호 없음).
 // 판정표 번호를 describe 이름 앞에 적는다.
 import { describe, expect, it } from 'vitest';
+import JSZip from 'jszip';
 import { makeTbmPptx, type TbmSnapshot } from '../../src/lib/office/pptx/tbm';
 import { makeEducationPptx, type EducationSnapshot } from '../../src/lib/office/pptx/education';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
@@ -133,6 +134,29 @@ describe('8 — 입력 한도: 스냅숏 크기(maxInputBytes)·개수 상한(zo
       if (!r.ok) expect(r.code).toBe('INVALID_ARGS');
     }
   });
+});
+
+describe('3 — 긴 칸 행 나누기가 상한에 닿으면 일부만 싣지 않고 실패한다', () => {
+  const longTbm = (words: number): TbmSnapshot => {
+    const s = tbmOne({ cause: `${'abc '.repeat(words)}끝표시` });
+    return s;
+  };
+  it('나눌 행이 200행을 넘으면 WORKLOAD_TOO_LARGE(파일 없음)', async () => {
+    const r = await libTbm(longTbm(6000), { limits: DEFAULT_LIMITS, design: 'quiet' });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.code).toBe('WORKLOAD_TOO_LARGE');
+    expect(r.message).toContain('H-1');
+  }, 60_000);
+  it('상한 안이면 나눠 싣고 끝 글까지 남는다', async () => {
+    const r = await libTbm(longTbm(600), { limits: DEFAULT_LIMITS, design: 'quiet' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const zip = await JSZip.loadAsync(r.files![0].bytes);
+    const xml = (await Promise.all(Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).map((n) => zip.file(n)!.async('string')))).join('');
+    expect(xml).toContain('끝표시');
+    expect(xml.match(/abc/g)!.length).toBe(600);
+  }, 60_000);
 });
 
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {

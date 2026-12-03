@@ -15,6 +15,7 @@ import { makeEducationPptx as engineEducation, type EducationOptions, type Educa
 import { makeTbmPptx as engineTbm, type TbmOptions, type TbmPick, type TbmSlideInfo, type TbmSnapshot } from './pptx/tbm';
 import { makeMeetingPptx as engineMeeting, type MeetingChange, type MeetingOptions, type MeetingSlideInfo, type MeetingSnapshot, type OverflowEstimate, type PriorItem } from './pptx/meeting';
 import { extractPptx as engineExtractPptx, type PptxSlide } from './pptx/extract';
+import { DeckWorkloadError } from './pptx/design/lists';
 import { makeDocx as engineMakeDocx, type DocxMakeSettings } from './docx/make';
 import { readDocxTemplate, type DocxTemplate } from './docx/base';
 import { extractDocx as engineExtractDocx, type DocxBlock, type DocxMarks } from './docx/extract';
@@ -160,6 +161,8 @@ async function run<T>(op: OfficeOp, ctx: OfficeContext | undefined, bytes: Uint8
     }
     return r;
   } catch (e) {
+    // 덱 작업량 상한(긴 칸 행 나누기 상한 등) — 일부만 실은 파일 대신 실패로
+    if (e instanceof DeckWorkloadError) return failure(op, 'WORKLOAD_TOO_LARGE', e.message);
     return failure(op, 'INTERNAL', `엔진 내부 오류: ${(e as Error)?.message ?? String(e)}`);
   }
 }

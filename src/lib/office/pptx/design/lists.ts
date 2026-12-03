@@ -268,26 +268,41 @@ function takeLines(text: string, perLine: number, maxLines: number): [string, st
   return [head.trimEnd(), ''];
 }
 
+/** 경고·오류 글에 싣는 행 id — 앞 20자까지(재해 유형처럼 입력 글이 id 인 목록에서 경고가 입력만큼 길어지지 않게) */
+export function shortId(id: string): string {
+  const cs = [...String(id)];
+  return cs.length > 20 ? `${cs.slice(0, 20).join('')}…` : String(id);
+}
+
+/** 한 행을 나눠 싣는 최대 행 수 */
+export const MAX_SPLIT_ROWS = 200;
+/** 덱 작업량 상한에 닿음 — 일부만 싣지 않고 멈춘다. 라이브러리 입구(office/index.ts)가 WORKLOAD_TOO_LARGE 로 돌려준다 */
+export class DeckWorkloadError extends Error {
+  readonly code = 'WORKLOAD_TOO_LARGE' as const;
+}
+
 /**
  * 한 행만으로 본문 높이(roomPx)를 넘는 행 — 칸마다 글을 본문 높이에 드는 줄 수만큼씩 잘라(낱말 경계) 여러 행으로 나눈다.
  * 나눈 행은 같은 id 이고(근거 anchor 그대로), 다 실은 칸은 빈 글이다. 이으면 원문 — 말줄임 없음. 나눌 수 없으면 [row] 그대로.
+ * MAX_SPLIT_ROWS 행으로도 다 싣지 못하면 DeckWorkloadError 를 던진다(앞부분만 싣고 「나눠 실었다」고 하지 않는다).
  */
 export function splitTallRow(d: DeckDesign, s: DesignScale, spec: ListSpec, row: ListRow, roomPx: number): ListRow[] {
   if (listLayout(d, s, spec, [row]).total <= roomPx) return [row];
   const m = metrics(d, spec);
   const L = listLayout(d, s, spec, [row]);
   const per = spec.cols.map((_, i) => capacityOf(s.x(L.textW[i]), s.pt(m.px), 1));
+  // 줄 수를 줄이면 행이 더 늘어난다 — 처음(가장 큰 줄 수)에 상한을 넘으면 어느 줄 수로도 다 싣지 못한다
   for (let maxLines = Math.max(1, Math.floor(roomPx / (LINE_H * m.px))); maxLines >= 1; maxLines--) {
     const out: ListRow[] = [];
     const rest = row.cells.map((c) => c.text);
     while (rest.some((t) => t)) {
+      if (out.length >= MAX_SPLIT_ROWS) throw new DeckWorkloadError(`${spec.code}(${d.id}): ${shortId(row.id)} 한 행의 글이 ${MAX_SPLIT_ROWS}행으로 나눠도 다 들지 않는다 — 일부만 싣지 않고 멈췄다, 입력에서 줄여 주세요`);
       const cells = row.cells.map((c, i) => {
         const [h, r] = takeLines(rest[i], per[i], maxLines);
         rest[i] = r;
         return { ...c, text: h };
       });
       out.push({ id: row.id, cells });
-      if (out.length > 200) break;
     }
     if (out.every((r) => listLayout(d, s, spec, [r]).total <= roomPx)) return out;
   }
