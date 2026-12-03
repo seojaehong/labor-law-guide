@@ -27,6 +27,10 @@ async function run() {
       return office.makeBroadcastPptx(args.snapshot, { ...ctx, signatureRows: args.signatureRows, fontFace: args.fontFace, layout: args.layout, design: args.design });
     case 'pptx.tbm':
       return office.makeTbmPptx(args.snapshot, { ...ctx, maxHazards: args.maxHazards, signatureRows: args.signatureRows, fontFace: args.fontFace, layout: args.layout, design: args.design });
+    case 'docx.extract':
+      return office.extractDocx(input, ctx);
+    case 'docx.make':
+      return office.makeDocxFromMarkdown(args.markdown, { ...ctx, preset: args.preset, orientation: args.orientation, pageBreak: args.pageBreak, footer: args.footer });
     default:
       return { ok: false, code: 'BAD_REQUEST', message: `unknown op ${op}`, warnings: [] };
   }

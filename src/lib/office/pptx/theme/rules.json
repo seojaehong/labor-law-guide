@@ -1,6 +1,6 @@
 {
  "version": "261126b",
- "note": "엔진 덱 규칙 정본. deckkit(claude-setup) rules.json 261126b 에서 고객·법인 이름과 출처 설명을 뺀 판이다. 고객 테마는 엔진에 두지 않고 호출자가 getDeckTheme(kind, { theme }) 로 넣는다.",
+ "note": "엔진 덱 규칙. 로컬 PPT 생성기(deckkit) rules.json 에서 출처 설명을 뺀 판이며 scripts/office/gen_deck_theme.py 로 다시 뽑는다. 고객 테마는 엔진에 두지 않고 호출자가 getDeckTheme(kind, { theme }) 로 넣는다.",
  "lint_rules": {
   "default": true
  },
@@ -16,7 +16,7 @@
    "h_in": 7.5,
    "label": "PowerPoint 「A4 용지」 슬라이드 프리셋(780×540pt, 가로세로비 1.444) — 실물 297×210mm 아님"
   },
-  "_note": "명세 \"paper\" 로 고른다(대소문자 무시, 비우면 16:9). 세로 A4 는 두지 않는다 — 세로 A4 실물은 전부 문서형(의견서·보고서)이라 hwpx 쪽(templates.json deferred_doc_templates)이고, 장 모듈이 전부 가로 배치라 세로에서는 다시 설계해야 한다"
+  "_note": "opts.paper 로 고른다(대소문자 무시, 비우면 16:9). 세로 A4 는 두지 않는다."
  },
  "deck_kinds": {
   "proposal": {
@@ -296,7 +296,7 @@
    "그",
    "스"
   ],
-  "abbrev_re": "(?P<court>대법원|대법|헌재|서울고법|서울중앙지법|서울행법|[가-힣]{2,8}법원)\\s*(?P<case>\\d{2,4}\\s?[가-힣]{1,3}\\s?\\d{1,7})\\s*[,，]\\s*(?P<y>\\d{4})\\s*\\.\\s*(?P<m>\\d{1,2})\\s*\\.\\s*(?P<d>\\d{1,2})\\.?"
+  "abbrev_re": "(?<court>대법원|대법|헌재|서울고법|서울중앙지법|서울행법|[가-힣]{2,8}법원)\\s*(?<case>\\d{2,4}\\s?[가-힣]{1,3}\\s?\\d{1,7})\\s*[,，]\\s*(?<y>\\d{4})\\s*\\.\\s*(?<m>\\d{1,2})\\s*\\.\\s*(?<d>\\d{1,2})\\.?"
  },
  "grades": {
   "L12p": "B",

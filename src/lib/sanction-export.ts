@@ -1,6 +1,6 @@
 // 양정 판결 골라 내려받기(261123) — 사용자가 고른 판결 몇 건을 의견서에 바로 쓰는 꼴로 묶는다.
 // md·jsonl·AI 붙여넣기는 MCP 도구와 같은 형식(tools/k-labor/lib/sanction-format.mjs 한 벌).
-// hwpx 는 한글 엔진(md-hwpx) S4 인용 블록 = 태광 정본 [관련 판결] 서식(휴먼고딕 11pt·줄간격 180%·머리줄 굵게). 글꼴만 고를 수 있다.
+// hwpx 는 한글 엔진(md-hwpx) S4 인용 블록 = 정본 [관련 판결] 서식(휴먼고딕 11pt·줄간격 180%·머리줄 굵게). 글꼴만 고를 수 있다.
 // ★ 판결 원문(block_body·long_text)은 한 글자도 바꾸지 않는다. 우리 문구(안내 한 줄)는 인용 밖 문단에 둔다.
 import { blockHeader, toAiPaste, toJsonl, toMarkdown } from '../../tools/k-labor/lib/sanction-format.mjs';
 

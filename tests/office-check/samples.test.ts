@@ -18,6 +18,7 @@ import { buildContractHwpx, buildContractPdf, buildContractXlsx } from '@/lib/co
 import { nosaDocs, type NosaFormInput } from '@/lib/nosa-council/forms';
 import { formHwpx, formPdf } from '@/lib/work-rules-report/render';
 import { mdToHwpx } from '@/lib/md-hwpx';
+import { makeDocx } from '@/lib/office/docx/make';
 import { parseRegulation, type Regulation } from '@/lib/rules-review/model';
 import { runChecks } from '@/lib/rules-review/checks';
 import { bundleDocx, itemsFor, requestXlsx, reviewXlsx } from '@/lib/rules-review/outputs';
@@ -94,6 +95,14 @@ async function engineSamples(): Promise<Record<string, Uint8Array>> {
     ...Array.from({ length: 40 }, (_, i) => `| ${i + 1} | 합성 항목 ${i + 1}<br>둘째 줄 | ${(i + 1) * 1000} |`), '', '2026. 11. 19.', '', '가상상사'].join('\n');
   await make('md-internal.hwpx', () => mdToHwpx(MD, { preset: 'internal' }));
   await make('md-tribunal.hwpx', () => mdToHwpx(MD, { preset: 'tribunal' }));
+  const docx = async (o?: Parameters<typeof makeDocx>[1]) => {
+    const r = await makeDocx(MD, o);
+    if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
+    return r.bytes;
+  };
+  await make('md-internal.docx', () => docx());
+  await make('md-tribunal-landscape.docx', () => docx({ preset: 'tribunal', orientation: 'landscape' }));
+  await make('md-nofooter.docx', () => docx({ footer: false }));
   const ws = workspace();
   await make('rules-bundle.docx', async () => bytesOf(await bundleDocx(ws)));
   await make('rules-review.xlsx', async () => bytesOf(await reviewXlsx(ws)));
@@ -157,6 +166,11 @@ describe.skipIf(!PY)('office-check 견본', () => {
     writeFileSync(join(OUT, 'office-check-report.txt'), report.join('\n'));
     console.log(`office-check report: ${join(OUT, 'office-check-report.txt')}\n\n${report.join('\n')}`);
     expect(report.length).toBe(Object.keys(good).length + Object.keys(NOT_RUN).length);
+    // 워드 writer 견본은 만들어져야 하고 검사도 통과해야 한다(보고서에만 남기고 넘어가지 않는다)
+    for (const name of ['md-internal.docx', 'md-tribunal-landscape.docx', 'md-nofooter.docx']) {
+      expect(NOT_RUN[name], name).toBeUndefined();
+      expect(report.find((x) => x.startsWith(`### ${name} → exit `)), name).toMatch(/→ exit 0\n/);
+    }
   });
 
   it('일부러 깨뜨린 견본은 모두 실패로 잡는다', async () => {

@@ -162,8 +162,8 @@ describe('office 묶음 — 입력 오류', () => {
 describe('office 원격판 — base64 입출력', () => {
   const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
 
-  it('officeRemoteSafe 9개가 등록되고 title·readOnlyHint true', () => {
-    expect([...officeRemoteSafe].sort()).toEqual(['extract_pptx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'inspect_xlsx_bytes', 'make_broadcast_pptx_bytes', 'make_education_pptx_bytes', 'make_meeting_pptx_bytes', 'make_tbm_pptx_bytes', 'make_xlsx_from_spec_bytes']);
+  it('officeRemoteSafe 11개가 등록되고 title·readOnlyHint true', () => {
+    expect([...officeRemoteSafe].sort()).toEqual(['extract_docx_bytes', 'extract_pptx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'inspect_xlsx_bytes', 'make_broadcast_pptx_bytes', 'make_docx_from_markdown_bytes', 'make_education_pptx_bytes', 'make_meeting_pptx_bytes', 'make_tbm_pptx_bytes', 'make_xlsx_from_spec_bytes']);
     for (const n of officeRemoteSafe) {
       expect(tools.has(n), n).toBe(true);
       expect(cfgs.get(n)!.title, n).toBeTruthy();
@@ -415,5 +415,289 @@ describe('office 묶음 — 회의 PPTX', () => {
       const r = await call('make_meeting_pptx', { snapshot: { ...MEETING, site: '' }, outFile: out });
       expect(r.ok).toBe(false);
       expect(fs.existsSync(out)).toBe(false);
+    }));
+});
+
+describe('office 묶음 — 워드(docx) 만들기', () => {
+  const MD = ['# 합성 검토 의견', '', '## Ⅰ. 개요', '', '본문 **굵게** 문장입니다.', '', '| 가 | 나 |', '|---|---|', '| 1 | 2 |'].join('\n');
+  const docText = async (u: Uint8Array) => (await (await JSZip.loadAsync(u)).file('word/document.xml')!.async('string'));
+
+  it('로컬·원격 둘이 등록되고 원격판은 readOnlyHint true', () => {
+    expect(officeLocalOnly).toContain('make_docx_from_markdown');
+    expect(officeRemoteSafe).toContain('make_docx_from_markdown_bytes');
+    expect(cfgs.get('make_docx_from_markdown')!.annotations!.readOnlyHint).toBe(false);
+    expect(cfgs.get('make_docx_from_markdown_bytes')!.annotations!.readOnlyHint).toBe(true);
+  });
+
+  it('stdio — markdown 글로 새 docx, 같은 이름은 덮어쓰지 않고 .docx 가 아니면 거절', () =>
+    withDir(async (dir) => {
+      const out = path.join(dir, '의견.docx');
+      const r = await call('make_docx_from_markdown', { markdown: MD, preset: 'tribunal', outFile: out });
+      expect(r.ok).toBe(true);
+      expect(r).toMatchObject({ headings: 2, tables: 1 });
+      expect(r.file.path).toBe(out);
+      expect(r.engine).toBeTruthy();
+      const xml = await docText(new Uint8Array(fs.readFileSync(out)));
+      expect(xml).toContain('합성 검토 의견');
+      expect((await call('make_docx_from_markdown', { markdown: MD, outFile: out })).ok).toBe(false);
+      expect((await call('make_docx_from_markdown', { markdown: MD, outFile: path.join(dir, 'x.hwpx') })).ok).toBe(false);
+    }));
+
+  it('stdio — markdownFile(BOM 포함)로도 만들고, 둘 다 없으면 거절', () =>
+    withDir(async (dir) => {
+      const src = path.join(dir, '원고.md');
+      fs.writeFileSync(src, '﻿' + MD, 'utf8');
+      const r = await call('make_docx_from_markdown', { markdownFile: src, outFile: path.join(dir, 'a.docx') });
+      expect(r.ok).toBe(true);
+      expect(r.headings).toBe(2);
+      const none = await call('make_docx_from_markdown', { outFile: path.join(dir, 'b.docx') });
+      expect(none.ok).toBe(false);
+      expect(fs.existsSync(path.join(dir, 'b.docx'))).toBe(false);
+      const missing = await call('make_docx_from_markdown', { markdownFile: path.join(dir, '없음.md'), outFile: path.join(dir, 'c.docx') });
+      expect(missing.ok).toBe(false);
+    }));
+
+  it('주민번호 — 원고가 아니라 만든 문서 글에서 막는다(굵게·엔티티·전각·16진 꼬리로 나눠도)', () =>
+    withDir(async (dir) => {
+      const cases = [
+        '근로자 900304-1234567',
+        '근로자 **900304**-1234567',
+        '<table><tr><td>900304&#45;1234567</td></tr></table>',
+        '근로자 ９００３０４-１２３４５６７',
+        '번호 900304-1234567abcde 참고',
+        'A9003041234567',
+      ];
+      for (const [i, md] of cases.entries()) {
+        const out = path.join(dir, `rrn${i}.docx`);
+        const r = await call('make_docx_from_markdown', { markdown: md, outFile: out });
+        expect(r, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+        expect(fs.existsSync(out), md).toBe(false);
+        const rb = await call('make_docx_from_markdown_bytes', { markdown: md });
+        expect(rb, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+        expect(rb.base64, md).toBeUndefined();
+      }
+      for (const md of [
+        '근로자 900304–1234567', '근로자 900304\u200b-1234567', '근로자 900304\u200e-1234567', '근로자 900304ㅡ1234567', '번호 9003041234567abc',
+        '| 가 |\n|---|\n| 900304-**1234567**<br>010-1234-5678 |', '![그림](900304-1234567.png)',
+      ]) {
+        const rb = await call('make_docx_from_markdown_bytes', { markdown: md });
+        expect(rb, md).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+        expect(rb.base64, md).toBeUndefined();
+      }
+      // 오탐 없이 — 다른 문단·칸 안 줄바꿈의 날짜와 금액
+      for (const md of ['# 집계\n\n261201\n\n1250000', '<table><tr><td>261201<br>1250000</td></tr></table>']) {
+        expect((await call('make_docx_from_markdown_bytes', { markdown: md })).ok, md).toBe(true);
+      }
+      // 원격 한도 크기의 긴 16진 낱말도 빨리 끝난다(#336 G4 — 종전 18~26초)
+      const t0 = Date.now();
+      await call('make_docx_from_markdown_bytes', { markdown: 'a9003041234567'.repeat(3290) });
+      expect(Date.now() - t0).toBeLessThan(5000);
+      // 통과 — 옆 칸 숫자를 잇지 않고, 줄인 해시(261119)는 한글 변환과 같게 면제
+      for (const md of ['| 가 | 나 |\n|---|---|\n| 900304 | 1234567 |', '해시 b9001011234568e9 · xlsx']) {
+        expect((await call('make_docx_from_markdown_bytes', { markdown: md })).ok, md).toBe(true);
+      }
+    }));
+
+  it('옵션이 엔진까지 간다 — tribunal 여백·pageBreak false', () =>
+    withDir(async (dir) => {
+      const out = path.join(dir, 't.docx');
+      const r = await call('make_docx_from_markdown', { markdown: '# 가\n\n## Ⅰ. 나\n\n본문', preset: 'tribunal', pageBreak: false, outFile: out });
+      expect(r.ok).toBe(true);
+      const xml = await docText(new Uint8Array(fs.readFileSync(out)));
+      expect(xml).toContain('w:top="3402"');
+      expect(xml).not.toContain('pageBreakBefore');
+    }));
+
+  it('입력 — 둘 다 주면 거절, UTF-8 아닌 파일 거절, 결과 경로에 주민번호 모양 거절, 실패해도 기존 파일 그대로', () =>
+    withDir(async (dir) => {
+      const src = path.join(dir, '원고.md');
+      fs.writeFileSync(src, MD, 'utf8');
+      const both = await call('make_docx_from_markdown', { markdown: MD, markdownFile: src, outFile: path.join(dir, 'b.docx') });
+      expect(both).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      const cp = path.join(dir, 'cp949.md');
+      fs.writeFileSync(cp, Buffer.from([0xc7, 0xd1, 0xb1, 0xdb, 0x0a])); // 「한글」 CP949
+      const bad = await call('make_docx_from_markdown', { markdownFile: cp, outFile: path.join(dir, 'c.docx') });
+      expect(bad).toMatchObject({ ok: false, code: 'UNSUPPORTED_INPUT' });
+      const rrnPath = await call('make_docx_from_markdown', { markdown: MD, outFile: path.join(dir, '900304-1234567.docx') });
+      expect(rrnPath).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      const out = path.join(dir, 'keep.docx');
+      fs.writeFileSync(out, 'KEEP');
+      const again = await call('make_docx_from_markdown', { markdown: '# 다른 원고', outFile: out });
+      expect(again).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+      expect(fs.readFileSync(out, 'utf8')).toBe('KEEP');
+    }));
+
+  it('HTML 표 폭증 원고는 격자를 만들지 않고 글자로 둔다 — 열 상한·칸 예산 각각', async () => {
+    const wide = `<table><tr>${'<td colspan=64>x</td>'.repeat(400)}</tr></table>`; // 25,600열
+    const tall = `<table><tr>${'<td rowspan=4000 colspan=64>x</td>'.repeat(4)}</tr>${'<tr></tr>'.repeat(3999)}</table>`; // 256열 × 4,000행
+    for (const md of [wide, tall]) {
+      expect(Buffer.byteLength(md)).toBeLessThan(MAX_REMOTE_INPUT_BYTES);
+      const t = Date.now();
+      const r = await call('make_docx_from_markdown_bytes', { markdown: md });
+      expect(Date.now() - t).toBeLessThan(3000);
+      expect(r.ok, JSON.stringify(r).slice(0, 200)).toBe(true);
+      expect(r.tables).toBe(0);
+      expect(r.warnings.some((w: { message: string }) => w.message.includes('<table'))).toBe(true);
+    }
+  });
+
+  it('원격 — 원고 상한은 UTF-8 바이트, 넘으면 로컬 판 안내', async () => {
+    const big = await call('make_docx_from_markdown_bytes', { markdown: '가'.repeat(Math.floor(MAX_REMOTE_INPUT_BYTES / 3) + 1) });
+    expect(big).toMatchObject({ ok: false, code: 'INPUT_TOO_LARGE' });
+    expect(big.hint).toContain('make_docx_from_markdown');
+    const d = (cfgs.get('make_docx_from_markdown_bytes') as { description: string }).description;
+    expect(d).toContain(String(MAX_REMOTE_INPUT_BYTES));
+    expect(d).toContain('고객 문서 처리용이 아니다');
+  });
+
+  it('원격 — base64 docx 를 돌려주고 엔진 오류는 code 그대로', async () => {
+    const r = await call('make_docx_from_markdown_bytes', { markdown: MD, orientation: 'landscape', footer: false });
+    expect(r.ok).toBe(true);
+    const u = new Uint8Array(Buffer.from(r.base64, 'base64'));
+    expect(r.outputBytes).toBe(u.length);
+    const xml = await docText(u);
+    expect(xml).toContain('w:orient="landscape"');
+    expect(xml).not.toContain('footerReference');
+    const bad = await call('make_docx_from_markdown_bytes', { markdown: '---' });
+    expect(bad).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
+    const wide = await call('make_docx_from_markdown_bytes', { markdown: `|${'a|'.repeat(64)}\n|${'---|'.repeat(64)}` });
+    expect(wide.code).toBe('UNSUPPORTED_INPUT');
+  });
+});
+
+// docx 읽기(D7)·양식 바탕(D6) MCP 연결 — 합성 문서만
+const WNS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+async function synthDocx(body: string, header?: string, footer?: string): Promise<Uint8Array> {
+  const z = new JSZip();
+  z.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>');
+  const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const refs = (header ? '<w:headerReference w:type="default" r:id="rIdH"/>' : '') + (footer ? '<w:footerReference w:type="default" r:id="rIdF"/>' : '');
+  const sect = header || footer ? `<w:sectPr>${refs}<w:pgSz w:w="11906" w:h="16838"/></w:sectPr>` : '<w:sectPr/>';
+  z.file('word/document.xml', `<?xml version="1.0"?><w:document ${WNS}><w:body>${body}${sect}</w:body></w:document>`);
+  if (header || footer) {
+    const rels = (header ? `<Relationship Id="rIdH" Type="${R}/header" Target="header1.xml"/>` : '') + (footer ? `<Relationship Id="rIdF" Type="${R}/footer" Target="footer1.xml"/>` : '');
+    z.file('word/_rels/document.xml.rels', `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`);
+  }
+  if (header) z.file('word/header1.xml', `<?xml version="1.0"?><w:hdr ${WNS}><w:p><w:r><w:t>${header}</w:t></w:r></w:p></w:hdr>`);
+  if (footer) z.file('word/footer1.xml', `<?xml version="1.0"?><w:ftr ${WNS}><w:p><w:r><w:t>${footer}</w:t></w:r></w:p></w:ftr>`);
+  return z.generateAsync({ type: 'uint8array' });
+}
+const para = (t: string, rpr = '') => `<w:p><w:r>${rpr ? `<w:rPr>${rpr}</w:rPr>` : ''}<w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
+
+describe('office 묶음 — 워드(docx) 읽기', () => {
+  it('로컬 extract_docx·원격 extract_docx_bytes 가 등록되고 둘 다 읽기 전용', () => {
+    expect(officeLocalOnly).toContain('extract_docx');
+    expect(officeRemoteSafe).toContain('extract_docx_bytes');
+    for (const n of ['extract_docx', 'extract_docx_bytes']) {
+      expect(cfgs.get(n)!.title, n).toBeTruthy();
+      expect(cfgs.get(n)!.annotations!.readOnlyHint, n).toBe(true);
+    }
+  });
+
+  it('stdio — 문단·표 글자와 표시 경고(취소선), 우리가 만든 docx 도 다시 읽는다', () =>
+    withDir(async (dir) => {
+      const f = path.join(dir, '합성.docx');
+      fs.writeFileSync(f, await synthDocx(para('남는 조항') + para('지운 조항', '<w:strike/>')));
+      const r = await call('extract_docx', { file: f });
+      expect(r.ok).toBe(true);
+      expect(r.file).toBe(f);
+      expect(r.blocks.map((b: { text: string }) => b.text)).toEqual(['남는 조항', '지운 조항']);
+      expect(r.marks.strike).toBe(1);
+      expect(r.warnings.map((w: { message: string }) => w.message).join('\n')).toMatch(/취소선 1곳/);
+      const out = path.join(dir, 'made.docx');
+      expect((await call('make_docx_from_markdown', { markdown: '# 합성 제목\n\n본문', outFile: out })).ok).toBe(true);
+      const again = await call('extract_docx', { file: out });
+      expect(again.blocks.map((b: { text: string }) => b.text)).toContain('합성 제목');
+    }));
+
+  it('결과 글의 주민번호 모양은 가린다(로컬·원격), 깨진 문서는 needsReview 를 그대로 싣는다', () =>
+    withDir(async (dir) => {
+      const bytes = await synthDocx(para('근로자 900304-1234567 확인'));
+      const f = path.join(dir, 'r.docx');
+      fs.writeFileSync(f, bytes);
+      for (const r of [await call('extract_docx', { file: f }), await call('extract_docx_bytes', { base64: b64(bytes) })]) {
+        expect(r.ok).toBe(true);
+        expect(JSON.stringify(r)).not.toContain('1234567');
+        expect(r.blocks[0].text).toContain('******-*******');
+      }
+      const z = new JSZip();
+      z.file('word/document.xml', `<?xml version="1.0"?><w:document ${WNS}><w:body><w:p><w:r><w:t>잘린`);
+      const broken = await call('extract_docx_bytes', { base64: b64(await z.generateAsync({ type: 'uint8array' })) });
+      expect(broken).toMatchObject({ ok: true, needsReview: true });
+    }));
+
+  it('원격 — zip 아님은 needsReview, 5MB 초과는 구조화 오류', async () => {
+    expect(await call('extract_docx_bytes', { base64: b64(new TextEncoder().encode('not a zip')) })).toMatchObject({ ok: false, needsReview: true });
+    expect(await call('extract_docx_bytes', { base64: b64(new Uint8Array(MAX_REMOTE_INPUT_BYTES + 1)) })).toMatchObject({ ok: false, code: 'INPUT_TOO_LARGE' });
+  });
+});
+
+describe('office 묶음 — 워드(docx) 양식 바탕', () => {
+  const MD = '# 합성 의견\n\n본문 문단';
+  const hdrs = async (u: Uint8Array) => {
+    const z = await JSZip.loadAsync(u);
+    return Promise.all(Object.keys(z.files).filter((n) => /^word\/tplheader\d+\.xml$/.test(n)).map((n) => z.file(n)!.async('string')));
+  };
+
+  it('로컬 templateFile·원격 templateBase64 로 양식 머리말을 옮긴다', () =>
+    withDir(async (dir) => {
+      const tpl = await synthDocx(para('양식 예시 본문'), '합성 기관 머리말');
+      const tf = path.join(dir, '양식.docx');
+      fs.writeFileSync(tf, tpl);
+      const out = path.join(dir, 'o.docx');
+      const r = await call('make_docx_from_markdown', { markdown: MD, templateFile: tf, outFile: out });
+      expect(r.ok, JSON.stringify(r).slice(0, 300)).toBe(true);
+      const local = new Uint8Array(fs.readFileSync(out));
+      expect((await hdrs(local)).join('')).toContain('합성 기관 머리말');
+      const xml = await (await JSZip.loadAsync(local)).file('word/document.xml')!.async('string');
+      expect(xml).not.toContain('양식 예시 본문');
+      const rb = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(tpl) });
+      expect(rb.ok).toBe(true);
+      expect((await hdrs(new Uint8Array(Buffer.from(rb.base64, 'base64')))).join('')).toContain('합성 기관 머리말');
+    }));
+
+  it('양식 머리말 글에 주민번호 모양이 있으면 결과를 만들지 않는다(결과 검사가 양식 머리말까지 본다)', () =>
+    withDir(async (dir) => {
+      const tpl = await synthDocx(para('예시'), '담당 900304-1234567');
+      const tf = path.join(dir, '양식.docx');
+      fs.writeFileSync(tf, tpl);
+      const out = path.join(dir, 'o.docx');
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: tf, outFile: out })).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(fs.existsSync(out)).toBe(false);
+      const rb = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(tpl) });
+      expect(rb).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(rb.base64).toBeUndefined();
+    }));
+
+  it('양식 꼬리말 글에 주민번호 모양이 있어도 막고, 머리말·꼬리말이 깨끗하면 둘 다 옮긴다', () =>
+    withDir(async (dir) => {
+      const bad = await synthDocx(para('예시'), '합성 머리말', '담당 900304-1234567');
+      const tf = path.join(dir, '양식.docx');
+      fs.writeFileSync(tf, bad);
+      const out = path.join(dir, 'o.docx');
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: tf, outFile: out })).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(fs.existsSync(out)).toBe(false);
+      const rb = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(bad) });
+      expect(rb).toMatchObject({ ok: false, code: 'RRN_BLOCKED' });
+      expect(rb.base64).toBeUndefined();
+      const good = await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: b64(await synthDocx(para('예시'), '합성 머리말', '합성 꼬리말')) });
+      expect(good.ok).toBe(true);
+      const z = await JSZip.loadAsync(Buffer.from(good.base64, 'base64'));
+      const names = Object.keys(z.files);
+      expect(names.some((n) => /^word\/tplheader\d+\.xml$/.test(n))).toBe(true);
+      const ftr = names.find((n) => /^word\/tplfooter\d+\.xml$/.test(n));
+      expect(ftr).toBeTruthy();
+      expect(await z.file(ftr!)!.async('string')).toContain('합성 꼬리말');
+    }));
+
+  it('양식 입력 오류 — 없는 파일·zip 아님·base64 아님', () =>
+    withDir(async (dir) => {
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: path.join(dir, '없음.docx'), outFile: path.join(dir, 'a.docx') })).toMatchObject({ ok: false });
+      const bad = path.join(dir, 'bad.docx');
+      fs.writeFileSync(bad, 'not a zip');
+      expect(await call('make_docx_from_markdown', { markdown: MD, templateFile: bad, outFile: path.join(dir, 'b.docx') })).toMatchObject({ ok: false, code: 'UNSUPPORTED_INPUT' });
+      expect(fs.existsSync(path.join(dir, 'b.docx'))).toBe(false);
+      expect(await call('make_docx_from_markdown_bytes', { markdown: MD, templateBase64: '***' })).toMatchObject({ ok: false, code: 'BAD_BASE64' });
     }));
 });

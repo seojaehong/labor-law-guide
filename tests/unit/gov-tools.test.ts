@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { bannedHits } from '@/lib/tool-kit/banned';
 import { GOV_TOOLS } from '@/content/gov-tools';
 
-// /gov-tools — 공단·관공서 업무 도구 모음(261119 재홍님: 공단 로그인·산재 서식·건보 신고서·관할 지사)
+// /gov-tools — 공단·관공서 업무 도구 모음(261119 운영자: 공단 로그인·산재 서식·건보 신고서·관할 지사)
 describe('공단 업무 도구 모음', () => {
   it('정한 네 가지를 이 순서로 싣는다', () => {
     expect(GOV_TOOLS.map((t) => t.id)).toEqual(['gov-login', 'sanjae', 'nhis-report-form', 'branch-directory']);

@@ -197,6 +197,36 @@ describe('POST /jobs — 서명 URL 방식', () => {
     assert.equal(mk.json.data.slides.length, 5);
   });
 
+  test('docx.make → docx.extract(입력만, PUT 없음)', { skip: noOffice }, async () => {
+    const mk = await job(w.url, { op: 'docx.make', outputUrl: `${st.base}/obj/out/rt.docx`, args: { markdown: '# 합성 제목\n\n합성 본문' } });
+    assert.equal(mk.status, 200, JSON.stringify(mk.json));
+    const ex = await job(w.url, { op: 'docx.extract', inputUrl: `${st.base}/obj/out/rt.docx` });
+    assert.equal(ex.status, 200, JSON.stringify(ex.json));
+    assert.ok(ex.json.data.blocks.some((b) => b.text === '합성 제목'));
+    assert.equal(ex.json.output, undefined);
+  });
+
+  test('docx.make → 결과 docx 를 outputUrl 로 PUT(입력 파일 없음)', { skip: noOffice }, async () => {
+    const r = await job(w.url, { op: 'docx.make', outputUrl: `${st.base}/obj/out/op.docx`, args: { markdown: '# 합성\n\n| 가 |\n|---|\n| 1 |', preset: 'tribunal' } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.data.tables, 1);
+    const out = st.objects.get('/obj/out/op.docx');
+    assert.equal(out.subarray(0, 2).toString('latin1'), 'PK');
+    assert.match(r.json.output.contentType, /wordprocessingml/);
+    // preset 이 엔진까지 갔는지 — tribunal 본문 위 여백
+    const { default: JSZip } = await import('jszip');
+    assert.match(await (await JSZip.loadAsync(out)).file('word/document.xml').async('string'), /w:top="3402"/);
+    assert.equal(r.json.output.sha256, sha(out));
+    for (const args of [{ markdown: '' }, { markdown: 1 }, { markdown: '# a', preset: { toString: 1 } }, { markdown: '# a', footer: 'no' }]) {
+      const before = st.hits.length;
+      const bad = await job(w.url, { op: 'docx.make', outputUrl: `${st.base}/obj/out/bad.docx`, args });
+      assert.equal(bad.status, 422, JSON.stringify(args));
+      assert.equal(bad.json.code, 'INVALID_ARGS', JSON.stringify(args));
+      assert.ok(!st.hits.slice(before).some((h) => h.startsWith('PUT')), JSON.stringify(args));
+    }
+    assert.equal(st.objects.has('/obj/out/bad.docx'), false);
+  });
+
   test('office op 실패는 Result 코드 그대로(UNSUPPORTED_INPUT 422), PUT 하지 않는다', { skip: noOffice }, async () => {
     st.objects.set('/obj/in/not.xlsx', Buffer.from('plain text'));
     const before = st.hits.length;

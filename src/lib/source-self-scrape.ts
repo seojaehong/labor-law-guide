@@ -28,14 +28,22 @@ export function isOwnSiteUrl(url: unknown): boolean {
 // 줄 전체가 이것과 같을 때만 화면 글자로 본다. 낱말 단위로 잡으면 판결문(「상담」·「판정결과」)을 깎는다.
 const CHROME_LINES = new Set([
   '전문가 상담이 필요하신가요?',
-  '노무법인 위너스에서 사업장 맞춤 상담을 제공합니다.',
   '무료 상담 신청하기',
   'AI에게 질문하기',
   '이 판정례가 우리 사안에 적용되는지 확인',
   '유사 판정례 검색',
   '같은 유형의 다른 판정 사례 확인',
-  '이 판정례와 유사한 사안이라면 노무법인 위너스에 문의하세요.',
 ]);
+// 옛 화면의 법인 안내 두 줄 — 법인명 자리만 비워 줄 전체 모양으로 잡는다.
+const CHROME_LINE_PATTERNS = [
+  /^노무법인 \S+에서 사업장 맞춤 상담을 제공합니다\.$/,
+  /^이 판정례와 유사한 사안이라면 노무법인 \S+에 문의하세요\.$/,
+];
+
+function isChromeLine(line: string): boolean {
+  const t = line.trim();
+  return CHROME_LINES.has(t) || CHROME_LINE_PATTERNS.some((re) => re.test(t));
+}
 
 // 우리 상세 페이지 머리 — 문서 첫머리(앞 몇 줄)에 있을 때만 본다.
 const OWN_HEAD_LINES = new Set(['AI 노동법 상담', '← 검색으로', '판정례 검색']);
@@ -60,7 +68,7 @@ export function looksLikeOwnPage(text: unknown): boolean {
  */
 export function stripSiteChrome(text: string): string {
   const all = lines(text);
-  const first = all.findIndex((line) => CHROME_LINES.has(line.trim()));
+  const first = all.findIndex(isChromeLine);
   if (first < 0) return text;
   let cut = first;
   const LEAD = new Set(['원문 보기', '유사 판정례', '판정 요지']);

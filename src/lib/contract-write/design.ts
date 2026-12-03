@@ -28,7 +28,7 @@ export interface DesignInput {
   /** 계약서에 박힌 시간이 있으면 그 값을 쓴다(수원: 연장 65.2·휴일 25·연차 10) */
   overrides?: { overtimeHours?: number; holidayHours?: number; leaveHours?: number };
   rounding?: Rounding;
-  /** 잔액을 받는 항목. 기본 = 기본급(재홍님 261103) */
+  /** 잔액을 받는 항목. 기본 = 기본급(261103) */
   absorbInto?: ItemKey;
 }
 

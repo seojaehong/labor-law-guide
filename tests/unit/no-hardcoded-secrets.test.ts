@@ -15,7 +15,7 @@ describe('소스에 비밀값이 없다', () => {
   });
 });
 
-// 처리방침에 없는 수집 경로였다. 자료는 OneDrive 로 옮기고 지웠다(261105 재홍님).
+// 처리방침에 없는 수집 경로였다. 자료는 OneDrive 로 옮기고 지웠다(261105 운영자).
 describe('지운 수집 API 가 돌아오지 않는다', () => {
   it.each(['src/app/api/intake-call', 'src/app/api/payment-intent', 'src/components/BetaSignupForm.tsx', 'src/components/BetaBanner.tsx'])('%s 없음', (p) => {
     expect(fs.existsSync(p)).toBe(false);

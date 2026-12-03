@@ -33,6 +33,20 @@ jobs:
       - id: ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      # office op(xlsx.inspect·extract·fill·make, pptx.*)용 k-labor/office 묶음을 이미지에 넣는다
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build k-labor/office bundle into the worker context
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          npm ci --no-audit --no-fund --ignore-scripts --prefix tools/k-labor
+          node tools/k-labor/build.mjs
+          test -f tools/k-labor/dist/office/index.mjs
+          rm -rf tools/convert-worker/office
+          cp -r tools/k-labor/dist/office tools/convert-worker/office
+
       - name: Build and push (provenance off — Lambda rejects attestation manifests)
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}

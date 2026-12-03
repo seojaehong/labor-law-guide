@@ -161,7 +161,7 @@ export default function RulesCheck({ onClose, toast }: { onClose: () => void; to
   const currentRun = useRef(runId);
   const freshRun = () => { const next=crypto.randomUUID();currentRun.current=next;setRunId(next); };
   const setText = (value: string) => { updateText(value); freshRun(); };
-  // 수집 시작이 2023.1.1. 로 내려가 기본값을 「2025년 초에 고친 취업규칙」으로 둔다(재홍님 예시)
+  // 수집 시작이 2023.1.1. 로 내려가 기본값을 「2025년 초에 고친 취업규칙」으로 둔다(예시)
   const [from, updateFrom] = useState('20250101');
   const setFrom = (value: string) => { updateFrom(value); freshRun(); };
   const [to, updateTo] = useState(today);

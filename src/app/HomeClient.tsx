@@ -25,7 +25,7 @@ type HomeClientProps = {
   topicPicksSlot?: React.ReactNode;
 };
 
-// 261124 재홍님 결정 「도구 먼저」 — 홈 순서는 ①도구 → ②AI 연결 → ③정보다.
+// 261124 결정 「도구 먼저」 — 홈 순서는 ①도구 → ②AI 연결 → ③정보다.
 // 첫 화면(390×844)에 아래 네 도구가 보여야 한다. tests/layout/home-first-screen.spec.ts 가 막는다.
 // 한 줄 설명은 /tools 목록과 같은 문장(tools-groups.ts TOOL_INDEX)을 쓴다.
 const FIRST_TOOLS: { href: string; label: string }[] = [

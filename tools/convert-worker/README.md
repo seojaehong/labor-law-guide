@@ -75,6 +75,8 @@ content-type: application/json
 | `pptx.tbm` | — | 필요 | `{snapshot, maxHazards?, signatureRows?, fontFace?, layout?}` — 작업 전 안전점검(TBM) 카드 덱 | k-labor/office |
 | `pptx.broadcast` | — | 필요 | `{snapshot(확정 회의 스냅숏), signatureRows?, fontFace?, layout?, design?(quiet·field·app·report·story)}` — 회의 결과 전파본 | k-labor/office |
 | `pptx.education` | — | 필요 | `{snapshot(교안 스냅숏), topN?, signatureRows?, fontFace?, layout?}` — 위험성평가 교육 교안(규칙 별표 5 제1호 가목·다목) | k-labor/office |
+| `docx.extract` | 필요 | — | — — 문단·표 글자와 표시(변경 추적·취소선·색·형광펜·메모·각주) 경고, 구조가 깨지면 `data.needsReview` | k-labor/office |
+| `docx.make` | — | 필요 | `{markdown, preset?, orientation?, pageBreak?, footer?}` — 마크다운 → 워드 | k-labor/office |
 
 성공 응답(200):
 
@@ -190,7 +192,7 @@ docker run --rm -p 8080:8080 -e MODE=http -e CONVERT_TOKEN=x \
 - 기본 모드를 Lambda 밖에서 띄우면 안내를 찍고 코드 64 로 끝난다.
 - `MODE=http --read-only --tmpfs /tmp --user 12345:12345`(Lambda 흉내 — 읽기 전용, 이미지에 없는 uid)로 KOSHA 표본 **12건 전부** .xls → xlsx → xls 왕복과 .xls → pdf 가 성공했다. 시트 수, 시트별 병합(고유 범위) 수가 원본과 같았고 그림(xl/media)·인쇄 영역·가로 방향이 살아 있었다. PDF 에는 NanumGothic 이 임베드됐다. 건당 4~28초(파일 0.5~4MB).
 - **Lambda 모드도 컨테이너 안에서 돌려 봤다.** 가짜 Runtime API(로컬 Node)를 `AWS_LAMBDA_RUNTIME_API` 로 물려 `aws-lambda-ric` 4.0.2 가 이벤트 3건(/health 200, .xls → xlsx 200·base64, 틀린 토큰 401)을 처리했다. 실제 AWS 위에서는 아직 돌려 보지 않았다.
-- `CONVERT_TIMEOUT_MS=300` → 504 TIMEOUT. tini 를 넣기 전에는 죽인 `soffice.bin` 이 node(PID 1) 밑에서 좀비로 남았다 — 그래서 ENTRYPOINT 가 tini 다.
+- `CONVERT_TIMEOUT_MS=300` → 504 TIMEOUT. tini 를 넣기 전에는 죽인 `soffice.bin` 이 node(PID 1) 밑에서 좀비로 남았다 — 그래서 HTTP 모드는 진입점 스크립트가 tini 로 node 를 띄운다. Lambda 모드에는 tini 를 붙이지 않는다(PID 1 이 아니고 subreaper 등록도 막힘, 261130 실측).
 
 ### 알려진 충실도 차이
 

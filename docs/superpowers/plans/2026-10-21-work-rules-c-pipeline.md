@@ -15,7 +15,7 @@
 - 고객 취업규칙 원문·정답지는 레포에 넣지 않는다. 테스트 픽스처는 짧은 합성 문안 또는 `scripts/laws/standard_rules.json`(공개 표준취업규칙)에서 뽑은 문안만 쓴다.
 - 사용자에게 보이는 문자열(산출 JSON 값·md)은 점검·대조·확인·정리·기준·알림 어휘만 쓴다. 「판정·자문·상담·진단」 금지. 열 이름은 `점검 결과`.
 - 확률·적중률·정확도 숫자는 산출물(comparison JSON·md)에 넣지 않는다. 평가 지표는 `eval` 명령의 콘솔 출력에만.
-- 1차 분류 백엔드 = `haiku`(`claude-haiku-5-5`) · `jev`(`jev-latest`) · `openai`(`gpt-6-luna`) 셋. 기본값은 정답지 실측(Task 8 Step 6) 뒤에 정한다 — 그 전까지 CLI 는 `--triage` 를 필수로 받는다. 판단 백엔드 기본값 = `AnthropicJudge(model="claude-opus-5-5")`, CLI `--judge-model` 로 바꾼다. laya 백엔드는 이 계획 범위 밖이다(재홍님 설명 = Jev 서버의 오픈소스 버전, 노션·서버 기록 미확인). 다만 Jev 류(글 없이 `choice`·`noul` 확률만 반환, 10/6 실측 조문 재선택 7/8·12라벨 분류 55%)가 들어올 자리를 미리 둔다 — `JudgeOut.confidence`(0~1, 백엔드가 안 주면 None)와 `--min-confidence`(기본 0.8). confidence 가 문턱 아래면 `result="추가 확인"` 으로 바꾼다. 글(`reason`·`proposed_text`)을 안 쓰는 백엔드는 빈 문자열을 돌려주고 검수자가 채운다.
+- 1차 분류 백엔드 = `haiku`(`claude-haiku-5-5`) · `jev`(`jev-latest`) · `openai`(`gpt-6-luna`) 셋. 기본값은 정답지 실측(Task 8 Step 6) 뒤에 정한다 — 그 전까지 CLI 는 `--triage` 를 필수로 받는다. 판단 백엔드 기본값 = `AnthropicJudge(model="claude-opus-5-5")`, CLI `--judge-model` 로 바꾼다. laya 백엔드는 이 계획 범위 밖이다(운영자 설명 = Jev 서버의 오픈소스 버전, 노션·서버 기록 미확인). 다만 Jev 류(글 없이 `choice`·`noul` 확률만 반환, 10/6 실측 조문 재선택 7/8·12라벨 분류 55%)가 들어올 자리를 미리 둔다 — `JudgeOut.confidence`(0~1, 백엔드가 안 주면 None)와 `--min-confidence`(기본 0.8). confidence 가 문턱 아래면 `result="추가 확인"` 으로 바꾼다. 글(`reason`·`proposed_text`)을 안 쓰는 백엔드는 빈 문자열을 돌려주고 검수자가 채운다.
 - 단가 표(per 1M tokens, input/output/cache read): `claude-haiku-5-5` 0.10/0.50/0.01 · `claude-sonnet-5-5` 2.00/10.00/0.20 · `claude-opus-5-5` 4.00/20.00/0.20. 표에 없는 모델은 비용 0 + 경고.
 - 날짜는 `datetime.date` 로 비교한다. `--asof` 문자열을 그대로 비교하지 않는다(10/4 실측 함정).
 - 테스트는 API를 부르지 않는다. 클라이언트는 주입하고 테스트에서는 가짜 객체를 쓴다.
@@ -463,4 +463,4 @@ def test_disadvantage_missed_listed():
 - [ ] **Step 3: `eval.py` 구현**
 - [ ] **Step 4: 통과 확인** → `2 passed`
 - [ ] **Step 5: 커밋** — `git commit -m "feat(work-rules-c): gold comparison eval"`
-- [ ] **Step 6: 실측(커밋 안 함)** — 정답지 3건으로 `--triage haiku` · `jev` · `openai` 세 번씩 `run.py` → `eval.py` 를 돌린다(API 비용 발생 — 실행 전 재홍님 승인). Jev 는 키가 있는 서버1에서, 또는 재홍님이 로컬 `~/.claude/.env` 에 키를 직접 넣은 뒤 로컬에서 돌린다(키를 채팅·노션·로그로 옮기지 않는다). 고객 원문을 서버1로 보내는 것은 루트 CLAUDE.md 금지선 밖이지만 판단 모델 공급자(TypeSafe·OpenAI)로는 나간다 — 실측 전에 재홍님께 한 줄 확인. 결과 표(사례 · 백엔드 · 놓친 항목 · 불이익변경 놓침 · 올라간 조문 수 · triage USD · judge USD · 합계 · 응답시간 중위)를 노션 지식위키의 해당 고객사 조문 대조표 페이지 아래에 붙인다. 비교 기준 = 10/5 Opus C 건당 $3.3~4.5
+- [ ] **Step 6: 실측(커밋 안 함)** — 정답지 3건으로 `--triage haiku` · `jev` · `openai` 세 번씩 `run.py` → `eval.py` 를 돌린다(API 비용 발생 — 실행 전 승인). Jev 는 키가 있는 서버1에서, 또는 운영자가 로컬 `~/.claude/.env` 에 키를 직접 넣은 뒤 로컬에서 돌린다(키를 채팅·노션·로그로 옮기지 않는다). 고객 원문을 서버1로 보내는 것은 루트 CLAUDE.md 금지선 밖이지만 판단 모델 공급자(TypeSafe·OpenAI)로는 나간다 — 실측 전에 운영자에게 한 줄 확인. 결과 표(사례 · 백엔드 · 놓친 항목 · 불이익변경 놓침 · 올라간 조문 수 · triage USD · judge USD · 합계 · 응답시간 중위)를 노션 지식위키의 해당 고객사 조문 대조표 페이지 아래에 붙인다. 비교 기준 = 10/5 Opus C 건당 $3.3~4.5
