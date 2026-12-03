@@ -7,6 +7,7 @@ import { LINE_H, wrapLines } from './b3-geometry';
 import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planList, shortId, splitTallRow, type ListRow, type ListSpec } from './lists';
 import { capacityOf, textUnits } from '../text-units';
 import type { OverflowEstimate } from '../meeting';
+import { iconLabel, iconPngData, isDeckIconName, type DeckIconName } from './icons';
 
 export interface Kit {
   pptx: DeckPptx;
@@ -122,6 +123,51 @@ export function checkCallout(kit: Kit, no: number, code: string, ref: string, fi
   const lines = Math.max(1, Math.floor((roomPx - 52) / (px * LINE_H)));
   overflow.push({ slide: no, code, ref, field, chars: text.length, capacity: capacityOf(kit.s.x(wPx - 80), kit.s.pt(px), lines) });
   warnings.push(`${code}(${kit.d.id}) ${no}장: ${shortId(ref)} ${field} 글이 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
+}
+
+/** 그림 칸(1920×1080 시안 px) */
+export interface ImageBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export type ImageMime = 'image/png' | 'image/jpeg';
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * 그림 하나를 장에 — 칸 안에 비율을 지켜 맞춘다(contain). 대체 텍스트(alt)는 필수(비면 pptxgenjs 가 파일 이름을 넣는다).
+ * PNG·JPEG 만 받는다 — SVG 는 pptxgenjs 가 대체 PNG 를 만들지 못해 옛판·변환기에서 빈 그림이 된다.
+ * name 은 도형 이름(img:<name>) — 입력 글이 아니라 엔진이 정한 이름만 준다(결과 검사는 도형 이름을 보지 않는다).
+ * 잘못된 값은 TypeError — pptxgenjs 는 던지지 않고 그림을 빼고 넘어간다.
+ */
+export function placeImage(c: Kit & { slide: DeckSlide }, img: { data: string; mime: ImageMime }, at: ImageBox, alt: string, name = 'image'): void {
+  if (typeof alt !== 'string' || !alt.trim()) throw new TypeError('그림 대체 텍스트(alt)는 빈 칸 아닌 글자여야 한다');
+  if (img?.mime !== 'image/png' && img?.mime !== 'image/jpeg') throw new TypeError(`그림 형식 「${String(img?.mime)}」 — image/png·image/jpeg 만`);
+  if (typeof img.data !== 'string' || !img.data || !BASE64.test(img.data)) throw new TypeError('그림 data 는 머리 없는 base64 여야 한다');
+  if (!finite(at?.x) || !finite(at?.y) || !finite(at?.w) || !finite(at?.h) || at.w <= 0 || at.h <= 0) throw new TypeError('그림 칸은 유한한 x·y 와 0 보다 큰 w·h');
+  const { s } = c;
+  const box = { x: s.x(at.x), y: s.y(at.y), w: s.x(at.w), h: s.y(at.h) };
+  c.slide.addImage({ data: `${img.mime};base64,${img.data}`, ...box, sizing: { type: 'contain', w: box.w, h: box.h }, altText: alt, objectName: `img:${name}` });
+}
+
+/**
+ * 아이콘 하나를 장에 — 정사각 size(시안 px). color = 프리셋 색 이름(ink·accent …) 또는 # 없는 6자리 hex.
+ * 대체 텍스트를 주지 않으면 아이콘 한국어 이름. 없는 아이콘·색은 TypeError.
+ */
+export function drawIcon(c: Kit & { slide: DeckSlide }, name: DeckIconName, at: { x: number; y: number; size: number }, o: { color: DesignColorKey | string; alt?: string }): void {
+  if (!isDeckIconName(name)) throw new TypeError(`아이콘 「${String(name)}」 은 없다`);
+  if (!finite(at?.size) || at.size <= 0) throw new TypeError('아이콘 size 는 0 보다 큰 수');
+  const colors = c.d.tokens.colors as Record<string, string>;
+  const hex = typeof o?.color === 'string' && Object.hasOwn(colors, o.color) ? colors[o.color] : o?.color;
+  const url = iconPngData(name, hex);
+  const s = c.s;
+  const box = { x: s.x(at.x), y: s.y(at.y), w: s.x(at.size), h: s.y(at.size) };
+  if (!finite(box.x) || !finite(box.y)) throw new TypeError('아이콘 x·y 는 유한한 수');
+  const alt = o.alt ?? iconLabel(name);
+  if (typeof alt !== 'string' || !alt.trim()) throw new TypeError('아이콘 대체 텍스트(alt)는 빈 칸 아닌 글자여야 한다');
+  c.slide.addImage({ data: url, ...box, altText: alt, objectName: `icon:${name}` });
 }
 
 export type Tone ='ink' | 'ink2' | 'positive' | 'caution' | 'negative' | 'accentText';

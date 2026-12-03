@@ -180,16 +180,28 @@ const DOC_PARTS = {
   // docx 머리말·꼬리말은 이름이 header1·footer1 만이 아니다 — 양식 바탕(D6)은 tplheader1·tplfooter2 로 넣는다(word/ 바로 아래 *header*·*footer* 전부)
   docx: [/^word\/(document|[A-Za-z0-9_]*(header|footer)\d*)\.xml$/, 'w:p', 'w:t'],
   hwpx: [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'],
-  // pptx — 장(표 칸 포함)과 발표자 메모
+  // pptx — 장(표 칸 포함)과 발표자 메모, 그림·도형 대체 텍스트(p:cNvPr 의 descr·title 속성 — 장에 안 보여도 파일에 남는다)
   pptx: [/^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+)\.xml$/, 'a:p', 'a:t'],
 };
+const CNVPR = new RegExp(`<p:cNvPr(${ATTRS})/?>`, 'g');
+const ALT_ATTR = /\s(?:descr|title)=(?:"([^"]*)"|'([^']*)')/g;
+/** pptx 그림·도형 대체 텍스트(속성 값) */
+function altTexts(xml) {
+  const out = [];
+  for (const m of xml.matchAll(CNVPR)) for (const a of (m[1] ?? '').matchAll(ALT_ATTR)) if ((a[1] ?? a[2]).trim()) out.push(xmlText(a[1] ?? a[2]));
+  return out;
+}
 export async function docParts(bytes, kind) {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
   const [re, para, run] = DOC_PARTS[kind] ?? DOC_PARTS.hwpx;
   const body = [];
   // push(...큰 배열) 은 문단이 많으면 호출 스택을 넘는다(14만 문단 RangeError, #338 G4) — 하나씩 넣는다
-  for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) for (const p of paragraphTexts(await zip.files[name].async('string'), para, run)) body.push(p);
+  for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) {
+    const xml = await zip.files[name].async('string');
+    for (const p of paragraphTexts(xml, para, run)) body.push(p);
+    if (kind === 'pptx') for (const p of altTexts(xml)) body.push(p);
+  }
   let preview = '';
   if (kind !== 'docx' && kind !== 'pptx') {
     const prv = Object.keys(zip.files).find((n) => /^Preview\/PrvText\.txt$/i.test(n));

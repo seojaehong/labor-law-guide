@@ -8,4 +8,5 @@ export interface DeckSlide {
   addText(text: unknown, options: Record<string, unknown>): unknown;
   addShape(shape: unknown, options: Record<string, unknown>): unknown;
   addTable(rows: unknown, options: Record<string, unknown>): unknown;
+  addImage(options: Record<string, unknown>): unknown;
 }
