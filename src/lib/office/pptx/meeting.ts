@@ -11,7 +11,7 @@ import { drawList, drawListEmpty, fitKeepCols, listLayout, type ListRow, type Li
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, statusTone, type Kit, type Page } from './design/deck';
-import { deckOptErrors, neutralDocProps } from './deck-common';
+import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
 
 export const MEETING_TEMPLATE_VERSION = 'meeting-v0';
 /** 문서 속성 제목 — 덱 종류 고정 글(입력 글을 넣지 않는다) */
@@ -56,6 +56,10 @@ export interface HazardItem {
   measures?: { technical?: string; education?: string; management?: string };
   frequency?: number;
   severity?: number;
+  /** 대책 뒤 빈도(1~5 정수, 선택) — residualSeverity 와 둘 다 주거나 둘 다 비운다. 지금은 받아서 검사만 하고 장에 그리지 않는다 */
+  residualFrequency?: number;
+  /** 대책 뒤 강도(1~5 정수, 선택) — residualFrequency 와 짝 */
+  residualSeverity?: number;
   grade?: string;
   /** new · changed · unchanged */
   kind?: string;
@@ -288,6 +292,7 @@ function checkTypes(s: unknown): string[] {
       continue;
     }
     list.forEach((o, i) => checkShape(o, shape, `${key}[${i}]`, errors));
+    if (key === 'hazards') list.forEach((o, i) => errors.push(...residualErrors(o, `hazards[${i}]`)));
   }
   const att = snap.attendees as Record<string, unknown> | undefined | null;
   if (att !== undefined && att !== null) {

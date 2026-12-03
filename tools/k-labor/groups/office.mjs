@@ -68,6 +68,11 @@ const specSchema = z
 // 회의 PPTX 스냅숏 — 엔진(makeMeetingPptx)이 내용을 검사하므로 여기서는 모양과 크기만 본다
 const item = z.record(z.string().max(100), z.any());
 const items = (n) => z.array(item).max(n).optional();
+// 위험요인 — 대책 뒤 빈도·강도(선택, 1~5 정수, 둘 다 주거나 둘 다 비운다. null = 없음). 엔진 검사(deck-common residualErrors)와 같은 규칙
+const residualScore = (what) => z.number().int().min(1).max(5).nullish().describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. 지금은 검사만 하고 장에 그리지 않는다`);
+const hazardItem = item
+  .and(z.object({ residualFrequency: residualScore('빈도'), residualSeverity: residualScore('강도') }))
+  .refine((h) => (h.residualFrequency == null) === (h.residualSeverity == null), { message: 'residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다' });
 const photoSchema = z.object({
   itemId: z.string().max(100),
   side: z.enum(['before', 'after']),
@@ -85,7 +90,7 @@ const snapshotSchema = z
     scaleId: z.string().max(100),
     scaleName: z.string().max(200),
     prior: items(1000),
-    hazards: items(1000),
+    hazards: z.array(hazardItem).max(1000).optional(),
     photos: z.array(photoSchema).max(200).optional(),
     opinions: items(1000),
     questions: items(500),
@@ -168,7 +173,7 @@ const tbmSnapshotSchema = z
     basisDate: z.string().max(40),
     cycle: z.string().max(200).optional(),
     revision: z.string().max(100).optional(),
-    tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(item).max(200), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
+    tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(hazardItem).max(200), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
     anchors: items(5000),
   })
   .passthrough()
@@ -205,7 +210,7 @@ const educationSnapshotSchema = z
     educationDate: z.string().max(40),
     course: z.enum(['regular', 'hire', 'change']),
     cycle: z.string().max(200).optional(),
-    hazards: z.array(item).max(1000),
+    hazards: z.array(hazardItem).max(1000),
     cases: z.array(item).max(20).optional(),
     quiz: z.array(item).max(20).optional(),
   })
