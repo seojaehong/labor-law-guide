@@ -236,6 +236,31 @@ describe('18 — 최소 입력 교안은 프리셋 어디서도 넘침 경고가
       });
 });
 
+describe('20 — 교안 기본판 E3 표가 행 수×줄 수로 본문 높이를 넘으면 넘침 후보로 알린다', () => {
+  const many = (n: number, chars: number): EducationSnapshot => ({
+    ...education(),
+    hazards: Array.from({ length: n }, (_, i) => ({
+      id: `H-${i + 1}`,
+      situation: `합성 위험 상황 ${i + 1} ${'가나다라 '.repeat(Math.ceil(chars / 5))}`.slice(0, chars),
+      measures: [`합성 대책 ${'마바사아 '.repeat(Math.ceil(chars / 5))}`.slice(0, chars)],
+      acceptability: 'unacceptable' as const,
+      consequence: '넘어짐',
+    })),
+  });
+  for (const layout of ['A4', '16:9'] as const)
+    it(`${layout} — 12행 × 긴 글은 표 넘침 후보·경고`, async () => {
+      const r = await makeEducationPptx(many(12, 90), { topN: 12, layout });
+      expect(r.ok).toBe(true);
+      expect(r.overflowEstimates.some((o) => o.code === 'E3' && o.field === 'table')).toBe(true);
+      expect(r.warnings.some((w) => w.startsWith('E3') && w.includes('본문 높이'))).toBe(true);
+    });
+  it('짧은 6행은 표 넘침 후보가 없다', async () => {
+    const r = await makeEducationPptx(many(6, 12), { topN: 6 });
+    expect(r.overflowEstimates.some((o) => o.field === 'table')).toBe(false);
+    expect(r.warnings.some((w) => w.startsWith('E3'))).toBe(false);
+  });
+});
+
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {
   const decks = [
     ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],

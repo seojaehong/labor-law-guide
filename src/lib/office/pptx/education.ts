@@ -265,12 +265,26 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
       { text: h.consequence || '-', options: { align: 'center' } },
       { text: h.measures.length ? h.measures.join(' / ') : '-' },
     ]);
-    slide.addTable(style([head(['허용 여부', '위험', '재해 유형', '대책']), ...rows], [4, 6, 4, 6]) as never, { x: X0, y: 1.6, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
+    const tableTop = 1.6;
+    slide.addTable(style([head(['허용 여부', '위험', '재해 유형', '대책']), ...rows], [4, 6, 4, 6]) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
     shown.forEach((h) => {
       const text = h.measures.join(' / ');
       const capacity = capacityOf(w[3], BODY, 3);
       if (textUnits(text) > capacity) overflow.push({ slide: no, code: 'E3', ref: h.id, field: 'measures', chars: text.length, capacity });
     });
+    // 표 전체 높이 어림 — 행마다 가장 긴 칸의 줄 수 × 줄높이 + 칸 위아래 여백(4pt+4pt). 바닥줄(H - 0.5)을 넘으면 넘침 후보(장 나누기는 하지 않는다)
+    const rowIn = (lines: number) => (lines * BODY * LINE_H + 8) / 72;
+    const linesOf = (t: string, wi: number) => Math.max(1, Math.ceil(textUnits(t) / Math.max(1, capacityOf(w[wi], BODY, 1))));
+    const rowHeights = rows.map((row) => rowIn(Math.max(...row.map((c, ci) => linesOf(c.text, ci)))));
+    const room = H - 0.5 - tableTop;
+    const est = rowIn(1) + rowHeights.reduce((a, b) => a + b, 0);
+    if (est > room) {
+      let fitRows = 0;
+      for (let acc = rowIn(1); fitRows < rowHeights.length && acc + rowHeights[fitRows] <= room; fitRows++) acc += rowHeights[fitRows];
+      // chars = 실은 행 수, capacity = 본문 높이에 드는 행 수(어림)
+      overflow.push({ slide: no, code: 'E3', ref: 'table', field: 'table', chars: rows.length, capacity: fitRows });
+      warnings.push(`E3 ${no}장: 표 ${rows.length}행(어림 높이 ${est.toFixed(1)}in)이 본문 높이(${room.toFixed(1)}in)를 넘을 수 있다 — topN 을 줄이거나 위험·대책 글을 줄여 주세요`);
+    }
   }
 
   // E4 사고 사례 — 입력이 준 것만, 출처 표시
