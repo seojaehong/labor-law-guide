@@ -189,10 +189,7 @@ const broadcastOpts = {
   signatureRows: z.number().int().min(1).max(30).optional().describe('공유 확인 서명란 행 수(1~30, 기본 12)'),
   fontFace: z.string().max(60).optional().describe('글꼴'),
   layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
-  design: z
-    .enum([...DESIGN_IDS])
-    .optional()
-    .describe('디자인 프리셋 — quiet(고요)·field(현장 게시판)·app(앱 카드)·report(공문 보고서형)·story(전후 흐름). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4'),
+  design: designOpt,
 };
 const runBroadcast = (snapshot, a, ctx) => makeBroadcastPptx(snapshot, { ...ctx, signatureRows: a.signatureRows, fontFace: a.fontFace, layout: a.layout, design: a.design });
 const BROADCAST_DESC =

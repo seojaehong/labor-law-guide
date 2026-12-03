@@ -417,6 +417,18 @@ describe('office 묶음 — 회의 PPTX', () => {
       expect(fs.existsSync(out)).toBe(false);
     }));
 
+  it('design 선택값은 네 덱 도구가 같은 스키마를 쓰고, 변환 작업자 README 의 pptx op 넷도 design? 를 적는다(G4 16)', () => {
+    type WithSchema = { inputSchema: Record<string, unknown> };
+    const d = (n: string) => (cfgs.get(n) as unknown as WithSchema).inputSchema.design;
+    for (const n of ['make_tbm_pptx', 'make_broadcast_pptx', 'make_education_pptx', 'make_broadcast_pptx_bytes']) expect(d(n), n).toBe(d('make_meeting_pptx'));
+    const readme = fs.readFileSync(path.join(process.cwd(), 'tools/convert-worker/README.md'), 'utf8');
+    for (const op of ['pptx.meeting', 'pptx.tbm', 'pptx.broadcast', 'pptx.education']) {
+      const row = readme.split(/\r?\n/).find((l) => l.startsWith(`| \`${op}\``));
+      expect(row, op).toBeTruthy();
+      expect(row, op).toContain('design?');
+    }
+  });
+
   // G4 1 — 입력 검사(JSON 한 줄·ASCII 대시)를 지나도 만든 덱의 장·발표자 메모 글에 주민번호 모양이 생기면 막는다(합성 값)
   describe('결과 덱 글의 주민번호 모양 — pptx 도구 8개', () => {
     const DASH = '900101–1234567'; // 엔대시 — 입력 검사는 지나고 그려진 글에서 잡힌다
