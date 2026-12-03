@@ -17,6 +17,9 @@ export const JOB_OPS = Object.freeze({
   'xlsx.make': { input: false, output: true },
   'pptx.meeting': { input: false, output: true },
   'pptx.extract': { input: true, output: false },
+  'pptx.tbm': { input: false, output: true },
+  'pptx.broadcast': { input: false, output: true },
+  'pptx.education': { input: false, output: true },
   'docx.extract': { input: true, output: false },
   'docx.make': { input: false, output: true },
 });

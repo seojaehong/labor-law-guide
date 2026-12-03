@@ -70,10 +70,15 @@ content-type: application/json
 | `xlsx.extract` | 필요 | — | `{sheet?, headerRow?, maxRows?}` | k-labor/office |
 | `xlsx.fill` | 필요 | 필요 | `{cells?, rows?, hiddenColumns?, strict?}` — hiddenColumns = `[{sheet, columns: ["S"]}]` 숨길 열 | k-labor/office |
 | `xlsx.make` | — | 필요 | `{spec}` | k-labor/office |
-| `pptx.meeting` | — | 필요 | `{snapshot, kind?, fontFace?, layout?}` — 위험성평가 회의 덱 | k-labor/office |
+| `pptx.meeting` | — | 필요 | `{snapshot, kind?, fontFace?, layout?, design?}` — 위험성평가 회의 덱 | k-labor/office |
 | `pptx.extract` | 필요 | — | — | k-labor/office |
+| `pptx.tbm` | — | 필요 | `{snapshot, maxHazards?, signatureRows?, fontFace?, layout?, design?}` — 작업 전 안전점검(TBM) 카드 덱 | k-labor/office |
+| `pptx.broadcast` | — | 필요 | `{snapshot(확정 회의 스냅숏), signatureRows?, fontFace?, layout?, design?(quiet·field·app·report·story)}` — 회의 결과 전파본 | k-labor/office |
+| `pptx.education` | — | 필요 | `{snapshot(교안 스냅숏), topN?, signatureRows?, fontFace?, layout?, design?}` — 위험성평가 교육 교안(규칙 별표 5 제1호 가목·다목) | k-labor/office |
 | `docx.extract` | 필요 | — | — — 문단·표 글자와 표시(변경 추적·취소선·색·형광펜·메모·각주) 경고, 구조가 깨지면 `data.needsReview` | k-labor/office |
 | `docx.make` | — | 필요 | `{markdown, preset?, orientation?, pageBreak?, footer?}` — 마크다운 → 워드 | k-labor/office |
+
+**결과 개인정보 검사는 호출자 책임이다.** 이 작업자는 k-labor MCP 도구와 달리 만든 파일(덱·문서)의 글에서 주민등록번호 모양을 찾지 않고 그대로 올린다. 입력에 개인정보를 넣지 않는 것과 결과를 저장·배포하기 전에 검사하는 것은 부르는 쪽이 한다.
 
 성공 응답(200):
 

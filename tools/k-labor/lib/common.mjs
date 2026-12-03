@@ -139,16 +139,16 @@ const xmlText = (s) =>
     .replace(/&amp;/g, '&');
 // 속성값 안의 「>」「/」 도 견디는 태그 속성 꼴
 const ATTRS = `(?:\\s(?:[^>"'/]|"[^"]*"|'[^']*'|/(?!>))*)?`;
-const BREAK = /^<(?:w:br|w:cr|hp:lineBreak)\b/;
+const BREAK = /^<(?:w:br|w:cr|hp:lineBreak|a:br)\b/;
 /**
  * XML 의 문단별 글. 문단 열림·닫힘 태그 경계로 끊는다 — 한글(hwpx) 표 칸 문단은 바깥 문단 안에 중첩돼 쌍 맞추기가 어긋난다.
- * 줄바꿈 요소(w:br·w:cr·hp:lineBreak)는 「\n」으로 남긴다(textHasRrn 이 줄마다 본다). 그 밖의 자식 요소(탭 등)는 지우고 잇는다.
+ * 줄바꿈 요소(w:br·w:cr·hp:lineBreak·파워포인트 a:br)는 「\n」으로 남긴다(textHasRrn 이 줄마다 본다). 그 밖의 자식 요소(탭 등)는 지우고 잇는다.
  * 문단끼리는 잇지 않는다(옆 칸 숫자끼리 붙어 오탐).
  */
 export function paragraphTexts(xml, para, run) {
   // 문단 안에 표·글상자가 들어 있으면(문단 > 표 > 칸 > 문단) 바깥 문단의 표 앞 글과 표 뒤 글은 한 줄에 이어 그려진다 —
   // 문단 태그를 깊이로 따라가 바깥 문단 글을 잇는다(안쪽 문단은 따로 낸다, #338 G4 M3)
-  const tok = new RegExp(`<(/?)${para}(${ATTRS})(/?)>|<${run}${ATTRS}>((?:(?!</?${para}[\\s/>])[\\s\\S])*?)</${run}>|<(?:w:br|w:cr|hp:lineBreak)\\b${ATTRS}/>`, 'g');
+  const tok = new RegExp(`<(/?)${para}(${ATTRS})(/?)>|<${run}${ATTRS}>((?:(?!</?${para}[\\s/>])[\\s\\S])*?)</${run}>|<(?:w:br|w:cr|hp:lineBreak|a:br)\\b${ATTRS}/>`, 'g');
   const out = [];
   const stack = [];
   let cur = '';
@@ -166,7 +166,7 @@ export function paragraphTexts(xml, para, run) {
         cur = stack.length ? stack.pop() : '';
       }
     } else if (m[4] === undefined) cur += BREAK.test(m[0]) ? '\n' : '';
-    else cur += m[4].replace(/<(?:hp:lineBreak|w:br|w:cr)\b[^>]*\/>/g, '\n').replace(/<[^>]*>/g, '');
+    else cur += m[4].replace(/<(?:hp:lineBreak|w:br|w:cr|a:br)\b[^>]*\/>/g, '\n').replace(/<[^>]*>/g, '');
   }
   emit();
   while (stack.length) {
@@ -175,17 +175,23 @@ export function paragraphTexts(xml, para, run) {
   }
   return out;
 }
-/** 문서(docx·hwpx 바이트)의 문단별 글(body)과 한글 미리보기 글(Preview/PrvText.txt, preview). docTexts 는 둘을 이은 목록 */
+/** 문서(docx·hwpx·pptx 바이트)의 문단별 글(body)과 한글 미리보기 글(Preview/PrvText.txt, preview). docTexts 는 둘을 이은 목록 */
+const DOC_PARTS = {
+  // docx 머리말·꼬리말은 이름이 header1·footer1 만이 아니다 — 양식 바탕(D6)은 tplheader1·tplfooter2 로 넣는다(word/ 바로 아래 *header*·*footer* 전부)
+  docx: [/^word\/(document|[A-Za-z0-9_]*(header|footer)\d*)\.xml$/, 'w:p', 'w:t'],
+  hwpx: [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'],
+  // pptx — 장(표 칸 포함)과 발표자 메모
+  pptx: [/^ppt\/(slides\/slide\d+|notesSlides\/notesSlide\d+)\.xml$/, 'a:p', 'a:t'],
+};
 export async function docParts(bytes, kind) {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
-  // docx 머리말·꼬리말은 이름이 header1·footer1 만이 아니다 — 양식 바탕(D6)은 tplheader1·tplfooter2 로 넣는다(word/ 바로 아래 *header*·*footer* 전부)
-  const [re, para, run] = kind === 'docx' ? [/^word\/(document|[A-Za-z0-9_]*(header|footer)\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
+  const [re, para, run] = DOC_PARTS[kind] ?? DOC_PARTS.hwpx;
   const body = [];
   // push(...큰 배열) 은 문단이 많으면 호출 스택을 넘는다(14만 문단 RangeError, #338 G4) — 하나씩 넣는다
   for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) for (const p of paragraphTexts(await zip.files[name].async('string'), para, run)) body.push(p);
   let preview = '';
-  if (kind !== 'docx') {
+  if (kind !== 'docx' && kind !== 'pptx') {
     const prv = Object.keys(zip.files).find((n) => /^Preview\/PrvText\.txt$/i.test(n));
     if (prv) preview = await zip.files[prv].async('string');
   }

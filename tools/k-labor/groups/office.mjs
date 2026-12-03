@@ -1,5 +1,5 @@
-// 오피스 묶음 — xlsx 서식 검사·행 추출·원본 서식 그대로 채우기·사양(JSON)으로 만들기 + 회의 pptx 만들기·읽기 + 마크다운 → 워드(docx).
-//   inspect_xlsx · extract_xlsx_rows · fill_xlsx_template · make_xlsx_from_spec · make_meeting_pptx · extract_pptx · extract_docx · make_docx_from_markdown (+ 원격 …_bytes)
+// 오피스 묶음 — xlsx 서식 검사·행 추출·원본 서식 그대로 채우기·사양(JSON)으로 만들기 + 회의·TBM·전파본·교안 pptx 만들기·읽기 + 마크다운 → 워드(docx).
+//   inspect_xlsx · extract_xlsx_rows · fill_xlsx_template · make_xlsx_from_spec · make_meeting_pptx · extract_pptx · make_tbm_pptx · make_broadcast_pptx · make_education_pptx · extract_docx · make_docx_from_markdown (+ 원격 …_bytes)
 // 엔진 = src/lib/office(바이트 입출력 순수 함수). 이 파일만 경로를 읽고 쓴다.
 // ★ stdio 판(server.mjs)은 파일 경로로 받는다. 결과 파일은 writeNew(덮어쓰지 않음).
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 묶음의 글(설명·결과)에 쓰지 않는다.
@@ -7,7 +7,7 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 // 엔진은 라이브러리 입구(k-labor/office) 하나로만 부른다 — SafeClaw·작업자와 같은 함수·같은 Result
-import { DEFAULT_LIMITS, extractDocx, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeDocxFromMarkdown, makeMeetingPptx, makeXlsxFromSpec } from '@/lib/office';
+import { DEFAULT_LIMITS, DESIGN_IDS, extractDocx, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeBroadcastPptx, makeDocxFromMarkdown, makeEducationPptx, makeMeetingPptx, makeTbmPptx, makeXlsxFromSpec } from '@/lib/office';
 import {
   MAX_MCP_BODY_BYTES,
   REMOTE_OFFICE_LIMITS,
@@ -15,12 +15,12 @@ import {
   REMOTE_OFFICE_MAX_INPUT_BYTES,
   REMOTE_OFFICE_MAX_OUTPUT_BYTES,
 } from '@/lib/mcp/request-boundary';
-import { argsLookLikeRrn, docHasRrn, looksLikeRrn, text, textHasRrn, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, looksLikeRrn, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
 
 /** 파일 경로 입출력 — 이 PC 에서만 */
-export const officeLocalOnly = ['inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'make_meeting_pptx', 'extract_pptx', 'extract_docx', 'make_docx_from_markdown'];
+export const officeLocalOnly = ['inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'make_meeting_pptx', 'extract_pptx', 'make_tbm_pptx', 'make_broadcast_pptx', 'make_education_pptx', 'extract_docx', 'make_docx_from_markdown'];
 /** base64 입출력 — fs 없음, 원격판(remote.mjs)에 싣는다 */
-export const officeRemoteSafe = ['inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'extract_docx_bytes', 'make_docx_from_markdown_bytes'];
+export const officeRemoteSafe = ['inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'make_tbm_pptx_bytes', 'make_broadcast_pptx_bytes', 'make_education_pptx_bytes', 'extract_docx_bytes', 'make_docx_from_markdown_bytes'];
 export const officeTools = [...officeLocalOnly, ...officeRemoteSafe];
 
 const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -98,10 +98,16 @@ const snapshotSchema = z
   })
   .passthrough()
   .describe('회의 스냅숏(사업장·회차·기준일·상태·척도·전회 항목·위험요인·사진·의견·결정 질문·근거 anchor 등)');
+/** 디자인 프리셋(전파·회의·TBM·교안 덱 공용) */
+const designOpt = z
+  .enum([...DESIGN_IDS])
+  .optional()
+  .describe('디자인 프리셋 — quiet(고요)·field(현장 게시판)·app(앱 카드)·report(공문 보고서형)·story(전후 흐름). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4');
 const meetingOpts = {
   kind: z.enum(['pre', 'final']).optional().describe("pre = 회의 전 검토안(P1~P10), final = 회의 후 확정본(F1~F8). 비우면 snapshot.kind, 없으면 pre"),
   fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
-  layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로)'),
+  layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
+  design: designOpt,
 };
 const DOCX_DESC =
   '마크다운 원고를 워드(docx) 파일로 만든다. 서식은 한글 변환(make_hwpx_from_markdown)과 같다 — 휴먼명조, 본문 12pt, 제목 16·14·12·12pt(# 은 가운데, ## 앞에 □ — 이미 1.·가.·①·□ 로 시작하면 붙이지 않음), Ⅰ~Ⅹ 로 시작하는 ## 앞에서 쪽 나눔, '
@@ -130,6 +136,13 @@ async function docxChecked(r) {
   if (await docHasRrn(r.files[0].bytes, 'docx')) return { ok: false, error: RRN_STOP, ...RRN_FAIL };
   return null;
 }
+// 덱(pptx) 도구 — 입력(JSON 한 줄·ASCII 대시)을 지나도 그려진 글(엔대시·전각 숫자, 근거 출처+위치가 메모 한 줄로 이어짐)에 번호가 생긴다.
+// 만든 덱의 장·발표자 메모 문단을 docx 와 같은 규칙으로 보고, 걸리면 파일·base64·장 목록 없이 멈춘다
+/** 입력 — 스냅숏과 글꼴 이름(글꼴은 장 글이 아니라 결과 검사에 안 잡힌다) */
+const pptxArgsHaveRrn = (a) => argsLookLikeRrn({ snapshot: a.snapshot }) || valuesHaveRrn(a.fontFace);
+/** 결과 — 성공한 덱의 장·메모 글에 주민번호 모양이 있나 */
+const pptxHasRrn = async (r) => r.ok && (await docHasRrn(r.files[0].bytes, 'pptx'));
+const PPTX_RRN_BLOCKED = { ok: false, error: RRN_STOP, ...RRN_FAIL };
 /** 로컬(stdio) 판 한도 — 라이브러리 기본값 */
 const LOCAL = { limits: DEFAULT_LIMITS };
 
@@ -141,11 +154,75 @@ export function toTool(r) {
 }
 
 /** 덱 만들기(라이브러리). 빈 배열 채우기는 엔진이 한다 */
-const runMeeting = (snapshot, a, ctx) => makeMeetingPptx(snapshot, { ...ctx, kind: a.kind, fontFace: a.fontFace, layout: a.layout });
+const runMeeting = (snapshot, a, ctx) => makeMeetingPptx(snapshot, { ...ctx, kind: a.kind, fontFace: a.fontFace, layout: a.layout, design: a.design });
 const MEETING_DESC =
-  '회의 스냅숏(JSON)으로 위험성평가 회의 덱(pptx, 기본 A4 가로)을 만든다. kind pre = 회의 전 검토안(표지·개요·한눈 요약·전회 이행 현황·조치 전후·신규 후보·근로자 의견·회차 대비 변화·결정 필요 사항·근거), ' +
+  '회의 스냅숏(JSON)으로 위험성평가 회의 덱(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. kind pre = 회의 전 검토안(표지·개요·한눈 요약·전회 이행 현황·조치 전후·신규 후보·근로자 의견·회차 대비 변화·결정 필요 사항·근거), ' +
   'final = 회의 후 확정본(표지·참석·확정 결정·조치 계획·보류·우수 사례·다음 회차 이월·근거). 장마다 상태 배지(초안/확정 vN)와 notes 의 근거 anchor 목록을 넣는다. ' +
   '결과에 장 목록(slides)·글자 수로 추정한 넘침 후보(overflowEstimates)·확정본 이월 목록(carryOver, 다음 회차 prior 로 그대로 쓰는 모양)을 돌려준다. 넘침 정밀 확인은 PowerPoint 에서 한다.';
+
+// TBM 카드 스냅숏 — 엔진(makeTbmPptx)이 내용을 검사하므로 여기서는 모양과 크기만 본다
+const tbmSnapshotSchema = z
+  .object({
+    site: z.string().max(200),
+    workDate: z.string().max(40),
+    basisDate: z.string().max(40),
+    cycle: z.string().max(200).optional(),
+    revision: z.string().max(100).optional(),
+    tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(item).max(200), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
+    anchors: items(5000),
+  })
+  .passthrough()
+  .describe('TBM 스냅숏(사업장·작업일·기준일 + 작업별 위험요인·대책·확인 질문 + 근거 anchor)');
+const tbmOpts = {
+  maxHazards: z.number().int().min(1).max(3).optional().describe('장당 위험 개수(1~3, 기본 3)'),
+  signatureRows: z.number().int().min(1).max(20).optional().describe('서명란 행 수(1~20, 기본 8)'),
+  fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
+  layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
+  design: designOpt,
+};
+const runTbm = (snapshot, a, ctx) => makeTbmPptx(snapshot, { ...ctx, maxHazards: a.maxHazards, signatureRows: a.signatureRows, fontFace: a.fontFace, layout: a.layout, design: a.design });
+const TBM_DESC =
+  'TBM 스냅숏(JSON)으로 작업 전 안전점검(TBM) 카드 덱(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. 작업마다 한 장 — 오늘 조심할 위험 3개 이내(허용 불가 → 조건부 → 신규·변경 → 중대재해 우려 순)·대책·확인 질문·빈 서명란. ' +
+  '문장은 입력 원문 그대로 싣고, 확인 질문이 없으면 빈 줄로 둔다. 결과에 장 목록(slides)·작업별로 실은 것과 뺀 것(picks)·글자 수로 추정한 넘침 후보(overflowEstimates)를 돌려준다.';
+
+const broadcastOpts = {
+  signatureRows: z.number().int().min(1).max(30).optional().describe('공유 확인 서명란 행 수(1~30, 기본 12)'),
+  fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
+  layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
+  design: designOpt,
+};
+const runBroadcast = (snapshot, a, ctx) => makeBroadcastPptx(snapshot, { ...ctx, signatureRows: a.signatureRows, fontFace: a.fontFace, layout: a.layout, design: a.design });
+const BROADCAST_DESC =
+  '확정된 회의 스냅숏(make_meeting_pptx 확정본과 같은 입력, status 확정)으로 근로자에게 전하는 회의 결과 전파본(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. ' +
+  '한눈 요약 · 새로 생기거나 바뀐 위험 · 이번에 정한 대책(담당·기한) · 근로자 의견 처리 결과 · 지난 대책 이행 결과 · 다음으로 미룬 것 · 빈 공유 확인 서명란. ' +
+  '문장은 스냅숏 원문 그대로 싣고 초안은 만들지 않는다. 결과에 장 목록(slides)·의견별 처리 결과(opinionResults)·넘침 후보(overflowEstimates)를 돌려준다.';
+
+// 교안 스냅숏 — 엔진(makeEducationPptx)이 내용을 검사하므로 여기서는 모양과 크기만 본다
+const educationSnapshotSchema = z
+  .object({
+    site: z.string().max(200),
+    basisDate: z.string().max(40),
+    educationDate: z.string().max(40),
+    course: z.enum(['regular', 'hire', 'change']),
+    cycle: z.string().max(200).optional(),
+    hazards: z.array(item).max(1000),
+    cases: z.array(item).max(20).optional(),
+    quiz: z.array(item).max(20).optional(),
+  })
+  .passthrough()
+  .describe('교안 스냅숏(사업장·기준일·교육일·교육 종류 regular 정기/hire 채용 시/change 작업내용 변경 시 + 위험요인·사고 사례(출처 포함)·확인 문제)');
+const educationOpts = {
+  topN: z.number().int().min(1).max(12).optional().describe('주요 위험 장에 싣는 개수(1~12, 기본 6)'),
+  signatureRows: z.number().int().min(1).max(30).optional().describe('교육 확인 서명부 행 수(1~30, 기본 16)'),
+  fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
+  layout: z.enum(['A4', '16:9']).optional().describe('판형(기본 A4 가로, design 을 고르면 기본 16:9)'),
+  design: designOpt,
+};
+const runEducation = (snapshot, a, ctx) => makeEducationPptx(snapshot, { ...ctx, topN: a.topN, signatureRows: a.signatureRows, fontFace: a.fontFace, layout: a.layout, design: a.design });
+const EDUCATION_DESC =
+  '위험성평가 결과(위험요인 목록)로 근로자 안전보건교육 교안(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다 — 산업안전보건법 시행규칙 별표 5 제1호 가목(정기교육)·다목(채용 시·작업내용 변경 시 교육)의 「위험성 평가에 관한 사항」. ' +
+  '표지(교육 종류·근거) · 결과 요약(허용 여부별 개수·재해 유형 상위) · 꼭 알아야 할 위험과 대책(TBM 과 같은 순서로 topN) · 사고 사례(입력한 것만, 출처 표시) · 확인 문제(답은 노트에만, 없으면 빈 줄) · 빈 교육 확인 서명부. ' +
+  '문장은 입력 원문 그대로 싣는다. 결과에 장 목록(slides)·요약(summary)·실은 것과 뺀 것(shown·omitted)·넘침 후보(overflowEstimates)를 돌려준다.';
 
 /** 입력 파일을 읽는다. 오류면 문자열 */
 function readInput(file) {
@@ -280,7 +357,7 @@ export function registerOffice(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
       const photos = [];
@@ -296,6 +373,70 @@ export function registerOffice(server) {
       }
       const r = await runMeeting({ ...a.snapshot, photos }, a, LOCAL);
       if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      const out = r.files[0];
+      if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
+      return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
+    },
+  );
+
+  server.registerTool(
+    'make_tbm_pptx',
+    {
+      title: 'TBM 카드 덱(pptx) 만들기(로컬 전용)',
+      description: `${TBM_DESC} 이미 있는 파일은 덮어쓰지 않는다.`,
+      inputSchema: { snapshot: tbmSnapshotSchema, ...tbmOpts, outFile: z.string().max(400).describe('저장할 새 pptx 파일 경로') },
+      annotations: WRITES,
+    },
+    async (a) => {
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const o = checkOut(a.outFile, undefined, '.pptx');
+      if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
+      const r = await runTbm(a.snapshot, a, LOCAL);
+      if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      const out = r.files[0];
+      if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
+      return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
+    },
+  );
+
+  server.registerTool(
+    'make_broadcast_pptx',
+    {
+      title: '회의 결과 전파본(pptx) 만들기(로컬 전용)',
+      description: `${BROADCAST_DESC} 이미 있는 파일은 덮어쓰지 않는다.`,
+      inputSchema: { snapshot: snapshotSchema, ...broadcastOpts, outFile: z.string().max(400).describe('저장할 새 pptx 파일 경로') },
+      annotations: WRITES,
+    },
+    async (a) => {
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const o = checkOut(a.outFile, undefined, '.pptx');
+      if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
+      const r = await runBroadcast(a.snapshot, a, LOCAL);
+      if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      const out = r.files[0];
+      if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
+      return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
+    },
+  );
+
+  server.registerTool(
+    'make_education_pptx',
+    {
+      title: '위험성평가 교육 교안(pptx) 만들기(로컬 전용)',
+      description: `${EDUCATION_DESC} 이미 있는 파일은 덮어쓰지 않는다.`,
+      inputSchema: { snapshot: educationSnapshotSchema, ...educationOpts, outFile: z.string().max(400).describe('저장할 새 pptx 파일 경로') },
+      annotations: WRITES,
+    },
+    async (a) => {
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const o = checkOut(a.outFile, undefined, '.pptx');
+      if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
+      const r = await runEducation(a.snapshot, a, LOCAL);
+      if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
       if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
       return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
@@ -524,9 +665,59 @@ function registerOfficeRemote(server) {
       annotations: REMOTE_MAKE,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       if ((a.snapshot?.photos ?? []).some((p) => p.file && !p.data)) return fail('원격판은 사진 경로(file)를 받지 않습니다. data(base64)로 주세요.');
-      return text(remoteOut(await runMeeting(a.snapshot, a, REMOTE)));
+      const r = await runMeeting(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
+    },
+  );
+
+  server.registerTool(
+    'make_tbm_pptx_bytes',
+    {
+      title: 'TBM 카드 덱(pptx) 만들기(base64)',
+      description: `${TBM_DESC} 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지.`,
+      inputSchema: { snapshot: tbmSnapshotSchema, ...tbmOpts },
+      annotations: REMOTE_MAKE,
+    },
+    async (a) => {
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const r = await runTbm(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
+    },
+  );
+
+  server.registerTool(
+    'make_broadcast_pptx_bytes',
+    {
+      title: '회의 결과 전파본(pptx) 만들기(base64)',
+      description: `${BROADCAST_DESC} 사진은 쓰지 않는다. 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지.`,
+      inputSchema: { snapshot: snapshotSchema, ...broadcastOpts },
+      annotations: REMOTE_MAKE,
+    },
+    async (a) => {
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const r = await runBroadcast(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
+    },
+  );
+
+  server.registerTool(
+    'make_education_pptx_bytes',
+    {
+      title: '위험성평가 교육 교안(pptx) 만들기(base64)',
+      description: `${EDUCATION_DESC} 결과 pptx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 결과는 ${REMOTE_OUT} 까지.`,
+      inputSchema: { snapshot: educationSnapshotSchema, ...educationOpts },
+      annotations: REMOTE_MAKE,
+    },
+    async (a) => {
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const r = await runEducation(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
     },
   );
 

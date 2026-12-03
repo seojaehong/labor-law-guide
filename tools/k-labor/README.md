@@ -145,7 +145,10 @@ npx -y k-labor call check_min_wage args.json --groups calc
 | `office` | `extract_xlsx_rows` / `extract_xlsx_rows_bytes` | 머리행 아래 행을 칸 주소·원문값·수식·캐시값·병합 출처와 함께 읽기(「높음 (6)」 같은 문자는 그대로) |
 | `office` | `fill_xlsx_template` / `fill_xlsx_template_bytes` | 원본 서식 그대로 지정 칸·행만 채우기 — 수식 캐시를 지우고 열 때 다시 계산하게 함, 채우기 전후 보존 비교(`preserved`) |
 | `office` | `make_xlsx_from_spec` / `make_xlsx_from_spec_bytes` | 사양(JSON)으로 서식 만들기 — 시트·열·머리행·병합·유효성 목록·틀고정·A4 가로 인쇄 |
-| `office` | `make_meeting_pptx` / `make_meeting_pptx_bytes` | 회의 스냅숏(JSON) → 위험성평가 회의 덱(pptx, A4 가로) — 회의 전 검토안 / 회의 후 확정본, 장마다 상태 배지·notes 근거 목록 |
+| `office` | `make_meeting_pptx` / `make_meeting_pptx_bytes` | 회의 스냅숏(JSON) → 위험성평가 회의 덱(pptx, 기본 A4 가로) — 회의 전 검토안 / 회의 후 확정본, 장마다 상태 배지·notes 근거 목록. `design`(quiet·field·app·report·story)을 주면 전 장이 그 디자인의 머리·목록 부품으로 바뀌고(글 언어 ko-KR, 기본 16:9), 글은 자르지 않고 칸을 늘리거나 장을 나눔 |
+| `office` | `make_tbm_pptx` / `make_tbm_pptx_bytes` | TBM 스냅숏(JSON) → 작업 전 안전점검(TBM) 카드 덱(pptx, 기본 A4 가로) — 작업마다 한 장, 위험 3개 이내·대책·확인 질문(입력 원문)·빈 서명란, 실은 것·뺀 것(picks). `design`(quiet·field·app·report·story)을 주면 전 장이 그 디자인의 머리·목록 부품으로 바뀌고(글 언어 ko-KR, 기본 16:9), 글은 자르지 않고 칸을 늘리거나 장을 나눔 |
+| `office` | `make_broadcast_pptx` / `make_broadcast_pptx_bytes` | 확정 회의 스냅숏 → 회의 결과 전파본(pptx, 기본 A4 가로) — 바뀐 위험·정한 대책(담당·기한)·의견 처리 결과·지난 대책 이행 결과·미룬 것·빈 공유 확인 서명란, 초안은 만들지 않음. `design`(quiet·field·app·report·story)을 주면 전 장(요약·바뀐 위험·대책·의견·이행·미룬 것·서명란)이 그 디자인 부품 배치로 바뀌고(글 언어 ko-KR · 기본 16:9 · A4 를 함께 주면 같은 배치를 위에서부터 그려 아래 여백이 남음), 담을 수 없는 분량은 축소 → 「외 N건」 → 다음 장 순으로 나누어 warnings 에 적음 |
+| `office` | `make_education_pptx` / `make_education_pptx_bytes` | 위험성평가 결과 → 안전보건교육 교안(pptx, 기본 A4 가로, 규칙 별표 5 제1호 가목·다목) — 결과 요약·주요 위험과 대책·사고 사례(출처 표시)·확인 문제(답은 노트)·빈 교육 확인 서명부. `design`(quiet·field·app·report·story)을 주면 전 장이 그 디자인의 머리·목록 부품으로 바뀌고(글 언어 ko-KR, 기본 16:9), 글은 자르지 않고 칸을 늘리거나 장을 나눔 |
 | `office` | `extract_pptx` / `extract_pptx_bytes` | pptx 의 장별 도형 글자·표·notes 읽기 |
 | `office` | `make_docx_from_markdown` / `make_docx_from_markdown_bytes` | 마크다운 → 워드(docx). 한글 변환과 같은 서식(휴먼명조·제목 크기·표·쪽번호), 줄간격 고정값, internal / tribunal, A4 세로·가로. 기관 양식 docx(`templateFile` / `templateBase64`)를 주면 그 모양만 가져온다 |
 | `office` | `extract_docx` / `extract_docx_bytes` | docx 의 문단·표 글자(문서 순서). 변경 추적·취소선·글자색·형광펜·메모·각주는 marks·warnings 로 알리고, 결과 글의 주민번호 모양은 가린다 |
@@ -276,8 +279,8 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 
 | 판 | 도구 | 입출력 |
 |---|---|---|
-| 로컬 전용(stdio) | `inspect_xlsx` · `extract_xlsx_rows` · `fill_xlsx_template` · `make_xlsx_from_spec` · `make_meeting_pptx` · `extract_pptx` · `extract_docx` · `make_docx_from_markdown` | 파일 경로. 입력 파일 20MB 까지(`make_docx_from_markdown` 의 markdownFile 은 UTF-8 2MB). 결과 파일은 **이미 있으면 쓰지 않습니다**(덮어쓰기 금지, 원본 경로에도 쓰지 않음) |
-| 원격(HTTP)판에도 실림 | `inspect_xlsx_bytes` · `extract_xlsx_rows_bytes` · `fill_xlsx_template_bytes` · `make_xlsx_from_spec_bytes` · `make_meeting_pptx_bytes` · `extract_pptx_bytes` · `extract_docx_bytes` · `make_docx_from_markdown_bytes` | base64. 서버에 파일을 남기지 않습니다 |
+| 로컬 전용(stdio) | `inspect_xlsx` · `extract_xlsx_rows` · `fill_xlsx_template` · `make_xlsx_from_spec` · `make_meeting_pptx` · `extract_pptx` · `make_tbm_pptx` · `make_broadcast_pptx` · `make_education_pptx` · `extract_docx` · `make_docx_from_markdown` | 파일 경로. 입력 파일 20MB 까지(`make_docx_from_markdown` 의 markdownFile 은 UTF-8 2MB). 결과 파일은 **이미 있으면 쓰지 않습니다**(덮어쓰기 금지, 원본 경로에도 쓰지 않음) |
+| 원격(HTTP)판에도 실림 | `inspect_xlsx_bytes` · `extract_xlsx_rows_bytes` · `fill_xlsx_template_bytes` · `make_xlsx_from_spec_bytes` · `make_meeting_pptx_bytes` · `extract_pptx_bytes` · `make_tbm_pptx_bytes` · `make_broadcast_pptx_bytes` · `make_education_pptx_bytes` · `extract_docx_bytes` · `make_docx_from_markdown_bytes` | base64. 서버에 파일을 남기지 않습니다 |
 
 - **크기 상한(base64 판)** — 입력은 디코드한 뒤 5MB, zip 을 푼 합계 50MB(zip 폭탄 방어), 결과도 5MB. 넘으면 `INPUT_TOO_LARGE`·`ZIP_TOO_LARGE`·`OUTPUT_TOO_LARGE` 코드로 돌려줍니다. 공개 원격 주소는 요청 본문 자체가 이보다 작게 막혀 있습니다.
 - **`needsReview: true`** — 이 엔진이 열지 않은 파일이라는 뜻입니다. 예외로 끝내지 않고 `reason` 을 붙여 돌려주며, 채우기 도구는 이런 입력이면 아무것도 쓰지 않습니다. 사람이 엑셀에서 열어 보고 `.xlsx` 로 다시 저장해 넣어 주세요.

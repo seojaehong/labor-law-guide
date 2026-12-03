@@ -162,8 +162,8 @@ describe('office 묶음 — 입력 오류', () => {
 describe('office 원격판 — base64 입출력', () => {
   const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
 
-  it('officeRemoteSafe 8개가 등록되고 title·readOnlyHint true', () => {
-    expect([...officeRemoteSafe].sort()).toEqual(['extract_docx_bytes', 'extract_pptx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'inspect_xlsx_bytes', 'make_docx_from_markdown_bytes', 'make_meeting_pptx_bytes', 'make_xlsx_from_spec_bytes']);
+  it('officeRemoteSafe 11개가 등록되고 title·readOnlyHint true', () => {
+    expect([...officeRemoteSafe].sort()).toEqual(['extract_docx_bytes', 'extract_pptx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'inspect_xlsx_bytes', 'make_broadcast_pptx_bytes', 'make_docx_from_markdown_bytes', 'make_education_pptx_bytes', 'make_meeting_pptx_bytes', 'make_tbm_pptx_bytes', 'make_xlsx_from_spec_bytes']);
     for (const n of officeRemoteSafe) {
       expect(tools.has(n), n).toBe(true);
       expect(cfgs.get(n)!.title, n).toBeTruthy();
@@ -300,6 +300,82 @@ describe('office 묶음 — 회의 PPTX', () => {
       expect(rb.base64).toBeUndefined();
     }));
 
+  it('원격 make_tbm_pptx_bytes — 작업별 카드, 실은 것·뺀 것(picks), 주민번호 모양은 멈춘다', async () => {
+    const TBM = {
+      site: '합성 사업장', workDate: '2026-12-02', basisDate: '2026-12-01',
+      tasks: [{ id: 'T-1', process: '합성 작업', hazards: [
+        { id: 'H-1', situation: '합성 위험 1', measures: ['대책 1'], acceptability: 'acceptable' },
+        { id: 'H-2', situation: '합성 위험 2', measures: ['대책 2'], acceptability: 'unacceptable' },
+      ] }],
+    };
+    const mk = await call('make_tbm_pptx_bytes', { snapshot: TBM, maxHazards: 1 });
+    expect(mk.ok).toBe(true);
+    expect(Buffer.from(mk.base64, 'base64').subarray(0, 2).toString('latin1')).toBe('PK');
+    expect(mk.picks).toEqual([{ taskId: 'T-1', shown: ['H-2'], omitted: ['H-1'] }]);
+    const rr = await call('make_tbm_pptx_bytes', { snapshot: { ...TBM, site: '900304-1234567' } });
+    expect(rr.ok).toBe(false);
+    expect(officeLocalOnly).toContain('make_tbm_pptx');
+    expect(cfgs.get('make_tbm_pptx')!.annotations!.readOnlyHint).toBe(false);
+  });
+
+  it('원격 make_broadcast_pptx_bytes — 확정 스냅숏만, 7장', async () => {
+    const FIN = { ...MEETING, kind: 'final', status: { label: '확정', version: 1 } };
+    const mk = await call('make_broadcast_pptx_bytes', { snapshot: FIN });
+    expect(mk.ok).toBe(true);
+    expect(mk.slides.map((s: { code: string }) => s.code)).toEqual(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7']);
+    const draft = await call('make_broadcast_pptx_bytes', { snapshot: { ...MEETING, status: { label: '초안' } } });
+    expect(draft.ok).toBe(false);
+    expect(cfgs.get('make_broadcast_pptx')!.annotations!.readOnlyHint).toBe(false);
+    const designed = await call('make_broadcast_pptx_bytes', { snapshot: FIN, design: 'report' });
+    expect(designed.ok).toBe(true);
+    const zip = await JSZip.loadAsync(Buffer.from(designed.base64, 'base64'));
+    expect(await zip.file('ppt/slides/slide1.xml')!.async('string')).toContain('name="part:summary-table"');
+  });
+
+  it('원격 회의·TBM·교안 bytes 도구 — design 을 넘기면 프리셋 머리(field 왼쪽 띠)·16:9, 없는 이름은 입력 오류', async () => {
+    const TBM = { site: '합성', workDate: '2026-12-02', basisDate: '2026-12-01', tasks: [{ id: 'T-1', process: '합성 작업', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['대책'] }] }] };
+    const ED = { site: '합성', basisDate: '2026-11-20', educationDate: '2026-12-01', course: 'regular', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'] }] };
+    const FIN = { ...MEETING, kind: 'final', status: { label: '확정', version: 1 } };
+    for (const [tool, snapshot, extra] of [
+      ['make_meeting_pptx_bytes', MEETING, { kind: 'pre' }],
+      ['make_meeting_pptx_bytes', FIN, { kind: 'final' }],
+      ['make_tbm_pptx_bytes', TBM, {}],
+      ['make_education_pptx_bytes', ED, {}],
+    ] as const) {
+      const r = await call(tool, { snapshot, ...extra, design: 'field' });
+      expect(r.ok, `${tool} ${JSON.stringify(r).slice(0, 300)}`).toBe(true);
+      const zip = await JSZip.loadAsync(Buffer.from(r.base64, 'base64'));
+      expect(await zip.file('ppt/presentation.xml')!.async('string'), tool).toMatch(/<p:sldSz cx="12192000" cy="6858000"/);
+      expect(await zip.file('ppt/slides/slide1.xml')!.async('string'), tool).toContain('name="head:left-band"');
+      const bad = await call(tool, { snapshot, ...extra, design: 'neon' });
+      expect(bad.ok, tool).toBe(false);
+    }
+  });
+
+  it('회의·TBM·교안 도구 설명도 design 을 주면 16:9 임을 말한다', () => {
+    for (const n of ['make_meeting_pptx', 'make_meeting_pptx_bytes', 'make_tbm_pptx', 'make_tbm_pptx_bytes', 'make_education_pptx', 'make_education_pptx_bytes']) {
+      const d = (cfgs.get(n) as { description: string }).description;
+      expect(d, n).toMatch(/design[^.]*16:9/);
+    }
+  });
+
+  it('전파본 도구 설명은 design 을 주면 16:9 임을 말한다(「기본 A4 가로」만 말하지 않음)', () => {
+    for (const n of ['make_broadcast_pptx', 'make_broadcast_pptx_bytes']) {
+      const d = (cfgs.get(n) as { description: string }).description;
+      expect(d, n).toMatch(/design[^.]*16:9/);
+    }
+  });
+
+  it('원격 make_education_pptx_bytes — 정기교육 교안, 입력 오류는 ok false', async () => {
+    const ED = { site: '합성', basisDate: '2026-11-20', educationDate: '2026-12-01', course: 'regular', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'] }], quiz: [{ question: '합성 질문' }] };
+    const mk = await call('make_education_pptx_bytes', { snapshot: ED });
+    expect(mk.ok).toBe(true);
+    expect(mk.slides.map((s: { code: string }) => s.code)).toEqual(['E1', 'E2', 'E3', 'E5', 'E6']);
+    const bad = await call('make_education_pptx_bytes', { snapshot: { ...ED, hazards: [] } });
+    expect(bad.ok).toBe(false);
+    expect(cfgs.get('make_education_pptx')!.annotations!.readOnlyHint).toBe(false);
+  });
+
   it('원격 make_meeting_pptx_bytes → extract_pptx_bytes', async () => {
     const mk = await call('make_meeting_pptx_bytes', { snapshot: MEETING });
     expect(mk.ok).toBe(true);
@@ -340,6 +416,85 @@ describe('office 묶음 — 회의 PPTX', () => {
       expect(r.ok).toBe(false);
       expect(fs.existsSync(out)).toBe(false);
     }));
+
+  it('design 선택값은 네 덱 도구가 같은 스키마를 쓰고, 변환 작업자 README 의 pptx op 넷도 design? 를 적는다(G4 16)', () => {
+    type WithSchema = { inputSchema: Record<string, unknown> };
+    const d = (n: string) => (cfgs.get(n) as unknown as WithSchema).inputSchema.design;
+    for (const n of ['make_tbm_pptx', 'make_broadcast_pptx', 'make_education_pptx', 'make_broadcast_pptx_bytes']) expect(d(n), n).toBe(d('make_meeting_pptx'));
+    const readme = fs.readFileSync(path.join(process.cwd(), 'tools/convert-worker/README.md'), 'utf8');
+    for (const op of ['pptx.meeting', 'pptx.tbm', 'pptx.broadcast', 'pptx.education']) {
+      const row = readme.split(/\r?\n/).find((l) => l.startsWith(`| \`${op}\``));
+      expect(row, op).toBeTruthy();
+      expect(row, op).toContain('design?');
+    }
+  });
+
+  // G4 1 — 입력 검사(JSON 한 줄·ASCII 대시)를 지나도 만든 덱의 장·발표자 메모 글에 주민번호 모양이 생기면 막는다(합성 값)
+  describe('결과 덱 글의 주민번호 모양 — pptx 도구 8개', () => {
+    const DASH = '900101–1234567'; // 엔대시 — 입력 검사는 지나고 그려진 글에서 잡힌다
+    const WIDE = '９００１０１-１２３４５６７'; // 전각 숫자
+    const ANCHOR = { id: 'A-1', source: '900101', location: '1234567' }; // 두 칸이 메모 한 줄에 이어진다
+    const FIN = { ...MEETING, kind: 'final', status: { label: '확정', version: 1 } };
+    const TBM = { site: '합성 사업장', workDate: '2026-12-02', basisDate: '2026-12-01', tasks: [{ id: 'T-1', process: '합성 작업', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'], anchors: ['A-1'] }] }] };
+    const ED = { site: '합성 사업장', basisDate: '2026-11-20', educationDate: '2026-12-01', course: 'regular', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'] }], quiz: [{ question: '합성 질문', answer: '합성 답' }] };
+    const cases: [string, Record<string, unknown>, string][] = [
+      ['make_meeting_pptx', { snapshot: { ...MEETING, site: DASH } }, '장 — 엔대시'],
+      ['make_meeting_pptx', { snapshot: { ...MEETING, site: WIDE } }, '장 — 전각'],
+      ['make_meeting_pptx', { snapshot: { ...MEETING, anchors: [ANCHOR] } }, '메모 — 근거 출처+위치'],
+      ['make_meeting_pptx', { snapshot: { ...FIN, anchors: [ANCHOR] }, kind: 'final' }, '확정본 메모 — 근거 출처+위치'],
+      ['make_tbm_pptx', { snapshot: { ...TBM, site: DASH } }, '장 — 엔대시'],
+      ['make_tbm_pptx', { snapshot: { ...TBM, anchors: [ANCHOR] } }, '메모 — 근거 출처+위치'],
+      ['make_tbm_pptx', { snapshot: { ...TBM, anchors: [ANCHOR] }, design: 'quiet' }, '프리셋 메모 — 근거 출처+위치'],
+      ['make_broadcast_pptx', { snapshot: { ...FIN, site: DASH } }, '장 — 엔대시'],
+      ['make_broadcast_pptx', { snapshot: { ...FIN, site: DASH }, design: 'report' }, '프리셋 장 — 엔대시'],
+      ['make_education_pptx', { snapshot: { ...ED, site: DASH } }, '장 — 엔대시'],
+      ['make_education_pptx', { snapshot: { ...ED, quiz: [{ question: '합성 질문', answer: DASH }] } }, '메모 — 확인 문제 답'],
+      ['make_education_pptx', { snapshot: { ...ED, quiz: [{ question: '합성 질문', answer: DASH }] }, design: 'field' }, '프리셋 메모 — 확인 문제 답'],
+    ];
+    for (const [tool, args, what] of cases)
+      it(`${tool} · ${tool}_bytes — ${what}`, () =>
+        withDir(async (dir) => {
+          const out = path.join(dir, 'rrn.pptx');
+          const r = await call(tool, { ...args, outFile: out });
+          expect(r.ok, JSON.stringify(r).slice(0, 200)).toBe(false);
+          expect(r.code).toBe('RRN_BLOCKED');
+          expect(r.slides).toBeUndefined();
+          expect(fs.existsSync(out)).toBe(false);
+          const rb = await call(`${tool}_bytes`, args);
+          expect(rb.ok, JSON.stringify(rb).slice(0, 200)).toBe(false);
+          expect(rb.code).toBe('RRN_BLOCKED');
+          expect(rb.base64).toBeUndefined();
+          expect(rb.slides).toBeUndefined();
+        }));
+
+    it('fontFace 에 주민번호 모양이 있으면 입력에서 멈춘다(글꼴 이름은 장 글이 아니라 결과 검사에 안 잡힌다)', () =>
+      withDir(async (dir) => {
+        for (const [tool, snapshot] of [['make_meeting_pptx', MEETING], ['make_tbm_pptx', TBM], ['make_broadcast_pptx', FIN], ['make_education_pptx', ED]] as const) {
+          const out = path.join(dir, `${tool}.pptx`);
+          const r = await call(tool, { snapshot, fontFace: DASH, outFile: out });
+          expect(r.ok, tool).toBe(false);
+          expect(r.code, tool).toBe('RRN_BLOCKED');
+          expect(fs.existsSync(out), tool).toBe(false);
+          const rb = await call(`${tool}_bytes`, { snapshot, fontFace: DASH });
+          expect(rb.ok, tool).toBe(false);
+          expect(rb.code, tool).toBe('RRN_BLOCKED');
+          expect(rb.base64, tool).toBeUndefined();
+        }
+      }));
+
+    it('같은 입력에 주민번호 모양이 없으면 그대로 만든다(오탐 없음)', async () => {
+      for (const [tool, args] of [
+        ['make_meeting_pptx_bytes', { snapshot: MEETING }],
+        ['make_tbm_pptx_bytes', { snapshot: { ...TBM, anchors: [{ id: 'A-1', source: '합성 평가표', location: '시트1!B5' }] } }],
+        ['make_broadcast_pptx_bytes', { snapshot: FIN }],
+        ['make_education_pptx_bytes', { snapshot: ED }],
+      ] as const) {
+        const r = await call(tool, args);
+        expect(r.ok, tool).toBe(true);
+        expect(r.base64, tool).toBeTruthy();
+      }
+    });
+  });
 });
 
 describe('office 묶음 — 워드(docx) 만들기', () => {
