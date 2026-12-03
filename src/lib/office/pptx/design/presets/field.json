@@ -1,7 +1,6 @@
 {
   "id": "field",
   "name": "현장 게시판",
-  "source": "c2-field (261128 시안)",
   "head": {
     "shape": "left-band",
     "left": 280, "right": 1840,
@@ -41,6 +40,5 @@
       "dateBoxW": 344, "datePx": 44
     }
   },
-  "overflowOrder": ["abbreviate", "shrink-once", "more-count", "next-slide"],
-  "unverified": ["위험 줄무늬는 pptxgenjs 에 무늬 채우기가 없어 검정·노랑 띠를 번갈아 쌓아 흉내 냈다", "흑백 인쇄 실측 안 함"]
+  "overflowOrder": ["abbreviate", "shrink-once", "more-count", "next-slide"]
 }

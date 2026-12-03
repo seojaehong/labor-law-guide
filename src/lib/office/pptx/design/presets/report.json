@@ -1,7 +1,6 @@
 {
   "id": "report",
   "name": "공문 보고서형",
-  "source": "c4-report (261128 시안)",
   "head": {
     "shape": "ribbon",
     "left": 96, "right": 1824,

@@ -11,9 +11,11 @@ import { drawList, drawListEmpty, fitKeepCols, listLayout, type ListRow, type Li
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, statusTone, type Kit, type Page } from './design/deck';
-import { deckOptErrors } from './deck-common';
+import { deckOptErrors, neutralDocProps } from './deck-common';
 
 export const MEETING_TEMPLATE_VERSION = 'meeting-v0';
+/** 문서 속성 제목 — 덱 종류 고정 글(입력 글을 넣지 않는다) */
+const DOC_TITLE = '위험성평가 회의 자료';
 
 export type MeetingStatus = { label: '초안' } | { label: '확정'; version: number };
 
@@ -404,6 +406,7 @@ export async function makeMeetingPptx(
   if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap);
 
   const pptx = new PptxGenJS();
+  neutralDocProps(pptx, DOC_TITLE);
   let W = 11.69;
   let H = 8.27;
   if (opts.layout === '16:9') {
@@ -438,7 +441,7 @@ export async function makeMeetingPptx(
     slide.background = { color: T.colors.bg };
     const label = title.replace(/^[PF]\d+\s*/, '');
     if (cover) {
-      // 카탈로그 1 표지 — 오른쪽 1/3 남색 패널을 먼저 깔고(배지가 그 위에 온다), 큰 제목이 title 도형
+      // 표지 — 오른쪽 1/3 남색 패널을 먼저 깔고(배지가 그 위에 온다), 큰 제목이 title 도형
       slide.addShape(pptx.ShapeType.rect, { x: coverPanelX, y: 0, w: W - coverPanelX, h: H, fill: { color: T.colors.primary }, line: { color: T.colors.primary, width: 0 } });
       slide.addText(cover, { objectName: 'title', x: 0.7, y: 2.3, w: coverPanelX - 1.2, h: 0.9, fontFace, fontSize: T.typeScale.cover, bold: true, color: T.colors.primary });
     } else {
@@ -499,7 +502,7 @@ export async function makeMeetingPptx(
 
   // P1 표지
   if (pre) {
-    // 카탈로그 1 표지 — 왼쪽 제목·메타, 오른쪽 1/3 남색 패널(회차·상태)
+    // 표지 — 왼쪽 제목·메타, 오른쪽 1/3 남색 패널(회차·상태)
     const { slide } = newSlide('P1', 'P1 표지', [], undefined, '회의 전 검토안');
     const panelX = coverPanelX;
     slide.addText([
@@ -528,7 +531,7 @@ export async function makeMeetingPptx(
 
   // P2 회의 개요
   if (pre) {
-    // 카탈로그 2 목차형 — 왼쪽 큰 번호 의제 목록, 오른쪽 참석 예정 표 + 안전 사례 상자
+    // 목차형 — 왼쪽 큰 번호 의제 목록, 오른쪽 참석 예정 표 + 안전 사례 상자
     const { slide } = newSlide('P2', 'P2 회의 개요', []);
     const agenda = snapshot.agenda?.length
       ? snapshot.agenda
@@ -564,7 +567,7 @@ export async function makeMeetingPptx(
     const count = (st: string) => snapshot.prior.filter((p) => p.status === st).length;
     const candidates = snapshot.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed').length;
     const unchanged = snapshot.hazards.filter((h) => h.kind === 'unchanged').length;
-    // 카탈로그 5 KPI 큰 숫자 3개 — 전회 조치(C) · 신규·변경 후보(P) · 결정 필요(A). 강조는 한 곳: 못 끝낸 전회 조치가 있으면 그 카드
+    // KPI 큰 숫자 3개 — 전회 조치(C) · 신규·변경 후보(P) · 결정 필요(A). 강조는 한 곳: 못 끝낸 전회 조치가 있으면 그 카드
     const total = snapshot.prior.length;
     const done = count('완료');
     const open = total - done;
@@ -636,7 +639,7 @@ export async function makeMeetingPptx(
     const done = snapshot.prior.filter((p) => p.status === '완료');
     if (!done.length) emptyNote(newSlide('P5', 'P5 조치 전·후 — 해당 항목 없음', []).slide, '전회 조치 중 완료된 항목이 없어 전·후 비교 장이 없습니다');
     for (const p of done) {
-      // 카탈로그 6 As-Is/To-Be — 왼쪽 회색 머리 「조치 전」, 오른쪽 남색 머리 「조치 후」, 가운데 화살표
+      // As-Is/To-Be — 왼쪽 회색 머리 「조치 전」, 오른쪽 남색 머리 「조치 후」, 가운데 화살표
       const { slide, no } = newSlide('P5', `P5 조치 전·후 — ${p.id}`, uniq([p.anchors]), `${p.id}  ${p.hazard}`);
       check(no, 'P5', p.id, 'hazard', p.hazard, contentW, 1, T.typeScale.lead);
       const gapX = 0.5;
@@ -816,7 +819,7 @@ export async function makeMeetingPptx(
 
     // F1 표지
     {
-      // 카탈로그 1 표지 — P1 과 같은 틀, 오른쪽 패널에 회차·확정 버전·다음 적용기간
+      // 표지 — P1 과 같은 틀, 오른쪽 패널에 회차·확정 버전·다음 적용기간
       const { slide } = newSlide('F1', 'F1 표지', [], undefined, '회의 후 확정본');
       const panelX = coverPanelX;
       slide.addText([
@@ -1072,6 +1075,7 @@ async function makeMeetingDesign(
 ): Promise<MeetingPptxResult> {
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pptx = new PptxGenJS();
+  neutralDocProps(pptx, DOC_TITLE);
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
   const X = D.head.left;

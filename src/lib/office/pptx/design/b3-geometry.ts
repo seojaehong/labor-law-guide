@@ -97,7 +97,7 @@ export function b3Fields(d: DeckDesign, s: DesignScale, a: B3Text, o: Opt): Fiel
   return [f('risk', a.risk, iw, px, 2), f('measure', a.measure, iw, px, slot.measureMaxLines), f('owner', a.owner, iw, px, 1)];
 }
 
-/** story 카드 안 줄높이·칸 사이(시안 c5-story: line-height 1.3 · gap 22px) */
+/** story 카드 안 줄높이·칸 사이(line-height 1.3 · gap 22px) */
 export const STORY_LINE = 1.3;
 export const STORY_GAP = 22;
 
@@ -200,7 +200,7 @@ export function b3PageLayout(d: DeckDesign, s: DesignScale, items: B3Text[], o: 
   const cardW = storyCardW(d, count);
   const per = items.map((a) => {
     const fields = fitsOf(a);
-    // 시안(c5 .card gap 22 · .field.act padding-top 22 · 줄높이 1.3) — 위험 칸은 글 줄 수만큼, 그 아래 22px 에 구분선
+    // 카드 칸 사이 22 · 대책 칸 위 여백 22 · 줄높이 1.3 — 위험 칸은 글 줄 수만큼, 그 아래 22px 에 구분선
     const riskH = fields.risk.need * STORY_LINE * px;
     const measureH = Math.max(px * 4, fields.measure.need * STORY_LINE * px);
     const ownerH = Math.max(40, lh(fields.owner));

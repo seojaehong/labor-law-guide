@@ -1,12 +1,12 @@
 // 위험성평가 교육 교안 — 우리 사업장 위험성평가 결과를 근로자 안전보건교육 자료로 다시 그린다(전파 덱 3종 중 3).
-// 근거(261127 법제처 원문 확인, MST 288431 · 시행 2026-08-01): 산업안전보건법 시행규칙 별표 5
+// 근거(시행 2026-08-01): 산업안전보건법 시행규칙 별표 5
 //   제1호 가목(근로자 정기교육)·다목(채용 시 교육 및 작업내용 변경 시 교육) 「위험성 평가에 관한 사항」 · 고시 제17조②.
 // 문장은 입력 원문 그대로(지어 쓰지 않음). 사례는 입력이 준 것만, 출처를 장에 적는다. 서명부는 빈칸. fs·네트워크 없음.
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
-import { deckOptErrors } from './deck-common';
+import { deckOptErrors, neutralDocProps } from './deck-common';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { drawHead, summaryHeadline, type HeadlinePart } from './design/head';
 import { drawB1, type Kpi } from './design/parts';
@@ -168,6 +168,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const course = COURSE[s.course];
   const warnings: string[] = [];
   const pptx = new PptxGenJS();
+  neutralDocProps(pptx, '위험성평가 교육');
   let W = 11.69;
   let H = 8.27;
   if (opts.layout === '16:9') {
@@ -363,6 +364,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   const overflow: OverflowEstimate[] = [];
   const slides: EducationSlideInfo[] = [];
   const pptx = new PptxGenJS();
+  neutralDocProps(pptx, '위험성평가 교육');
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
   const X = D.head.left;

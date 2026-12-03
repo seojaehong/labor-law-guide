@@ -1,7 +1,6 @@
 {
   "id": "app",
   "name": "앱 카드",
-  "source": "c3-app (261128 시안)",
   "head": {
     "shape": "pill-meta",
     "left": 120, "right": 1800,

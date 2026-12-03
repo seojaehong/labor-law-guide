@@ -1,7 +1,7 @@
 // 덱 디자인 프리셋 — 「디자인 = 제목 영역 모양 + 색·글자 토큰 + 장 코드별 부품 배치」를 데이터로 둔다.
-// 값의 정본은 같은 폴더 presets/*.json(1920×1080px 시안 좌표). 슬라이드 인치 환산은 designScale 한 곳에서만 한다.
-// 시안 5종(quiet·field·app·report·story)은 2026-11-28 채택본(deck_comps c1~c5)에서 옮겼다.
-// 원리 참고: 장 배치 「부품 + 규격 데이터」 분리 · 제목 영역 분리 · 넘침 순서 고정 · needs 거르기(벤치마킹 보고서 §6 1·2·3·14).
+// 값의 정본은 같은 폴더 presets/*.json(1920×1080 디자인 px 좌표). 슬라이드 인치 환산은 designScale 한 곳에서만 한다.
+// 프리셋 5종 — quiet·field·app·report·story.
+// 짜는 원리: 장 배치는 「부품 + 규격 데이터」로 나눈다 · 제목 영역을 따로 둔다 · 넘침 순서를 고정한다 · 배치에 필요한 값(needs)이 빈 입력은 거른다.
 // fs·네트워크 없음.
 import QUIET from './presets/quiet.json';
 import FIELD from './presets/field.json';
@@ -93,7 +93,6 @@ export interface DesignSlotB3 {
 export interface DeckDesign {
   id: DesignId;
   name: string;
-  source: string;
   head: DesignHead;
   foot: { y: number; h: number; rule: boolean; rulePx: number; color: DesignColorKey };
   tokens: {
@@ -108,7 +107,6 @@ export interface DeckDesign {
   textPairs: [DesignColorKey, DesignColorKey][];
   slots: { B1: DesignSlotB1; B3: DesignSlotB3 };
   overflowOrder: OverflowStep[];
-  unverified?: string[];
 }
 
 const PRESETS: Record<DesignId, DeckDesign> = {
@@ -217,7 +215,7 @@ export function contrastRatio(a: string, b: string): number {
   return (x + 0.05) / (y + 0.05);
 }
 
-/** quiet 히어로(첫 요약 수) 칸 — 폭 600px · 보통 크기 tokens.type.hero · 한 번 줄일 때 하한 200px(c1 시안) */
+/** quiet 히어로(첫 요약 수) 칸 — 폭 600px · 보통 크기 tokens.type.hero · 한 번 줄일 때 하한 200px */
 export const HERO_BOX = Object.freeze({ wPx: 600, minPx: 200 });
 
 /** 폭이 고정된 글자 칸 — 요약 수(「1/2」)와 기한(YYYY-MM-DD). capacityOf 로 한 줄 폭을 잰다. hero 는 kpi-hero-list 일 때만 */

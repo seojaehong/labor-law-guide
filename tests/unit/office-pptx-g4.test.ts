@@ -7,7 +7,9 @@ import { makeEducationPptx, type EducationSnapshot } from '../../src/lib/office/
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
 import { DEFAULT_LIMITS, makeBroadcastPptx as libBroadcast, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '@/lib/office';
-import { DESIGN_IDS, designsFor } from '../../src/lib/office/pptx/design';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { DESIGN_IDS, designsFor, getDeckDesign } from '../../src/lib/office/pptx/design';
 import { education, meetingFinal, tbm } from './office-pptx-decks.fixture';
 
 const tbmOne = (h: Record<string, unknown>): TbmSnapshot => ({
@@ -359,6 +361,41 @@ describe('11 — designsFor tbm 은 확인 질문이 길어 첫 장에 서명란
       expect(deck.warnings.some((w) => w.includes('서명란 자리가 없다')), x.id).toBe(false);
     }
   });
+});
+
+describe('14 — 공개 프리셋·덱 파일에 내부 메모·만든 도구 이름이 나가지 않는다', () => {
+  it('getDeckDesign 결과에 source·unverified 가 없다', () => {
+    for (const id of DESIGN_IDS) {
+      const d = getDeckDesign(id) as unknown as Record<string, unknown>;
+      expect(Object.hasOwn(d, 'source'), id).toBe(false);
+      expect(Object.hasOwn(d, 'unverified'), id).toBe(false);
+    }
+  });
+  it('프리셋 JSON 원문에 시안 번호·「실측」 메모가 없다(번들에 그대로 실린다)', () => {
+    for (const id of DESIGN_IDS) {
+      const raw = readFileSync(path.join(process.cwd(), `src/lib/office/pptx/design/presets/${id}.json`), 'utf8');
+      expect(raw, id).not.toMatch(/시안|실측|c[1-5]-/);
+    }
+  });
+  const decks = [
+    ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],
+    ['TBM', (o: Record<string, unknown>) => makeTbmPptx(tbm(), o)],
+    ['전파본', (o: Record<string, unknown>) => makeBroadcastPptx(meetingFinal(), o)],
+    ['교안', (o: Record<string, unknown>) => makeEducationPptx(education(), o)],
+  ] as const;
+  for (const [name, make] of decks)
+    for (const design of [undefined, 'report'] as const)
+      it(`문서 속성(docProps) 중립값 — ${name} ${design ?? '기본'}`, async () => {
+        const r = await make(design ? { design } : {});
+        const zip = await JSZip.loadAsync(r.bytes!);
+        const core = await zip.file('docProps/core.xml')!.async('string');
+        const app = await zip.file('docProps/app.xml')!.async('string');
+        expect(core + app).not.toMatch(/PptxGenJS/i);
+        expect(core).toMatch(/<dc:creator><\/dc:creator>/);
+        expect(app).toMatch(/<Company><\/Company>/);
+        // 제목은 덱 종류 고정 글(입력 글이 아니다 — 주민번호 검사 밖 표면을 만들지 않는다)
+        expect(core).not.toContain('합성');
+      });
 });
 
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {

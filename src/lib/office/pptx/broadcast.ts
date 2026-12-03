@@ -13,7 +13,7 @@ import { b3PageLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
-import { deckOptErrors } from './deck-common';
+import { deckOptErrors, neutralDocProps } from './deck-common';
 
 export const BROADCAST_TEMPLATE_VERSION = 'broadcast-v0';
 
@@ -130,6 +130,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const warnings: string[] = [];
   const pptx = new PptxGenJS();
+  neutralDocProps(pptx, '위험성평가 결과 전파');
   let W = 11.69;
   let H = 8.27;
   if (opts.layout === '16:9' || (D && opts.layout === undefined)) {

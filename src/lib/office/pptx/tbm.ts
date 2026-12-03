@@ -11,7 +11,7 @@ import { koSlide } from './design/lang';
 import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
-import { deckOptErrors } from './deck-common';
+import { deckOptErrors, neutralDocProps } from './deck-common';
 
 export const TBM_TEMPLATE_VERSION = 'tbm-v0';
 
@@ -202,6 +202,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
   const anchorMap = new Map((snapshot.anchors ?? []).map((a) => [a.id, a]));
 
   const pptx = new PptxGenJS();
+  neutralDocProps(pptx, '작업 전 안전점검(TBM)');
   let W = 11.69;
   let H = 8.27;
   if (opts.layout === '16:9') {
@@ -379,6 +380,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
   const picks: TbmPick[] = [];
   const anchorMap = new Map((snapshot.anchors ?? []).map((a) => [a.id, a]));
   const pptx = new PptxGenJS();
+  neutralDocProps(pptx, '작업 전 안전점검(TBM)');
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
   const X = D.head.left;

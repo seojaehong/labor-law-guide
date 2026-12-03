@@ -1,7 +1,6 @@
 {
   "id": "story",
   "name": "전후 흐름",
-  "source": "c5-story (261128 시안)",
   "head": {
     "shape": "capsule",
     "left": 120, "right": 1800,

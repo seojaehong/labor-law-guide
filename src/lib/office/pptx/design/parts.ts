@@ -185,7 +185,7 @@ export function drawB1(c: Ctx, kpis: Kpi[], o: B1Options = {}): PartResult {
     const block = (x: number, y: number, w: number, h: number) =>
       slide.addShape(pptx.ShapeType.roundRect, { objectName: 'part:before-after', x: s.x(x), y: s.y(y), w: s.x(w), h: s.y(h), rectRadius: s.y(24), fill: { color: C('surface') }, line: { color: C('line'), width: Math.max(0.5, s.pt(1)) } });
     const label = (text: string, x: number, y: number, w: number) => slide.addText(text, { x: s.x(x), y: s.y(y), w: s.x(w), h: s.y(40), fontFace, fontSize: s.pt(t.meta), bold: true, color: C('ink2'), margin: 0 });
-    // 시안(c5 .before .kpi) — 「바뀐 것」은 숫자 칸 120px·간격 32px, 위험 표시(⚠)는 라벨 위에 쌓는다
+    // story 조치 전 요약 수 — 「바뀐 것」은 숫자 칸 120px·간격 32px, 위험 표시(⚠)는 라벨 위에 쌓는다
     const row = (k: Kpi, x: number, y: number, w: number, muted: boolean, numW = slot.valueBoxW, numGap = 16) => {
       slide.addText(k.value, { x: s.x(x), y: s.y(y), w: s.x(numW), h: s.y(rowH), fontFace, fontSize: value(k, numW, slot.valuePx, slot.valueMinPx), bold: true, color: muted ? C('ink2') : C('ink'), valign: 'middle', margin: 0 });
       const lx = x + numW + numGap;

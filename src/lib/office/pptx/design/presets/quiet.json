@@ -1,7 +1,6 @@
 {
   "id": "quiet",
   "name": "고요",
-  "source": "c1-quiet (261128 시안)",
   "head": {
     "shape": "plain",
     "left": 160, "right": 1760,
