@@ -11,7 +11,7 @@ import { koSlide } from './design/lang';
 import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
-import { deckOptErrors, neutralDocProps } from './deck-common';
+import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
 
 export const TBM_TEMPLATE_VERSION = 'tbm-v0';
 
@@ -29,6 +29,10 @@ export interface TbmHazard {
   seriousConcern?: boolean;
   frequency?: number;
   severity?: number;
+  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. 지금은 받아서 검사만 하고 장에 그리지 않는다 */
+  residualFrequency?: number | null;
+  /** 대책 뒤 강도(1~5 정수, 선택, null = 없음) — residualFrequency 와 짝 */
+  residualSeverity?: number | null;
   grade?: string;
   anchors?: string[];
 }
@@ -109,6 +113,7 @@ export function hazardErrors(h: unknown, ht: string): string[] {
   if (!isStrs(hz.measures)) e.push(`${ht}.measures: 글자 배열 필수`);
   for (const k of ['cause', 'consequence', 'grade']) if (!optStr(hz[k])) e.push(`${ht}.${k}: 글자여야 한다`);
   for (const k of ['frequency', 'severity']) if (!optNum(hz[k])) e.push(`${ht}.${k}: 숫자여야 한다`);
+  e.push(...residualErrors(hz, ht));
   if (hz.acceptability !== undefined && !isAcceptability(hz.acceptability)) e.push(`${ht}.acceptability: unacceptable·conditional·acceptable 중 하나`);
   if (hz.kind !== undefined && !['new', 'changed', 'unchanged'].includes(hz.kind as string)) e.push(`${ht}.kind: new·changed·unchanged 중 하나`);
   if (hz.seriousConcern !== undefined && typeof hz.seriousConcern !== 'boolean') e.push(`${ht}.seriousConcern: 참·거짓이어야 한다`);

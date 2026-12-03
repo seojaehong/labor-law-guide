@@ -3,6 +3,7 @@
 // ★ Result 를 돌려주는 입구는 던지지 않는다. 던지는 순수 함수는 셋뿐이다 —
 //   getDeckTheme(잘못된 입력에 DeckThemeError, code INVALID_ARGS) · getDeckDesign(없는 디자인 이름) · designsFor(없는 덱 종류 글자, TypeError).
 //   designsFor 는 그 밖의 이상한 입력(null 원소·없는 디자인 이름)에는 던지지 않고 ok:false 와 이유를 돌린다.
+//   describeDeckDesignOptions·deckDesignOptionErrors 는 어떤 입력에도 던지지 않는다.
 //   한도(Limits)는 부르는 쪽이 전부 주입한다(DEFAULT_LIMITS 를 그대로 넘겨도 된다).
 // ★ PRESERVATION_LOSS 는 경고 + 바이트 반환이 기본이고, strict:true 일 때만 실패다.
 // fs·네트워크 없음. MCP SDK·popbill·tesseract 의존 없음.
@@ -53,8 +54,11 @@ export type { BroadcastOptions, BroadcastSlideInfo, OpinionResult } from './pptx
 export type { EducationCase, EducationCourse, EducationOptions, EducationQuiz, EducationSlideInfo, EducationSnapshot, EducationSummary } from './pptx/education';
 export type { TbmSnapshot, TbmTask, TbmHazard, TbmAcceptability, TbmOptions, TbmSlideInfo, TbmPick } from './pptx/tbm';
 // 덱 디자인 프리셋(quiet·field·app·report·story) — 프리셋 데이터와 「이 스냅숏을 담을 수 있나」 거르기
-export { DESIGN_IDS, DESIGN_DECK_KINDS, getDeckDesign, designsFor, designErrors, contrastRatio } from './pptx/design/index';
-export type { DesignId, DesignDeckKind, DeckDesign, DesignFit } from './pptx/design/index';
+export { DESIGN_IDS, DESIGN_DECK_KINDS, DESIGN_VISIBILITY, getDeckDesign, designsFor, designErrors, contrastRatio } from './pptx/design/index';
+export type { DesignId, DesignDeckKind, DeckDesign, DesignFit, DesignVisibility } from './pptx/design/index';
+// 덱 디자인 선택지 — 고를 수 있는 프리셋·디자인 기능 축의 JSON 스키마와 값 검사(둘 다 던지지 않는다)
+export { describeDeckDesignOptions, deckDesignOptionErrors } from './pptx/design/options';
+export type { DeckDesignOptions, DeckDesignOptionsDescription, DeckDesignOptionsSchema, DesignAxisSchema } from './pptx/design/options';
 export type { DocxMakeSettings, DocxOrientation } from './docx/make';
 export type { DocxBlock, DocxMarks } from './docx/extract';
 // 덱 테마 계약 — 순수 함수라 결과 틀(run) 밖에서 바로 내보낸다. 잘못된 입력은 DeckThemeError 를 던진다

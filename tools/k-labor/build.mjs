@@ -164,6 +164,8 @@ try {
     }
   };
   addJs(typesDir);
+  // 라이선스 고지 전문 — 묶음에 실린 제3자 자료(아이콘 등)의 고지. 작업자 이미지는 dist/office 만 복사하므로 그 안에 둔다
+  fs.copyFileSync(path.join(here, 'THIRD_PARTY_NOTICES.md'), path.join(tmp, 'office', 'THIRD_PARTY_NOTICES.md'));
   info.officeSha256 = sha256(fs.readFileSync(officeOut));
 
   // 퇴고 가벼운 실행 파일 — 발송 게이트가 문서마다 부른다. server.mjs 는 모든 묶음의 의존성을 읽어 뜨는 데 2초가 넘어,
