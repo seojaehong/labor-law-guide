@@ -137,6 +137,15 @@ function validate(s: unknown, opts: EducationOptions): string[] {
   return e;
 }
 
+/** 한 장에 싣는 확인 문제 수 */
+const QUIZ_SHOWN = 5;
+/** 확인 문제 — 앞 QUIZ_SHOWN 개만 싣고, 넘으면 조용히 버리지 않고 경고 */
+function quizShown(s: EducationSnapshot, warnings: string[]): NonNullable<EducationSnapshot['quiz']> {
+  const all = s.quiz ?? [];
+  if (all.length > QUIZ_SHOWN) warnings.push(`확인 문제 ${all.length}개 중 ${QUIZ_SHOWN}개만 실었다 — 나머지 ${all.length - QUIZ_SHOWN}개는 장에 없다`);
+  return all.slice(0, QUIZ_SHOWN);
+}
+
 export function summarize(hazards: TbmHazard[]): EducationSummary {
   const count = (a?: string) => hazards.filter((h) => h.acceptability === a).length;
   const by = new Map<string, number>();
@@ -279,7 +288,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
 
   // E5 확인 문제 — 입력 원문, 없으면 빈 줄
   {
-    const quiz = (s.quiz ?? []).slice(0, 5);
+    const quiz = quizShown(s, warnings);
     const { slide } = newSlide('E5', '확인 문제', '교육 내용을 이해했는지 함께 확인합니다.');
     if (!quiz.length) {
       warnings.push('확인 문제가 없어 빈 줄로 두었다(지어 쓰지 않음)');
@@ -458,7 +467,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
 
   // E5 확인 문제 — 입력 원문, 없으면 빈 줄 · 답은 발표자 노트에만
   {
-    const quiz = (s.quiz ?? []).slice(0, 5);
+    const quiz = quizShown(s, warnings);
     if (!quiz.length) warnings.push('확인 문제가 없어 빈 줄로 두었다(지어 쓰지 않음)');
     const qs = quiz.length ? quiz.map((q) => q.question) : ['', '', ''];
     const rows: ListRow[] = qs.map((q, i) => ({ id: `quiz[${i}]`, cells: [{ text: q ? `${i + 1}. ${q}` : `${i + 1}.`, bold: true }, { text: '' }] }));

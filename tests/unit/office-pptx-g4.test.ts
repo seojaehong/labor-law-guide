@@ -210,6 +210,18 @@ describe('7 — 중대재해 우려 요인이 TBM 카드에서 빠지면 알린�
   });
 });
 
+describe('13 — 교안 확인 문제는 5개까지 싣고, 넘으면 「N개 중 5개만」 경고', () => {
+  const quiz = (n: number) => Array.from({ length: n }, (_, i) => ({ question: `합성 질문 ${i + 1}`, answer: `합성 답 ${i + 1}` }));
+  for (const design of [undefined, 'quiet'] as const)
+    it(`${design ?? '기본'}`, async () => {
+      const r = await makeEducationPptx({ ...education(), quiz: quiz(7) }, design ? { design } : {});
+      expect(r.ok).toBe(true);
+      expect(r.warnings.some((w) => w.includes('확인 문제') && w.includes('7개 중 5개'))).toBe(true);
+      const five = await makeEducationPptx({ ...education(), quiz: quiz(5) }, design ? { design } : {});
+      expect(five.warnings.some((w) => w.includes('개 중 5개'))).toBe(false);
+    });
+});
+
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {
   const decks = [
     ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],
