@@ -144,7 +144,7 @@ const EMU_PER_IN = 914400;
 /** 도형 이름(img:<name>) 꼴 — 입력 글이 이름으로 새지 않게 영문 소문자·숫자·- 만 */
 const IMAGE_NAME = /^[a-z0-9-]{1,40}$/;
 // XML 1.0 에 쓸 수 없는 글자(제어 글자 · U+FFFE·U+FFFF · 짝 없는 대리 글자) — 그대로 실으면 장 XML 이 깨져 파일이 안 열린다
-const XML_BAD = /[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/gu;
+const XML_BAD = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
 
 /**
  * 대체 텍스트 정리 — XML 에 못 쓰는 글자는 지우고, 줄바꿈·탭은 빈칸 하나로 바꾼다.

@@ -209,12 +209,12 @@ describe('그림 배치(placeImage)', () => {
     const at = { x: 0, y: 0, w: 10, h: 10 };
     placeImage(c, png, at, '조치 전\n사진');
     placeImage(c, png, at, '조치 후\r\n사진\t(합성)');
-    placeImage(c, png, at, '합성\u0001\u0008\u000b\u000c\u001f￾￿\ud800사진');
+    placeImage(c, png, at, '합성\u{1}\u{8}\u{B}\u{C}\u{1F}\u{FFFE}\u{FFFF}\u{D800}사진');
     drawIcon(c, 'forklift', { x: 0, y: 0, size: 48 }, { color: 'ink', alt: '지게차\n\u0007위험' });
     const { xml } = await slide1(await bytesOf(pptx));
     expect(pics(xml).map((p) => p.descr)).toEqual(['조치 전 사진', '조치 후 사진 (합성)', '합성사진', '지게차 위험']);
     // 장 XML 에 XML 1.0 금지 글자가 없다(파일이 열린다)
-    expect(/[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/u.test(xml)).toBe(false);
+    expect(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/u.test(xml)).toBe(false);
     // 지우고 나서 빈 칸이면 TypeError
     expect(() => placeImage(c, png, at, '\u0001\u0002')).toThrow(TypeError);
     expect(() => placeImage(c, png, at, '\r\n\t')).toThrow(TypeError);
