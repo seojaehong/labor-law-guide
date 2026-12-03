@@ -5,7 +5,7 @@
 // 고르지 않으면 지금 출력 그대로(먹색 MEETING_THEME, 슬라이드 XML 이 같음 — 시험으로 고정).
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
-import { capacityOf, meetingSnapshotErrors, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
+import { capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
 import { DESIGN_IDS, broadcastKpis, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
 import { drawHead, type HeadBox } from './design/head';
 import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/parts';
@@ -14,6 +14,7 @@ import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
 import { deckOptErrors, neutralDocProps } from './deck-common';
+import { designSiteBox, designSiteStyle, drawSitePages, type SiteShot } from './site-photos';
 
 export const BROADCAST_TEMPLATE_VERSION = 'broadcast-v0';
 
@@ -119,16 +120,18 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   if (opts.design !== undefined && !isDesignId(opts.design)) return fail([`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`]);
   const optErrors = deckOptErrors(opts);
   if (optErrors.length) return fail(optErrors);
-  // 사진은 전파본에 싣지 않으므로 검사하지 않는다(로컬 회의 도구의 사진 경로 file 도 그대로 받는다).
-  // 생략 가능한 목록은 주지 않았을 때만 빈 배열 — 배열이 아닌 값을 덮으면 「위험 없음」 확정본이 나간다. 모양 검사는 meetingSnapshotErrors 가 한다
-  const s: MeetingSnapshot = { ...snapshot, photos: [] };
-  for (const k of ['prior', 'hazards', 'opinions', 'questions', 'anchors'] as const) if (s[k] === undefined || s[k] === null) (s as unknown as Record<string, unknown[]>)[k] = [];
-  const errors = meetingSnapshotErrors(s, 'final');
-  if (errors.length) return fail(errors);
+  // 생략 가능한 목록은 주지 않았을 때만 빈 배열 — 배열이 아닌 값을 덮으면 「위험 없음」 확정본이 나간다. 모양 검사는 readMeetingSnapshot 이 한다
+  const s: MeetingSnapshot = { ...snapshot };
+  for (const k of ['prior', 'hazards', 'photos', 'opinions', 'questions', 'anchors'] as const) if (s[k] === undefined || s[k] === null) (s as unknown as Record<string, unknown[]>)[k] = [];
+  // 사진은 회의 덱과 같은 검사로 한 번 읽는다 — 현장 사진은 B2 뒤, 조치 전·후는 B5 뒤에 싣고 못 싣는 사진은 경고
+  const read = readMeetingSnapshot(s, 'final');
+  if (read.errors.length) return fail(read.errors);
+  if (read.photos.length) s.photos = read.photos;
+  const plan = meetingPhotoPlan(s, '신규·변경 위험요인이 아니라 덱에 실리지 않는다');
 
   const D: DeckDesign | null = opts.design ? getDeckDesign(opts.design) : null;
   const fontFace = opts.fontFace ?? T.fonts.fallback;
-  const warnings: string[] = [];
+  const warnings: string[] = [...plan.warnings];
   const pptx = new PptxGenJS();
   neutralDocProps(pptx, '위험성평가 결과 전파');
   let W = 11.69;
@@ -213,7 +216,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     if (over.length && D) warnings.push(`${code}(${D.id}) ${no}장: ${over.join('·')} 글이 칸보다 길다 — 원문은 그대로 실었으니 입력에서 줄여 주세요`);
   };
 
-  const changed = s.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed');
+  const changed = changedHazards(s);
   const actions = s.actions ?? [];
   const deferred = s.deferred ?? [];
   const opinionResults = opinionResultsOf(s);
@@ -293,6 +296,23 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     ])], w, 1.6);
     page.forEach((h) => check(no, 'B2', h.id, 'situation', h.situation, w[1], 2));
   });
+
+  // 사진 장 — 기본 판은 본문 칸(인치), 프리셋 판은 머리가 돌려준 본문. 사진이 없으면 장이 없다
+  const sitePages = (code: 'B2' | 'B5', shots: readonly SiteShot[], title: (pi: number, n: number) => string, lead: string) =>
+    drawSitePages(
+      shots,
+      (pi, n) => {
+        const { slide, no, box } = newSlide(code, title(pi, n), lead);
+        return { slide, no, box: D && S ? designSiteBox({ pptx, d: D, s: S, fontFace }, box) : { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
+      },
+      D && S ? designSiteStyle({ pptx, d: D, s: S, fontFace }) : { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
+      (no, checks, note) => {
+        checkParts(no, code, checks);
+        if (note) warnings.push(`${code}${D ? `(${D.id})` : ''} ${no}장: ${note}`);
+      },
+    );
+  // B2 뒤 — 새로 생기거나 바뀐 위험의 현장 사진(두 장씩)
+  sitePages('B2', plan.site, (pi, n) => `새로 생기거나 바뀐 위험 — 현장 사진${n > 1 ? ` (${pi + 1}/${n})` : ''}`, '위험이 있는 자리의 사진입니다');
 
   // B3 꼭 지킬 대책 — 대상 위험 원문·대책·담당·기한
   // 요점 줄은 입력대로 — 담당·기한이 모두 채워졌을 때만 「정했습니다」(빈 칸은 「-」로 그린다)
@@ -384,6 +404,8 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const color = (st: string) => (st === '완료' ? T.colors.positive : st === '미완료' || st === '기한초과' ? T.colors.negative : st === '재조치' ? T.colors.caution : P.text);
     table(slide, [head(['위험', '상태', '조치 결과']), ...page.map((p) => [c(p.hazard), { text: p.status || '-', options: { bold: true, align: 'center', color: color(p.status) } }, c(p.result)])], fit([4.4, 1.2, 3.6]), 1.6);
   });
+  // B5 뒤 — 완료된 지난 대책의 조치 전·후 사진(한 대책에 한 장, 왼쪽 조치 전 · 오른쪽 조치 후)
+  for (const ba of plan.beforeAfter) sitePages('B5', ba.shots, () => '지난번 대책 — 조치 전·후', ba.item.hazard?.trim() || ba.item.id);
 
   // B6 다음으로 미룬 것
   const B6_LEAD = '미룬 동안에도 위험은 남아 있습니다. 작업 전에 한 번 더 확인해 주세요.';

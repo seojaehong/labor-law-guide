@@ -7,11 +7,13 @@ import { capacityOf, textUnits } from './text-units';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
 import { koSlide } from './design/lang';
-import { drawList, drawListEmpty, fitKeepCols, listLayout, type ListRow, type ListSpec } from './design/lists';
+import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
-import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, statusTone, type Kit, type Page } from './design/deck';
+import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, recordChecks, statusTone, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
+import { photoAlt, photoCaption, photoImage, readDeckPhotos, type DeckPhoto, type ReadyPhoto } from './photo';
+import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteCheck, type SiteHazard, type SiteShot } from './site-photos';
 
 export const MEETING_TEMPLATE_VERSION = 'meeting-v0';
 /** 문서 속성 제목 — 덱 종류 고정 글(입력 글을 넣지 않는다) */
@@ -67,12 +69,60 @@ export interface HazardItem {
   anchors?: string[];
 }
 
-export interface MeetingPhoto {
-  itemId: string;
-  side: 'before' | 'after';
-  /** base64(데이터 URL 머리 없이) */
-  data: string;
-  mime?: string;
+/**
+ * 회의 사진 — side before·after = 전회 조치(itemId → prior[].id)의 조치 전·후(사전 P5, 확정본 F4 뒤·전파본 B5 뒤 「조치 전·후」 장 — 완료된 조치만),
+ * site = 위험요인(itemId → hazards[].id)의 현장 사진(신규·변경 위험요인만 — 사전 P6 뒤·확정본 F4 뒤·전파본 B2 뒤 「현장 사진」 장). 못 싣는 사진은 경고.
+ * PNG·JPEG 만, 그리기 전 입력 검사에서 머리·구조까지 읽는다(픽셀은 풀지 않는다, 깨진 사진은 errors). 실을 때 메타데이터(EXIF·글 덩어리)를 걷어 내고 EXIF 방향을 반영한다
+ */
+export type MeetingPhoto = DeckPhoto;
+
+/** 신규·변경 위험요인 — 사전 P6 카드·목록, 전파본 B2, 현장 사진(사전·확정본·전파본)이 같은 목록을 쓴다 */
+export const changedHazards = (s: MeetingSnapshot): HazardItem[] => s.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed');
+/** 현장 사진 아래 — 굵은 줄 = 위험(상황), 둘째 줄 = id(P6 의 ID 칸과 맞춰 본다) */
+const siteHazard = (h: HazardItem): SiteHazard => ({ id: h.id, subject: h.situation?.trim() || h.id, label: h.situation?.trim() || h.id, sub: h.id });
+/** 조치 전·후 쪽 이름 */
+const SIDE_LABEL = { before: '조치 전', after: '조치 후' } as const;
+
+/** 회의 사진 배치 — 현장 사진(신규·변경 위험요인 순) · 조치 전·후(완료된 전회 조치 순, 한 조치에 전 → 후) · 못 싣는 사진의 경고 */
+export interface MeetingPhotoPlan {
+  site: SiteShot[];
+  beforeAfter: { item: PriorItem; shots: SiteShot[] }[];
+  warnings: string[];
+}
+
+/**
+ * 회의 사진 배치(사전·확정본·전파본 공용). 현장 사진은 신규·변경 위험요인의 것, 조치 전·후는 완료된 전회 조치의 쪽마다 첫 사진.
+ * 싣지 못하는 사진은 모두 photos[i] 경고로 — 넣은 사진이 말없이 빠지지 않게. notShown = 위험요인은 있지만 신규·변경이 아닐 때의 까닭
+ */
+export function meetingPhotoPlan(s: MeetingSnapshot, notShown: string): MeetingPhotoPlan {
+  const site = siteShots(s.photos, changedHazards(s).map(siteHazard));
+  const warnings = siteWarnings(s.photos, new Set(site.map((x) => x.at)), new Set(s.hazards.map((h) => h.id)), notShown);
+  const prior = new Map<string, PriorItem>();
+  for (const p of s.prior) if (!prior.has(p.id)) prior.set(p.id, p);
+  const first = new Map<string, { before?: number; after?: number }>();
+  s.photos.forEach((p, i) => {
+    if (p.side !== 'before' && p.side !== 'after') return;
+    const at = `photos[${i}](${shortId(p.itemId)})`;
+    const it = prior.get(p.itemId);
+    const got = first.get(p.itemId) ?? {};
+    const prev = got[p.side];
+    if (!it) warnings.push(`${at}: 이 id 의 전회 조치가 없다 — 조치 전·후 사진을 싣지 않았다`);
+    else if (it.status !== '완료') warnings.push(`${at}: 완료된 전회 조치가 아니다(상태 ${it.status || '-'}) — 조치 전·후 사진을 싣지 않았다`);
+    else if (prev !== undefined) warnings.push(`${at}: 같은 조치의 ${SIDE_LABEL[p.side]} 사진이 앞에 있다(photos[${prev}]) — 첫 사진만 실었다`);
+    else first.set(p.itemId, { ...got, [p.side]: i });
+  });
+  const beforeAfter = [...prior.values()]
+    .filter((item) => first.has(item.id))
+    .map((item) => {
+      const got = first.get(item.id)!;
+      const subject = item.hazard?.trim() || item.id;
+      const shots = (['before', 'after'] as const).flatMap((k) => {
+        const at = got[k];
+        return at === undefined ? [] : [{ id: item.id, subject, label: SIDE_LABEL[k], at, photo: s.photos[at] }];
+      });
+      return { item, shots };
+    });
+  return { site, beforeAfter, warnings };
 }
 
 export interface MeetingOpinion {
@@ -231,7 +281,7 @@ const AO = 'strings?' as const;
 const ITEM_SHAPES: Record<string, Record<string, Kind>> = {
   prior: { id: S, hazard: S, status: S, frequency: NO, severity: NO, grade: SO, measure: SO, owner: SO, due: SO, result: SO, verifier: SO, scaleId: SO, legal: SO, effect: SO, residual: SO, anchors: AO, hazardId: SO },
   hazards: { id: S, situation: S, cause: SO, consequence: SO, tags: AO, measures: 'object?', frequency: NO, severity: NO, grade: SO, kind: SO, sourceType: SO, anchors: AO },
-  photos: { itemId: S, side: S, data: SO, mime: SO },
+  photos: { itemId: S, side: S, data: SO, mime: SO, caption: SO },
   opinions: { id: S, from: SO, text: S, relatedIds: AO, anchors: AO },
   questions: { id: S, question: S, targetIds: AO, options: AO, anchors: AO },
   anchors: { id: S, source: SO, location: SO },
@@ -325,7 +375,8 @@ function badgeText(status: MeetingStatus): string {
   return status.label === '확정' ? `확정 v${status.version}` : '초안';
 }
 
-function validate(s: MeetingSnapshot, kind: string): string[] {
+/** photoErrors = 사진 목록 읽기(readDeckPhotos)의 오류 — 사진은 한 번만 읽는다 */
+function validate(s: MeetingSnapshot, kind: string, photoErrors: readonly string[]): string[] {
   const errors: string[] = [];
   if (kind !== 'pre' && kind !== 'final') errors.push(`kind ${kind} 은 pre·final 중 하나`);
   if (kind === 'final') {
@@ -352,18 +403,25 @@ function validate(s: MeetingSnapshot, kind: string): string[] {
   dup('decisions', (s.decisions ?? []).map((d) => d.id));
   dup('actions', (s.actions ?? []).map((a) => a.id));
   dup('deferred', (s.deferred ?? []).map((d) => d.id));
-  for (const p of s.photos ?? []) {
-    if (p.side !== 'before' && p.side !== 'after') errors.push(`photos ${p.itemId}: side 는 before·after`);
-    if (!p.data) errors.push(`photos ${p.itemId}: data 가 비었다`);
-  }
+  // 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다(깨진 사진은 입력 오류, 그리기 중 예외가 아니다)
+  errors.push(...photoErrors);
   return errors;
 }
 
-/** 회의 스냅숏 검사(모양 + 내용). 같은 스냅숏을 받는 다른 덱(전파본)이 회의 덱과 같은 기준으로 거른다 */
-export function meetingSnapshotErrors(s: unknown, kind: 'pre' | 'final'): string[] {
+/** 회의 사진이 받는 쪽 */
+const MEETING_SIDES = ['before', 'after', 'site'] as const;
+
+/** 회의 스냅숏 읽기(모양 + 내용 검사) — 검사를 지난 사진은 정리한 그림을 붙여 돌려준다. 같은 스냅숏을 받는 다른 덱(전파본)이 회의 덱과 같은 기준으로 거르고 같은 사진을 싣는다 */
+export function readMeetingSnapshot(s: unknown, kind: 'pre' | 'final'): { errors: string[]; photos: ReadyPhoto[] } {
   const typeErrors = checkTypes(s);
-  if (typeErrors.length) return typeErrors;
-  return validate(s as MeetingSnapshot, kind);
+  if (typeErrors.length) return { errors: typeErrors, photos: [] };
+  const read = readDeckPhotos((s as MeetingSnapshot).photos, MEETING_SIDES);
+  return { errors: validate(s as MeetingSnapshot, kind, read.errors), photos: read.photos };
+}
+
+/** 회의 스냅숏 검사(모양 + 내용) — readMeetingSnapshot 의 오류 글만 */
+export function meetingSnapshotErrors(s: unknown, kind: 'pre' | 'final'): string[] {
+  return readMeetingSnapshot(s, kind).errors;
 }
 
 function uniq(list: (string[] | undefined)[]): string[] {
@@ -385,9 +443,12 @@ export async function makeMeetingPptx(
   if (typeErrors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors: typeErrors };
   snapshot = { ...snapshot };
   for (const k of ['prior', 'hazards', 'photos', 'opinions', 'questions', 'anchors'] as const) if (!Array.isArray(snapshot[k])) (snapshot as unknown as Record<string, unknown[]>)[k] = [];
-  const errors = [...validate(snapshot, kind), ...deckOptErrors(opts)];
+  // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
+  const read = readDeckPhotos(snapshot.photos, MEETING_SIDES);
+  const errors = [...validate(snapshot, kind, read.errors), ...deckOptErrors(opts)];
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
   if (errors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors };
+  if (read.photos.length) snapshot.photos = read.photos;
 
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pre = kind === 'pre';
@@ -408,7 +469,11 @@ export async function makeMeetingPptx(
       : []),
   ]);
   for (const a of allRefs) if (!anchorMap.has(a)) warnings.push(`anchors 에 없는 근거 id: ${a}`);
-  if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap);
+  // 사진 — 현장 사진은 신규·변경 위험요인의 것(사전 P6 뒤·확정본 F4 뒤), 조치 전·후는 완료된 전회 조치의 것(사전 P5·확정본 F4 뒤). 못 싣는 사진은 경고
+  const plan = meetingPhotoPlan(snapshot, pre ? 'P6 신규·변경 후보가 아니라 덱에 실리지 않는다' : '신규·변경 위험요인이 아니라 덱에 실리지 않는다');
+  warnings.push(...plan.warnings);
+  const siteShown = plan.site;
+  if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap, plan);
 
   const pptx = new PptxGenJS();
   neutralDocProps(pptx, DOC_TITLE);
@@ -654,10 +719,15 @@ export async function makeMeetingPptx(
       (['before', 'after'] as const).forEach((side, i) => {
         const x = X0 + i * (boxW + gapX);
         const headFill = side === 'before' ? T.colors.line : T.colors.primary;
-        slide.addText(side === 'before' ? '조치 전' : '조치 후', { x, y: 1.6, w: boxW, h: 0.4, fontFace, fontSize: T.typeScale.body, bold: true, align: 'center', valign: 'middle', color: side === 'before' ? T.colors.primary : T.colors.bg, fill: { color: headFill } });
         const photo = snapshot.photos.find((ph) => ph.itemId === p.id && ph.side === side);
+        const label = side === 'before' ? '조치 전' : '조치 후';
+        // caption 은 머리 줄에(없으면 머리 줄 그대로)
+        const cap = photo ? photoCaption(photo) : '';
+        const headText = cap ? `${label} · ${cap}` : label;
+        if (cap) check(no, 'P5', p.id, `${side}.caption`, headText, boxW, 1, T.typeScale.body);
+        slide.addText(headText, { x, y: 1.6, w: boxW, h: 0.4, fontFace, fontSize: T.typeScale.body, bold: true, align: 'center', valign: 'middle', color: side === 'before' ? T.colors.primary : T.colors.bg, fill: { color: headFill } });
         if (photo) {
-          slide.addImage({ data: `${photo.mime ?? 'image/png'};base64,${photo.data}`, x, y: photoY, w: boxW, h: photoH, sizing: { type: 'contain', w: boxW, h: photoH } });
+          placeImageIn(slide, photoImage(photo), { x, y: photoY, w: boxW, h: photoH }, photoAlt(label, p.hazard?.trim() || p.id, photo), side);
         } else {
           slide.addText('사진 없음', { x, y: photoY, w: boxW, h: photoH, fontFace, fontSize: T.typeScale.h2, align: 'center', valign: 'middle', color: T.colors.muted, fill: { color: T.colors.band }, line: { color: T.colors.line, width: 0.5, dashType: 'dash' } });
         }
@@ -680,7 +750,7 @@ export async function makeMeetingPptx(
 
   // P6 신규·변경 후보(카드 2×2)
   if (pre) {
-    const cands = snapshot.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed');
+    const cands = changedHazards(snapshot);
     const pages: HazardItem[][] = [];
     for (let i = 0; i < cands.length; i += P6_CARDS_PER_SLIDE) pages.push(cands.slice(i, i + P6_CARDS_PER_SLIDE));
     if (!pages.length) pages.push([]);
@@ -722,6 +792,20 @@ export async function makeMeetingPptx(
         for (const f of ['situation', 'cause', 'consequence'] as const) check(no, 'P6', h.id, f, h[f], cw - 0.45, 2);
       });
     });
+    // P6 현장 사진 — 카드에 실린 위험요인의 사진(side site)을 두 장씩
+    const hz = new Map(snapshot.hazards.map((h) => [h.id, h]));
+    drawSitePages(
+      siteShown,
+      (pi, _n, page) => {
+        const { slide, no } = newSlide('P6', pi === 0 ? 'P6 현장 사진' : 'P6 현장 사진 (계속)', uniq(page.map((x) => hz.get(x.id)?.anchors)), '신규·변경 후보 위험요인의 현장 사진');
+        return { slide, no, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
+      },
+      { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
+      (no, checks, note) => {
+        checks.forEach((k) => check(no, 'P6', k.ref, k.field, k.text, k.wIn, k.lines, k.pt));
+        if (note) warnings.push(`P6 ${no}장: ${note}`);
+      },
+    );
   }
 
   // P7 근로자 의견
@@ -909,6 +993,35 @@ export async function makeMeetingPptx(
       });
     }
 
+    // F4 뒤 — 현장 사진(신규·변경 위험요인, 사전 P6 뒤와 같은 꼴) · 조치 전·후(완료된 전회 조치, 한 조치에 한 장). 사진이 없으면 장이 없다
+    {
+      const box = { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 };
+      const style = { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 };
+      const rec = (no: number, checks: SiteCheck[], note?: string) => {
+        checks.forEach((k) => check(no, 'F4', k.ref, k.field, k.text, k.wIn, k.lines, k.pt));
+        if (note) warnings.push(`F4 ${no}장: ${note}`);
+      };
+      drawSitePages(
+        plan.site,
+        (pi, _n, page) => {
+          const { slide, no } = newSlide('F4', pi === 0 ? 'F4 현장 사진' : 'F4 현장 사진 (계속)', uniq(page.map((x) => hzMap.get(x.id)?.anchors)), '신규·변경 위험요인의 현장 사진');
+          return { slide, no, box };
+        },
+        style,
+        rec,
+      );
+      for (const ba of plan.beforeAfter)
+        drawSitePages(
+          ba.shots,
+          () => {
+            const { slide, no } = newSlide('F4', `F4 조치 전·후 — ${ba.item.id}`, uniq([ba.item.anchors]), `${ba.item.id}  ${ba.item.hazard}`);
+            return { slide, no, box };
+          },
+          style,
+          rec,
+        );
+    }
+
     // F5 보류·재평가
     paginate(deferred, ROWS_PER_SLIDE.F5).forEach((items, pi) => {
       const anchors = uniq(items.flatMap((d) => [d.anchors, refAnchors(d.id)]));
@@ -1077,7 +1190,9 @@ async function makeMeetingDesign(
   D: DeckDesign,
   warnings: string[],
   anchorMap: Map<string, MeetingAnchor>,
+  plan: MeetingPhotoPlan,
 ): Promise<MeetingPptxResult> {
+  const siteShown = plan.site;
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pptx = new PptxGenJS();
   neutralDocProps(pptx, DOC_TITLE);
@@ -1285,11 +1400,15 @@ async function makeMeetingDesign(
         const py = top + labelH + 12;
         (['before', 'after'] as const).forEach((side, i) => {
           const x = X + i * (bw + gap);
-          p.slide.addText(side === 'before' ? '조치 전' : '조치 후', { x: S.x(x), y: S.y(top), w: S.x(bw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: C(side === 'before' ? 'ink2' : 'ink'), valign: 'middle', margin: 0 });
-          p.slide.addShape(pptx.ShapeType.line, { x: S.x(x), y: S.y(top + labelH + 4), w: S.x(bw), h: 0, line: { color: C(side === 'before' ? 'line' : 'rule'), width: S.pt(side === 'before' ? 1 : 2) } });
           const photo = snapshot.photos.find((ph) => ph.itemId === it.id && ph.side === side);
-          if (photo)
-            (p.slide as unknown as { addImage(o: Record<string, unknown>): void }).addImage({ data: `${photo.mime ?? 'image/png'};base64,${photo.data}`, x: S.x(x), y: S.y(py), w: S.x(bw), h: S.y(photoH), sizing: { type: 'contain', w: S.x(bw), h: S.y(photoH) } });
+          const label = side === 'before' ? '조치 전' : '조치 후';
+          // caption 은 머리 줄에(없으면 머리 줄 그대로)
+          const cap = photo ? photoCaption(photo) : '';
+          const headText = cap ? `${label} · ${cap}` : label;
+          if (cap) recordChecks(p.no, 'P5', D.id, [{ ref: it.id, field: `${side}.caption`, text: headText, wIn: S.x(bw), pt: S.pt(D.tokens.type.label), lines: 1 }], overflow, warnings);
+          p.slide.addText(headText, { x: S.x(x), y: S.y(top), w: S.x(bw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: C(side === 'before' ? 'ink2' : 'ink'), valign: 'middle', margin: 0 });
+          p.slide.addShape(pptx.ShapeType.line, { x: S.x(x), y: S.y(top + labelH + 4), w: S.x(bw), h: 0, line: { color: C(side === 'before' ? 'line' : 'rule'), width: S.pt(side === 'before' ? 1 : 2) } });
+          if (photo) placeImage(ctx, photoImage(photo), { x, y: py, w: bw, h: photoH }, photoAlt(label, it.hazard?.trim() || it.id, photo), side);
           else
             p.slide.addText('사진 없음', { x: S.x(x), y: S.y(py), w: S.x(bw), h: S.y(photoH), fontFace, fontSize: S.pt(D.tokens.type.label), align: 'center', valign: 'middle', color: C('ink2'), fill: { color: C('surface') }, line: { color: C('line'), width: Math.max(0.5, S.pt(1)), dashType: 'dash' }, margin: 0 });
         });
@@ -1312,8 +1431,7 @@ async function makeMeetingDesign(
       'P6',
       '신규·변경 후보',
       { dense: true, stripe: true, cols: [col('kind', '구분', 0.7, { status: true }), col('situation', '위험', 2.2, { dot: true }), col('risk', '위험성', 1.4), col('cause', '원인 → 결과', 2.0), col('measures', '대책', 2.6), col('id', 'ID·출처', 1.3)] },
-      snapshot.hazards
-        .filter((h) => h.kind === 'new' || h.kind === 'changed')
+      changedHazards(snapshot)
         .map((h) => {
           const m = h.measures ?? {};
           const ms = ([['기술', m.technical], ['교육', m.education], ['관리', m.management]] as const).filter(([, t]) => t).map(([k, t]) => `${k}: ${t}`).join(' / ');
@@ -1335,6 +1453,23 @@ async function makeMeetingDesign(
       4,
       '이번 회차 신규·변경 위험요인 후보가 없습니다',
     );
+    // P6 현장 사진 — 목록에 실린 위험요인의 사진(side site)을 두 장씩
+    {
+      const hz = new Map(snapshot.hazards.map((h) => [h.id, h]));
+      const lead = '신규·변경 후보 위험요인의 현장 사진';
+      drawSitePages(
+        siteShown,
+        (pi, n, ps) => {
+          const p = page('P6', titled('현장 사진', pi, n), uniq(ps.map((x) => hz.get(x.id)?.anchors)), lead);
+          return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
+        },
+        designSiteStyle(kit),
+        (no, checks, note) => {
+          recordChecks(no, 'P6', D.id, checks, overflow, warnings);
+          if (note) warnings.push(`P6(${D.id}) ${no}장: ${note}`);
+        },
+      );
+    }
 
     // P7 근로자 의견
     list(
@@ -1444,6 +1579,33 @@ async function makeMeetingDesign(
       6,
       '조치 계획 없음',
     );
+
+    // F4 뒤 — 현장 사진 · 조치 전·후(기본 판과 같은 자리·같은 꼴)
+    {
+      const rec = (no: number, checks: SiteCheck[], note?: string) => {
+        recordChecks(no, 'F4', D.id, checks, overflow, warnings);
+        if (note) warnings.push(`F4(${D.id}) ${no}장: ${note}`);
+      };
+      drawSitePages(
+        plan.site,
+        (pi, n, ps) => {
+          const p = page('F4', titled('현장 사진', pi, n), uniq(ps.map((x) => hzMap.get(x.id)?.anchors)), '신규·변경 위험요인의 현장 사진');
+          return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
+        },
+        designSiteStyle(kit),
+        rec,
+      );
+      for (const ba of plan.beforeAfter)
+        drawSitePages(
+          ba.shots,
+          () => {
+            const p = page('F4', `조치 전·후 — ${ba.item.id}`, uniq([ba.item.anchors]), `${ba.item.id}  ${ba.item.hazard}`);
+            return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
+          },
+          designSiteStyle(kit),
+          rec,
+        );
+    }
 
     // F5 보류·재평가
     list(
