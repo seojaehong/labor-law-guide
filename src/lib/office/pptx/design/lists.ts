@@ -494,9 +494,14 @@ export interface SignOptions {
 /** 8pt 글 한 줄 칸의 최소 높이(in) — PowerPoint 는 칸을 이보다 낮게 그리지 않는다(줄높이 1.2 + 위아래 여백 2pt+2pt) */
 const SIGN_MIN_ROW_IN = (8 * LINE_H + 4) / 72;
 
+/** 높이 roomIn(in)에 드는 서명 행 수(표 하나, 머리 행 제외) — 8pt 한 줄 칸 높이로. 머리 행과 한 행도 못 들면 0 */
+export function signRowsFit(roomIn: number): number {
+  return Math.max(0, Math.floor(roomIn / SIGN_MIN_ROW_IN) - 1);
+}
+
 /**
  * 서명란 — 본문 높이에 드는 행까지만 그리고, 남은 행 수(rest)를 돌려준다(부르는 쪽이 이어지는 장에 startNo 로 다시 부른다).
- * 다 들면 rest = 0 이고 그리는 모양은 전과 같다.
+ * 다 들면 rest = 0 이고 그리는 모양은 전과 같다. 머리 행과 한 행도 못 들면 그리지 않고 drawn = 0·rest = wanted(음수·최소 미만 행 높이를 만들지 않는다).
  */
 export function drawSign(c: Ctx, box: HeadBox, wanted: number, o: SignOptions = {}): { pt: number; shrunk: boolean; drawn: number; rest: number } {
   const { d, s, slide, fontFace } = c;
@@ -507,8 +512,11 @@ export function drawSign(c: Ctx, box: HeadBox, wanted: number, o: SignOptions = 
   const gapX = 56;
   const tables = o.tables ?? 2;
   const first = o.startNo ?? 1;
+  const want = s.pt(d.tokens.type.table);
+  const room = box.bottom - box.top; // in
   // 한 표에 드는 행 수(머리 행 제외) — 8pt 한 줄 칸 높이로
-  const perTable = Math.max(1, Math.floor((box.bottom - box.top) / SIGN_MIN_ROW_IN) - 1);
+  const perTable = signRowsFit(room);
+  if (perTable < 1) return { pt: want, shrunk: false, drawn: 0, rest: wanted };
   const signatureRows = Math.min(wanted, perTable * tables);
   const half = Math.ceil(signatureRows / tables);
   const headers = o.headers ?? ['번호', '소속·역할', '날짜', '서명'];
@@ -516,9 +524,8 @@ export function drawSign(c: Ctx, box: HeadBox, wanted: number, o: SignOptions = 
   const sum = base.reduce((a, b) => a + b, 0);
   const tw = tables === 2 ? (W - gapX) / 2 : W;
   const colW = base.map((w) => s.x((w / sum) * tw));
-  const room = box.bottom - box.top; // in
-  const rowH = Math.min(s.y(96), room / (half + 1));
-  const want = s.pt(d.tokens.type.table);
+  // half ≤ perTable 이라 room / (half + 1) ≥ 최소 높이 — 하한은 반올림 대비
+  const rowH = Math.max(SIGN_MIN_ROW_IN, Math.min(s.y(96), room / (half + 1)));
   // 칸 위아래 여백 2pt+2pt · 줄높이 1.2
   const fitPt = Math.floor(((rowH * 72 - 4) / LINE_H) * 2) / 2;
   const pt = Math.max(8, Math.min(want, fitPt));
@@ -565,5 +572,5 @@ export function drawSign(c: Ctx, box: HeadBox, wanted: number, o: SignOptions = 
       valign: 'middle',
     });
   }
-  return { pt, shrunk: pt < want, drawn: signatureRows, rest: wanted - signatureRows };
+  return { pt, shrunk: signatureRows > 0 && pt < want, drawn: signatureRows, rest: wanted - signatureRows };
 }

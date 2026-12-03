@@ -491,6 +491,11 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
     for (let next = r.drawn + 1, rest = r.rest; rest > 0; ) {
       const q = page('E6', '교육 확인 서명부(이어서)', `${course.label} · ${s.educationDate} · 교육 시간과 교육자는 사업장 기록 서식에 적는다`);
       const rr = drawSign({ ...kit, slide: q.slide }, q.box, rest, { startNo: next });
+      // 머리가 같은 장이라 자리가 늘지 않는다 — 한 행도 못 그리면 멈춘다(끝없이 장을 만들지 않는다)
+      if (!rr.drawn) {
+        warnings.push(`E6(${D.id}) ${q.no}장: 서명부 ${rest}행(${next}번부터)을 실을 자리가 없다`);
+        break;
+      }
       next += rr.drawn;
       rest = rr.rest;
     }

@@ -402,6 +402,11 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     for (let next = r.drawn + 1, rest = r.rest; rest > 0; ) {
       const q = newSlide('B7', '공유 확인(이어서)', B7_LEAD);
       const rr = drawSign({ pptx, slide: q.slide, d: D, s: S, fontFace }, q.box, rest, { startNo: next });
+      // 머리가 같은 장이라 자리가 늘지 않는다 — 한 행도 못 그리면 멈춘다(끝없이 장을 만들지 않는다)
+      if (!rr.drawn) {
+        warnings.push(`B7(${D.id}) ${q.no}장: 서명란 ${rest}행(${next}번부터)을 실을 자리가 없다`);
+        break;
+      }
       next += rr.drawn;
       rest = rr.rest;
     }

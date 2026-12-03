@@ -8,7 +8,7 @@ import type { MeetingAnchor, OverflowEstimate } from './meeting';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead } from './design/head';
 import { koSlide } from './design/lang';
-import { drawSign, type ListRow, type ListSpec } from './design/lists';
+import { drawSign, signRowsFit, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, type Kit, type Page } from './design/deck';
 import { deckOptErrors } from './deck-common';
 
@@ -428,18 +428,26 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     checkCallout(kit, p.no, code, task.id, 'questions', qs.join(' '), rw, qh, room, overflow, warnings);
     const labelY = top + qh + 28;
     const labelH = D.tokens.type.label * 1.3;
-    p.slide.addText('확인 서명', { x: S.x(rx), y: S.y(labelY), w: S.x(rw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: D.tokens.colors.ink, valign: 'middle', margin: 0 });
     const signTop = labelY + labelH + 12;
     const signOpts = { headers: ['번호', '소속·역할', '서명'], ratios: [0.9, 2.1, 2.0] };
-    const r = drawSign(ctx, { ...p.box, top: S.y(signTop) }, signatureRows, { ...signOpts, area: { x: rx, w: rw }, tables: 1 });
+    // 질문이 길어 머리 행과 한 행도 들 자리가 없으면 첫 장에는 「확인 서명」 머리 글도 표도 그리지 않고 서명란 전체를 이어지는 장으로
+    const firstFits = signRowsFit(p.box.bottom - S.y(signTop)) >= 1;
+    if (firstFits) p.slide.addText('확인 서명', { x: S.x(rx), y: S.y(labelY), w: S.x(rw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: D.tokens.colors.ink, valign: 'middle', margin: 0 });
+    const r = firstFits ? drawSign(ctx, { ...p.box, top: S.y(signTop) }, signatureRows, { ...signOpts, area: { x: rx, w: rw }, tables: 1 }) : { pt: 0, shrunk: false, drawn: 0, rest: signatureRows };
     if (r.shrunk) warnings.push(`${code}(${D.id}) ${p.no}장: 서명란 ${r.drawn}행이 본문 높이에 들도록 글자를 ${r.pt}pt 로 줄였다`);
     // 본문 높이에 다 들지 않으면 남은 행은 이어지는 장(본문 전체 폭, 두 표)에 — 번호는 이어서
     let next = r.drawn + 1;
     let rest = r.rest;
-    if (rest > 0) warnings.push(`${code}(${D.id}) ${p.no}장: 서명란 ${signatureRows}행 중 ${r.drawn}행만 본문 높이에 들어 ${rest}행은 이어지는 장에 실었다`);
+    if (!firstFits) warnings.push(`${code}(${D.id}) ${p.no}장: 확인 질문이 길어 서명란 자리가 없다 — 서명란 ${signatureRows}행은 이어지는 장에 실었다`);
+    else if (rest > 0) warnings.push(`${code}(${D.id}) ${p.no}장: 서명란 ${signatureRows}행 중 ${r.drawn}행만 본문 높이에 들어 ${rest}행은 이어지는 장에 실었다`);
     while (rest > 0) {
-      const q = page(0, 1, `${title} — 확인 서명(이어서)`);
+      const q = page(0, 1, `${title} — 확인 서명${next > 1 ? '(이어서)' : ''}`);
       const rr = drawSign({ ...kit, slide: q.slide }, q.box, rest, { ...signOpts, startNo: next });
+      // 이어지는 장은 머리(제목·안내)가 같아 자리가 늘지 않는다 — 한 행도 못 그리면 빈 장을 더 만들지 않고 멈춘다
+      if (!rr.drawn) {
+        warnings.push(`${code}(${D.id}) ${q.no}장: 서명란 ${rest}행(${next}번부터)을 실을 자리가 없다 — 작업 이름·안내 글을 줄여 주세요`);
+        break;
+      }
       next += rr.drawn;
       rest = rr.rest;
     }
