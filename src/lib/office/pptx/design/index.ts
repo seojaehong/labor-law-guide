@@ -38,13 +38,6 @@ export function visibleDesignIds(): DesignId[] {
   return DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] === 'default');
 }
 
-/**
- * 다음 기본 프리셋 5종의 이름 — 안전 표지 · 대시보드 · 에디토리얼 · 컨설팅 보고서 · 친근한 카드.
- * 그리기 전이라 DESIGN_IDS·DESIGN_VISIBILITY·선택지 스키마·MCP 선택값에 넣지 않는다(부르면 「알 수 없는 디자인」).
- * 그린 프리셋은 presets/<이름>.json 과 DESIGN_IDS 에 더하고 DESIGN_VISIBILITY 를 default 로 둔다.
- */
-export const NEXT_DEFAULT_DESIGN_IDS = Object.freeze(['safety', 'dashboard', 'editorial', 'consulting', 'friendly'] as const);
-
 export type HeadShape = 'plain' | 'left-band' | 'pill-meta' | 'ribbon' | 'capsule';
 export type B1Part = 'kpi-hero-list' | 'tile-grid' | 'chip-grid' | 'summary-table' | 'before-after';
 export type B3Part = 'hairline-table' | 'row-cards' | 'checklist-cards' | 'report-grid' | 'deadline-timeline';

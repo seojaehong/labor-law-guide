@@ -58,7 +58,7 @@ export { DESIGN_IDS, DESIGN_DECK_KINDS, DESIGN_VISIBILITY, getDeckDesign, design
 export type { DesignId, DesignDeckKind, DeckDesign, DesignFit, DesignVisibility } from './pptx/design/index';
 // 덱 디자인 선택지 — 고를 수 있는 프리셋·디자인 기능 축의 JSON 스키마와 값 검사(둘 다 던지지 않는다)
 export { describeDeckDesignOptions, deckDesignOptionErrors } from './pptx/design/options';
-export type { DeckDesignOptions, DeckDesignOptionsSchema, DesignAxisSchema } from './pptx/design/options';
+export type { DeckDesignOptions, DeckDesignOptionsDescription, DeckDesignOptionsSchema, DesignAxisSchema } from './pptx/design/options';
 export type { DocxMakeSettings, DocxOrientation } from './docx/make';
 export type { DocxBlock, DocxMarks } from './docx/extract';
 // 덱 테마 계약 — 순수 함수라 결과 틀(run) 밖에서 바로 내보낸다. 잘못된 입력은 DeckThemeError 를 던진다
