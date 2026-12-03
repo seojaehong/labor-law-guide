@@ -182,6 +182,8 @@ function validate(s: unknown, opts: TbmOptions): string[] {
   return e;
 }
 
+/** 현장 사진 장 요점 줄 */
+const TBM_SITE_LEAD = '카드 번호와 같은 위험의 현장 사진';
 /** 현장 사진 아래 굵은 줄 — 카드 번호 + 위험(카드와 같은 번호로 맞춰 본다) */
 const tbmSiteHazards = (shown: TbmHazard[]): SiteHazard[] => shown.map((h, k) => ({ id: h.id, subject: h.situation, label: `${k + 1}  ${h.situation}` }));
 /** 싣지 않은 현장 사진 — 없는 id · 어느 작업 카드에도 안 실린 위험 */
@@ -370,7 +372,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
         const pa = [...new Set(page.flatMap((x) => shown.find((h) => h.id === x.id)?.anchors ?? []))];
         slides.push({ no: pno, code, taskId: task.id, title: t, anchors: pa });
         const ps = openSlide(t);
-        ps.addText('카드 번호와 같은 위험의 현장 사진', { x: X0, y: 1.15, w: contentW, h: 0.34, fontFace, fontSize: T.typeScale.lead, color: T.colors.muted });
+        ps.addText(TBM_SITE_LEAD, { x: X0, y: 1.15, w: contentW, h: 0.34, fontFace, fontSize: T.typeScale.lead, color: T.colors.muted });
         closeSlide(ps, pno, pa);
         return { slide: ps, no: pno, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
       },
@@ -457,17 +459,19 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     const title = tbmTitle(task);
     const seriousNote = seriousOmitted(task.id, omitted, warnings);
     const lead = tbmLead(shown.length, omitted.length, seriousNote);
-    const page = (pi: number, n: number, override?: string): Page => {
+    // o = 현장 사진 장 — 요점 줄·근거 anchor 를 그 장의 것으로
+    const page = (pi: number, n: number, override?: string, o?: { lead: string; anchors: string[] }): Page => {
       const t = override ?? `${title}${n > 1 ? ` (${pi + 1}/${n})` : ''}`;
       const slide = koSlide(pptx.addSlide());
       const no = slides.length + 1;
-      slides.push({ no, code, taskId: task.id, title: t, anchors });
+      const an = o?.anchors ?? anchors;
+      slides.push({ no, code, taskId: task.id, title: t, anchors: an });
       const box = drawHead(pptx, slide, D, S, {
-        no, meta, title: t, lead, fontFace, grow: true,
+        no, meta, title: t, lead: o?.lead ?? lead, fontFace, grow: true,
         footLeft: `${snapshot.site}  ·  작업 전 안전점검(TBM)`,
         footRight: `데이터 기준 ${snapshot.basisDate}${snapshot.revision ? ` · ${snapshot.revision}` : ''} · ${TBM_TEMPLATE_VERSION}   ${no}`,
       });
-      (slide as unknown as { addNotes(t: string): void }).addNotes(notesOf(anchors));
+      (slide as unknown as { addNotes(t: string): void }).addNotes(notesOf(an));
       return { slide, no, box };
     };
     const pages = listPages({
@@ -517,8 +521,9 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     for (const x of shots) siteUsed.add(x.at);
     drawSitePages(
       shots,
-      (pi, n) => {
-        const ps = page(0, 1, `${title} — 현장 사진${n > 1 ? ` (${pi + 1}/${n})` : ''}`);
+      (pi, n, pg) => {
+        const pa = [...new Set(pg.flatMap((x) => shown.find((h) => h.id === x.id)?.anchors ?? []))];
+        const ps = page(0, 1, `${title} — 현장 사진${n > 1 ? ` (${pi + 1}/${n})` : ''}`, { lead: TBM_SITE_LEAD, anchors: pa });
         return { slide: ps.slide, no: ps.no, box: designSiteBox(kit, ps.box) };
       },
       designSiteStyle(kit),

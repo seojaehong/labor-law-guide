@@ -113,8 +113,10 @@ describe('TBM — 작업 장 뒤 「현장 사진」 장(카드 번호와 같은
       const t = slideText(xml);
       expect(t).toMatch(/1 {2}후진 중 보행자 접촉/);
       expect(t).toMatch(/3 {2}새로 생긴 위험/);
-      // 꼬리 쪽 번호 = 장 번호
+      // 꼬리 쪽 번호 = 장 번호 · 요점 줄은 현장 사진 장의 것(작업 장의 「조심할 것 N가지」가 아님)
       expect(t).toContain(`   ${lastT1 + 2}`);
+      expect(t).toContain('카드 번호와 같은 위험의 현장 사진');
+      expect(t).not.toContain('조심할 것');
       const w = r.warnings.join('\n');
       expect(w).toMatch(/photos\[2\][^\n]*H-ok/);
       expect(w).toMatch(/photos\[4\][^\n]*H-zz/);
