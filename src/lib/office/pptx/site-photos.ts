@@ -6,12 +6,37 @@ import { placeImageIn, type Kit } from './design/deck';
 import { color } from './design/head';
 import { LINE_H } from './design/b3-geometry';
 import { shortId } from './design/lists';
+import { capacityOf, textUnits } from './text-units';
 import { photoAlt, photoCaption, photoImage, type DeckPhoto } from './photo';
 
 /** 한 장에 싣는 사진 수 */
 export const SITE_PER_PAGE = 2;
-/** 사진 칸 최소 높이(in) — 회의 P5 프리셋 판의 사진 최소 160px 과 비슷한 값 */
+/** 사진 칸 최소 높이(in) — 회의 P5 프리셋 판의 사진 최소 160px 과 비슷한 값. 본문 칸이 이보다 좁으면 사진 아래 글을 줄인다 */
 export const SITE_MIN_PHOTO_IN = 1.1;
+/** 이보다 낮은 칸에는 사진을 싣지 않는다(in) — 머리 글이 본문 칸을 다 먹은 경우 */
+const SITE_NO_PHOTO_IN = 0.1;
+/** 사진 아래 글 단계 — 굵은 줄 줄 수·둘째 줄. 본문 칸이 좁으면 둘째 줄 → 굵은 줄 한 줄(말줄임) → 글 없음 순으로 줄인다 */
+const SITE_TEXT_LEVELS = [
+  { lines: 2, sub: true },
+  { lines: 2, sub: false },
+  { lines: 1, sub: false },
+  { lines: 0, sub: false },
+] as const;
+
+/** 한 줄에 들게 자른다 — 넘치면 끝에 말줄임 */
+function fitLine(text: string, wIn: number, pt: number): string {
+  const cap = capacityOf(wIn, pt, 1);
+  if (textUnits(text) <= cap) return text;
+  let out = '';
+  let u = 0;
+  for (const ch of text) {
+    const cu = textUnits(ch);
+    if (u + cu > cap - 1) break;
+    out += ch;
+    u += cu;
+  }
+  return `${out.trimEnd()}\u2026`;
+}
 
 /** 덱에 실린 위험요인 하나 — 사진 아래 굵은 줄(label)·둘째 줄 앞 글(sub)·대체 텍스트 대상(subject) */
 export interface SiteHazard {
@@ -74,7 +99,8 @@ export const siteCount = (photos: unknown): number => (Array.isArray(photos) ? p
 
 /**
  * 현장 사진 장들 — 두 장씩 나눠 장마다 open 으로 머리를 그리고(부르는 쪽) 본문 칸(box, in)에 사진을 나란히.
- * 사진 아래 굵은 줄(label, 두 줄 자리) + 둘째 줄(sub · caption). 글 칸 점검은 record 로
+ * 사진 아래 굵은 줄(label, 두 줄 자리) + 둘째 줄(sub · caption). 글 칸 점검은 record 로.
+ * 그림·글은 본문 칸(box) 안에만 — 머리 글이 길어 칸이 좁으면 사진 아래 글을 줄이고(SITE_TEXT_LEVELS), 칸이 거의 없으면 사진을 싣지 않고 알린다
  */
 export function drawSitePages(
   shots: readonly SiteShot[],
@@ -87,22 +113,30 @@ export function drawSitePages(
   pages.forEach((page, pi) => {
     const { slide, no, box } = open(pi, pages.length, page);
     const colW = (box.w - st.gapIn) / SITE_PER_PAGE;
-    const labelH = (2 * st.labelPt * LINE_H) / 72 + 0.04;
+    const lineH = (st.labelPt * LINE_H) / 72;
     const subH = (st.subPt * LINE_H) / 72 + 0.04;
     const gap = 0.12;
-    // 머리(제목·요점 줄)가 길어 본문이 좁으면 사진은 최소 높이로 싣고 알린다(그리기에서 던지지 않는다 — 칸 높이 0 이하)
-    const room = box.h - gap - labelH - subH;
-    const photoH = Math.max(SITE_MIN_PHOTO_IN, room);
-    const note = room < SITE_MIN_PHOTO_IN ? `머리 글이 길어 현장 사진 칸이 좁다 — 사진을 최소 높이 ${SITE_MIN_PHOTO_IN}in 로 실어 바닥을 넘을 수 있다(제목·장소 글을 줄여 주세요)` : undefined;
+    const textH = (lv: (typeof SITE_TEXT_LEVELS)[number]) => (lv.lines ? gap + lv.lines * lineH + 0.04 + (lv.sub ? subH : 0) : 0);
+    // 머리(제목·요점 줄)가 길어 본문이 좁으면 사진 아래 글을 줄여 그림 칸을 지킨다. 그림·글은 칸 안(꼬리 위)에만
+    const lv = SITE_TEXT_LEVELS.find((l) => box.h - textH(l) >= SITE_MIN_PHOTO_IN) ?? SITE_TEXT_LEVELS[SITE_TEXT_LEVELS.length - 1];
+    const photoH = box.h - textH(lv);
+    if (!(photoH >= SITE_NO_PHOTO_IN)) {
+      record(no, [], `머리 글이 길어 현장 사진 칸이 좁다 — 이 장의 사진 ${page.length}장을 싣지 못했다(제목·장소 글을 줄여 주세요)`);
+      return;
+    }
+    const note = lv === SITE_TEXT_LEVELS[0] ? undefined : `머리 글이 길어 현장 사진 칸이 좁다 — 사진 아래 글을 ${lv.lines ? '줄였다' : '뺐다'}(제목·장소 글을 줄여 주세요)`;
+    const labelH = lv.lines * lineH + 0.04;
     const checks: SiteCheck[] = [];
     page.forEach((s, i) => {
       // 한 장뿐이면 가운데
       const x = page.length === 1 ? box.x + (box.w - colW) / 2 : box.x + i * (colW + st.gapIn);
       placeImageIn(slide, photoImage(s.photo), { x, y: box.y, w: colW, h: photoH }, photoAlt('현장', s.subject, s.photo), 'site');
+      if (!lv.lines) return;
       const ty = box.y + photoH + gap;
-      slide.addText(s.label, { x, y: ty, w: colW, h: labelH, fontFace: st.fontFace, fontSize: st.labelPt, bold: true, color: st.ink, valign: 'top', margin: 0 });
-      checks.push({ ref: s.id, field: 'site.label', text: s.label, wIn: colW, pt: st.labelPt, lines: 2 });
-      const sub = [s.sub, photoCaption(s.photo)].filter(Boolean).join('  ·  ');
+      const label = lv.lines === 1 ? fitLine(s.label, colW, st.labelPt) : s.label;
+      slide.addText(label, { x, y: ty, w: colW, h: labelH, fontFace: st.fontFace, fontSize: st.labelPt, bold: true, color: st.ink, valign: 'top', margin: 0 });
+      checks.push({ ref: s.id, field: 'site.label', text: label, wIn: colW, pt: st.labelPt, lines: lv.lines });
+      const sub = lv.sub ? [s.sub, photoCaption(s.photo)].filter(Boolean).join('  ·  ') : '';
       if (sub) {
         slide.addText(sub, { x, y: ty + labelH, w: colW, h: subH, fontFace: st.fontFace, fontSize: st.subPt, color: st.muted, valign: 'top', margin: 0 });
         checks.push({ ref: s.id, field: 'site.caption', text: sub, wIn: colW, pt: st.subPt, lines: 1 });

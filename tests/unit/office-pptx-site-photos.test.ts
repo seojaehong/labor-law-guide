@@ -9,6 +9,7 @@ import { makeEducationPptx } from '../../src/lib/office/pptx/education';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import type { DeckPhoto } from '../../src/lib/office/pptx/photo';
 import { DEFAULT_LIMITS, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '../../src/lib/office';
+import { DESIGN_IDS } from '../../src/lib/office/pptx/design';
 import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
 import { deckLeaks, deckNotes, deckPics, deckShapes, deckSize, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, rgbPng, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
 
@@ -274,6 +275,62 @@ describe('현장 사진 장 배치 — 글은 그림 아래, 한 장이면 가�
       const at = r.slides.findIndex((s) => s.title.includes('현장 사진'));
       expect(r.slides[at].anchors, String(design)).toEqual(['A-1']);
       expect((await deckNotes(r.bytes!))[at], String(design)).toContain('A-1');
+    }
+  });
+});
+
+describe('현장 사진 장 — 머리가 길어 본문이 좁아도 그림·글은 꼬리 위·장 안(G4 5)', () => {
+  /** 작업 이름·장소가 n자인 TBM(사진 두 장) */
+  const longTbm = (n: number) => ({ ...tbm(), tasks: [{ ...tbm().tasks[0], process: '긴 작업 이름 '.repeat(Math.ceil(n / 7)).slice(0, n), place: '긴 장소 '.repeat(Math.ceil(n / 5)).slice(0, n) }], photos: [site('H-bad'), site('H-new', PNG_1PX, { caption: '합성 설명 '.repeat(10) })] });
+  /** 현장 사진 장마다 — 그림·사진 아래 글 상자가 꼬리(없으면 장 바닥) 위에 있는지 */
+  async function siteBodyOverflow(bytes: Uint8Array, slides: { no: number; title: string }[]): Promise<string[]> {
+    const { h: H } = await deckSize(bytes);
+    const all = await deckShapes(bytes);
+    const bad: string[] = [];
+    for (const s of slides.filter((x) => x.title.includes('현장 사진'))) {
+      const shapes = all[s.no - 1];
+      const foot = shapes.filter((x) => x.name.startsWith('foot'));
+      const floor = Math.min(H, ...foot.map((f) => f.y));
+      const pics = shapes.filter((x) => x.name === 'img:site');
+      if (!pics.length) continue;
+      const top = Math.min(...pics.map((p) => p.y));
+      // 사진 아래 글 = 그림 칸 위 끝 아래에 있는 글 상자(머리 제목·요점 줄은 그 위)
+      const body = [...pics, ...shapes.filter((x) => x.kind === 'sp' && x.text && !x.name.startsWith('foot') && x.y >= top)];
+      for (const b of body) if (b.y + b.h > floor + 1e-6) bad.push(`${s.no}장 ${b.name || b.text.slice(0, 12)} 바닥 ${(b.y + b.h).toFixed(2)} > ${floor.toFixed(2)}`);
+    }
+    return bad;
+  }
+
+  it('기본 2판 + 프리셋 5종 × 2판형 — 작업 이름·장소 40·300자', async () => {
+    for (const layout of ['A4', '16:9'] as const)
+      for (const design of [undefined, ...DESIGN_IDS])
+        for (const n of [40, 300]) {
+          const r = await makeTbmPptx(longTbm(n), { design, layout });
+          const at = `${design ?? '기본'} ${layout} ${n}자`;
+          expect(r.ok, `${at} ${(r.errors ?? []).join()}`).toBe(true);
+          expect(await siteBodyOverflow(r.bytes!, r.slides), at).toEqual([]);
+          // 사진은 싣는다(칸이 좁으면 사진 아래 글을 줄이고 알린다)
+          expect((await deckPics(r.bytes!)).filter((p) => p.name === 'img:site').length, at).toBe(2);
+        }
+  });
+
+  it('좁은 칸 — 둘째 줄부터 빼고 굵은 줄은 한 줄로 줄여 말줄임(글은 칸 안)', async () => {
+    const r = await makeTbmPptx(longTbm(300), { design: 'report' });
+    const w = r.warnings.find((x) => x.includes('현장 사진 칸이 좁다'));
+    expect(w).toMatch(/사진 아래 글을 (줄였다|뺐다)/);
+    const s = r.slides.find((x) => x.title.includes('현장 사진'))!;
+    const text = slideText((await deckSlides(r.bytes!))[s.no - 1]);
+    // caption(둘째 줄)은 빠지고 대체 텍스트에만 남는다
+    expect(text).not.toContain('합성 설명');
+  });
+
+  it('엔진 직접 호출 — 제목이 아주 길어 본문 칸이 0 이하여도 던지지 않는다(사진을 싣지 못하면 알린다)', async () => {
+    for (const design of DESIGN_IDS) {
+      const r = await makeTbmPptx(longTbm(3000), { design });
+      expect(r.ok, `${design} ${(r.errors ?? []).join()}`).toBe(true);
+      expect(await siteBodyOverflow(r.bytes!, r.slides), design).toEqual([]);
+      const n = (await deckPics(r.bytes!)).filter((p) => p.name === 'img:site').length;
+      if (n < 2) expect(r.warnings.some((x) => x.includes('싣지 못했다')), design).toBe(true);
     }
   });
 });
