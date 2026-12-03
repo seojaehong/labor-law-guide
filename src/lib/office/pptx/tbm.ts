@@ -114,6 +114,9 @@ export function hazardErrors(h: unknown, ht: string): string[] {
   return e;
 }
 
+/** 개수 상한 — MCP 스키마(zod)와 같은 값. 작업자·라이브러리 직접 호출도 그리기 전에 거른다 */
+export const TBM_MAX = Object.freeze({ tasks: 100, hazards: 200, questions: 10, anchors: 5000 });
+
 /** 입력 모양 검사 — 던지지 않고 errors 로 */
 function validate(s: unknown, opts: TbmOptions): string[] {
   const e: string[] = deckOptErrors(opts);
@@ -122,12 +125,17 @@ function validate(s: unknown, opts: TbmOptions): string[] {
   for (const k of ['site', 'workDate', 'basisDate']) if (!isStr(o[k]) || !(o[k] as string).trim()) e.push(`${k}: 글자 필수`);
   for (const k of ['cycle', 'revision']) if (!optStr(o[k])) e.push(`${k}: 글자여야 한다`);
   if (o.anchors !== undefined && !(Array.isArray(o.anchors) && o.anchors.every((a) => a && isStr((a as MeetingAnchor).id)))) e.push('anchors: {id} 배열이어야 한다');
+  if (Array.isArray(o.anchors) && o.anchors.length > TBM_MAX.anchors) e.push(`anchors: ${TBM_MAX.anchors}개까지`);
   const mh = opts.maxHazards ?? 3;
   if (!Number.isInteger(mh) || mh < 1 || mh > 3) e.push('maxHazards 는 1~3');
   const sr = opts.signatureRows ?? 8;
   if (!Number.isInteger(sr) || sr < 1 || sr > 20) e.push('signatureRows 는 1~20');
   if (!Array.isArray(o.tasks) || !o.tasks.length) {
     e.push('tasks: 작업이 하나 이상 있어야 한다');
+    return e;
+  }
+  if (o.tasks.length > TBM_MAX.tasks) {
+    e.push(`tasks: ${TBM_MAX.tasks}개까지(받은 수 ${o.tasks.length})`);
     return e;
   }
   (o.tasks as unknown[]).forEach((t, i) => {
@@ -139,7 +147,9 @@ function validate(s: unknown, opts: TbmOptions): string[] {
     if (!isStr(tk.process) || !tk.process.trim()) e.push(`${name}.process: 글자 필수`);
     if (!optStr(tk.place)) e.push(`${name}.place: 글자여야 한다`);
     if (tk.questions !== undefined && !isStrs(tk.questions)) e.push(`${name}.questions: 글자 배열이어야 한다`);
+    else if (Array.isArray(tk.questions) && tk.questions.length > TBM_MAX.questions) e.push(`${name}.questions: ${TBM_MAX.questions}개까지`);
     if (!Array.isArray(tk.hazards) || !tk.hazards.length) return e.push(`${name}: 위험요인이 없다 — 원장에서 이 작업의 위험요인을 먼저 고른다`);
+    if (tk.hazards.length > TBM_MAX.hazards) return e.push(`${name}.hazards: ${TBM_MAX.hazards}개까지(받은 수 ${tk.hazards.length})`);
     (tk.hazards as unknown[]).forEach((h, j) => e.push(...hazardErrors(h, `${name}.hazards[${j}]`)));
   });
   return e;

@@ -164,6 +164,20 @@ async function run<T>(op: OfficeOp, ctx: OfficeContext | undefined, bytes: Uint8
   }
 }
 
+/**
+ * 스냅숏(JSON) 입력 크기 — 그리기 전에 maxInputBytes 로 거른다(바이트 입력이 없는 덱 op 도 부르는 쪽 한도를 지킨다).
+ * 직렬화하지 못하는 값은 INVALID_ARGS. 넘치지 않으면 null
+ */
+function snapshotTooLarge(op: OfficeOp, snapshot: unknown, limits: Limits): Fail | null {
+  let size: number;
+  try {
+    size = Buffer.byteLength(JSON.stringify(snapshot) ?? '', 'utf8');
+  } catch (e) {
+    return failure(op, 'INVALID_ARGS', `snapshot 을 JSON 으로 읽지 못했습니다: ${(e as Error)?.message ?? String(e)}`);
+  }
+  return size > limits.maxInputBytes ? failure(op, 'INPUT_TOO_LARGE', `입력(스냅숏)이 ${limits.maxInputBytes} 바이트를 넘습니다.`, { bytes: size }) : null;
+}
+
 /** 엔진의 열기 실패(needsReview·코드)를 Fail 로 */
 function openFail(op: OfficeOp, r: { code?: string; reason?: string; needsReview?: boolean }): Fail {
   const code = (r.code ?? (r.needsReview ? 'UNSUPPORTED_INPUT' : 'INVALID_ARGS')) as ErrorCode;
@@ -288,7 +302,9 @@ export interface TbmPptxData {
 
 /** TBM 스냅숏 → 작업별 TBM 카드 덱(전파 덱). 결과 파일은 files[0] */
 export function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmPptxOptions): Promise<Result<TbmPptxData>> {
-  return run('pptx.tbm', opts, null, async () => {
+  return run('pptx.tbm', opts, null, async (limits) => {
+    const big = snapshotTooLarge('pptx.tbm', snapshot, limits);
+    if (big) return big;
     const r = await engineTbm(snapshot, { maxHazards: opts.maxHazards, signatureRows: opts.signatureRows, fontFace: opts.fontFace, layout: opts.layout, design: opts.design });
     if (!r.ok || !r.bytes) return failure('pptx.tbm', 'INVALID_ARGS', (r.errors ?? ['덱을 만들지 못했습니다.']).join(' / '), { errors: r.errors ?? [] }, notices(r.warnings));
     const data: TbmPptxData = { slides: r.slides, picks: r.picks, overflowEstimates: r.overflowEstimates };
@@ -307,7 +323,10 @@ export interface BroadcastPptxData {
 
 /** 확정 회의 스냅숏 → 회의 결과 전파본(근로자 공유 덱). 결과 파일은 files[0] */
 export function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: BroadcastPptxOptions): Promise<Result<BroadcastPptxData>> {
-  return run('pptx.broadcast', opts, null, async () => {
+  return run('pptx.broadcast', opts, null, async (limits) => {
+    // 전파본은 사진을 싣지 않는다 — 크기에도 넣지 않는다
+    const big = snapshotTooLarge('pptx.broadcast', snapshot && typeof snapshot === 'object' ? { ...snapshot, photos: undefined } : snapshot, limits);
+    if (big) return big;
     const r = await engineBroadcast(snapshot, { signatureRows: opts.signatureRows, fontFace: opts.fontFace, layout: opts.layout, design: opts.design });
     if (!r.ok || !r.bytes) return failure('pptx.broadcast', 'INVALID_ARGS', (r.errors ?? ['덱을 만들지 못했습니다.']).join(' / '), { errors: r.errors ?? [] }, notices(r.warnings));
     const data: BroadcastPptxData = { slides: r.slides, opinionResults: r.opinionResults, overflowEstimates: r.overflowEstimates };
@@ -328,7 +347,9 @@ export interface EducationPptxData {
 
 /** 위험성평가 결과 → 안전보건교육 교안(규칙 별표 5 제1호 가목·다목). 결과 파일은 files[0] */
 export function makeEducationPptx(snapshot: EducationSnapshot, opts: EducationPptxOptions): Promise<Result<EducationPptxData>> {
-  return run('pptx.education', opts, null, async () => {
+  return run('pptx.education', opts, null, async (limits) => {
+    const big = snapshotTooLarge('pptx.education', snapshot, limits);
+    if (big) return big;
     const r = await engineEducation(snapshot, { topN: opts.topN, signatureRows: opts.signatureRows, fontFace: opts.fontFace, layout: opts.layout, design: opts.design });
     if (!r.ok || !r.bytes) return failure('pptx.education', 'INVALID_ARGS', (r.errors ?? ['덱을 만들지 못했습니다.']).join(' / '), { errors: r.errors ?? [] }, notices(r.warnings));
     const data: EducationPptxData = { slides: r.slides, summary: r.summary, shown: r.shown, omitted: r.omitted, overflowEstimates: r.overflowEstimates };

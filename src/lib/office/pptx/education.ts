@@ -95,6 +95,9 @@ const isStr = (v: unknown): v is string => typeof v === 'string';
 const filled = (v: unknown) => isStr(v) && v.trim().length > 0;
 const optStr = (v: unknown) => v === undefined || isStr(v);
 
+/** 개수 상한 — MCP 스키마(zod)와 같은 값. 작업자·라이브러리 직접 호출도 그리기 전에 거른다 */
+export const EDUCATION_MAX = Object.freeze({ hazards: 1000, cases: 20, quiz: 20 });
+
 function validate(s: unknown, opts: EducationOptions): string[] {
   const e: string[] = deckOptErrors(opts);
   if (!s || typeof s !== 'object') return ['스냅숏이 객체가 아니다', ...e];
@@ -108,10 +111,12 @@ function validate(s: unknown, opts: EducationOptions): string[] {
   const sr = opts.signatureRows ?? 16;
   if (!Number.isInteger(sr) || sr < 1 || sr > 30) e.push('signatureRows 는 1~30');
   if (!Array.isArray(o.hazards) || !o.hazards.length) e.push('hazards: 위험요인이 하나 이상 있어야 한다 — 원장에서 먼저 고른다');
+  else if (o.hazards.length > EDUCATION_MAX.hazards) e.push(`hazards: ${EDUCATION_MAX.hazards}개까지(받은 수 ${o.hazards.length})`);
   // 위험요인 모양은 TBM 과 같은 검사(고르는 순서 pick 이 seriousConcern·kind·빈도·강도를 읽는다)
   else (o.hazards as unknown[]).forEach((h, i) => e.push(...hazardErrors(h, `hazards[${i}]`)));
   if (o.cases !== undefined) {
     if (!Array.isArray(o.cases)) e.push('cases: 배열이어야 한다');
+    else if (o.cases.length > EDUCATION_MAX.cases) e.push(`cases: ${EDUCATION_MAX.cases}개까지`);
     else
       (o.cases as unknown[]).forEach((c, i) => {
         const cs = (c ?? {}) as Record<string, unknown>;
@@ -121,6 +126,7 @@ function validate(s: unknown, opts: EducationOptions): string[] {
   }
   if (o.quiz !== undefined) {
     if (!Array.isArray(o.quiz)) e.push('quiz: 배열이어야 한다');
+    else if (o.quiz.length > EDUCATION_MAX.quiz) e.push(`quiz: ${EDUCATION_MAX.quiz}개까지`);
     else
       (o.quiz as unknown[]).forEach((q, i) => {
         const qz = (q ?? {}) as Record<string, unknown>;

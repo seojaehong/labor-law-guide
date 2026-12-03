@@ -5,6 +5,7 @@ import { makeTbmPptx, type TbmSnapshot } from '../../src/lib/office/pptx/tbm';
 import { makeEducationPptx, type EducationSnapshot } from '../../src/lib/office/pptx/education';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
+import { DEFAULT_LIMITS, makeBroadcastPptx as libBroadcast, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '@/lib/office';
 import { education, meetingFinal, tbm } from './office-pptx-decks.fixture';
 
 const tbmOne = (h: Record<string, unknown>): TbmSnapshot => ({
@@ -83,6 +84,54 @@ describe('19 — 전파본은 사진을 쓰지 않으므로 사진 검증에서 
     const r = await makeBroadcastPptx(s);
     expect(r.ok, (r.errors ?? []).join()).toBe(true);
     expect((await makeBroadcastPptx(s, { design: 'field' })).ok).toBe(true);
+  });
+});
+
+describe('8 — 입력 한도: 스냅숏 크기(maxInputBytes)·개수 상한(zod 와 같은 값)', () => {
+  const tight = { limits: { ...DEFAULT_LIMITS, maxInputBytes: 1 } };
+  it('스냅숏 JSON 이 maxInputBytes 를 넘으면 INPUT_TOO_LARGE(그리기 전에)', async () => {
+    for (const r of [await libTbm(tbm(), tight), await libBroadcast(meetingFinal(), tight), await libEducation(education(), tight)]) {
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe('INPUT_TOO_LARGE');
+    }
+  });
+  it('전파본은 쓰지 않는 사진을 크기에 넣지 않는다', async () => {
+    const s = meetingFinal();
+    const size = Buffer.byteLength(JSON.stringify({ ...s, photos: [] }), 'utf8');
+    const withPhoto = { ...s, photos: [{ itemId: 'N-01', side: 'before' as const, data: 'A'.repeat(4000) }] };
+    const r = await libBroadcast(withPhoto, { limits: { ...DEFAULT_LIMITS, maxInputBytes: size + 10 } });
+    expect(r.ok).toBe(true);
+  });
+  it('개수 상한을 넘으면 INVALID_ARGS — TBM 작업 100·작업당 위험 200·질문 10·근거 5000', async () => {
+    const h = { id: 'H', situation: '합성', measures: [] as string[] };
+    const task = (i: number) => ({ id: `T-${i}`, process: '합성', hazards: [h] });
+    const base = tbm();
+    const bad: TbmSnapshot[] = [
+      { ...base, tasks: Array.from({ length: 101 }, (_, i) => task(i)) },
+      { ...base, tasks: [{ ...task(0), hazards: Array.from({ length: 201 }, (_, j) => ({ ...h, id: `H-${j}` })) }] },
+      { ...base, tasks: [{ ...task(0), questions: Array.from({ length: 11 }, () => '합성 질문') }] },
+      { ...base, anchors: Array.from({ length: 5001 }, (_, i) => ({ id: `A-${i}` })) },
+    ];
+    for (const s of bad) {
+      const r = await libTbm(s, { limits: DEFAULT_LIMITS });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe('INVALID_ARGS');
+    }
+    expect((await libTbm({ ...base, tasks: Array.from({ length: 100 }, (_, i) => task(i)) }, { limits: DEFAULT_LIMITS })).ok).toBe(true);
+  });
+  it('개수 상한을 넘으면 INVALID_ARGS — 교안 위험 1000·사례 20·문제 20', async () => {
+    const base = education();
+    const h = base.hazards[0];
+    const bad: EducationSnapshot[] = [
+      { ...base, hazards: Array.from({ length: 1001 }, (_, i) => ({ ...h, id: `H-${i}` })) },
+      { ...base, cases: Array.from({ length: 21 }, (_, i) => ({ id: `C-${i}`, title: '합성', text: '합성' })) },
+      { ...base, quiz: Array.from({ length: 21 }, () => ({ question: '합성 질문' })) },
+    ];
+    for (const s of bad) {
+      const r = await libEducation(s, { limits: DEFAULT_LIMITS });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe('INVALID_ARGS');
+    }
   });
 });
 
