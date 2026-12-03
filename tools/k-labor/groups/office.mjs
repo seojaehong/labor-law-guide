@@ -15,7 +15,7 @@ import {
   REMOTE_OFFICE_MAX_INPUT_BYTES,
   REMOTE_OFFICE_MAX_OUTPUT_BYTES,
 } from '@/lib/mcp/request-boundary';
-import { argsLookLikeRrn, docHasRrn, looksLikeRrn, text, textHasRrn, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, looksLikeRrn, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
 
 /** 파일 경로 입출력 — 이 PC 에서만 */
 export const officeLocalOnly = ['inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'make_meeting_pptx', 'extract_pptx', 'make_tbm_pptx', 'make_broadcast_pptx', 'make_education_pptx', 'extract_docx', 'make_docx_from_markdown'];
@@ -136,6 +136,13 @@ async function docxChecked(r) {
   if (await docHasRrn(r.files[0].bytes, 'docx')) return { ok: false, error: RRN_STOP, ...RRN_FAIL };
   return null;
 }
+// 덱(pptx) 도구 — 입력(JSON 한 줄·ASCII 대시)을 지나도 그려진 글(엔대시·전각 숫자, 근거 출처+위치가 메모 한 줄로 이어짐)에 번호가 생긴다.
+// 만든 덱의 장·발표자 메모 문단을 docx 와 같은 규칙으로 보고, 걸리면 파일·base64·장 목록 없이 멈춘다
+/** 입력 — 스냅숏과 글꼴 이름(글꼴은 장 글이 아니라 결과 검사에 안 잡힌다) */
+const pptxArgsHaveRrn = (a) => argsLookLikeRrn({ snapshot: a.snapshot }) || valuesHaveRrn(a.fontFace);
+/** 결과 — 성공한 덱의 장·메모 글에 주민번호 모양이 있나 */
+const pptxHasRrn = async (r) => r.ok && (await docHasRrn(r.files[0].bytes, 'pptx'));
+const PPTX_RRN_BLOCKED = { ok: false, error: RRN_STOP, ...RRN_FAIL };
 /** 로컬(stdio) 판 한도 — 라이브러리 기본값 */
 const LOCAL = { limits: DEFAULT_LIMITS };
 
@@ -353,7 +360,7 @@ export function registerOffice(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
       const photos = [];
@@ -369,6 +376,7 @@ export function registerOffice(server) {
       }
       const r = await runMeeting({ ...a.snapshot, photos }, a, LOCAL);
       if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
       if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
       return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
@@ -384,11 +392,12 @@ export function registerOffice(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
       const r = await runTbm(a.snapshot, a, LOCAL);
       if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
       if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
       return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
@@ -404,11 +413,12 @@ export function registerOffice(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
       const r = await runBroadcast(a.snapshot, a, LOCAL);
       if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
       if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
       return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
@@ -424,11 +434,12 @@ export function registerOffice(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       const o = checkOut(a.outFile, undefined, '.pptx');
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
       const r = await runEducation(a.snapshot, a, LOCAL);
       if (!r.ok) return text(toTool(r));
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
       const out = r.files[0];
       if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
       return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
@@ -657,9 +668,11 @@ function registerOfficeRemote(server) {
       annotations: REMOTE_MAKE,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
       if ((a.snapshot?.photos ?? []).some((p) => p.file && !p.data)) return fail('원격판은 사진 경로(file)를 받지 않습니다. data(base64)로 주세요.');
-      return text(remoteOut(await runMeeting(a.snapshot, a, REMOTE)));
+      const r = await runMeeting(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
     },
   );
 
@@ -672,8 +685,10 @@ function registerOfficeRemote(server) {
       annotations: REMOTE_MAKE,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
-      return text(remoteOut(await runTbm(a.snapshot, a, REMOTE)));
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const r = await runTbm(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
     },
   );
 
@@ -686,8 +701,10 @@ function registerOfficeRemote(server) {
       annotations: REMOTE_MAKE,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
-      return text(remoteOut(await runBroadcast(a.snapshot, a, REMOTE)));
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const r = await runBroadcast(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
     },
   );
 
@@ -700,8 +717,10 @@ function registerOfficeRemote(server) {
       annotations: REMOTE_MAKE,
     },
     async (a) => {
-      if (argsLookLikeRrn({ snapshot: a.snapshot })) return fail(RRN_STOP);
-      return text(remoteOut(await runEducation(a.snapshot, a, REMOTE)));
+      if (pptxArgsHaveRrn(a)) return fail(RRN_STOP, RRN_FAIL);
+      const r = await runEducation(a.snapshot, a, REMOTE);
+      if (await pptxHasRrn(r)) return text(PPTX_RRN_BLOCKED);
+      return text(remoteOut(r));
     },
   );
 

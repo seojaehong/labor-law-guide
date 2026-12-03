@@ -416,6 +416,73 @@ describe('office 묶음 — 회의 PPTX', () => {
       expect(r.ok).toBe(false);
       expect(fs.existsSync(out)).toBe(false);
     }));
+
+  // G4 1 — 입력 검사(JSON 한 줄·ASCII 대시)를 지나도 만든 덱의 장·발표자 메모 글에 주민번호 모양이 생기면 막는다(합성 값)
+  describe('결과 덱 글의 주민번호 모양 — pptx 도구 8개', () => {
+    const DASH = '900101–1234567'; // 엔대시 — 입력 검사는 지나고 그려진 글에서 잡힌다
+    const WIDE = '９００１０１-１２３４５６７'; // 전각 숫자
+    const ANCHOR = { id: 'A-1', source: '900101', location: '1234567' }; // 두 칸이 메모 한 줄에 이어진다
+    const FIN = { ...MEETING, kind: 'final', status: { label: '확정', version: 1 } };
+    const TBM = { site: '합성 사업장', workDate: '2026-12-02', basisDate: '2026-12-01', tasks: [{ id: 'T-1', process: '합성 작업', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'], anchors: ['A-1'] }] }] };
+    const ED = { site: '합성 사업장', basisDate: '2026-11-20', educationDate: '2026-12-01', course: 'regular', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'] }], quiz: [{ question: '합성 질문', answer: '합성 답' }] };
+    const cases: [string, Record<string, unknown>, string][] = [
+      ['make_meeting_pptx', { snapshot: { ...MEETING, site: DASH } }, '장 — 엔대시'],
+      ['make_meeting_pptx', { snapshot: { ...MEETING, site: WIDE } }, '장 — 전각'],
+      ['make_meeting_pptx', { snapshot: { ...MEETING, anchors: [ANCHOR] } }, '메모 — 근거 출처+위치'],
+      ['make_meeting_pptx', { snapshot: { ...FIN, anchors: [ANCHOR] }, kind: 'final' }, '확정본 메모 — 근거 출처+위치'],
+      ['make_tbm_pptx', { snapshot: { ...TBM, site: DASH } }, '장 — 엔대시'],
+      ['make_tbm_pptx', { snapshot: { ...TBM, anchors: [ANCHOR] } }, '메모 — 근거 출처+위치'],
+      ['make_tbm_pptx', { snapshot: { ...TBM, anchors: [ANCHOR] }, design: 'quiet' }, '프리셋 메모 — 근거 출처+위치'],
+      ['make_broadcast_pptx', { snapshot: { ...FIN, site: DASH } }, '장 — 엔대시'],
+      ['make_broadcast_pptx', { snapshot: { ...FIN, site: DASH }, design: 'report' }, '프리셋 장 — 엔대시'],
+      ['make_education_pptx', { snapshot: { ...ED, site: DASH } }, '장 — 엔대시'],
+      ['make_education_pptx', { snapshot: { ...ED, quiz: [{ question: '합성 질문', answer: DASH }] } }, '메모 — 확인 문제 답'],
+      ['make_education_pptx', { snapshot: { ...ED, quiz: [{ question: '합성 질문', answer: DASH }] }, design: 'field' }, '프리셋 메모 — 확인 문제 답'],
+    ];
+    for (const [tool, args, what] of cases)
+      it(`${tool} · ${tool}_bytes — ${what}`, () =>
+        withDir(async (dir) => {
+          const out = path.join(dir, 'rrn.pptx');
+          const r = await call(tool, { ...args, outFile: out });
+          expect(r.ok, JSON.stringify(r).slice(0, 200)).toBe(false);
+          expect(r.code).toBe('RRN_BLOCKED');
+          expect(r.slides).toBeUndefined();
+          expect(fs.existsSync(out)).toBe(false);
+          const rb = await call(`${tool}_bytes`, args);
+          expect(rb.ok, JSON.stringify(rb).slice(0, 200)).toBe(false);
+          expect(rb.code).toBe('RRN_BLOCKED');
+          expect(rb.base64).toBeUndefined();
+          expect(rb.slides).toBeUndefined();
+        }));
+
+    it('fontFace 에 주민번호 모양이 있으면 입력에서 멈춘다(글꼴 이름은 장 글이 아니라 결과 검사에 안 잡힌다)', () =>
+      withDir(async (dir) => {
+        for (const [tool, snapshot] of [['make_meeting_pptx', MEETING], ['make_tbm_pptx', TBM], ['make_broadcast_pptx', FIN], ['make_education_pptx', ED]] as const) {
+          const out = path.join(dir, `${tool}.pptx`);
+          const r = await call(tool, { snapshot, fontFace: DASH, outFile: out });
+          expect(r.ok, tool).toBe(false);
+          expect(r.code, tool).toBe('RRN_BLOCKED');
+          expect(fs.existsSync(out), tool).toBe(false);
+          const rb = await call(`${tool}_bytes`, { snapshot, fontFace: DASH });
+          expect(rb.ok, tool).toBe(false);
+          expect(rb.code, tool).toBe('RRN_BLOCKED');
+          expect(rb.base64, tool).toBeUndefined();
+        }
+      }));
+
+    it('같은 입력에 주민번호 모양이 없으면 그대로 만든다(오탐 없음)', async () => {
+      for (const [tool, args] of [
+        ['make_meeting_pptx_bytes', { snapshot: MEETING }],
+        ['make_tbm_pptx_bytes', { snapshot: { ...TBM, anchors: [{ id: 'A-1', source: '합성 평가표', location: '시트1!B5' }] } }],
+        ['make_broadcast_pptx_bytes', { snapshot: FIN }],
+        ['make_education_pptx_bytes', { snapshot: ED }],
+      ] as const) {
+        const r = await call(tool, args);
+        expect(r.ok, tool).toBe(true);
+        expect(r.base64, tool).toBeTruthy();
+      }
+    });
+  });
 });
 
 describe('office 묶음 — 워드(docx) 만들기', () => {
