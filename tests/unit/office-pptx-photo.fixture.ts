@@ -35,8 +35,12 @@ export function tiff(o: { orientation?: number; le?: boolean; make?: string; mod
   const entries: { tag: number; type: number; count: number; value: Buffer }[] = [];
   const ascii = (s: string) => Buffer.from(`${s}\u0000`, 'latin1');
   if (o.orientation !== undefined) {
+    // SHORT(3) 는 값 칸 앞 2바이트, LONG(4) 은 4바이트 — 바이트 순서대로
     const v = Buffer.alloc(4);
-    if (le) v.writeUInt16LE(o.orientation, 0);
+    const long = o.orientationType === 4;
+    if (long && le) v.writeUInt32LE(o.orientation, 0);
+    else if (long) v.writeUInt32BE(o.orientation, 0);
+    else if (le) v.writeUInt16LE(o.orientation, 0);
     else v.writeUInt16BE(o.orientation, 0);
     entries.push({ tag: 0x0112, type: o.orientationType ?? 3, count: 1, value: v });
   }
@@ -115,7 +119,59 @@ export async function rgbJpeg(w: number, h: number, o: { progressive?: boolean; 
 export async function rgbPng(w: number, h: number): Promise<Buffer> {
   return sharp({ create: { width: w, height: h, channels: 3, background: { r: 30, g: 90, b: 200 } } }).png().toBuffer();
 }
-export const MARKERS = ['SYNTHCAM', 'SYNTH-MODEL', 'SYNTH-GPS', 'SYNTH-XMP', 'SYNTH-COM', 'SYNTH-MPF', 'SYNTH-TAIL', 'SYNTH-APP5', 'SYNTH-TEXT', 'SYNTH-ZTXT', 'SYNTH-ITXT', 'SYNTH-JFXX'];
+/** 합성 ICC 프로필 — 머리 128바이트(선언 크기·'acsp' 서명) + 표 수 0. size = 실제 길이, declared = 머리에 적는 크기 */
+export function iccProfile(size = 132, o: { declared?: number; sig?: string } = {}): Buffer {
+  const b = Buffer.alloc(size);
+  b.writeUInt32BE(o.declared ?? size, 0);
+  b.writeUInt32BE(0x02100000, 8);
+  b.write('mntr', 12, 'latin1');
+  b.write('RGB ', 16, 'latin1');
+  b.write('XYZ ', 20, 'latin1');
+  b.write(o.sig ?? 'acsp', 36, 'latin1');
+  return b;
+}
+/** JPEG ICC APP2 조각들 — 프로필을 n 조각으로 나눠 (번호, 총수) 를 붙인다. seq·count 를 바꿔 깨진 조각을 만든다 */
+export function iccSegs(profile: Buffer, n = 1, o: { seq?: (i: number) => number; count?: number } = {}): Buffer[] {
+  const step = Math.ceil(profile.length / n);
+  return Array.from({ length: n }, (_, i) =>
+    seg(0xe2, Buffer.concat([Buffer.from('ICC_PROFILE\u0000', 'latin1'), Buffer.from([o.seq ? o.seq(i) : i + 1, o.count ?? n]), profile.subarray(i * step, (i + 1) * step)])),
+  );
+}
+/** PNG iCCP 덩어리 — 이름 + 0 + 압축 방식 0 + zlib */
+export const iccpChunk = (profile: Buffer, name = 'SYNTH-ICCNAME') => pngChunk('iCCP', Buffer.concat([Buffer.from(`${name}\u0000\u0000`, 'latin1'), zlib.deflateSync(profile)]));
+/** PNG 의 IHDR 을 바꿔 쓴다(CRC 다시 계산) */
+export function pngWithIhdr(base: Buffer, edit: (ihdr: Buffer) => void): Buffer {
+  const cs = pngChunks(base);
+  const ihdr = Buffer.from(cs[0].raw.subarray(8, 21));
+  edit(ihdr);
+  return Buffer.concat([base.subarray(0, 8), pngChunk('IHDR', ihdr), ...cs.slice(1).map((c) => c.raw)]);
+}
+/** JPEG 조각 바꾸기 — marker 의 첫 조각(길이 칸 포함)을 edit 가 돌려준 조각으로. edit 는 조각 전체(FF xx 부터)를 받는다 */
+export function jpegEdit(b: Buffer, marker: number, edit: (segment: Buffer) => Buffer, nth = 0): Buffer {
+  let i = 2;
+  let k = 0;
+  while (i + 4 <= b.length) {
+    const m = b[i + 1];
+    const len = b.readUInt16BE(i + 2);
+    if (m === marker && k++ === nth) return Buffer.concat([b.subarray(0, i), edit(Buffer.from(b.subarray(i, i + 2 + len))), b.subarray(i + 2 + len)]);
+    if (m === 0xda) break;
+    i += 2 + len;
+  }
+  throw new Error(`조각 0x${marker.toString(16)} 없음`);
+}
+/** 조각 지우기 — marker 인 조각 전부(첫 SOS 앞까지) */
+export const jpegDrop = (b: Buffer, marker: number): Buffer => {
+  let out = b;
+  for (;;) {
+    try {
+      out = jpegEdit(out, marker, () => Buffer.alloc(0));
+    } catch {
+      return out;
+    }
+  }
+};
+
+export const MARKERS = ['SYNTHCAM', 'SYNTH-MODEL', 'SYNTH-GPS', 'SYNTH-XMP', 'SYNTH-COM', 'SYNTH-MPF', 'SYNTH-TAIL', 'SYNTH-APP5', 'SYNTH-TEXT', 'SYNTH-ZTXT', 'SYNTH-ITXT', 'SYNTH-JFXX', 'SYNTH-ICCNAME'];
 export const leaks = (b: Buffer) => MARKERS.filter((m) => b.includes(Buffer.from(m, 'latin1')));
 
 /**

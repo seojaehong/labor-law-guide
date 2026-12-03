@@ -14,7 +14,7 @@ import { koSlide } from './design/lang';
 import { drawSign, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
 import { LINE_H, wrapLines } from './design/b3-geometry';
-import { deckPhotoErrors, PHOTOS_MAX, type DeckPhoto } from './photo';
+import { PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteShot } from './site-photos';
 
 export const EDUCATION_TEMPLATE_VERSION = 'education-v0';
@@ -114,14 +114,15 @@ function educationSite(s: EducationSnapshot, shown: TbmHazard[], warnings: strin
 }
 const SITE_LEAD = '꼭 알아야 할 위험의 현장 사진';
 
-function validate(s: unknown, opts: EducationOptions): string[] {
+/** photoErrors = 사진 목록 읽기(readDeckPhotos)의 오류 — 사진은 make 에서 한 번만 읽는다 */
+function validate(s: unknown, opts: EducationOptions, photoErrors: readonly string[]): string[] {
   const e: string[] = deckOptErrors(opts);
   if (!s || typeof s !== 'object') return ['스냅숏이 객체가 아니다', ...e];
   const o = s as Record<string, unknown>;
   for (const k of ['site', 'basisDate', 'educationDate']) if (!filled(o[k])) e.push(`${k}: 글자 필수`);
   if (!optStr(o.cycle)) e.push('cycle: 글자여야 한다');
   // 현장 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다
-  e.push(...deckPhotoErrors(o.photos, ['site']));
+  e.push(...photoErrors);
   // 자기 속성만(「constructor」 같은 상속 속성 이름은 받지 않는다)
   if (!(isStr(o.course) && Object.hasOwn(COURSE, o.course))) e.push('course: regular·hire·change 중 하나');
   const n = opts.topN ?? 6;
@@ -173,9 +174,12 @@ export function summarize(hazards: TbmHazard[]): EducationSummary {
 }
 
 export async function makeEducationPptx(snapshot: EducationSnapshot, opts: EducationOptions = {}): Promise<EducationPptxResult> {
-  const errors = validate(snapshot, opts);
+  // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
+  const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
+  const errors = validate(snapshot, opts, read.errors);
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
   if (errors.length) return { ok: false, slides: [], shown: [], omitted: [], overflowEstimates: [], warnings: [], errors };
+  if (read.photos.length) snapshot = { ...snapshot, photos: read.photos };
   if (opts.design) return makeEducationDesign(snapshot, opts, getDeckDesign(opts.design));
 
   const s = snapshot;

@@ -8,7 +8,7 @@ import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planLis
 import { capacityOf, textUnits } from '../text-units';
 import type { OverflowEstimate } from '../meeting';
 import { iconLabel, iconPngData, isDeckIconName, type DeckIconName } from './icons';
-import { readPhoto, type PhotoMime, type PhotoOrientation } from '../photo';
+import { isReadPhoto, readPhoto, type PhotoMime, type PhotoOrientation } from '../photo';
 
 export interface Kit {
   pptx: DeckPptx;
@@ -176,14 +176,15 @@ function cleanAlt(alt: unknown, what: string): string {
  * PNG·JPEG 만 받는다 — SVG 는 pptxgenjs 가 대체 PNG 를 만들지 못해 옛판·변환기에서 빈 그림이 된다.
  * name 은 도형 이름(img:<name>) — 엔진이 정한 이름(영문 소문자·숫자·- 1~40자)만. 결과 검사는 도형 이름도 본다.
  * 잘못된 값(읽을 수 없는 그림·형식과 다른 바이트·칸에 넣으면 1 EMU 가 안 되는 크기 포함)은 TypeError — pptxgenjs 는 던지지 않고 그림을 빼고 넘어간다.
- * 덱 입력 사진은 그리기 전 입력 검사 단계에서 같은 readPhoto 로 먼저 걸러 입력 오류로 돌려준다.
+ * 덱 입력 사진은 그리기 전 입력 검사 단계에서 같은 readPhoto 로 먼저 걸러 입력 오류로 돌려주고, 정리한 그림(표지 달린 것)을 넘겨 다시 읽지 않는다.
  */
 export function placeImageIn(slide: DeckSlide, img: { data: string; mime: ImageMime }, box: ImageBox, alt: string, name = 'image'): void {
   const altText = cleanAlt(alt, '그림');
   if (typeof name !== 'string' || !IMAGE_NAME.test(name)) throw new TypeError('그림 이름(name)은 영문 소문자·숫자·- 1~40자');
   if (img?.mime !== 'image/png' && img?.mime !== 'image/jpeg') throw new TypeError(`그림 형식 「${String(img?.mime)}」 — image/png·image/jpeg 만`);
   if (!finite(box?.x) || !finite(box?.y) || !finite(box?.w) || !finite(box?.h) || box.w <= 0 || box.h <= 0) throw new TypeError('그림 칸은 유한한 x·y 와 0 보다 큰 w·h');
-  const p = readPhoto(img.data, img.mime);
+  // 입력 검사에서 정리한 그림(readPhoto 표지)은 그대로 쓴다 — 사진마다 두 번 읽지 않는다
+  const p = isReadPhoto(img) ? img : readPhoto(img.data, img.mime);
   if (typeof p === 'string') throw new TypeError(`그림을 읽을 수 없다 — ${p}`);
   const turn = p.orientation >= 5;
   // 보이는 크기로 칸에 맞추고, 회전 전 상자(저장 비율)로 되돌린다

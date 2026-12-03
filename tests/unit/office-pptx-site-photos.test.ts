@@ -10,7 +10,7 @@ import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import type { DeckPhoto } from '../../src/lib/office/pptx/photo';
 import { DEFAULT_LIMITS, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '../../src/lib/office';
 import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
-import { deckLeaks, deckNotes, deckPics, deckShapes, deckSize, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
+import { deckLeaks, deckNotes, deckPics, deckShapes, deckSize, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, rgbPng, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
 
 const site = (itemId: string, data = PNG_1PX, more: Partial<DeckPhoto> = {}): DeckPhoto => ({ itemId, side: 'site', data, ...more });
 const codes = (r: { slides: { code: string }[] }) => r.slides.map((s) => s.code).join(',');
@@ -206,8 +206,8 @@ describe('그리기에서 던지지 않는다 — 검사를 지난 입력', () =
     const lib = await libTbm({ ...tbm(), photos: [site('H-bad', thin)] }, { limits: DEFAULT_LIMITS });
     expect(lib.ok).toBe(false);
     if (!lib.ok) expect(lib.code).toBe('INVALID_ARGS');
-    // 파노라마 정도(1:20)는 받는다
-    expect((await makeTbmPptx({ ...tbm(), photos: [site('H-bad', pngOfSize(2000, 100))] })).ok).toBe(true);
+    // 파노라마 정도(1:20)는 받는다 — G4 3: 디코더가 여는 진짜 그림으로(예전 견본은 머리만 맞고 그림 자료가 깨져 있었다)
+    expect((await makeTbmPptx({ ...tbm(), photos: [site('H-bad', (await rgbPng(2000, 100)).toString('base64'))] })).ok).toBe(true);
   });
 
   it('TBM 프리셋 판 — 작업 이름·장소가 길어 머리가 본문을 먹어도 현장 사진 장은 만들고 경고', async () => {

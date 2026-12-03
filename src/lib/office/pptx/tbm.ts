@@ -12,7 +12,7 @@ import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
-import { deckPhotoErrors, PHOTOS_MAX, type DeckPhoto } from './photo';
+import { PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteHazard } from './site-photos';
 
 export const TBM_TEMPLATE_VERSION = 'tbm-v0';
@@ -143,7 +143,8 @@ function seriousOmitted(taskId: string, omitted: TbmHazard[], warnings: string[]
 export const TBM_MAX = Object.freeze({ tasks: 100, hazards: 200, questions: 10, anchors: 5000, photos: PHOTOS_MAX });
 
 /** 입력 모양 검사 — 던지지 않고 errors 로 */
-function validate(s: unknown, opts: TbmOptions): string[] {
+/** photoErrors = 사진 목록 읽기(readDeckPhotos)의 오류 — 사진은 make 에서 한 번만 읽는다 */
+function validate(s: unknown, opts: TbmOptions, photoErrors: readonly string[]): string[] {
   const e: string[] = deckOptErrors(opts);
   if (!s || typeof s !== 'object') return ['스냅숏이 객체가 아니다', ...e];
   const o = s as Record<string, unknown>;
@@ -152,7 +153,7 @@ function validate(s: unknown, opts: TbmOptions): string[] {
   if (o.anchors !== undefined && !(Array.isArray(o.anchors) && o.anchors.every((a) => a && isStr((a as MeetingAnchor).id)))) e.push('anchors: {id} 배열이어야 한다');
   if (Array.isArray(o.anchors) && o.anchors.length > TBM_MAX.anchors) e.push(`anchors: ${TBM_MAX.anchors}개까지`);
   // 현장 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다
-  e.push(...deckPhotoErrors(o.photos, ['site']));
+  e.push(...photoErrors);
   const mh = opts.maxHazards ?? 3;
   if (!Number.isInteger(mh) || mh < 1 || mh > 3) e.push('maxHazards 는 1~3');
   const sr = opts.signatureRows ?? 8;
@@ -212,9 +213,12 @@ export function pick(hazards: TbmHazard[], n: number): { shown: TbmHazard[]; omi
 }
 
 export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}): Promise<TbmPptxResult> {
-  const errors = validate(snapshot, opts);
+  // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
+  const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
+  const errors = validate(snapshot, opts, read.errors);
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
   if (errors.length) return { ok: false, slides: [], picks: [], overflowEstimates: [], warnings: [], errors };
+  if (read.photos.length) snapshot = { ...snapshot, photos: read.photos };
   if (opts.design) return makeTbmDesign(snapshot, opts, getDeckDesign(opts.design));
 
   const maxHazards = opts.maxHazards ?? 3;

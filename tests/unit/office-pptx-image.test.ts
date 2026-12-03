@@ -54,6 +54,8 @@ function pngHead(w: number, h: number, ihdrLen = 13): string {
   b.writeUInt32BE(ihdrLen, 8);
   b.writeUInt32BE(w, 16);
   b.writeUInt32BE(h, 20);
+  // G4 3 — 필수 덩어리 CRC 를 확인하므로 크기를 바꾸면 IHDR CRC 도 다시 계산한다(머리 극단값만 시험한다)
+  b.writeUInt32BE(zlib.crc32(b.subarray(12, 29)), 29);
   return b.toString('base64');
 }
 /** 결과 덱의 그림 미디어를 전부 실제로 디코드 — 크기 목록(깨진 그림이면 던진다) */

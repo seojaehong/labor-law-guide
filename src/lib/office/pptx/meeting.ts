@@ -12,7 +12,7 @@ import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, recordChecks, statusTone, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
-import { deckPhotoErrors, photoAlt, photoCaption, photoImage, type DeckPhoto } from './photo';
+import { photoAlt, photoCaption, photoImage, readDeckPhotos, type DeckPhoto, type ReadyPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteCount, siteShots, siteWarnings, type SiteHazard, type SiteShot } from './site-photos';
 
 export const MEETING_TEMPLATE_VERSION = 'meeting-v0';
@@ -331,7 +331,8 @@ function badgeText(status: MeetingStatus): string {
   return status.label === '확정' ? `확정 v${status.version}` : '초안';
 }
 
-function validate(s: MeetingSnapshot, kind: string): string[] {
+/** photoErrors = 사진 목록 읽기(readDeckPhotos)의 오류 — 사진은 한 번만 읽는다 */
+function validate(s: MeetingSnapshot, kind: string, photoErrors: readonly string[]): string[] {
   const errors: string[] = [];
   if (kind !== 'pre' && kind !== 'final') errors.push(`kind ${kind} 은 pre·final 중 하나`);
   if (kind === 'final') {
@@ -359,15 +360,24 @@ function validate(s: MeetingSnapshot, kind: string): string[] {
   dup('actions', (s.actions ?? []).map((a) => a.id));
   dup('deferred', (s.deferred ?? []).map((d) => d.id));
   // 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다(깨진 사진은 입력 오류, 그리기 중 예외가 아니다)
-  errors.push(...deckPhotoErrors(s.photos, ['before', 'after', 'site']));
+  errors.push(...photoErrors);
   return errors;
 }
 
-/** 회의 스냅숏 검사(모양 + 내용). 같은 스냅숏을 받는 다른 덱(전파본)이 회의 덱과 같은 기준으로 거른다 */
-export function meetingSnapshotErrors(s: unknown, kind: 'pre' | 'final'): string[] {
+/** 회의 사진이 받는 쪽 */
+const MEETING_SIDES = ['before', 'after', 'site'] as const;
+
+/** 회의 스냅숏 읽기(모양 + 내용 검사) — 검사를 지난 사진은 정리한 그림을 붙여 돌려준다. 같은 스냅숏을 받는 다른 덱(전파본)이 회의 덱과 같은 기준으로 거르고 같은 사진을 싣는다 */
+export function readMeetingSnapshot(s: unknown, kind: 'pre' | 'final'): { errors: string[]; photos: ReadyPhoto[] } {
   const typeErrors = checkTypes(s);
-  if (typeErrors.length) return typeErrors;
-  return validate(s as MeetingSnapshot, kind);
+  if (typeErrors.length) return { errors: typeErrors, photos: [] };
+  const read = readDeckPhotos((s as MeetingSnapshot).photos, MEETING_SIDES);
+  return { errors: validate(s as MeetingSnapshot, kind, read.errors), photos: read.photos };
+}
+
+/** 회의 스냅숏 검사(모양 + 내용) — readMeetingSnapshot 의 오류 글만 */
+export function meetingSnapshotErrors(s: unknown, kind: 'pre' | 'final'): string[] {
+  return readMeetingSnapshot(s, kind).errors;
 }
 
 function uniq(list: (string[] | undefined)[]): string[] {
@@ -389,9 +399,12 @@ export async function makeMeetingPptx(
   if (typeErrors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors: typeErrors };
   snapshot = { ...snapshot };
   for (const k of ['prior', 'hazards', 'photos', 'opinions', 'questions', 'anchors'] as const) if (!Array.isArray(snapshot[k])) (snapshot as unknown as Record<string, unknown[]>)[k] = [];
-  const errors = [...validate(snapshot, kind), ...deckOptErrors(opts)];
+  // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
+  const read = readDeckPhotos(snapshot.photos, MEETING_SIDES);
+  const errors = [...validate(snapshot, kind, read.errors), ...deckOptErrors(opts)];
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
   if (errors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors };
+  if (read.photos.length) snapshot.photos = read.photos;
 
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pre = kind === 'pre';
