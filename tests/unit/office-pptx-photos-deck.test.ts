@@ -1,49 +1,13 @@
 // 덱 사진(사진 조각) — 회의 P5 조치 전·후 사진을 placeImage 로(늘리지 않음·대체 텍스트·메타데이터 제거·EXIF 방향),
 // 깨진 사진은 그리기 전 입력 검사에서 INVALID_ARGS. 사진이 들어간 덱은 그림 블록만 바뀐다(블록 밖은 base 와 같다).
 import { describe, expect, it } from 'vitest';
-import JSZip from 'jszip';
-import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { makeMeetingPptx, type MeetingPhoto, type MeetingSnapshot } from '../../src/lib/office/pptx/meeting';
 import { DEFAULT_LIMITS, makeMeetingPptx as libMeeting } from '../../src/lib/office';
 import { meetingFinal, meetingPre, PNG_1PX } from './office-pptx-decks.fixture';
-import { exifSeg, jpegWith, leaks, phoneJpeg, rgbJpeg, taggedPng, tiff } from './office-pptx-photo.fixture';
+import { deckEntries as entries, deckPics as picsOf, exifSeg, jpegWith, leaks, noPicHash, phoneJpeg, rgbJpeg, taggedPng, tiff } from './office-pptx-photo.fixture';
 
 const DESIGNS = [undefined, 'quiet', 'field', 'app', 'report', 'story'] as const;
-
-async function entries(bytes: Uint8Array) {
-  const zip = await JSZip.loadAsync(bytes);
-  const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
-  return { zip, names };
-}
-/** 장마다 그림 블록 — 이름·대체 텍스트·크기·회전 */
-async function picsOf(bytes: Uint8Array) {
-  const { zip, names } = await entries(bytes);
-  const out: { slide: number; name: string; descr: string; ext: [number, number]; rot: number; flipH: boolean }[] = [];
-  for (const n of names.filter((x) => /^ppt\/slides\/slide\d+\.xml$/.test(x)).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]))) {
-    const xml = await zip.file(n)!.async('string');
-    for (const m of xml.matchAll(/<p:pic>[\s\S]*?<\/p:pic>/g)) {
-      const p = m[0];
-      const x = p.match(/<a:xfrm([^>]*)>/)![1];
-      out.push({
-        slide: Number(n.match(/\d+/)![0]),
-        name: p.match(/<p:cNvPr [^>]*name="([^"]*)"/)![1],
-        descr: p.match(/<p:cNvPr [^>]*descr="([^"]*)"/)![1],
-        ext: [Number(p.match(/<a:ext cx="(\d+)"/)![1]), Number(p.match(/<a:ext cx="\d+" cy="(\d+)"/)![1])],
-        rot: Number(x.match(/rot="(-?\d+)"/)?.[1] ?? 0) / 60000,
-        flipH: /flipH="1"/.test(x),
-      });
-    }
-  }
-  return out;
-}
-/** 장·노트 XML 해시 — 그림 블록을 뺀 것 */
-async function noPicHash(bytes: Uint8Array) {
-  const { zip, names } = await entries(bytes);
-  const h = createHash('sha256');
-  for (const n of names.filter((x) => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(x)).sort()) h.update((await zip.file(n)!.async('string')).replace(/<p:pic>[\s\S]*?<\/p:pic>/g, ''));
-  return h.digest('hex');
-}
 const withPhotos = (photos: MeetingPhoto[], base = meetingPre()): MeetingSnapshot => ({ ...base, photos });
 const hazardOf = (id: string) => meetingPre().prior.find((p) => p.id === id)!.hazard;
 

@@ -13,6 +13,7 @@ import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, recordChecks, statusTone, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
 import { deckPhotoErrors, photoAlt, photoCaption, photoImage, type DeckPhoto } from './photo';
+import { designSiteBox, designSiteStyle, drawSitePages, siteCount, siteShots, siteWarnings, type SiteHazard, type SiteShot } from './site-photos';
 
 export const MEETING_TEMPLATE_VERSION = 'meeting-v0';
 /** 문서 속성 제목 — 덱 종류 고정 글(입력 글을 넣지 않는다) */
@@ -69,12 +70,16 @@ export interface HazardItem {
 }
 
 /**
- * 회의 사진 — side before·after = 전회 조치(itemId → prior[].id)의 조치 전·후(P5).
+ * 회의 사진 — side before·after = 전회 조치(itemId → prior[].id)의 조치 전·후(P5),
+ * site = 위험요인(itemId → hazards[].id)의 현장 사진(사전 P6 뒤 「현장 사진」 장, 확정본·전파본은 싣지 않고 경고).
  * PNG·JPEG 만, 그리기 전 입력 검사에서 머리까지 읽는다(깨진 사진은 errors). 실을 때 메타데이터(EXIF·글 덩어리)를 걷어 내고 EXIF 방향을 반영한다
  */
-export interface MeetingPhoto extends DeckPhoto {
-  side: 'before' | 'after';
-}
+export type MeetingPhoto = DeckPhoto;
+
+/** P6 신규·변경 후보(사전) — 카드·목록과 현장 사진이 같은 목록을 쓴다 */
+const p6Candidates = (s: MeetingSnapshot): HazardItem[] => s.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed');
+/** 현장 사진 아래 — 굵은 줄 = 위험(상황), 둘째 줄 = id(P6 의 ID 칸과 맞춰 본다) */
+const siteHazard = (h: HazardItem): SiteHazard => ({ id: h.id, subject: h.situation?.trim() || h.id, label: h.situation?.trim() || h.id, sub: h.id });
 
 export interface MeetingOpinion {
   id: string;
@@ -354,7 +359,7 @@ function validate(s: MeetingSnapshot, kind: string): string[] {
   dup('actions', (s.actions ?? []).map((a) => a.id));
   dup('deferred', (s.deferred ?? []).map((d) => d.id));
   // 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다(깨진 사진은 입력 오류, 그리기 중 예외가 아니다)
-  errors.push(...deckPhotoErrors(s.photos, ['before', 'after']));
+  errors.push(...deckPhotoErrors(s.photos, ['before', 'after', 'site']));
   return errors;
 }
 
@@ -407,7 +412,11 @@ export async function makeMeetingPptx(
       : []),
   ]);
   for (const a of allRefs) if (!anchorMap.has(a)) warnings.push(`anchors 에 없는 근거 id: ${a}`);
-  if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap);
+  // 현장 사진(side site) — 사전은 P6 에 실린 신규·변경 위험요인의 사진만 싣는다. 확정본은 싣지 않는다
+  const siteShown = pre ? siteShots(snapshot.photos, p6Candidates(snapshot).map(siteHazard)) : [];
+  if (pre) warnings.push(...siteWarnings(snapshot.photos, new Set(siteShown.map((x) => x.at)), new Set(snapshot.hazards.map((h) => h.id)), 'P6 신규·변경 후보가 아니라 덱에 실리지 않는다'));
+  else if (siteCount(snapshot.photos)) warnings.push(`photos: 확정본에는 현장 사진을 싣지 않는다 — 현장 사진 ${siteCount(snapshot.photos)}장은 빠졌다(회의 전 검토안 P6 뒤에 실린다)`);
+  if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap, siteShown);
 
   const pptx = new PptxGenJS();
   neutralDocProps(pptx, DOC_TITLE);
@@ -684,7 +693,7 @@ export async function makeMeetingPptx(
 
   // P6 신규·변경 후보(카드 2×2)
   if (pre) {
-    const cands = snapshot.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed');
+    const cands = p6Candidates(snapshot);
     const pages: HazardItem[][] = [];
     for (let i = 0; i < cands.length; i += P6_CARDS_PER_SLIDE) pages.push(cands.slice(i, i + P6_CARDS_PER_SLIDE));
     if (!pages.length) pages.push([]);
@@ -726,6 +735,17 @@ export async function makeMeetingPptx(
         for (const f of ['situation', 'cause', 'consequence'] as const) check(no, 'P6', h.id, f, h[f], cw - 0.45, 2);
       });
     });
+    // P6 현장 사진 — 카드에 실린 위험요인의 사진(side site)을 두 장씩
+    const hz = new Map(snapshot.hazards.map((h) => [h.id, h]));
+    drawSitePages(
+      siteShown,
+      (pi, _n, page) => {
+        const { slide, no } = newSlide('P6', pi === 0 ? 'P6 현장 사진' : 'P6 현장 사진 (계속)', uniq(page.map((x) => hz.get(x.id)?.anchors)), '신규·변경 후보 위험요인의 현장 사진');
+        return { slide, no, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
+      },
+      { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
+      (no, checks) => checks.forEach((k) => check(no, 'P6', k.ref, k.field, k.text, k.wIn, k.lines, k.pt)),
+    );
   }
 
   // P7 근로자 의견
@@ -1081,6 +1101,7 @@ async function makeMeetingDesign(
   D: DeckDesign,
   warnings: string[],
   anchorMap: Map<string, MeetingAnchor>,
+  siteShown: SiteShot[],
 ): Promise<MeetingPptxResult> {
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pptx = new PptxGenJS();
@@ -1320,8 +1341,7 @@ async function makeMeetingDesign(
       'P6',
       '신규·변경 후보',
       { dense: true, stripe: true, cols: [col('kind', '구분', 0.7, { status: true }), col('situation', '위험', 2.2, { dot: true }), col('risk', '위험성', 1.4), col('cause', '원인 → 결과', 2.0), col('measures', '대책', 2.6), col('id', 'ID·출처', 1.3)] },
-      snapshot.hazards
-        .filter((h) => h.kind === 'new' || h.kind === 'changed')
+      p6Candidates(snapshot)
         .map((h) => {
           const m = h.measures ?? {};
           const ms = ([['기술', m.technical], ['교육', m.education], ['관리', m.management]] as const).filter(([, t]) => t).map(([k, t]) => `${k}: ${t}`).join(' / ');
@@ -1343,6 +1363,20 @@ async function makeMeetingDesign(
       4,
       '이번 회차 신규·변경 위험요인 후보가 없습니다',
     );
+    // P6 현장 사진 — 목록에 실린 위험요인의 사진(side site)을 두 장씩
+    {
+      const hz = new Map(snapshot.hazards.map((h) => [h.id, h]));
+      const lead = '신규·변경 후보 위험요인의 현장 사진';
+      drawSitePages(
+        siteShown,
+        (pi, n, ps) => {
+          const p = page('P6', titled('현장 사진', pi, n), uniq(ps.map((x) => hz.get(x.id)?.anchors)), lead);
+          return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
+        },
+        designSiteStyle(kit),
+        (no, checks) => recordChecks(no, 'P6', D.id, checks, overflow, warnings),
+      );
+    }
 
     // P7 근로자 의견
     list(

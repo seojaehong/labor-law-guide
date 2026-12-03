@@ -14,6 +14,7 @@ import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
 import { deckOptErrors, neutralDocProps } from './deck-common';
+import { siteCount } from './site-photos';
 
 export const BROADCAST_TEMPLATE_VERSION = 'broadcast-v0';
 
@@ -122,13 +123,16 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   // 사진은 전파본에 싣지 않으므로 검사하지 않는다(로컬 회의 도구의 사진 경로 file 도 그대로 받는다).
   // 생략 가능한 목록은 주지 않았을 때만 빈 배열 — 배열이 아닌 값을 덮으면 「위험 없음」 확정본이 나간다. 모양 검사는 meetingSnapshotErrors 가 한다
   const s: MeetingSnapshot = { ...snapshot, photos: [] };
+  // 현장 사진(side site)을 준 경우만 알린다 — 조치 전·후 사진은 원래 회의 덱 전용이라 알리지 않는다(지금 경고 그대로)
+  const siteN = siteCount(snapshot.photos);
+  const siteNote = siteN ? [`photos: 전파본에는 사진을 싣지 않는다 — 현장 사진 ${siteN}장은 빠졌다(회의 전 검토안 P6 뒤에 실린다)`] : [];
   for (const k of ['prior', 'hazards', 'opinions', 'questions', 'anchors'] as const) if (s[k] === undefined || s[k] === null) (s as unknown as Record<string, unknown[]>)[k] = [];
   const errors = meetingSnapshotErrors(s, 'final');
   if (errors.length) return fail(errors);
 
   const D: DeckDesign | null = opts.design ? getDeckDesign(opts.design) : null;
   const fontFace = opts.fontFace ?? T.fonts.fallback;
-  const warnings: string[] = [];
+  const warnings: string[] = [...siteNote];
   const pptx = new PptxGenJS();
   neutralDocProps(pptx, '위험성평가 결과 전파');
   let W = 11.69;

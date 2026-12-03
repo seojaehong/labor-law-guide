@@ -50,6 +50,8 @@ export type {
   MeetingStatus,
 } from './pptx/meeting';
 export type { PptxSlide, PptxShape } from './pptx/extract';
+// 덱 사진 한 모양(회의·TBM·교안 공용) — side before·after(회의 P5) · site(위험요인 현장 사진)
+export type { DeckPhoto, PhotoSide } from './pptx/photo';
 export type { BroadcastOptions, BroadcastSlideInfo, OpinionResult } from './pptx/broadcast';
 export type { EducationCase, EducationCourse, EducationOptions, EducationQuiz, EducationSlideInfo, EducationSnapshot, EducationSummary } from './pptx/education';
 export type { TbmSnapshot, TbmTask, TbmHazard, TbmAcceptability, TbmOptions, TbmSlideInfo, TbmPick } from './pptx/tbm';

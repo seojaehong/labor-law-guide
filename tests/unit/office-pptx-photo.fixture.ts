@@ -1,6 +1,8 @@
 // 사진 시험 견본 — 합성 PNG·JPEG 에 글·EXIF·위치 덩어리를 끼우는 도구(시험 전용, sharp 로 그림을 만든다).
 // 마커 글(SYNTH-…)은 결과 덱 어디에도 남으면 안 되는 표지다.
 import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
+import JSZip from 'jszip';
 import sharp from 'sharp';
 
 export function pngChunk(type: string, data: Buffer): Buffer {
@@ -138,4 +140,61 @@ export async function taggedPng(w: number, h: number): Promise<string> {
     pngChunk('eXIf', tiff({ make: 'SYNTHCAM', model: 'SYNTH-MODEL' })),
   ];
   return pngWith(await rgbPng(w, h), extra, Buffer.from('SYNTH-TAIL', 'latin1')).toString('base64');
+}
+
+// ── 덱 읽기(덱 사진 시험 공용)
+
+export async function deckEntries(bytes: Uint8Array) {
+  const zip = await JSZip.loadAsync(bytes);
+  const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
+  return { zip, names };
+}
+const slideNo = (n: string) => Number(n.match(/\d+/)![0]);
+/** 장 XML(장 번호 순) */
+export async function deckSlides(bytes: Uint8Array): Promise<string[]> {
+  const { zip, names } = await deckEntries(bytes);
+  const ns = names.filter((x) => /^ppt\/slides\/slide\d+\.xml$/.test(x)).sort((a, b) => slideNo(a) - slideNo(b));
+  return Promise.all(ns.map((n) => zip.file(n)!.async('string')));
+}
+/** 장 글(a:t 이어 붙임) */
+export const slideText = (xml: string) => [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join('|');
+/** 장마다 그림 블록 — 이름·대체 텍스트·크기·회전 */
+export async function deckPics(bytes: Uint8Array) {
+  const out: { slide: number; name: string; descr: string; ext: [number, number]; rot: number; flipH: boolean }[] = [];
+  (await deckSlides(bytes)).forEach((xml, i) => {
+    for (const m of xml.matchAll(/<p:pic>[\s\S]*?<\/p:pic>/g)) {
+      const p = m[0];
+      const x = p.match(/<a:xfrm([^>]*)>/)![1];
+      out.push({
+        slide: i + 1,
+        name: p.match(/<p:cNvPr [^>]*name="([^"]*)"/)![1],
+        descr: p.match(/<p:cNvPr [^>]*descr="([^"]*)"/)![1],
+        ext: [Number(p.match(/<a:ext cx="(\d+)"/)![1]), Number(p.match(/<a:ext cx="\d+" cy="(\d+)"/)![1])],
+        rot: Number(x.match(/rot="(-?\d+)"/)?.[1] ?? 0) / 60000,
+        flipH: /flipH="1"/.test(x),
+      });
+    }
+  });
+  return out;
+}
+/** 장·노트 XML 해시 — 그림 블록을 뺀 것 */
+export async function noPicHash(bytes: Uint8Array) {
+  const { zip, names } = await deckEntries(bytes);
+  const h = createHash('sha256');
+  for (const n of names.filter((x) => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(x)).sort()) h.update((await zip.file(n)!.async('string')).replace(/<p:pic>[\s\S]*?<\/p:pic>/g, ''));
+  return h.digest('hex');
+}
+/** 덱 안 모든 항목에서 마커 글 찾기 — [항목, 마커] */
+export async function deckLeaks(bytes: Uint8Array): Promise<string[]> {
+  const { zip, names } = await deckEntries(bytes);
+  const out: string[] = [];
+  for (const n of names) for (const m of leaks(Buffer.from(await zip.file(n)!.async('uint8array')))) out.push(`${n}:${m}`);
+  return out;
+}
+/** 장·노트 XML 해시(고정 해시 시험과 같은 계산) */
+export async function xmlHash(bytes: Uint8Array) {
+  const { zip, names } = await deckEntries(bytes);
+  const h = createHash('sha256');
+  for (const n of names.filter((x) => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(x)).sort()) h.update(await zip.file(n)!.async('string'));
+  return h.digest('hex');
 }

@@ -1,0 +1,211 @@
+// 현장 사진(사진 조각) — 위험요인을 가리키는 사진(side 'site')을 회의 사전(P6 뒤)·TBM(작업 장 뒤)·교안(E3 뒤)에 싣는다.
+// 덱에 실린 위험요인의 사진만, 한 장에 두 장씩. 싣지 않는 사진(없는 id·덱에 안 실린 위험요인·확정본·전파본)은 경고.
+// 사진이 없으면 지금 출력 그대로(고정 해시 시험), 깨진 사진은 그리기 전 INVALID_ARGS.
+import { describe, expect, it } from 'vitest';
+import { makeMeetingPptx, type MeetingPhoto } from '../../src/lib/office/pptx/meeting';
+import { makeTbmPptx } from '../../src/lib/office/pptx/tbm';
+import { makeEducationPptx } from '../../src/lib/office/pptx/education';
+import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
+import type { DeckPhoto } from '../../src/lib/office/pptx/photo';
+import { DEFAULT_LIMITS, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '../../src/lib/office';
+import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
+import { deckLeaks, deckPics, deckSlides, exifSeg, jpegWith, phoneJpeg, rgbJpeg, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
+
+const site = (itemId: string, data = PNG_1PX, more: Partial<DeckPhoto> = {}): DeckPhoto => ({ itemId, side: 'site', data, ...more });
+const codes = (r: { slides: { code: string }[] }) => r.slides.map((s) => s.code).join(',');
+
+describe('회의 사전 — P6 뒤 「현장 사진」 장', () => {
+  for (const design of [undefined, 'quiet'] as const)
+    it(`${design ?? '기본'} — 신규·변경 위험요인 사진만, 두 장씩, 대체 텍스트 「현장 사진 — 〈위험〉」`, async () => {
+      const tall = (await rgbJpeg(10, 30)).toString('base64');
+      const photos: MeetingPhoto[] = [
+        site('N-01', tall, { caption: '합성 — 통로 조명 꺼짐' }),
+        site('R-02'),
+        site('R-01'), // 변동 없음 → P6 에 없다
+        site('Z-99'), // 없는 위험요인
+        { itemId: 'R-01', side: 'before', data: PNG_1PX },
+      ];
+      const base = await makeMeetingPptx(meetingPre(), { kind: 'pre', design });
+      const r = await makeMeetingPptx({ ...meetingPre(), photos }, { kind: 'pre', design });
+      expect(r.ok, (r.errors ?? []).join()).toBe(true);
+      // P6 바로 뒤에 한 장(P6 코드), 나머지 장 순서는 그대로
+      const b = base.slides.map((s) => s.code);
+      const lastP6 = b.lastIndexOf('P6');
+      expect(codes(r)).toBe([...b.slice(0, lastP6 + 1), 'P6', ...b.slice(lastP6 + 1)].join(','));
+      const at = lastP6 + 1;
+      expect(r.slides[at].title).toContain('현장 사진');
+      const pics = (await deckPics(r.bytes!)).filter((p) => p.name === 'img:site');
+      expect(pics.map((p) => p.slide)).toEqual([at + 1, at + 1]);
+      // P6 순서(R-02 변경 → N-01 신규)
+      expect(pics.map((p) => p.descr)).toEqual([`현장 사진 — ${meetingPre().hazards.find((h) => h.id === 'R-02')!.situation}`, '합성 — 통로 조명 꺼짐']);
+      // 원본 비율(세로 1:3)
+      expect(Math.abs(pics[1].ext[0] / pics[1].ext[1] - 1 / 3)).toBeLessThan(0.01);
+      // 사진 아래 위험요인 이름 + caption
+      const xml = (await deckSlides(r.bytes!))[at];
+      expect(slideText(xml)).toContain('합성 — 통로 조명 꺼짐');
+      expect(slideText(xml)).toContain(meetingPre().hazards.find((h) => h.id === 'N-01')!.situation);
+      // 싣지 않은 사진은 경고(사진 위치·id)
+      const w = r.warnings.join('\n');
+      expect(w).toMatch(/photos\[2\][^\n]*R-01/);
+      expect(w).toMatch(/photos\[3\][^\n]*Z-99/);
+      expect(w).not.toMatch(/photos\[[014]\]/);
+    });
+
+  it('세 장 이상이면 이어지는 장(두 장씩) — 제목에 (계속)·(n/m)', async () => {
+    const photos = [site('N-01'), site('N-01'), site('N-10'), site('N-11'), site('R-02')];
+    for (const design of [undefined, 'quiet'] as const) {
+      const r = await makeMeetingPptx({ ...meetingPre(), photos }, { kind: 'pre', design });
+      const sitePages = r.slides.filter((s) => s.title.includes('현장 사진'));
+      expect(sitePages.length, String(design)).toBe(3);
+      expect((await deckPics(r.bytes!)).filter((p) => p.name === 'img:site').length).toBe(5);
+      // 순서 = P6 에 실린 위험요인 순서(R-02 → N-01 → N-10 → N-11), 같은 위험요인 안에서는 입력 순
+      const order = (await deckPics(r.bytes!)).filter((p) => p.name === 'img:site').map((p) => p.descr.replace('현장 사진 — ', ''));
+      const sit = (id: string) => meetingPre().hazards.find((h) => h.id === id)!.situation;
+      expect(order).toEqual([sit('R-02'), sit('N-01'), sit('N-01'), sit('N-10'), sit('N-11')]);
+    }
+  });
+
+  it('caption 이 칸보다 길면 넘침 후보', async () => {
+    const r = await makeMeetingPptx({ ...meetingPre(), photos: [site('N-01', PNG_1PX, { caption: '가'.repeat(200) })] }, { kind: 'pre' });
+    expect(r.overflowEstimates.some((o) => o.ref === 'N-01' && o.field === 'site.caption')).toBe(true);
+  });
+});
+
+describe('회의 확정본·전파본 — 현장 사진은 싣지 않고 경고', () => {
+  it('확정본', async () => {
+    const base = await makeMeetingPptx(meetingFinal(), { kind: 'final' });
+    const r = await makeMeetingPptx({ ...meetingFinal(), photos: [site('N-01')] }, { kind: 'final' });
+    expect(r.ok, (r.errors ?? []).join()).toBe(true);
+    expect(await deckHash(r.bytes!)).toBe(await deckHash(base.bytes!));
+    expect(r.warnings.join('\n')).toMatch(/확정본[^\n]*현장 사진 1장/);
+  });
+  it('전파본 — 출력 그대로, 경고', async () => {
+    const base = await makeBroadcastPptx(meetingFinal());
+    const r = await makeBroadcastPptx({ ...meetingFinal(), photos: [site('N-01'), { itemId: 'R-01', side: 'before', data: PNG_1PX }] });
+    expect(r.ok, (r.errors ?? []).join()).toBe(true);
+    expect(await deckHash(r.bytes!)).toBe(await deckHash(base.bytes!));
+    expect(r.warnings.join('\n')).toMatch(/전파본[^\n]*현장 사진 1장/);
+    expect(base.warnings.join('\n')).not.toMatch(/현장 사진/);
+  });
+});
+
+describe('TBM — 작업 장 뒤 「현장 사진」 장(카드 번호와 같은 번호)', () => {
+  for (const design of [undefined, 'quiet'] as const)
+    it(`${design ?? '기본'}`, async () => {
+      const photos = [site('H-new'), site('H-bad', PNG_1PX, { caption: '합성 후진 경보기' }), site('H-ok'), site('H-s1'), site('H-zz')];
+      const base = await makeTbmPptx(tbm(), { design });
+      const r = await makeTbmPptx({ ...tbm(), photos }, { design });
+      expect(r.ok, (r.errors ?? []).join()).toBe(true);
+      expect(r.picks).toEqual(base.picks);
+      // 작업마다 마지막 장 뒤에 한 장, 코드·작업 id 는 그 작업
+      const b = base.slides.map((s) => `${s.code}:${s.taskId}`);
+      const lastT1 = b.lastIndexOf('T1:T-1');
+      expect(r.slides.map((s) => `${s.code}:${s.taskId}`)).toEqual([...b.slice(0, lastT1 + 1), 'T1:T-1', ...b.slice(lastT1 + 1), 'T2:T-2']);
+      expect(r.slides.map((s) => s.no)).toEqual(r.slides.map((_, i) => i + 1));
+      const pics = (await deckPics(r.bytes!)).filter((p) => p.name === 'img:site');
+      // 카드 순서(H-bad 1 → H-new 3), 작업 2 는 H-s1
+      expect(pics.map((p) => [p.slide, p.descr])).toEqual([
+        [lastT1 + 2, '합성 후진 경보기'],
+        [lastT1 + 2, '현장 사진 — 새로 생긴 위험'],
+        [r.slides.length, '현장 사진 — 사다리에서 떨어짐'],
+      ]);
+      const xml = (await deckSlides(r.bytes!))[lastT1 + 1];
+      const t = slideText(xml);
+      expect(t).toMatch(/1 {2}후진 중 보행자 접촉/);
+      expect(t).toMatch(/3 {2}새로 생긴 위험/);
+      // 꼬리 쪽 번호 = 장 번호
+      expect(t).toContain(`   ${lastT1 + 2}`);
+      const w = r.warnings.join('\n');
+      expect(w).toMatch(/photos\[2\][^\n]*H-ok/);
+      expect(w).toMatch(/photos\[4\][^\n]*H-zz/);
+      expect(w).not.toMatch(/photos\[[013]\]/);
+    });
+
+  it('사진 없음 · 빈 photos — 지금 출력 그대로', async () => {
+    for (const design of [undefined, 'quiet'] as const) {
+      const a = await makeTbmPptx(tbm(), { design });
+      const b = await makeTbmPptx({ ...tbm(), photos: [] }, { design });
+      expect(await deckHash(b.bytes!)).toBe(await deckHash(a.bytes!));
+    }
+  });
+
+  it('EXIF 방향 6 사진 — 도형 90° 회전', async () => {
+    const stored = jpegWith(await rgbJpeg(30, 10), [exifSeg(tiff({ orientation: 6 }))]).toString('base64');
+    const r = await makeTbmPptx({ ...tbm(), photos: [site('H-s1', stored)] });
+    const [p] = (await deckPics(r.bytes!)).filter((x) => x.name === 'img:site');
+    expect(p.rot).toBe(90);
+  });
+});
+
+describe('교안 — E3 뒤 「현장 사진」 장', () => {
+  for (const design of [undefined, 'quiet'] as const)
+    it(`${design ?? '기본'}`, async () => {
+      const base = await makeEducationPptx(education(), { design });
+      const r = await makeEducationPptx({ ...education(), photos: [site('H-2'), site('H-x4')] }, { design });
+      expect(r.ok, (r.errors ?? []).join()).toBe(true);
+      const b = base.slides.map((s) => s.code);
+      const lastE3 = b.lastIndexOf('E3');
+      expect(codes(r)).toBe([...b.slice(0, lastE3 + 1), 'E3', ...b.slice(lastE3 + 1)].join(','));
+      expect(r.slides[lastE3 + 1].title).toContain('현장 사진');
+      const pics = (await deckPics(r.bytes!)).filter((p) => p.name === 'img:site');
+      expect(pics.map((p) => [p.slide, p.descr])).toEqual([[lastE3 + 2, `현장 사진 — ${education().hazards.find((h) => h.id === 'H-2')!.situation}`]]);
+      expect(r.warnings.join('\n')).toMatch(/photos\[1\][^\n]*H-x4/);
+    });
+
+  it('사진 없음 · 빈 photos — 지금 출력 그대로', async () => {
+    for (const design of [undefined, 'quiet'] as const) {
+      const a = await makeEducationPptx(education(), { design });
+      const b = await makeEducationPptx({ ...education(), photos: [] }, { design });
+      expect(await deckHash(b.bytes!)).toBe(await deckHash(a.bytes!));
+    }
+  });
+});
+
+describe('현장 사진 — 메타데이터가 덱에 남지 않는다', () => {
+  it('TBM·교안·회의 사전 — 덱 안 모든 항목에 마커 글이 없다', async () => {
+    const photos = [site('H-bad', await phoneJpeg(12, 8, 6)), site('H-new', await taggedPng(8, 6))];
+    for (const design of [undefined, 'quiet'] as const) {
+      const t = await makeTbmPptx({ ...tbm(), photos }, { design });
+      expect(t.ok, (t.errors ?? []).join()).toBe(true);
+      expect(await deckLeaks(t.bytes!)).toEqual([]);
+      const e = await makeEducationPptx({ ...education(), photos: [site('H-2', await phoneJpeg(12, 8, 6))] }, { design });
+      expect(await deckLeaks(e.bytes!)).toEqual([]);
+      const m = await makeMeetingPptx({ ...meetingPre(), photos: [site('N-01', await phoneJpeg(12, 8, 3)), site('R-02', await taggedPng(8, 6))] }, { kind: 'pre', design });
+      expect(await deckLeaks(m.bytes!)).toEqual([]);
+    }
+  });
+});
+
+describe('현장 사진 입력 검사 — INVALID_ARGS', () => {
+  const gif = Buffer.from('GIF89a\u0001\u0000\u0001\u0000\u0000\u0000\u0000;', 'latin1').toString('base64');
+  it('TBM·교안 — side 는 site 만, 깨진 사진·caption 200자 초과·201장', async () => {
+    const bad: [string, unknown][] = [
+      ['before', [{ itemId: 'H-bad', side: 'before', data: PNG_1PX }]],
+      ['GIF', [site('H-bad', gif)]],
+      ['caption', [site('H-bad', PNG_1PX, { caption: '가'.repeat(201) })]],
+      ['201장', Array.from({ length: 201 }, () => site('H-bad'))],
+      ['배열 아님', { itemId: 'H-bad' }],
+    ];
+    for (const [why, photos] of bad) {
+      const t = await makeTbmPptx({ ...tbm(), photos } as never);
+      expect(t.ok, `TBM ${why}`).toBe(false);
+      expect((t.errors ?? []).join(' '), `TBM ${why}`).toMatch(/photos/);
+      const e = await makeEducationPptx({ ...education(), photos } as never);
+      expect(e.ok, `교안 ${why}`).toBe(false);
+    }
+  });
+  it('회의 — side 는 before·after·site', async () => {
+    const r = await makeMeetingPptx({ ...meetingPre(), photos: [{ itemId: 'N-01', side: 'other' as never, data: PNG_1PX }] }, { kind: 'pre' });
+    expect(r.ok).toBe(false);
+    expect((r.errors ?? []).join(' ')).toMatch(/before·after·site/);
+  });
+  it('라이브러리 입구 — TBM·교안 code INVALID_ARGS', async () => {
+    expect((await libTbm(tbm(), { limits: DEFAULT_LIMITS })).ok).toBe(true);
+    const t = await libTbm({ ...tbm(), photos: [site('H-bad', gif)] }, { limits: DEFAULT_LIMITS });
+    expect(t.ok).toBe(false);
+    if (!t.ok) expect([t.code, t.message.includes('photos[0]')]).toEqual(['INVALID_ARGS', true]);
+    const e = await libEducation({ ...education(), photos: [site('H-2', gif)] }, { limits: DEFAULT_LIMITS });
+    expect(e.ok).toBe(false);
+    if (!e.ok) expect([e.code, e.message.includes('photos[0]')]).toEqual(['INVALID_ARGS', true]);
+  });
+});

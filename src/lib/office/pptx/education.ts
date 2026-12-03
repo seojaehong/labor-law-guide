@@ -14,6 +14,8 @@ import { koSlide } from './design/lang';
 import { drawSign, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
 import { LINE_H, wrapLines } from './design/b3-geometry';
+import { deckPhotoErrors, PHOTOS_MAX, type DeckPhoto } from './photo';
+import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteShot } from './site-photos';
 
 export const EDUCATION_TEMPLATE_VERSION = 'education-v0';
 
@@ -42,6 +44,11 @@ export interface EducationSnapshot {
   hazards: TbmHazard[];
   cases?: EducationCase[];
   quiz?: EducationQuiz[];
+  /**
+   * 현장 사진(선택) — side 는 'site' 만, itemId = 위험요인 id(hazards[].id). E3 에 실린 위험(topN)의 사진만
+   * E3 뒤 「현장 사진」 장에 두 장씩. topN 밖 위험·없는 id 의 사진은 경고
+   */
+  photos?: DeckPhoto[];
 }
 
 export interface EducationOptions {
@@ -97,7 +104,15 @@ const filled = (v: unknown) => isStr(v) && v.trim().length > 0;
 const optStr = (v: unknown) => v === undefined || isStr(v);
 
 /** 개수 상한 — MCP 스키마(zod)와 같은 값. 작업자·라이브러리 직접 호출도 그리기 전에 거른다 */
-export const EDUCATION_MAX = Object.freeze({ hazards: 1000, cases: 20, quiz: 20 });
+export const EDUCATION_MAX = Object.freeze({ hazards: 1000, cases: 20, quiz: 20, photos: PHOTOS_MAX });
+
+/** 현장 사진 — E3 에 실린 위험(topN)의 사진만. 싣지 않은 사진(topN 밖·없는 id)은 경고로 */
+function educationSite(s: EducationSnapshot, shown: TbmHazard[], warnings: string[]): SiteShot[] {
+  const shots = siteShots(s.photos, shown.map((h) => ({ id: h.id, subject: h.situation, label: h.situation })));
+  warnings.push(...siteWarnings(s.photos, new Set(shots.map((x) => x.at)), new Set(s.hazards.map((h) => h.id)), '꼭 알아야 할 위험(topN)에 실리지 않는다'));
+  return shots;
+}
+const SITE_LEAD = '꼭 알아야 할 위험의 현장 사진';
 
 function validate(s: unknown, opts: EducationOptions): string[] {
   const e: string[] = deckOptErrors(opts);
@@ -105,6 +120,8 @@ function validate(s: unknown, opts: EducationOptions): string[] {
   const o = s as Record<string, unknown>;
   for (const k of ['site', 'basisDate', 'educationDate']) if (!filled(o[k])) e.push(`${k}: 글자 필수`);
   if (!optStr(o.cycle)) e.push('cycle: 글자여야 한다');
+  // 현장 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다
+  e.push(...deckPhotoErrors(o.photos, ['site']));
   // 자기 속성만(「constructor」 같은 상속 속성 이름은 받지 않는다)
   if (!(isStr(o.course) && Object.hasOwn(COURSE, o.course))) e.push('course: regular·hire·change 중 하나');
   const n = opts.topN ?? 6;
@@ -289,6 +306,19 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     }
   }
 
+  // E3 현장 사진 — E3 에 실린 위험의 사진(side site)을 두 장씩
+  drawSitePages(
+    educationSite(s, shown, warnings),
+    (pi) => {
+      const { slide, no } = newSlide('E3', pi === 0 ? '현장 사진' : '현장 사진 (계속)', SITE_LEAD);
+      return { slide, no, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
+    },
+    { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
+    (no, checks) => {
+      for (const k of checks) if (textUnits(k.text) > capacityOf(k.wIn, k.pt, k.lines)) overflow.push({ slide: no, code: 'E3', ref: k.ref, field: k.field, chars: k.text.length, capacity: capacityOf(k.wIn, k.pt, k.lines) });
+    },
+  );
+
   // E4 사고 사례 — 입력이 준 것만, 출처 표시
   const cases = s.cases ?? [];
   if (!cases.length) warnings.push('사례가 없어 E4 를 뺐다(사례는 지어 쓰지 않음 — 재해 사례집 등 출처가 있는 것을 넣는다)');
@@ -468,6 +498,16 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
     }));
     listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead) });
   }
+  // E3 현장 사진 — E3 에 실린 위험의 사진(side site)을 두 장씩
+  drawSitePages(
+    educationSite(s, shown, warnings),
+    (pi, n) => {
+      const p = page('E3', titled('현장 사진', pi, n), SITE_LEAD);
+      return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box) };
+    },
+    designSiteStyle(kit),
+    (no, checks) => recordChecks(no, 'E3', D.id, checks, overflow, warnings),
+  );
 
   // E4 사고 사례 — 입력이 준 것만, 출처 표시
   const cases = s.cases ?? [];

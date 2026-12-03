@@ -9,9 +9,11 @@ import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId }
 import { bodyRoomFor, drawHead } from './design/head';
 import { koSlide } from './design/lang';
 import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
-import { checkCallout, drawCallout, listPages, pickLayout, type Kit, type Page } from './design/deck';
+import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
+import { deckPhotoErrors, PHOTOS_MAX, type DeckPhoto } from './photo';
+import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteHazard } from './site-photos';
 
 export const TBM_TEMPLATE_VERSION = 'tbm-v0';
 
@@ -55,6 +57,11 @@ export interface TbmSnapshot {
   revision?: string;
   tasks: TbmTask[];
   anchors?: MeetingAnchor[];
+  /**
+   * 현장 사진(선택) — side 는 'site' 만, itemId = 위험요인 id(tasks[].hazards[].id). 작업 카드에 실린 위험의 사진만
+   * 그 작업 장 뒤 「현장 사진」 장에 두 장씩(카드 번호와 같은 번호). 카드에서 빠진 위험·없는 id 의 사진은 경고
+   */
+  photos?: DeckPhoto[];
 }
 
 export interface TbmOptions {
@@ -133,7 +140,7 @@ function seriousOmitted(taskId: string, omitted: TbmHazard[], warnings: string[]
 }
 
 /** 개수 상한 — MCP 스키마(zod)와 같은 값. 작업자·라이브러리 직접 호출도 그리기 전에 거른다 */
-export const TBM_MAX = Object.freeze({ tasks: 100, hazards: 200, questions: 10, anchors: 5000 });
+export const TBM_MAX = Object.freeze({ tasks: 100, hazards: 200, questions: 10, anchors: 5000, photos: PHOTOS_MAX });
 
 /** 입력 모양 검사 — 던지지 않고 errors 로 */
 function validate(s: unknown, opts: TbmOptions): string[] {
@@ -144,6 +151,8 @@ function validate(s: unknown, opts: TbmOptions): string[] {
   for (const k of ['cycle', 'revision']) if (!optStr(o[k])) e.push(`${k}: 글자여야 한다`);
   if (o.anchors !== undefined && !(Array.isArray(o.anchors) && o.anchors.every((a) => a && isStr((a as MeetingAnchor).id)))) e.push('anchors: {id} 배열이어야 한다');
   if (Array.isArray(o.anchors) && o.anchors.length > TBM_MAX.anchors) e.push(`anchors: ${TBM_MAX.anchors}개까지`);
+  // 현장 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다
+  e.push(...deckPhotoErrors(o.photos, ['site']));
   const mh = opts.maxHazards ?? 3;
   if (!Number.isInteger(mh) || mh < 1 || mh > 3) e.push('maxHazards 는 1~3');
   const sr = opts.signatureRows ?? 8;
@@ -172,6 +181,12 @@ function validate(s: unknown, opts: TbmOptions): string[] {
   });
   return e;
 }
+
+/** 현장 사진 아래 굵은 줄 — 카드 번호 + 위험(카드와 같은 번호로 맞춰 본다) */
+const tbmSiteHazards = (shown: TbmHazard[]): SiteHazard[] => shown.map((h, k) => ({ id: h.id, subject: h.situation, label: `${k + 1}  ${h.situation}` }));
+/** 싣지 않은 현장 사진 — 없는 id · 어느 작업 카드에도 안 실린 위험 */
+const tbmSiteWarnings = (s: TbmSnapshot, used: ReadonlySet<number>): string[] =>
+  siteWarnings(s.photos, used, new Set(s.tasks.flatMap((t) => t.hazards.map((h) => h.id))), '어느 작업 카드에도 실리지 않는다(작업마다 maxHazards 개만 싣는다)');
 
 /** 고르는 순서(설계 §3): 허용 불가 → 조건부 → 신규·변경 → 중대재해 우려 → 위험도 큰 것 → 입력 순 */
 function rank(h: TbmHazard, i: number): number[] {
@@ -239,9 +254,38 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
   const INNER = { type: 'solid' as const, pt: T.table.innerLinePt, color: T.colors.line };
   const RULE = { type: 'solid' as const, pt: T.table.ruleLinePt, color: T.colors.primary };
 
+  // 장 머리(키커·제목) · 꼬리(선·사업장·기준일·쪽) + 노트(근거 anchor) — 작업 장과 현장 사진 장이 같이 쓴다
+  const openSlide = (title: string) => {
+    const slide = pptx.addSlide();
+    slide.background = { color: T.colors.bg };
+    slide.addText(`작업 전 안전점검(TBM)  ·  ${snapshot.workDate}${snapshot.cycle ? `  ·  ${snapshot.cycle}` : ''}`, {
+      x: X0, y: 0.28, w: W - 0.9, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, color: T.colors.accent, charSpacing: 0.5,
+    });
+    slide.addText(title, { objectName: 'title', x: X0, y: 0.55, w: W - 0.9, h: 0.6, fontFace, fontSize: T.typeScale.title + 4, bold: true, color: T.colors.primary });
+    return slide;
+  };
+  const closeSlide = (slide: ReturnType<typeof openSlide>, no: number, anchors: string[]) => {
+    slide.addShape(pptx.ShapeType.line, { x: X0, y: H - 0.5, w: contentW, h: 0, line: { color: T.colors.line, width: 0.5 } });
+    slide.addText(`${snapshot.site}  ·  작업 전 안전점검(TBM)`, { x: X0, y: H - 0.46, w: contentW / 2, h: 0.28, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted });
+    slide.addText(
+      `데이터 기준 ${snapshot.basisDate}${snapshot.revision ? ` · ${snapshot.revision}` : ''} · ${TBM_TEMPLATE_VERSION}   ${no}`,
+      { x: X0 + contentW / 2, y: H - 0.46, w: contentW / 2, h: 0.28, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted, align: 'right' },
+    );
+    slide.addNotes(
+      anchors.length
+        ? ['근거 anchor:', ...anchors.map((a) => {
+            const m = anchorMap.get(a);
+            return `- ${a}${m ? ` — ${[m.source, m.location].filter(Boolean).join(' ')}` : ''}`;
+          })].join('\n')
+        : '근거 anchor: 없음',
+    );
+  };
+  const siteUsed = new Set<number>();
+
   snapshot.tasks.forEach((task, ti) => {
-    const no = ti + 1;
-    const code = `T${no}`;
+    // 장 번호 = 쌓인 장 수 + 1(현장 사진 장이 끼면 작업 번호와 갈린다) · 코드 = 작업 번호
+    const no = slides.length + 1;
+    const code = `T${ti + 1}`;
     const { shown, omitted } = pick(task.hazards, maxHazards);
     picks.push({ taskId: task.id, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id) });
     const anchors = [...new Set(shown.flatMap((h) => h.anchors ?? []))];
@@ -250,12 +294,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     slides.push({ no, code, taskId: task.id, title, anchors });
     if (!task.questions?.length) warnings.push(`${task.id}: 확인 질문이 없어 빈 줄로 둔다(지어 쓰지 않음)`);
 
-    const slide = pptx.addSlide();
-    slide.background = { color: T.colors.bg };
-    slide.addText(`작업 전 안전점검(TBM)  ·  ${snapshot.workDate}${snapshot.cycle ? `  ·  ${snapshot.cycle}` : ''}`, {
-      x: X0, y: 0.28, w: W - 0.9, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, color: T.colors.accent, charSpacing: 0.5,
-    });
-    slide.addText(title, { objectName: 'title', x: X0, y: 0.55, w: W - 0.9, h: 0.6, fontFace, fontSize: T.typeScale.title + 4, bold: true, color: T.colors.primary });
+    const slide = openSlide(title);
     slide.addText(`오늘 이 작업에서 조심할 것 ${shown.length}가지`, { x: X0, y: 1.15, w: leftW, h: 0.34, fontFace, fontSize: T.typeScale.lead, color: T.colors.muted });
 
     // 왼쪽 — 위험 블록(색 띠는 뜻에만: 허용 불가 빨강 · 조건부 황토 · 그 밖 파랑)
@@ -318,21 +357,28 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     slide.addTable(styled as never, { x: rx, y: 3.95, w: rw, colW: [rw * 0.18, rw * 0.42, rw * 0.4], rowH, fontFace, fontSize: T.typeScale.table, valign: 'middle' });
 
     // 꼬리
-    slide.addShape(pptx.ShapeType.line, { x: X0, y: H - 0.5, w: contentW, h: 0, line: { color: T.colors.line, width: 0.5 } });
-    slide.addText(`${snapshot.site}  ·  작업 전 안전점검(TBM)`, { x: X0, y: H - 0.46, w: contentW / 2, h: 0.28, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted });
-    slide.addText(
-      `데이터 기준 ${snapshot.basisDate}${snapshot.revision ? ` · ${snapshot.revision}` : ''} · ${TBM_TEMPLATE_VERSION}   ${no}`,
-      { x: X0 + contentW / 2, y: H - 0.46, w: contentW / 2, h: 0.28, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted, align: 'right' },
-    );
-    slide.addNotes(
-      anchors.length
-        ? ['근거 anchor:', ...anchors.map((a) => {
-            const m = anchorMap.get(a);
-            return `- ${a}${m ? ` — ${[m.source, m.location].filter(Boolean).join(' ')}` : ''}`;
-          })].join('\n')
-        : '근거 anchor: 없음',
+    closeSlide(slide, no, anchors);
+
+    // 현장 사진 — 이 카드에 실린 위험의 사진(side site)을 두 장씩, 번호는 카드 번호
+    const shots = siteShots(snapshot.photos, tbmSiteHazards(shown));
+    for (const x of shots) siteUsed.add(x.at);
+    drawSitePages(
+      shots,
+      (pi, _n, page) => {
+        const pno = slides.length + 1;
+        const t = `${title} — 현장 사진${pi ? ' (계속)' : ''}`;
+        const pa = [...new Set(page.flatMap((x) => shown.find((h) => h.id === x.id)?.anchors ?? []))];
+        slides.push({ no: pno, code, taskId: task.id, title: t, anchors: pa });
+        const ps = openSlide(t);
+        ps.addText('카드 번호와 같은 위험의 현장 사진', { x: X0, y: 1.15, w: contentW, h: 0.34, fontFace, fontSize: T.typeScale.lead, color: T.colors.muted });
+        closeSlide(ps, pno, pa);
+        return { slide: ps, no: pno, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
+      },
+      { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
+      (pno, checks) => checks.forEach((k) => check(pno, code, k.ref, k.field, k.text, k.wIn, k.pt, k.lines)),
     );
   });
+  warnings.push(...tbmSiteWarnings(snapshot, siteUsed));
 
   const out = await pptx.write({ outputType: 'arraybuffer' });
   return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, picks, overflowEstimates: overflow, warnings };
@@ -391,6 +437,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
   const X = D.head.left;
   const { x: rx, w: rw, leftW } = tbmRight(D);
   const meta = `작업 전 안전점검(TBM)  ·  ${snapshot.workDate}${snapshot.cycle ? `  ·  ${snapshot.cycle}` : ''}`;
+  const siteUsed = new Set<number>();
   const notesOf = (anchors: string[]) =>
     anchors.length
       ? ['근거 anchor:', ...anchors.map((a) => {
@@ -465,7 +512,20 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
       next += rr.drawn;
       rest = rr.rest;
     }
+    // 현장 사진 — 이 카드에 실린 위험의 사진(side site)을 두 장씩, 번호는 카드 번호. 서명란 장 뒤에
+    const shots = siteShots(snapshot.photos, tbmSiteHazards(shown));
+    for (const x of shots) siteUsed.add(x.at);
+    drawSitePages(
+      shots,
+      (pi, n) => {
+        const ps = page(0, 1, `${title} — 현장 사진${n > 1 ? ` (${pi + 1}/${n})` : ''}`);
+        return { slide: ps.slide, no: ps.no, box: designSiteBox(kit, ps.box) };
+      },
+      designSiteStyle(kit),
+      (no, checks) => recordChecks(no, code, D.id, checks, overflow, warnings),
+    );
   });
+  warnings.push(...tbmSiteWarnings(snapshot, siteUsed));
 
   const out = await pptx.write({ outputType: 'arraybuffer' });
   return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, picks, overflowEstimates: overflow, warnings };
