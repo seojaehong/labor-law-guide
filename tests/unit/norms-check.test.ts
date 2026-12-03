@@ -90,6 +90,31 @@ describe('check_norms — 띄어쓰기(제5장)', () => {
     expect(r.counts.A).toBe(7 + 3 + 1);
   });
 
+  // 「등」으로 끝나는 한 낱말(갈등·평등·강등…)은 열거 뒤 의존 명사 「등」이 아니다 — 대장 #17.
+  // 여기서부터는 파이썬 spacing_check 와 값이 다르다(구판은 비교 기준선이라 고치지 않는다)
+  const deungB = (s: string) => checkNorms(s, { checks: ['spacing'] }).spacing.hits.filter((h: { basis: string; grade: string }) => h.grade === 'B' && h.basis === '제45항');
+  const WORDS = ['갈등', '평등', '차등', '균등', '동등', '대등', '열등', '우등', '고등', '초등', '중등', '전등', '가로등', '신호등', '부등', '불평등', '강등', '반등', '급등', '월등', '양성평등', '남녀평등'];
+
+  it('열거 뒤에 와도 「등」으로 끝나는 한 낱말은 잡지 않는다(가운뎃점·쉼표·와/과)', () => {
+    for (const w of WORDS) {
+      for (const josa of ['', '이', '은', '을', '과', '와', ',', '.']) {
+        expect(deungB(`가상 부서의 의견·${w}${josa} 예상됨`), `·${w}${josa}`).toEqual([]);
+        expect(deungB(`가상 부서의 의견, ${w}${josa} 예상됨`), `,${w}${josa}`).toEqual([]);
+        expect(deungB(`가상 부서의 의견과 ${w}${josa} 예상됨`), `과${w}${josa}`).toEqual([]);
+      }
+    }
+    expect(deungB('감봉·정직·강등 중에서 고름')).toEqual([]);
+  });
+
+  it('진짜 열거 뒤 붙여 쓴 「등」은 계속 잡는다 — 끝 글자가 목록 낱말과 같아도', () => {
+    const LIST = ['사과·배등', '책상·걸상등', '경고·해고등', '발전·송전등', '수당·연차등', '본부·지부등', '전입·이동등', '진열·배열등', '수직·수평등', '소진·고갈등', '버스·자동차등', '정직·갈등관리등'];
+    for (const s of LIST) {
+      const hits = deungB(`${s}이 있음.`);
+      expect(hits, s).toHaveLength(1);
+      expect(hits[0].word, s).toBe(s.slice(s.indexOf('·') - 1));
+    }
+  });
+
   it('줄 나눔은 파이썬 splitlines 와 같다(CRLF·U+2028 도 줄을 나눈다)', () => {
     const r = checkNorms('첫 줄\r\n이사장및 이사\u2028할수 있다', { checks: ['spacing'] }).spacing;
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([2, 3]);
