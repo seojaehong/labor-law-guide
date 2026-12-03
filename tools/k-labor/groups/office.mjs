@@ -1,5 +1,5 @@
 // 오피스 묶음 — xlsx 서식 검사·행 추출·원본 서식 그대로 채우기·사양(JSON)으로 만들기 + 회의 pptx 만들기·읽기 + 마크다운 → 워드(docx).
-//   inspect_xlsx · extract_xlsx_rows · fill_xlsx_template · make_xlsx_from_spec · make_meeting_pptx · extract_pptx · make_docx_from_markdown (+ 원격 …_bytes)
+//   inspect_xlsx · extract_xlsx_rows · fill_xlsx_template · make_xlsx_from_spec · make_meeting_pptx · extract_pptx · extract_docx · make_docx_from_markdown (+ 원격 …_bytes)
 // 엔진 = src/lib/office(바이트 입출력 순수 함수). 이 파일만 경로를 읽고 쓴다.
 // ★ stdio 판(server.mjs)은 파일 경로로 받는다. 결과 파일은 writeNew(덮어쓰지 않음).
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 묶음의 글(설명·결과)에 쓰지 않는다.
@@ -7,7 +7,7 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 // 엔진은 라이브러리 입구(k-labor/office) 하나로만 부른다 — SafeClaw·작업자와 같은 함수·같은 Result
-import { DEFAULT_LIMITS, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeDocxFromMarkdown, makeMeetingPptx, makeXlsxFromSpec } from '@/lib/office';
+import { DEFAULT_LIMITS, extractDocx, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeDocxFromMarkdown, makeMeetingPptx, makeXlsxFromSpec } from '@/lib/office';
 import {
   MAX_MCP_BODY_BYTES,
   REMOTE_OFFICE_LIMITS,
@@ -18,9 +18,9 @@ import {
 import { argsLookLikeRrn, docHasRrn, looksLikeRrn, text, textHasRrn, writeNew } from '../lib/common.mjs';
 
 /** 파일 경로 입출력 — 이 PC 에서만 */
-export const officeLocalOnly = ['inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'make_meeting_pptx', 'extract_pptx', 'make_docx_from_markdown'];
+export const officeLocalOnly = ['inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'make_meeting_pptx', 'extract_pptx', 'extract_docx', 'make_docx_from_markdown'];
 /** base64 입출력 — fs 없음, 원격판(remote.mjs)에 싣는다 */
-export const officeRemoteSafe = ['inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'make_docx_from_markdown_bytes'];
+export const officeRemoteSafe = ['inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'extract_docx_bytes', 'make_docx_from_markdown_bytes'];
 export const officeTools = [...officeLocalOnly, ...officeRemoteSafe];
 
 const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -107,7 +107,13 @@ const DOCX_DESC =
   '마크다운 원고를 워드(docx) 파일로 만든다. 서식은 한글 변환(make_hwpx_from_markdown)과 같다 — 휴먼명조, 본문 12pt, 제목 16·14·12·12pt(# 은 가운데, ## 앞에 □ — 이미 1.·가.·①·□ 로 시작하면 붙이지 않음), Ⅰ~Ⅹ 로 시작하는 ## 앞에서 쪽 나눔, '
   + '**굵게**·판례 번호 자동 굵게, - 글머리표(* 목록·##### 이하 제목·> 인용은 글자 그대로), 표(첫 행 머리행 음영·쪽마다 반복, 열 폭 자동, :---: 가운데·---: 오른쪽, 칸 안 <br> 줄바꿈, 7열 이상 8pt, 63열까지), 끝 날짜 줄부터 서명부 오른쪽 정렬, 아래 가운데 「- N -」 쪽번호. '
   + '줄간격은 고정값(글자 크기 × 160% 또는 200%). preset = internal(내부 문서: 행간 160%, 워드 본문 여백 위·아래 35·좌우 20mm) / tribunal(법원·위원회 제출: 행간 200%, 워드 본문 여백 위 60·아래 45·좌우 20mm — 한글 여백 45·30mm 에 머리말·꼬리말 15mm 를 더한 값), orientation landscape 면 A4 가로. '
-  + '그림은 캡션 글자만, HTML 표의 rowspan·colspan 병합 칸은 빈 칸으로 두고 warnings 로 알린다(파이프 표의 < ^ 는 글자 그대로). 결과 글에 주민등록번호 모양이 남으면 파일을 만들지 않는다.';
+  + '그림은 캡션 글자만, HTML 표의 rowspan·colspan 병합 칸은 빈 칸으로 두고 warnings 로 알린다(파이프 표의 < ^ 는 글자 그대로). '
+  + '기관 양식 docx 를 주면 그 모양(스타일·번호 매기기·테마·용지·여백·머리말·꼬리말)만 가져오고 preset·orientation 은 쓰지 않는다 — 양식의 본문 예시 글·작성자 정보·메모·각주는 옮기지 않는다. '
+  + '결과 글(양식에서 옮긴 머리말·꼬리말 포함)에 주민등록번호 모양이 남으면 파일을 만들지 않는다.';
+const EXTRACT_DOCX_DESC =
+  'docx 본문의 문단(스타일 이름과 함께)·표(행×칸 글자)를 문서 순서대로 읽는다. 파일은 고치지 않는다. 변경 추적은 삽입 뒤 글을 넣고 삭제된 글은 뺀 상태로 읽는다. '
+  + '글자로 바꾸면 사라지는 표시 — 변경 추적·취소선·글자색·형광펜·메모·각주 — 를 marks 로 세고 warnings 로 알린다(취소선 글도 그대로 들어 있으니 삭제 표시인지 원본에서 확인한다). '
+  + '구조가 깨진 문서는 읽은 만큼 내되 needsReview:true, zip(docx)이 아니거나 열지 못하면 ok:false·needsReview:true. 결과 글의 주민등록번호 모양은 가려서 돌려준다.';
 const docxOpts = {
   preset: z.enum(['internal', 'tribunal']).optional().describe('internal(기본) 내부 문서 / tribunal 법원·위원회 제출'),
   orientation: z.enum(['portrait', 'landscape']).optional().describe('용지 방향(기본 A4 세로)'),
@@ -116,7 +122,7 @@ const docxOpts = {
 };
 const RRN_FAIL = { code: 'RRN_BLOCKED' };
 const MAX_MD_FILE = 2 * 1024 * 1024;
-const runDocx = (md, a, ctx) => makeDocxFromMarkdown(md, { ...ctx, preset: a.preset, orientation: a.orientation, pageBreak: a.pageBreak, footer: a.footer });
+const runDocx = (md, a, ctx, template) => makeDocxFromMarkdown(md, { ...ctx, preset: a.preset, orientation: a.orientation, pageBreak: a.pageBreak, footer: a.footer, ...(template ? { template } : {}) });
 // 주민번호 — 원고(문서에 안 실리는 자리)와 만든 문서의 문단·칸 글(굵게·엔티티로 나눈 번호) 둘 다 본다. 규칙은 common.mjs textHasRrn(한글 변환과 같다)
 /** 엔진 Result → 도구. 성공이어도 문서 글에 주민번호 모양이 있으면 막는다 */
 async function docxChecked(r) {
@@ -313,6 +319,21 @@ export function registerOffice(server) {
   );
 
   server.registerTool(
+    'extract_docx',
+    {
+      title: '워드(docx) 문단·표 글자 읽기(로컬 전용)',
+      description: EXTRACT_DOCX_DESC,
+      inputSchema: { file: z.string().max(400).describe('docx 파일 경로(20MB 이하)') },
+      annotations: READS,
+    },
+    async (a) => {
+      const f = readInput(a.file);
+      if (typeof f === 'string') return fail(f);
+      return text({ file: f.path, ...toTool(await extractDocx(f.bytes, LOCAL)) });
+    },
+  );
+
+  server.registerTool(
     'make_docx_from_markdown',
     {
       title: '마크다운을 워드(docx) 파일로 만들기(로컬 전용)',
@@ -321,6 +342,7 @@ export function registerOffice(server) {
         markdown: z.string().max(1_000_000).optional().describe('마크다운 원고(글). markdownFile 과 둘 중 하나만'),
         markdownFile: z.string().max(400).optional().describe('마크다운 파일 경로(UTF-8, 2MB 이하)'),
         ...docxOpts,
+        templateFile: z.string().max(400).optional().describe('기관 양식 docx 경로(20MB 이하) — 주면 그 모양만 가져온다'),
         outFile: z.string().max(400).describe('저장할 새 docx 파일 경로'),
       },
       annotations: WRITES,
@@ -344,9 +366,16 @@ export function registerOffice(server) {
       }
       if (!md.trim()) return fail('markdown 이나 markdownFile 중 하나를 주세요.', { code: 'INVALID_ARGS' });
       if (textHasRrn(md)) return fail(RRN_STOP, RRN_FAIL);
+      let template;
+      if (a.templateFile !== undefined) {
+        const t = readInput(a.templateFile);
+        if (typeof t === 'string') return fail(t, { code: 'INVALID_ARGS' });
+        if (path.resolve(t.path) === path.resolve(String(a.outFile ?? '').trim())) return fail('양식 파일에는 쓰지 않습니다. outFile 을 바꿔 주세요.', { code: 'INVALID_ARGS' });
+        template = t.bytes;
+      }
       const o = checkOut(a.outFile, src, '.docx');
       if (typeof o === 'string') return fail(o, { code: 'INVALID_ARGS', ...(o === EXISTS ? { exists: String(a.outFile).trim() } : {}) });
-      const r = await runDocx(md, a, LOCAL);
+      const r = await runDocx(md, a, LOCAL, template);
       const stop = await docxChecked(r);
       if (stop) return text(stop);
       const out = r.files[0];
@@ -519,18 +548,43 @@ function registerOfficeRemote(server) {
   );
 
   server.registerTool(
+    'extract_docx_bytes',
+    {
+      title: '워드(docx) 문단·표 글자 읽기(base64)',
+      description: `base64 로 받은 ${EXTRACT_DOCX_DESC} 서버에 파일을 남기지 않는다. ${REMOTE_POLICY}`,
+      inputSchema: { base64: b64In('docx') },
+      annotations: REMOTE_READ,
+    },
+    async (a) => {
+      const d = decodeRemoteInput(a.base64);
+      if (!d.ok) return text(d);
+      return text(toTool(await extractDocx(d.bytes, REMOTE)));
+    },
+  );
+
+  server.registerTool(
     'make_docx_from_markdown_bytes',
     {
       title: '마크다운을 워드(docx) 파일로 만들기(base64)',
       description:
         `${DOCX_DESC} 결과 docx 를 base64 로 돌려주고 서버에 파일을 남기지 않는다. 원고는 UTF-8 ${REMOTE_OFFICE_MAX_INPUT_BYTES} 바이트(한글 약 ${Math.floor(REMOTE_OFFICE_MAX_INPUT_BYTES / 3)}자)까지, 결과는 ${REMOTE_OUT} 까지 — 긴 원고는 로컬 판(make_docx_from_markdown)으로 만든다. ` +
         '원격 공개 도구는 고객 문서 처리용이 아니다(합성 표본·짧은 원고 맛보기용). 고객 문서는 로컬 판 또는 SafeClaw 작업자 경로로 만든다.',
-      inputSchema: { markdown: z.string().max(REMOTE_OFFICE_MAX_INPUT_BYTES).describe(`마크다운 원고(글, UTF-8 ${REMOTE_OFFICE_MAX_INPUT_BYTES} 바이트 이하)`), ...docxOpts },
+      inputSchema: {
+        markdown: z.string().max(REMOTE_OFFICE_MAX_INPUT_BYTES).describe(`마크다운 원고(글, UTF-8 ${REMOTE_OFFICE_MAX_INPUT_BYTES} 바이트 이하)`),
+        ...docxOpts,
+        templateBase64: b64In('기관 양식 docx').optional(),
+      },
       annotations: REMOTE_MAKE,
     },
     async (a) => {
       if (textHasRrn(a.markdown)) return fail(RRN_STOP, RRN_FAIL);
-      const r = await runDocx(a.markdown, a, REMOTE);
+      let template;
+      if (a.templateBase64 !== undefined) {
+        const d = decodeRemoteInput(a.templateBase64);
+        if (!d.ok) return text(d);
+        template = d.bytes;
+      }
+      const r = await runDocx(a.markdown, a, REMOTE, template);
       const stop = await docxChecked(r);
       return text(stop ?? remoteOut(r));
     },

@@ -21,6 +21,8 @@ async function run() {
       return office.makeMeetingPptx(args.snapshot, { ...ctx, kind: args.kind, fontFace: args.fontFace, layout: args.layout });
     case 'pptx.extract':
       return office.extractPptx(input, ctx);
+    case 'docx.extract':
+      return office.extractDocx(input, ctx);
     case 'docx.make':
       return office.makeDocxFromMarkdown(args.markdown, { ...ctx, preset: args.preset, orientation: args.orientation, pageBreak: args.pageBreak, footer: args.footer });
     default:

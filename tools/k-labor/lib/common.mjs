@@ -179,7 +179,8 @@ export function paragraphTexts(xml, para, run) {
 export async function docParts(bytes, kind) {
   const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
-  const [re, para, run] = kind === 'docx' ? [/^word\/(document|header\d*|footer\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
+  // docx 머리말·꼬리말은 이름이 header1·footer1 만이 아니다 — 양식 바탕(D6)은 tplheader1·tplfooter2 로 넣는다(word/ 바로 아래 *header*·*footer* 전부)
+  const [re, para, run] = kind === 'docx' ? [/^word\/(document|[A-Za-z0-9_]*(header|footer)\d*)\.xml$/, 'w:p', 'w:t'] : [/^Contents\/section\d+\.xml$/i, 'hp:p', 'hp:t'];
   const body = [];
   // push(...큰 배열) 은 문단이 많으면 호출 스택을 넘는다(14만 문단 RangeError, #338 G4) — 하나씩 넣는다
   for (const name of Object.keys(zip.files).filter((n) => re.test(n)).sort()) for (const p of paragraphTexts(await zip.files[name].async('string'), para, run)) body.push(p);
