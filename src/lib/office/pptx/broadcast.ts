@@ -11,7 +11,7 @@ import { drawHead, type HeadBox } from './design/head';
 import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/parts';
 import { b3PageLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
-import { drawListEmpty, drawSign, type ListRow, type ListSpec } from './design/lists';
+import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
 import { deckOptErrors } from './deck-common';
 
@@ -293,14 +293,23 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   });
 
   // B3 꼭 지킬 대책 — 대상 위험 원문·대책·담당·기한
-  const B3_LEAD = '담당과 기한까지 정했습니다. 기한 전이라도 위험하면 바로 알려 주세요.';
+  // 요점 줄은 입력대로 — 담당·기한이 모두 채워졌을 때만 「정했습니다」(빈 칸은 「-」로 그린다)
+  const blankOwnerDue = actions.some((a) => !String(a.owner ?? '').trim() || !String(a.due ?? '').trim());
+  const B3_LEAD = !actions.length
+    ? '이번 회의에서 새로 정한 대책은 없습니다. 위험하면 바로 알려 주세요.'
+    : blankOwnerDue
+      ? '담당·기한이 비어 있는 칸은 「-」로 두었습니다. 기한 전이라도 위험하면 바로 알려 주세요.'
+      : '담당과 기한까지 정했습니다. 기한 전이라도 위험하면 바로 알려 주세요.';
   const hazardOf = (a: (typeof actions)[number]) => {
     const target = a.targetId ?? a.id;
     return a.hazard ?? situationOf.get(target) ?? priorOf.get(target) ?? target;
   };
   if (D && S) {
     const slot = D.slots.B3;
-    let items: ActionItem[] = actions.map((a) => ({ id: a.id, risk: hazardOf(a) || '-', measure: a.measure || '-', owner: a.owner || '-', due: a.due || '-' }));
+    // 이 배치에 필요한 값(needs)이 빈 대책 — designsFor 를 거치지 않고 직접 만들 때도 알린다(빈 칸은 「-」)
+    const lacking = actions.filter((a) => slot.needs.some((k) => !String((a as unknown as Record<string, unknown>)[k] ?? '').trim()));
+    if (lacking.length) warnings.push(`B3(${D.id}): 대책 ${lacking.map((a) => shortId(a.id)).join('·')} 에 ${slot.needs.join('·')} 중 빈 값이 있어 「-」로 채웠다`);
+    let items: ActionItem[] =actions.map((a) => ({ id: a.id, risk: hazardOf(a) || '-', measure: a.measure || '-', owner: a.owner || '-', due: a.due || '-' }));
     if (slot.part === 'deadline-timeline') items = [...items].sort((x, y) => (x.due === '-' ? 1 : y.due === '-' ? -1 : x.due < y.due ? -1 : x.due > y.due ? 1 : 0));
     // 본문 높이(px) — 늘린 칸까지 넣어 한 장에 드는지 잰다
     const roomPx = (H - S.y(1080 - D.foot.y) - S.y((D.foot.rule ? D.foot.rulePx + 8 : 0) + 16) - S.y(D.head.bodyTopWithLead)) / S.k;

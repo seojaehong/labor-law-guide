@@ -113,7 +113,8 @@ describe('프리셋 미지정 = 지금 출력 그대로(슬라이드 XML 해시)
   const GOLDEN = {
     base: { A4: 'a8874b37bb45f574d9d55952d5f2aa570dc50191ff442fd6a606a33c8ca43ef7', wide: 'd9e063c498ff79c5b4635ad291ef1dcb38a465e11f4d530580810c3881cc6425' },
     nine: { A4: '40fc3e1be9735cae7a46059efc00b6819850f03a0126132c97435db937570edf', wide: '8afd9a245a0c99b38fd1ab873cffc5b697dd980bfac67c17f7a792db84f43a85' },
-    empty: { A4: '4e2455938dcbbcd71c14caa8c30837b58ef26063c37e864f0ced9db83948b71a', wide: '74ff6690eb02ef1dbba4e8453f6b82538606d48b50350657aa579774674c485e' },
+    // G4 12 — 대책이 없으면 B3 요점 줄이 「정했습니다」가 아니다(그 한 줄만 바뀜: 옛 문구로 되돌리면 옛 해시 4e2455…·74ff66… 와 같다)
+    empty: { A4: 'e80eb8a11b9fbda302dcd621aaff28f5a758888c850b621b61092a861d56f0d3', wide: 'a82fe1c09dc7b6cc1206c0fd1a36a3b354ba9a121b8ba8c39db625cb4d5a7598' },
   };
   const cases = {
     base: () => finalSnapshotForDesign(),

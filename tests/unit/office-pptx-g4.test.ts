@@ -261,6 +261,35 @@ describe('20 — 교안 기본판 E3 표가 행 수×줄 수로 본문 높이를
   });
 });
 
+describe('12 — 전파본 B3 요점 줄은 담당·기한이 채워졌을 때만 「정했습니다」', () => {
+  const b3Text = async (bytes: Uint8Array) => {
+    const zip = await JSZip.loadAsync(bytes);
+    const names = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
+    const xmls = await Promise.all(names.map((n) => zip.file(n)!.async('string')));
+    return xmls.filter((x) => x.includes('이번에 정한 대책')).join('');
+  };
+  const FULL = '담당과 기한까지 정했습니다';
+  const filled = () => ({ ...meetingFinal(), actions: [{ id: 'AC-1', targetId: 'N-01', measure: '합성 대책', owner: '합성 담당', due: '2027-01-01' }] });
+  for (const design of [undefined, 'quiet', 'report'] as const) {
+    const o = design ? { design } : {};
+    it(`${design ?? '기본'} — 모두 채움 / 빈 칸 / 대책 없음`, async () => {
+      expect(await b3Text((await makeBroadcastPptx(filled(), o)).bytes!)).toContain(FULL);
+      const blank = await makeBroadcastPptx({ ...filled(), actions: [{ id: 'AC-1', targetId: 'N-01', measure: '합성 대책', owner: '합성 담당' }] }, o);
+      const bt = await b3Text(blank.bytes!);
+      expect(bt).not.toContain(FULL);
+      expect(bt).toContain('비어 있는');
+      const none = await makeBroadcastPptx({ ...filled(), actions: [] }, o);
+      expect(await b3Text(none.bytes!)).not.toContain('정했습니다');
+    });
+  }
+  it('프리셋으로 직접 만들 때 대책 장 배치에 필요한 값(measure·owner·due)이 비면 경고(대책 id)', async () => {
+    const r = await makeBroadcastPptx({ ...filled(), actions: [{ id: 'AC-1', targetId: 'N-01', measure: '합성 대책', owner: '합성 담당' }] }, { design: 'quiet' });
+    expect(r.warnings.some((w) => w.startsWith('B3') && w.includes('AC-1') && w.includes('due'))).toBe(true);
+    const ok = await makeBroadcastPptx(filled(), { design: 'quiet' });
+    expect(ok.warnings.some((w) => w.includes('빈 값'))).toBe(false);
+  });
+});
+
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {
   const decks = [
     ['회의', (o: Record<string, unknown>) => makeMeetingPptx(meetingFinal(), { kind: 'final', ...o })],
