@@ -1,5 +1,5 @@
-// 현장 사진(사진 조각) — 위험요인을 가리키는 사진(side 'site')을 회의 사전(P6 뒤)·TBM(작업 장 뒤)·교안(E3 뒤)에 싣는다.
-// 덱에 실린 위험요인의 사진만, 한 장에 두 장씩. 싣지 않는 사진(없는 id·덱에 안 실린 위험요인·확정본·전파본)은 경고.
+// 현장 사진(사진 조각) — 위험요인을 가리키는 사진(side 'site')을 회의 사전(P6 뒤)·확정본(F4 뒤)·전파본(B2 뒤)·TBM(작업 장 뒤)·교안(E3 뒤)에 싣는다.
+// 덱에 실린 위험요인의 사진만, 한 장에 두 장씩. 확정본·전파본은 조치 전·후도 같은 꼴로. 싣지 않는 사진(없는 id·덱에 안 실린 위험요인·완료 아닌 조치)은 경고.
 // 사진이 없으면 지금 출력 그대로(고정 해시 시험), 깨진 사진은 그리기 전 INVALID_ARGS.
 import { describe, expect, it } from 'vitest';
 import zlib from 'node:zlib';
@@ -73,21 +73,128 @@ describe('회의 사전 — P6 뒤 「현장 사진」 장', () => {
   });
 });
 
-describe('회의 확정본·전파본 — 현장 사진은 싣지 않고 경고', () => {
-  it('확정본', async () => {
-    const base = await makeMeetingPptx(meetingFinal(), { kind: 'final' });
-    const r = await makeMeetingPptx({ ...meetingFinal(), photos: [site('N-01')] }, { kind: 'final' });
-    expect(r.ok, (r.errors ?? []).join()).toBe(true);
-    expect(await deckHash(r.bytes!)).toBe(await deckHash(base.bytes!));
-    expect(r.warnings.join('\n')).toMatch(/확정본[^\n]*현장 사진 1장/);
+describe('회의 확정본·전파본 — 사진을 싣는다(G4 20)', () => {
+  /** 확정본 견본(신규 N-01·변경 R-02, 완료된 전회 조치 R-01)에 사진 — 현장 둘(신규·변경)·없는 id 하나·R-01 조치 전·후 */
+  const finalPhotos = (): MeetingPhoto[] => [
+    site('N-01', PNG_1PX, { caption: '합성 현장 신규' }),
+    site('R-02', PNG_1PX, { caption: '합성 현장 변경' }),
+    site('Z-99', PNG_1PX, { caption: '합성 현장 없음' }),
+    { itemId: 'R-01', side: 'before', data: PNG_1PX, caption: '합성 조치 전' },
+    { itemId: 'R-01', side: 'after', data: PNG_1PX, caption: '합성 조치 후' },
+  ];
+  /** 장 번호 no 의 앞·자기·뒤 장 코드 */
+  const around = (slides: { code: string }[], no: number) => [slides[no - 2]?.code, slides[no - 1]?.code, slides[no]?.code];
+
+  for (const design of [undefined, 'quiet'] as const) {
+    it(`확정본 ${design ?? '기본'} — F4 조치 계획 뒤 「현장 사진」(신규·변경 위험요인) · 「조치 전·후」(완료된 전회 조치) 장`, async () => {
+      const base = await makeMeetingPptx(meetingFinal(), { kind: 'final', design });
+      const r = await makeMeetingPptx({ ...meetingFinal(), photos: finalPhotos() }, { kind: 'final', design });
+      expect(r.ok, (r.errors ?? []).join()).toBe(true);
+      const pics = (await deckPics(r.bytes!)).filter((p) => p.name.startsWith('img:'));
+      expect(pics.map((p) => [p.name, p.descr])).toEqual([
+        ['img:site', '합성 현장 신규'],
+        ['img:site', '합성 현장 변경'],
+        ['img:before', '합성 조치 전'],
+        ['img:after', '합성 조치 후'],
+      ]);
+      // F4 뒤, F5 앞 — 현장 사진 한 장 + 조치 전·후 한 장(전·후는 같은 장)
+      const added = r.slides.length - base.slides.length;
+      expect(added).toBe(2);
+      const mid = r.slides.filter((s) => s.title.includes('현장 사진') || s.title.includes('조치 전·후')).map((s) => s.no);
+      expect(mid).toEqual([...new Set(pics.map((p) => p.slide))]);
+      // 조치 계획(F4) 바로 뒤 현장 사진, 그 뒤 조치 전·후, 그 뒤 F5
+      expect(r.slides[pics[0].slide - 2].title).toContain('조치 계획');
+      expect(pics[2].slide).toBe(pics[0].slide + 1);
+      expect(around(r.slides, pics[2].slide)).toEqual(['F4', 'F4', 'F5']);
+      expect(pics[2].slide).toBe(pics[3].slide);
+      const w = r.warnings.join('\n');
+      expect(w).toMatch(/photos\[2\]\(Z-99\): 이 id 의 위험요인이 없다/);
+      expect(w).not.toMatch(/photos\[[0134]\]/);
+      expect(w).not.toMatch(/확정본에는/);
+    });
+
+    it(`전파본 ${design ?? '기본'} — B2(새로 생기거나 바뀐 위험) 뒤 현장 사진, B5(지난번 대책) 뒤 조치 전·후`, async () => {
+      const r = await makeBroadcastPptx({ ...meetingFinal(), photos: finalPhotos() }, { design });
+      expect(r.ok, (r.errors ?? []).join()).toBe(true);
+      const pics = (await deckPics(r.bytes!)).filter((p) => p.name.startsWith('img:'));
+      expect(pics.map((p) => [p.name, p.descr])).toEqual([
+        ['img:site', '합성 현장 신규'],
+        ['img:site', '합성 현장 변경'],
+        ['img:before', '합성 조치 전'],
+        ['img:after', '합성 조치 후'],
+      ]);
+      // B2 바로 뒤(B3 앞) 현장 사진 한 장, B5 바로 뒤(B6 앞) 조치 전·후 한 장
+      expect(pics[1].slide).toBe(pics[0].slide);
+      expect(around(r.slides, pics[0].slide)).toEqual(['B2', 'B2', 'B3']);
+      expect(r.slides[pics[0].slide - 1].title).toContain('현장 사진');
+      expect(around(r.slides, pics[2].slide)).toEqual(['B5', 'B5', 'B6']);
+      expect(r.slides[pics[2].slide - 1].title).toContain('조치 전·후');
+      expect(pics[3].slide).toBe(pics[2].slide);
+      const w = r.warnings.join('\n');
+      expect(w).toMatch(/photos\[2\]\(Z-99\)/);
+      expect(w).not.toMatch(/전파본에는/);
+    });
+
+    it(`사진 없음 · 빈 photos — 지금 출력 그대로(확정본·전파본 ${design ?? '기본'})`, async () => {
+      const a = await makeMeetingPptx(meetingFinal(), { kind: 'final', design });
+      const b = await makeMeetingPptx({ ...meetingFinal(), photos: [] }, { kind: 'final', design });
+      expect(await deckHash(b.bytes!)).toBe(await deckHash(a.bytes!));
+      const c = await makeBroadcastPptx(meetingFinal(), { design });
+      const d = await makeBroadcastPptx({ ...meetingFinal(), photos: undefined } as never, { design });
+      expect(d.ok, (d.errors ?? []).join()).toBe(true);
+      expect(await deckHash(d.bytes!)).toBe(await deckHash(c.bytes!));
+    });
+  }
+
+  it('전파본도 회의 덱과 같은 검사 — 깨진 사진·file 만 준 사진은 INVALID_ARGS', async () => {
+    const gif = Buffer.from('GIF89a', 'latin1').toString('base64');
+    for (const ph of [site('N-01', gif), { itemId: 'R-01', side: 'before', file: '합성/사진.png' }]) {
+      const r = await makeBroadcastPptx({ ...meetingFinal(), photos: [ph as MeetingPhoto] });
+      expect(r.ok).toBe(false);
+      expect((r.errors ?? []).join(' ')).toMatch(/photos\[0\]/);
+    }
   });
-  it('전파본 — 출력 그대로, 경고', async () => {
-    const base = await makeBroadcastPptx(meetingFinal());
-    const r = await makeBroadcastPptx({ ...meetingFinal(), photos: [site('N-01'), { itemId: 'R-01', side: 'before', data: PNG_1PX }] });
-    expect(r.ok, (r.errors ?? []).join()).toBe(true);
-    expect(await deckHash(r.bytes!)).toBe(await deckHash(base.bytes!));
-    expect(r.warnings.join('\n')).toMatch(/전파본[^\n]*현장 사진 1장/);
-    expect(base.warnings.join('\n')).not.toMatch(/현장 사진/);
+});
+
+describe('회의 사진 — 모든 사진은 실리거나 경고에 나온다(G4 9·20)', () => {
+  /** 사진마다 caption 「합성 사진 i」 — 대체 텍스트로 어느 사진이 실렸는지 안다 */
+  const mixed = (): MeetingPhoto[] =>
+    (
+      [
+        ['N-01', 'site'], // 신규 — 실림
+        ['R-01', 'site'], // 사전 = 변동 없음, 확정 = 위험요인 목록에 없음 — 경고
+        ['Z-99', 'site'], // 없는 위험요인 — 경고
+        ['R-01', 'before'], // 완료 — 실림
+        ['R-01', 'after'], // 완료 — 실림
+        ['R-01', 'before'], // 같은 조치·같은 쪽 둘째 — 경고
+        ['R-04', 'before'], // 사전 = 기한초과(완료 아님), 확정 = 없는 조치 — 경고
+        ['Z-98', 'after'], // 없는 조치 — 경고
+      ] as const
+    ).map(([itemId, side], i) => ({ itemId, side, data: PNG_1PX, caption: `합성 사진 ${i}` }));
+
+  const decks: [string, (d: 'quiet' | undefined) => Promise<{ ok: boolean; bytes?: Uint8Array; warnings: string[]; errors?: string[] }>][] = [
+    ['사전', (design) => makeMeetingPptx({ ...meetingPre(), photos: mixed() }, { kind: 'pre', design })],
+    ['확정', (design) => makeMeetingPptx({ ...meetingFinal(), photos: mixed() }, { kind: 'final', design })],
+    ['전파', (design) => makeBroadcastPptx({ ...meetingFinal(), photos: mixed() }, { design })],
+  ];
+  for (const [name, make] of decks)
+    for (const design of [undefined, 'quiet'] as const)
+      it(`${name} ${design ?? '기본'} — 실린 사진 + 경고에 나온 사진 = 입력 8장, 겹치지 않음`, async () => {
+        const r = await make(design);
+        expect(r.ok, (r.errors ?? []).join()).toBe(true);
+        const placed = (await deckPics(r.bytes!)).filter((p) => p.name.startsWith('img:')).map((p) => Number(p.descr.replace('합성 사진 ', '')));
+        // 경고 머리의 photos[i] 만 센다(「앞에 있다(photos[j])」 같은 본문 참조는 빼고)
+        const warned = [...new Set(r.warnings.map((w) => /^photos\[(\d+)\]/.exec(w)?.[1]).filter((x) => x !== undefined).map(Number))];
+        expect([...placed].sort(), '실린 사진').toEqual([0, 3, 4]);
+        expect([...warned].sort(), '경고').toEqual([1, 2, 5, 6, 7]);
+      });
+
+  it('경고 문구 — 없는 조치·완료 아님·같은 쪽 둘째(사전)', async () => {
+    const r = await makeMeetingPptx({ ...meetingPre(), photos: mixed() }, { kind: 'pre' });
+    const w = r.warnings.join('\n');
+    expect(w).toMatch(/photos\[5\]\(R-01\): 같은 조치의 조치 전 사진이 앞에 있다\(photos\[3\]\) — 첫 사진만 실었다/);
+    expect(w).toMatch(/photos\[6\]\(R-04\): 완료된 전회 조치가 아니다\(상태 기한초과\) — 조치 전·후 사진을 싣지 않았다/);
+    expect(w).toMatch(/photos\[7\]\(Z-98\): 이 id 의 전회 조치가 없다 — 조치 전·후 사진을 싣지 않았다/);
   });
 });
 

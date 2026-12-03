@@ -6,6 +6,7 @@ import { makeTbmPptx } from '../../src/lib/office/pptx/tbm';
 import { makeEducationPptx } from '../../src/lib/office/pptx/education';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
+import { deckPics } from './office-pptx-photo.fixture';
 
 const calls = vi.hoisted(() => ({ n: 0 }));
 vi.mock('../../src/lib/office/pptx/photo', async (orig) => {
@@ -34,6 +35,8 @@ describe('사진은 한 번만 읽는다 — 그리기가 다시 읽지 않는�
         calls.n = 0;
         const r = await make();
         expect(r.ok, (r.errors ?? []).join()).toBe(true);
+        // 그림이 실제로 실린 덱에서 센다(확정본·전파본도 G4 20 부터 사진을 싣는다)
+        expect((await deckPics(r.bytes!)).filter((p) => p.name.startsWith('img:')).length).toBeGreaterThan(0);
         expect(calls.n).toBe(0);
       }
     });

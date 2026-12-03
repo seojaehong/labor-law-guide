@@ -199,10 +199,11 @@ function finalSnapshot(): MeetingSnapshot {
 
 describe('makeMeetingPptx — 회의 후 확정본', () => {
   it('F1~F8 순서, 우수 사례가 없으면 F6 을 만들지 않는다', async () => {
-    const r = await makeMeetingPptx(finalSnapshot(), { kind: 'final' });
+    // 사진 없는 확정본 — 사진 든 확정본의 F4 뒤 현장 사진·조치 전·후 장은 office-pptx-site-photos 시험(G4 20)
+    const r = await makeMeetingPptx({ ...finalSnapshot(), photos: [] }, { kind: 'final' });
     expect(r.ok).toBe(true);
     expect(r.slides.map((s) => s.code)).toEqual(['F1', 'F2', 'F3', 'F4', 'F5', 'F7', 'F8']);
-    const s = finalSnapshot();
+    const s = { ...finalSnapshot(), photos: [] };
     s.bestPractices = [{ id: 'B-1', title: '합성 우수 사례', text: '정리정돈 우수', anchors: ['A-R-01'] }];
     const r2 = await makeMeetingPptx(s, { kind: 'final' });
     expect(r2.slides.map((x) => x.code)).toEqual(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']);

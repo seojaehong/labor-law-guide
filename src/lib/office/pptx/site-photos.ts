@@ -1,5 +1,6 @@
 // 현장 사진 장 — 위험요인(id)을 가리키는 사진(side 'site')을 덱에 실린 위험요인 순서대로 한 장에 두 장씩 싣는다.
-// 회의 사전(P6 뒤)·TBM(작업 장 뒤)·교안(E3 뒤)이 같이 쓴다. 장 머리는 덱마다(부르는 쪽), 본문은 인치 칸에 그린다. fs·네트워크 없음.
+// 회의 사전(P6 뒤)·확정본(F4 뒤)·전파본(B2 뒤)·TBM(작업 장 뒤)·교안(E3 뒤)이 같이 쓴다. 회의 확정본·전파본의 조치 전·후 사진(side before·after)도
+// 같은 꼴로 한 조치에 한 장. 장 머리는 덱마다(부르는 쪽), 본문은 인치 칸에 그린다. fs·네트워크 없음.
 // 덱에 실리지 않은 위험요인의 사진은 싣지 않고 경고로 남긴다(카드에 없는 위험의 사진이 홀로 나오지 않게).
 import type { DeckSlide } from './design/slide-types';
 import { placeImageIn, type Kit } from './design/deck';
@@ -7,10 +8,12 @@ import { color } from './design/head';
 import { LINE_H } from './design/b3-geometry';
 import { shortId } from './design/lists';
 import { capacityOf, textUnits } from './text-units';
-import { photoAlt, photoCaption, photoImage, type DeckPhoto } from './photo';
+import { photoAlt, photoCaption, photoImage, type DeckPhoto, type PhotoSide } from './photo';
 
 /** 한 장에 싣는 사진 수 */
 export const SITE_PER_PAGE = 2;
+/** 대체 텍스트 앞말(「〈앞말〉 사진 — 〈대상〉」) — 그림 도형 이름은 side 그대로(img:site·img:before·img:after) */
+const SIDE_ALT: Record<PhotoSide, string> = { site: '현장', before: '조치 전', after: '조치 후' };
 /** 사진 칸 최소 높이(in) — 회의 P5 프리셋 판의 사진 최소 160px 과 비슷한 값. 본문 칸이 이보다 좁으면 사진 아래 글을 줄인다 */
 export const SITE_MIN_PHOTO_IN = 1.1;
 /** 이보다 낮은 칸에는 사진을 싣지 않는다(in) — 머리 글이 본문 칸을 다 먹은 경우 */
@@ -94,9 +97,6 @@ export function siteWarnings(photos: readonly DeckPhoto[] | undefined, used: Rea
   return out;
 }
 
-/** 현장 사진 수(싣지 않는 덱의 경고용) */
-export const siteCount = (photos: unknown): number => (Array.isArray(photos) ? photos.filter((p) => (p as DeckPhoto | null)?.side === 'site').length : 0);
-
 /**
  * 현장 사진 장들 — 두 장씩 나눠 장마다 open 으로 머리를 그리고(부르는 쪽) 본문 칸(box, in)에 사진을 나란히.
  * 사진 아래 굵은 줄(label, 두 줄 자리) + 둘째 줄(sub · caption). 글 칸 점검은 record 로.
@@ -130,7 +130,7 @@ export function drawSitePages(
     page.forEach((s, i) => {
       // 한 장뿐이면 가운데
       const x = page.length === 1 ? box.x + (box.w - colW) / 2 : box.x + i * (colW + st.gapIn);
-      placeImageIn(slide, photoImage(s.photo), { x, y: box.y, w: colW, h: photoH }, photoAlt('현장', s.subject, s.photo), 'site');
+      placeImageIn(slide, photoImage(s.photo), { x, y: box.y, w: colW, h: photoH }, photoAlt(SIDE_ALT[s.photo.side], s.subject, s.photo), s.photo.side);
       if (!lv.lines) return;
       const ty = box.y + photoH + gap;
       const label = lv.lines === 1 ? fitLine(s.label, colW, st.labelPt) : s.label;

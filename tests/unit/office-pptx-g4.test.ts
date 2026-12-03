@@ -6,11 +6,11 @@ import { makeTbmPptx, type TbmSnapshot } from '../../src/lib/office/pptx/tbm';
 import { makeEducationPptx, type EducationSnapshot } from '../../src/lib/office/pptx/education';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
-import { DEFAULT_LIMITS, makeBroadcastPptx as libBroadcast, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '@/lib/office';
+import { DEFAULT_LIMITS, makeBroadcastPptx as libBroadcast, makeEducationPptx as libEducation, makeMeetingPptx as libMeeting, makeTbmPptx as libTbm } from '@/lib/office';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DESIGN_IDS, designsFor, getDeckDesign } from '../../src/lib/office/pptx/design';
-import { education, meetingFinal, tbm } from './office-pptx-decks.fixture';
+import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
 
 const tbmOne = (h: Record<string, unknown>): TbmSnapshot => ({
   site: '합성 사업장',
@@ -82,12 +82,15 @@ describe('6 — 전파본: 배열이 아닌 hazards·prior·opinions 를 빈 배
   });
 });
 
-describe('19 — 전파본은 사진을 쓰지 않으므로 사진 검증에서 뺀다', () => {
-  it('로컬 회의 도구가 받는 사진 경로(file)만 있는 항목도 전파본은 만든다', async () => {
+// PR #362 G4 20 으로 뒤집힘 — 전파본도 사진을 싣고 회의 덱과 같은 검사를 한다(예전: 사진을 안 쓰니 검사에서 뺐다)
+describe('19 — 전파본도 회의 덱과 같은 사진 검사(PR #362 G4 20)', () => {
+  it('사진 경로(file)만 있는 항목은 INVALID_ARGS — 경로는 로컬 도구가 data 로 바꿔 넘긴다', async () => {
     const s = { ...meetingFinal(), photos: [{ itemId: 'N-01', side: 'before', file: '합성/사진.png' }] } as never;
-    const r = await makeBroadcastPptx(s);
-    expect(r.ok, (r.errors ?? []).join()).toBe(true);
-    expect((await makeBroadcastPptx(s, { design: 'field' })).ok).toBe(true);
+    for (const design of [undefined, 'field'] as const) {
+      const r = await makeBroadcastPptx(s, { design });
+      expect(r.ok, design).toBe(false);
+      expect((r.errors ?? []).join(' '), design).toMatch(/photos\[0\]/);
+    }
   });
 });
 
@@ -99,12 +102,21 @@ describe('8 — 입력 한도: 스냅숏 크기(maxInputBytes)·개수 상한(zo
       if (!r.ok) expect(r.code).toBe('INPUT_TOO_LARGE');
     }
   });
-  it('전파본은 쓰지 않는 사진을 크기에 넣지 않는다', async () => {
-    const s = meetingFinal();
-    const size = Buffer.byteLength(JSON.stringify({ ...s, photos: [] }), 'utf8');
-    const withPhoto = { ...s, photos: [{ itemId: 'N-01', side: 'before' as const, data: 'A'.repeat(4000) }] };
-    const r = await libBroadcast(withPhoto, { limits: { ...DEFAULT_LIMITS, maxInputBytes: size + 10 } });
-    expect(r.ok).toBe(true);
+  // PR #362 G4 11·20 — 전파본도 사진을 싣으므로 사진까지 크기에 넣는다(예전: 쓰지 않는 사진이라 뺐다). 회의 덱도 같은 검사
+  it('회의·전파본도 사진까지 스냅숏 크기에 넣는다(G4 11)', async () => {
+    const photo = { itemId: 'N-01', side: 'site' as const, data: PNG_1PX };
+    for (const [name, s, make] of [
+      ['전파본', meetingFinal(), (x: never, limits: typeof DEFAULT_LIMITS) => libBroadcast(x, { limits })],
+      ['회의 사전', meetingPre(), (x: never, limits: typeof DEFAULT_LIMITS) => libMeeting(x, { kind: 'pre', limits })],
+      ['회의 확정', meetingFinal(), (x: never, limits: typeof DEFAULT_LIMITS) => libMeeting(x, { kind: 'final', limits })],
+    ] as const) {
+      const size = Buffer.byteLength(JSON.stringify({ ...s, photos: [] }), 'utf8');
+      const limits = { ...DEFAULT_LIMITS, maxInputBytes: size + 10 };
+      expect((await make({ ...s, photos: [] } as never, limits)).ok, `${name} 사진 없음`).toBe(true);
+      const r = await make({ ...s, photos: [photo] } as never, limits);
+      expect(r.ok, name).toBe(false);
+      if (!r.ok) expect(r.code, name).toBe('INPUT_TOO_LARGE');
+    }
   });
   it('개수 상한을 넘으면 INVALID_ARGS — TBM 작업 100·작업당 위험 200·질문 10·근거 5000', async () => {
     const h = { id: 'H', situation: '합성', measures: [] as string[] };

@@ -293,7 +293,10 @@ export interface MeetingPptxData {
 
 /** 회의 스냅숏 → 위험성평가 회의 덱(pre = 회의 전 검토안, final = 회의 후 확정본). 결과 파일은 files[0] */
 export function makeMeetingPptx(snapshot: MeetingSnapshot, opts: MeetingPptxOptions): Promise<Result<MeetingPptxData>> {
-  return run('pptx.meeting', opts, null, async () => {
+  return run('pptx.meeting', opts, null, async (limits) => {
+    // 사진(base64)까지 스냅숏 크기에 넣는다 — TBM·교안·전파본과 같은 검사
+    const big = snapshotTooLarge('pptx.meeting', snapshot, limits);
+    if (big) return big;
     const r = await engineMeeting(snapshot, { kind: opts.kind, fontFace: opts.fontFace, layout: opts.layout, design: opts.design });
     if (!r.ok || !r.bytes) return failure('pptx.meeting', 'INVALID_ARGS', (r.errors ?? ['덱을 만들지 못했습니다.']).join(' / '), { errors: r.errors ?? [] }, notices(r.warnings));
     const data: MeetingPptxData = { slides: r.slides, overflowEstimates: r.overflowEstimates };
@@ -336,8 +339,8 @@ export interface BroadcastPptxData {
 /** 확정 회의 스냅숏 → 회의 결과 전파본(근로자 공유 덱). 결과 파일은 files[0] */
 export function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: BroadcastPptxOptions): Promise<Result<BroadcastPptxData>> {
   return run('pptx.broadcast', opts, null, async (limits) => {
-    // 전파본은 사진을 싣지 않는다 — 크기에도 넣지 않는다
-    const big = snapshotTooLarge('pptx.broadcast', snapshot && typeof snapshot === 'object' ? { ...snapshot, photos: undefined } : snapshot, limits);
+    // 전파본도 사진을 싣는다 — 사진까지 크기에 넣는다
+    const big = snapshotTooLarge('pptx.broadcast', snapshot, limits);
     if (big) return big;
     const r = await engineBroadcast(snapshot, { signatureRows: opts.signatureRows, fontFace: opts.fontFace, layout: opts.layout, design: opts.design });
     if (!r.ok || !r.bytes) return failure('pptx.broadcast', 'INVALID_ARGS', (r.errors ?? ['덱을 만들지 못했습니다.']).join(' / '), { errors: r.errors ?? [] }, notices(r.warnings));
