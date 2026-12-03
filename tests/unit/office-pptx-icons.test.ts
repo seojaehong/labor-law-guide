@@ -4,12 +4,15 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { DECK_ICON_NAMES, ICON_PX, iconLabel, iconPngData, isDeckIconName } from '../../src/lib/office/pptx/design/icons';
+import { createRequire } from 'node:module';
+import { DECK_ICON_NAMES, ICON_CACHE_MAX, ICON_PX, iconCacheSize, iconLabel, iconPngData, isDeckIconName } from '../../src/lib/office/pptx/design/icons';
+import { ICON_PNG } from '../../src/lib/office/pptx/design/icons-data';
 
 const ROOT = path.resolve(__dirname, '../..');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/office/icons/icons.json'), 'utf8')) as {
   sources: Record<string, { name: string; license: string }>;
   icons: { name: string; ko: string; category: string; source: string }[];
+  bakedWith?: { sharp?: string };
 };
 
 /** PNG 덩어리 목록 — CRC 가 맞는지까지 본다 */
@@ -68,6 +71,45 @@ describe('덱 아이콘 묶음', () => {
     expect(a[3].data.equals(b[3].data)).toBe(true);
     expect([...b[1].data.subarray(0, 3)]).toEqual([255, 255, 255]);
     expect(iconPngData('hard-hat', 'ffffff')).toBe(iconPngData('hard-hat', 'FFFFFF'));
+  });
+
+  it(`색 캐시는 개수 상한(${ICON_CACHE_MAX})이 있다 — 오래 도는 서버에서 색마다 쌓이지 않는다`, () => {
+    expect(ICON_CACHE_MAX).toBe(512);
+    for (let i = 0; i < ICON_CACHE_MAX + 200; i++) iconPngData('forklift', i.toString(16).padStart(6, '0'));
+    expect(iconCacheSize()).toBeLessThanOrEqual(ICON_CACHE_MAX);
+    // 상한을 넘긴 뒤에도 같은 요청은 같은 값
+    expect(iconPngData('hard-hat', 'ABCDEF')).toBe(iconPngData('hard-hat', 'abcdef'));
+    expect(iconCacheSize()).toBeLessThanOrEqual(ICON_CACHE_MAX);
+  });
+
+  it('아이콘을 그리지 않는 묶음에는 아이콘 데이터가 실리지 않는다(/* @__PURE__ */ — 묶개가 안 쓰는 데이터를 뺀다)', async () => {
+    // 묶개 = tools/k-labor 의 esbuild(엔진 묶음을 만드는 것과 같은 판)
+    const { build } = createRequire(path.join(ROOT, 'tools/k-labor/package.json'))('esbuild') as {
+      build(o: Record<string, unknown>): Promise<{ outputFiles: { text: string }[] }>;
+    };
+    const bundle = async (name: string) => {
+      const r = await build({
+        stdin: { contents: `export { ${name} } from './src/lib/office/pptx/design/deck';`, resolveDir: ROOT, loader: 'ts' },
+        bundle: true,
+        write: false,
+        format: 'esm',
+        platform: 'node',
+        alias: { '@': path.join(ROOT, 'src') },
+        logLevel: 'silent',
+      });
+      return r.outputFiles[0].text;
+    };
+    const probe = ICON_PNG.forklift.slice(0, 200);
+    expect(await bundle('pickLayout')).not.toContain(probe);
+    // 대조 — 아이콘을 그리는 함수를 쓰면 데이터가 실린다(시험이 헛돌지 않게)
+    expect(await bundle('drawIcon')).toContain(probe);
+  });
+
+  it('구운 sharp 판을 원본 목록(icons.json bakedWith)에 적고, 굽기 도구는 설치된 판이 다르면 멈춘다', () => {
+    expect(MANIFEST.bakedWith?.sharp).toMatch(/^\d+\.\d+\.\d+$/);
+    const tool = fs.readFileSync(path.join(ROOT, 'scripts/office/icons/raster-icons.mjs'), 'utf8');
+    expect(tool).toMatch(/bakedWith/);
+    expect(tool).toMatch(/sharp\/package\.json/);
   });
 
   it('없는 이름·잘못된 색은 TypeError(조용히 빈 그림을 내지 않는다)', () => {

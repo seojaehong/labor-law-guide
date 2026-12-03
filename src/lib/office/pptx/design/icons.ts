@@ -18,7 +18,8 @@ export function iconLabel(name: DeckIconName): string {
   return ICON_INFO[name].ko;
 }
 
-const CRC_TABLE = (() => {
+// 모듈 맨 위 값은 @__PURE__ 로 둔다 — 아이콘을 그리지 않는 묶음에서는 묶개가 표와 데이터를 통째로 뺀다
+const CRC_TABLE = /* @__PURE__ */ (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
@@ -36,7 +37,13 @@ function crc32(b: Uint8Array): number {
 const HEX6 = /^[0-9A-Fa-f]{6}$/;
 /** PLTE 덩어리 자리 — 서명 8바이트 + IHDR 덩어리 25바이트 뒤 */
 const PLTE_AT = 33;
+/** 색 캐시 개수 상한 — 오래 도는 서버(원격 MCP·작업자)에서 사용자 색마다 쌓이지 않게. 넘으면 가장 먼저 넣은 것부터 뺀다(다시 칠하는 값은 싸다) */
+export const ICON_CACHE_MAX = 512;
 const cache = new Map<string, string>();
+/** @internal 시험용 — 색 캐시 항목 수 */
+export function iconCacheSize(): number {
+  return cache.size;
+}
 
 /**
  * 아이콘 PNG 데이터 URL(「image/png;base64,…」 — pptxgenjs addImage 의 data 꼴). hex = # 없는 6자리.
@@ -56,6 +63,10 @@ export function iconPngData(name: DeckIconName, hex: string): string {
   for (let i = 0; i < len; i += 3) png.set(rgb, PLTE_AT + 8 + i);
   png.writeUInt32BE(crc32(png.subarray(PLTE_AT + 4, PLTE_AT + 8 + len)), PLTE_AT + 8 + len);
   const url = `image/png;base64,${png.toString('base64')}`;
+  if (cache.size >= ICON_CACHE_MAX) {
+    const first = cache.keys().next();
+    if (!first.done) cache.delete(first.value);
+  }
   cache.set(key, url);
   return url;
 }

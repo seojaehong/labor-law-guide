@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '../../..');
-const sharp = createRequire(path.join(repo, 'package.json'))('sharp');
+const req = createRequire(path.join(repo, 'package.json'));
+const sharp = req('sharp');
 
 /** 구운 PNG 한 변(px). 1920 폭 장에서 100px 아이콘을 A4 300dpi 로 찍어도 늘어나지 않는 크기 */
 const PX = 256;
@@ -19,6 +20,13 @@ const LEVELS = 16;
 const BITS = 4;
 
 const man = JSON.parse(fs.readFileSync(path.join(here, 'icons.json'), 'utf8'));
+// sharp 는 엔진 의존성이 아니다(설치본에 있는 판을 쓴다). 판이 바뀌면 같은 SVG 도 PNG 바이트가 달라진다 —
+// icons.json 의 bakedWith.sharp 와 설치된 판이 다르면 멈춘다. 판을 바꿔 굽는다면 bakedWith 를 먼저 고치고 다시 구운 뒤 그림 차이를 확인한다
+const sharpVersion = req('sharp/package.json').version;
+if (man.bakedWith?.sharp !== sharpVersion) {
+  console.error(`sharp 판이 다르다 — 설치 ${sharpVersion} · icons.json bakedWith.sharp ${man.bakedWith?.sharp ?? '(없음)'}`);
+  process.exit(1);
+}
 
 function chunk(type, data) {
   const out = Buffer.alloc(12 + data.length);
@@ -84,17 +92,18 @@ const lines = [
   `export type DeckIconSource = ${[...used].map((s) => `'${s}'`).join(' | ')};`,
   '',
   `/** 갈래 이름(${Object.entries(man.categories).map(([k, v]) => `${k} ${v}`).join(' · ')}) */`,
-  'export const ICON_CATEGORY_LABEL: Readonly<Record<DeckIconCategory, string>> = Object.freeze({',
+  // 「/* @__PURE__ */」 — 아이콘을 그리지 않는 묶음에서는 묶개가 데이터를 통째로 뺀다(Object.freeze 호출은 부수 효과가 있다고 보고 남긴다)
+  'export const ICON_CATEGORY_LABEL: Readonly<Record<DeckIconCategory, string>> = /* @__PURE__ */ Object.freeze({',
   ...Object.entries(man.categories).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`),
   '});',
   '',
   '/** 아이콘마다 대체 텍스트 기본값(ko)·갈래·출처 */',
-  'export const ICON_INFO: Readonly<Record<DeckIconName, { ko: string; category: DeckIconCategory; source: DeckIconSource }>> = Object.freeze({',
+  'export const ICON_INFO: Readonly<Record<DeckIconName, { ko: string; category: DeckIconCategory; source: DeckIconSource }>> = /* @__PURE__ */ Object.freeze({',
   ...man.icons.map((i) => `  ${JSON.stringify(i.name)}: { ko: ${JSON.stringify(i.ko)}, category: ${JSON.stringify(i.category)}, source: ${JSON.stringify(i.source)} },`),
   '});',
   '',
   '/** base64(데이터 URL 머리 없이) */',
-  'export const ICON_PNG: Readonly<Record<DeckIconName, string>> = Object.freeze({',
+  'export const ICON_PNG: Readonly<Record<DeckIconName, string>> = /* @__PURE__ */ Object.freeze({',
 ];
 let total = 0;
 for (const i of man.icons) {

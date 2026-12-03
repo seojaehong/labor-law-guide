@@ -1,5 +1,6 @@
 {
   "about": "덱 아이콘 원본 목록. svg/<name>.svg 를 raster-icons.mjs 가 PNG 로 굽고 src/lib/office/pptx/design/icons-data.ts 를 만든다. ko 는 그림 대체 텍스트 기본값이다.",
+  "bakedWith": { "sharp": "0.34.5", "note": "굽기에 쓴 sharp 판(엔진 의존성 아님 — 루트 설치본). 판이 다르면 raster-icons.mjs 가 멈춘다" },
   "sources": {
     "lucide": { "name": "Lucide", "from": "npm lucide-react 0.577.0 (아이콘 노드를 SVG 로 옮김)", "license": "ISC (일부 Feather 유래 MIT)", "url": "https://github.com/lucide-icons/lucide" },
     "tabler": { "name": "Tabler Icons", "from": "npm @tabler/icons 3.52.0 (주석·class 만 지움)", "license": "MIT", "url": "https://github.com/tabler/tabler-icons" },
