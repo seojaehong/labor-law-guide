@@ -31,7 +31,7 @@ describe('k-labor 원격판 도구 목록', () => {
   it('원격 가능 배열의 합과 정확히 같다(work-rules 는 법제처 icn1 실측 전까지 뺀다)', () => {
     const expected = [...contractRemoteSafe, ...calcRemoteSafe, ...leaveRemoteSafe, ...taxRemoteSafe, ...dutiesRemoteSafe, ...nosaRemoteSafe, ...formsRemoteSafe, ...officeRemoteSafe].sort();
     expect(names).toEqual(expected);
-    expect(names).toHaveLength(34); // 261202 extract_docx_bytes 추가 · 261201 make_docx_from_markdown_bytes 추가 · 261127 calc_childcare_reduction_pay 는 게시 전까지 원격 제외(calcRemoteHeld)
+    expect(names).toHaveLength(37); // 261203 make_tbm·broadcast·education_pptx_bytes 추가 · 261202 extract_docx_bytes 추가 · 261201 make_docx_from_markdown_bytes 추가 · 261127 calc_childcare_reduction_pay 는 게시 전까지 원격 제외(calcRemoteHeld)
     expect([...REMOTE_TOOLS].sort()).toEqual(expected);
   });
 
