@@ -213,6 +213,37 @@ describe('POST /jobs — 서명 URL 방식', () => {
     }
   });
 
+  test('pptx.broadcast — 현장 사진은 B2 뒤·조치 전·후는 B5 뒤에 싣고, 깨진 사진은 422 INVALID_ARGS·PUT 없음(G4 20)', { skip: noOffice }, async () => {
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const GIF = Buffer.from('GIF89a', 'latin1').toString('base64');
+    const snapshot = {
+      kind: 'final', site: '합성', cycle: '2회차', basisDate: '2026-11-23', status: { label: '확정', version: 1 }, scaleId: 's', scaleName: '합성 척도',
+      prior: [{ id: 'R-1', hazard: '합성 전회 위험', status: '완료', result: '합성 조치' }],
+      hazards: [{ id: 'H-1', situation: '합성 위험', cause: '원인', consequence: '결과', kind: 'new' }],
+      opinions: [], questions: [], anchors: [],
+    };
+    const photos = [
+      { itemId: 'H-1', side: 'site', data: PNG, caption: '합성 현장' },
+      { itemId: 'R-1', side: 'before', data: PNG, caption: '합성 전' },
+      { itemId: 'R-1', side: 'after', data: PNG },
+    ];
+    const out = '/obj/out/pptx.broadcast-photos.pptx';
+    const ok = await job(w.url, { op: 'pptx.broadcast', outputUrl: `${st.base}${out}`, args: { snapshot: { ...snapshot, photos } } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    const { default: JSZip } = await import('jszip');
+    const zip = await JSZip.loadAsync(st.objects.get(out));
+    const xmls = await Promise.all(Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).map((n) => zip.file(n).async('string')));
+    for (const [name, descr] of [['site', '합성 현장'], ['before', '합성 전'], ['after', '조치 후 사진 — 합성 전회 위험']]) {
+      assert.ok(xmls.some((x) => new RegExp(`name="img:${name}" descr="${descr}`).test(x)), name);
+    }
+    const before = st.hits.length;
+    const bad = await job(w.url, { op: 'pptx.broadcast', outputUrl: `${st.base}/obj/out/pptx.broadcast-bad.pptx`, args: { snapshot: { ...snapshot, photos: [{ itemId: 'H-1', side: 'site', data: GIF }] } } });
+    assert.equal(bad.status, 422, JSON.stringify(bad.json));
+    assert.equal(bad.json.code, 'INVALID_ARGS');
+    assert.match(bad.json.message, /photos\[0\]/);
+    assert.ok(!st.hits.slice(before).some((h) => h.startsWith('PUT')));
+  });
+
   test('pptx.education — 교안 스냅숏 → 5장(사례 없음)', { skip: noOffice }, async () => {
     const snapshot = { site: '합성', basisDate: '2026-11-23', educationDate: '2026-12-01', course: 'hire', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['합성 대책'] }] };
     const mk = await job(w.url, { op: 'pptx.education', outputUrl: `${st.base}/obj/out/ed.pptx`, args: { snapshot } });
