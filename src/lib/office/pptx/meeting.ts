@@ -11,6 +11,7 @@ import { drawList, drawListEmpty, fitKeepCols, listLayout, type ListRow, type Li
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, statusTone, type Kit, type Page } from './design/deck';
+import { deckOptErrors } from './deck-common';
 
 export const MEETING_TEMPLATE_VERSION = 'meeting-v0';
 
@@ -377,7 +378,7 @@ export async function makeMeetingPptx(
   if (typeErrors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors: typeErrors };
   snapshot = { ...snapshot };
   for (const k of ['prior', 'hazards', 'photos', 'opinions', 'questions', 'anchors'] as const) if (!Array.isArray(snapshot[k])) (snapshot as unknown as Record<string, unknown[]>)[k] = [];
-  const errors = validate(snapshot, kind);
+  const errors = [...validate(snapshot, kind), ...deckOptErrors(opts)];
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
   if (errors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors };
 

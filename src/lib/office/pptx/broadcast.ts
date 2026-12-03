@@ -13,6 +13,7 @@ import { b3PageLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
+import { deckOptErrors } from './deck-common';
 
 export const BROADCAST_TEMPLATE_VERSION = 'broadcast-v0';
 
@@ -115,6 +116,8 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const signatureRows = opts.signatureRows ?? 12;
   if (!Number.isInteger(signatureRows) || signatureRows < 1 || signatureRows > 30) return fail(['signatureRows 는 1~30']);
   if (opts.design !== undefined && !isDesignId(opts.design)) return fail([`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`]);
+  const optErrors = deckOptErrors(opts);
+  if (optErrors.length) return fail(optErrors);
   const s: MeetingSnapshot = { ...snapshot };
   for (const k of ['prior', 'hazards', 'photos', 'opinions', 'questions', 'anchors'] as const) if (!Array.isArray(s[k])) (s as unknown as Record<string, unknown[]>)[k] = [];
   const errors = meetingSnapshotErrors(s, 'final');

@@ -10,6 +10,7 @@ import { bodyRoomFor, drawHead } from './design/head';
 import { koSlide } from './design/lang';
 import { drawSign, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, type Kit, type Page } from './design/deck';
+import { deckOptErrors } from './deck-common';
 
 export const TBM_TEMPLATE_VERSION = 'tbm-v0';
 
@@ -93,11 +94,30 @@ const isStr = (v: unknown): v is string => typeof v === 'string';
 const isStrs = (v: unknown) => Array.isArray(v) && v.every(isStr);
 const optStr = (v: unknown) => v === undefined || isStr(v);
 const optNum = (v: unknown) => v === undefined || (typeof v === 'number' && Number.isFinite(v));
+/** 허용 여부 값 — 자기 속성만(「constructor」·「toString」 같은 상속 속성 이름은 받지 않는다) */
+export const isAcceptability = (v: unknown): v is TbmAcceptability => typeof v === 'string' && Object.hasOwn(ACC_LABEL, v);
+
+/** 위험요인 하나의 모양 검사 — TBM·교안이 같이 쓴다(고르는 순서 pick 에 넘기기 전에). ht = 오류 글 앞에 붙는 위치 */
+export function hazardErrors(h: unknown, ht: string): string[] {
+  if (!h || typeof h !== 'object') return [`${ht}: 객체여야 한다`];
+  const e: string[] = [];
+  const hz = h as Record<string, unknown>;
+  if (!isStr(hz.id) || !hz.id.trim()) e.push(`${ht}.id: 글자 필수`);
+  if (!isStr(hz.situation) || !hz.situation.trim()) e.push(`${ht}.situation: 글자 필수`);
+  if (!isStrs(hz.measures)) e.push(`${ht}.measures: 글자 배열 필수`);
+  for (const k of ['cause', 'consequence', 'grade']) if (!optStr(hz[k])) e.push(`${ht}.${k}: 글자여야 한다`);
+  for (const k of ['frequency', 'severity']) if (!optNum(hz[k])) e.push(`${ht}.${k}: 숫자여야 한다`);
+  if (hz.acceptability !== undefined && !isAcceptability(hz.acceptability)) e.push(`${ht}.acceptability: unacceptable·conditional·acceptable 중 하나`);
+  if (hz.kind !== undefined && !['new', 'changed', 'unchanged'].includes(hz.kind as string)) e.push(`${ht}.kind: new·changed·unchanged 중 하나`);
+  if (hz.seriousConcern !== undefined && typeof hz.seriousConcern !== 'boolean') e.push(`${ht}.seriousConcern: 참·거짓이어야 한다`);
+  if (hz.anchors !== undefined && !isStrs(hz.anchors)) e.push(`${ht}.anchors: 글자 배열이어야 한다`);
+  return e;
+}
 
 /** 입력 모양 검사 — 던지지 않고 errors 로 */
 function validate(s: unknown, opts: TbmOptions): string[] {
-  const e: string[] = [];
-  if (!s || typeof s !== 'object') return ['스냅숏이 객체가 아니다'];
+  const e: string[] = deckOptErrors(opts);
+  if (!s || typeof s !== 'object') return ['스냅숏이 객체가 아니다', ...e];
   const o = s as Record<string, unknown>;
   for (const k of ['site', 'workDate', 'basisDate']) if (!isStr(o[k]) || !(o[k] as string).trim()) e.push(`${k}: 글자 필수`);
   for (const k of ['cycle', 'revision']) if (!optStr(o[k])) e.push(`${k}: 글자여야 한다`);
@@ -120,20 +140,7 @@ function validate(s: unknown, opts: TbmOptions): string[] {
     if (!optStr(tk.place)) e.push(`${name}.place: 글자여야 한다`);
     if (tk.questions !== undefined && !isStrs(tk.questions)) e.push(`${name}.questions: 글자 배열이어야 한다`);
     if (!Array.isArray(tk.hazards) || !tk.hazards.length) return e.push(`${name}: 위험요인이 없다 — 원장에서 이 작업의 위험요인을 먼저 고른다`);
-    (tk.hazards as unknown[]).forEach((h, j) => {
-      const ht = `${name}.hazards[${j}]`;
-      if (!h || typeof h !== 'object') return e.push(`${ht}: 객체여야 한다`);
-      const hz = h as Record<string, unknown>;
-      if (!isStr(hz.id) || !hz.id.trim()) e.push(`${ht}.id: 글자 필수`);
-      if (!isStr(hz.situation) || !hz.situation.trim()) e.push(`${ht}.situation: 글자 필수`);
-      if (!isStrs(hz.measures)) e.push(`${ht}.measures: 글자 배열 필수`);
-      for (const k of ['cause', 'consequence', 'grade']) if (!optStr(hz[k])) e.push(`${ht}.${k}: 글자여야 한다`);
-      for (const k of ['frequency', 'severity']) if (!optNum(hz[k])) e.push(`${ht}.${k}: 숫자여야 한다`);
-      if (hz.acceptability !== undefined && !(hz.acceptability as string in ACC_LABEL)) e.push(`${ht}.acceptability: unacceptable·conditional·acceptable 중 하나`);
-      if (hz.kind !== undefined && !['new', 'changed', 'unchanged'].includes(hz.kind as string)) e.push(`${ht}.kind: new·changed·unchanged 중 하나`);
-      if (hz.seriousConcern !== undefined && typeof hz.seriousConcern !== 'boolean') e.push(`${ht}.seriousConcern: 참·거짓이어야 한다`);
-      if (hz.anchors !== undefined && !isStrs(hz.anchors)) e.push(`${ht}.anchors: 글자 배열이어야 한다`);
-    });
+    (tk.hazards as unknown[]).forEach((h, j) => e.push(...hazardErrors(h, `${name}.hazards[${j}]`)));
   });
   return e;
 }

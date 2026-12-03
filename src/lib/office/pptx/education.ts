@@ -5,7 +5,8 @@
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
-import { pick, type TbmHazard } from './tbm';
+import { hazardErrors, pick, type TbmHazard } from './tbm';
+import { deckOptErrors } from './deck-common';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { drawHead, summaryHeadline, type HeadlinePart } from './design/head';
 import { drawB1, type Kpi } from './design/parts';
@@ -95,28 +96,20 @@ const filled = (v: unknown) => isStr(v) && v.trim().length > 0;
 const optStr = (v: unknown) => v === undefined || isStr(v);
 
 function validate(s: unknown, opts: EducationOptions): string[] {
-  const e: string[] = [];
-  if (!s || typeof s !== 'object') return ['스냅숏이 객체가 아니다'];
+  const e: string[] = deckOptErrors(opts);
+  if (!s || typeof s !== 'object') return ['스냅숏이 객체가 아니다', ...e];
   const o = s as Record<string, unknown>;
   for (const k of ['site', 'basisDate', 'educationDate']) if (!filled(o[k])) e.push(`${k}: 글자 필수`);
   if (!optStr(o.cycle)) e.push('cycle: 글자여야 한다');
-  if (!(isStr(o.course) && o.course in COURSE)) e.push('course: regular·hire·change 중 하나');
+  // 자기 속성만(「constructor」 같은 상속 속성 이름은 받지 않는다)
+  if (!(isStr(o.course) && Object.hasOwn(COURSE, o.course))) e.push('course: regular·hire·change 중 하나');
   const n = opts.topN ?? 6;
   if (!Number.isInteger(n) || n < 1 || n > 12) e.push('topN 은 1~12');
   const sr = opts.signatureRows ?? 16;
   if (!Number.isInteger(sr) || sr < 1 || sr > 30) e.push('signatureRows 는 1~30');
   if (!Array.isArray(o.hazards) || !o.hazards.length) e.push('hazards: 위험요인이 하나 이상 있어야 한다 — 원장에서 먼저 고른다');
-  else
-    (o.hazards as unknown[]).forEach((h, i) => {
-      const at = `hazards[${i}]`;
-      if (!h || typeof h !== 'object') return e.push(`${at}: 객체여야 한다`);
-      const hz = h as Record<string, unknown>;
-      if (!filled(hz.id)) e.push(`${at}.id: 글자 필수`);
-      if (!filled(hz.situation)) e.push(`${at}.situation: 글자 필수`);
-      if (!(Array.isArray(hz.measures) && hz.measures.every(isStr))) e.push(`${at}.measures: 글자 배열 필수`);
-      for (const k of ['cause', 'consequence', 'grade']) if (!optStr(hz[k])) e.push(`${at}.${k}: 글자여야 한다`);
-      if (hz.acceptability !== undefined && !((hz.acceptability as string) in ACC_LABEL)) e.push(`${at}.acceptability: unacceptable·conditional·acceptable 중 하나`);
-    });
+  // 위험요인 모양은 TBM 과 같은 검사(고르는 순서 pick 이 seriousConcern·kind·빈도·강도를 읽는다)
+  else (o.hazards as unknown[]).forEach((h, i) => e.push(...hazardErrors(h, `hazards[${i}]`)));
   if (o.cases !== undefined) {
     if (!Array.isArray(o.cases)) e.push('cases: 배열이어야 한다');
     else
