@@ -9,6 +9,7 @@ import { makeTbmPptx } from '../../src/lib/office/pptx/tbm';
 import { makeEducationPptx } from '../../src/lib/office/pptx/education';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { registerOffice } from '../../tools/k-labor/groups/office.mjs';
+import type { HazardItem, TbmHazard } from '@/lib/office';
 import { education, meetingFinal, meetingPre, tbm } from './office-pptx-decks.fixture';
 import { deckHash } from './office-pptx-decks-pin.test';
 
@@ -68,6 +69,12 @@ describe('대책 뒤 점수 — 엔진 검사', () => {
       }
     });
 
+    it(`${name}: 공개 타입도 null(없음)을 받는다 — 실행 규칙과 같게(strictNullChecks 소비자가 쓸 수 있게, tsc 가 본다)`, async () => {
+      const none: Pick<HazardItem, 'residualFrequency' | 'residualSeverity'> & Pick<TbmHazard, 'residualFrequency' | 'residualSeverity'> = { residualFrequency: null, residualSeverity: null };
+      const r = await D.make(withResidual(name, (h) => Object.assign(h, none)));
+      expect(r.ok, (r.errors ?? []).join()).toBe(true);
+    });
+
     it(`${name}: 상속 속성은 칸으로 읽지 않는다(Object.hasOwn)`, async () => {
       const s = D.snap();
       const list = D.hazards(s);
@@ -109,7 +116,14 @@ describe('대책 뒤 점수 — MCP zod 스키마·작업자 README', () => {
         expect(T.get(good.data!), tool).toMatchObject({ id: T.get(T.snap()).id, situation: T.get(T.snap()).situation, residualFrequency: 2, residualSeverity: 5 });
         expect(ok({}).success, tool).toBe(true);
         expect(ok({ residualFrequency: null, residualSeverity: null }).success, tool).toBe(true);
-        for (const bad of [0, 6, 2.5, '3', true]) expect(ok({ residualFrequency: bad, residualSeverity: 2 }).success, `${tool} ${String(bad)}`).toBe(false);
+        for (const bad of [0, 6, 2.5, '3', true, Number.NaN, Infinity]) {
+          const r = ok({ residualFrequency: bad, residualSeverity: 2 });
+          expect(r.success, `${tool} ${String(bad)}`).toBe(false);
+          // 오류 글은 엔진과 같은 한국어(zod 기본 영어 문구가 아니다) — 범위 밖·소수·형식이 다른 값 모두
+          const msgs = r.error!.issues.map((i) => i.message);
+          expect(msgs.length, `${tool} ${String(bad)}`).toBeGreaterThan(0);
+          for (const m of msgs) expect(m, `${tool} ${String(bad)}`).toBe('residualFrequency: 1~5 정수여야 한다');
+        }
         const one = ok({ residualFrequency: 2 });
         expect(one.success, tool).toBe(false);
         expect(one.error!.issues.map((i) => i.message).join(), tool).toMatch(/둘 다 주거나 둘 다 비운다/);

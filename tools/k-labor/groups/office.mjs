@@ -69,9 +69,19 @@ const specSchema = z
 const item = z.record(z.string().max(100), z.any());
 const items = (n) => z.array(item).max(n).optional();
 // 위험요인 — 대책 뒤 빈도·강도(선택, 1~5 정수, 둘 다 주거나 둘 다 비운다. null = 없음). 엔진 검사(deck-common residualErrors)와 같은 규칙
-const residualScore = (what) => z.number().int().min(1).max(5).nullish().describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. 지금은 검사만 하고 장에 그리지 않는다`);
+//   오류 글도 엔진과 같은 한국어(「<칸>: 1~5 정수여야 한다」) — 형식·소수·범위 밖 모두 같은 글
+const residualScore = (key, what) => {
+  const message = `${key}: 1~5 정수여야 한다`;
+  return z
+    .number({ invalid_type_error: message })
+    .int({ message })
+    .min(1, { message })
+    .max(5, { message })
+    .nullish()
+    .describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. 지금은 검사만 하고 장에 그리지 않는다`);
+};
 const hazardItem = item
-  .and(z.object({ residualFrequency: residualScore('빈도'), residualSeverity: residualScore('강도') }))
+  .and(z.object({ residualFrequency: residualScore('residualFrequency', '빈도'), residualSeverity: residualScore('residualSeverity', '강도') }))
   .refine((h) => (h.residualFrequency == null) === (h.residualSeverity == null), { message: 'residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다' });
 const photoSchema = z.object({
   itemId: z.string().max(100),

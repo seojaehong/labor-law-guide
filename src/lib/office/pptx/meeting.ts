@@ -56,10 +56,10 @@ export interface HazardItem {
   measures?: { technical?: string; education?: string; management?: string };
   frequency?: number;
   severity?: number;
-  /** 대책 뒤 빈도(1~5 정수, 선택) — residualSeverity 와 둘 다 주거나 둘 다 비운다. 지금은 받아서 검사만 하고 장에 그리지 않는다 */
-  residualFrequency?: number;
-  /** 대책 뒤 강도(1~5 정수, 선택) — residualFrequency 와 짝 */
-  residualSeverity?: number;
+  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. 지금은 받아서 검사만 하고 장에 그리지 않는다 */
+  residualFrequency?: number | null;
+  /** 대책 뒤 강도(1~5 정수, 선택, null = 없음) — residualFrequency 와 짝 */
+  residualSeverity?: number | null;
   grade?: string;
   /** new · changed · unchanged */
   kind?: string;
