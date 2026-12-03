@@ -163,6 +163,21 @@ describe('check_norms — 띄어쓰기(제5장)', () => {
     }
   });
 
+  // 의존 명사 「바」 — 뒤에 조사(와·를·가·에·이다·입니다·대로)가 붙거나 「있다·없다」가 오면 연결 어미 「-는바」가 아니다(261204 측정)
+  const baB = (s: string) => checkNorms(s, { checks: ['spacing'] }).spacing.hits.filter((h: { reason: string }) => h.reason.includes('「바」'));
+  it('관형형 뒤 「바」에 조사가 붙거나 「바 있다」면 잡는다', () => {
+    for (const s of ['앞서 본바와 같이 판단함.', '서류를 제출하는바입니다.', '단체협약을 체결한바 있다.', '징계를 받은바 없고', '이사회에서 정하는바에 따라', '아는바가 없다.', '할바를 모른다.']) {
+      const h = baB(s);
+      expect(h, s).toHaveLength(1);
+      expect(h[0].grade, s).toBe('B');
+    }
+  });
+  it('연결 어미 「-는바」, 명사(알바·와인바·올바르다·바가지), 띄어 쓴 것은 잡지 않는다', () => {
+    for (const s of ['자료를 검토한바, 문제가 없었다.', '편의점 알바를 한다.', '와인바에서 만났다.', '올바를 수 없다.', '물 한바가지를 부었다.', '앞서 본 바와 같이', '체결한 바 있다.', '프로틴바를 먹었다.']) {
+      expect(baB(s), s).toEqual([]);
+    }
+  });
+
   it('줄 나눔은 파이썬 splitlines 와 같다(CRLF·U+2028 도 줄을 나눈다)', () => {
     const r = checkNorms('첫 줄\r\n이사장및 이사\u2028할수 있다', { checks: ['spacing'] }).spacing;
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([2, 3]);
