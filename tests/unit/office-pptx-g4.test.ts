@@ -7,6 +7,7 @@ import { makeEducationPptx, type EducationSnapshot } from '../../src/lib/office/
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
 import { DEFAULT_LIMITS, makeBroadcastPptx as libBroadcast, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '@/lib/office';
+import { DESIGN_IDS } from '../../src/lib/office/pptx/design';
 import { education, meetingFinal, tbm } from './office-pptx-decks.fixture';
 
 const tbmOne = (h: Record<string, unknown>): TbmSnapshot => ({
@@ -220,6 +221,19 @@ describe('13 — 교안 확인 문제는 5개까지 싣고, 넘으면 「N개 �
       const five = await makeEducationPptx({ ...education(), quiz: quiz(5) }, design ? { design } : {});
       expect(five.warnings.some((w) => w.includes('개 중 5개'))).toBe(false);
     });
+});
+
+describe('18 — 최소 입력 교안은 프리셋 어디서도 넘침 경고가 없다(고정 라벨이 칸에 든다)', () => {
+  for (const layout of ['16:9', 'A4'] as const)
+    for (const id of DESIGN_IDS)
+      it(`${layout} ${id}`, async () => {
+        const s = eduOne({ acceptability: 'conditional', consequence: '넘어짐' }, { cases: [{ id: 'C-1', title: '합성 사례', text: '합성 사례 본문' }], quiz: [{ question: '합성 질문', answer: '합성 답' }] });
+        s.hazards.push({ id: 'H-2', situation: '합성 위험 2', measures: ['합성 대책'], acceptability: 'unacceptable', consequence: '부딪힘' }, { id: 'H-3', situation: '합성 위험 3', measures: ['합성 대책'], consequence: '끼임' });
+        const r = await makeEducationPptx(s, { design: id, layout });
+        expect(r.ok).toBe(true);
+        expect(r.overflowEstimates, JSON.stringify(r.overflowEstimates)).toEqual([]);
+        expect(r.warnings, r.warnings.join('\n')).toEqual([]);
+      });
 });
 
 describe('15 — layout·fontFace 를 엔진이 검사한다', () => {

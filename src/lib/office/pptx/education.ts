@@ -398,7 +398,8 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
     const p = page('E2', '평가 결과 한눈에', headline ? undefined : `평가한 위험요인 ${summary.total}건`, headline);
     const kpis: Kpi[] = [
       { key: 'unacceptable', label: '허용 불가 — 바로 줄여야 할 위험', value: String(summary.unacceptable), risk: true },
-      { key: 'conditional', label: '조건부 — 대책을 지키면 작업 가능', value: String(summary.conditional), risk: false },
+      // 고정 라벨은 가장 좁은 카드(quiet)에도 들게 짧게
+      { key: 'conditional', label: '조건부 — 대책 지키며 작업', value: String(summary.conditional), risk: false },
       { key: 'acceptable', label: '허용 — 지금 대책 유지', value: String(summary.acceptable), risk: false },
       ...(summary.unknown ? [{ key: 'unknown', label: '허용 여부 판정 전', value: String(summary.unknown), risk: false }] : []),
     ];
