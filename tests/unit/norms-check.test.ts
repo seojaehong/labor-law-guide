@@ -148,6 +148,21 @@ describe('check_norms — 띄어쓰기(제5장)', () => {
     }
   });
 
+  // 의존 명사 「데」(곳·일·경우) — 뒤에 조사 「에·가」가 붙으면 어미 「-는데」가 아니다(261204 교정 말뭉치·사건 문서 측정)
+  const deB = (s: string) => checkNorms(s, { checks: ['spacing'] }).spacing.hits.filter((h: { reason: string }) => h.reason.includes('「데」'));
+  it('관형형 뒤 「데에·데가」를 붙여 쓰면 잡는다', () => {
+    for (const s of ['위법성을 인식하는데에 장애가 됨.', '사용자를 확정하는데에도 적용함.', '그런 일을 하는데가 있다.', '갈데가 없다.', '좋은데가 많다.']) {
+      const h = deB(s);
+      expect(h, s).toHaveLength(1);
+      expect(h[0].grade, s).toBe('B');
+    }
+  });
+  it('어미 「-는데」, 과거형, 「쓸데없다」, 띄어 쓴 것은 잡지 않는다', () => {
+    for (const s of ['비가 오는데 우산이 없다.', '설명하였는데에도 반영되지 않음.', '안 끝났는데가 아니라', '했는데가', '쓸데가 없다.', '쓸데없이 말함.', '인식하는 데에 장애가 됨.', '하는데도 고치지 않음.', '하는데를 보니']) {
+      expect(deB(s), s).toEqual([]);
+    }
+  });
+
   it('줄 나눔은 파이썬 splitlines 와 같다(CRLF·U+2028 도 줄을 나눈다)', () => {
     const r = checkNorms('첫 줄\r\n이사장및 이사\u2028할수 있다', { checks: ['spacing'] }).spacing;
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([2, 3]);
