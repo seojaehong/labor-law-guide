@@ -155,7 +155,23 @@ export interface Rehire {
    *    회사가 자체 재고용 제도를 이미 운영하는 경우에는 0 을 주면 종전처럼 전 세대에 붙는다.
    */
   fromYear?: number;
+  /**
+   * 재고용까지 합쳐 일할 수 있는 **최종 연령 상한**. 기본 65.
+   *
+   * 🔴 2026-12-03 신설. 특위 제3차 본위원회 회의자료(2026-12-02) 6쪽 표를 받고 넣었다.
+   *    종전에는 상한이 없어 **모든 세대에 「정년 + N년」이 붙었다.** 특위안은 그렇지 않다 —
+   *    재고용은 **2028년 61세(68년생) 시작, 2036년 65세(72년생) 도달로 끝**나고
+   *    **1973년생부터는 법정 정년 자체가 65세라 재고용이 없다.**
+   *    표의 「최종 고용 연령」이 68년생 61세(정년 60+재고용 1) … 72년생 65세(정년 64+재고용 1),
+   *    73년생 65세(법정정년 65세, 재고용 없음)인 것이 그 뜻이다.
+   *    상한을 두면 그 모양이 그대로 나온다 — 정년이 이미 65면 재고용 기간이 0이 된다.
+   *    회사가 자체 제도로 65세를 넘겨 쓰면 이 값을 올리면 된다.
+   */
+  maxAge?: number;
 }
+
+/** 재고용까지 합친 최종 고용 연령 상한 — 특위안 기준 65세 */
+export const REHIRE_MAX_AGE = 65;
 
 export interface Scenario {
   key: string;
@@ -337,9 +353,13 @@ export function simulate(employees: Employee[], scenario: Scenario, opts: SimOpt
     //    다른 읽기(재고용 개시 연도 기준)를 쓰려면 화면에서 시작 연도를 한 해 내리면 된다.
     const rehireOn = !!scenario.rehire && scenario.rehire.years > 0
       && Number(lastWorkDate.slice(0, 4)) >= (scenario.rehire.fromYear ?? 0);
-    if (scenario.rehire && rehireOn) {
+    // 상한(기본 65세)을 넘기지 않는다. 정년이 이미 상한이면 재고용 기간이 0 이 되어 안 붙는다
+    const rehireEndAge = scenario.rehire
+      ? Math.min(age + scenario.rehire.years, scenario.rehire.maxAge ?? REHIRE_MAX_AGE)
+      : age;
+    if (scenario.rehire && rehireOn && rehireEndAge > age) {
       const start = addDays(lastWorkDate, 1);
-      const end = addDays(reachDate(e.birthYM, age + scenario.rehire.years, opts.boundary), 0);
+      const end = addDays(reachDate(e.birthYM, rehireEndAge, opts.boundary), 0);
       row.rehireLastWorkDate = end;
       const rPay = Math.round((e.annualPay * scenario.rehire.payRate) / 100);
       const r2 = estimate(start, end, rPay, weeklyHours);

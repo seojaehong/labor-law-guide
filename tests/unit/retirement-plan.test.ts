@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  ageInEffect, companySteps, LEGAL_MIN_AGE, reachDate, resolveRetirement, simulate,
+  ageInEffect, companySteps, LEGAL_MIN_AGE, REHIRE_MAX_AGE, reachDate, resolveRetirement, simulate,
   CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP, PAY_BASIS_NEED, WEEKLY_HOURS_NEED,
   type Employee, type Scenario,
 } from '@/lib/calc/retirement-plan';
@@ -173,6 +173,28 @@ describe('연도별 집계', () => {
     expect(ageInEffect(ext, 2033)).toBe(63);   // 법정 63 = 사내 63
     expect(ageInEffect(ext, 2035)).toBe(64);   // 법정 64 > 사내 63 → 올라간다
     expect(ageInEffect(ext, 2037)).toBe(65);
+  });
+
+  // 🔴 2026-12-03. 특위 제3차 본위원회 회의자료(12-02) 6쪽 표 — 재고용은 2036년 65세(72년생)로 끝나고
+  //    1973년생부터는 법정 정년이 65세라 재고용이 없다. 「최종 고용 연령」이 그 표의 마지막 칸이다.
+  it('재고용은 65세를 넘기지 않는다 — 정년이 이미 65면 안 붙는다', () => {
+    expect(REHIRE_MAX_AGE).toBe(65);
+    const mk = (base: number) => ({ key: 're', label: '재고용', steps: companySteps(base),
+      rehire: { years: 1, payRate: 70, fromYear: 0 } } as Scenario);
+
+    // 정년 64세 + 재고용 1년 = 65세 → 붙는다(72년생 모양)
+    const at64 = simulate([emp], mk(64), OPT).people[0];
+    expect(at64.rehireLastWorkDate).toBeTruthy();
+    expect(Number(at64.rehireLastWorkDate!.slice(0, 4)) - Number(emp.birthYM.slice(0, 4))).toBe(65);
+
+    // 정년 65세 → 상한과 같아 재고용 기간이 0 → 안 붙는다(73년생 모양)
+    const at65 = simulate([emp], mk(65), OPT).people[0];
+    expect(at65.rehireLastWorkDate).toBeUndefined();
+    expect(at65.rehireSeverance).toBeUndefined();
+
+    // 상한을 올리면 다시 붙는다(자체 제도로 더 쓰는 회사)
+    const over = simulate([emp], { ...mk(65), rehire: { years: 1, payRate: 70, fromYear: 0, maxAge: 70 } }, OPT).people[0];
+    expect(over.rehireLastWorkDate).toBeTruthy();
   });
 
   it('재고용이 안 붙으면 그 해 인건비·퇴직금에도 안 들어간다', () => {
