@@ -856,11 +856,91 @@ describe('office 묶음 — 덱 사진', () => {
     expect(await altsOf(Buffer.from(ok.base64, 'base64'))).toEqual(['현장 사진 — 합성 위험']);
   });
 
+  // ── G4 13·15·20·21·3 ──
+  const FIN = { ...PRE, kind: 'final', status: { label: '확정', version: 1 } };
+  const PHOTO_TOOLS = [
+    ['make_tbm_pptx', TBM],
+    ['make_tbm_pptx_bytes', TBM],
+    ['make_education_pptx', ED],
+    ['make_education_pptx_bytes', ED],
+    ['make_meeting_pptx', PRE],
+    ['make_meeting_pptx_bytes', PRE],
+    ['make_broadcast_pptx', FIN],
+    ['make_broadcast_pptx_bytes', FIN],
+  ] as const;
+
+  it('스키마 오류 글은 한국어 — 칸 이름 + 상한(G4 13)', () => {
+    type Issues = { success: boolean; error?: { issues: { message: string }[] } };
+    const msg = (n: string, x: unknown) => {
+      const r = (snap(n) as unknown as { safeParse: (x: unknown) => Issues }).safeParse(x);
+      return r.success ? '' : r.error!.issues.map((i) => i.message).join(' / ');
+    };
+    for (const [n, s] of PHOTO_TOOLS) {
+      const siteOnly = n.startsWith('make_tbm') || n.startsWith('make_education');
+      const cases: [string, unknown, RegExp][] = [
+        ['side', [site({ side: siteOnly ? 'before' : 'other' })], siteOnly ? /side 는 site 만/ : /side 는 before·after·site 중 하나/],
+        ['caption', [site({ caption: '가'.repeat(201) })], /caption 은 200자까지/],
+        ['data', [site({ data: 'A'.repeat(8_000_001) })], /data 는 8,000,000자까지/],
+        ['itemId 길이', [site({ itemId: 'I'.repeat(101) })], /itemId 는 100자까지/],
+        ['itemId 글자 아님', [site({ itemId: 3 })], /itemId 는 글자여야 한다/],
+        ['itemId 없음', [{ side: 'site', data: PNG }], /itemId 필수/],
+        ['mime', [site({ mime: 'm'.repeat(41) })], /mime 은 40자까지/],
+        ['file', [site({ file: 'f'.repeat(401) })], /file 은 400자까지/],
+        ['201장', Array.from({ length: 201 }, () => site()), /photos 는 200장까지/],
+        ['배열 아님', { itemId: 'H-1' }, /photos 는 배열이어야 한다/],
+        ['항목이 객체 아님', ['합성'], /photos 의 항목은 객체여야 한다/],
+      ];
+      if (n.startsWith('make_tbm')) cases.push(['taskId', [site({ taskId: 'T'.repeat(101) })], /taskId 는 100자까지/]);
+      for (const [why, photos, re] of cases) {
+        const m = msg(n, { ...s, photos });
+        expect(m, `${n} ${why}`).toMatch(re);
+        // 영어 기본 문구(Expected·String must·Invalid …)가 남지 않는다
+        expect(m, `${n} ${why}`).not.toMatch(/Expected|must|Invalid|Required/);
+      }
+    }
+  });
+
+  it('원격 — 사진에 file 칸이 있기만 해도 거절(data 와 함께여도), 전파본 포함(G4 15·20)', async () => {
+    for (const [n, s] of PHOTO_TOOLS.filter(([x]) => x.endsWith('_bytes'))) {
+      const itemId = n.startsWith('make_tbm') || n.startsWith('make_education') ? 'H-1' : 'R-01';
+      for (const ph of [{ itemId, side: 'site', file: '합성/사진.png' }, { itemId, side: 'site', file: '합성/사진.png', data: PNG }]) {
+        const r = await call(n, { snapshot: { ...s, photos: [ph] } });
+        expect(r.ok, `${n} ${JSON.stringify(Object.keys(ph))}`).toBe(false);
+        expect(r.error, n).toMatch(/원격판은 사진 경로\(file\)를 받지 않습니다/);
+      }
+    }
+  });
+
+  it('전파본 — 로컬은 사진 file 을 읽어 싣고(현장·조치 전), 원격은 data 를 싣는다(G4 20)', () =>
+    withDir(async (dir) => {
+      const f = path.join(dir, '합성사진.png');
+      fs.writeFileSync(f, Buffer.from(PNG, 'base64'));
+      const photos = [
+        { itemId: 'R-01', side: 'site', file: f, caption: '합성 현장' },
+        { itemId: 'R-01', side: 'before', file: f, caption: '합성 전' },
+      ];
+      const b = await call('make_broadcast_pptx', { snapshot: { ...FIN, photos }, outFile: path.join(dir, 'b.pptx') });
+      expect(b.ok, JSON.stringify(b)).toBe(true);
+      expect(await altsOf(fs.readFileSync(path.join(dir, 'b.pptx')))).toEqual(['합성 전', '합성 현장']);
+      const rb = await call('make_broadcast_pptx_bytes', { snapshot: { ...FIN, photos: [site({ itemId: 'R-01', caption: '합성 현장' })] } });
+      expect(rb.ok, JSON.stringify(rb)).toBe(true);
+      expect(await altsOf(Buffer.from(rb.base64, 'base64'))).toEqual(['합성 현장']);
+    }));
+
+  it('도구 설명 — 받는 형식 PNG·JPEG, HEIC 는 부르는 쪽에서 JPEG 로, 머리·구조까지 읽는다(G4 21·3)', () => {
+    for (const [n] of PHOTO_TOOLS) {
+      const d = String((cfgs.get(n) as unknown as { description: string }).description);
+      expect(d, n).toContain('받는 형식 = PNG·JPEG, HEIC 는 부르는 쪽에서 JPEG 로');
+      expect(d, n).toContain('머리·구조까지 읽어(픽셀은 풀지 않는다)');
+      expect(d, n).not.toMatch(/사진\(photos\)은 쓰지 않는다|확정본은 싣지 않고/);
+    }
+  });
+
   it('깨진 사진 — code INVALID_ARGS(로컬·원격)', () =>
     withDir(async (dir) => {
       const gif = Buffer.from('GIF89a', 'latin1').toString('base64');
-      for (const [n, s] of [['make_tbm_pptx_bytes', TBM], ['make_education_pptx_bytes', ED], ['make_meeting_pptx_bytes', PRE]] as const) {
-        const r = await call(n, { snapshot: { ...s, photos: [site({ data: gif, itemId: n.startsWith('make_meeting') ? 'R-01' : 'H-1' })] } });
+      for (const [n, s] of [['make_tbm_pptx_bytes', TBM], ['make_education_pptx_bytes', ED], ['make_meeting_pptx_bytes', PRE], ['make_broadcast_pptx_bytes', FIN]] as const) {
+        const r = await call(n, { snapshot: { ...s, photos: [site({ data: gif, itemId: n.startsWith('make_meeting') || n.startsWith('make_broadcast') ? 'R-01' : 'H-1' })] } });
         expect(r, n).toMatchObject({ ok: false, code: 'INVALID_ARGS' });
         expect(r.error, n).toMatch(/photos\[0\]/);
       }
