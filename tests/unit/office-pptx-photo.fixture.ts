@@ -177,6 +177,36 @@ export async function deckPics(bytes: Uint8Array) {
   });
   return out;
 }
+/** 장마다 도형 상자(in) — 이름·글(a:t 이어 붙임)·위치·크기. 그림·글 상자·선 모두 */
+export async function deckShapes(bytes: Uint8Array) {
+  const EMU = 914400;
+  return (await deckSlides(bytes)).map((xml) =>
+    [...xml.matchAll(/<p:(sp|pic|cxnSp)>([\s\S]*?)<\/p:\1>/g)].flatMap((m) => {
+      const off = m[2].match(/<a:off x="(-?\d+)" y="(-?\d+)"\/>/);
+      const ext = m[2].match(/<a:ext cx="(\d+)" cy="(\d+)"\/>/);
+      if (!off || !ext) return [];
+      return [{ kind: m[1], name: m[2].match(/<p:cNvPr [^>]*name="([^"]*)"/)?.[1] ?? '', text: slideText(m[2]), x: +off[1] / EMU, y: +off[2] / EMU, w: +ext[1] / EMU, h: +ext[2] / EMU }];
+    }),
+  );
+}
+/** 장 크기(in) */
+export async function deckSize(bytes: Uint8Array): Promise<{ w: number; h: number }> {
+  const { zip } = await deckEntries(bytes);
+  const m = (await zip.file('ppt/presentation.xml')!.async('string')).match(/<p:sldSz cx="(\d+)" cy="(\d+)"/)!;
+  return { w: +m[1] / 914400, h: +m[2] / 914400 };
+}
+/** 장 노트 글(장 번호 순) */
+export async function deckNotes(bytes: Uint8Array): Promise<string[]> {
+  const { zip, names } = await deckEntries(bytes);
+  const rels = names.filter((x) => /^ppt\/slides\/_rels\/slide\d+\.xml\.rels$/.test(x)).sort((a, b) => slideNo(a) - slideNo(b));
+  const out: string[] = [];
+  for (const r of rels) {
+    const t = (await zip.file(r)!.async('string')).match(/Target="\.\.\/notesSlides\/(notesSlide\d+\.xml)"/);
+    out.push(t ? slideText(await zip.file(`ppt/notesSlides/${t[1]}`)!.async('string')) : '');
+  }
+  return out;
+}
+
 /** 장·노트 XML 해시 — 그림 블록을 뺀 것 */
 export async function noPicHash(bytes: Uint8Array) {
   const { zip, names } = await deckEntries(bytes);

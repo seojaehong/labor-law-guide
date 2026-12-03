@@ -10,7 +10,7 @@ import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import type { DeckPhoto } from '../../src/lib/office/pptx/photo';
 import { DEFAULT_LIMITS, makeEducationPptx as libEducation, makeTbmPptx as libTbm } from '../../src/lib/office';
 import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
-import { deckLeaks, deckPics, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
+import { deckLeaks, deckNotes, deckPics, deckShapes, deckSize, deckSlides, exifSeg, jpegWith, phoneJpeg, pngChunk, rgbJpeg, slideText, taggedPng, tiff, xmlHash as deckHash } from './office-pptx-photo.fixture';
 
 const site = (itemId: string, data = PNG_1PX, more: Partial<DeckPhoto> = {}): DeckPhoto => ({ itemId, side: 'site', data, ...more });
 const codes = (r: { slides: { code: string }[] }) => r.slides.map((s) => s.code).join(',');
@@ -228,6 +228,53 @@ describe('그리기에서 던지지 않는다 — 검사를 지난 입력', () =
     expect(p.descr).toBe('합성 설명끝 꼬리');
     for (const xml of await deckSlides(r.bytes!)) expect(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(xml)).toBe(false);
     expect(slideText((await deckSlides(r.bytes!))[1])).toContain('합성 설명끝 꼬리');
+  });
+});
+
+describe('현장 사진 장 배치 — 글은 그림 아래, 한 장이면 가운데, 근거 anchor', () => {
+  it('사진 아래 굵은 줄의 위 끝 ≥ 그림 아래 끝(기본·quiet, TBM·교안·회의 사전)', async () => {
+    const tall = (await rgbJpeg(10, 30)).toString('base64');
+    for (const design of [undefined, 'quiet'] as const) {
+      const decks = [
+        await makeTbmPptx({ ...tbm(), photos: [site('H-bad', tall), site('H-new')] }, { design }),
+        await makeEducationPptx({ ...education(), photos: [site('H-2', tall)] }, { design }),
+        await makeMeetingPptx({ ...meetingPre(), photos: [site('N-01', tall), site('R-02')] }, { kind: 'pre', design }),
+      ];
+      for (const r of decks) {
+        expect(r.ok, (r.errors ?? []).join()).toBe(true);
+        for (const shapes of await deckShapes(r.bytes!)) {
+          const pics = shapes.filter((s) => s.name === 'img:site');
+          for (const p of pics) {
+            // 같은 칸(가로가 겹치는) 글 상자 중 그림 칸 아래쪽 것 — 굵은 줄·둘째 줄
+            const below = shapes.filter((s) => s.kind === 'sp' && s.text && !s.name.startsWith('foot') && s.x < p.x + p.w && s.x + s.w > p.x && s.y > p.y);
+            expect(below.length, `${design} 그림 아래 글`).toBeGreaterThan(0);
+            for (const t of below) expect(t.y, `${design} ${t.text}`).toBeGreaterThanOrEqual(p.y + p.h - 1e-6);
+          }
+        }
+      }
+    }
+  });
+
+  it('한 장짜리 장의 그림은 본문 가운데(기본 = 장 가운데, 프리셋 = 바닥줄 왼쪽·오른쪽 끝의 가운데)', async () => {
+    for (const design of [undefined, 'quiet', 'report'] as const) {
+      const r = await makeTbmPptx({ ...tbm(), photos: [site('H-s1')] }, { design });
+      const { w } = await deckSize(r.bytes!);
+      const shapes = (await deckShapes(r.bytes!)).find((s) => s.some((x) => x.name === 'img:site'))!;
+      const p = shapes.find((s) => s.name === 'img:site')!;
+      const fl = shapes.find((s) => s.name === 'foot:left');
+      const fr = shapes.find((s) => s.name === 'foot:right');
+      const mid = fl && fr ? (fl.x + fr.x + fr.w) / 2 : w / 2;
+      expect(Math.abs(p.x + p.w / 2 - mid), String(design)).toBeLessThan(0.01);
+    }
+  });
+
+  it('TBM 현장 사진 장의 근거 anchor = 그 장 사진의 위험요인 근거(장 목록·노트)', async () => {
+    for (const design of [undefined, 'quiet'] as const) {
+      const r = await makeTbmPptx({ ...tbm(), photos: [site('H-bad')] }, { design });
+      const at = r.slides.findIndex((s) => s.title.includes('현장 사진'));
+      expect(r.slides[at].anchors, String(design)).toEqual(['A-1']);
+      expect((await deckNotes(r.bytes!))[at], String(design)).toContain('A-1');
+    }
   });
 });
 

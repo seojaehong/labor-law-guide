@@ -138,7 +138,7 @@ const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const EMU_PER_IN = 914400;
 /**
  * EXIF 방향 → 도형 뒤집기·회전(시계 방향 도). DrawingML xfrm 은 뒤집기를 먼저(도형 안에서), 회전을 나중에 한다.
- * 5(주대각) = 좌우 뒤집고 270° · 7(부대각) = 좌우 뒤집고 90° — LibreOffice 렌더를 sharp 자동 회전과 대조해 정했다(사진 조각 G1 지도 4절)
+ * 5(주대각) = 좌우 뒤집고 270° · 7(부대각) = 좌우 뒤집고 90° — LibreOffice 렌더를 sharp 자동 회전과 대조해 정했다
  */
 const ORIENT: Record<PhotoOrientation, { rotate: number; flipH: boolean; flipV: boolean }> = {
   1: { rotate: 0, flipH: false, flipV: false },

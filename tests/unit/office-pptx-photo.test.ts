@@ -203,6 +203,15 @@ describe('readPhoto — 실패 사유(입력 검사 단계에서 INVALID_ARGS �
     ];
     for (const [why, b] of bad) expect(typeof readPhoto(b.toString('base64')), why).toBe('string');
   });
+
+  it('스캔(SOS)이 프레임 머리(SOF)보다 먼저 — SOF 를 스캔 자료 뒤로 옮긴 JPEG', async () => {
+    const jpg = await rgbJpeg(4, 4);
+    const sof = jpg.indexOf(Buffer.from([0xff, 0xc0]));
+    const sofSeg = jpg.subarray(sof, sof + 2 + jpg.readUInt16BE(sof + 2));
+    const noSof = Buffer.concat([jpg.subarray(0, sof), jpg.subarray(sof + sofSeg.length)]);
+    const late = Buffer.concat([noSof.subarray(0, noSof.length - 2), sofSeg, Buffer.from([0xff, 0xd9])]);
+    expect(readPhoto(late.toString('base64'))).toMatch(/SOF/);
+  });
 });
 
 describe('sniffPhotoMime', () => {
