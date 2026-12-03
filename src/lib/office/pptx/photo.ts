@@ -199,3 +199,67 @@ export function readPhoto(data: unknown, mime?: unknown): Photo | string {
   if (typeof r === 'string') return r;
   return { data: Buffer.from(r.bytes.buffer, r.bytes.byteOffset, r.bytes.length).toString('base64'), mime: kind, w: r.w, h: r.h, orientation: r.orientation };
 }
+
+// ── 덱 입력 사진(회의·TBM·교안 공용)
+
+/** 사진이 가리키는 쪽 — before·after = 회의 전회 조치(prior id) 의 조치 전·후, site = 위험요인(hazard id) 의 현장 사진 */
+export type PhotoSide = 'before' | 'after' | 'site';
+
+/** 덱 입력 사진 한 장 — 회의·TBM·교안이 같은 모양을 쓴다 */
+export interface DeckPhoto {
+  itemId: string;
+  side: PhotoSide;
+  /** base64(데이터 URL 머리 없이) */
+  data: string;
+  /** image/png·image/jpeg. 없으면 바이트로 판정 */
+  mime?: string;
+  /** 사진 설명(선택) — 사진 곁에 보이고 대체 텍스트로도 쓴다. 줄바꿈·탭은 빈칸, XML 에 못 쓰는 글자는 지운다 */
+  caption?: string;
+}
+
+/** caption 글자 수 상한 · 덱 하나의 사진 수 상한 — MCP 스키마(zod)와 같은 값 */
+export const PHOTO_CAPTION_MAX = 200;
+export const PHOTOS_MAX = 200;
+
+// XML 1.0 에 쓸 수 없는 글자(제어 글자 · U+FFFE·U+FFFF · 짝 없는 대리 글자)
+const XML_BAD = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
+
+/** caption 정리 — 줄바꿈·탭은 빈칸, XML 에 못 쓰는 글자는 지운다. 남는 글이 없으면 빈 글(= caption 없음) */
+export function photoCaption(p: { caption?: unknown }): string {
+  return typeof p.caption === 'string' ? p.caption.replace(XML_BAD, '').replace(/\r\n?|[\n\t]/g, ' ').trim() : '';
+}
+
+/** 그릴 그림 — mime 이 없으면 바이트로 판정(입력 검사를 지난 사진은 PNG·JPEG 다) */
+export function photoImage(p: DeckPhoto): { data: string; mime: PhotoMime } {
+  return { data: p.data, mime: p.mime === 'image/png' || p.mime === 'image/jpeg' ? p.mime : (sniffPhotoMime(p.data) ?? 'image/png') };
+}
+
+/** 대체 텍스트 — caption 이 있으면 caption, 없으면 「〈무엇〉 사진 — 〈대상〉」 */
+export function photoAlt(what: string, subject: string, p: DeckPhoto): string {
+  return photoCaption(p) || `${what} 사진 — ${subject}`;
+}
+
+/**
+ * 덱 사진 목록 검사 — 모양(itemId·side·data·mime·caption)과 머리(readPhoto, 그리기 전에 깨진 사진을 거른다). 던지지 않고 오류 글로.
+ * sides = 이 덱이 받는 side. 오류 글 위치 = photos[i]
+ */
+export function deckPhotoErrors(list: unknown, sides: readonly PhotoSide[]): string[] {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) return ['photos 는 배열이어야 한다'];
+  if (list.length > PHOTOS_MAX) return [`photos: ${PHOTOS_MAX}장까지(받은 수 ${list.length})`];
+  const e: string[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const at = `photos[${i}]`;
+    const o = list[i] as Record<string, unknown> | null;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) {
+      e.push(`${at}: 객체여야 한다`);
+      continue;
+    }
+    if (typeof o.itemId !== 'string') e.push(`${at}.itemId: 글자여야 한다`);
+    if (!(sides as readonly unknown[]).includes(o.side)) e.push(`${at}.side 는 ${sides.join('·')} 중 하나`);
+    if (o.caption !== undefined && o.caption !== null && (typeof o.caption !== 'string' || o.caption.length > PHOTO_CAPTION_MAX)) e.push(`${at}.caption: ${PHOTO_CAPTION_MAX}자 이내 글자여야 한다`);
+    const r = readPhoto(o.data, o.mime);
+    if (typeof r === 'string') e.push(`${at}(${typeof o.itemId === 'string' ? o.itemId.slice(0, 40) : '?'}): ${r}`);
+  }
+  return e;
+}

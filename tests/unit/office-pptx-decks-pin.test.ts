@@ -22,8 +22,12 @@ type Make = (o: Record<string, unknown>) => Promise<{ ok: boolean; bytes?: Uint8
 const CASES: Record<string, { make: Make; A4: string; wide: string; slides: string }> = {
   pre: {
     make: (o) => makeMeetingPptx(meetingPre(), { ...o, kind: 'pre' }),
-    A4: '6d3d1a9da79b1c69abc0f736dfbe89140af2c0d8c204f4c368ffbb1c73a9ae69',
-    wide: '55bc9ca415f89df59164b308e17c8bb0ff5a1e00e19120b9ce3a535ac390f1d9',
+    // 사진 조각 — 견본의 P5 사진 3장이 placeImage 로 바뀌어 그림 블록(<p:pic>)만 달라졌다:
+    //   대체 텍스트 preencoded.png → 「조치 전·후 사진 — 〈위험요인〉」, 도형 이름 img:before·img:after,
+    //   크기 칸 전체(늘어남) → 1×1 원본 비율대로 칸 가운데 정사각. 블록 밖 장·노트 XML 은 base 와 같다(office-pptx-photos-deck 시험)
+    //   옛 값 A4 6d3d1a9d…ae69 · wide 55bc9ca4…f1d9
+    A4: 'bc14e6d0e164a78e03bff61cb21e437cd6f52cc207048648c610a89222947678',
+    wide: '3415594e8427651883a9fbb2512ae9d270b454e0c58f5842c10d9ab0ef237c22',
     slides: 'P1,P2,P3,P4,P4,P5,P5,P5,P6,P6,P7,P7,P8,P9,P10,P10',
   },
   preEmpty: {

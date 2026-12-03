@@ -10,8 +10,9 @@ import { koSlide } from './design/lang';
 import { drawList, drawListEmpty, fitKeepCols, listLayout, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
-import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, statusTone, type Kit, type Page } from './design/deck';
+import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, recordChecks, statusTone, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
+import { deckPhotoErrors, photoAlt, photoCaption, photoImage, type DeckPhoto } from './photo';
 
 export const MEETING_TEMPLATE_VERSION = 'meeting-v0';
 /** 문서 속성 제목 — 덱 종류 고정 글(입력 글을 넣지 않는다) */
@@ -67,12 +68,12 @@ export interface HazardItem {
   anchors?: string[];
 }
 
-export interface MeetingPhoto {
-  itemId: string;
+/**
+ * 회의 사진 — side before·after = 전회 조치(itemId → prior[].id)의 조치 전·후(P5).
+ * PNG·JPEG 만, 그리기 전 입력 검사에서 머리까지 읽는다(깨진 사진은 errors). 실을 때 메타데이터(EXIF·글 덩어리)를 걷어 내고 EXIF 방향을 반영한다
+ */
+export interface MeetingPhoto extends DeckPhoto {
   side: 'before' | 'after';
-  /** base64(데이터 URL 머리 없이) */
-  data: string;
-  mime?: string;
 }
 
 export interface MeetingOpinion {
@@ -231,7 +232,7 @@ const AO = 'strings?' as const;
 const ITEM_SHAPES: Record<string, Record<string, Kind>> = {
   prior: { id: S, hazard: S, status: S, frequency: NO, severity: NO, grade: SO, measure: SO, owner: SO, due: SO, result: SO, verifier: SO, scaleId: SO, legal: SO, effect: SO, residual: SO, anchors: AO, hazardId: SO },
   hazards: { id: S, situation: S, cause: SO, consequence: SO, tags: AO, measures: 'object?', frequency: NO, severity: NO, grade: SO, kind: SO, sourceType: SO, anchors: AO },
-  photos: { itemId: S, side: S, data: SO, mime: SO },
+  photos: { itemId: S, side: S, data: SO, mime: SO, caption: SO },
   opinions: { id: S, from: SO, text: S, relatedIds: AO, anchors: AO },
   questions: { id: S, question: S, targetIds: AO, options: AO, anchors: AO },
   anchors: { id: S, source: SO, location: SO },
@@ -352,10 +353,8 @@ function validate(s: MeetingSnapshot, kind: string): string[] {
   dup('decisions', (s.decisions ?? []).map((d) => d.id));
   dup('actions', (s.actions ?? []).map((a) => a.id));
   dup('deferred', (s.deferred ?? []).map((d) => d.id));
-  for (const p of s.photos ?? []) {
-    if (p.side !== 'before' && p.side !== 'after') errors.push(`photos ${p.itemId}: side 는 before·after`);
-    if (!p.data) errors.push(`photos ${p.itemId}: data 가 비었다`);
-  }
+  // 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다(깨진 사진은 입력 오류, 그리기 중 예외가 아니다)
+  errors.push(...deckPhotoErrors(s.photos, ['before', 'after']));
   return errors;
 }
 
@@ -654,10 +653,15 @@ export async function makeMeetingPptx(
       (['before', 'after'] as const).forEach((side, i) => {
         const x = X0 + i * (boxW + gapX);
         const headFill = side === 'before' ? T.colors.line : T.colors.primary;
-        slide.addText(side === 'before' ? '조치 전' : '조치 후', { x, y: 1.6, w: boxW, h: 0.4, fontFace, fontSize: T.typeScale.body, bold: true, align: 'center', valign: 'middle', color: side === 'before' ? T.colors.primary : T.colors.bg, fill: { color: headFill } });
         const photo = snapshot.photos.find((ph) => ph.itemId === p.id && ph.side === side);
+        const label = side === 'before' ? '조치 전' : '조치 후';
+        // caption 은 머리 줄에(없으면 머리 줄 그대로)
+        const cap = photo ? photoCaption(photo) : '';
+        const headText = cap ? `${label} · ${cap}` : label;
+        if (cap) check(no, 'P5', p.id, `${side}.caption`, headText, boxW, 1, T.typeScale.body);
+        slide.addText(headText, { x, y: 1.6, w: boxW, h: 0.4, fontFace, fontSize: T.typeScale.body, bold: true, align: 'center', valign: 'middle', color: side === 'before' ? T.colors.primary : T.colors.bg, fill: { color: headFill } });
         if (photo) {
-          slide.addImage({ data: `${photo.mime ?? 'image/png'};base64,${photo.data}`, x, y: photoY, w: boxW, h: photoH, sizing: { type: 'contain', w: boxW, h: photoH } });
+          placeImageIn(slide, photoImage(photo), { x, y: photoY, w: boxW, h: photoH }, photoAlt(label, p.hazard?.trim() || p.id, photo), side);
         } else {
           slide.addText('사진 없음', { x, y: photoY, w: boxW, h: photoH, fontFace, fontSize: T.typeScale.h2, align: 'center', valign: 'middle', color: T.colors.muted, fill: { color: T.colors.band }, line: { color: T.colors.line, width: 0.5, dashType: 'dash' } });
         }
@@ -1285,11 +1289,15 @@ async function makeMeetingDesign(
         const py = top + labelH + 12;
         (['before', 'after'] as const).forEach((side, i) => {
           const x = X + i * (bw + gap);
-          p.slide.addText(side === 'before' ? '조치 전' : '조치 후', { x: S.x(x), y: S.y(top), w: S.x(bw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: C(side === 'before' ? 'ink2' : 'ink'), valign: 'middle', margin: 0 });
-          p.slide.addShape(pptx.ShapeType.line, { x: S.x(x), y: S.y(top + labelH + 4), w: S.x(bw), h: 0, line: { color: C(side === 'before' ? 'line' : 'rule'), width: S.pt(side === 'before' ? 1 : 2) } });
           const photo = snapshot.photos.find((ph) => ph.itemId === it.id && ph.side === side);
-          if (photo)
-            (p.slide as unknown as { addImage(o: Record<string, unknown>): void }).addImage({ data: `${photo.mime ?? 'image/png'};base64,${photo.data}`, x: S.x(x), y: S.y(py), w: S.x(bw), h: S.y(photoH), sizing: { type: 'contain', w: S.x(bw), h: S.y(photoH) } });
+          const label = side === 'before' ? '조치 전' : '조치 후';
+          // caption 은 머리 줄에(없으면 머리 줄 그대로)
+          const cap = photo ? photoCaption(photo) : '';
+          const headText = cap ? `${label} · ${cap}` : label;
+          if (cap) recordChecks(p.no, 'P5', D.id, [{ ref: it.id, field: `${side}.caption`, text: headText, wIn: S.x(bw), pt: S.pt(D.tokens.type.label), lines: 1 }], overflow, warnings);
+          p.slide.addText(headText, { x: S.x(x), y: S.y(top), w: S.x(bw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: C(side === 'before' ? 'ink2' : 'ink'), valign: 'middle', margin: 0 });
+          p.slide.addShape(pptx.ShapeType.line, { x: S.x(x), y: S.y(top + labelH + 4), w: S.x(bw), h: 0, line: { color: C(side === 'before' ? 'line' : 'rule'), width: S.pt(side === 'before' ? 1 : 2) } });
+          if (photo) placeImage(ctx, photoImage(photo), { x, y: py, w: bw, h: photoH }, photoAlt(label, it.hazard?.trim() || it.id, photo), side);
           else
             p.slide.addText('사진 없음', { x: S.x(x), y: S.y(py), w: S.x(bw), h: S.y(photoH), fontFace, fontSize: S.pt(D.tokens.type.label), align: 'center', valign: 'middle', color: C('ink2'), fill: { color: C('surface') }, line: { color: C('line'), width: Math.max(0.5, S.pt(1)), dashType: 'dash' }, margin: 0 });
         });
