@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { PENDING_TOOLS } from '@/content/tools-registry'
 
 const ASSET_FILE_REGEX = /\.[^/]+$/
 
@@ -73,6 +74,16 @@ export function middleware(request: NextRequest) {
 
   const accept = request.headers.get('accept') || ''
   const { pathname, search } = request.nextUrl
+
+  // 게시 대기 도구(PENDING_TOOLS) — 운영 배포에서는 화면·마크다운 요청 모두 404 로 끊는다(2026-12-03).
+  // page.tsx 의 notFound() 만으로는 응답이 200 이고 제목·설명이 그대로 나갔다(soft 404 실측).
+  // 미리보기·로컬은 통과시켜 검수한다.
+  if (process.env.VERCEL_ENV === 'production' && pathname.replace(/\/+$/, '') in PENDING_TOOLS) {
+    return new NextResponse('Not Found', {
+      status: 404,
+      headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+    })
+  }
 
   // Markdown content negotiation: rewrite to dedicated markdown renderer.
   const wantsMarkdown = request.method === 'GET' && accept.includes('text/markdown')
