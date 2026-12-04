@@ -13,7 +13,8 @@ import { b3PageLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
-import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
+import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualOf, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
+import { STEP_OFFSET, drawDateQuote, drawDeadlinePage, drawSteps, fitDateQuote, planDeadlines } from './design/special';
 import { deckOptErrors, neutralDocProps } from './deck-common';
 import { designSiteBox, designSiteStyle, drawSitePages, type SiteShot } from './site-photos';
 
@@ -233,6 +234,33 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   // 대책 뒤 점수를 못 실은 이유 — B2 는 그 장에 실린 위험만, 합계가 빠진 이유는 B1
   if (cd) warnings.push(...residualWarnings('B2', D!.id, changed), ...residualTotalWarnings('B1', D!.id, s.hazards), ...blankDecisionWarnings('B4', D!.id, s.decisions));
 
+  // B0 회의일·근로자 의견(특수 구성 1A) — 보이는 기본 프리셋만, 글이 있는 의견이 있을 때만.
+  // 인용 = 대책 대상에 걸린 첫 의견(없으면 첫 의견) 원문 · 회의일 = 실제 → 예정(기준일은 쓰지 않음) · 대책 = 그 의견에 걸린 대책 입력 순
+  if (cd && D && S) {
+    const targetOf = (a: (typeof actions)[number]) => a.targetId ?? a.id;
+    const linked = (o: (typeof s.opinions)[number]) => actions.filter((a) => (o.relatedIds ?? []).includes(targetOf(a)));
+    const ops = s.opinions.filter((o) => String(o.text ?? '').trim());
+    const op = ops.find((o) => linked(o).length) ?? ops[0];
+    if (op) {
+      const rel = (op.relatedIds ?? []).map((id) => situationOf.get(id) ?? priorOf.get(id)).find((t) => !!t?.trim());
+      const actual = s.actualMeetingDate?.trim();
+      const planned = s.meetingDate?.trim();
+      const room = roomPxOf(D, S, false);
+      const L = fitDateQuote(D, S, {
+        date: actual || planned,
+        dateLabel: actual ? '회의일' : planned ? '회의 예정일' : '회의일',
+        quote: op.text,
+        by: [op.from, rel].filter((t) => !!t?.trim()).join('  /  '),
+        period: s.nextPeriod?.trim() ? s.nextPeriod : undefined,
+        measures: linked(op).map((a) => a.measure || '-'),
+      }, room);
+      if (L) {
+        const { slide, box } = newSlide('B0', '회의일과 근로자 의견');
+        drawDateQuote({ pptx, slide, d: D, s: S, fontFace }, box, L, room);
+      } else warnings.push(`B0(${D.id}): 근로자 의견·대책 글이 길어 회의일·의견 장 한 장에 들지 않아 이 장을 싣지 않았다 — 의견 원문은 B4 에 있다`);
+    }
+  }
+
   // B1 한눈 요약 — 큰 숫자 4개
   if (D && S) {
     const kpis = broadcastKpis(s, decided, shownResults.length);
@@ -337,7 +365,66 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const target = a.targetId ?? a.id;
     return a.hazard ?? situationOf.get(target) ?? priorOf.get(target) ?? target;
   };
-  if (D && S) {
+  if (cd && D && S) {
+    // 보이는 기본 프리셋 — 기한별 열(특수 구성 2A) 뒤에 위험요인별 조치 계획(4B). 둘을 합치면 대상 위험·대책·담당·기한이 다 실린다
+    const kit = { pptx, d: D, s: S, fontFace };
+    const slot = D.slots.B3;
+    const lacking = actions.filter((a) => slot.needs.some((k) => !String((a as unknown as Record<string, unknown>)[k] ?? '').trim()));
+    if (lacking.length) warnings.push(`B3(${D.id}): 대책 ${lacking.map((a) => shortId(a.id)).join('·')} 에 ${slot.needs.join('·')} 중 빈 값이 있어 「-」로 채웠다(빈 기한은 「기한 없음」 열)`);
+    const room = roomPxOf(D, S, true);
+    const plan = planDeadlines(D, S, actions.map((a) => ({ id: a.id, measure: a.measure ?? '', owner: a.owner ?? '', due: a.due ?? '' })), room);
+    if (!plan.pages.length) {
+      const { slide, box } = newSlide('B3', '이번에 정한 대책', B3_LEAD);
+      drawListEmpty({ ...kit, slide }, box, '이번 회의에서 새로 정한 대책 없음');
+    }
+    plan.pages.forEach((page, pi, all) => {
+      const { slide, box } = newSlide('B3', `이번에 정한 대책${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B3_LEAD);
+      drawDeadlinePage({ ...kit, slide }, box, page, room);
+    });
+    if (plan.raw.length) warnings.push(`B3(${D.id}): 기한 ${plan.raw.map((t) => `「${shortId(t)}」`).join('·')} 은 날짜로 읽지 못해 「그 밖의 기한」 열에 글 그대로 적었다(요일 없음)`);
+    for (const x of plan.split) warnings.push(`B3(${D.id}): ${shortId(x.id)} 대책 글이 기한 열 한 장 높이를 넘어 ${x.parts}조각으로 나눠 이어지는 장에 실었다(원문 그대로)`);
+    if (plan.pages.length > 1) warnings.push(`B3(${D.id}): 대책 ${actions.length}건 · 기한 ${plan.dueCount}개 — 기한별 열 한 장에 다 들지 않아 「외 ${plan.pages[0].remaining}건」 표기 후 다음 장으로 이어 ${plan.pages.length}장`);
+    // 4B 위험요인별 조치 계획 — 대상(targetId, 없으면 대책 id)마다 한 행, 입력 순. 대책 전 = 빈도×강도(양의 정수일 때만) · 대책 뒤 = residualOf 를 넘을 때만(아니면 빈칸)
+    if (actions.length) {
+      const hazardById = new Map(s.hazards.map((h) => [h.id, h]));
+      const groups = new Map<string, typeof actions>();
+      for (const a of actions) groups.set(a.targetId ?? a.id, [...(groups.get(a.targetId ?? a.id) ?? []), a]);
+      const posInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+      const rows = [...groups.entries()].map(([k, as]) => {
+        const h = hazardById.get(k);
+        const before = h && posInt(h.frequency) && posInt(h.severity) && posInt(h.frequency * h.severity) ? String(h.frequency * h.severity) : '';
+        const after = h ? residualOf(h).show : null;
+        return { id: k, cells: [{ text: hazardOf(as[0]) || '-', bold: true }, { text: as.map((a) => a.measure || '-').join(' / ') }, { text: before }, { text: after ? String(after.rr) : '' }] };
+      });
+      const keep = [0, 1, ...(rows.some((r) => r.cells[2].text) ? [2] : []), ...(rows.some((r) => r.cells[3].text) ? [3] : [])];
+      const cols = [
+        { key: 'hazard', caption: '위험요인', ratio: 3.2 },
+        { key: 'measure', caption: '대책', ratio: 5.0 },
+        { key: 'before', caption: '대책 전', ratio: 1.0, keep: true },
+        { key: 'after', caption: '대책 뒤', ratio: 1.0, keep: true },
+      ];
+      const lead = `위험요인마다 이번에 정한 대책입니다.${keep.length > 2 ? ' 점수는 빈도×강도입니다.' : ''}`;
+      listPages({
+        kit,
+        code: 'B3',
+        spec: { code: 'B3', cols: keep.map((i) => cols[i]) },
+        rows: rows.map((r) => ({ id: r.id, cells: keep.map((i) => r.cells[i]) })),
+        cap: 8,
+        emptyText: '',
+        roomPx: roomPxOf(D, S, true),
+        offsetPx: STEP_OFFSET,
+        overflow,
+        warnings,
+        newPage: (pi, n) => {
+          const p = newSlide('B3', `위험요인별 조치 계획${n > 1 ? ` (${pi + 1}/${n})` : ''}`, lead);
+          drawSteps({ ...kit, slide: p.slide }, p.box);
+          return p;
+        },
+      });
+      const shownHazards = [...groups.keys()].map((k) => hazardById.get(k)).filter((h): h is NonNullable<typeof h> => !!h);
+      warnings.push(...residualWarnings('B3', D.id, shownHazards));
+    }
+  } else if (D && S) {
     const slot = D.slots.B3;
     // 이 배치에 필요한 값(needs)이 빈 대책 — designsFor 를 거치지 않고 직접 만들 때도 알린다(빈 칸은 「-」)
     const lacking = actions.filter((a) => slot.needs.some((k) => !String((a as unknown as Record<string, unknown>)[k] ?? '').trim()));

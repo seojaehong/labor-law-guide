@@ -264,7 +264,7 @@ export function fitKeepCols(d: DeckDesign, s: DesignScale, spec: ListSpec, rows:
 }
 
 /** 글을 앞에서부터 perLine 글자 줄 maxLines 줄에 드는 만큼 — 띄어쓰기·줄바꿈 경계에서(낱말 하나가 한 줄보다 길면 글자 경계) */
-function takeLines(text: string, perLine: number, maxLines: number): [string, string] {
+export function takeLines(text: string, perLine: number, maxLines: number): [string, string] {
   const parts = text.split(/(\s+)/);
   let head = '';
   for (let i = 0; i < parts.length; i++) {

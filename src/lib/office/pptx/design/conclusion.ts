@@ -34,6 +34,24 @@ function dueValue(t: string): number | null {
   return d > days ? null : y * 10000 + mo * 100 + d;
 }
 
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'] as const;
+/**
+ * 기한·회의일 글 → 달력 날짜와 요일(dueValue 와 같은 형식). 요일은 그레고리력으로 센다.
+ * 괄호 요일이 그 날짜의 요일과 다르면 null — 날짜·요일 중 어느 쪽이 맞는지 단정하지 않는다(글 그대로 싣는 쪽으로)
+ */
+export function dueDay(t: string): { y: number; m: number; d: number; v: number; dow: string } | null {
+  const v = dueValue(t);
+  if (v === null) return null;
+  const y = Math.floor(v / 10000);
+  const m = Math.floor(v / 100) % 100;
+  const d = v % 100;
+  const at = new Date(0);
+  at.setUTCFullYear(y, m - 1, d);
+  const dow = WEEK[at.getUTCDay()];
+  const paren = t.trim().match(/\(([^()]*)\)$/)?.[1];
+  return paren !== undefined && paren !== dow ? null : { y, m, d, v, dow };
+}
+
 /**
  * 가장 이른 기한(입력 글 그대로, 앞뒤 공백만 걷음) — 빈 기한은 보지 않는다.
  * 비어 있지 않은 기한 중 하나라도 지원 형식·달력 날짜가 아니면 undefined(어느 것이 이른지 단정하지 않는다). 같은 날이면 입력 순서 앞의 것

@@ -6,6 +6,7 @@ import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import type { MeetingSnapshot } from '../../src/lib/office/pptx/meeting';
 import { DESIGN_IDS, contrastRatio, designsFor, getDeckDesign, type DesignId } from '../../src/lib/office/pptx/design';
 import { finalSnapshotForDesign, manyActions } from './office-pptx-design.fixture';
+import { isConclusionDesign } from '../../src/lib/office/pptx/design/conclusion';
 
 async function slideXmls(bytes: Uint8Array): Promise<string[]> {
   const zip = await JSZip.loadAsync(bytes);
@@ -69,7 +70,9 @@ describe('(b) 대책 장 축소 경고의 「한 장 N건」은 실제 첫 장 �
       const n = new Set([...xml.matchAll(/대책 (\d+) 통로 조명 교체/g)].map((m) => m[1])).size;
       const w = r.warnings.find((x) => x.startsWith(`B3(${id}): 대책 20건`))!;
       expect(w).toBeTruthy();
-      expect(w.match(/축소\(한 장 (\d+)건/)?.[1], w).toBe(String(n));
+      // 보이는 기본 프리셋은 기한별 열(2A) — 첫 장에 실린 건수를 뺀 나머지가 「외 N건」
+      if (isConclusionDesign(getDeckDesign(id))) expect(w.match(/「외 (\d+)건」/)?.[1], w).toBe(String(20 - n));
+      else expect(w.match(/축소\(한 장 (\d+)건/)?.[1], w).toBe(String(n));
     });
 });
 

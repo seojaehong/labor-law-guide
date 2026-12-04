@@ -8,7 +8,8 @@ import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
-import { drawHead, summaryHeadline, type HeadlinePart } from './design/head';
+import { bodyRoomFor, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
+import { scalePages } from './design/special';
 import { isConclusionDesign } from './design/conclusion';
 import { drawB1, type Kpi } from './design/parts';
 import { koSlide } from './design/lang';
@@ -507,6 +508,25 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
       ],
     }));
     listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead, undefined, shown.length ? `꼭 알아야 할 위험 ${shown.length}건` : undefined) });
+    // E3 빈도·강도 점 척도(특수 구성 3A, 5건부터 3C) — 보이는 기본 프리셋만, E3 에 실린 위험만. 대책 뒤 값은 교안에 싣지 않는다 · 알약 = 허용 여부
+    if (cd) {
+      const title = '빈도·강도로 본 위험';
+      const lead3 = '채운 점의 수가 빈도·강도 값입니다.';
+      scalePages({
+        kit,
+        code: 'E3',
+        pillCaption: '허용 여부',
+        warnings,
+        roomPx: bodyRoomFor(D, S, { title: `${title} (9/9)`, lead: lead3, grow: true }) - 12,
+        entries: shown.map((h) => ({
+          id: h.id,
+          name: h.situation || '-',
+          states: [{ when: '대책 전' as const, f: h.frequency, s: h.severity }],
+          ...(h.acceptability ? { pill: { text: ACC_LABEL[h.acceptability], tone: tone(h.acceptability) } } : {}),
+        })),
+        newPage: (pi, n) => page('E3', titled(title, pi, n), lead3, undefined, shown.length ? `꼭 알아야 할 위험 ${shown.length}건` : undefined),
+      });
+    }
   }
   // E3 현장 사진 — E3 에 실린 위험의 사진(side site)을 두 장씩
   drawSitePages(

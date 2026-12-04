@@ -17,8 +17,8 @@ const NEW = ['editorial', 'consulting'] as const;
 type NewId = (typeof NEW)[number];
 
 const MARK: Record<NewId, { head: string; fam: string; b1: string; b3: string }> = {
-  editorial: { head: 'head:masthead', fam: 'editorial', b1: 'part:numeral-row', b3: 'part:ledger-table' },
-  consulting: { head: 'head:action', fam: 'consult', b1: 'part:findings-panel', b3: 'part:action-table' },
+  editorial: { head: 'head:masthead', fam: 'editorial', b1: 'part:numeral-row', b3: 'part:deadline-editorial' },
+  consulting: { head: 'head:action', fam: 'consult', b1: 'part:findings-panel', b3: 'part:deadline-consult' },
 };
 const OLD_FAMS = ['hairline', 'grid', 'rowcard', 'chipcard', 'storycard'];
 const OLD_PARTS = ['part:kpi-hero', 'part:kpi-list', 'part:tile-grid', 'part:chip-grid', 'part:summary-table', 'part:key-bar', 'part:before-after', 'part:risk-mark', 'part:hairline-table', 'part:row-cards', 'part:checklist-cards', 'part:report-grid', 'part:deadline-timeline'];
@@ -107,7 +107,8 @@ describe('P2 — 덱 4종 전 장이 고유 머리·부품으로(남의 부품 0
         r.slides.forEach((sl, i) => {
           const n = names(xs[i]);
           if (sl.code === 'B1') expect(n, `${deck} B1`).toContain(m.b1);
-          if (sl.code === 'B3' && !n.includes(`part:empty-${m.fam}`)) expect(n, `${deck} B3`).toContain(m.b3);
+          // 대책 장 = 기한별 열(2A) 장 + 위험요인별 조치 계획(4B: 단계 화살표 + 그 프리셋 목록 표) 장
+          if (sl.code === 'B3' && !n.includes(`part:empty-${m.fam}`)) expect(n, `${deck} B3`).toContain(n.includes('part:step') ? `part:list-${m.fam}` : m.b3);
           if (sl.code === 'B7' || sl.code === 'E6') expect(n, `${deck} ${sl.code}`).toContain(`part:sign-${m.fam}`);
         });
       });

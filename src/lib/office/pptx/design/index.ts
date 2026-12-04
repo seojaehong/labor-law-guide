@@ -19,6 +19,8 @@ import { b3LongFields } from './b3-geometry';
 // tbm-geometry 는 head·deck·lists 를 거쳐 이 모듈을 다시 가져온다 — 서로 함수 안에서만 부르므로 가져오는 순서와 무관하다
 import { tbmSignFitsFirstPage, tbmTitle } from './tbm-geometry';
 import { shortId } from './lists';
+import { isConclusionDesign } from './conclusion';
+import { planDeadlines } from './special';
 
 export const DESIGN_IDS = Object.freeze(['quiet', 'field', 'app', 'report', 'story', 'editorial', 'consulting'] as const);
 export type DesignId = (typeof DESIGN_IDS)[number];
@@ -334,7 +336,13 @@ function broadcastFits(snapshot: unknown, ids: readonly DesignId[]): DesignFit[]
     if (!d) return unknownDesign(id);
     const why: string[] = [];
     const n = actions.length;
-    if (n > d.slots.B3.maxItems) why.push(`대책 ${n}건 — 이 디자인의 대책 장(${d.slots.B3.part})은 한 장에 ${d.slots.B3.maxItems}건까지(넘치면 축소·「외 N건」·다음 장으로 나눔)`);
+    // 보이는 기본 프리셋(editorial·consulting)의 대책 장 = 기한별 열(특수 구성 2A) — 그리기와 같은 장 나누기로 한 장에 드는지 본다
+    const cd = isConclusionDesign(d);
+    if (cd) {
+      const room = (scale.H - scale.y(1080 - d.foot.y) - scale.y((d.foot.rule ? d.foot.rulePx + 8 : 0) + 16) - scale.y(d.head.bodyTopWithLead)) / scale.k;
+      const plan = planDeadlines(d, scale, actions.map((a) => ({ id: str(a.id) ?? '-', measure: str(a.measure) ?? '', owner: str(a.owner) ?? '', due: str(a.due) ?? '' })), room);
+      if (plan.pages.length > 1) why.push(`대책 ${n}건 — 기한별 열 대책 장(기한 ${plan.dueCount}개, 한 장 5열)이 한 장에 다 들지 않음(「외 N건」 표기 후 ${plan.pages.length}장으로 나눔)`);
+    } else if (n > d.slots.B3.maxItems) why.push(`대책 ${n}건 — 이 디자인의 대책 장(${d.slots.B3.part})은 한 장에 ${d.slots.B3.maxItems}건까지(넘치면 축소·「외 N건」·다음 장으로 나눔)`);
     const lacking = actions.filter((a) => d.slots.B3.needs.some((k) => !(str(a[k]) ?? '').trim()));
     if (lacking.length) why.push(`대책 ${idList(lacking.map((a) => str(a.id) ?? '-'))} 에 ${d.slots.B3.needs.join('·')} 중 빈 값이 있어 이 배치를 채울 수 없음`);
     const kpis = broadcastKpis(s, 0, opinions.length).map((k) => (k.key === 'opinions' ? { ...k, value: `${opinions.length}/${opinions.length}` } : k));
@@ -345,7 +353,7 @@ function broadcastFits(snapshot: unknown, ids: readonly DesignId[]): DesignFit[]
       return capacityOf(box.wIn, box.pt, 1) < textUnits(k.value);
     });
     if (wide.length) why.push(`요약 수 ${wide.map((k) => `「${k.value}」`).join('·')} 가 이 디자인의 숫자 칸에 보통 크기로 한 줄에 들지 않음`);
-    const long = b3LongFields(d, scale, texts);
+    const long = cd ? [] : b3LongFields(d, scale, texts);
     if (long.length) why.push(`대책 장 글이 프리셋 칸보다 길다 — ${long.map((x) => `${shortId(x.id)} ${FIELD_LABEL[x.field]} ${x.need}줄(칸 ${x.lines}줄)`).join('·')} — 칸을 늘리거나 다음 장으로 나눔`);
     return { id, ok: why.length === 0, reason: why.join('; ') };
   });
@@ -359,7 +367,7 @@ export type DesignDeckKind = (typeof DESIGN_DECK_KINDS)[number];
 /**
  * 덱 종류별 프리셋 담기 판정. 둘째 인자가 덱 종류(문자열)면 그 덱 기준, 배열이거나 없으면 전파 덱 기준(기존 호출 그대로).
  * 보는 것은 아래뿐이다(16:9 기준) — 그 밖의 넘침(목록·표 칸 글, 장 나눔)은 판정하지 않으니 만든 뒤 warnings·overflowEstimates 를 본다.
- *   broadcast     : 대책 건수 · 대책 장 배치에 필요한 값(needs) · 요약 수 폭 · 대책 장 글 줄 수
+ *   broadcast     : 대책 건수 · 대책 장 배치에 필요한 값(needs) · 요약 수 폭 · 대책 장 글 줄 수(editorial·consulting 은 건수·글 줄 수 대신 기한별 열 장이 한 장에 드는지)
  *   meeting-pre   : 요약 수 폭 · 조치 전·후 장 제목
  *   meeting-final : 판정 없음(늘 ok)
  *   tbm           : 작업 장 제목 · 확인 질문 상자 아래 첫 장 서명란 자리(위험 3건 기준)

@@ -16,6 +16,7 @@ import {
   getDeckDesign,
   type DesignId,
 } from '../../src/lib/office/pptx/design';
+import { isConclusionDesign } from '../../src/lib/office/pptx/design/conclusion';
 import { DESIGN_IDS as LIB_DESIGN_IDS, DEFAULT_LIMITS, designsFor as libDesignsFor, makeBroadcastPptx as libBroadcast } from '@/lib/office';
 import { finalSnapshotForDesign, manyActions } from './office-pptx-design.fixture';
 
@@ -43,8 +44,8 @@ const PART_MARK: Record<DesignId, { b1: string; b3: string; head: string | null 
   app: { b1: 'part:chip-grid', b3: 'part:checklist-cards', head: 'head:pill-meta' },
   report: { b1: 'part:summary-table', b3: 'part:report-grid', head: 'head:ribbon' },
   story: { b1: 'part:before-after', b3: 'part:deadline-timeline', head: 'head:capsule' },
-  editorial: { b1: 'part:numeral-row', b3: 'part:ledger-table', head: 'head:masthead' },
-  consulting: { b1: 'part:findings-panel', b3: 'part:action-table', head: 'head:action' },
+  editorial: { b1: 'part:numeral-row', b3: 'part:deadline-editorial', head: 'head:masthead' },
+  consulting: { b1: 'part:findings-panel', b3: 'part:deadline-consult', head: 'head:action' },
 };
 
 describe('프리셋 형식', () => {
@@ -138,22 +139,28 @@ describe('프리셋별 B1·B3 부품', () => {
     it(`${id} — B1·B3 에 그 프리셋 고유 부품 도형, 다른 프리셋 부품은 없음`, async () => {
       const r = await makeBroadcastPptx(finalSnapshotForDesign(), { design: id });
       expect(r.ok, (r.errors ?? []).join()).toBe(true);
-      expect(r.slides.map((s) => s.code)).toEqual(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7']);
-      const xml = await slideXmls(r.bytes!);
-      const b1 = names(xml[0]);
-      const b3 = names(xml[2]);
+      // 보이는 기본 프리셋(editorial·consulting)은 특수 구성을 더한다 — 회의일·의견 장(B0, 1A) · 대책 장 = 기한별 열(2A) + 위험요인별 조치 계획(4B)
+      const cd = isConclusionDesign(getDeckDesign(id));
+      expect(r.slides.map((s) => s.code)).toEqual(cd ? ['B0', 'B1', 'B2', 'B3', 'B3', 'B4', 'B5', 'B6', 'B7'] : ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7']);
+      const all0 = await slideXmls(r.bytes!);
+      const at = (code: string) => all0[r.slides.find((s) => s.code === code)!.no - 1];
+      // 아래 검사는 B0 를 빼고 B1 이 첫 장인 순서로 본다
+      const xml = cd ? all0.slice(1) : all0;
+      const b1 = names(at('B1'));
+      const b3 = names(at('B3'));
       expect(b1).toContain(PART_MARK[id].b1);
       expect(b3).toContain(PART_MARK[id].b3);
       for (const other of DESIGN_IDS.filter((o) => o !== id)) {
         expect(b1).not.toContain(PART_MARK[other].b1);
         expect(b3).not.toContain(PART_MARK[other].b3);
       }
-      if (PART_MARK[id].head) for (const x of xml) expect(names(x)).toContain(PART_MARK[id].head);
+      if (PART_MARK[id].head) for (const x of all0) expect(names(x)).toContain(PART_MARK[id].head);
       // 표 칸 여백이 인치로 읽혀 칸이 무너지지 않았는지(여백 1in 미만) — pptxgenjs 는 위 여백이 1 미만이면 인치로 읽는다
       for (const x of [xml[0], xml[2]]) for (const m of x.matchAll(/mar[LR]="(\d+)"/g)) expect(Number(m[1])).toBeLessThan(914400);
       // 내용은 스냅숏 원문 그대로
       const all = xml.join('\n');
-      for (const m of ['통로 조명 교체', '사다리 상단 고정 장치 설치·2인 1조 작업', '후방 경보기 월 1회 작동 점검', '2026-12-20', '1/2']) expect(all).toContain(m);
+      // 기한별 열(2A)은 날짜를 「월.일」 큰 글 + 「YYYY년 · X요일」로 싣는다(2026-12-20 = 일요일)
+      for (const m of ['통로 조명 교체', '사다리 상단 고정 장치 설치·2인 1조 작업', '후방 경보기 월 1회 작동 점검', ...(cd ? ['12.20', '2026년 · 일요일'] : ['2026-12-20']), '1/2']) expect(all).toContain(m);
       expect(all).not.toMatch(/…|\.\.\./);
     });
   }

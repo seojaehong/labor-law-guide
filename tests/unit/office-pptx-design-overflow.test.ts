@@ -10,6 +10,7 @@ import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { capacityOf, textUnits, type MeetingSnapshot } from '../../src/lib/office/pptx/meeting';
 import { DESIGN_IDS, designScale, designsFor, getDeckDesign, type DesignId } from '../../src/lib/office/pptx/design';
 import { finalSnapshotForDesign } from './office-pptx-design.fixture';
+import { isConclusionDesign } from '../../src/lib/office/pptx/design/conclusion';
 
 const PT = 12700;
 
@@ -176,7 +177,9 @@ describe('긴 글도 칸·카드·바닥줄 안(대책 장)', () => {
       });
       it(`${id} ${layout} — 위험·대책 80자 + 긴 담당 3건`, async () => {
         const r = await checkLayout(id, longSnap({ measure: LONG80, risk: LONG_RISK, owner: LONG_OWNER }), layout);
-        expect(r.warnings.join(' ')).toContain('B3');
+        // 보이는 기본 프리셋의 기한별 열(2A)은 글 높이로 열을 채워 줄이지 않는다 — 넘친 것으로 남은 것이 없어야 한다
+        if (isConclusionDesign(getDeckDesign(id))) expect(r.overflowEstimates.filter((o) => o.code === 'B3')).toEqual([]);
+        else expect(r.warnings.join(' ')).toContain('B3');
       });
       it(`${id} ${layout} — 대책 80자 20건`, async () => {
         const r = await checkLayout(id, longSnap({ measure: LONG80, n: 20 }), layout);
@@ -233,9 +236,14 @@ describe('designsFor 는 글 길이도 본다', () => {
   it('짧은 글 3건은 5종 모두 ok', () => {
     for (const x of designsFor(finalSnapshotForDesign())) expect(x.ok, `${x.id} ${x.reason}`).toBe(true);
   });
-  it('대책 80자·위험 80자·긴 담당은 5종 모두 ok=false, 이유에 대책 번호와 칸 이름', () => {
+  it('대책 80자·위험 80자·긴 담당은 표 칸 프리셋 모두 ok=false, 이유에 대책 번호와 칸 이름', () => {
     for (const [k, snap] of [['measure', longSnap({ measure: LONG80 })], ['risk', longSnap({ risk: LONG_RISK })], ['owner', longSnap({ owner: LONG_OWNER })]] as const) {
       for (const x of designsFor(snap)) {
+        // 보이는 기본 프리셋(editorial·consulting)은 기한별 열(2A) — 글 높이로 장을 나눠 보므로 3건이 한 장에 들면 ok
+        if (isConclusionDesign(getDeckDesign(x.id))) {
+          expect(x.ok, `${x.id} ${k} ${x.reason}`).toBe(true);
+          continue;
+        }
         expect(x.ok, `${x.id} ${k}`).toBe(false);
         expect(x.reason, `${x.id} ${k}`).toContain('AC-1');
         expect(x.reason, `${x.id} ${k}`).toContain(k === 'measure' ? '대책' : k === 'risk' ? '위험' : '담당');
@@ -345,6 +353,21 @@ describe('한 건만으로도 본문 높이를 넘으면', () => {
     it(`${id} — 원문 그대로 싣고 warnings 와 overflowEstimates 에 남긴다`, async () => {
       // 12번 반복 — consulting(28px·넓은 대책 칸)은 8번 반복이 한 번 줄인 판 한 장에 든다
       const huge = LONG80.repeat(12);
+      if (isConclusionDesign(getDeckDesign(id))) {
+        // 기한별 열(2A)은 열 하나면 본문 폭을 다 쓴다 — 30번 반복이어야 한 장 높이를 넘는다.
+        // 한 건의 글도 낱말 경계에서 조각으로 나눠 이어 싣는다 — 조각을 이으면 원문, 넘친 것으로 남은 것 없음
+        const huge2 = LONG80.repeat(30);
+        const r = await makeBroadcastPptx(longSnap({ measure: huge2, n: 1 }), { design: id });
+        expect(r.ok).toBe(true);
+        const nos = r.slides.filter((s) => s.code === 'B3').map((s) => s.no);
+        const xs = await b3Slides(r.bytes!, nos);
+        const pieces = xs.flatMap((x) => [...x.matchAll(/name="part:deadline-item"[\s\S]*?<\/p:sp>/g)].map((m) => [...m[0].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('')));
+        expect(pieces.length).toBeGreaterThan(1);
+        expect(pieces.join(' ')).toBe(`1 ${huge2}`);
+        expect(r.warnings.join(' ')).toMatch(/AC-1 대책 글이 기한 열 한 장 높이를 넘어 \d+조각으로 나눠/);
+        expect(r.overflowEstimates.filter((o) => o.code === 'B3')).toEqual([]);
+        return;
+      }
       const r = await makeBroadcastPptx(longSnap({ measure: huge, n: 1 }), { design: id });
       expect(r.ok).toBe(true);
       const no = r.slides.find((s) => s.code === 'B3')!.no;

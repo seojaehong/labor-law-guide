@@ -140,9 +140,13 @@ describe('결론 제목 — 장 코드별 기대 제목을 입력 칸에서 세�
       expect(decidedOpinions(s)).toBe(2);
       const r = (await makeBroadcastPptx(s, { design: id })) as unknown as R;
       const xs = await checkTitles(`${id} broadcast`, r, want);
-      // 나눠 실은 대책 장 — 대책 글마다 정확히 한 번
-      const b3 = r.slides.filter((x) => x.code === 'B3').map((x) => xs[x.no - 1]).join('');
-      for (const a of s.actions!) expect(count(b3, `>${a.measure}<`), a.id).toBe(1);
+      // 나눠 실은 대책 장 — 기한별 열 장에서 대책 글마다 정확히 한 번, 위험요인별 조치 계획 표에서도 한 번(대상마다 「 / 」로 이음)
+      const b3 = r.slides.filter((x) => x.code === 'B3').map((x) => xs[x.no - 1]);
+      const isPlan = (x: string) => x.includes('name="part:step"');
+      const cols = b3.filter((x) => !isPlan(x)).join('');
+      for (const a of s.actions!) expect(count(cols, `>${a.measure}<`), a.id).toBe(1);
+      const plan = b3.filter(isPlan).flatMap((x) => [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1])).flatMap((t) => t.split(' / '));
+      for (const a of s.actions!) expect(plan.filter((t) => t === a.measure).length, `${a.id} 조치 계획`).toBe(1);
     });
 
     it(`${id} TBM — 작업 장마다 실을 위험 수 · 못 실은 수`, async () => {
