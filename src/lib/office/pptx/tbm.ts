@@ -7,7 +7,7 @@ import { capacityOf, textUnits } from './text-units';
 import type { MeetingAnchor, OverflowEstimate } from './meeting';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead } from './design/head';
-import { isP2Design } from './design/conclusion';
+import { isConclusionDesign } from './design/conclusion';
 import { koSlide } from './design/lang';
 import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
@@ -506,7 +506,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
 
   const picked = snapshot.tasks.map((t) => pick(t.hazards, maxHazards));
   const sites = tbmSiteOwners(snapshot, picked.map((x) => x.shown));
-  const p2 = isP2Design(D);
+  const cd = isConclusionDesign(D);
 
   snapshot.tasks.forEach((task, ti) => {
     const code = `T${ti + 1}`;
@@ -520,7 +520,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     const seriousNote = seriousOmitted(task.id, omitted, warnings);
     const lead = tbmLead(shown.length, omitted.length, seriousNote);
     // 결론 제목(보이는 기본 프리셋만) — 실을 위험 수·못 실은 수(입력에서 센 수). 작업 장에만(서명 이어짐·현장 사진 장은 평제목)
-    const conclusion = p2 && shown.length ? `오늘 확인할 위험 ${shown.length}건${omitted.length ? ` · 외 ${omitted.length}건` : ''}` : undefined;
+    const conclusion = cd && shown.length ? `오늘 확인할 위험 ${shown.length}건${omitted.length ? ` · 외 ${omitted.length}건` : ''}` : undefined;
     // o = 현장 사진 장 — 요점 줄·근거 anchor 를 그 장의 것으로
     const page = (pi: number, n: number, override?: string, o?: { lead: string; anchors: string[] }): Page => {
       const t = override ?? `${title}${n > 1 ? ` (${pi + 1}/${n})` : ''}`;

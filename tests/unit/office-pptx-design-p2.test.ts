@@ -184,7 +184,7 @@ function countsOf(v: unknown, out = new Set<number>([0])): Set<number> {
   return out;
 }
 
-describe('P2 — 대책 뒤 점수(residual) 표시 규칙(판정표 19)', () => {
+describe('P2 — 대책 뒤 점수(residual) 표시 규칙', () => {
   const withRes = (): MeetingSnapshot => {
     const s = finalSnapshotForDesign();
     s.hazards = [

@@ -6,7 +6,7 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
-import { isP2Design, meetingConclusions, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
+import { blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
 import { koSlide } from './design/lang';
 import { drawList, drawListEmpty, fitKeepCols, listLayout, planList, shortId, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
@@ -59,7 +59,7 @@ export interface HazardItem {
   measures?: { technical?: string; education?: string; management?: string };
   frequency?: number;
   severity?: number;
-  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. editorial·consulting 프리셋만 그린다(회의 P6 위험성 칸 「대책 뒤 rr」 · 전파 B2 「대책 전 r → 대책 뒤 rr」 · 전파 B1 위험도 합계, 대책 전 점수 이하일 때만) */
+  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. editorial·consulting 프리셋의 회의 전 검토안·전파본만 그린다(회의 P6 위험성 칸 「대책 뒤 rr」 · 전파 B2 「대책 전 r → 대책 뒤 rr」 · 전파 B1 위험도 합계). 대책 전 빈도·강도가 양의 정수이고 빈도·강도가 축마다 대책 전보다 크지 않을 때만, 척도 상한은 보지 않는다 */
   residualFrequency?: number | null;
   /** 대책 뒤 강도(1~5 정수, 선택, null = 없음) — residualFrequency 와 짝 */
   residualSeverity?: number | null;
@@ -1210,9 +1210,10 @@ async function makeMeetingDesign(
   const v = (t: string | number | undefined | null) => (t === undefined || t === null || t === '' ? '-' : String(t));
   const titled = pagedTitle;
   // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수(P6). 숨김 프리셋은 빈 값(출력 그대로)
-  const p2 = isP2Design(D);
-  const concl: Conclusions = p2 ? meetingConclusions(snapshot, pre) : {};
-  if (p2 && pre) warnings.push(...residualWarnings('P6', D.id, changedHazards(snapshot)));
+  const cd = isConclusionDesign(D);
+  const concl: Conclusions = cd ? meetingConclusions(snapshot, pre) : {};
+  if (cd && pre) warnings.push(...residualWarnings('P6', D.id, changedHazards(snapshot)));
+  if (cd && !pre) warnings.push(...blankDecisionWarnings('F3', D.id, snapshot.decisions));
   const notesOf = (anchors: string[]) =>
     anchors.length
       ? ['근거 anchor:', ...anchors.map((a) => {
@@ -1449,7 +1450,7 @@ async function makeMeetingDesign(
               cells: [
                 { text: h.kind === 'new' ? '신규' : '변경', bold: true, color: h.kind === 'new' ? 'accentText' : 'caution' },
                 { text: h.situation, bold: true },
-                { text: `빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${risk(h.frequency, h.severity) ?? '-'}  ·  ${h.grade ?? '-'}${residualSuffix(p2, h, true)}` },
+                { text: `빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${risk(h.frequency, h.severity) ?? '-'}  ·  ${h.grade ?? '-'}${residualSuffix(cd, h, true)}` },
                 { text: `${v(h.cause)} → ${v(h.consequence)}` },
                 { text: ms || '-' },
                 { text: `${h.id}  ·  출처 ${h.sourceType ?? '-'}${h.tags?.length ? `  ·  ${h.tags.join('·')}` : ''}` },
@@ -1563,7 +1564,7 @@ async function makeMeetingDesign(
         return { label, spec, rows: attendeeRows(snapshot.attendees?.[k] ?? [], k) };
       });
       const room = bodyRoomFor(D, S, { title: '참석 (9/9)', grow: true }) - SAFE - calloutHeight(kit, BW, repParts) - 32;
-      const plans = p2 ? lists.map((x) => (x.rows.length ? planList(D, S, fitKeepCols(D, S, x.spec, x.rows).spec, x.rows, room, Infinity).pages : [[]])) : null;
+      const plans = cd ? lists.map((x) => (x.rows.length ? planList(D, S, fitKeepCols(D, S, x.spec, x.rows).spec, x.rows, room, Infinity).pages : [[]])) : null;
       const n = plans ? Math.max(...plans.map((q) => q.length)) : 1;
       for (let pi = 0; pi < n; pi++) {
         const p = page('F2', titled('참석', pi, n), []);
@@ -1646,7 +1647,7 @@ async function makeMeetingDesign(
 
     // F7 다음 회차로 넘길 목록 — 값은 기본 출력과 같은 함수
     carryOver = carryOverOf(snapshot, actions, warnings);
-    if (p2 && carryOver.length) concl.F7 = `다음 회차로 넘길 것 ${carryOver.length}건`;
+    if (cd && carryOver.length) concl.F7 = `다음 회차로 넘길 것 ${carryOver.length}건`;
     list(
       'F7',
       '다음 회차로 넘길 목록',

@@ -13,7 +13,7 @@ import { b3PageLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
-import { broadcastConclusions, isP2Design, residualSuffix, residualTotal, residualWarnings, type Conclusions } from './design/conclusion';
+import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
 import { deckOptErrors, neutralDocProps } from './deck-common';
 import { designSiteBox, designSiteStyle, drawSitePages, type SiteShot } from './site-photos';
 
@@ -225,18 +225,21 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const situationOf = new Map(s.hazards.map((h) => [h.id, h.situation]));
   const priorOf = new Map(s.prior.map((p) => [p.id, p.hazard]));
   // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수. 숨김 프리셋·미지정은 빈 값(출력 그대로)
-  const p2 = isP2Design(D);
-  const concl: Conclusions = p2 ? broadcastConclusions(s, opinionResults.filter((o) => o.decisionIds.length).length, opinionResults.length) : {};
-  if (p2) warnings.push(...residualWarnings('B2', D!.id, s.hazards));
+  const cd = isConclusionDesign(D);
+  // 보이는 기본 프리셋은 빈 결정 글을 결정으로 보지 않는다(결론 제목·요약 수·의견 처리 표 같은 기준). 돌려주는 opinionResults 는 입력 그대로
+  const shownResults = cd ? opinionResultsOf({ ...s, decisions: (s.decisions ?? []).filter(hasDecisionText) }) : opinionResults;
+  const decided = shownResults.filter((o) => o.decisionIds.length).length;
+  const concl: Conclusions = cd ? broadcastConclusions(s, decided, shownResults.length) : {};
+  // 대책 뒤 점수를 못 실은 이유 — B2 는 그 장에 실린 위험만, 합계가 빠진 이유는 B1
+  if (cd) warnings.push(...residualWarnings('B2', D!.id, changed), ...residualTotalWarnings('B1', D!.id, s.hazards), ...blankDecisionWarnings('B4', D!.id, s.decisions));
 
   // B1 한눈 요약 — 큰 숫자 4개
   if (D && S) {
-    const reflected = opinionResults.filter((o) => o.decisionIds.length).length;
-    const kpis = broadcastKpis(s, reflected, opinionResults.length);
+    const kpis = broadcastKpis(s, decided, shownResults.length);
     const headline = D.slots.B1.part === 'chip-grid' ? [{ text: '이번 회의에서', breakLine: true }, { text: `대책 ${actions.length}개`, accent: true }, { text: '를 정했어요' }] : undefined;
     const { slide, no } = newSlide('B1', '이번 회의에서 정한 것', undefined, { metaSuffix: s.nextPeriod ? `  ·  다음 적용기간 ${s.nextPeriod}` : '', headline });
     // 위험도 합계(대책 전 → 대책 뒤) — 위험요인 전부가 표시 조건을 넘을 때만
-    const riskTotal = p2 ? residualTotal(s.hazards) : null;
+    const riskTotal = cd ? residualTotal(s.hazards).total : null;
     const r = drawB1({ pptx, slide, d: D, s: S, fontFace }, kpis, riskTotal ? { riskTotal } : {});
     if (r.shrunk.length) warnings.push(`B1(${D.id}): 한 번 축소 — ${r.shrunk.join(', ')}`);
     checkParts(no, 'B1', r.checks);
@@ -289,7 +292,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
           { text: h.kind === 'new' ? '신규' : '변경', bold: true, color: h.kind === 'new' ? 'accentText' : 'caution' },
           { text: h.situation || '-', bold: true },
           { text: [h.cause, h.consequence].filter(Boolean).join(' → ') || '-' },
-          { text: (h.grade || '-') + residualSuffix(p2, h) },
+          { text: (h.grade || '-') + residualSuffix(cd, h) },
         ],
       })),
       '이번 회차에 새로 생기거나 바뀐 위험요인 없음',
@@ -379,7 +382,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       '여러분 의견은 이렇게 처리했습니다',
       undefined,
       { code: 'B4', cols: [{ key: 'text', caption: '의견', ratio: 5.2 }, { key: 'result', caption: '결과', ratio: 3.5 }] },
-      opinionResults.map((r) => ({
+      shownResults.map((r) => ({
         id: r.opinionId,
         cells: [{ text: opinionById.get(r.opinionId)?.text || '-' }, { text: r.result, bold: r.decisionIds.length > 0, color: r.decisionIds.length ? 'positive' : 'ink2' }],
       })),

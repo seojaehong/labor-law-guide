@@ -9,7 +9,7 @@ import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { drawHead, summaryHeadline, type HeadlinePart } from './design/head';
-import { isP2Design } from './design/conclusion';
+import { isConclusionDesign } from './design/conclusion';
 import { drawB1, type Kpi } from './design/parts';
 import { koSlide } from './design/lang';
 import { drawSign, type ListRow, type ListSpec } from './design/lists';
@@ -407,7 +407,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   const BW = D.head.right - D.head.left;
   const meta = `안전보건교육 · ${course.label} · 위험성평가  ·  ${s.educationDate}`;
   // 결론 제목(보이는 기본 프리셋만) — 부르는 쪽이 입력에서 센 수·입력 글로 넘긴다. 숨김 프리셋은 받지 않는다
-  const p2 = isP2Design(D);
+  const cd = isConclusionDesign(D);
   const page = (code: string, title: string, lead?: string, headline?: HeadlinePart[], conclusion?: string): Page => {
     const slide = koSlide(pptx.addSlide());
     const no = slides.length + 1;
@@ -420,7 +420,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
       headline,
       fontFace,
       grow: true,
-      conclusion: p2 ? conclusion : undefined,
+      conclusion: cd ? conclusion : undefined,
       footLeft: `${s.site}  ·  위험성평가 교육`,
       footRight: `데이터 기준 ${s.basisDate}${s.cycle ? ` · ${s.cycle}` : ''} · ${EDUCATION_TEMPLATE_VERSION}   ${no}`,
     });
