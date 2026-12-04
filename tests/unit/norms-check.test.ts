@@ -178,6 +178,21 @@ describe('check_norms — 띄어쓰기(제5장)', () => {
     }
   });
 
+  // 의존 명사 「지」(시간 경과) — 받침 ㄴ 관형형 뒤 「지」 다음에 기간 표현이 오면 어미 「-ㄴ지」가 아니다(261204 측정)
+  const jiB = (s: string) => checkNorms(s, { checks: ['spacing'] }).spacing.hits.filter((h: { reason: string }) => h.reason.includes('「지」'));
+  it('관형형 뒤 「지」 다음에 기간이 오면 잡는다', () => {
+    for (const s of ['입사한지 3년이 지났다.', '근무한지 약 6년 됨.', '발령난지 얼마 되지 않아', '들어온지 며칠 만에', '만난지가 오래되었다.', '결혼한지 두 달 만에', '옮긴지 일주일 뒤']) {
+      const h = jiB(s);
+      expect(h, s).toHaveLength(1);
+      expect(h[0].grade, s).toBe('B');
+    }
+  });
+  it('어미 「-는지·-ㄴ지·-든지」, 명사(질문지·기안지·세먼지), 띄어 쓴 것은 잡지 않는다', () => {
+    for (const s of ['무엇을 했는지 3번 물었다.', '사실인지 2회 확인했다.', '가능한지 3일 안에 알려 달라.', '해시가 같은지 한 번 더 확인', '들은 적이 있으신지 3절을 통해', '누구든지 2명', '질문지 1번', '결재한 기안지 4부', '세먼지 3일째', '챌린지 1위', '입사한 지 3년', '왜 그런지 몇 번 물었다.']) {
+      expect(jiB(s), s).toEqual([]);
+    }
+  });
+
   it('줄 나눔은 파이썬 splitlines 와 같다(CRLF·U+2028 도 줄을 나눈다)', () => {
     const r = checkNorms('첫 줄\r\n이사장및 이사\u2028할수 있다', { checks: ['spacing'] }).spacing;
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([2, 3]);
