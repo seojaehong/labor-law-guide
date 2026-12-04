@@ -81,7 +81,8 @@ describe('프리셋 목록 구분', () => {
       expect(schema.includes(`"${id}"`), id).toBe(false);
       expect(() => getDeckDesign(id as never), id).toThrow();
       expect(designsFor(finalSnapshotForDesign(), [id as never])[0], id).toMatchObject({ ok: false });
-      expect(designEnum!.safeParse(id).success, id).toBe(false);
+      // 스키마는 보이는 둘 밖의 값을 바꾸지 않고 엔진에 넘긴다(기본값으로 바꿔 치우지 않음) — 없는 이름은 엔진이 입력 오류로(아래 「design 선택값」 시험)
+      expect(designEnum!.safeParse(id), id).toEqual({ success: true, data: id });
     }
   });
 });
@@ -227,5 +228,95 @@ describe('deckDesignOptionErrors — 값 검사기(스키마와 같은 축 데�
     expect(deckDesignOptionErrors(Object.create(null))).toEqual([]);
     // Map·Date·다른 프로토타입을 단 객체는 선택지로 보지 않는다(Map 안 값·상속 속성을 빈 선택지로 통과시키지 않는다)
     for (const v of [new Map([['design', 'x']]), new Date(0), Object.create({ variant: 0 }), new (class Opt {})()]) expect(deckDesignOptionErrors(v), String(v)).toEqual(['선택지는 객체여야 한다']);
+  });
+});
+
+// 등록 스키마는 보이는 둘만 · 숨김 이름은 계속 받는다(엔진 검사) · 잘못된 값의 오류 글은 보이는 둘만 안내하고 문자열이 아닌 값도 입력 오류로
+describe('design 선택값 — 등록 스키마 직렬화 · 오류 글 · 문자열 아닌 값', () => {
+  const HIDDEN = DESIGN_IDS.filter((x) => DESIGN_VISIBILITY[x] === 'legacy');
+  const DESIGN_TOOLS = ['make_meeting_pptx', 'make_tbm_pptx', 'make_broadcast_pptx', 'make_education_pptx', 'make_meeting_pptx_bytes', 'make_tbm_pptx_bytes', 'make_broadcast_pptx_bytes', 'make_education_pptx_bytes'];
+  /** 실제 MCP 서버(k-labor 가 쓰는 SDK)에 office 도구를 걸고 클라이언트로 붙는다 */
+  const connect = async () => {
+    const sdk = (p: string) => import(/* @vite-ignore */ path.join(process.cwd(), 'tools/k-labor/node_modules/@modelcontextprotocol/sdk/dist/esm', p));
+    const [{ McpServer }, { Client }, { InMemoryTransport }] = await Promise.all([sdk('server/mcp.js'), sdk('client/index.js'), sdk('inMemory.js')]);
+    const server = new McpServer({ name: 'design-schema-test', version: '0.0.0' });
+    registerOffice(server);
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'design-schema-test', version: '0.0.0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    return client as { listTools(): Promise<{ tools: { name: string; inputSchema: { properties?: Record<string, unknown> } }[] }>; callTool(x: { name: string; arguments: Record<string, unknown> }): Promise<{ isError?: boolean; content: { text: string }[] }>; close(): Promise<void> };
+  };
+  const TBM = { site: '합성', workDate: '2026-12-02', basisDate: '2026-12-01', tasks: [{ id: 'T-1', process: '합성 작업', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['대책'] }] }] };
+
+  it('listTools 의 design enum 은 덱 도구 8개 모두 editorial·consulting 둘뿐이고 숨김 이름이 스키마 글에 없다', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    await client.close();
+    const withDesign = tools.filter((t) => t.inputSchema.properties?.design);
+    expect(withDesign.map((t) => t.name).sort()).toEqual([...DESIGN_TOOLS].sort());
+    for (const t of withDesign) {
+      const d = t.inputSchema.properties!.design as { enum?: string[] };
+      expect(d.enum, t.name).toEqual([...DRAWN_DEFAULT_IDS]);
+      const json = JSON.stringify(d);
+      for (const id of HIDDEN) expect(json.includes(`"${id}"`), `${t.name} ${id}`).toBe(false);
+    }
+  });
+
+  it('실제 서버로 부르면 숨김 이름은 그대로 만들고 · 없는 이름·문자열 아닌 값은 입력 오류(보이는 둘만 안내)', async () => {
+    const client = await connect();
+    const call = async (design: unknown) => {
+      const r = await client.callTool({ name: 'make_tbm_pptx_bytes', arguments: { snapshot: TBM, design } });
+      return { isError: r.isError, body: r.content[0].text };
+    };
+    for (const id of [...HIDDEN, ...DRAWN_DEFAULT_IDS]) {
+      const r = await call(id);
+      expect(JSON.parse(r.body).ok, `${id} ${r.body.slice(0, 200)}`).toBe(true);
+    }
+    for (const bad of ['neon', 'safety', { toString: 0 }, 7, ['quiet']]) {
+      const r = await call(bad);
+      const label = JSON.stringify(bad);
+      expect(r.body, label).not.toMatch(/INTERNAL|엔진 내부 오류|Invalid enum|Invalid input/);
+      const o = JSON.parse(r.body);
+      expect(o.ok, label).toBe(false);
+      expect(o.code, label).toBe('INVALID_ARGS');
+      expect(o.error ?? o.message, label).toContain('editorial·consulting');
+      for (const id of HIDDEN) expect(r.body.includes(id), `${label} ${id}`).toBe(false);
+    }
+    await client.close();
+  });
+
+  it('엔진 입구 — 덱 4종·getDeckDesign·designsFor 오류 글은 보이는 둘만, 문자열 아닌 값도 INVALID_ARGS(던지지 않음)', async () => {
+    const { meetingPre, meetingFinal, tbm, education } = await import('./office-pptx-decks.fixture');
+    const L = office.DEFAULT_LIMITS;
+    const calls: [string, (design: unknown) => Promise<{ ok: boolean; code?: string; message?: string }>][] = [
+      ['meeting', (design) => office.makeMeetingPptx(meetingPre(), { kind: 'pre', design, limits: L } as never) as never],
+      ['final', (design) => office.makeMeetingPptx(meetingFinal(), { kind: 'final', design, limits: L } as never) as never],
+      ['broadcast', (design) => office.makeBroadcastPptx(meetingFinal(), { design, limits: L } as never) as never],
+      ['tbm', (design) => office.makeTbmPptx(tbm(), { design, limits: L } as never) as never],
+      ['education', (design) => office.makeEducationPptx(education(), { design, limits: L } as never) as never],
+    ];
+    for (const [deck, run] of calls)
+      for (const bad of ['neon', { toString: 0 }, Object.create(null), Symbol('x')]) {
+        const r = await run(bad);
+        const label = `${deck} ${typeof bad}`;
+        expect(r.ok, label).toBe(false);
+        expect(r.code, `${label} ${r.message}`).toBe('INVALID_ARGS');
+        expect(r.message, label).toContain('design 은 editorial·consulting 중 하나');
+        for (const id of HIDDEN) expect(r.message!.includes(id), `${label} ${id}`).toBe(false);
+      }
+    for (const bad of ['neon', { toString: 0 }]) {
+      expect(() => getDeckDesign(bad as never)).toThrow(/editorial·consulting 중 하나/);
+      let msg = '';
+      try {
+        getDeckDesign(bad as never);
+      } catch (e) {
+        msg = (e as Error).message;
+      }
+      for (const id of HIDDEN) expect(msg.includes(id), id).toBe(false);
+      const fit = designsFor(finalSnapshotForDesign(), [bad as never])[0];
+      expect(fit.ok).toBe(false);
+      expect(fit.reason).toContain('editorial·consulting');
+      for (const id of HIDDEN) expect(fit.reason.includes(id), id).toBe(false);
+    }
   });
 });

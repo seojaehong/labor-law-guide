@@ -43,6 +43,14 @@ export function visibleDesignIds(): DesignId[] {
   return DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] === 'default');
 }
 
+/** 받은 design 값을 오류 글에 — 문자열이면 앞 20자, 아니면 형 이름(객체의 toString 을 부르지 않는다) */
+const designShown = (v: unknown): string => (typeof v === 'string' ? shortId(v) : typeof v);
+
+/** 잘못된 design 값 오류 글 — 보이는 프리셋만 안내한다(숨김 이름은 받되 알리지 않는다) */
+export function designValueError(v: unknown): string {
+  return `design 은 ${visibleDesignIds().join('·')} 중 하나(받은 값 ${designShown(v)})`;
+}
+
 export type HeadShape = 'plain' | 'left-band' | 'pill-meta' | 'ribbon' | 'capsule' | 'masthead' | 'action';
 export type B1Part = 'kpi-hero-list' | 'tile-grid' | 'chip-grid' | 'summary-table' | 'before-after' | 'numeral-row' | 'findings-panel';
 export type B3Part = 'hairline-table' | 'row-cards' | 'checklist-cards' | 'report-grid' | 'deadline-timeline' | 'ledger-table' | 'action-table';
@@ -152,7 +160,7 @@ export function isDesignId(v: unknown): v is DesignId {
 
 /** 프리셋 하나(복사본). 없는 이름이면 throw */
 export function getDeckDesign(id: DesignId): DeckDesign {
-  if (!isDesignId(id)) throw new Error(`design ${String(id)} 은 ${DESIGN_IDS.join('·')} 중 하나`);
+  if (!isDesignId(id)) throw new Error(designValueError(id));
   return structuredClone(PRESETS[id]);
 }
 
@@ -290,7 +298,7 @@ const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === 'objec
 const objs = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 const presetOf = (id: unknown): DeckDesign | undefined => (isDesignId(id) ? PRESETS[id] : undefined);
-const unknownDesign = (id: unknown): DesignFit => ({ id: id as DesignId, ok: false, reason: `알 수 없는 디자인 「${typeof id === 'string' ? shortId(id) : typeof id}」 — ${DESIGN_IDS.join('·')} 중 하나` });
+const unknownDesign = (id: unknown): DesignFit => ({ id: id as DesignId, ok: false, reason: `알 수 없는 디자인 「${designShown(id)}」 — ${visibleDesignIds().join('·')} 중 하나` });
 /** 이유 글에 적는 id 목록 — 앞 20자씩, 3개까지 적고 나머지는 「외 N건」 */
 const idList = (ids: string[]) => ids.slice(0, 3).map((i) => `「${shortId(i)}」`).join('·') + (ids.length > 3 ? ` 외 ${ids.length - 3}건` : '');
 

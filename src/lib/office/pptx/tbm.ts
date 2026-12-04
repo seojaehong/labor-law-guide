@@ -5,7 +5,7 @@ import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import type { MeetingAnchor, OverflowEstimate } from './meeting';
-import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
+import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead } from './design/head';
 import { isConclusionDesign } from './design/conclusion';
 import { koSlide } from './design/lang';
@@ -263,7 +263,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
   // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
   const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
   const errors = validate(snapshot, opts, read.errors);
-  if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
+  if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(designValueError(opts.design));
   if (errors.length) return { ok: false, slides: [], picks: [], overflowEstimates: [], warnings: [], errors };
   if (read.photos.length) snapshot = { ...snapshot, photos: read.photos };
   if (opts.design) return makeTbmDesign(snapshot, opts, getDeckDesign(opts.design));

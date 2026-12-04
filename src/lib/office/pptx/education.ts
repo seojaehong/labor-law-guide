@@ -7,7 +7,7 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
-import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
+import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { drawHead, summaryHeadline, type HeadlinePart } from './design/head';
 import { isConclusionDesign } from './design/conclusion';
 import { drawB1, type Kpi } from './design/parts';
@@ -178,7 +178,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
   const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
   const errors = validate(snapshot, opts, read.errors);
-  if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
+  if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(designValueError(opts.design));
   if (errors.length) return { ok: false, slides: [], shown: [], omitted: [], overflowEstimates: [], warnings: [], errors };
   if (read.photos.length) snapshot = { ...snapshot, photos: read.photos };
   if (opts.design) return makeEducationDesign(snapshot, opts, getDeckDesign(opts.design));
