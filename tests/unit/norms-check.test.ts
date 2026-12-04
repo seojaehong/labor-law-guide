@@ -193,6 +193,22 @@ describe('check_norms — 띄어쓰기(제5장)', () => {
     }
   });
 
+  // 제48항 호칭 「씨」 — 세 음절 이름·가명(A·○○) 뒤만 본다(261204 측정). 한 음절 성(김씨)은 성씨를 가리키는 접미사와 갈리지 않아 보지 않는다
+  const ssiB = (s: string) => checkNorms(s, { checks: ['spacing'] }).spacing.hits.filter((h: { reason: string }) => h.reason.includes('「씨」'));
+  it('이름·가명 뒤에 붙인 「씨」를 잡는다', () => {
+    for (const s of ['홍길동씨가 말했다.', '피해자 A씨는 진술했다.', '○○○씨의 진술', '참고인 ○○씨, 출석']) {
+      const h = ssiB(s);
+      expect(h, s).toHaveLength(1);
+      expect(h[0].grade, s).toBe('B');
+    }
+    expect(ssiB('홍길동씨와 김영희씨는')).toHaveLength(2);
+  });
+  it('「…씨」 명사·약어·한 음절 성·띄어 쓴 것은 잡지 않는다', () => {
+    for (const s of ['날씨가 좋다.', '아저씨가 왔다.', '케이에프씨에 입사했다.', '아이티씨 직원', '홍길동 씨가 말했다.', 'A 씨는', '해바라기씨를 심었다.', '김씨 문중', '마음씨가 곱다.', '말솜씨가 좋다.', '이상해씨', '복숭아씨를 뱉었다.', '씨앗을 심었다.', '케이앤씨 소속', '빨간글씨로 적었다.', '요리솜씨가 좋다.']) {
+      expect(ssiB(s), s).toEqual([]);
+    }
+  });
+
   it('줄 나눔은 파이썬 splitlines 와 같다(CRLF·U+2028 도 줄을 나눈다)', () => {
     const r = checkNorms('첫 줄\r\n이사장및 이사\u2028할수 있다', { checks: ['spacing'] }).spacing;
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([2, 3]);
