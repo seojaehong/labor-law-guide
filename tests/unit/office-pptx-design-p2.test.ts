@@ -337,7 +337,7 @@ function tableBottoms(xml: string): number[] {
   return out;
 }
 
-describe('P2 — 대책 한 건이 길어도 넘침 경고가 없으면 실제로 장 안(B3 실행 표·장부 표)', () => {
+describe('P2 — 대책 한 건이 길어도 넘침 경고가 없으면 실제로 장 안(B3 기한별 열·조치 계획 표)', () => {
   const LONG80 = '작업 전 사다리 상단 고정 장치를 설치하고 두 사람이 한 조로 작업하며 관리감독자가 고정 상태를 매번 확인한 뒤 작업을 시작하도록 한다 기록도 남긴다'.slice(0, 80);
   for (const id of NEW)
     for (const layout of ['16:9', 'A4'] as const)
@@ -420,7 +420,7 @@ function rowShortfall(xml: string): number {
   return worst;
 }
 
-describe('전파 B3 — 기한 칸도 행 높이·장 나눔에 넣는다(장부 표·실행 표)', () => {
+describe('전파 B3 — 기한 글도 높이·장 나눔에 넣는다(기한별 열·조치 계획 표)', () => {
   const dues = {
     '긴 글 기한': '2026-12-05 1차 점검 후 2026-12-19 2차 점검 및 2027-01-09 최종 확인',
     '여섯 줄 기한': Array.from({ length: 6 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')} 점검`).join('\n'),

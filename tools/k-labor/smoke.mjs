@@ -840,6 +840,10 @@ if (tools.includes('make_broadcast_pptx')) {
   check('office 전파본 — 초안은 만들지 않음', bd.ok === false);
   const bdz = await callNew('make_broadcast_pptx', { snapshot: FIN, design: 'field', outFile: path.join(tmp, 'office', '가상 전파본 field.pptx') });
   check(`office 전파본 design=field ${bdz.slides?.length}장`, bdz.ok && bdz.slides?.length === 7);
+  // 보이는 기본 프리셋 — 특수 구성(의견이 있으면 맨 앞 B0, 대책 장 = 기한별 열 + 위험요인별 조치 계획 두 장)
+  const OP = { ...FIN, actualMeetingDate: '2026-12-02', opinions: [{ id: 'O-1', from: '가상 작업자(역할)', text: '가상 의견', relatedIds: ['N-01'] }] };
+  const bde = await callNew('make_broadcast_pptx', { snapshot: OP, design: 'editorial', outFile: path.join(tmp, 'office', '가상 전파본 editorial.pptx') });
+  check(`office 전파본 design=editorial ${bde.slides?.map((x) => x.code).join(',')}`, bde.ok && bde.slides?.[0]?.code === 'B0' && bde.slides?.filter((x) => x.code === 'B3').length === 2);
 }
 
 // ── office 교안 ── 합성 위험요인 → 교안(make), 사례 없으면 E4 없음

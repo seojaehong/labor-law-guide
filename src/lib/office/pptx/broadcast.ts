@@ -398,8 +398,8 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       });
       const keep = [0, 1, ...(rows.some((r) => r.cells[2].text) ? [2] : []), ...(rows.some((r) => r.cells[3].text) ? [3] : [])];
       const cols = [
-        { key: 'hazard', caption: '위험요인', ratio: 3.2 },
-        { key: 'measure', caption: '대책', ratio: 5.0 },
+        { key: 'hazard', caption: '위험요인', ratio: 2.4 },
+        { key: 'measure', caption: '대책', ratio: 6.0 },
         { key: 'before', caption: '대책 전', ratio: 1.0, keep: true },
         { key: 'after', caption: '대책 뒤', ratio: 1.0, keep: true },
       ];

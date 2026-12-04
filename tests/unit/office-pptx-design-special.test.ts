@@ -116,6 +116,12 @@ describe('2A 기한별 열 — 전파 B3(editorial·consulting)', () => {
       expect(pages.slice(1).every((x) => x.includes('(이어서)'))).toBe(true);
       const items = pages.flatMap((x) => textsOf(x, 'part:deadline-item'));
       expect(items).toEqual(Array.from({ length: 12 }, (_, i) => `한날 대책 ${i + 1}번 고유`));
+      // designsFor 는 그리기와 같은 장 나누기 — 한 장에 들지 않았으니 ok=false, 한 장이면 ok
+      expect(designsFor(s, [id])[0].ok).toBe(pages.length === 1);
+      const s3 = withActions(Array.from({ length: 3 }, (_, i) => ({ measure: `한날 대책 ${i + 1}번 고유`, due: '2027-01-20' })));
+      const r3 = (await makeBroadcastPptx(s3, { design: id })) as unknown as R;
+      expect((await deadlinePages(r3, id)).length).toBe(1);
+      expect(designsFor(s3, [id])[0].ok, designsFor(s3, [id])[0].reason).toBe(true);
     });
 
     it(`${id} 기한 7개(입력 역순) — 날짜 순 5열 + 2열, 첫 장에 「외 2건」`, async () => {
@@ -207,6 +213,18 @@ describe('4B 위험요인별 조치 계획 — 전파 B3 뒤(editorial·consulti
       const xs = await slideXmls(r.bytes!);
       const page = r.slides.filter((sl) => sl.code === 'B3').map((sl) => xs[sl.no - 1]).find((x) => names(x).includes('part:step'))!;
       expect(tableRows(page, `part:list-${FAM[id]}`)[0]).toEqual(['위험요인', '대책']);
+    });
+
+    it(`${id} 위험요인 6건(대책 한 줄) — 조치 계획 표가 한 장에 든다`, async () => {
+      const s = finalSnapshotForDesign();
+      s.hazards = Array.from({ length: 6 }, (_, i) => ({ id: `K-${i + 1}`, situation: `여섯 위험 ${i + 1}`, cause: '원인', consequence: '결과', kind: 'new' as const, frequency: 2, severity: 3 }));
+      s.actions = s.hazards.map((h, i) => ({ id: `AC-${i + 1}`, targetId: h.id, measure: `여섯 위험 ${i + 1} 대책 고유`, owner: '담당(역할)', due: '2027-01-05' }));
+      const r = (await makeBroadcastPptx(s, { design: id })) as unknown as R;
+      const xs = await slideXmls(r.bytes!);
+      const pages = r.slides.filter((sl) => sl.code === 'B3').map((sl) => xs[sl.no - 1]).filter((x) => names(x).includes('part:step'));
+      expect(pages.length).toBe(1);
+      expect(tableRows(pages[0], `part:list-${FAM[id]}`).slice(1).map((row) => row[0])).toEqual(s.hazards.map((h) => h.situation));
+      expectInside(pages[0], '조치 계획', id, '16:9');
     });
 
     for (const layout of ['16:9', 'A4'] as const) {

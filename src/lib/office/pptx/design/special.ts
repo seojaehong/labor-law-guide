@@ -294,8 +294,8 @@ export function drawDeadlinePage(c: Ctx, box: HeadBox, page: DeadlinePage, roomP
 
 export const STEP_LABELS = ['지적', '대책', '조치', '확인'] as const;
 /** 단계 띠 높이 + 아래 틈(px) — 표를 이만큼 내려 그린다 */
-export const STEP_H = 64;
-export const STEP_OFFSET = STEP_H + 32;
+export const STEP_H = 48;
+export const STEP_OFFSET = STEP_H + 16;
 
 /** 지적 → 대책 → 조치 → 확인 — 일의 순서. 네 칸 모양·색이 같다(어느 단계에 와 있는지 나타내지 않는다) */
 export function drawSteps(c: Ctx, box: HeadBox): void {
