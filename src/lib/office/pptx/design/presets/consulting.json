@@ -1,0 +1,42 @@
+{
+  "id": "consulting",
+  "name": "컨설팅 보고서",
+  "head": {
+    "shape": "action",
+    "left": 96, "right": 1824,
+    "metaY": 44, "metaH": 32,
+    "titleY": 88, "titleH": 68, "titleMinPx": 40, "titleColor": "accent",
+    "leadY": 178, "leadH": 40,
+    "bodyTop": 196, "bodyTopWithLead": 236
+  },
+  "foot": { "y": 1012, "h": 36, "rule": true, "rulePx": 1, "color": "ink2" },
+  "tokens": {
+    "colors": {
+      "bg": "FFFFFF", "surface": "F2F5F9", "band": "DCE6F2",
+      "ink": "1C2430", "ink2": "5B6675", "line": "C5CEDA", "rule": "0B2545",
+      "accent": "0B2545", "accentText": "1D4E89", "onAccent": "FFFFFF", "risk": "B3261E",
+      "positive": "236B4A", "caution": "8F5600", "negative": "B3261E"
+    },
+    "type": { "meta": 22, "title": 44, "label": 28, "body": 28, "table": 24, "num": 88, "hero": 160, "note": 22 },
+    "lines": { "hair": 1, "rule": 2, "heavy": 3 },
+    "radius": { "card": 0 }
+  },
+  "textPairs": [["ink", "bg"], ["ink2", "bg"], ["accent", "bg"], ["accentText", "bg"], ["onAccent", "accent"], ["risk", "bg"], ["positive", "bg"], ["caution", "bg"], ["negative", "bg"], ["ink", "surface"], ["ink2", "surface"], ["accentText", "surface"], ["positive", "surface"], ["caution", "surface"], ["negative", "surface"]],
+  "slots": {
+    "B1": {
+      "part": "findings-panel",
+      "x": 96, "y": 260, "w": 1728, "h": 560, "minW": 1200, "minH": 420, "maxItems": 4,
+      "needs": ["count:changed", "count:actions", "ratio:opinions", "count:deferred"],
+      "valueBoxW": 200, "valuePx": 64, "valueMinPx": 48, "noteY": 872
+    },
+    "B3": {
+      "part": "action-table",
+      "x": 96, "w": 1728, "minW": 1600, "minH": 420, "maxItems": 6, "shrunkMaxItems": 7,
+      "needs": ["measure", "owner", "due"],
+      "itemH": 96, "itemHShrunk": 84, "textPx": 28, "textPxShrunk": 24,
+      "cols": [440, 760, 288, 240], "measureW": 712, "measureMaxLines": 2,
+      "dateBoxW": 200, "datePx": 28
+    }
+  },
+  "overflowOrder": ["abbreviate", "shrink-once", "more-count", "next-slide"]
+}

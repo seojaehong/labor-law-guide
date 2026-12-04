@@ -7,6 +7,7 @@ import { capacityOf, textUnits } from './text-units';
 import type { MeetingAnchor, OverflowEstimate } from './meeting';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead } from './design/head';
+import { isP2Design } from './design/conclusion';
 import { koSlide } from './design/lang';
 import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
@@ -31,7 +32,7 @@ export interface TbmHazard {
   seriousConcern?: boolean;
   frequency?: number;
   severity?: number;
-  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. 지금은 받아서 검사만 하고 장에 그리지 않는다 */
+  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. 받아서 검사만 하고 TBM 장에는 그리지 않는다 */
   residualFrequency?: number | null;
   /** 대책 뒤 강도(1~5 정수, 선택, null = 없음) — residualFrequency 와 짝 */
   residualSeverity?: number | null;
@@ -505,6 +506,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
 
   const picked = snapshot.tasks.map((t) => pick(t.hazards, maxHazards));
   const sites = tbmSiteOwners(snapshot, picked.map((x) => x.shown));
+  const p2 = isP2Design(D);
 
   snapshot.tasks.forEach((task, ti) => {
     const code = `T${ti + 1}`;
@@ -517,6 +519,8 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
     const title = tbmTitle(task);
     const seriousNote = seriousOmitted(task.id, omitted, warnings);
     const lead = tbmLead(shown.length, omitted.length, seriousNote);
+    // 결론 제목(보이는 기본 프리셋만) — 실을 위험 수·못 실은 수(입력에서 센 수). 작업 장에만(서명 이어짐·현장 사진 장은 평제목)
+    const conclusion = p2 && shown.length ? `오늘 확인할 위험 ${shown.length}건${omitted.length ? ` · 외 ${omitted.length}건` : ''}` : undefined;
     // o = 현장 사진 장 — 요점 줄·근거 anchor 를 그 장의 것으로
     const page = (pi: number, n: number, override?: string, o?: { lead: string; anchors: string[] }): Page => {
       const t = override ?? `${title}${n > 1 ? ` (${pi + 1}/${n})` : ''}`;
@@ -525,7 +529,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
       const an = o?.anchors ?? anchors;
       slides.push({ no, code, taskId: task.id, title: t, anchors: an });
       const box = drawHead(pptx, slide, D, S, {
-        no, meta, title: t, lead: o?.lead ?? lead, fontFace, grow: true,
+        no, meta, title: t, lead: o?.lead ?? lead, fontFace, grow: true, conclusion: override === undefined ? conclusion : undefined,
         footLeft: `${snapshot.site}  ·  작업 전 안전점검(TBM)`,
         footRight: `데이터 기준 ${snapshot.basisDate}${snapshot.revision ? ` · ${snapshot.revision}` : ''} · ${TBM_TEMPLATE_VERSION}   ${no}`,
       });

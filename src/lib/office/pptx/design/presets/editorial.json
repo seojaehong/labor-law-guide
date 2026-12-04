@@ -1,0 +1,43 @@
+{
+  "id": "editorial",
+  "name": "에디토리얼",
+  "head": {
+    "shape": "masthead",
+    "left": 144, "right": 1776,
+    "metaY": 52, "metaH": 36,
+    "kickerY": 110, "kickerH": 40,
+    "titleY": 156, "titleH": 88, "titleMinPx": 40, "titleColor": "ink",
+    "leadY": 252, "leadH": 44,
+    "bodyTop": 288, "bodyTopWithLead": 320
+  },
+  "foot": { "y": 1000, "h": 40, "rule": true, "rulePx": 1, "color": "ink2" },
+  "tokens": {
+    "colors": {
+      "bg": "F4F1EA", "surface": "EAE5DA", "band": "F4F1EA",
+      "ink": "161616", "ink2": "5E5A53", "line": "C9C3B6", "rule": "161616",
+      "accent": "E0452A", "accentText": "B8381E", "onAccent": "F4F1EA", "risk": "B8381E",
+      "positive": "236B4A", "caution": "7F5300", "negative": "B3261E"
+    },
+    "type": { "meta": 22, "title": 64, "label": 30, "body": 30, "table": 24, "num": 112, "hero": 240, "note": 24 },
+    "lines": { "hair": 1, "rule": 2, "heavy": 2 },
+    "radius": { "card": 0 }
+  },
+  "textPairs": [["ink", "bg"], ["ink2", "bg"], ["accentText", "bg"], ["risk", "bg"], ["positive", "bg"], ["caution", "bg"], ["negative", "bg"], ["ink", "surface"], ["ink2", "surface"]],
+  "slots": {
+    "B1": {
+      "part": "numeral-row",
+      "x": 144, "y": 340, "w": 1632, "h": 480, "minW": 1200, "minH": 360, "maxItems": 4,
+      "needs": ["count:changed", "count:actions", "ratio:opinions", "count:deferred"],
+      "valueBoxW": 360, "valuePx": 112, "valueMinPx": 80, "noteY": 880
+    },
+    "B3": {
+      "part": "ledger-table",
+      "x": 144, "w": 1632, "minW": 1600, "minH": 420, "maxItems": 5, "shrunkMaxItems": 6,
+      "needs": ["measure", "owner", "due"],
+      "itemH": 104, "itemHShrunk": 88, "textPx": 30, "textPxShrunk": 26,
+      "cols": [400, 712, 280, 240], "measureW": 688, "measureMaxLines": 2,
+      "dateBoxW": 216, "datePx": 30
+    }
+  },
+  "overflowOrder": ["abbreviate", "shrink-once", "more-count", "next-slide"]
+}

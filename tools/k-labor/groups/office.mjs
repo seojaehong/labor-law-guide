@@ -7,7 +7,7 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 // 엔진은 라이브러리 입구(k-labor/office) 하나로만 부른다 — SafeClaw·작업자와 같은 함수·같은 Result
-import { DEFAULT_LIMITS, DESIGN_IDS, extractDocx, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeBroadcastPptx, makeDocxFromMarkdown, makeEducationPptx, makeMeetingPptx, makeTbmPptx, makeXlsxFromSpec } from '@/lib/office';
+import { DEFAULT_LIMITS, DESIGN_IDS, DESIGN_VISIBILITY, extractDocx, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeBroadcastPptx, makeDocxFromMarkdown, makeEducationPptx, makeMeetingPptx, makeTbmPptx, makeXlsxFromSpec } from '@/lib/office';
 import {
   MAX_MCP_BODY_BYTES,
   REMOTE_OFFICE_LIMITS,
@@ -78,7 +78,7 @@ const residualScore = (key, what) => {
     .min(1, { message })
     .max(5, { message })
     .nullish()
-    .describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. 지금은 검사만 하고 장에 그리지 않는다`);
+    .describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. design 이 editorial·consulting 이면 대책 전 빈도·강도가 있고 대책 뒤 점수가 대책 전 이하일 때만 회의·전파 덱에 싣는다(TBM·교안은 검사만)`);
 };
 const hazardItem = item
   .and(z.object({ residualFrequency: residualScore('residualFrequency', '빈도'), residualSeverity: residualScore('residualSeverity', '강도') }))
@@ -138,11 +138,12 @@ const snapshotSchema = z
   })
   .passthrough()
   .describe('회의 스냅숏(사업장·회차·기준일·상태·척도·전회 항목·위험요인·사진·의견·결정 질문·근거 anchor 등)');
-/** 디자인 프리셋(전파·회의·TBM·교안 덱 공용) */
+/** 디자인 프리셋(전파·회의·TBM·교안 덱 공용) — 보이는 기본 프리셋을 앞에. 숨김(legacy) 이름도 받는다(이름으로 부르던 호출 호환), 설명에는 싣지 않는다 */
+const VISIBLE_DESIGNS = DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] === 'default');
 const designOpt = z
-  .enum([...DESIGN_IDS])
+  .enum([...VISIBLE_DESIGNS, ...DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] !== 'default')])
   .optional()
-  .describe('디자인 프리셋 — quiet(고요)·field(현장 게시판)·app(앱 카드)·report(공문 보고서형)·story(전후 흐름). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4');
+  .describe('디자인 프리셋 — editorial(에디토리얼: 미색 바탕·먹색 머리줄·한 줄 결론 제목)·consulting(컨설팅 보고서: 남색 실행 제목·핵심 내용 판·실행 표). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4');
 const meetingOpts = {
   kind: z.enum(['pre', 'final']).optional().describe("pre = 회의 전 검토안(P1~P10), final = 회의 후 확정본(F1~F8). 비우면 snapshot.kind, 없으면 pre"),
   fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),

@@ -4,7 +4,7 @@ import type { DeckPptx, DeckSlide } from './slide-types';
 import { designScale, type DeckDesign, type DesignColorKey, type DesignScale } from './index';
 import { color, type HeadBox } from './head';
 import { LINE_H, wrapLines } from './b3-geometry';
-import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planList, shortId, splitTallRow, type ListRow, type ListSpec } from './lists';
+import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planList, shortId, splitTallRow, type ListFamily, type ListRow, type ListSpec } from './lists';
 import { capacityOf, textUnits } from '../text-units';
 import type { OverflowEstimate } from '../meeting';
 import { iconLabel, iconPngData, isDeckIconName, type DeckIconName } from './icons';
@@ -250,11 +250,16 @@ export interface CalloutPart {
 
 /** 안내 상자 높이(px) — 글 줄 수만큼(위아래 여백 포함). 그리기와 장 나누기가 같이 쓴다 */
 export function calloutHeight(kit: Pick<Kit, 'd' | 's'>, wPx: number, parts: CalloutPart[], px = kit.d.tokens.type.body): number {
-  const fam = listFamily(kit.d);
-  const padX = fam === 'hairline' ? 0 : 40;
-  const padY = fam === 'hairline' ? 18 : 26;
+  const { padX, padY } = calloutPad(listFamily(kit.d));
   const lines = paragraphs(parts).reduce((n, para) => n + wrapLines(para, capacityOf(kit.s.x(wPx - 2 * padX), kit.s.pt(px), 1)), 0);
   return lines * px * LINE_H + 2 * padY;
+}
+
+/** 안내 상자 안쪽 여백(px) — hairline 은 위아래 선만, editorial 은 왼쪽 강조 띠 뒤, 나머지는 면·테두리 안 */
+function calloutPad(fam: ListFamily): { padX: number; padY: number } {
+  if (fam === 'hairline') return { padX: 0, padY: 18 };
+  if (fam === 'editorial') return { padX: 36, padY: 18 };
+  return { padX: 40, padY: 26 };
 }
 
 function paragraphs(parts: CalloutPart[]): string[] {
@@ -277,10 +282,17 @@ export function drawCallout(c: Kit & { slide: DeckSlide }, at: { x: number; y: n
   const fam = listFamily(d);
   const px = o.px ?? d.tokens.type.body;
   const h = calloutHeight(c, at.w, parts, px);
-  const padX = fam === 'hairline' ? 0 : 40;
+  const { padX } = calloutPad(fam);
   const shape = { objectName: o.name ?? `part:callout-${fam}`, x: s.x(at.x), y: s.y(at.y), w: s.x(at.w), h: s.y(h) };
   const hair = Math.max(0.5, s.pt(1));
-  if (fam === 'hairline') {
+  if (fam === 'editorial') {
+    // 왼쪽 강조색 띠 하나(면 없음)
+    slide.addShape(pptx.ShapeType.rect, { ...shape, w: s.x(6), fill: { color: C('accent') }, line: { color: C('accent'), width: 0 } });
+  } else if (fam === 'consult') {
+    // 「결정 사항」 상자 — 옅은 면 + 왼쪽 남색 띠
+    slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('surface') }, line: { color: C('surface'), width: 0 } });
+    slide.addShape(pptx.ShapeType.rect, { x: s.x(at.x), y: s.y(at.y), w: s.x(10), h: s.y(h), fill: { color: C('accent') }, line: { color: C('accent'), width: 0 } });
+  } else if (fam === 'hairline') {
     for (const ly of [at.y, at.y + h]) slide.addShape(pptx.ShapeType.line, { x: s.x(at.x), y: s.y(ly), w: s.x(at.w), h: 0, line: { color: C(ly === at.y ? 'rule' : 'line'), width: ly === at.y ? s.pt(2) : hair } });
   } else if (fam === 'grid') slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('bg') }, line: { color: C('accent'), width: hair } });
   else if (fam === 'rowcard') slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('bg') }, line: { color: C('ink'), width: s.pt(d.tokens.lines.rule) } });

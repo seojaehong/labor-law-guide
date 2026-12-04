@@ -55,7 +55,7 @@ export type { DeckPhoto, PhotoSide } from './pptx/photo';
 export type { BroadcastOptions, BroadcastSlideInfo, OpinionResult } from './pptx/broadcast';
 export type { EducationCase, EducationCourse, EducationOptions, EducationQuiz, EducationSlideInfo, EducationSnapshot, EducationSummary } from './pptx/education';
 export type { TbmSnapshot, TbmTask, TbmHazard, TbmAcceptability, TbmOptions, TbmSlideInfo, TbmPick } from './pptx/tbm';
-// 덱 디자인 프리셋(quiet·field·app·report·story) — 프리셋 데이터와 「이 스냅숏을 담을 수 있나」 거르기
+// 덱 디자인 프리셋(기본 editorial·consulting · 숨김 quiet·field·app·report·story) — 프리셋 데이터와 「이 스냅숏을 담을 수 있나」 거르기
 export { DESIGN_IDS, DESIGN_DECK_KINDS, DESIGN_VISIBILITY, getDeckDesign, designsFor, designErrors, contrastRatio } from './pptx/design/index';
 export type { DesignId, DesignDeckKind, DeckDesign, DesignFit, DesignVisibility } from './pptx/design/index';
 // 덱 디자인 선택지 — 고를 수 있는 프리셋·디자인 기능 축의 JSON 스키마와 값 검사(둘 다 던지지 않는다)

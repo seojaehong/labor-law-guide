@@ -1,7 +1,7 @@
 // 덱 디자인 선택지 — 프리셋 목록 구분(기본/숨김) · 고를 수 있는 선택지를 기계가 읽는 JSON 스키마(draft-07)로 · 값 검사기.
 // 기존 5종(quiet·field·app·report·story)은 숨김(legacy) — 이름으로 부르면 그대로 작동하고 선택지 스키마에는 싣지 않는다.
-// 새 기본 5종 이름은 그리기 전이라 엔진에 두지 않는다(이 시험에만) — 부를 수도 고를 수도 없다. 디자인 기능 축(variant·palette·density·icons·schedule)은
-// 정의와 값 검사만 있고 아직 덱에 적용하지 않는다(applied 목록 밖). 입구 함수는 던지지 않는다.
+// 보이는 기본 프리셋 = editorial·consulting(P2 에서 그려 등록). 남은 새 기본 이름(safety·dashboard·friendly)은 그리기 전이라 엔진에 두지 않는다(이 시험에만) — 부를 수도 고를 수도 없다.
+// 디자인 기능 축(variant·palette·density·icons·schedule)은 정의와 값 검사만 있고 아직 덱에 적용하지 않는다(applied 목록 밖). 입구 함수는 던지지 않는다.
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +14,10 @@ import { registerOffice } from '../../tools/k-labor/groups/office.mjs';
 import { finalSnapshotForDesign } from './office-pptx-design.fixture';
 
 const AXES = ['variant', 'palette', 'density', 'icons', 'schedule'];
-/** 다음 기본 프리셋 5종의 이름(안전 표지 · 대시보드 · 에디토리얼 · 컨설팅 보고서 · 친근한 카드) — 그리기 전이라 엔진에는 없다 */
-const NEXT_DEFAULT_DESIGN_IDS = ['safety', 'dashboard', 'editorial', 'consulting', 'friendly'] as const;
+/** 그려 등록한 기본 프리셋(에디토리얼 · 컨설팅 보고서) */
+const DRAWN_DEFAULT_IDS = ['editorial', 'consulting'] as const;
+/** 남은 새 기본 프리셋 이름(안전 표지 · 대시보드 · 친근한 카드) — 그리기 전이라 엔진에는 없다 */
+const NEXT_DEFAULT_DESIGN_IDS = ['safety', 'dashboard', 'friendly'] as const;
 
 // Ajv 8 — 루트 ajv 는 6 판(모르는 키워드를 그냥 지나간다)이라 MCP SDK 아래 8 판을 쓴다(의존성 추가 없음)
 const sdkRequire = createRequire(createRequire(import.meta.url).resolve('@modelcontextprotocol/sdk/package.json'));
@@ -25,16 +27,17 @@ const AjvMod = sdkRequire('ajv') as { default?: unknown };
 const Ajv = (AjvMod.default ?? AjvMod) as new (o?: Record<string, unknown>) => { compile(s: object): AjvValidate };
 
 describe('프리셋 목록 구분', () => {
-  it('기존 5종은 숨김(legacy) — DESIGN_IDS·이름 호출은 그대로', () => {
-    expect([...DESIGN_IDS]).toEqual(['quiet', 'field', 'app', 'report', 'story']);
-    expect({ ...DESIGN_VISIBILITY }).toEqual({ quiet: 'legacy', field: 'legacy', app: 'legacy', report: 'legacy', story: 'legacy' });
+  it('기존 5종은 숨김(legacy) — DESIGN_IDS·이름 호출은 그대로, 이름을 안 주면 보이는 것만', () => {
+    expect([...DESIGN_IDS]).toEqual(['quiet', 'field', 'app', 'report', 'story', 'editorial', 'consulting']);
+    expect({ ...DESIGN_VISIBILITY }).toEqual({ quiet: 'legacy', field: 'legacy', app: 'legacy', report: 'legacy', story: 'legacy', editorial: 'default', consulting: 'default' });
     expect(Object.isFrozen(DESIGN_VISIBILITY)).toBe(true);
     for (const id of DESIGN_IDS) expect(getDeckDesign(id).id).toBe(id);
-    expect(designsFor(finalSnapshotForDesign()).map((f) => f.id)).toEqual([...DESIGN_IDS]);
+    expect(designsFor(finalSnapshotForDesign()).map((f) => f.id)).toEqual([...DRAWN_DEFAULT_IDS]);
+    expect(designsFor(finalSnapshotForDesign(), ['quiet', 'story']).map((f) => f.id)).toEqual(['quiet', 'story']);
   });
 
-  it('보이는 프리셋은 지금 없다 — 새 기본 5종을 그려 등록하기 전까지', () => {
-    expect(visibleDesignIds()).toEqual([]);
+  it('보이는 프리셋 = editorial·consulting', () => {
+    expect(visibleDesignIds()).toEqual([...DRAWN_DEFAULT_IDS]);
   });
 
   it('그리기 전 프리셋 이름·등록 절차는 엔진(배포 타입·묶음)에 두지 않는다', () => {
@@ -48,7 +51,7 @@ describe('프리셋 목록 구분', () => {
     }
   });
 
-  it('새 기본 5종 이름은 그리기 전이라 부를 수도 고를 수도 없다', () => {
+  it('남은 새 기본 이름은 그리기 전이라 부를 수도 고를 수도 없다 · 그린 둘은 MCP 에서 고를 수 있고 설명에 숨김 이름이 없다', () => {
     const schema = JSON.stringify(describeDeckDesignOptions());
     let designEnum: { safeParse(v: unknown): { success: boolean } } | undefined;
     registerOffice({
@@ -56,6 +59,21 @@ describe('프리셋 목록 구분', () => {
         if (name === 'make_tbm_pptx') designEnum = cfg.inputSchema?.design as typeof designEnum;
       },
     });
+    let designDesc = '';
+    registerOffice({
+      registerTool(name: string, cfg: { inputSchema?: Record<string, unknown> }) {
+        if (name === 'make_tbm_pptx') designDesc = (cfg.inputSchema?.design as { description?: string }).description ?? '';
+      },
+    });
+    for (const id of DRAWN_DEFAULT_IDS) {
+      expect(designEnum!.safeParse(id).success, id).toBe(true);
+      expect(designDesc, id).toContain(id);
+    }
+    // 숨김 이름은 받되(호환) 설명에 싣지 않는다
+    for (const id of DESIGN_IDS.filter((x) => DESIGN_VISIBILITY[x] === 'legacy')) {
+      expect(designEnum!.safeParse(id).success, id).toBe(true);
+      expect(designDesc, id).not.toContain(id);
+    }
     for (const id of NEXT_DEFAULT_DESIGN_IDS) {
       expect(isDesignId(id), id).toBe(false);
       expect((DESIGN_IDS as readonly string[]).includes(id), id).toBe(false);
@@ -72,14 +90,15 @@ describe('describeDeckDesignOptions — 선택지 JSON 스키마', () => {
   it('draft-07 객체 스키마 · 모르는 칸 금지 · 축마다 제목·설명 · 적용 여부는 스키마 밖 applied 목록', () => {
     const d = describeDeckDesignOptions();
     expect(Object.keys(d)).toEqual(['schema', 'applied']);
-    // 지금 덱 만들기에 적용되는 축은 없다(기능 축은 값 검사만)
-    expect(d.applied).toEqual([]);
+    // 지금 덱 만들기에 적용되는 축은 design 뿐(기능 축은 값 검사만)
+    expect(d.applied).toEqual(['design']);
     const s = d.schema;
     expect(s.$schema).toBe('http://json-schema.org/draft-07/schema#');
     expect(s.type).toBe('object');
     expect(s.additionalProperties).toBe(false);
-    // 보이는 프리셋이 없으면 design 축을 싣지 않는다(빈 enum 은 스키마 검사기가 거절한다)
-    expect(Object.keys(s.properties)).toEqual(AXES);
+    // design 축 enum 은 보이는 프리셋만(빈 enum 이면 축을 싣지 않는다 — 스키마 검사기가 거절한다)
+    expect(Object.keys(s.properties)).toEqual(['design', ...AXES]);
+    expect(s.properties.design.enum).toEqual([...DRAWN_DEFAULT_IDS]);
     for (const [k, p] of Object.entries(s.properties)) {
       expect(typeof p.title, k).toBe('string');
       expect(p.description.length, k).toBeGreaterThan(10);
@@ -102,7 +121,7 @@ describe('describeDeckDesignOptions — 선택지 JSON 스키마', () => {
     const b = describeDeckDesignOptions();
     expect(b.schema.properties.density.enum).toEqual(['compact', 'normal', 'airy']);
     expect(b.schema.title).not.toBe('바뀜');
-    expect(b.applied).toEqual([]);
+    expect(b.applied).toEqual(['design']);
   });
 
   it(`Ajv 8 기본 설정(strict)으로 compile 되고, 판정이 값 검사기와 같다(숨김 프리셋 이름만 예외) — Ajv ${AJV_VERSION}`, () => {
@@ -123,10 +142,12 @@ describe('describeDeckDesignOptions — 선택지 JSON 스키마', () => {
       { schedule: 'gantt' },
       { colour: 'red' },
       { design: 'safety' },
+      { design: 'editorial' },
+      { design: 'consulting', density: 'airy' },
     ];
     for (const v of values) expect(deckDesignOptionErrors(v).length === 0, JSON.stringify(v)).toBe(validate(v));
     // 숨김 프리셋 이름 — 스키마(고르는 목록)에는 없고 검사기(이름 호출 호환)는 받는다. 일부러 갈린다
-    for (const id of DESIGN_IDS) {
+    for (const id of DESIGN_IDS.filter((x) => DESIGN_VISIBILITY[x] === 'legacy')) {
       expect(validate({ design: id }), id).toBe(false);
       expect(deckDesignOptionErrors({ design: id }), id).toEqual([]);
     }

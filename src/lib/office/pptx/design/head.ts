@@ -4,7 +4,11 @@
 //   pill-meta  회색 알약 머리줄 + 굵은 제목(app)
 //   ribbon     전폭 남색 띠 + 명조 제목 + 겹줄(report)
 //   capsule    테두리 캡슐 라벨 + 굵은 제목(story)
+//   masthead   굵은 머리줄 + 2px 먹선 · 결론 제목 위 작은 강조 줄 · 바닥 장 번호(editorial)
+//   action     머리줄 오른쪽 남색 탭 · 남색 결론 제목 + 3px 남색 선(consulting)
 // 고르면 본문 시작 y·좌우 끝이 다시 계산된다(HeadBox).
+// 결론 제목(conclusion) — masthead·action 만 쓴다. 한 번 줄여 한 줄에 들 때만 제목 자리에 두고 원래 장 제목은 작은 줄(kicker)로 내린다.
+// 들지 않으면 원래 제목 그대로(평제목). 다른 모양은 받지 않는다(출력 그대로).
 import type { DeckPptx, DeckSlide } from './slide-types';
 import { capacityOf, textUnits } from '../text-units';
 import { LINE_H, wrapLines } from './b3-geometry';
@@ -43,6 +47,38 @@ export interface HeadArgs {
   grow?: boolean;
   /** 머리줄 오른쪽 상태 배지(회의 덱 「초안」·「확정 vN」) — 글자색 = 상태색, 바탕 = bg(대비 짝 검사 대상) */
   badge?: { text: string; tone: 'positive' | 'caution' };
+  /** 결론 제목 — 입력에서 센 수·입력 글로만 만든 한 줄(덱이 만든다). masthead·action 머리만 쓴다 */
+  conclusion?: string;
+}
+
+/** 결론 제목을 쓰는 머리 모양 */
+const CONCLUSION_SHAPES: ReadonlySet<string> = new Set(['masthead', 'action']);
+/** masthead 작은 줄 글자(px) */
+const KICKER_PX = 26;
+/** action 탭 글자(px) · 탭 폭 = 글 폭 + 안쪽 여백(왼쪽 20 · 화살 36 · 여유) · 최대 폭 */
+const TAB_PX = 20;
+const TAB_PAD = 96;
+const TAB_MAX = 720;
+const tabWidthPx = (text: string) => textUnits(text) * TAB_PX + TAB_PAD;
+
+/**
+ * 이 머리가 제목 자리에 둘 글 — 결론 제목이 있고 모양이 masthead·action 이며 결론이 한 번 줄여 한 줄에 들고
+ * 원래 제목(작은 줄·탭)과 머리줄도 한 줄에 들 때만 { title: 결론, kicker: 원래 제목 }. 아니면 원래 제목 그대로
+ */
+export function headTitle(d: DeckDesign, s: DesignScale, a: { title: string; conclusion?: string; headline?: unknown; meta?: string; badge?: { text: string } }): { title: string; kicker?: string } {
+  const c = a.conclusion?.trim();
+  if (!c || a.headline || !CONCLUSION_SHAPES.has(d.head.shape)) return { title: a.title };
+  if (!fitHeadTitle(d, s, c).fits) return { title: a.title };
+  const W = d.head.right - d.head.left;
+  if (d.head.shape === 'masthead') {
+    if (capacityOf(s.x(W), s.pt(KICKER_PX), 1) < textUnits(a.title)) return { title: a.title };
+  } else {
+    const tab = tabWidthPx(a.title);
+    if (tab > TAB_MAX) return { title: a.title };
+    const badgeW = a.badge ? badgeWidthPx(d, a.badge.text) + 24 : 0;
+    if (a.meta !== undefined && capacityOf(s.x(W - badgeW - tab - 24), s.pt(d.tokens.type.meta), 1) < textUnits(a.meta)) return { title: a.title };
+  }
+  return { title: c, kicker: a.title };
 }
 
 export type HeadlinePart = { text: string; accent?: boolean; breakLine?: boolean };
@@ -73,16 +109,17 @@ export function color(d: DeckDesign, k: DesignColorKey): string {
 }
 
 /** grow 머리에서 늘린 제목·요점 줄 높이(px) — 그리기(drawHead)와 장 나누기(bodyRoomFor)가 같이 쓴다 */
-export function headGrowth(d: DeckDesign, s: DesignScale, a: { title: string; lead?: string; grow?: boolean; headline?: unknown }): { titleExtra: number; titleLines: number; leadExtra: number } {
+export function headGrowth(d: DeckDesign, s: DesignScale, a: HeadTitleArgs & { lead?: string; grow?: boolean }): { titleExtra: number; titleLines: number; leadExtra: number } {
   let titleExtra = 0;
   let titleLines = 1;
   let leadExtra = 0;
   if (!a.grow) return { titleExtra, titleLines, leadExtra };
   if (!a.headline) {
-    const f = fitHeadTitle(d, s, a.title);
+    const title = headTitle(d, s, a).title;
+    const f = fitHeadTitle(d, s, title);
     if (!f.fits) {
       const px = f.pt / (s.k * 72);
-      titleLines = wrapLines(a.title, capacityOf(f.wIn, f.pt, 1));
+      titleLines = wrapLines(title, capacityOf(f.wIn, f.pt, 1));
       titleExtra = Math.max(0, titleLines * px * LINE_H - d.head.titleH);
     }
   }
@@ -93,8 +130,10 @@ export function headGrowth(d: DeckDesign, s: DesignScale, a: { title: string; le
   return { titleExtra, titleLines, leadExtra };
 }
 
-/** 이 머리(제목·요점 줄) 아래 본문 높이(px) — 바닥줄 위까지 */
-export function bodyRoomFor(d: DeckDesign, s: DesignScale, a: { title: string; lead?: string; grow?: boolean }): number {
+type HeadTitleArgs = Parameters<typeof headTitle>[2];
+
+/** 이 머리(제목·요점 줄) 아래 본문 높이(px) — 바닥줄 위까지. 결론 제목을 주지 않으면 원래 제목으로 잰다(결론은 한 줄이라 그보다 넓지 않다) */
+export function bodyRoomFor(d: DeckDesign, s: DesignScale, a: HeadTitleArgs & { lead?: string; grow?: boolean }): number {
   const g = headGrowth(d, s, a);
   const top = (a.lead ? d.head.bodyTopWithLead : d.head.bodyTop) + g.titleExtra + g.leadExtra;
   return (s.H - s.y(1080 - d.foot.y) - s.y((d.foot.rule ? d.foot.rulePx + 8 : 0) + 16)) / s.k - top;
@@ -113,8 +152,25 @@ export function drawHead(pptx: DeckPptx, slide: Slide, d: DeckDesign, s: DesignS
   slide.background = { color: C('bg') };
   const metaOpts = { fontFace, fontSize: s.pt(t.meta), color: C('ink2'), valign: 'middle' as const, margin: 0, fit: 'none' as const };
   const { titleExtra, titleLines, leadExtra } = headGrowth(d, s, a);
+  const shown = headTitle(d, s, a);
 
-  if (h.shape === 'left-band') {
+  if (h.shape === 'masthead') {
+    // 굵은 머리줄 + 2px 먹선(전폭) · 결론 제목이면 원래 장 제목을 강조색 작은 줄로
+    slide.addText(a.meta, { ...metaOpts, x: L, y: s.y(h.metaY), w: metaR - L, h: s.y(h.metaH), bold: true, color: C('ink') });
+    slide.addShape(pptx.ShapeType.rect, { objectName: 'head:masthead', x: L, y: s.y(h.metaY + h.metaH + 6), w: R - L, h: s.y(2), fill: { color: C('rule') }, line: { color: C('rule'), width: 0 } });
+    if (shown.kicker) slide.addText(shown.kicker, { objectName: 'head:kicker', x: L, y: s.y(h.kickerY!), w: R - L, h: s.y(h.kickerH!), fontFace, fontSize: s.pt(KICKER_PX), bold: true, color: C('accentText'), valign: 'middle', margin: 0, fit: 'none' });
+  } else if (h.shape === 'action') {
+    // 머리줄(왼쪽) · 결론 제목이면 원래 장 제목을 남색 탭(오른쪽, 배지 왼쪽)에 · 제목 아래 3px 남색 선
+    const tabR = a.badge ? h.right - badgeW - 24 : h.right;
+    const tabW = shown.kicker ? tabWidthPx(shown.kicker) : 0;
+    const metaEnd = shown.kicker ? s.x(tabR - tabW - 24) : metaR;
+    slide.addText(a.meta, { ...metaOpts, x: L, y: s.y(h.metaY), w: metaEnd - L, h: s.y(h.metaH) });
+    if (shown.kicker) {
+      slide.addShape(pptx.ShapeType.homePlate, { objectName: 'head:kicker-tab', x: s.x(tabR - tabW), y: s.y(h.metaY), w: s.x(tabW), h: s.y(h.metaH), fill: { color: C('accent') }, line: { color: C('accent'), width: 0 } });
+      slide.addText(shown.kicker, { objectName: 'head:kicker', x: s.x(tabR - tabW + 20), y: s.y(h.metaY), w: s.x(tabW - 56), h: s.y(h.metaH), fontFace, fontSize: s.pt(TAB_PX), bold: true, color: C('onAccent'), valign: 'middle', margin: 0, fit: 'none' });
+    }
+    slide.addShape(pptx.ShapeType.rect, { objectName: 'head:action', x: L, y: s.y(h.titleY + h.titleH + titleExtra + 6), w: R - L, h: s.y(3), fill: { color: C('accent') }, line: { color: C('accent'), width: 0 } });
+  } else if (h.shape === 'left-band') {
     slide.addShape(pptx.ShapeType.rect, { objectName: 'head:left-band', x: 0, y: 0, w: s.x(h.bandW!), h: s.H, fill: { color: C('headBand') }, line: { color: C('headBand'), width: 0 } });
     slide.addText(String(a.no).padStart(2, '0'), { x: 0, y: s.y(h.bandNumberY!), w: s.x(h.bandW!), h: s.y(h.bandNumberPx! * 1.2), fontFace, fontSize: s.pt(h.bandNumberPx!), bold: true, color: C('onHeadBand'), align: 'center', valign: 'middle', margin: 0 });
     slide.addShape(pptx.ShapeType.rect, { x: s.x((h.bandW! - 56) / 2), y: s.y(h.bandNumberY! + h.bandNumberPx! * 1.2 + 28), w: s.x(56), h: s.y(8), fill: { color: C('onHeadBand') }, line: { color: C('onHeadBand'), width: 0 } });
@@ -149,12 +205,12 @@ export function drawHead(pptx: DeckPptx, slide: Slide, d: DeckDesign, s: DesignS
       { objectName: 'title', x: L, y: s.y(h.headlineY), w: R - L, h: s.y(h.headlineH!), fontFace, fontSize: s.pt(96), bold: true, valign: 'top', margin: 0, lineSpacingMultiple: 1.1 },
     );
   } else {
-    const f = fitHeadTitle(d, s, a.title);
+    const f = fitHeadTitle(d, s, shown.title);
     titleShrunk = f.pt < s.pt(d.tokens.type.title);
     titleFits = f.fits || titleLines > 1;
     if (titleLines > 1)
-      slide.addText(a.title, { objectName: 'title', x: L, y: s.y(h.titleY), w: R - L, h: s.y(h.titleH + titleExtra), fontFace: titleFace, fontSize: f.pt, bold: true, color: C(h.titleColor), valign: 'top', margin: 0, fit: 'none' });
-    else slide.addText(a.title, { objectName: 'title', x: L, y: s.y(h.titleY), w: R - L, h: s.y(h.titleH), fontFace: titleFace, fontSize: f.pt, bold: true, color: C(h.titleColor), valign: 'middle', margin: 0, fit: 'none' });
+      slide.addText(shown.title, { objectName: 'title', x: L, y: s.y(h.titleY), w: R - L, h: s.y(h.titleH + titleExtra), fontFace: titleFace, fontSize: f.pt, bold: true, color: C(h.titleColor), valign: 'top', margin: 0, fit: 'none' });
+    else slide.addText(shown.title, { objectName: 'title', x: L, y: s.y(h.titleY), w: R - L, h: s.y(h.titleH), fontFace: titleFace, fontSize: f.pt, bold: true, color: C(h.titleColor), valign: 'middle', margin: 0, fit: 'none' });
   }
   if (a.lead) {
     slide.addText(a.lead, { x: L, y: s.y(h.leadY + titleExtra), w: R - L, h: s.y(h.leadH + leadExtra), fontFace, fontSize: s.pt(t.note), color: C('ink2'), valign: leadExtra ? 'top' : 'middle', margin: 0 });
@@ -170,7 +226,10 @@ export function drawHead(pptx: DeckPptx, slide: Slide, d: DeckDesign, s: DesignS
   const fy = s.H - s.y(1080 - f.y);
   if (f.rule) slide.addShape(pptx.ShapeType.rect, { objectName: 'foot:rule', x: L, y: fy - s.y(f.rulePx + 8), w: R - L, h: s.y(f.rulePx), fill: { color: f.rulePx > 2 ? C('ink') : C('line') }, line: { color: f.rulePx > 2 ? C('ink') : C('line'), width: 0 } });
   const footOpts = { fontFace, fontSize: Math.max(8, s.pt(d.tokens.type.meta) - 2), color: C(f.color), valign: 'middle' as const, margin: 0 };
-  slide.addText(a.footLeft, { ...footOpts, objectName: 'foot:left', x: L, y: fy, w: (R - L) / 2, h: s.y(f.h) });
+  // masthead — 바닥줄 왼쪽에 강조색 장 번호 두 자리, 그 오른쪽에 바닥줄 글
+  const numW = h.shape === 'masthead' ? s.x(72) : 0;
+  if (numW) slide.addText(String(a.no).padStart(2, '0'), { ...footOpts, objectName: 'foot:no', x: L, y: fy, w: numW, h: s.y(f.h), bold: true, color: C('accentText') });
+  slide.addText(a.footLeft, { ...footOpts, objectName: 'foot:left', x: L + numW, y: fy, w: (R - L) / 2 - numW, h: s.y(f.h) });
   slide.addText(a.footRight, { ...footOpts, objectName: 'foot:right', x: L + (R - L) / 2, y: fy, w: (R - L) / 2, h: s.y(f.h), align: 'right' });
 
   const top = s.y((a.lead ? h.bodyTopWithLead : h.bodyTop) + titleExtra + leadExtra);

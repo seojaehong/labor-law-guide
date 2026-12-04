@@ -3,7 +3,7 @@
 // 줄 수 = capacityOf(한 줄 글자 수 추정, 보수적) · 줄 높이 = 1.2 × 글자 크기(× 줄간격). 261128 PowerPoint 실측(BoundHeight)과 맞춘 값.
 // 좌표는 1920×1080 시안 px. fs·네트워크 없음.
 import { capacityOf, textUnits } from '../text-units';
-import type { DeckDesign, DesignScale } from './index';
+import type { B3Part, DeckDesign, DesignScale } from './index';
 
 export const LINE_H = 1.2;
 
@@ -71,16 +71,24 @@ interface Opt {
   count: number;
 }
 
+/** 표로 그리는 대책 장 부품 — 칸 좌우 여백(px) · 머리 행 높이(px) · 위험 글 앞 점(●) */
+export const B3_TABLES: Partial<Record<B3Part, { pad: number; headH: number; dot: boolean }>> = Object.freeze({
+  'hairline-table': { pad: 12, headH: 60, dot: true },
+  'report-grid': { pad: 36, headH: 76, dot: false },
+  'ledger-table': { pad: 12, headH: 60, dot: false },
+  'action-table': { pad: 24, headH: 64, dot: false },
+});
+
 /** 글 칸마다 폭·크기·시안 줄 수·필요 줄 수 */
 export function b3Fields(d: DeckDesign, s: DesignScale, a: B3Text, o: Opt): FieldFit[] {
   const slot = d.slots.B3;
   const px = o.shrunk ? slot.textPxShrunk : slot.textPx;
   const f = (field: B3Field, text: string, wPx: number, size: number, lines: number): FieldFit => ({ field, text, wPx, px: size, lines, need: linesOf(text, wPx, size, s) });
-  if (slot.part === 'hairline-table' || slot.part === 'report-grid') {
-    const report = slot.part === 'report-grid';
-    const pad = report ? 36 : 12;
+  const table = B3_TABLES[slot.part];
+  if (table) {
+    const pad = table.pad;
     return [
-      f('risk', report ? a.risk : `● ${a.risk}`, slot.cols[0] - 2 * pad, px, 2),
+      f('risk', table.dot ? `● ${a.risk}` : a.risk, slot.cols[0] - 2 * pad, px, 2),
       f('measure', a.measure, slot.measureW, px, slot.measureMaxLines),
       f('owner', a.owner, slot.cols[2] - 2 * pad, px, 1),
     ];
@@ -145,7 +153,8 @@ export function b3PageLayout(d: DeckDesign, s: DesignScale, items: B3Text[], o: 
   };
   const lh = (x: FieldFit, spc = 1) => x.need * LINE_H * x.px * spc;
 
-  if (slot.part === 'hairline-table' || slot.part === 'report-grid') {
+  const table = B3_TABLES[slot.part];
+  if (table) {
     const mv = tableMarginPx(s);
     const rows = items.map((a) => {
       const fields = fitsOf(a);
@@ -153,7 +162,7 @@ export function b3PageLayout(d: DeckDesign, s: DesignScale, items: B3Text[], o: 
       const h = Math.max(itemH, need);
       return { h, grown: h > itemH, fields, riskH: h, measureH: h, ownerH: h, subY: 0 };
     });
-    const headH = slot.part === 'report-grid' ? 76 : 60;
+    const headH = table.headH;
     const moreH = o.more ? Math.min(itemH, 88) : 0;
     return { items: rows, moreH, total: headH + rows.reduce((t, r) => t + r.h, 0) + moreH, cardW: slot.w };
   }

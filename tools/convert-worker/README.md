@@ -73,12 +73,12 @@ content-type: application/json
 | `pptx.meeting` | — | 필요 | `{snapshot, kind?, fontFace?, layout?, design?}` — 위험성평가 회의 덱 | k-labor/office |
 | `pptx.extract` | 필요 | — | — | k-labor/office |
 | `pptx.tbm` | — | 필요 | `{snapshot, maxHazards?, signatureRows?, fontFace?, layout?, design?}` — 작업 전 안전점검(TBM) 카드 덱 | k-labor/office |
-| `pptx.broadcast` | — | 필요 | `{snapshot(확정 회의 스냅숏), signatureRows?, fontFace?, layout?, design?(quiet·field·app·report·story)}` — 회의 결과 전파본 | k-labor/office |
+| `pptx.broadcast` | — | 필요 | `{snapshot(확정 회의 스냅숏), signatureRows?, fontFace?, layout?, design?(editorial·consulting)}` — 회의 결과 전파본 | k-labor/office |
 | `pptx.education` | — | 필요 | `{snapshot(교안 스냅숏), topN?, signatureRows?, fontFace?, layout?, design?}` — 위험성평가 교육 교안(규칙 별표 5 제1호 가목·다목) | k-labor/office |
 | `docx.extract` | 필요 | — | — — 문단·표 글자와 표시(변경 추적·취소선·색·형광펜·메모·각주) 경고, 구조가 깨지면 `data.needsReview` | k-labor/office |
 | `docx.make` | — | 필요 | `{markdown, preset?, orientation?, pageBreak?, footer?}` — 마크다운 → 워드 | k-labor/office |
 
-위험요인 덱 op(`pptx.meeting`·`pptx.broadcast` 의 `snapshot.hazards[]`, `pptx.tbm` 의 `snapshot.tasks[].hazards[]`, `pptx.education` 의 `snapshot.hazards[]`)은 선택 칸 `residualFrequency`·`residualSeverity`(대책 뒤 빈도·강도, 1~5 정수 — 둘 다 주거나 둘 다 비운다, null = 없음)를 받는다. 지금은 검사만 하고 장에 그리지 않는다. 어기면 422 INVALID_ARGS.
+위험요인 덱 op(`pptx.meeting`·`pptx.broadcast` 의 `snapshot.hazards[]`, `pptx.tbm` 의 `snapshot.tasks[].hazards[]`, `pptx.education` 의 `snapshot.hazards[]`)은 선택 칸 `residualFrequency`·`residualSeverity`(대책 뒤 빈도·강도, 1~5 정수 — 둘 다 주거나 둘 다 비운다, null = 없음)를 받는다. `design` 이 editorial·consulting 이면 대책 전 빈도·강도가 있고 대책 뒤 점수(빈도×강도)가 대책 전 이하일 때만 회의·전파 덱에 싣는다(대책 전 빈도·강도가 없거나 대책 뒤가 더 크면 빼고 warnings, TBM·교안은 검사만). 어기면 422 INVALID_ARGS.
 
 덱 사진 — `pptx.meeting`·`pptx.broadcast` 의 `snapshot.photos[]`(side `before`·`after` = 전회 조치 id 의 조치 전·후, `site` = 위험요인 id 의 현장 사진)와 `pptx.tbm`·`pptx.education` 의 `snapshot.photos[]`(side `site` 만, TBM 은 실을 작업 `taskId?` 도)는 같은 모양 `{itemId, side, data, mime?, caption?}` 이다 — `data` = PNG·JPEG base64(데이터 URL 머리 없이), `mime` 이 없으면 바이트로 판정, `caption` = 200자까지(사진 곁 글이자 대체 텍스트), 200장까지. 작업자는 사진 경로(`file`)를 읽지 않는다 — `data` 로 준다. 받는 형식 = PNG·JPEG, HEIC 는 부르는 쪽에서 JPEG 로(아이폰 HEIC·AVIF·WebP·GIF·TIFF·BMP 는 형식 이름을 알려 주는 422 INVALID_ARGS). 엔진은 머리·구조까지 읽고(픽셀은 풀지 않는다) 깨진 사진·`mime` 불일치·가로세로 비 50:1 초과·화소 1억 초과·`side` 잘못은 422 INVALID_ARGS(PUT 없음). 실을 때 EXIF(위치·기기)·XMP·글 덩어리를 걷어 내고 EXIF 방향대로 돌려 원본 비율로 싣는다. 현장 사진은 덱에 실린 위험요인(회의 신규·변경 위험요인 — 전 검토안 P6 뒤·확정본 F4 뒤·전파본 B2 뒤, TBM 작업 카드, 교안 E3)의 것만, 조치 전·후는 완료된 전회 조치의 것만(전 검토안 P5·확정본 F4 뒤·전파본 B5 뒤) 싣고 나머지는 `warnings`.
 

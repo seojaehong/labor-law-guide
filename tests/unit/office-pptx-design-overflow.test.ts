@@ -343,7 +343,8 @@ describe('story 프리셋 규격 대조', () => {
 describe('한 건만으로도 본문 높이를 넘으면', () => {
   for (const id of DESIGN_IDS)
     it(`${id} — 원문 그대로 싣고 warnings 와 overflowEstimates 에 남긴다`, async () => {
-      const huge = LONG80.repeat(8);
+      // 12번 반복 — consulting(28px·넓은 대책 칸)은 8번 반복이 한 번 줄인 판 한 장에 든다
+      const huge = LONG80.repeat(12);
       const r = await makeBroadcastPptx(longSnap({ measure: huge, n: 1 }), { design: id });
       expect(r.ok).toBe(true);
       const no = r.slides.find((s) => s.code === 'B3')!.no;

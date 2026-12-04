@@ -9,6 +9,7 @@ import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
 import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { drawHead, summaryHeadline, type HeadlinePart } from './design/head';
+import { isP2Design } from './design/conclusion';
 import { drawB1, type Kpi } from './design/parts';
 import { koSlide } from './design/lang';
 import { drawSign, type ListRow, type ListSpec } from './design/lists';
@@ -405,7 +406,9 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   const X = D.head.left;
   const BW = D.head.right - D.head.left;
   const meta = `안전보건교육 · ${course.label} · 위험성평가  ·  ${s.educationDate}`;
-  const page = (code: string, title: string, lead?: string, headline?: HeadlinePart[]): Page => {
+  // 결론 제목(보이는 기본 프리셋만) — 부르는 쪽이 입력에서 센 수·입력 글로 넘긴다. 숨김 프리셋은 받지 않는다
+  const p2 = isP2Design(D);
+  const page = (code: string, title: string, lead?: string, headline?: HeadlinePart[], conclusion?: string): Page => {
     const slide = koSlide(pptx.addSlide());
     const no = slides.length + 1;
     slides.push({ no, code, title });
@@ -417,6 +420,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
       headline,
       fontFace,
       grow: true,
+      conclusion: p2 ? conclusion : undefined,
       footLeft: `${s.site}  ·  위험성평가 교육`,
       footRight: `데이터 기준 ${s.basisDate}${s.cycle ? ` · ${s.cycle}` : ''} · ${EDUCATION_TEMPLATE_VERSION}   ${no}`,
     });
@@ -447,7 +451,8 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   {
     // app — 제목 자리에 두 줄 요약 문장(이 장의 허용 불가 수 · 없으면 평가한 수). 문장이 요점 줄을 대신한다
     const headline = summaryHeadline(D, S, summary.unacceptable ? [{ text: '평가한 위험요인 중', breakLine: true }, { text: `허용 불가 ${summary.unacceptable}건`, accent: true }, { text: '을 먼저 줄여요' }] : [{ text: '평가한 위험요인', breakLine: true }, { text: `${summary.total}건`, accent: true }, { text: '을 함께 살펴봐요' }]);
-    const p = page('E2', '평가 결과 한눈에', headline ? undefined : `평가한 위험요인 ${summary.total}건`, headline);
+    const sc = [summary.unacceptable ? `허용 불가 ${summary.unacceptable}건` : '', summary.conditional ? `조건부 ${summary.conditional}건` : ''].filter(Boolean).join(' · ');
+    const p = page('E2', '평가 결과 한눈에', headline ? undefined : `평가한 위험요인 ${summary.total}건`, headline, sc || undefined);
     const kpis: Kpi[] = [
       { key: 'unacceptable', label: '허용 불가 — 바로 줄여야 할 위험', value: String(summary.unacceptable), risk: true },
       // 고정 라벨은 가장 좁은 카드(quiet)에도 들게 짧게
@@ -501,7 +506,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
         { text: h.measures.length ? h.measures.join(' / ') : '-' },
       ],
     }));
-    listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead) });
+    listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead, undefined, shown.length ? `꼭 알아야 할 위험 ${shown.length}건` : undefined) });
   }
   // E3 현장 사진 — E3 에 실린 위험의 사진(side site)을 두 장씩
   drawSitePages(
@@ -548,7 +553,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
       roomPx: roomPxOf(D, S, true),
       spec: { code: 'E5', cols: [{ key: 'question', caption: '문제', ratio: 6 }, { key: 'answer', caption: '답 적는 칸', ratio: 3 }] },
       rows,
-      newPage: (pi, n) => page('E5', titled('확인 문제', pi, n), lead),
+      newPage: (pi, n) => page('E5', titled('확인 문제', pi, n), lead, undefined, quiz.length ? `확인 문제 ${quiz.length}개` : undefined),
     });
     if (quiz.length) {
       const notes = quiz.map((q, i) => `${i + 1}. ${q.answer?.trim() || '(답 미기재)'}`).join('\n');

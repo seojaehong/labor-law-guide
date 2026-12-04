@@ -1,12 +1,12 @@
 // 장 부품 — 전파 덱 B1(요약 수)·B3(대책) 을 프리셋의 부품 배치로 그린다.
-// B1: 큰 숫자+목록(quiet) · 2×2 타일(field) · 문장+칩(app) · 요약표(report) · 전후 2블록(story)
-// B3: 가는선 표(quiet) · 행 카드 흐름(field) · 체크리스트 카드(app) · 격자 표(report) · 기한 타임라인(story)
+// B1: 큰 숫자+목록(quiet) · 2×2 타일(field) · 문장+칩(app) · 요약표(report) · 전후 2블록(story) · 큰 숫자 가로줄(editorial) · 번호 목록+남색 판(consulting)
+// B3: 가는선 표(quiet) · 행 카드 흐름(field) · 체크리스트 카드(app) · 격자 표(report) · 기한 타임라인(story) · 장부 표(editorial) · 실행 표(consulting)
 // 부품마다 고유 도형 이름(objectName 'part:…')을 단다 — 시험과 PowerPoint 선택 창에서 부품을 찾는 표시.
 // 글은 입력 원문 그대로. 말줄임 없음 — 넘치면 한 번만 줄이고, 그래도 넘치면 넘침 후보로 돌려준다.
 import type { DeckPptx, DeckSlide } from './slide-types';
 import { HERO_BOX, shrinkToFit, type DeckDesign, type DesignScale } from './index';
 import { color, type HeadBox } from './head';
-import { b3PageLayout, STORY_GAP, wrapLines } from './b3-geometry';
+import { B3_TABLES, b3PageLayout, STORY_GAP, wrapLines } from './b3-geometry';
 import { capacityOf } from '../text-units';
 
 type Slide = DeckSlide;
@@ -69,6 +69,11 @@ export interface B1Options {
   mutedKey?: string;
   /** story 전후 블록 이름. 기본 「바뀐 것」→「정한 것」 */
   flowLabels?: [string, string];
+  /**
+   * 위험도 합계(대책 전 → 대책 뒤) — 센 위험요인 전부에 빈도·강도와 대책 뒤 값이 있고 대책 뒤가 대책 전 이하일 때만 부르는 쪽이 준다.
+   * numeral-row·findings-panel 만 그린다(다른 부품은 받지 않는다)
+   */
+  riskTotal?: { before: number; after: number; count: number };
 }
 
 export function drawB1(c: Ctx, kpis: Kpi[], o: B1Options = {}): PartResult {
@@ -175,6 +180,62 @@ export function drawB1(c: Ctx, kpis: Kpi[], o: B1Options = {}): PartResult {
     if (NOTE) slide.addShape(pptx.ShapeType.rect, { x: s.x(slot.x), y: s.y(slot.noteY), w: s.x(slot.w), h: s.y(100), fill: { color: C('bg') }, line: { color: C('accent'), width: Math.max(0.5, s.pt(1)) } });
     if (NOTE) r.checks.push({ ref: 'note', field: 'note', text: NOTE, wIn: s.x(slot.w - 80), pt: s.pt(t.note), lines: 2 });
     if (NOTE) slide.addText(NOTE, { x: s.x(slot.x + 40), y: s.y(slot.noteY), w: s.x(slot.w - 80), h: s.y(100), fontFace, fontSize: s.pt(t.note), color: C('ink'), valign: 'middle', margin: 0 });
+  } else if (slot.part === 'numeral-row') {
+    // editorial — 큰 숫자 가로 한 줄: 숫자 → 2px 먹선 → 라벨. 위험 수(0 아님)만 강조색
+    const n = kpis.length;
+    const gap = 48;
+    const cw = (slot.w - (n - 1) * gap) / n;
+    const vh = slot.valuePx * 1.2;
+    kpis.forEach((k, i) => {
+      const x = slot.x + i * (cw + gap);
+      const vw = Math.min(cw, slot.valueBoxW);
+      slide.addText(k.value, { objectName: i === 0 ? 'part:numeral-row' : undefined, x: s.x(x), y: s.y(slot.y), w: s.x(vw), h: s.y(vh), fontFace, fontSize: value(k, vw, slot.valuePx, slot.valueMinPx), bold: true, color: k.risk && k.value !== '0' ? C('accentText') : C('ink'), valign: 'bottom', margin: 0 });
+      slide.addShape(pptx.ShapeType.rect, { x: s.x(x), y: s.y(slot.y + vh + 16), w: s.x(cw), h: s.y(2), fill: { color: C('rule') }, line: noLine(C('rule')) });
+      slide.addText(k.label, { x: s.x(x), y: s.y(slot.y + vh + 36), w: s.x(cw), h: s.y(t.label * 1.2 * 3), fontFace, fontSize: s.pt(t.label), color: C('ink'), valign: 'top', margin: 0 });
+      r.checks.push({ ref: k.key, field: 'label', text: k.label, wIn: s.x(cw), pt: s.pt(t.label), lines: 3 });
+    });
+    if (o.riskTotal) {
+      const y = slot.y + vh + 36 + t.label * 1.2 * 3 + 40;
+      const text = `위험도 합계(빈도×강도) — 대책 전 ${o.riskTotal.before} → 대책 뒤 ${o.riskTotal.after} · 위험요인 ${o.riskTotal.count}건`;
+      slide.addText(
+        [
+          { text: '위험도 합계  ', options: { bold: true, color: C('accentText') } },
+          { text: `${o.riskTotal.before} → ${o.riskTotal.after}`, options: { bold: true, color: C('ink') } },
+          { text: `   대책 전 → 대책 뒤 · 위험요인 ${o.riskTotal.count}건 · 빈도×강도`, options: { color: C('ink2') } },
+        ],
+        { objectName: 'part:risk-total', x: s.x(slot.x), y: s.y(y), w: s.x(slot.w), h: s.y(t.label * 1.2 + 8), fontFace, fontSize: s.pt(t.label), valign: 'middle', margin: 0 },
+      );
+      r.checks.push({ ref: 'riskTotal', field: 'riskTotal', text, wIn: s.x(slot.w), pt: s.pt(t.label), lines: 1 });
+    }
+    note(slot.noteY, 44, t.note, C('ink2'));
+  } else if (slot.part === 'findings-panel') {
+    // consulting — 왼쪽 「핵심 내용」 번호 목록(번호 · 수 · 라벨) · 오른쪽 남색 판(위험도 합계, 없으면 강조 요약 수)
+    const pw = 600;
+    const gap = 64;
+    const lw = slot.w - pw - gap;
+    const headH = 52;
+    slide.addText('핵심 내용', { x: s.x(slot.x), y: s.y(slot.y), w: s.x(lw), h: s.y(headH - 12), fontFace, fontSize: s.pt(t.label), bold: true, color: C('accentText'), valign: 'top', margin: 0 });
+    const rowH = (slot.h - headH) / kpis.length;
+    const lx = slot.x + 96 + slot.valueBoxW + 24;
+    kpis.forEach((k, i) => {
+      const y = slot.y + headH + i * rowH;
+      slide.addText(String(i + 1).padStart(2, '0'), { x: s.x(slot.x), y: s.y(y), w: s.x(80), h: s.y(rowH), fontFace, fontSize: s.pt(t.label), bold: true, color: C('accentText'), valign: 'middle', margin: 0 });
+      slide.addText(k.value, { x: s.x(slot.x + 96), y: s.y(y), w: s.x(slot.valueBoxW), h: s.y(rowH), fontFace, fontSize: value(k, slot.valueBoxW, slot.valuePx, slot.valueMinPx), bold: true, color: k.risk && k.value !== '0' ? C('risk') : C('accent'), valign: 'middle', margin: 0 });
+      slide.addText(k.label, { x: s.x(lx), y: s.y(y), w: s.x(slot.x + lw - lx), h: s.y(rowH), fontFace, fontSize: s.pt(t.label), color: C('ink'), valign: 'middle', margin: 0 });
+      r.checks.push({ ref: k.key, field: 'label', text: k.label, wIn: s.x(slot.x + lw - lx), pt: s.pt(t.label), lines: 2 });
+      if (i < kpis.length - 1) slide.addShape(pptx.ShapeType.line, { x: s.x(slot.x), y: s.y(y + rowH), w: s.x(lw), h: 0, line: { color: C('line'), width: Math.max(0.5, s.pt(1)) } });
+    });
+    const px0 = slot.x + lw + gap;
+    slide.addShape(pptx.ShapeType.rect, { objectName: 'part:findings-panel', x: s.x(px0), y: s.y(slot.y), w: s.x(pw), h: s.y(slot.h), fill: { color: C('accent') }, line: noLine(C('accent')) });
+    const inW = pw - 96;
+    const key = o.riskTotal ? undefined : (kpis.find((k) => k.key === accentKey) ?? kpis[0]);
+    const label = o.riskTotal ? `위험도 합계(빈도×강도) · 위험요인 ${o.riskTotal.count}건` : key!.label;
+    const big: Kpi = o.riskTotal ? { key: 'riskTotal', label, value: `${o.riskTotal.before} → ${o.riskTotal.after}`, risk: false } : key!;
+    slide.addText(label, { x: s.x(px0 + 48), y: s.y(slot.y + 40), w: s.x(inW), h: s.y(t.label * 1.2 * 2), fontFace, fontSize: s.pt(t.label), bold: true, color: C('onAccent'), valign: 'top', margin: 0 });
+    r.checks.push({ ref: big.key, field: 'panelLabel', text: label, wIn: s.x(inW), pt: s.pt(t.label), lines: 2 });
+    slide.addText(big.value, { objectName: o.riskTotal ? 'part:risk-total' : undefined, x: s.x(px0 + 48), y: s.y(slot.y + 40 + t.label * 1.2 * 2 + 24), w: s.x(inW), h: s.y(t.num * 1.2), fontFace, fontSize: value(big, inW, t.num, slot.valueMinPx), bold: true, color: C('onAccent'), valign: 'middle', margin: 0 });
+    if (o.riskTotal) slide.addText('대책 전 → 대책 뒤', { x: s.x(px0 + 48), y: s.y(slot.y + 40 + t.label * 1.2 * 2 + 24 + t.num * 1.2 + 8), w: s.x(inW), h: s.y(t.note * 1.2 + 4), fontFace, fontSize: s.pt(t.note), color: C('onAccent'), valign: 'top', margin: 0 });
+    note(slot.noteY, 44, t.note, C('ink2'));
   } else {
     // before-after — 왼쪽 「바뀐 것」 → 화살표 → 오른쪽 「정한 것」(마지막 「다음으로 미룬 것」은 점선 위·보조색)
     const [before, ...after] = kpis;
@@ -249,7 +310,47 @@ export function drawB3Page(c: Ctx, box: HeadBox, items: ActionItem[], opt: { shr
     for (const x of f) r.checks.push({ ref: a.id, field: x.field, text: x.text, wIn: s.x(x.wPx), pt: s.pt(x.px), lines: r.overPage ? x.lines : Math.max(x.lines, x.need) });
   });
 
-  if (slot.part === 'hairline-table' || slot.part === 'report-grid') {
+  if (slot.part === 'ledger-table' || slot.part === 'action-table') {
+    // editorial 장부 표(위 2px 먹선 · 강조색 칸 이름 · 기한 강조색 굵게) · consulting 실행 표(남색 머리 행 · 옅은 줄무늬)
+    const ed = slot.part === 'ledger-table';
+    const tb = B3_TABLES[slot.part]!;
+    const colW = slot.cols.map((w) => s.x(w));
+    const NONE = { type: 'none' as const };
+    const hair = { type: 'solid' as const, pt: Math.max(0.5, s.pt(1)), color: C('line') };
+    const rule = { type: 'solid' as const, pt: s.pt(2), color: C('rule') };
+    const thin = { type: 'solid' as const, pt: Math.max(0.5, s.pt(1)), color: C('rule') };
+    const padX = s.pt(tb.pad);
+    const n = items.length + (opt.more ? 1 : 0);
+    const headCells = ['위험', '대책', '담당', '기한'].map((txt, ci) => ({
+      text: txt,
+      options: {
+        fontSize: s.pt(t.table),
+        bold: true,
+        color: ed ? C('accentText') : C('onAccent'),
+        align: ci === 3 ? 'right' : 'left',
+        ...(ed ? {} : { fill: { color: C('accent') } }),
+        border: ed ? [rule, NONE, thin, NONE] : [NONE, NONE, NONE, NONE],
+        margin: [4, padX, 4, padX],
+        lang: KO,
+      },
+    }));
+    const body = items.map((a, i) => {
+      const ri = i + 1;
+      const fill = !ed && i % 2 === 1 ? { fill: { color: C('surface') } } : {};
+      const base = { fontSize: s.pt(px), color: C('ink'), ...fill, border: [hair, NONE, ri === n ? rule : hair, NONE], margin: [4, padX, 4, padX], lang: KO };
+      return [
+        { text: a.risk, options: { ...base, bold: true } },
+        { text: a.measure, options: base },
+        { text: a.owner, options: base },
+        { text: a.due, options: { ...base, align: 'right', bold: true, color: C('accentText') } },
+      ];
+    });
+    const more = opt.more ? [[{ text: moreText(opt.more), options: { colspan: 4, fontSize: s.pt(px), bold: true, color: C('ink2'), border: [hair, NONE, rule, NONE], margin: [4, padX, 4, padX], lang: KO } }]] : [];
+    slide.addTable([headCells, ...body, ...more] as never, {
+      objectName: `part:${slot.part}`,
+      x: s.x(slot.x), y: box.top, w: s.x(slot.w), colW, rowH: [s.y(tb.headH), ...L.items.map((it) => s.y(it.h)), ...more.map(() => s.y(L.moreH))], fontFace, lang: KO, valign: 'middle',
+    });
+  } else if (slot.part === 'hairline-table' || slot.part === 'report-grid') {
     const report = slot.part === 'report-grid';
     const colW = slot.cols.map((w) => s.x(w));
     const NONE = { type: 'none' as const };

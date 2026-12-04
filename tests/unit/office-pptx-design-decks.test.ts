@@ -6,7 +6,7 @@ import JSZip from 'jszip';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
 import { makeTbmPptx } from '../../src/lib/office/pptx/tbm';
 import { makeEducationPptx } from '../../src/lib/office/pptx/education';
-import { DESIGN_IDS, designsFor, type DesignId } from '../../src/lib/office/pptx/design';
+import { DESIGN_IDS, designsFor, visibleDesignIds, type DesignId } from '../../src/lib/office/pptx/design';
 import { education, educationBare, meetingFinal, meetingFinalEmpty, meetingPre, meetingPreEmpty, tbm } from './office-pptx-decks.fixture';
 
 async function parts(bytes: Uint8Array) {
@@ -21,8 +21,8 @@ async function parts(bytes: Uint8Array) {
 const names = (xml: string) => [...xml.matchAll(/<p:cNvPr id="\d+" name="([^"]+)"/g)].map((m) => m[1]);
 const texts = (xml: string) => [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1]).join('');
 
-const HEAD: Record<DesignId, string | null> = { quiet: null, field: 'head:left-band', app: 'head:pill-meta', report: 'head:ribbon', story: 'head:capsule' };
-const LIST: Record<DesignId, string> = { quiet: 'part:list-hairline', field: 'part:list-rowcard', app: 'part:list-chipcard', report: 'part:list-grid', story: 'part:list-storycard' };
+const HEAD: Record<DesignId, string | null> = { quiet: null, field: 'head:left-band', app: 'head:pill-meta', report: 'head:ribbon', story: 'head:capsule', editorial: 'head:masthead', consulting: 'head:action' };
+const LIST: Record<DesignId, string> = { quiet: 'part:list-hairline', field: 'part:list-rowcard', app: 'part:list-chipcard', report: 'part:list-grid', story: 'part:list-storycard', editorial: 'part:list-editorial', consulting: 'part:list-consult' };
 
 type R = { ok: boolean; bytes?: Uint8Array; slides: { code: string }[]; warnings: string[]; errors?: string[] } & Record<string, unknown>;
 interface DeckCase {
@@ -158,23 +158,24 @@ describe('회의·TBM·교안 덱 — design 프리셋', () => {
 });
 
 describe('designsFor — 덱 종류를 받는다', () => {
-  it('기존 호출(스냅숏만 · 스냅숏+ids)은 그대로 전파 덱 기준', () => {
+  it('기존 호출(스냅숏만 · 스냅숏+ids)은 그대로 전파 덱 기준 — 이름을 안 주면 보이는 기본 프리셋만', () => {
     const s = meetingFinal();
-    expect(designsFor(s).map((x) => x.id)).toEqual([...DESIGN_IDS]);
+    expect(designsFor(s).map((x) => x.id)).toEqual(visibleDesignIds());
     expect(designsFor(s, ['app', 'quiet']).map((x) => x.id)).toEqual(['app', 'quiet']);
     expect(designsFor(s, 'broadcast')).toEqual(designsFor(s));
   });
 
-  it('덱 종류별 — 5종 결과, 담을 수 없으면 이유', () => {
+  it('덱 종류별 — 보이는 기본 프리셋 결과(숨김 이름은 주면 그대로), 담을 수 없으면 이유', () => {
     for (const [kind, snap] of [['meeting-pre', meetingPre()], ['meeting-final', meetingFinal()], ['tbm', tbm()], ['education', education()]] as const) {
-      const r = designsFor(snap as never, kind);
+      expect(designsFor(snap as never, kind).map((x) => x.id), kind).toEqual(visibleDesignIds());
+      const r = designsFor(snap as never, kind, [...DESIGN_IDS]);
       expect(r.map((x) => x.id), kind).toEqual([...DESIGN_IDS]);
       for (const x of r) expect(typeof x.reason).toBe('string');
     }
     // TBM 작업 이름이 아주 길면 제목이 한 줄에 들지 않는다는 이유
     const t = tbm();
     t.tasks[0].process = '아주 긴 작업 이름 '.repeat(12);
-    const r = designsFor(t, 'tbm');
+    const r = designsFor(t, 'tbm', [...DESIGN_IDS]);
     for (const x of r) {
       expect(x.ok).toBe(false);
       expect(x.reason).toContain('제목');
@@ -182,7 +183,7 @@ describe('designsFor — 덱 종류를 받는다', () => {
     // 교안 요약 수가 칸에 들지 않으면(허용 불가 123456789건) 이유
     const e = education();
     e.hazards = Array.from({ length: 3 }, (_, i) => ({ id: `H-${i}`, situation: 's', measures: [], acceptability: 'unacceptable' as const }));
-    expect(designsFor(e, 'education').every((x) => x.ok)).toBe(true);
+    expect(designsFor(e, 'education', [...DESIGN_IDS]).every((x) => x.ok)).toBe(true);
   });
 });
 
@@ -193,7 +194,7 @@ describe('designsFor 덱 종류 — 공개 이름 · 없는 종류는 오류', (
     // 테마 DECK_KINDS(proposal·report …)는 그대로
     expect(lib.DECK_KINDS).not.toContain('meeting-pre');
     const k: import('@/lib/office').DesignDeckKind = 'tbm';
-    expect(lib.designsFor(tbm(), k).length).toBe(DESIGN_IDS.length);
+    expect(lib.designsFor(tbm(), k).length).toBe(visibleDesignIds().length);
   });
   it('없는 덱 종류(테마 종류·오타·프리셋 이름)는 조용히 ok 를 내지 않고 오류', () => {
     for (const bad of ['report', 'meeting', 'quiet']) expect(() => designsFor(meetingPre(), bad as never), bad).toThrow(/덱 종류/);

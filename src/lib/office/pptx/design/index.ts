@@ -1,6 +1,7 @@
 // 덱 디자인 프리셋 — 「디자인 = 제목 영역 모양 + 색·글자 토큰 + 장 코드별 부품 배치」를 데이터로 둔다.
 // 값의 정본은 같은 폴더 presets/*.json(1920×1080 디자인 px 좌표). 슬라이드 인치 환산은 designScale 한 곳에서만 한다.
-// 프리셋 5종 — quiet·field·app·report·story(모두 숨김 legacy — 이름으로 부르면 작동, 목록 구분은 DESIGN_VISIBILITY).
+// 프리셋 7종 — 보이는 기본 editorial(에디토리얼)·consulting(컨설팅 보고서),
+// 숨김 legacy quiet·field·app·report·story(이름으로 부르면 그대로 작동 — 목록 구분은 DESIGN_VISIBILITY).
 // 짜는 원리: 장 배치는 「부품 + 규격 데이터」로 나눈다 · 제목 영역을 따로 둔다 · 넘침 순서를 고정한다 · 배치에 필요한 값(needs)이 빈 입력은 거른다.
 // fs·네트워크 없음.
 import QUIET from './presets/quiet.json';
@@ -8,6 +9,8 @@ import FIELD from './presets/field.json';
 import APP from './presets/app.json';
 import REPORT from './presets/report.json';
 import STORY from './presets/story.json';
+import EDITORIAL from './presets/editorial.json';
+import CONSULTING from './presets/consulting.json';
 import { capacityOf, textUnits } from '../text-units';
 import type { MeetingSnapshot } from '../meeting';
 import type { TbmSnapshot } from '../tbm';
@@ -17,7 +20,7 @@ import { b3LongFields } from './b3-geometry';
 import { tbmSignFitsFirstPage, tbmTitle } from './tbm-geometry';
 import { shortId } from './lists';
 
-export const DESIGN_IDS = Object.freeze(['quiet', 'field', 'app', 'report', 'story'] as const);
+export const DESIGN_IDS = Object.freeze(['quiet', 'field', 'app', 'report', 'story', 'editorial', 'consulting'] as const);
 export type DesignId = (typeof DESIGN_IDS)[number];
 
 /**
@@ -31,6 +34,8 @@ export const DESIGN_VISIBILITY: Readonly<Record<DesignId, DesignVisibility>> = O
   app: 'legacy',
   report: 'legacy',
   story: 'legacy',
+  editorial: 'default',
+  consulting: 'default',
 });
 
 /** 목록에 보이는(default) 프리셋 — DESIGN_IDS 순서 */
@@ -38,9 +43,9 @@ export function visibleDesignIds(): DesignId[] {
   return DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] === 'default');
 }
 
-export type HeadShape = 'plain' | 'left-band' | 'pill-meta' | 'ribbon' | 'capsule';
-export type B1Part = 'kpi-hero-list' | 'tile-grid' | 'chip-grid' | 'summary-table' | 'before-after';
-export type B3Part = 'hairline-table' | 'row-cards' | 'checklist-cards' | 'report-grid' | 'deadline-timeline';
+export type HeadShape = 'plain' | 'left-band' | 'pill-meta' | 'ribbon' | 'capsule' | 'masthead' | 'action';
+export type B1Part = 'kpi-hero-list' | 'tile-grid' | 'chip-grid' | 'summary-table' | 'before-after' | 'numeral-row' | 'findings-panel';
+export type B3Part = 'hairline-table' | 'row-cards' | 'checklist-cards' | 'report-grid' | 'deadline-timeline' | 'ledger-table' | 'action-table';
 /** 넘침 처리 순서 — 축약 표시(경고만, 글자는 자르지 않음) → 한 번만 축소 → 「외 N건」 → 다음 장 */
 export type OverflowStep = 'abbreviate' | 'shrink-once' | 'more-count' | 'next-slide';
 export const OVERFLOW_ORDER: readonly OverflowStep[] = Object.freeze(['abbreviate', 'shrink-once', 'more-count', 'next-slide']);
@@ -72,6 +77,9 @@ export interface DesignHead {
   ribbonH?: number;
   headlineY?: number;
   headlineH?: number;
+  /** masthead — 결론 제목 위 작은 줄(원래 장 제목) 자리 */
+  kickerY?: number;
+  kickerH?: number;
 }
 
 export interface DesignSlotB1 {
@@ -134,6 +142,8 @@ const PRESETS: Record<DesignId, DeckDesign> = {
   app: APP as unknown as DeckDesign,
   report: REPORT as unknown as DeckDesign,
   story: STORY as unknown as DeckDesign,
+  editorial: EDITORIAL as unknown as DeckDesign,
+  consulting: CONSULTING as unknown as DeckDesign,
 };
 
 export function isDesignId(v: unknown): v is DesignId {
@@ -147,9 +157,9 @@ export function getDeckDesign(id: DesignId): DeckDesign {
 }
 
 const HEX6 = /^[0-9A-F]{6}$/;
-const HEADS: HeadShape[] = ['plain', 'left-band', 'pill-meta', 'ribbon', 'capsule'];
-const B1_PARTS: B1Part[] = ['kpi-hero-list', 'tile-grid', 'chip-grid', 'summary-table', 'before-after'];
-const B3_PARTS: B3Part[] = ['hairline-table', 'row-cards', 'checklist-cards', 'report-grid', 'deadline-timeline'];
+const HEADS: HeadShape[] = ['plain', 'left-band', 'pill-meta', 'ribbon', 'capsule', 'masthead', 'action'];
+const B1_PARTS: B1Part[] = ['kpi-hero-list', 'tile-grid', 'chip-grid', 'summary-table', 'before-after', 'numeral-row', 'findings-panel'];
+const B3_PARTS: B3Part[] = ['hairline-table', 'row-cards', 'checklist-cards', 'report-grid', 'deadline-timeline', 'ledger-table', 'action-table'];
 
 /** 프리셋 형식 검사 — 빈 배열이면 통과 */
 export function designErrors(d: unknown): string[] {
@@ -170,6 +180,7 @@ export function designErrors(d: unknown): string[] {
     if (h.bodyTopWithLead < h.bodyTop) e.push('head.bodyTopWithLead 는 bodyTop 이상');
     if (h.shape === 'left-band' && !(h.bandW && h.bandW < h.left)) e.push('left-band 는 bandW < left');
     if (h.shape === 'ribbon' && !h.ribbonH) e.push('ribbon 은 ribbonH 필요');
+    if (h.shape === 'masthead' && !(h.kickerH && h.kickerY !== undefined && h.kickerY + h.kickerH <= h.titleY)) e.push('masthead 는 kickerY·kickerH 필요(제목 위)');
   }
   const f = o.foot;
   if (!f || typeof f !== 'object') e.push('foot 없음');
@@ -354,7 +365,8 @@ export function designsFor(snapshot: unknown, a?: DesignDeckKind | readonly Desi
   // 없는 덱 종류(테마 종류 'report'·오타·옛 자리에 넣은 프리셋 이름)는 조용히 ok 를 내지 않는다
   if (typeof a === 'string' && !(DESIGN_DECK_KINDS as readonly string[]).includes(a)) throw new TypeError(`designsFor: 알 수 없는 덱 종류 「${a}」 — ${DESIGN_DECK_KINDS.join('·')} 중 하나`);
   const kind: DesignDeckKind = typeof a === 'string' ? a : 'broadcast';
-  const ids = (typeof a === 'string' ? b : a) ?? DESIGN_IDS;
+  // 목록을 주지 않으면 보이는(default) 프리셋만 — 숨김 이름은 명시하면 그대로 판정한다
+  const ids = (typeof a === 'string' ? b : a) ?? visibleDesignIds();
   if (kind === 'broadcast') return broadcastFits(snapshot, ids);
   const scale = designScale(13.333, 7.5);
   const o = asObj(snapshot);
