@@ -32,7 +32,7 @@
 // ★ 공개 문구 금지어(src/lib/tool-kit/banned.ts)와 포괄·대신·대행·대리는 이 묶음이 쓰는 글(설명·안내)에 쓰지 않는다.
 //   판례·해석·법령 원문은 고치지 않고 그대로 싣는다 — 그런 칸은 LAW_OPEN_TEXT_FIELDS(smoke 가 금지어 시험에서 뺀다).
 import { z } from 'zod';
-import { argsLookLikeRrn, rrnLines, text, textHasRrn } from '../lib/common.mjs';
+import { argsLookLikeRrn, text, textHasRrn } from '../lib/common.mjs';
 import {
   articleKey, articles as lawArticles, compareArticles, DRF_SOURCE, DrfError, fetchLawVerified, findArticle, getJson, lawInfo, normName, searchVersionAt, versionAt, versionLink, versionMismatch,
 } from '../lib/law-drf.mjs';
@@ -58,6 +58,8 @@ export const lawTools = [
 
 const READ_ONLY_LIVE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const fail = (error, extra = {}) => text({ ok: false, error, ...extra });
+// Each lookup field is a single query sent to the provider, never a table.
+const queryHasRrn = (s = '') => textHasRrn(s.replace(/\s+/gu, ' '));
 const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 법제처에 보내지 않았습니다.';
 const nowKst = () => new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16);
 const src = () => `${OPEN_SOURCE} — ${nowKst()} KST 조회`;
@@ -519,7 +521,7 @@ export function registerLaw(server) {
     },
     async (a) => {
       // JSON 으로 감싸 보면 글 안의 탭·줄바꿈이 「	」 글자로 바뀌어 그 사이로 나눈 번호를 놓친다 — 외부로 나가는 글자는 원문으로도 본다
-      if (argsLookLikeRrn(a) || [a.law, ...(a.articles ?? [])].some((s) => rrnLines(s).length)) return fail(RRN_STOP);
+      if (argsLookLikeRrn(a) || [a.law, ...(a.articles ?? [])].some(queryHasRrn)) return fail(RRN_STOP);
       const name = a.law?.trim() || '';
       if (!name && !a.lawId) return fail('law(법령 이름·약칭)나 lawId(법령 ID) 중 하나를 주세요.');
       const keys = [];
@@ -588,7 +590,7 @@ export function registerLaw(server) {
       annotations: READ_ONLY_LIVE,
     },
     async (a) => {
-      if (argsLookLikeRrn(a) || rrnLines(a.law ?? '').length) return fail(RRN_STOP);
+      if (argsLookLikeRrn(a) || queryHasRrn(a.law ?? '')) return fail(RRN_STOP);
       const name = a.law?.trim() || '';
       if (!name && !a.lawId) return fail('law(법령 이름·약칭)나 lawId(법령 ID) 중 하나를 주세요.');
       const want = a.effective === undefined ? null : dayOf(a.effective);
@@ -876,7 +878,7 @@ export function registerLaw(server) {
       annotations: READ_ONLY_LIVE,
     },
     async (a) => {
-      if (argsLookLikeRrn(a) || rrnLines(a.query).length) return fail(RRN_STOP);
+      if (argsLookLikeRrn(a) || queryHasRrn(a.query)) return fail(RRN_STOP);
       try {
         const { total, rows } = await searchOrdinances(a);
         return text({ ok: true, total, ordinances: rows,
@@ -920,7 +922,7 @@ export function registerLaw(server) {
       annotations: READ_ONLY_LIVE,
     },
     async (a) => {
-      if (argsLookLikeRrn(a) || rrnLines(a.term).length) return fail(RRN_STOP);
+      if (argsLookLikeRrn(a) || queryHasRrn(a.term)) return fail(RRN_STOP);
       try {
         const r = await explainLegalTerm(a);
         return text({ ok: true, ...r, ...(r.definitions.length ? {} : { notice: '이 용어의 사전 뜻을 찾지 못했습니다.' }), from: src() });
@@ -939,7 +941,7 @@ export function registerLaw(server) {
       annotations: READ_ONLY_LIVE,
     },
     async (a) => {
-      if (argsLookLikeRrn(a) || rrnLines(a.query).length) return fail(RRN_STOP);
+      if (argsLookLikeRrn(a) || queryHasRrn(a.query)) return fail(RRN_STOP);
       try {
         const { total, rows } = await searchSituationArticles(a.query);
         const note = '법제처 검색이 고른 조문이라 질문에 맞는 조문이 아닐 수 있습니다. get_law_articles 로 원문과 시행일을 확인하세요.';

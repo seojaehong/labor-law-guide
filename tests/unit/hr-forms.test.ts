@@ -458,3 +458,7 @@ describe('육아기 근로시간 단축 근로조건 서면 — 남녀고용평�
     expect(hasNote(r, /평균임금.*제19조의3제4항/)).toBe(true);
   });
 });
+it('blocks full-width IDs across rows with or without a dash', () => {
+  expect(formsRrn('０００２３１\r\n８００００００')).toBe(true);
+  expect(formsRrn('０００２３１－\r\n８００００００')).toBe(true);
+});

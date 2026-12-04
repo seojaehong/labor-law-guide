@@ -16,7 +16,7 @@ import { buildContractDocument } from '@/lib/contract-write/document';
 import { buildContractHwpx, buildContractPdf, buildContractXlsx } from '@/lib/contract-write/export';
 import { countByStatus, RESULT_DISCLAIMER, ruleName, sortFindings, STATUS_CHIP_ORDER, STATUS_LABEL } from '@/lib/contract-check/present';
 import { blankTemplate, check, detailFor, validateInput } from '@/offline/contract-check/entry';
-import { looksLikeRrn, text, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, text, writeNew } from '../lib/common.mjs';
 
 export const contractTools = ['design_contract_wage', 'check_contract', 'make_contract_files'];
 /** 원격(HTTP)판에 실어도 되는 도구 — 읽기 전용, 파일·네트워크를 건드리지 않는다 */
@@ -264,7 +264,7 @@ export function registerContract(server) {
       if (contract === undefined) {
         return text({ ok: true, template: blankTemplate(), next: '값을 채워 contract 로 다시 부르세요. 모르는 값은 null 로 둡니다.' });
       }
-      if (looksLikeRrn(JSON.stringify(contract))) {
+      if (argsLookLikeRrn(contract, { exemptDigests: false })) {
         return text({ ok: false, error: '입력에 주민등록번호 모양의 숫자가 있어 점검하지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다 — 지우고 다시 넣어 주세요.' });
       }
       const data = dropRrnField(contract);

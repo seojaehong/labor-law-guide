@@ -442,7 +442,7 @@ describe('성능 — 40만 자 모양별(제곱 경로가 없다)', () => {
     expect(looksLikeRrn('900101 - 1234567')).toBe(true);
   });
 
-  it('주민번호 모양 — 종전(사이 공백 무제한) 판정·가림과 같다(합성 입력 전수)', () => {
+  describe('주민번호 모양 — 종전(사이 공백 무제한) 판정·가림과 같다(합성 입력 전수)', () => {
     // 종전 식(297fd65) — 짧은 입력에서만 돌린다(긴 공백에서는 제곱으로 느리다)
     const OLD_FULL = /(?<!\d)\d{6}\s*-?\s*[1-8]\d{6}(?!\d)/g;
     const OLD_DASH = /(?<!\d)\d{6}\s*-\s*[1-8]\d{0,6}(?!\d)/g;
@@ -451,14 +451,32 @@ describe('성능 — 40만 자 모양별(제곱 경로가 없다)', () => {
     const heads = ['900101', '991332', '123456', '0901011', '12345'];
     const seps = ['', ' ', '  ', '-', ' -', '- ', '    -    ', '\t\t\t\t', '\n', ' 　 -   ', '--', ' x '];
     const tails = ['1234567', '9234567', '1234', '12345678', '1', '0234567', '1234567가'];
-    let n = 0;
+    const extended: string[] = [];
+    const unchanged: string[] = [];
     for (const a of heads) for (const s of seps) for (const t of tails) for (const pre of ['', '가', '7']) {
       const x = `${pre}${a}${s}${t}`;
-      expect(mask(x), x).toBe(oldMask(x));
-      expect(looksLikeRrn(x), x).toBe(OLD_LIKE.test(x));
-      n++;
+      if (s === '--' && /(?<!\d)\d{6}--[1-8]\d{6}(?!\d)/.test(x)) extended.push(x);
+      else unchanged.push(x);
     }
-    expect(n).toBe(heads.length * seps.length * tails.length * 3);
+
+    it('preserves the exact original mask and verdict', () => {
+      expect(unchanged.length + extended.length).toBe(heads.length * seps.length * tails.length * 3);
+      for (const x of unchanged) {
+        expect(mask(x), x).toBe(oldMask(x));
+        expect(looksLikeRrn(x), x).toBe(OLD_LIKE.test(x));
+      }
+    });
+
+    it('adds complete double-dash shapes with the same rules as a single dash', () => {
+      expect(extended).toHaveLength(14);
+      for (const x of extended) {
+        const single = x.replace('--', '-');
+        expect(oldMask(x)).toBe(x);
+        expect(OLD_LIKE.test(x)).toBe(false);
+        expect(mask(x), x).toBe(oldMask(single));
+        expect(looksLikeRrn(x), x).toBe(OLD_LIKE.test(single));
+      }
+    });
   });
 });
 

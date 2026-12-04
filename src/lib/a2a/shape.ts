@@ -1,11 +1,11 @@
+import { maskRrn } from '../../../tools/k-labor/lib/rrn.mjs';
 // A2A 수신구가 내보내기 전에 거치는 순수 변환. 2026-11-25.
 // 라우트에 두면 시험에서 가져올 수 없다 — `@/lib/supabase` 가 모듈 적재 시점에 env 를 요구한다.
 // 어제 `interpretation-merge.ts` 를 뺀 것과 같은 이유다.
 
 /** 내보내기 전에 가린다. 판정례 본문에 번호 모양이 섞여 들어오는 일이 있다. */
 export function maskOut(s: string): string {
-  return s
-    .replace(/\b\d{6}\s*-\s*[1-4]\d{6}\b/g, '******-*******')
+  return maskRrn(s, 'a2a', '******-*******')
     .replace(/\b01[016-9]-?\d{3,4}-?\d{4}\b/g, '010-****-****')
     .replace(/\b\d{2,3}-\d{2,6}-\d{2,6}\b/g, '***-****-****');
 }

@@ -26,7 +26,7 @@ import standardJson from '../../../public/data/laws/standard.json';
 import rulesJson from '../../../public/data/laws/rules.json';
 import laborLawsJson from '../../../scripts/laws/labor_laws.json';
 import subordinateJson from '../../../scripts/laws/subordinate_laws.json';
-import { looksLikeRrn, text, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, looksLikeRrn, text, writeNew } from '../lib/common.mjs';
 import { readRulesFile } from '../lib/rules-file.mjs';
 import {
   DRF_SOURCE, DrfError, articles as lawArticles, compareArticles, fetchLawVerified, findArticle, articleKey, latestVersion, lawInfo, normName,
@@ -619,7 +619,7 @@ export function registerWorkRules(server) {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
     async (a) => {
-      if (looksLikeRrn(JSON.stringify(a))) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
+      if (argsLookLikeRrn(a, { exemptDigests: false })) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
       const written = a.writtenDate ? isoDate(a.writtenDate) : isoOf(today());
       const input = {
         kind: a.kind, workplace: a.workplace ?? {}, opinionDate: a.opinionDate, office: a.office, writtenDate: written ?? a.writtenDate,

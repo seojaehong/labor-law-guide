@@ -1143,13 +1143,16 @@ export function checkRewrite(before, after, o = {}) {
   return { status, genre, changeRate: rate, damaged, items };
 }
 
-/** 주민번호 모양 찾기 전 — NFKC(전각 숫자)·폭 없는 문자 지움·대시류를 - 로. 줄 번호는 바뀌지 않는다 */
-const rrnView = (s) => String(s ?? '').normalize('NFKC').replace(ZW, '').replace(DASHES, '-');
-
 /** before·after 중 주민번호 모양이 있으면 멈춤 응답(어느 쪽 몇 줄인지, 줄마다 50줄까지), 없으면 null */
 export function rewriteRrnStop(before, after) {
-  const b = rrnLines(rrnView(before));
-  const a = rrnLines(rrnView(after));
+  const lines = (s) => {
+    const raw = String(s ?? '');
+    const normalized = raw.normalize('NFKC').replace(ZW, '').replace(DASHES, '-');
+    const found = rrnLines(raw);
+    return normalized === raw ? found : [...new Set([...found, ...rrnLines(normalized)])].sort((x, y) => x - y);
+  };
+  const b = lines(before);
+  const a = lines(after);
   if (!b.length && !a.length) return null;
   return { ok: false, error: PROSE_RRN_STOP, rrnLines: { before: b.slice(0, RRN_LINES_MAX), after: a.slice(0, RRN_LINES_MAX) } };
 }

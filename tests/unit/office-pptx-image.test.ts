@@ -285,11 +285,11 @@ describe('결과 주민번호 검사 — 그림 대체 텍스트', () => {
     return zip.generateAsync({ type: 'uint8array' });
   };
 
-  it('속성값 안 날 줄바꿈·탭은 읽는 쪽(XML 속성값 정규화)처럼 빈칸으로 보고 잡는다 — &#10; 로 적은 진짜 줄바꿈은 줄로 나눈다', async () => {
+  it('속성값 안 날 줄바꿈·탭은 읽는 쪽(XML 속성값 정규화)처럼 빈칸으로 보고 잡는다 — &#10; 문자 참조 뒤로 이어진 번호도 잡는다', async () => {
     for (const v of ['합성 900101-\n1234567', '합성 900101\n-1234567', '합성 900101\n1234567', '합성 900101\r\n1234567', '합성 900101-\r1234567', '합성 900101\t1234567'])
       expect(await docHasRrn(await cnvprDeck(`name="x" descr="${v}"`), 'pptx'), JSON.stringify(v)).toBe(true);
-    // 문자 참조 줄바꿈은 속성값 정규화에서도 줄바꿈으로 남는다 — 본문 글과 같이 줄을 넘어 잇지 않는다
-    expect(await docHasRrn(await cnvprDeck('name="x" descr="합성 900101-&#10;1234567"'), 'pptx')).toBe(false);
+    // A character reference preserves the newline. The explicit dash joins the halves.
+    expect(await docHasRrn(await cnvprDeck('name="x" descr="합성 900101-&#10;1234567"'), 'pptx')).toBe(true);
   });
 
   it('도형 이름(cNvPr name)도 본다', async () => {
