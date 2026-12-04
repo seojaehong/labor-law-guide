@@ -357,7 +357,8 @@ describe('P2 — 대책 한 건이 길어도 넘침 경고가 없으면 실제�
           const footTop = (S.H - S.y(1080 - d.foot.y)) * 72;
           const xs = await slideXmls(r.bytes!);
           const b3 = r.slides.filter((x) => x.code === 'B3');
-          expect(b3.map((x) => xs[x.no - 1]).join(''), '원문 그대로').toContain(huge);
+          // 보이는 기본 프리셋은 앞뒤 공백을 걷어 싣는다(LONG80 끝이 공백)
+          expect(b3.map((x) => xs[x.no - 1]).join(''), '원문 그대로').toContain(huge.trim());
           for (const x of b3) {
             const xml = xs[x.no - 1];
             for (const tb of tableBottoms(xml)) expect(tb, `${x.no}장 표`).toBeLessThanOrEqual(footTop + 2);

@@ -805,6 +805,11 @@ if (tools.includes('make_meeting_pptx')) {
   check(`office 회의 덱 ${mp.slides?.length}장 ${mp.file?.bytes}B`, mp.ok && fs.existsSync(out) && mp.slides?.[0]?.code === 'P1');
   const xp = mp.ok ? await callNew('extract_pptx', { file: out }) : {};
   check('office 회의 덱 읽기 — 배지 초안', xp.ok && xp.slides?.[0]?.shapes?.some((s) => s.name === 'badge' && s.text === '초안'));
+  // 보이는 기본 프리셋 — 신규 위험요인 5건에 빈도·강도가 있으면 P6 목록 뒤에 점 척도 장(같은 P6 코드)
+  const PRE = { ...SNAP, hazards: Array.from({ length: 5 }, (_, i) => ({ id: `N-0${i + 1}`, situation: `가상 위험 ${i + 1}`, cause: '원인', consequence: '결과', kind: 'new', frequency: i + 1, severity: 2, grade: '가상 등급', anchors: ['A-1'] })) };
+  const mpe = await callNew('make_meeting_pptx', { snapshot: PRE, design: 'editorial', outFile: path.join(tmp, 'office', '가상 회의 editorial.pptx') });
+  const p6 = mpe.slides?.filter((x) => x.code === 'P6') ?? [];
+  check(`office 회의 덱 design=editorial P6 ${p6.length}장`, mpe.ok && p6.length >= 2 && p6.some((x) => x.title?.includes('빈도·강도로 본 위험요인')));
   // 워드 만들기 → 읽기 왕복(합성 원고)
   const dOut = path.join(path.dirname(out), 'smoke-docx-roundtrip.docx');
   const md = await callNew('make_docx_from_markdown', { markdown: '# 가상 검토\n\n가상 본문 문단\n\n| 가 | 나 |\n|---|---|\n| 1 | 2 |', outFile: dOut });
@@ -842,8 +847,11 @@ if (tools.includes('make_broadcast_pptx')) {
   check(`office 전파본 design=field ${bdz.slides?.length}장`, bdz.ok && bdz.slides?.length === 7);
   // 보이는 기본 프리셋 — 특수 구성(의견이 있으면 맨 앞 B0, 대책 장 = 기한별 열 + 위험요인별 조치 계획 두 장)
   const OP = { ...FIN, actualMeetingDate: '2026-12-02', opinions: [{ id: 'O-1', from: '가상 작업자(역할)', text: '가상 의견', relatedIds: ['N-01'] }] };
-  const bde = await callNew('make_broadcast_pptx', { snapshot: OP, design: 'editorial', outFile: path.join(tmp, 'office', '가상 전파본 editorial.pptx') });
-  check(`office 전파본 design=editorial ${bde.slides?.map((x) => x.code).join(',')}`, bde.ok && bde.slides?.[0]?.code === 'B0' && bde.slides?.filter((x) => x.code === 'B3').length === 2);
+  for (const design of ['editorial', 'consulting']) {
+    const bde = await callNew('make_broadcast_pptx', { snapshot: OP, design, outFile: path.join(tmp, 'office', `가상 전파본 ${design}.pptx`) });
+    const b3 = bde.slides?.filter((x) => x.code === 'B3') ?? [];
+    check(`office 전파본 design=${design} ${bde.slides?.map((x) => x.code).join(',')}`, bde.ok && bde.slides?.[0]?.code === 'B0' && b3.length === 2 && b3[1].title?.startsWith('위험요인별 조치 계획'));
+  }
 }
 
 // ── office 교안 ── 합성 위험요인 → 교안(make), 사례 없으면 E4 없음
@@ -852,6 +860,11 @@ if (tools.includes('make_education_pptx')) {
   const ED = { site: '가상 사업장', basisDate: '2026-11-20', educationDate: '2026-12-01', course: 'regular', hazards: [{ id: 'H-1', situation: '가상 위험', measures: ['가상 대책'], acceptability: 'unacceptable', consequence: '넘어짐' }] };
   const ep = await callNew('make_education_pptx', { snapshot: ED, outFile: out });
   check(`office 교안 ${ep.slides?.length}장 ${ep.file?.bytes}B`, ep.ok && fs.existsSync(out) && ep.slides?.map((x) => x.code).join(',') === 'E1,E2,E3,E5,E6');
+  // 보이는 기본 프리셋 — 빈도·강도가 있으면 E3 목록 뒤에 점 척도 장(같은 E3 코드)
+  const EDV = { ...ED, hazards: ED.hazards.map((h) => ({ ...h, frequency: 3, severity: 4 })) };
+  const epe = await callNew('make_education_pptx', { snapshot: EDV, design: 'editorial', outFile: path.join(tmp, 'office', '가상 교안 editorial.pptx') });
+  const e3 = epe.slides?.filter((x) => x.code === 'E3') ?? [];
+  check(`office 교안 design=editorial E3 ${e3.length}장`, epe.ok && e3.length === 2 && e3[1].title?.startsWith('빈도·강도로 본 위험'));
 }
 
 // ── forms 묶음 ── 합성 값 → 서식 hwpx(동시 호출 · 같은 이름 거절 · 주민번호 모양 거절)

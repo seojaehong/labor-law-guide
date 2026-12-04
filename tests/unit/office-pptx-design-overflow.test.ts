@@ -137,7 +137,9 @@ async function checkLayout(id: DesignId, snap: MeetingSnapshot, layout: '16:9' |
   const where = (no: number) => `${id} ${layout} ${no}장`;
   const all = xmls.join('\n');
   // 원문 그대로(말줄임 없음)
-  if (codes.includes('B3')) for (const a of snap.actions ?? []) expect(all, `${id} ${a.id}`).toContain(a.measure);
+  // 보이는 기본 프리셋(기한별 열·조치 계획 표)은 앞뒤 공백을 걷어 싣는다 — LONG80 끝이 공백
+  const shown = (t: string | undefined) => (isConclusionDesign(d) ? (t ?? '').trim() : t);
+  if (codes.includes('B3')) for (const a of snap.actions ?? []) expect(all, `${id} ${a.id}`).toContain(shown(a.measure));
   expect(all).not.toMatch(/…|\.\.\./);
   xmls.forEach((xml, i) => {
     const { texts, cards } = shapes(xml);
@@ -239,9 +241,13 @@ describe('designsFor 는 글 길이도 본다', () => {
   it('대책 80자·위험 80자·긴 담당은 표 칸 프리셋 모두 ok=false, 이유에 대책 번호와 칸 이름', () => {
     for (const [k, snap] of [['measure', longSnap({ measure: LONG80 })], ['risk', longSnap({ risk: LONG_RISK })], ['owner', longSnap({ owner: LONG_OWNER })]] as const) {
       for (const x of designsFor(snap)) {
-        // 보이는 기본 프리셋(editorial·consulting)은 기한별 열(2A) — 글 높이로 장을 나눠 보므로 3건이 한 장에 들면 ok
+        // 보이는 기본 프리셋(editorial·consulting)은 기한별 열 — 글 높이로 장을 나눠 보므로 3건이 한 장에 들면 ok.
+        // 위험 글이 대책마다 다르면 조치 계획 표가 위험 글마다 한 행이라 80자 위험 3행은 한 장에 들지 않는다 — 그 이유로 ok=false
         if (isConclusionDesign(getDeckDesign(x.id))) {
-          expect(x.ok, `${x.id} ${k} ${x.reason}`).toBe(true);
+          if (k === 'risk') {
+            expect(x.ok, `${x.id} ${k}`).toBe(false);
+            expect(x.reason, `${x.id} ${k}`).toMatch(/^위험요인 3행 — 위험요인별 조치 계획 표가 한 장에 다 들지 않음\(\d장으로 나눔\)$/);
+          } else expect(x.ok, `${x.id} ${k} ${x.reason}`).toBe(true);
           continue;
         }
         expect(x.ok, `${x.id} ${k}`).toBe(false);
@@ -363,7 +369,8 @@ describe('한 건만으로도 본문 높이를 넘으면', () => {
         const xs = await b3Slides(r.bytes!, nos);
         const pieces = xs.flatMap((x) => [...x.matchAll(/name="part:deadline-item"[\s\S]*?<\/p:sp>/g)].map((m) => [...m[0].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('')));
         expect(pieces.length).toBeGreaterThan(1);
-        expect(pieces.join(' ')).toBe(`1 ${huge2}`);
+        // 앞뒤 공백을 걷어 싣는다(huge2 끝이 공백)
+        expect(pieces.join(' ')).toBe(`1 ${huge2}`.trim());
         expect(r.warnings.join(' ')).toMatch(/AC-1 대책 글이 기한 열 한 장 높이를 넘어 \d+조각으로 나눠/);
         expect(r.overflowEstimates.filter((o) => o.code === 'B3')).toEqual([]);
         return;

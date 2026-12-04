@@ -18,9 +18,10 @@ import type { EducationSnapshot } from '../education';
 import { b3LongFields } from './b3-geometry';
 // tbm-geometry 는 head·deck·lists 를 거쳐 이 모듈을 다시 가져온다 — 서로 함수 안에서만 부르므로 가져오는 순서와 무관하다
 import { tbmSignFitsFirstPage, tbmTitle } from './tbm-geometry';
-import { shortId } from './lists';
+import { DeckWorkloadError, shortId } from './lists';
 import { isConclusionDesign } from './conclusion';
-import { planDeadlines } from './special';
+import { STEP_OFFSET, actionPlan, dateQuoteOf, fitDateQuote, planDeadlines, type PlanSnapshot } from './special';
+import { planListPages, roomPxOf } from './deck';
 
 export const DESIGN_IDS = Object.freeze(['quiet', 'field', 'app', 'report', 'story', 'editorial', 'consulting'] as const);
 export type DesignId = (typeof DESIGN_IDS)[number];
@@ -313,6 +314,8 @@ export interface DesignFit {
 
 /**
  * 프리셋마다 이 스냅숏을 「넘침 처리 없이」 담을 수 있는지 — 대책 건수 · needs 빈 값 · 요약 수 폭 · 대책 장 글 길이(위험·대책·담당 줄 수, 그리기와 같은 b3-geometry 로 잰다).
+ * 보이는 기본 프리셋(editorial·consulting)은 그리기와 같은 함수로 기한별 열 · 위험요인별 조치 계획 표 · 맨 앞 회의일·의견 장을 잰다.
+ * 빈 기한은 「기한 없음」 열로 담으므로 이유가 아니고, 빈 대책 글·담당은 「-」로 채우므로 이유다. 작업량 상한을 넘는 글도 던지지 않고 이유로 돌려준다.
  * ok=false 여도 makeBroadcastPptx 는 만든다 — 넘침 순서(축약 표시 → 한 번만 축소 → 「외 N건」 → 다음 장)로 처리하고 warnings 에 적는다.
  * 고르기 화면은 ok=false 디자인을 빼거나 이유와 함께 흐리게 둔다.
  */
@@ -331,20 +334,54 @@ function broadcastFits(snapshot: unknown, ids: readonly DesignId[]): DesignFit[]
     const target = str(a.targetId) ?? str(a.id);
     return { id: str(a.id) ?? '-', risk: str(a.hazard) ?? situation.get(target) ?? prior.get(target) ?? target ?? '-', measure: str(a.measure) || '-', owner: str(a.owner) || '-', due: str(a.due) || '-' };
   });
+  // 보이는 기본 프리셋의 판정 입력 — 그리기와 같은 함수(actionPlan·dateQuoteOf)에 넘기도록 칸을 거른다(글은 문자열만, 수는 수만)
+  const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
+  const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  const plain: PlanSnapshot = {
+    hazards: hazards.map((h) => ({ id: str(h.id) ?? '-', situation: str(h.situation), grade: str(h.grade), frequency: num(h.frequency), severity: num(h.severity), residualFrequency: num(h.residualFrequency), residualSeverity: num(h.residualSeverity) })),
+    prior: objs(raw.prior).map((p) => ({ id: str(p.id) ?? '-', hazard: str(p.hazard) })),
+    actions: actions.map((a) => ({ id: str(a.id) ?? '-', targetId: str(a.targetId), hazard: str(a.hazard), measure: str(a.measure), owner: str(a.owner), due: str(a.due) })),
+    opinions: opinions.map((o) => ({ from: str(o.from), text: str(o.text), relatedIds: strs(o.relatedIds) })),
+    actualMeetingDate: str(raw.actualMeetingDate),
+    meetingDate: str(raw.meetingDate),
+    nextPeriod: str(raw.nextPeriod),
+  };
   return ids.map((id) => {
     const d = presetOf(id);
     if (!d) return unknownDesign(id);
     const why: string[] = [];
     const n = actions.length;
-    // 보이는 기본 프리셋(editorial·consulting)의 대책 장 = 기한별 열(특수 구성 2A) — 그리기와 같은 장 나누기로 한 장에 드는지 본다
+    // 보이는 기본 프리셋(editorial·consulting)의 대책 장 = 기한별 열 — 그리기와 같은 장 나누기로 한 장에 드는지 본다
     const cd = isConclusionDesign(d);
     if (cd) {
-      const room = (scale.H - scale.y(1080 - d.foot.y) - scale.y((d.foot.rule ? d.foot.rulePx + 8 : 0) + 16) - scale.y(d.head.bodyTopWithLead)) / scale.k;
-      const plan = planDeadlines(d, scale, actions.map((a) => ({ id: str(a.id) ?? '-', measure: str(a.measure) ?? '', owner: str(a.owner) ?? '', due: str(a.due) ?? '' })), room);
-      if (plan.pages.length > 1) why.push(`대책 ${n}건 — 기한별 열 대책 장(기한 ${plan.dueCount}개, 한 장 5열)이 한 장에 다 들지 않음(「외 N건」 표기 후 ${plan.pages.length}장으로 나눔)`);
-    } else if (n > d.slots.B3.maxItems) why.push(`대책 ${n}건 — 이 디자인의 대책 장(${d.slots.B3.part})은 한 장에 ${d.slots.B3.maxItems}건까지(넘치면 축소·「외 N건」·다음 장으로 나눔)`);
-    const lacking = actions.filter((a) => d.slots.B3.needs.some((k) => !(str(a[k]) ?? '').trim()));
-    if (lacking.length) why.push(`대책 ${idList(lacking.map((a) => str(a.id) ?? '-'))} 에 ${d.slots.B3.needs.join('·')} 중 빈 값이 있어 이 배치를 채울 수 없음`);
+      // 그리기와 같은 장 나누기 — 기한별 열 · 위험요인별 조치 계획 표 · 맨 앞 회의일·의견 장. 아주 긴 글(작업량 상한)은 던지지 않고 ok=false 와 이유
+      try {
+        const room = roomPxOf(d, scale, true);
+        const plan = planDeadlines(d, scale, plain.actions.map((a) => ({ id: a.id, measure: a.measure ?? '', owner: a.owner ?? '', due: a.due ?? '' })), room);
+        if (plan.pages.length > 1) why.push(`대책 ${n}건 — 기한별 열 대책 장(열 ${plan.dueCount}개, 한 장 5열)이 한 장에 다 들지 않음(「외 N건」 표기 후 ${plan.pages.length}장으로 나눔)`);
+        if (n) {
+          const ap = actionPlan(d.id, plain);
+          const lp = planListPages({ d, s: scale }, 'B3', ap.spec, ap.rows, room - STEP_OFFSET, 8, []);
+          if (lp.pages.length > 1) why.push(`위험요인 ${ap.rows.length}행 — 위험요인별 조치 계획 표가 한 장에 다 들지 않음(${lp.pages.length}장으로 나눔)`);
+        }
+        const q = dateQuoteOf(plain);
+        const L = q ? fitDateQuote(d, scale, q, roomPxOf(d, scale, false)) : undefined;
+        if (q && !L) why.push('근로자 의견 장(맨 앞)에 회의일·의견·적용 기간·대책 글이 들지 않아 그 장을 싣지 않음');
+        else if (q && L && L.shown.length < Math.min(2, q.measures.length)) why.push(`근로자 의견 장에 대책을 ${L.shown.length}건만 실음(글이 길어 — 나머지는 노트)`);
+      } catch (e) {
+        if (!(e instanceof DeckWorkloadError)) throw e;
+        why.push(e.message);
+      }
+      // 빈 기한은 「기한 없음」 열로 담는다. 빈 대책 글·담당은 「-」로 자리를 채운다
+      const blank = (k: string) => actions.filter((a) => !(str(a[k]) ?? '').trim()).map((a) => str(a.id) ?? '-');
+      const [bm, bo] = [blank('measure'), blank('owner')];
+      const parts = [...(bm.length ? [`대책 ${idList(bm)} 은 대책 글이 비어`] : []), ...(bo.length ? [`대책 ${idList(bo)} 은 담당이 비어`] : [])];
+      if (parts.length) why.push(`${parts.join(' · ')} 「-」로 자리를 채움`);
+    } else {
+      if (n > d.slots.B3.maxItems) why.push(`대책 ${n}건 — 이 디자인의 대책 장(${d.slots.B3.part})은 한 장에 ${d.slots.B3.maxItems}건까지(넘치면 축소·「외 N건」·다음 장으로 나눔)`);
+      const lacking = actions.filter((a) => d.slots.B3.needs.some((k) => !(str(a[k]) ?? '').trim()));
+      if (lacking.length) why.push(`대책 ${idList(lacking.map((a) => str(a.id) ?? '-'))} 에 ${d.slots.B3.needs.join('·')} 중 빈 값이 있어 이 배치를 채울 수 없음`);
+    }
     const kpis = broadcastKpis(s, 0, opinions.length).map((k) => (k.key === 'opinions' ? { ...k, value: `${opinions.length}/${opinions.length}` } : k));
     const boxes = fixedTextBoxes(d, scale);
     // 첫 요약 수는 히어로 칸(quiet)에, 나머지는 숫자 칸에 — 그리기(parts.drawB1)와 같은 칸

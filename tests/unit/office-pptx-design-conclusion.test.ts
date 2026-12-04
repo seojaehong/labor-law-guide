@@ -139,14 +139,16 @@ describe('결론 제목 — 장 코드별 기대 제목을 입력 칸에서 세�
       // 빈 결정만 이어진 의견(O-3)은 결정이 난 수에 넣지 않는다
       expect(decidedOpinions(s)).toBe(2);
       const r = (await makeBroadcastPptx(s, { design: id })) as unknown as R;
-      const xs = await checkTitles(`${id} broadcast`, r, want);
-      // 나눠 실은 대책 장 — 기한별 열 장에서 대책 글마다 정확히 한 번, 위험요인별 조치 계획 표에서도 한 번(대상마다 「 / 」로 이음)
+      // 위험요인별 조치 계획 장은 B3 이지만 결론 제목(기한)이 맞지 않아 평제목
+      const xs = await checkTitles(`${id} broadcast`, r, want, (sl) => !(sl.code === 'B3' && (sl.title ?? '').startsWith('위험요인별 조치 계획')));
+      // 나눠 실은 대책 장 — 기한별 열 장에서 대책 글마다 정확히 한 번, 위험요인별 조치 계획 표에서도 한 번(대상마다 「 / 」로 이음, 대책마다 담당·기한)
       const b3 = r.slides.filter((x) => x.code === 'B3').map((x) => xs[x.no - 1]);
       const isPlan = (x: string) => x.includes('name="part:step"');
       const cols = b3.filter((x) => !isPlan(x)).join('');
       for (const a of s.actions!) expect(count(cols, `>${a.measure}<`), a.id).toBe(1);
       const plan = b3.filter(isPlan).flatMap((x) => [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => m[1])).flatMap((t) => t.split(' / '));
-      for (const a of s.actions!) expect(plan.filter((t) => t === a.measure).length, `${a.id} 조치 계획`).toBe(1);
+      // 기한이 없는 대책(AC-7)은 「기한 없음」
+      for (const a of s.actions!) expect(plan.filter((t) => t === `${a.measure} (${a.owner} · ${a.due ?? '기한 없음'})`).length, `${a.id} 조치 계획`).toBe(1);
     });
 
     it(`${id} TBM — 작업 장마다 실을 위험 수 · 못 실은 수`, async () => {
@@ -236,6 +238,8 @@ describe('가장 이른 기한 — 지원 형식을 달력 날짜로 풀어 비�
     [['2028-03-01', '2028-02-29'], '2028-02-29'],
     [[' 2026-12-01(화) ', '2026-12-05'], '2026-12-01(화)'],
     [['2026-12-05', '2026-12-02 (수)'], '2026-12-02 (수)'],
+    // 기본(확정본 F4) — 괄호 요일은 형식만 본다(종전 판정 그대로)
+    [['2026-12-20', '2026-12-01(월)'], '2026-12-01(월)'],
     [['', undefined, '  ', '2026-12-20'], '2026-12-20'],
     [['2026-12-05', '2026.12.05'], '2026-12-05'],
     [['2026-1-5', '2026-12-05'], '2026-1-5'],
@@ -245,6 +249,15 @@ describe('가장 이른 기한 — 지원 형식을 달력 날짜로 풀어 비�
     [[undefined], undefined],
   ];
   for (const [dues, want] of cases) it(`${JSON.stringify(dues)} → ${want}`, () => expect(earliestDue(dues)).toBe(want));
+  // weekday = true(전파본 대책 장) — 괄호 요일이 그 날짜 요일과 다르면 날짜로 읽지 못한 기한(기한별 열과 같은 판정)
+  const strict: [(string | undefined)[], string | undefined][] = [
+    [['2026-12-20', '2026-12-01(월)'], undefined],
+    [['2026-12-05(토)', '2026-12-20(월)'], undefined],
+    [['2026-12-20', '2026-12-01(화)'], '2026-12-01(화)'],
+    [[' 2026-12-01(화) ', '2026-12-05'], '2026-12-01(화)'],
+    [['', '  ', '2026-12-20'], '2026-12-20'],
+  ];
+  for (const [dues, want] of strict) it(`요일까지 보는 판정 ${JSON.stringify(dues)} → ${want}`, () => expect(earliestDue(dues, true)).toBe(want));
 
   for (const id of NEW)
     it(`${id} — 전파 B3·확정 F4 제목`, async () => {

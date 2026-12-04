@@ -508,7 +508,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
       ],
     }));
     listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead, undefined, shown.length ? `꼭 알아야 할 위험 ${shown.length}건` : undefined) });
-    // E3 빈도·강도 점 척도(특수 구성 3A, 5건부터 3C) — 보이는 기본 프리셋만, E3 에 실린 위험만. 대책 뒤 값은 교안에 싣지 않는다 · 알약 = 허용 여부
+    // E3 빈도·강도 점 척도(위험 4건까지 표, 5건부터 두 단 카드) — 보이는 기본 프리셋만, E3 에 실린 위험만. 대책 뒤 값은 교안에 싣지 않는다 · 알약 = 허용 여부
     if (cd) {
       const title = '빈도·강도로 본 위험';
       const lead3 = '채운 점의 수가 빈도·강도 값입니다.';

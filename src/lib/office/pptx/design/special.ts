@@ -1,8 +1,8 @@
-// 특수 구성 4종 — 보이는 기본 프리셋(editorial·consulting)만 부른다. 숨김 5종·미지정은 부르지 않는다(출력 그대로).
-//   1A 큰 날짜·인용        (전파 B0)       회의일 크게 · 근로자 의견 원문 인용 · 다음 적용 기간 · 그 의견에 걸린 대책
-//   2A 기한별 열           (전파 B3)       기한마다 세로 열 — 열마다 건수(열 전체)·대책·담당
-//   3A 점 척도·판정 알약 표 / 3C 두 단 카드  (회의 전 P6 · 교안 E3) — 4건 이하 3A, 넘으면 3C
-//   4B 단계 화살표          (전파 B3 뒤)    표는 부르는 쪽이 목록 부품(listPages)으로 그린다
+// 회의일·의견, 기한별 열, 점 척도, 조치 계획 장 — 보이는 기본 프리셋(editorial·consulting)만 부른다. 숨김 5종·미지정은 부르지 않는다(출력 그대로).
+//   큰 날짜·인용          (전파 맨 앞 B0)   회의일 크게 · 근로자 의견 원문 인용 · 다음 적용 기간 · 그 의견에 걸린 위험 하나의 대책
+//   기한별 열             (전파 B3)        기한마다 세로 열 — 열마다 건수(열 전체)·대책·담당
+//   점 척도·판정 알약 표 / 두 단 카드  (회의 전 P6 · 교안 E3) — 위험 4건 이하 표, 넘으면 카드
+//   단계 화살표 · 위험요인별 조치 계획 표(전파 B3 뒤) — 표는 목록 부품(listPages)으로 그린다
 // 글·수는 입력 그대로 — 날짜는 달력으로 읽히는 것만 「월.일」·요일로 다시 적고, 읽히지 않으면 글 그대로(요일을 지어내지 않음).
 // 점은 1~5 정수일 때만(채운 점 수 = 값), 척도 상한은 입력에 없어 빈 칸 점을 그리지 않는다. 판정 알약 = 입력의 등급 글·허용 여부 그대로.
 // 말줄임 없음 — 칸은 글 줄 수만큼 늘리고, 한 장에 들지 않으면 낱말 경계에서 나눠 다음 장에 잇는다. 좌표는 1920×1080 시안 px. fs·네트워크 없음.
@@ -11,9 +11,9 @@ import type { DeckDesign, DesignColorKey, DesignScale } from './index';
 import type { Kit, Page } from './deck';
 import { color, type HeadBox } from './head';
 import { LINE_H, linesOf } from './b3-geometry';
-import { DeckWorkloadError, MAX_SPLIT_ROWS, listFamily, shortId, takeLines } from './lists';
+import { DeckWorkloadError, MAX_SPLIT_ROWS, listFamily, shortId, takeLines, type ListRow, type ListSpec } from './lists';
 import { capacityOf, textUnits } from '../text-units';
-import { dueDay } from './conclusion';
+import { dueDay, residualOf, type ResidualInput } from './conclusion';
 
 type Ctx = Kit & { slide: DeckSlide };
 const th = (lines: number, px: number) => lines * LINE_H * px;
@@ -64,7 +64,7 @@ function splitText(s: DesignScale, text: string, wPx: number, px: number, maxLin
   return out.length ? out : [''];
 }
 
-// ─────────────────────────────── 2A 기한별 열 ───────────────────────────────
+// ─────────────────────────────── 기한별 열 ───────────────────────────────
 export interface DeadlineItem {
   id: string;
   measure: string;
@@ -109,7 +109,7 @@ export function dueColumns(items: readonly DeadlineItem[]): DueCol[] {
   return [...[...dated.entries()].sort((a, b) => a[0] - b[0]).map((e) => e[1]), ...(other ? [other] : []), ...(none ? [none] : [])];
 }
 
-/** 2A 치수(px) */
+/** 기한별 열 치수(px) */
 const DL = { cols: 5, gut: 32, datePx: 60, wordPx: 28, subPx: 22, cntW: 96, padT: 12, padB: 14, segGap: 4, headGap: 16, noteH: 44 } as const;
 const CONT = '(이어서)';
 
@@ -151,7 +151,7 @@ export interface DeadlinePage {
 }
 export interface DeadlinePlan {
   pages: DeadlinePage[];
-  /** 열(기한) 수 */
+  /** 열 수(날짜 열 + 「그 밖의 기한」·「기한 없음」 열) */
   dueCount: number;
   /** 날짜로 읽지 못한 기한 글(입력 순, 겹침 없음) */
   raw: string[];
@@ -174,7 +174,12 @@ const segsH = (d: DeckDesign, segs: readonly Seg[]) => segs.reduce((t, g, i) => 
 
 /** 대책 한 건을 열 높이(avail)에 드는 조각으로 — 낱말 경계에서 나누고, 이으면 원문(나눈 자리의 띄어쓰기만 걷힘) */
 function dlPieces(d: DeckDesign, s: DesignScale, it: DeadlineItem, other: boolean, w: number, avail: number): Seg[][] {
-  const src: { kind: SegKind; text: string }[] = [...(other ? [{ kind: 'due' as const, text: String(it.due).trim() }] : []), { kind: 'measure', text: it.measure || '-' }, { kind: 'owner', text: it.owner || '-' }];
+  // 빈 값 판정은 앞뒤 공백을 걷고(공백뿐이면 「-」), 싣는 글도 걷은 글
+  const src: { kind: SegKind; text: string }[] = [
+    ...(other ? [{ kind: 'due' as const, text: String(it.due).trim() }] : []),
+    { kind: 'measure', text: String(it.measure ?? '').trim() || '-' },
+    { kind: 'owner', text: String(it.owner ?? '').trim() || '-' },
+  ];
   const out: Seg[][] = [[]];
   const used = () => DL.padT + DL.padB + segsH(d, out[out.length - 1]);
   for (const g of src) {
@@ -204,7 +209,7 @@ function dlPieces(d: DeckDesign, s: DesignScale, it: DeadlineItem, other: boolea
 }
 
 /**
- * 2A 장 나누기 — 5열씩 묶고, 열마다 본문 높이에 드는 만큼 싣고 남은 것은 다음 장(그 장에는 이어지는 열만).
+ * 기한별 열 장 나누기 — 5열씩 묶고, 열마다 본문 높이에 드는 만큼 싣고 남은 것은 다음 장(그 장에는 이어지는 열만).
  * 한 건의 글이 열 높이를 넘으면 낱말 경계에서 나눠 이어 싣는다. 모든 대책은 어느 장엔가 정확히 한 번(조각을 이으면 원문)
  */
 export function planDeadlines(d: DeckDesign, s: DesignScale, items: readonly DeadlineItem[], roomPx: number): DeadlinePlan {
@@ -257,7 +262,7 @@ export function planDeadlines(d: DeckDesign, s: DesignScale, items: readonly Dea
   return { pages, dueCount: cols.length, raw, split };
 }
 
-/** 2A 한 장 — 열 머리(큰 날짜·작은 줄·건수) · 대책(굵게)·담당 · 다음 장이 있으면 「외 N건」 */
+/** 기한별 열 한 장 — 열 머리(큰 날짜·작은 줄·건수) · 대책(굵게)·담당 · 다음 장이 있으면 「외 N건」 */
 export function drawDeadlinePage(c: Ctx, box: HeadBox, page: DeadlinePage, roomPx: number): void {
   const { d, s } = c;
   const fam = listFamily(d);
@@ -290,7 +295,7 @@ export function drawDeadlinePage(c: Ctx, box: HeadBox, page: DeadlinePage, roomP
   if (page.remaining > 0) put(c, `외 ${page.remaining}건은 다음 장에 이어집니다`, X, top + roomPx - DL.noteH + 8, W, th(1, d.tokens.type.meta), { px: d.tokens.type.meta, tone: 'ink2', name: 'part:deadline-more' });
 }
 
-// ─────────────────────────────── 4B 단계 화살표 ───────────────────────────────
+// ─────────────────────────────── 단계 화살표 ───────────────────────────────
 
 export const STEP_LABELS = ['지적', '대책', '조치', '확인'] as const;
 /** 단계 띠 높이 + 아래 틈(px) — 표를 이만큼 내려 그린다 */
@@ -325,6 +330,114 @@ export function drawSteps(c: Ctx, box: HeadBox): void {
       margin: 0,
     });
   });
+}
+
+// ─────────────────────────────── 위험요인별 조치 계획 표 ───────────────────────────────
+
+/** 조치 계획 표·회의일 장이 읽는 스냅숏 칸(전파 덱 스냅숏과 designsFor 가 같이 넘긴다) */
+export interface PlanHazard extends ResidualInput {
+  situation?: string;
+  grade?: string;
+}
+export interface PlanAction {
+  id: string;
+  targetId?: string;
+  hazard?: string;
+  measure?: string;
+  owner?: string;
+  due?: string;
+}
+export interface PlanSnapshot {
+  hazards: readonly PlanHazard[];
+  prior: readonly { id: string; hazard?: string }[];
+  actions: readonly PlanAction[];
+  opinions?: readonly { from?: string; text?: string; relatedIds?: readonly string[] }[];
+  actualMeetingDate?: string;
+  meetingDate?: string;
+  nextPeriod?: string;
+}
+
+const posInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+/** 대책 대상 — targetId, 없으면 대책 id */
+const targetOf = (a: PlanAction) => a.targetId ?? a.id;
+/** 대책 한 건 — 「대책 (담당 · 기한)」, 빈 담당은 「-」, 빈 기한은 「기한 없음」(앞뒤 공백을 걷어 판정) */
+const measureLine = (a: PlanAction) => `${String(a.measure ?? '').trim() || '-'} (${String(a.owner ?? '').trim() || '-'} · ${String(a.due ?? '').trim() || '기한 없음'})`;
+/** 등급 글 끝 괄호 안 수 — 「보통 (7)」 → 7. 양의 정수만 */
+function gradeNumber(g: unknown): number | undefined {
+  const m = typeof g === 'string' ? g.trim().match(/\((\d+)\)$/) : null;
+  const n = m ? Number(m[1]) : NaN;
+  return posInt(n) ? n : undefined;
+}
+
+export interface ActionPlan {
+  spec: ListSpec;
+  rows: ListRow[];
+  lead: string;
+  /** 「대책 전·뒤」 점수를 두고 낸 경고(코드·프리셋 머리 포함) */
+  warnings: string[];
+}
+
+/**
+ * 위험요인별 조치 계획 표 — (대상 위험, 위험 글)마다 한 행, 입력 순. 대책 칸 = 대책마다 「대책 (담당 · 기한)」을 「 / 」로.
+ * 대책 전 = 위험성 등급 글 끝 괄호의 수(입력 값), 없으면 빈도×강도(양의 정수일 때만).
+ * 대책 뒤 = residualOf 를 넘을 때만 — 단 등급의 수가 빈도×강도와 다르면 같은 척도로 볼 수 없어 싣지 않고 경고.
+ * skipResidual = 다른 장에서 이미 대책 뒤 점수 경고를 낸 위험 id(같은 경고를 되풀이하지 않는다)
+ */
+export function actionPlan(designId: string, s: PlanSnapshot, skipResidual: ReadonlySet<string> = new Set()): ActionPlan {
+  const hazardById = new Map(s.hazards.map((h) => [h.id, h]));
+  const situationOf = new Map(s.hazards.map((h) => [h.id, h.situation]));
+  const priorOf = new Map(s.prior.map((p) => [p.id, p.hazard]));
+  const hazardOf = (a: PlanAction) => {
+    const t = targetOf(a);
+    return a.hazard ?? situationOf.get(t) ?? priorOf.get(t) ?? t;
+  };
+  const groups = new Map<string, { target: string; hazard: string; as: PlanAction[] }>();
+  for (const a of s.actions) {
+    const target = targetOf(a);
+    const hazard = hazardOf(a) || '-';
+    const key = `${target}\u0000${hazard}`;
+    const g = groups.get(key);
+    if (g) g.as.push(a);
+    else groups.set(key, { target, hazard, as: [a] });
+  }
+  const warnings: string[] = [];
+  const head = `B3(${designId}) 조치 계획:`;
+  const seen = new Map<string, number>();
+  const srcs = new Set<'grade' | 'product'>();
+  const rows = [...groups.values()].map(({ target, hazard, as }) => {
+    const h = hazardById.get(target);
+    const product = h && posInt(h.frequency) && posInt(h.severity) && posInt(h.frequency * h.severity) ? h.frequency * h.severity : undefined;
+    const graded = h ? gradeNumber(h.grade) : undefined;
+    const before = graded ?? product;
+    const fromGrade = graded !== undefined && graded !== product;
+    if (before !== undefined) srcs.add(fromGrade ? 'grade' : 'product');
+    const res = h ? residualOf(h) : { show: null };
+    const after = !fromGrade && res.show ? String(res.show.rr) : '';
+    // 행 id — 같은 대상이 위험 글로 둘 이상 나뉘면 뒤의 것에 번호
+    const n = (seen.get(target) ?? 0) + 1;
+    seen.set(target, n);
+    if (n === 1 && h) {
+      if (graded !== undefined && product !== undefined && graded !== product)
+        warnings.push(`${head} ${shortId(h.id)} 위험성 등급에 적힌 수(${graded})와 빈도×강도(${product})가 달라 대책 전 칸에 등급의 수를 실었다${res.show ? ' · 대책 뒤 점수는 같은 척도로 볼 수 없어 싣지 않았다' : ''}`);
+      if (res.reason && !skipResidual.has(h.id)) warnings.push(`${head} ${res.reason}`);
+    }
+    return { id: n === 1 ? target : `${target}·${n}`, cells: [{ text: hazard, bold: true }, { text: as.map(measureLine).join(' / ') }, { text: before === undefined ? '' : String(before) }, { text: after }] };
+  });
+  const keep = [0, 1, ...(rows.some((r) => r.cells[2].text) ? [2] : []), ...(rows.some((r) => r.cells[3].text) ? [3] : [])];
+  const cols = [
+    { key: 'hazard', caption: '위험요인', ratio: 2.4, carry: true },
+    { key: 'measure', caption: '대책 (담당 · 기한)', ratio: 6.0 },
+    { key: 'before', caption: '대책 전', ratio: 1.0, keep: true },
+    { key: 'after', caption: '대책 뒤', ratio: 1.0, keep: true },
+  ];
+  const base = '위험요인마다 이번에 정한 대책입니다.';
+  const lead =
+    keep.length <= 2
+      ? base
+      : !srcs.has('grade')
+        ? `${base} 점수는 빈도×강도입니다.`
+        : `${base} 대책 전은 위험성 등급에 적힌 수${srcs.has('product') ? '(없으면 빈도×강도)' : ''}${keep.includes(3) ? ', 대책 뒤는 빈도×강도' : ''}입니다.`;
+  return { spec: { code: 'B3', cols: keep.map((i) => cols[i]) }, rows: rows.map((r) => ({ id: r.id, cells: keep.map((i) => r.cells[i]) })), lead, warnings };
 }
 
 // ─────────────────────────────── 3A·3C 점 척도 ───────────────────────────────
@@ -382,51 +495,75 @@ function pillSize(s: DesignScale, text: string, maxW: number, px: number): { w: 
   return { w: iw + 32, h: th(lines, px) + 14, lines };
 }
 
-/** 한 위험의 줄 높이(px) — 3A 행 / 3C 카드 */
+/** 판정 알약 한 개의 최대 줄 수 — 넘는 판정 글은 낱말 경계에서 나눠 이어지는 조각의 알약에 잇는다 */
+export const PILL_LINES = 3;
+/** 알약 최대 폭·글 크기(px) — 3A 판정 칸 / 3C 카드 오른쪽 */
+const pillBox = (d: DeckDesign, mode: ScaleMode, W: number) => (mode === '3A' ? { max: W * A_COLS[4], px: d.tokens.type.table, pad: 12 } : { max: (W - C_GAP) / 2 - 596, px: d.tokens.type.meta, pad: 10 });
+
+/** 한 위험의 줄 높이(px) — 3A 행 / 3C 카드. 시점 줄이 없고 알약만 있는 조각 = 판정 글이 이어지는 조각 */
 function entryGeom(d: DeckDesign, s: DesignScale, mode: ScaleMode, e: Pick<ScaleEntry, 'name' | 'states' | 'pill'>, W: number) {
+  const pb = pillBox(d, mode, W);
+  const rowsN = e.states.length || (e.pill ? 1 : 0);
+  const pillOnly = !e.states.length && !!e.pill;
   if (mode === '3A') {
     const npx = d.tokens.type.body;
     const nameW = W * A_COLS[0] - 24;
-    const pillMax = W * A_COLS[4];
-    const stH = e.states.map((_, k) => Math.max(56, k === 0 && e.pill ? pillSize(s, e.pill.text, pillMax, d.tokens.type.table).h + 12 : 0));
-    const nameLines = linesOf(e.name, nameW, npx, s);
+    const stH = Array.from({ length: rowsN }, (_, k) => Math.max(56, k === 0 && e.pill ? pillSize(s, e.pill.text, pb.max, pb.px).h + pb.pad : 0));
+    const nameLines = e.name ? linesOf(e.name, nameW, npx, s) : 0;
     const h = Math.max(16 + th(nameLines, npx) + 16, 8 + stH.reduce((a, b) => a + b, 0) + 8);
-    return { npx, nameW, nameLines, stH, pillMax, h, statesH: 16 + stH.reduce((a, b) => a + b, 0) };
+    return { npx, nameW, nameLines, stH, pillMax: pb.max, h, statesH: 16 + stH.reduce((a, b) => a + b, 0) };
   }
   const npx = d.tokens.type.table;
   const cw = (W - C_GAP) / 2;
   const nameW = cw;
-  const pillMax = cw - 596;
-  const stH = e.states.map((_, k) => Math.max(48, k === 0 && e.pill ? pillSize(s, e.pill.text, pillMax, d.tokens.type.meta).h + 10 : 0));
-  const nameLines = linesOf(e.name, nameW, npx, s);
-  // 이어지는 조각(점 줄 없음)은 「(이어서)」 한 줄
-  const statesH = e.states.length ? stH.reduce((a, b) => a + b, 0) : th(1, d.tokens.type.meta) + 4;
+  const stH = Array.from({ length: rowsN }, (_, k) => Math.max(48, k === 0 && e.pill ? pillSize(s, e.pill.text, pb.max, pb.px).h + pb.pad : 0));
+  const nameLines = e.name ? linesOf(e.name, nameW, npx, s) : 0;
+  // 이어지는 조각 — 위험 글만이면 「(이어서)」 한 줄, 판정 글이 이어지면 「(이어서)」 옆에 알약
+  const statesH = e.states.length || pillOnly ? stH.reduce((a, b) => a + b, 0) : th(1, d.tokens.type.meta) + 4;
   const h = 10 + th(nameLines, npx) + 10 + statesH + 18;
-  return { npx, nameW, nameLines, stH, pillMax, h, statesH: 10 + 10 + statesH + 18 };
+  return { npx, nameW, nameLines, stH, pillMax: pb.max, h, statesH: 10 + 10 + statesH + 18 };
 }
 
 export interface ScalePlan {
   mode: ScaleMode;
   pages: ScalePiece[][];
+  /** 나눠 실은 위험 — 위험 글(name)·판정 글(pill) 조각 수 */
+  split: { id: string; what: 'name' | 'pill'; parts: number }[];
 }
 
 /**
  * 3A·3C 장 나누기 — 위험 4건 이하 3A(한 장 4건), 5건부터 3C(한 장 8카드 · 두 단). 본문 높이로도 나눈다.
- * 위험 글이 한 장보다 길면 낱말 경계에서 나눠 이어 싣는다(점·알약은 첫 조각에만). 모든 위험은 어느 장엔가 정확히 한 번
+ * 위험 글이 한 장보다 길면 낱말 경계에서 나눠 이어 싣는다(점은 첫 조각에만). 판정 글은 알약 한 개에 PILL_LINES 줄까지 —
+ * 넘으면 낱말 경계에서 나눠 첫 조각 알약 + 이어지는 조각의 알약으로 잇는다. 모든 위험·판정 글은 어느 장엔가 정확히 한 번(이으면 원문)
  */
 export function planScale(d: DeckDesign, s: DesignScale, entries: readonly ScaleEntry[], roomPx: number): ScalePlan {
   const mode: ScaleMode = entries.length <= SCALE_3A_MAX ? '3A' : '3C';
   const W = d.head.right - d.head.left;
   const avail = roomPx - (mode === '3A' ? A_CAP_H + 8 : 0);
-  const pieces: ScalePiece[] = entries.flatMap((e): ScalePiece[] => {
+  const pb = pillBox(d, mode, W);
+  const split: ScalePlan['split'] = [];
+  const pieces: ScalePiece[] = entries.flatMap((e0): ScalePiece[] => {
+    const chunks = e0.pill ? splitText(s, e0.pill.text, pb.max - 32, pb.px, PILL_LINES, PILL_LINES, shortId(e0.id)) : [];
+    if (chunks.length > 1) split.push({ id: e0.id, what: 'pill', parts: chunks.length });
+    const e: ScaleEntry = { id: e0.id, name: e0.name, states: e0.states, ...(e0.pill ? { pill: { text: chunks[0], tone: e0.pill.tone } } : {}) };
+    // 판정 글이 이어지는 조각 — 위험 글 없이 「(이어서)」와 알약
+    const pillRest = chunks.slice(1).map((text): ScalePiece => {
+      const part: ScaleEntry = { id: e0.id, name: '', states: [], pill: { text, tone: e0.pill!.tone } };
+      return { ...part, cont: true, h: entryGeom(d, s, mode, part, W).h };
+    });
     const g = entryGeom(d, s, mode, e, W);
-    if (g.h <= avail) return [{ ...e, cont: false, h: g.h }];
+    if (g.h <= avail) return [{ ...e, cont: false, h: g.h }, ...pillRest];
     const per = Math.max(1, Math.floor((avail - (mode === '3A' ? 32 : 38 + th(1, d.tokens.type.meta) + 4)) / (LINE_H * g.npx)));
     const first = mode === '3A' ? per : Math.max(1, Math.floor((avail - g.statesH) / (LINE_H * g.npx)));
-    return splitText(s, e.name, g.nameW, g.npx, per, first, shortId(e.id)).map((name, i) => {
-      const part: ScaleEntry = { id: e.id, name, states: i ? [] : e.states, ...(!i && e.pill ? { pill: e.pill } : {}) };
-      return { ...part, cont: i > 0, h: entryGeom(d, s, mode, part, W).h };
-    });
+    const names = splitText(s, e.name, g.nameW, g.npx, per, first, shortId(e.id));
+    if (names.length > 1) split.push({ id: e0.id, what: 'name', parts: names.length });
+    return [
+      ...names.map((name, i) => {
+        const part: ScaleEntry = { id: e.id, name, states: i ? [] : e.states, ...(!i && e.pill ? { pill: e.pill } : {}) };
+        return { ...part, cont: i > 0, h: entryGeom(d, s, mode, part, W).h };
+      }),
+      ...pillRest,
+    ];
   });
   const cap = mode === '3A' ? SCALE_3A_MAX : SCALE_3C_MAX;
   const pages: ScalePiece[][] = [];
@@ -445,7 +582,7 @@ export function planScale(d: DeckDesign, s: DesignScale, entries: readonly Scale
     } else cur = next;
   }
   if (cur.length) pages.push(cur);
-  return { mode, pages };
+  return { mode, pages, split };
 }
 
 function drawDots(c: Ctx, x: number, cy: number, v: number | null | undefined, mode: ScaleMode, tone: DesignColorKey, maxW: number): void {
@@ -504,8 +641,10 @@ export function drawScalePage(c: Ctx, box: HeadBox, mode: ScaleMode, page: reado
     let y = top + A_CAP_H + 8;
     for (const e of page) {
       const g = entryGeom(d, s, '3A', e, W);
-      put(c, e.name, xs[0], y + 16, g.nameW, th(g.nameLines, g.npx), { px: g.npx, bold: true });
+      if (e.name) put(c, e.name, xs[0], y + 16, g.nameW, th(g.nameLines, g.npx), { px: g.npx, bold: true });
       if (e.cont) put(c, CONT, xs[1], y + 16, ws[1] - 12, th(1, d.tokens.type.table), { px: d.tokens.type.table, tone: 'ink2' });
+      // 판정 글이 이어지는 조각 — 판정 칸에 알약만
+      if (!e.states.length && e.pill) drawPill(c, xs[4], y + 8 + g.stH[0] / 2, g.pillMax, e.pill.text, e.pill.tone, d.tokens.type.table);
       let sy = y + 8;
       e.states.forEach((st, k) => {
         const h = g.stH[k];
@@ -531,9 +670,14 @@ export function drawScalePage(c: Ctx, box: HeadBox, mode: ScaleMode, page: reado
       const x = X + j * (cw + C_GAP);
       const g = entryGeom(d, s, '3C', e, W);
       c.slide.addShape(c.pptx.ShapeType.line, { objectName: 'part:risk-cards', x: s.x(x), y: s.y(y), w: s.x(cw), h: 0, line: { color: color(d, 'rule'), width: Math.max(0.5, s.pt(2)) } });
-      put(c, e.name, x, y + 10, g.nameW, th(g.nameLines, g.npx), { px: g.npx, bold: true });
+      if (e.name) put(c, e.name, x, y + 10, g.nameW, th(g.nameLines, g.npx), { px: g.npx, bold: true });
       let sy = y + 10 + th(g.nameLines, g.npx) + 10;
       if (e.cont) put(c, CONT, x, sy, 160, th(1, d.tokens.type.meta), { px: d.tokens.type.meta, tone: 'ink2' });
+      // 판정 글이 이어지는 조각 — 「(이어서)」 줄 오른쪽에 알약만
+      if (!e.states.length && e.pill) {
+        const p = pillSize(s, e.pill.text, g.pillMax, d.tokens.type.meta);
+        drawPill(c, x + cw - p.w, sy + g.stH[0] / 2, g.pillMax, e.pill.text, e.pill.tone, d.tokens.type.meta);
+      }
       e.states.forEach((st, k) => {
         const h = g.stH[k];
         const cy = sy + h / 2;
@@ -559,6 +703,12 @@ export function scalePages(a: { kit: Kit; code: string; entries: readonly ScaleE
   if (!a.entries.length || !a.entries.some(scaleHasValue)) return [];
   a.warnings.push(...scaleWarnings(a.code, a.kit.d.id, a.entries));
   const plan = planScale(a.kit.d, a.kit.s, a.entries, a.roomPx);
+  for (const x of plan.split)
+    a.warnings.push(
+      x.what === 'pill'
+        ? `${a.code}(${a.kit.d.id}): ${shortId(x.id)} ${a.pillCaption} 글이 알약 ${PILL_LINES}줄을 넘어 ${x.parts}조각으로 나눠 이어 실었다(원문 그대로)`
+        : `${a.code}(${a.kit.d.id}): ${shortId(x.id)} 위험 글이 척도 장 한 장 높이를 넘어 ${x.parts}조각으로 나눠 이어 실었다(원문 그대로)`,
+    );
   return plan.pages.map((pg, pi, all) => {
     const p = a.newPage(pi, all.length, [...new Set(pg.map((e) => e.id))]);
     drawScalePage({ ...a.kit, slide: p.slide }, p.box, plan.mode, pg, a.pillCaption);
@@ -566,21 +716,62 @@ export function scalePages(a: { kit: Kit; code: string; entries: readonly ScaleE
   });
 }
 
-// ─────────────────────────────── 1A 큰 날짜·인용 ───────────────────────────────
+// ─────────────────────────────── 회의일·근로자 의견(큰 날짜·인용) ───────────────────────────────
 
 export interface DateQuote {
   /** 회의일 글(실제 → 예정 순). 없으면 「회의일 미입력」 */
   date?: string;
   /** 실제 회의일이면 「회의일」, 예정만 있으면 「회의 예정일」 */
   dateLabel: string;
-  /** 의견 원문 */
+  /** 인용으로 싣는 의견 글 — 원문(앞뒤 공백을 걷음)을 큰따옴표로. 원문이 이미 따옴표로 감싸여 있으면 그대로 */
   quote: string;
   /** 의견을 낸 사람(역할) · 관련 위험 글 */
   by: string;
-  /** 다음 적용 기간(입력 글 그대로) */
+  /** 다음 적용 기간(입력 글, 앞뒤 공백을 걷음) */
   period?: string;
-  /** 그 의견에 걸린 대책(입력 순) */
+  /** 고른 위험 하나에 걸린 대책 글 — 기한이 이른 것부터(날짜로 읽지 못한 기한·빈 기한은 뒤, 같으면 입력 순) */
   measures: string[];
+  /** measures 와 같은 순서의 노트 줄 「대책 (담당 · 기한)」 — 장에 싣지 못한 대책은 노트에 */
+  measureNotes: string[];
+}
+
+/** 회의일 판정 — 실제 → 예정(앞뒤 공백을 걷음). 기준일은 쓰지 않는다. 머리줄과 회의일 장이 같이 쓴다 */
+export function meetingDateOf(s: Pick<PlanSnapshot, 'actualMeetingDate' | 'meetingDate'>): { date?: string; label: string; meta: string } {
+  const actual = typeof s.actualMeetingDate === 'string' ? s.actualMeetingDate.trim() : '';
+  const planned = typeof s.meetingDate === 'string' ? s.meetingDate.trim() : '';
+  if (actual) return { date: actual, label: '회의일', meta: `회의 ${actual}` };
+  if (planned) return { date: planned, label: '회의 예정일', meta: `회의 예정일 ${planned}` };
+  return { label: '회의일', meta: '회의일 미입력' };
+}
+
+/**
+ * 회의일 장에 실을 것 — 대책에 걸린 첫 의견(없으면 글이 있는 첫 의견).
+ * 위험 하나를 정해 이름·대책을 같은 위험에서: 그 의견의 관련 위험 중 대책이 걸린 첫 위험, 없으면 글이 있는 첫 위험. 의견이 없으면 null
+ */
+export function dateQuoteOf(s: PlanSnapshot): DateQuote | null {
+  const ops = (s.opinions ?? []).filter((o) => typeof o.text === 'string' && o.text.trim());
+  const situationOf = new Map(s.hazards.map((h) => [h.id, h.situation]));
+  const priorOf = new Map(s.prior.map((p) => [p.id, p.hazard]));
+  const withActions = (o: (typeof ops)[number]) => (o.relatedIds ?? []).filter((id) => s.actions.some((a) => targetOf(a) === id));
+  const op = ops.find((o) => withActions(o).length) ?? ops[0];
+  if (!op) return null;
+  const textOf = (id: string) => [situationOf.get(id), priorOf.get(id)].find((t) => typeof t === 'string' && t.trim());
+  const pick = withActions(op)[0] ?? (op.relatedIds ?? []).find((id) => textOf(id));
+  const linked = pick === undefined ? [] : s.actions.map((a, i) => ({ a, i, v: dueDay(String(a.due ?? '').trim())?.v ?? Infinity })).filter((x) => targetOf(x.a) === pick);
+  linked.sort((x, y) => x.v - y.v || x.i - y.i);
+  const rel = pick === undefined ? undefined : (textOf(pick) ?? linked.map((x) => x.a.hazard).find((t) => typeof t === 'string' && t.trim()));
+  const text = String(op.text).trim();
+  const md = meetingDateOf(s);
+  const period = typeof s.nextPeriod === 'string' ? s.nextPeriod.trim() : '';
+  return {
+    date: md.date,
+    dateLabel: md.label,
+    quote: /^[“"][\s\S]*[”"]$/.test(text) && text.length > 1 ? text : `“${text}”`,
+    by: [op.from, rel].map((t) => (typeof t === 'string' ? t.trim() : '')).filter(Boolean).join('  /  '),
+    period: period || undefined,
+    measures: linked.map((x) => String(x.a.measure ?? '').trim() || '-'),
+    measureNotes: linked.map((x) => measureLine(x.a)),
+  };
 }
 interface DqLayout {
   q: DateQuote;
@@ -605,7 +796,7 @@ const dqCols = (d: DeckDesign) => {
   return { LW, x1, RW: d.head.right - x1 };
 };
 
-/** 1A 배치 — 글 크기를 몇 단계로 줄여 본문 높이에 드는 첫 배치. 대책 글이 들지 않으면 1건 → 건수만. 그래도 들지 않으면 null(장을 만들지 않는다) */
+/** 회의일 장 배치 — 글 크기를 몇 단계로 줄여 본문 높이에 드는 첫 배치. 대책 글이 들지 않으면 1건 → 건수만. 그래도 들지 않으면 null(장을 만들지 않는다) */
 export function fitDateQuote(d: DeckDesign, s: DesignScale, q: DateQuote, roomPx: number): DqLayout | null {
   const { LW, RW } = dqCols(d);
   const t = d.tokens.type;
@@ -617,7 +808,7 @@ export function fitDateQuote(d: DeckDesign, s: DesignScale, q: DateQuote, roomPx
       ? { kind: 'raw' as const, big: raw, sub: '', bigPx: t.body, bigH: th(linesOf(raw, LW, t.body, s), t.body), subH: 0 }
       : { kind: 'none' as const, big: '회의일 미입력', sub: '', bigPx: t.body, bigH: th(linesOf('회의일 미입력', LW, t.body, s), t.body), subH: 0 };
   const leftTop = DQ.eyebrow + date.bigH + date.subH;
-  const quoteText = `“${q.quote}”`;
+  const quoteText = q.quote;
   const tiers = [
     [42, 30],
     [36, 28],
@@ -648,7 +839,7 @@ export function fitDateQuote(d: DeckDesign, s: DesignScale, q: DateQuote, roomPx
   return null;
 }
 
-/** 1A 한 장 — 왼쪽 회의일 크게 · 세로 선 · 오른쪽 의견 인용 · 아래 다음 적용 기간 · 해당 위험의 대책 */
+/** 회의일 장 — 왼쪽 회의일 크게 · 세로 선 · 오른쪽 의견 인용 · 아래 다음 적용 기간 · 해당 위험의 대책 */
 export function drawDateQuote(c: Ctx, box: HeadBox, L: DqLayout, roomPx: number): void {
   const { d, s } = c;
   const t = d.tokens.type;
@@ -663,8 +854,8 @@ export function drawDateQuote(c: Ctx, box: HeadBox, L: DqLayout, roomPx: number)
   const topH = roomPx - L.bottomH - DQ.gap;
   vLine(c, X + LW + 32, top, Math.max(0, topH), 'line', 1);
   // 오른쪽 — 의견 원문
-  eyebrow('현장에서 들은 말', x1, top, RW);
-  put(c, `“${L.q.quote}”`, x1, top + DQ.eyebrow, RW, L.quoteH, { px: L.qpx, bold: true, name: 'part:quote' });
+  eyebrow('근로자 의견', x1, top, RW);
+  put(c, L.q.quote, x1, top + DQ.eyebrow, RW, L.quoteH, { px: L.qpx, bold: true, name: 'part:quote' });
   put(c, L.q.by, x1, top + DQ.eyebrow + L.quoteH + 12, RW, L.byH, { px: t.meta, tone: 'ink2', name: 'part:quote-by' });
   // 아래 — 다음 적용 기간 · 해당 위험의 대책
   const by = top + roomPx - L.bottomH;

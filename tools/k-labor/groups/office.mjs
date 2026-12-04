@@ -127,7 +127,7 @@ const snapshotSchema = z
     prior: items(1000),
     hazards: z.array(hazardItem).max(1000).optional(),
     photos: photosOf(photoSchema),
-    opinions: items(1000),
+    opinions: items(1000).describe('근로자 의견(id·from·text·relatedIds 등) — from(낸 사람)은 역할만 적고 실명은 적지 않는다(예 「작업자(역할)」). design 이 editorial·consulting 이면 전파본 맨 앞 회의일·의견 장에 그 글을 인용한다'),
     questions: items(500),
     decisions: items(500),
     actions: items(1000),

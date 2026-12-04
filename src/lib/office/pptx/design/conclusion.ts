@@ -54,13 +54,14 @@ export function dueDay(t: string): { y: number; m: number; d: number; v: number;
 
 /**
  * 가장 이른 기한(입력 글 그대로, 앞뒤 공백만 걷음) — 빈 기한은 보지 않는다.
- * 비어 있지 않은 기한 중 하나라도 지원 형식·달력 날짜가 아니면 undefined(어느 것이 이른지 단정하지 않는다). 같은 날이면 입력 순서 앞의 것
+ * 비어 있지 않은 기한 중 하나라도 지원 형식·달력 날짜가 아니면 undefined(어느 것이 이른지 단정하지 않는다). 같은 날이면 입력 순서 앞의 것.
+ * weekday = true 면 괄호 요일이 그 날짜와 다른 기한도 읽지 못한 것으로 본다 — 전파본 대책 장(기한별 열과 같은 판정). 확정본 F4 는 종전 판정(바이트 그대로)
  */
-export function earliestDue(dues: (string | undefined)[]): string | undefined {
+export function earliestDue(dues: (string | undefined)[], weekday = false): string | undefined {
   let best: { v: number; t: string } | undefined;
   for (const d of dues) {
     if (typeof d !== 'string' || !d.trim()) continue;
-    const v = dueValue(d);
+    const v = weekday ? (dueDay(d)?.v ?? null) : dueValue(d);
     if (v === null) return undefined;
     if (!best || v < best.v) best = { v, t: d.trim() };
   }
@@ -75,7 +76,8 @@ export function broadcastConclusions(s: MeetingSnapshot, decided: number, opinio
   const kinds = changedKinds(s);
   if (kinds) out.B2 = kinds;
   if (actions.length) {
-    const due = earliestDue(actions.map((a) => a.due));
+    // 대책 장 = 기한별 열 — 열과 같은 판정(괄호 요일이 날짜와 다르면 단정하지 않음)
+    const due = earliestDue(actions.map((a) => a.due), true);
     out.B3 = due ? `대책 ${actions.length}건 · 가장 이른 기한 ${due}` : `대책 ${actions.length}건`;
   }
   if (opinionCount && decided) out.B4 = `의견 ${opinionCount}건 중 ${decided}건에 결정이 났습니다`;

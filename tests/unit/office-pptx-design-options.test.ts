@@ -254,6 +254,16 @@ describe('design 선택값 — 등록 스키마 직렬화 · 오류 글 · 문�
   };
   const TBM = { site: '합성', workDate: '2026-12-02', basisDate: '2026-12-01', tasks: [{ id: 'T-1', process: '합성 작업', hazards: [{ id: 'H-1', situation: '합성 위험', measures: ['대책'] }] }] };
 
+  it('전파·회의 덱 도구의 의견(opinions) 설명에 「낸 사람은 역할만 적고 실명은 적지 않는다」', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    await client.close();
+    for (const name of ['make_broadcast_pptx', 'make_broadcast_pptx_bytes', 'make_meeting_pptx', 'make_meeting_pptx_bytes']) {
+      const snap = tools.find((t) => t.name === name)!.inputSchema.properties!.snapshot as { properties: Record<string, { description?: string }> };
+      expect(snap.properties.opinions.description, name).toContain('from(낸 사람)은 역할만 적고 실명은 적지 않는다');
+    }
+  });
+
   it('listTools 의 design enum 은 덱 도구 8개 모두 editorial·consulting 둘뿐이고 숨김 이름이 스키마 글에 없다', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
@@ -284,12 +294,16 @@ describe('design 선택값 — 등록 스키마 직렬화 · 오류 글 · 문�
     const sdk = sdkAt('package.json');
     const [{ McpServer }, { Client }, { InMemoryTransport }] = await Promise.all([sdk('server/mcp.js'), sdk('client/index.js'), sdk('inMemory.js')]);
     const server = new McpServer({ name: 'zod4', version: '0.0.0' });
-    server.registerTool('t', { description: 't', inputSchema: { design: z.enum([...DRAWN_DEFAULT_IDS]).catch(catchValue as never).optional() } }, async (a: { design?: unknown }) => ({ content: [{ type: 'text', text: JSON.stringify(a.design) }] }));
+    // 의견 칸 설명 — office.mjs 와 같은 모양(z.array(z.record).max().optional().describe())이 zod 4 에서도 JSON 스키마 설명으로 나온다
+    const OPINION_NOTE = 'from(낸 사람)은 역할만 적고 실명은 적지 않는다';
+    const opinions = z.array(z.record(z.string().max(100), z.any())).max(1000).optional().describe(`근로자 의견 — ${OPINION_NOTE}`);
+    server.registerTool('t', { description: 't', inputSchema: { design: z.enum([...DRAWN_DEFAULT_IDS]).catch(catchValue as never).optional(), opinions } }, async (a: { design?: unknown }) => ({ content: [{ type: 'text', text: JSON.stringify(a.design) }] }));
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'zod4', version: '0.0.0' });
     await Promise.all([server.connect(a), client.connect(b)]);
     const { tools } = await client.listTools();
     expect((tools[0].inputSchema.properties.design as { enum?: string[] }).enum).toEqual([...DRAWN_DEFAULT_IDS]);
+    expect((tools[0].inputSchema.properties.opinions as { description?: string }).description).toContain(OPINION_NOTE);
     const r = await client.callTool({ name: 't', arguments: { design: 'quiet' } });
     expect(r.content[0].text).toBe('"quiet"');
     await client.close();

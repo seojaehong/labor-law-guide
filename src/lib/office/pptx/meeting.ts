@@ -1507,7 +1507,7 @@ async function makeMeetingDesign(
       4,
       '이번 회차 신규·변경 위험요인 후보가 없습니다',
     );
-    // P6 빈도·강도 점 척도(특수 구성 3A, 5건부터 3C) — 보이는 기본 프리셋만. 대책 뒤 줄은 residualOf 를 넘을 때만, 알약 = 등급 글 그대로
+    // P6 빈도·강도 점 척도(위험 4건까지 표, 5건부터 두 단 카드) — 보이는 기본 프리셋만. 대책 뒤 줄은 residualOf 를 넘을 때만, 알약 = 등급 글 그대로
     if (cd) {
       const hz6 = changedHazards(snapshot);
       const am = new Map(hz6.map((h) => [h.id, h.anchors]));
