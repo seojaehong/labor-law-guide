@@ -398,6 +398,53 @@ describe('P2 — 확정본 참석(F2)이 많으면 장을 나눈다(숨김 프�
   });
 });
 
+/** 표 행마다 선언한 높이(a:tr h)가 칸 글에 필요한 높이보다 모자라는 만큼(pt) 중 가장 큰 값 — 0 이하면 모든 칸이 선언 높이 안 */
+function rowShortfall(xml: string): number {
+  let worst = -Infinity;
+  for (const g of xml.match(/<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>/g) ?? []) {
+    const cols = [...g.matchAll(/<a:gridCol w="(\d+)"/g)].map((m) => Number(m[1]) / PT);
+    for (const tr of g.match(/<a:tr h="\d+">[\s\S]*?<\/a:tr>/g) ?? []) {
+      let ci = 0;
+      for (const tc of tr.match(/<a:tc[ >][\s\S]*?<\/a:tc>/g) ?? []) {
+        const span = num(tc, /gridSpan="(\d+)"/) || 1;
+        const w = cols.slice(ci, ci + span).reduce((a, b) => a + b, 0);
+        ci += span;
+        const pr = tc.match(/<a:tcPr[^>]*>/)?.[0] ?? '';
+        const [l, r, t, b] = ['marL', 'marR', 'marT', 'marB'].map((k) => num(pr, new RegExp(`${k}="(\\d+)"`)) / PT || 0);
+        const body = tc.match(/<a:txBody>([\s\S]*?)<\/a:txBody>/)?.[1] ?? '';
+        worst = Math.max(worst, textHeight(body, (w - l - r) / 72).h + t + b - num(tr, /<a:tr h="(\d+)"/) / PT);
+      }
+    }
+  }
+  return worst;
+}
+
+describe('전파 B3 — 기한 칸도 행 높이·장 나눔에 넣는다(장부 표·실행 표)', () => {
+  const dues = {
+    '긴 글 기한': '2026-12-05 1차 점검 후 2026-12-19 2차 점검 및 2027-01-09 최종 확인',
+    '여섯 줄 기한': Array.from({ length: 6 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')} 점검`).join('\n'),
+    '서른두 줄 기한': Array.from({ length: 32 }, (_, i) => `합성 일정 ${i + 1}`).join('\n'),
+  };
+  for (const id of NEW)
+    for (const layout of ['16:9', 'A4'] as const)
+      for (const [label, due] of Object.entries(dues))
+        it(`${id} ${layout} ${label}`, async () => {
+          const s = finalSnapshotForDesign();
+          s.actions = s.actions!.map((a, i) => (i === 1 ? { ...a, due } : a));
+          const r = (await makeBroadcastPptx(s, { design: id, layout })) as unknown as R;
+          expect(r.ok).toBe(true);
+          const xs = await slideXmls(r.bytes!);
+          const b3 = r.slides.filter((x) => x.code === 'B3');
+          const over = r.warnings.some((w) => w.startsWith('B3') && w.includes('본문 높이를 넘는다'));
+          for (const x of b3) {
+            // 행 높이가 기한 글 줄 수만큼 잡혀 있다(글이 선언 높이 밖으로 늘어나지 않는다)
+            expect(rowShortfall(xs[x.no - 1]), `${x.no}장 행 높이`).toBeLessThanOrEqual(2);
+            // 한 장에 들지 않는 분량이면 경고가 있어야 하고, 경고가 없으면 장 안이다
+            if (!over) insideFoot(id, layout, xs[x.no - 1], `${x.no}장`);
+          }
+        });
+});
+
 /** 장 안 — 표 아래 끝·글 상자 아래 끝이 바닥줄 위 */
 function insideFoot(id: NewId, layout: '16:9' | 'A4', xml: string, label: string) {
   const d = getDeckDesign(id);

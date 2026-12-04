@@ -412,7 +412,7 @@ export function designsFor(snapshot: unknown, a?: DesignDeckKind | readonly Desi
   });
 }
 
-const FIELD_LABEL = { risk: '위험', measure: '대책', owner: '담당' } as const;
+const FIELD_LABEL = { risk: '위험', measure: '대책', owner: '담당', due: '기한' } as const;
 
 // 프리셋 파일이 형식을 어기면 불러올 때 바로 멈춘다(잘못된 배치로 덱을 만들지 않게)
 for (const id of DESIGN_IDS) {

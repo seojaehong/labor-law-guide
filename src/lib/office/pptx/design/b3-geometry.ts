@@ -15,7 +15,9 @@ export interface B3Text {
   due: string;
 }
 
-export type B3Field = 'risk' | 'measure' | 'owner';
+export type B3Field = 'risk' | 'measure' | 'owner' | 'due';
+/** 칸별 맞춤 — 기한(due)은 장부 표·실행 표에만 잰다(옛 부품은 시안 그대로) */
+export type B3Fits = Record<Exclude<B3Field, 'due'>, FieldFit> & { due?: FieldFit };
 
 export interface FieldFit {
   field: B3Field;
@@ -87,11 +89,14 @@ export function b3Fields(d: DeckDesign, s: DesignScale, a: B3Text, o: Opt): Fiel
   const table = B3_TABLES[slot.part];
   if (table) {
     const pad = table.pad;
-    return [
+    const out = [
       f('risk', table.dot ? `● ${a.risk}` : a.risk, slot.cols[0] - 2 * pad, px, 2),
       f('measure', a.measure, slot.measureW, px, slot.measureMaxLines),
       f('owner', a.owner, slot.cols[2] - 2 * pad, px, 1),
     ];
+    // 장부 표·실행 표는 기한 칸도 글 줄 수만큼 행을 늘린다(긴 기한 글이 행 밖으로 늘어나지 않게). 옛 표 부품은 그대로
+    if (slot.part === 'ledger-table' || slot.part === 'action-table') out.push(f('due', a.due, slot.cols[3] - 2 * pad, px, 1));
+    return out;
   }
   if (slot.part === 'row-cards') {
     const [, cr, , cm, , co] = slot.cols;
@@ -122,7 +127,7 @@ export interface B3ItemLayout {
   h: number;
   /** 칸을 시안보다 늘렸는지 */
   grown: boolean;
-  fields: Record<B3Field, FieldFit>;
+  fields: B3Fits;
   /** 부품별 칸 높이(px) — 그리기가 쓴다 */
   riskH: number;
   measureH: number;
@@ -149,7 +154,7 @@ export function b3PageLayout(d: DeckDesign, s: DesignScale, items: B3Text[], o: 
   const gap = slot.gap ?? 24;
   const fitsOf = (a: B3Text) => {
     const list = b3Fields(d, s, a, { shrunk: o.shrunk, count });
-    return Object.fromEntries(list.map((x) => [x.field, x])) as Record<B3Field, FieldFit>;
+    return Object.fromEntries(list.map((x) => [x.field, x])) as B3Fits;
   };
   const lh = (x: FieldFit, spc = 1) => x.need * LINE_H * x.px * spc;
 
@@ -158,7 +163,7 @@ export function b3PageLayout(d: DeckDesign, s: DesignScale, items: B3Text[], o: 
     const mv = tableMarginPx(s);
     const rows = items.map((a) => {
       const fields = fitsOf(a);
-      const need = Math.max(lh(fields.risk), lh(fields.measure), lh(fields.owner), LINE_H * px) + mv;
+      const need = Math.max(lh(fields.risk), lh(fields.measure), lh(fields.owner), fields.due ? lh(fields.due) : 0, LINE_H * px) + mv;
       const h = Math.max(itemH, need);
       return { h, grown: h > itemH, fields, riskH: h, measureH: h, ownerH: h, subY: 0 };
     });
