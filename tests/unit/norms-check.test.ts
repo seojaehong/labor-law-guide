@@ -240,6 +240,21 @@ describe('check_norms — 띄어쓰기(제5장)', () => {
     for (const [d, s] of DEP_NEG) expect(depB(s, d), `${d}: ${s}`).toEqual([]);
   });
 
+  // 제41항 조사는 붙여 쓴다 — 혼자서는 낱말이 될 수 없는 조사가 띄어져 있으면 잡는다(261204 측정). 보다·밖에·마저는 동사·명사·부사와 같은 꼴이라 뺀다
+  const josaB = (s: string) => checkNorms(s, { checks: ['spacing'] }).spacing.hits.filter((h: { reason: string }) => h.reason.includes('조사는 앞말에'));
+  it('앞말과 띄어 쓴 조사를 잡는다', () => {
+    for (const s of ['피해자 에게 말했다.', '위원회 에서 의결했다.', '1일 부터 시행한다.', '퇴근 시간 까지 기다렸다.', '권한 조차 없었다.', '그 경우 에는 감액한다.', '정규직 으로 전환', '회사로 부터 받았다.']) {
+      const h = josaB(s);
+      expect(h, s).toHaveLength(1);
+      expect(h[0].grade, s).toBe('B');
+    }
+  });
+  it('붙여 쓴 조사, 같은 꼴의 다른 말(보다·밖에·마저), 문장 첫머리는 잡지 않는다', () => {
+    for (const s of ['피해자에게 말했다.', '한번 해 보다.', '문 밖에 서 있었다.', '남은 일을 마저 했다.', '에서 시작한다.', '위원회에서는 의결했다.', '그것보다 낫다.']) {
+      expect(josaB(s), s).toEqual([]);
+    }
+  });
+
   it('줄 나눔은 파이썬 splitlines 와 같다(CRLF·U+2028 도 줄을 나눈다)', () => {
     const r = checkNorms('첫 줄\r\n이사장및 이사\u2028할수 있다', { checks: ['spacing'] }).spacing;
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([2, 3]);
