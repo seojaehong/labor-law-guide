@@ -96,6 +96,43 @@ export function listPages(a: ListPagesArgs): Page[] {
   });
 }
 
+/** 장으로 나눈 목록(그리기 전) — 칸 폭은 목록 전체로 한 번 맞춘 spec, pages = 장마다 실을 행 */
+export interface ListPlan {
+  spec: ListSpec;
+  pages: ListRow[][];
+  overPage: string[];
+}
+
+/**
+ * 목록을 장으로 나눌 계획만 — listPages 와 같은 규칙(칸 폭 한 번 맞춤 · 한 행이 본문보다 길면 낱말 경계에서 이어지는 행으로 · 높이로 나눔).
+ * 여러 목록을 같은 장에 나란히 실을 때 쓴다(회의 개요·참석). 빈 목록은 빈 장 하나([[]])
+ */
+export function planListPages(kit: Pick<Kit, 'd' | 's'>, code: string, spec0: ListSpec, rows0: ListRow[], roomPx: number, cap: number, warnings: string[]): ListPlan {
+  const fit = fitKeepCols(kit.d, kit.s, spec0, rows0);
+  const spec = fit.spec;
+  if (fit.short.length) warnings.push(`${code}(${kit.d.id}): ${fit.short.map((x) => `${x.key} 칸 낱말(${Math.ceil(x.need)}자)이 한 줄(${x.perLine}자)에 들지 않는다`).join('·')} — 칸이 많아 넓힐 폭이 없다, 원문 그대로 실었다`);
+  const rows = rows0.flatMap((r) => {
+    const parts = splitTallRow(kit.d, kit.s, spec, r, roomPx);
+    if (parts.length > 1) warnings.push(`${code}(${kit.d.id}): ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${parts.length}행으로 나눠 이어지는 장에 실었다`);
+    return parts;
+  });
+  if (!rows.length) return { spec, pages: [[]], overPage: [] };
+  const plan = planList(kit.d, kit.s, spec, rows, roomPx, cap);
+  return { spec, ...plan };
+}
+
+/** 계획한 목록의 pi 번째 장 분량을 p 에 그린다. 그린 높이(px) — 실을 행이 없으면 0(빈 목록 글은 부르는 쪽이) */
+export function drawPlannedList(kit: Kit, p: Page, code: string, plan: ListPlan, pi: number, roomPx: number, overflow: OverflowEstimate[], warnings: string[]): number {
+  const rows = plan.pages[pi] ?? [];
+  if (!rows.length) return 0;
+  const L = drawList({ ...kit, slide: p.slide }, p.box, plan.spec, rows);
+  for (const r of rows.filter((x) => plan.overPage.includes(x.id))) {
+    for (const k of listCapacity(kit.d, kit.s, plan.spec, r, roomPx)) if (textUnits(k.text) > k.capacity) overflow.push({ slide: p.no, code, ref: r.id, field: k.key, chars: k.text.length, capacity: k.capacity });
+    warnings.push(`${code}(${kit.d.id}) ${p.no}장: ${shortId(r.id)} 한 행의 글만으로도 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
+  }
+  return L.total;
+}
+
 /** 부품이 돌려준 글자 칸 점검(TextCheck) → 넘침 후보 · 경고(글은 자르지 않고 어느 칸이 넘치는지만 알린다) */
 export function recordChecks(
   no: number,

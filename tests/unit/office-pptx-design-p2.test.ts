@@ -398,6 +398,98 @@ describe('P2 — 확정본 참석(F2)이 많으면 장을 나눈다(숨김 프�
   });
 });
 
+/** 장 안 — 표 아래 끝·글 상자 아래 끝이 바닥줄 위 */
+function insideFoot(id: NewId, layout: '16:9' | 'A4', xml: string, label: string) {
+  const d = getDeckDesign(id);
+  const S = layout === '16:9' ? designScale(13.33, 7.5) : designScale(11.69, 8.27);
+  const footTop = (S.H - S.y(1080 - d.foot.y)) * 72;
+  for (const tb of tableBottoms(xml)) expect(tb, `${label} 표`).toBeLessThanOrEqual(footTop + 2);
+  for (const b of boxes(xml)) if (b.text && b.b.y < footTop - 1) expect(b.top + b.ext, `${label} 「${b.text.slice(0, 12)}」`).toBeLessThanOrEqual(footTop + 2);
+}
+const tally = (hay: string, needle: string) => hay.split(needle).length - 1;
+
+describe('회의 전 P2 — 참석 예정이 많으면 의제와 나란히 장을 나누고 안전 사례는 끝 참석 장 뒤', () => {
+  const crowd = (n: number) => {
+    const s = meetingPre();
+    s.attendees = { planned: Array.from({ length: n }, (_, i) => ({ role: i === 0 ? '근로자대표' : `예정 역할 ${i + 1}`, name: `예정${String(i + 1).padStart(2, '0')}호` })) };
+    return s;
+  };
+  for (const id of NEW)
+    for (const layout of ['16:9', 'A4'] as const)
+      for (const n of [8, 12, 20])
+        it(`${id} ${layout} 참석 예정 ${n}명`, async () => {
+          const s = crowd(n);
+          const r = (await makeMeetingPptx(s, { kind: 'pre', design: id, layout })) as unknown as R;
+          expect(r.ok).toBe(true);
+          expect(r.warnings.filter((w) => w.startsWith('P2')), id).toEqual([]);
+          const xs = await slideXmls(r.bytes!);
+          const p2 = r.slides.filter((x) => x.code === 'P2');
+          const text = p2.map((x) => xs[x.no - 1]).join('');
+          for (let i = 1; i <= n; i++) expect(tally(text, `>예정${String(i).padStart(2, '0')}호<`), `예정자 ${i}`).toBe(1);
+          for (const a of s.agenda!) expect(tally(text, `>${a}<`), a).toBe(1);
+          expect(tally(text, s.safetyCase!), '안전 사례 한 번').toBe(1);
+          // 안전 사례는 마지막 참석 예정자가 실린 장이나 그 뒤
+          const at = (t: string) => p2.findIndex((x) => xs[x.no - 1].includes(t));
+          expect(at(s.safetyCase!)).toBeGreaterThanOrEqual(at(`>예정${String(n).padStart(2, '0')}호<`));
+          for (const x of p2) insideFoot(id, layout, xs[x.no - 1], `${x.no}장`);
+        });
+  it('숨김 프리셋은 그대로(참석표는 첫 장 하나 · 넘침 경고 · 안전 사례는 다음 장)', async () => {
+    const r = (await makeMeetingPptx(crowd(20), { kind: 'pre', design: 'quiet', layout: '16:9' })) as unknown as R;
+    expect(r.slides.filter((x) => x.code === 'P2').map((x) => x.title)).toEqual(['P2 회의 개요', 'P2 회의 개요 — 안전 사례']);
+    expect(r.warnings.some((w) => w.startsWith('P2(quiet)') && w.includes('넘는다'))).toBe(true);
+  });
+});
+
+describe('확정 F2 — 한 행이 장보다 길어도 이어 싣고, 참여 상자는 끝 장에서 다시 잰다 · 빈 목록 글은 첫 장만', () => {
+  const longRole = () => {
+    const s = meetingFinal();
+    const role = Array.from({ length: 200 }, (_, i) => `R${String(i).padStart(3, '0')}x`).join(' ');
+    s.attendees = { planned: s.attendees!.planned, actual: [{ role: '근로자대표', name: '대표자(역할)' }, { role, name: '긴역할자(역할)' }] };
+    return s;
+  };
+  for (const id of NEW)
+    for (const layout of ['16:9', 'A4'] as const) {
+      it(`${id} ${layout} 역할 글 200낱말`, async () => {
+        const r = (await makeMeetingPptx(longRole(), { kind: 'final', design: id, layout })) as unknown as R;
+        expect(r.ok).toBe(true);
+        const xs = await slideXmls(r.bytes!);
+        const f2 = r.slides.filter((x) => x.code === 'F2');
+        const text = f2.map((x) => xs[x.no - 1]).join('');
+        for (let i = 0; i < 200; i++) expect(tally(text, `R${String(i).padStart(3, '0')}x`), `낱말 ${i}`).toBe(1);
+        expect(tally(text, '근로자대표 참여'), '참여 상자 한 번').toBe(1);
+        for (const x of f2) insideFoot(id, layout, xs[x.no - 1], `${x.no}장`);
+      });
+
+      it(`${id} ${layout} 참석 예정 0 · 실제 30 — 「참석 예정 미입력」은 첫 장에만`, async () => {
+        const s = meetingFinal();
+        s.attendees = { planned: [], actual: Array.from({ length: 30 }, (_, i) => ({ role: i === 0 ? '근로자대표' : `역할 ${i + 1}`, name: `실제${String(i + 1).padStart(2, '0')}호` })) };
+        const r = (await makeMeetingPptx(s, { kind: 'final', design: id, layout })) as unknown as R;
+        const xs = await slideXmls(r.bytes!);
+        const f2 = r.slides.filter((x) => x.code === 'F2');
+        expect(f2.length).toBeGreaterThan(1);
+        expect(f2.map((x) => tally(xs[x.no - 1], '참석 예정 미입력'))).toEqual(f2.map((_, i) => (i === 0 ? 1 : 0)));
+        const text = f2.map((x) => xs[x.no - 1]).join('');
+        for (let i = 1; i <= 30; i++) expect(tally(text, `>실제${String(i).padStart(2, '0')}호<`), `실제 ${i}`).toBe(1);
+        for (const x of f2) insideFoot(id, layout, xs[x.no - 1], `${x.no}장`);
+      });
+    }
+
+  // 참여 상자 자리를 모든 장에서 빼지 않는다 — 목록이 한 장에 다 들고 상자만 안 드는 인원이 있으면, 상자는 혼자 다음 장
+  for (const id of NEW)
+    it(`${id} 16:9 — 목록은 한 장에 다 들고 상자만 다음 장인 인원이 있다`, async () => {
+      let found = 0;
+      for (let n = 4; n <= 24 && !found; n++) {
+        const s = meetingFinal();
+        s.attendees = { planned: [], actual: Array.from({ length: n }, (_, i) => ({ role: `역할 ${i + 1}`, name: `실제${String(i + 1).padStart(2, '0')}호` })) };
+        const r = (await makeMeetingPptx(s, { kind: 'final', design: id, layout: '16:9' })) as unknown as R;
+        const xs = await slideXmls(r.bytes!);
+        const f2 = r.slides.filter((x) => x.code === 'F2').map((x) => xs[x.no - 1]);
+        if (f2.length === 2 && tally(f2[0], `>실제${String(n).padStart(2, '0')}호<`) === 1 && tally(f2[1], '근로자대표 참여') === 1 && !/>실제\d\d호</.test(f2[1])) found = n;
+      }
+      expect(found, '그런 인원').toBeGreaterThan(0);
+    });
+});
+
 describe('P2 — 긴 입력도 장 안·바닥줄 위(C·D × 덱 4종 × 16:9·A4)', () => {
   const TOL = 2;
   for (const id of NEW)
