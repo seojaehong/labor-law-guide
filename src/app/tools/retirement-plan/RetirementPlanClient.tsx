@@ -226,13 +226,21 @@ export default function RetirementPlanClient() {
         <div className="mt-4 space-y-2">
           <p className="text-sm font-semibold" style={ink}>정년 도달일을 언제로 보나</p>
           <div className="flex flex-wrap gap-1">
-            {([['monthEnd', '생월 말일'], ['yearEnd', '그 해 말일']] as [Boundary, string][]).map(([v, l]) => (
+            {([['monthEnd', '생월 말일'], ['yearEnd', '그 해 말일'], ['birthMonthStart', '생일']] as [Boundary, string][]).map(([v, l]) => (
               <button key={v} type="button" aria-pressed={boundary === v} className="min-h-[44px] rounded-md border px-3 text-sm font-semibold" style={chip(boundary === v)} onClick={() => setBoundary(v)}>
                 {l}
               </button>
             ))}
           </div>
-          <p className={small} style={muted}>취업규칙에 적힌 대로 고릅니다. 생년월일을 받지 않으므로 생일 당일은 고를 수 없습니다.</p>
+          <p className={small} style={muted}>
+            <strong>여기서 일정이 최대 1년 갈립니다.</strong> 정년이 몇 세인지보다 먼저, 취업규칙에 정년 도달일을
+            어떻게 적어 뒀는지 확인하세요. 「그 해 말일」이면 같은 해에 태어난 사람이 12월 31일에 몰리고,
+            「생일」·「생월 말일」이면 그 사람 생월로 흩어집니다.
+          </p>
+          <p className={small} style={muted}>
+            「생일」을 고르면 <strong>생월 1일</strong>로 계산합니다 — 생년월일을 받지 않으므로 그 달에서 가장 이른 날을 씁니다.
+            실제 생일은 이보다 늦으니 아래 기한은 실제보다 이르게 나오고, 이 날짜에 맞추면 늦지 않습니다.
+          </p>
         </div>
 
         <div className="mt-4 space-y-2">
@@ -329,6 +337,14 @@ export default function RetirementPlanClient() {
                 2028년 61세(1968년생)에 시작해 2036년 65세(1972년생)로 끝나고,
                 <strong>1973년생부터는 법정 정년 자체가 65세라 재고용이 없습니다.</strong>
                 그래서 정년이 이미 65세인 해에는 재고용 기간이 0이 됩니다.
+              </p>
+              <p className={`${small} w-full`} style={muted}>
+                재고용이 붙는 사람에게는 명단에 <strong>절차 기한 두 개</strong>가 함께 나옵니다 —
+                재고용 절차·방법 안내는 <strong>정년 도달일 3개월 전까지</strong>,
+                재고용에서 제외할 사람에게 사유를 적은 <strong>서면 통지는 30일 전까지</strong>입니다.
+                회사가 제외 기준과 심사표를 만들어 두어야 하는 시점은 안내 기한보다 앞입니다.
+                <strong> 아직 법이 아닙니다</strong> — 2026년 12월 3일 발의된 고령자고용법 개정안 기준이고,
+                노사 양쪽이 반대한 조항이 남아 있습니다.
               </p>
             </div>
           ) : null}
@@ -522,6 +538,11 @@ export default function RetirementPlanClient() {
                               근속 {p.serviceYears}년 · 퇴직금 {money(p.severance)}
                               {p.rehireLastWorkDate ? ` → 재고용 ${p.rehireLastWorkDate}까지, 퇴직금 ${money(p.rehireSeverance ?? null)}` : ''}
                             </div>
+                            {p.rehireNoticeDue ? (
+                              <div className="text-xs" style={muted}>
+                                안내 {p.rehireNoticeDue}까지 · 제외 서면통지 {p.rehireExclusionDue}까지
+                              </div>
+                            ) : null}
                             {p.note ? <div className="text-xs" style={muted}>{p.note}</div> : null}
                           </td>
                         );

@@ -91,8 +91,16 @@ export const PROPOSED_STEPS: AgeStep[] = [
   { fromYear: 2037, age: 65 },
 ];
 
-/** 정년 도달일을 어디로 보는가 — 취업규칙마다 다르다. 생년월일을 받지 않으므로 생일 당일은 쓸 수 없다 */
-export type Boundary = 'monthEnd' | 'yearEnd';
+/**
+ * 정년 도달일을 어디로 보는가 — **취업규칙마다 다르고, 그 차이가 일정을 최대 1년 가른다.**
+ * 「생일」·「생월 말일」·「그 해 12월 31일」이 실무에서 다 쓰인다.
+ *
+ * 🔴 `birthMonthStart` 는 생일 기준 회사를 위한 것인데 **생월 1일로 잡는다.**
+ * 생년월일을 받지 않기 때문이다(개인정보를 연월까지만 받는다). 생월 1일은 그 달에서
+ * **가장 이른 날**이므로 절차 기한이 실제보다 이르게(= 보수적으로) 나온다.
+ * 이 값으로 준비하면 늦지 않는다 — 반대로 생월 말일로 잡으면 최대 30일 늦을 수 있다.
+ */
+export type Boundary = 'monthEnd' | 'yearEnd' | 'birthMonthStart';
 
 /** 그 해에 적용되는 정년. 해당 step 이 없으면 60 */
 export function ageInEffect(steps: AgeStep[], year: number): number {
@@ -111,7 +119,9 @@ export function reachDate(birthYM: string, age: number, boundary: Boundary): str
   const y = Number(m[1]) + age;
   const mo = Number(m[2]);
   if (mo < 1 || mo > 12) throw new Error(`출생연월이 올바르지 않습니다(YYYY-MM): ${birthYM}`);
-  return boundary === 'yearEnd' ? `${y}-12-31` : lastDayOfMonth(y, mo);
+  if (boundary === 'yearEnd') return `${y}-12-31`;
+  if (boundary === 'birthMonthStart') return `${y}-${String(mo).padStart(2, '0')}-01`;
+  return lastDayOfMonth(y, mo);
 }
 
 /**
@@ -208,6 +218,13 @@ export interface PersonRow {
   serviceYears: number;
   /** 정년 시점 퇴직금 추정액. 1년 미만이면 0. **needs 가 남으면 null** — 금액을 내지 않는다 */
   severance: number | null;
+  /**
+   * 재고용 절차 안내 기한 — **정년 도달일 3개월 전까지**(특위안). 재고용 시나리오에서만.
+   * 아직 법이 아니다 — 2026-12-03 발의된 고령자고용법 개정안 기준이다.
+   */
+  rehireNoticeDue?: string;
+  /** 재고용에서 제외할 사람에게 사유를 적어 **서면 통지**하는 기한 — 정년 도달일 30일 전까지(특위안) */
+  rehireExclusionDue?: string;
   /** 재고용 마지막 근무일 — 재고용 시나리오에서만 */
   rehireLastWorkDate?: string;
   /** 재고용 기간에 대한 퇴직금 추정액. 재고용이 1년 미만이면 0. needs 가 남으면 null */
@@ -262,6 +279,22 @@ export interface SimResult {
 const DAY = 86_400_000;
 const t = (s: string) => Date.parse(`${s}T00:00:00Z`);
 const addDays = (s: string, n: number) => new Date(t(s) + n * DAY).toISOString().slice(0, 10);
+/**
+ * n 달 전 같은 날. 그 달에 그 날이 없으면 그 달 말일로 당긴다(3/31 의 1달 전 = 2/28).
+ * 「정년 도달일 3개월 전까지」를 역산하는 데 쓴다.
+ */
+function minusMonths(s: string, n: number): string {
+  const [y0, m0, d0] = s.split('-').map(Number);
+  let y = y0, m = m0 - n;
+  while (m <= 0) { m += 12; y -= 1; }
+  const last = Number(lastDayOfMonth(y, m).slice(8));
+  return `${y}-${String(m).padStart(2, '0')}-${String(Math.min(d0, last)).padStart(2, '0')}`;
+}
+
+/** 재고용 절차 기한 — 특위안(2026-12-03 발의) 기준. 안내 3개월 전 · 제외자 서면통지 30일 전 */
+export const REHIRE_NOTICE_MONTHS = 3;
+export const REHIRE_EXCLUSION_DAYS = 30;
+
 /** 그 해의 일수. 윤년이면 366 — 1년 꽉 재직한 해의 인건비가 연봉을 넘지 않게 이걸로 나눈다 */
 const daysInYear = (y: number) => (Math.round((t(`${y + 1}-01-01`) - t(`${y}-01-01`)) / DAY));
 /** [aFrom,aTo] 과 [bFrom,bTo] 가 겹치는 일수(양끝 포함) */
@@ -303,8 +336,14 @@ export function simulate(employees: Employee[], scenario: Scenario, opts: SimOpt
       note: '정년으로 빠진 자리를 새로 채우지 않는다고 보고 계산했습니다. 신입으로 채우면 인건비가 내려가므로 연장안이 실제보다 불리하게 보입니다.' },
     { key: 'ordinaryWageCompare', value: false,
       note: '평균임금과 통상임금을 비교하지 않았습니다(근로기준법 제2조제2항 — 평균임금이 통상임금보다 낮으면 통상임금으로 계산합니다). 마지막 3개월에 받은 임금이 평소보다 적었던 사람은 퇴직금이 실제보다 작게 나옵니다.' },
-    { key: 'retirementBoundary', value: opts.boundary === 'yearEnd' ? '그 해 말일' : '생월 말일',
-      note: '정년 도달일을 그렇게 보았습니다. 취업규칙이 생일 기준이면 며칠 차이가 납니다 — 생년월일을 받지 않으므로 생일 당일은 고를 수 없습니다.' },
+    { key: 'retirementBoundary',
+      value: opts.boundary === 'yearEnd' ? '그 해 말일'
+        : opts.boundary === 'birthMonthStart' ? '생월 1일(생일 기준·가장 이른 날)' : '생월 말일',
+      note: opts.boundary === 'birthMonthStart'
+        ? '취업규칙이 생일 기준이라고 보고, 생월 1일로 잡았습니다 — 생년월일을 받지 않으므로 그 달에서 가장 이른 날을 씁니다. 실제 생일은 이보다 늦으므로 절차 기한은 여기 적힌 날보다 늦어집니다. 이 날짜에 맞추면 늦지 않습니다.'
+        : opts.boundary === 'yearEnd'
+          ? '정년 도달일을 그 해 12월 31일로 보았습니다. 취업규칙이 생일이나 생월 말일 기준이면 정년과 절차 기한이 최대 1년 앞당겨집니다 — 먼저 취업규칙 문언을 확인하세요.'
+          : '정년 도달일을 생월 말일로 보았습니다. 취업규칙이 생일 기준이면 최대 30일 앞당겨집니다 — 생년월일을 받지 않으므로 생일 당일은 고를 수 없습니다. 「생일 기준」을 고르면 가장 이른 날로 계산합니다.' },
   ];
   if (opts.employerRate === undefined) {
     assumptions.push({ key: 'employerRate', value: 0,
@@ -361,6 +400,10 @@ export function simulate(employees: Employee[], scenario: Scenario, opts: SimOpt
       const start = addDays(lastWorkDate, 1);
       const end = addDays(reachDate(e.birthYM, rehireEndAge, opts.boundary), 0);
       row.rehireLastWorkDate = end;
+      // 절차 기한은 **정년 도달일에서 거꾸로** 잡는다. 재고용을 붙인 사람에게만 뜬다 —
+      // 재고용 대상이 아닌 사람에게 「안내 기한」을 보여 주면 할 일이 없는 날짜가 된다.
+      row.rehireNoticeDue = minusMonths(lastWorkDate, REHIRE_NOTICE_MONTHS);
+      row.rehireExclusionDue = addDays(lastWorkDate, -REHIRE_EXCLUSION_DAYS);
       const rPay = Math.round((e.annualPay * scenario.rehire.payRate) / 100);
       const r2 = estimate(start, end, rPay, weeklyHours);
       row.rehireSeverance = (r2 && r2.eligible ? r2.amount : 0) ?? 0;

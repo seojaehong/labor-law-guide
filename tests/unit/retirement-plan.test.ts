@@ -366,3 +366,61 @@ describe('assumptions — 가정은 숨기지 않고 함께 낸다', () => {
     expect(simulate([emp], CUR, { ...OPT, boundary: 'yearEnd' }).assumptions.find((a) => a.key === 'retirementBoundary')!.value).toBe('그 해 말일');
   });
 });
+
+describe('정년 도달일 기준 — 여기서 일정이 최대 1년 갈린다', () => {
+  it('생일 기준은 생월 1일로 잡는다 — 생년월일을 받지 않으므로 그 달에서 가장 이른 날', () => {
+    expect(reachDate('1968-06', 60, 'birthMonthStart')).toBe('2028-06-01');
+    expect(reachDate('1968-06', 60, 'monthEnd')).toBe('2028-06-30');
+    expect(reachDate('1968-06', 60, 'yearEnd')).toBe('2028-12-31');
+  });
+
+  it('같은 사람이라도 기준에 따라 정년 도달일이 최대 1년 가까이 벌어진다', () => {
+    const a = resolveRetirement('1968-01', CURRENT_STEPS, 'birthMonthStart').lastWorkDate;
+    const b = resolveRetirement('1968-01', CURRENT_STEPS, 'yearEnd').lastWorkDate;
+    expect(a).toBe('2028-01-01');
+    expect(b).toBe('2028-12-31');
+  });
+
+  it('가정 문구가 세 갈래로 갈린다', () => {
+    const emp: Employee = { id: 'A1', birthYM: '1968-06', hireDate: '2005-03-01', annualPay: 60_000_000 };
+    const v = (b: 'monthEnd' | 'yearEnd' | 'birthMonthStart') =>
+      simulate([emp], CUR, { ...OPT, boundary: b }).assumptions.find((a) => a.key === 'retirementBoundary')!;
+    expect(v('monthEnd').value).toBe('생월 말일');
+    expect(v('yearEnd').value).toBe('그 해 말일');
+    expect(v('birthMonthStart').value).toBe('생월 1일(생일 기준·가장 이른 날)');
+    expect(v('birthMonthStart').note).toMatch(/가장 이른 날/);
+  });
+});
+
+describe('재고용 절차 기한 — 특위안(안내 3개월 전 · 제외 서면통지 30일 전)', () => {
+  const re: Scenario = { key: 're', label: '재고용', steps: CURRENT_STEPS, rehire: { years: 1, payRate: 70, fromYear: 2028 } };
+  const emp = (birthYM: string): Employee => ({ id: 'A1', birthYM, hireDate: '2005-03-01', annualPay: 60_000_000 });
+
+  it('1968년 1월생·생일 기준이면 안내는 2027년 10월, 제외 통지는 2027년 12월이다', () => {
+    const p = simulate([emp('1968-01')], re, { ...OPT, boundary: 'birthMonthStart' }).people[0];
+    expect(p.lastWorkDate).toBe('2028-01-01');
+    expect(p.rehireNoticeDue).toBe('2027-10-01');
+    expect(p.rehireExclusionDue).toBe('2027-12-02');
+  });
+
+  it('같은 사람이 그 해 말일 기준이면 기한이 1년 가까이 밀린다', () => {
+    const p = simulate([emp('1968-01')], re, { ...OPT, boundary: 'yearEnd' }).people[0];
+    expect(p.lastWorkDate).toBe('2028-12-31');
+    expect(p.rehireNoticeDue).toBe('2028-09-30');
+    expect(p.rehireExclusionDue).toBe('2028-12-01');
+  });
+
+  it('재고용이 안 붙는 사람에게는 기한을 내지 않는다 — 할 일이 없는 날짜를 띄우지 않는다', () => {
+    // 1967년생은 정년 2027 → 재고용 시작 연도(2028) 전이라 붙지 않는다
+    const p = simulate([emp('1967-05')], re, OPT).people[0];
+    expect(p.rehireLastWorkDate).toBeUndefined();
+    expect(p.rehireNoticeDue).toBeUndefined();
+    expect(p.rehireExclusionDue).toBeUndefined();
+  });
+
+  it('말일 역산에서 달을 넘기지 않는다 — 5월 31일의 3개월 전은 2월 28·29일', () => {
+    const p = simulate([emp('1968-05')], re, { ...OPT, boundary: 'monthEnd' }).people[0];
+    expect(p.lastWorkDate).toBe('2028-05-31');
+    expect(p.rehireNoticeDue).toBe('2028-02-29'); // 2028 은 윤년
+  });
+});
