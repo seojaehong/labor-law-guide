@@ -43,11 +43,13 @@ const PART_MARK: Record<DesignId, { b1: string; b3: string; head: string | null 
   app: { b1: 'part:chip-grid', b3: 'part:checklist-cards', head: 'head:pill-meta' },
   report: { b1: 'part:summary-table', b3: 'part:report-grid', head: 'head:ribbon' },
   story: { b1: 'part:before-after', b3: 'part:deadline-timeline', head: 'head:capsule' },
+  editorial: { b1: 'part:numeral-row', b3: 'part:ledger-table', head: 'head:masthead' },
+  consulting: { b1: 'part:findings-panel', b3: 'part:action-table', head: 'head:action' },
 };
 
 describe('프리셋 형식', () => {
-  it('5종(quiet·field·app·report·story)이 형식 검사를 통과한다', () => {
-    expect([...DESIGN_IDS]).toEqual(['quiet', 'field', 'app', 'report', 'story']);
+  it('7종(숨김 quiet·field·app·report·story + 기본 editorial·consulting)이 형식 검사를 통과한다', () => {
+    expect([...DESIGN_IDS]).toEqual(['quiet', 'field', 'app', 'report', 'story', 'editorial', 'consulting']);
     for (const id of DESIGN_IDS) {
       const d = getDeckDesign(id);
       expect(d.id).toBe(id);
@@ -178,8 +180,8 @@ describe('프리셋별 B1·B3 부품', () => {
 });
 
 describe('needs 거르기와 넘침 순서', () => {
-  it('대책 3건 스냅숏은 5종 모두 담을 수 있다', () => {
-    const r = designsFor(finalSnapshotForDesign());
+  it('대책 3건 스냅숏은 프리셋 전부(숨김 포함)가 담을 수 있다', () => {
+    const r = designsFor(finalSnapshotForDesign(), [...DESIGN_IDS]);
     expect(r.map((x) => x.id)).toEqual([...DESIGN_IDS]);
     for (const x of r) expect(x.ok, `${x.id} ${x.reason}`).toBe(true);
   });

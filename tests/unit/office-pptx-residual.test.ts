@@ -1,5 +1,5 @@
 // 대책 뒤 점수 입력 칸 — 위험요인 선택 칸 residualFrequency·residualSeverity(1~5 정수, 둘 다 주거나 둘 다 비운다).
-// 아직 장에 그리지 않는다 — 칸을 받아도 덱 출력은 칸 없는 입력과 같다. 없으면(칸 없음·undefined·null) 그대로 동작.
+// 디자인 미지정·숨김 프리셋은 장에 그리지 않는다 — 칸을 받아도 덱 출력은 칸 없는 입력과 같다(editorial·consulting 의 표시 규칙은 office-pptx-design-p2.test.ts). 없으면(칸 없음·undefined·null) 그대로 동작.
 // 같은 규칙을 엔진 검사(회의 사전·확정·전파본 / TBM·교안) · MCP zod 스키마 · 작업자 README 에 둔다.
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';

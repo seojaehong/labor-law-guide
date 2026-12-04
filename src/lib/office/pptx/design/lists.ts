@@ -3,6 +3,8 @@
 //   hairline  가는선 표(quiet)         grid      격자 표 + 남색 머리 띠(report)
 //   rowcard   검정 테두리 행 카드 + 노랑 범례 칩 · 위험 줄무늬(field)
 //   chipcard  둥근 회색 카드 + 상태 알약(app)    storycard  흰 둥근 카드 + 라벨 위·값 아래(story)
+//   editorial 면 없는 선 표 — 위 2px 먹선 · 강조색 굵은 칸 이름 · 가는선 행(editorial)
+//   consult   남색 머리 행 + 흰 굵은 칸 이름 · 옅은 줄무늬 행 · 아래 남색 선(consulting)
 // 정보 구조(칸·순서)는 기본 출력과 같다. 글은 원문 그대로, 말줄임 없음 — 칸은 글 줄 수만큼 늘리고 넘치면 다음 장으로.
 // 높이 계산(listLayout)은 그리기·장 나누기·시험이 같이 쓴다. 좌표는 1920×1080 시안 px. fs·네트워크 없음.
 import type { DeckPptx, DeckSlide } from './slide-types';
@@ -11,7 +13,7 @@ import { color, type HeadBox } from './head';
 import { LINE_H, linesOf, wrapLines } from './b3-geometry';
 import { capacityOf, textUnits } from '../text-units';
 
-export type ListFamily = 'hairline' | 'grid' | 'rowcard' | 'chipcard' | 'storycard';
+export type ListFamily = 'hairline' | 'grid' | 'rowcard' | 'chipcard' | 'storycard' | 'editorial' | 'consult';
 
 export function listFamily(d: DeckDesign): ListFamily {
   switch (d.slots.B3.part) {
@@ -23,9 +25,23 @@ export function listFamily(d: DeckDesign): ListFamily {
       return 'rowcard';
     case 'checklist-cards':
       return 'chipcard';
-    default:
+    case 'ledger-table':
+      return 'editorial';
+    case 'action-table':
+      return 'consult';
+    case 'deadline-timeline':
       return 'storycard';
+    default: {
+      // 새 B3 부품을 더하면 여기서 타입이 막는다(조용히 storycard 로 떨어지지 않게)
+      const never: never = d.slots.B3.part;
+      throw new Error(`B3 부품 ${String(never)} 의 목록 계열이 없다`);
+    }
   }
+}
+
+/** 표로 그리는 목록 계열(칸 = 표 칸) — 나머지는 카드 */
+export function isTableFamily(fam: ListFamily): boolean {
+  return fam === 'hairline' || fam === 'grid' || fam === 'editorial' || fam === 'consult';
 }
 
 export interface ListCol {
@@ -88,7 +104,7 @@ function metrics(d: DeckDesign, spec?: ListSpec) {
   // 칸이 많은 표 — 표 글자 크기·좁은 여백·작은 최소 행 높이(칸·순서는 그대로)
   const px = d.tokens.type.table;
   const capPx = Math.min(base.capPx, 22);
-  const isTable = base.fam === 'hairline' || base.fam === 'grid';
+  const isTable = isTableFamily(base.fam);
   return {
     ...base,
     px,
@@ -118,6 +134,10 @@ function metricsBase(d: DeckDesign, W: number) {
       return { fam, W, px: t.body, capPx: 28, headH: 0, minRow: 132, padX: 0, padT: 18, padB: 22, padL: 28, padR: 28, colGap: 56, gap: d.slots.B3.gap ?? 24, legendH: 76, capGap: 6 };
     case 'chipcard':
       return { fam, W, px: t.body, capPx: 24, headH: 0, minRow: 120, padX: 0, padT: 22, padB: 22, padL: 40, padR: 40, colGap: 32, gap: d.slots.B3.gap ?? 24, legendH: 0, capGap: 6 };
+    case 'editorial':
+      return { fam, W, px: t.body, capPx: 24, headH: 60, minRow: 88, padX: 12, padT: 0, padB: 0, padL: 0, padR: 0, colGap: 0, gap: 0, legendH: 0, capGap: 0 };
+    case 'consult':
+      return { fam, W, px: t.body, capPx: 24, headH: 60, minRow: 88, padX: 20, padT: 0, padB: 0, padL: 0, padR: 0, colGap: 0, gap: 0, legendH: 0, capGap: 0 };
     default:
       return { fam, W, px: t.body, capPx: 22, headH: 0, minRow: 120, padX: 0, padT: 26, padB: 26, padL: 36, padR: 36, colGap: 40, gap: 20, legendH: 0, capGap: 8 };
   }
@@ -161,7 +181,7 @@ export interface ListLayout {
 export function listCapacity(d: DeckDesign, s: DesignScale, spec: ListSpec, row: ListRow, roomPx: number): { key: string; text: string; capacity: number }[] {
   const m = metrics(d, spec);
   const L = listLayout(d, s, spec, [row]);
-  const isTable = m.fam === 'hairline' || m.fam === 'grid';
+  const isTable = isTableFamily(m.fam);
   const avail = roomPx - L.headH - (isTable ? 8 / (s.k * 72) : m.padT + m.capPx * LINE_H + m.capGap + m.padB);
   const lines = Math.max(1, Math.floor(avail / (LINE_H * m.px)));
   return spec.cols.map((col, ci) => ({ key: col.key, text: row.cells[ci].text, capacity: capacityOf(s.x(L.textW[ci]), s.pt(m.px), lines) }));
@@ -180,7 +200,7 @@ export function listLayout(d: DeckDesign, s: DesignScale, spec: ListSpec, rows: 
     colX.push(x);
     x += w + m.colGap;
   }
-  const isTable = m.fam === 'hairline' || m.fam === 'grid';
+  const isTable = isTableFamily(m.fam);
   const status = (i: number) => !!spec.cols[i].status && !isTable && m.fam !== 'rowcard';
   const textW = colW.map((w, i) => (isTable ? w - 2 * m.padX : status(i) ? w - 2 * PILL_PAD_X : w - (spec.cols[i].dot && m.fam === 'chipcard' ? 20 : 0)));
   const mv = 8 / (s.k * 72); // 표 칸 위아래 여백 4pt+4pt
@@ -197,7 +217,7 @@ export function listLayout(d: DeckDesign, s: DesignScale, spec: ListSpec, rows: 
 
 /** 칸 폭에서 글 칸 폭을 뺀 여백(px) — listLayout 의 textW 와 같은 식 */
 function colOverhead(m: ReturnType<typeof metrics>, spec: ListSpec, i: number): number {
-  const isTable = m.fam === 'hairline' || m.fam === 'grid';
+  const isTable = isTableFamily(m.fam);
   if (isTable) return 2 * m.padX;
   if (spec.cols[i].status && m.fam !== 'rowcard') return 2 * PILL_PAD_X;
   return spec.cols[i].dot && m.fam === 'chipcard' ? 20 : 0;
@@ -341,7 +361,54 @@ export function drawList(c: Ctx, box: HeadBox, spec: ListSpec, rows: ListRow[]):
   const top = box.top / s.k;
   const hairW = Math.max(0.5, s.pt(d.tokens.lines.hair));
 
-  if (m.fam === 'hairline' || m.fam === 'grid') {
+  if (m.fam === 'editorial' || m.fam === 'consult') {
+    // editorial = 면 없는 선 표(위 2px 먹선 · 강조색 칸 이름) · consult = 남색 머리 행 + 옅은 줄무늬 행 · 아래 2px 남색 선
+    const ed = m.fam === 'editorial';
+    const NONE = { type: 'none' as const };
+    const hair = { type: 'solid' as const, pt: Math.max(0.5, s.pt(1)), color: C('line') };
+    const rule = { type: 'solid' as const, pt: s.pt(2), color: C('rule') };
+    const thin = { type: 'solid' as const, pt: Math.max(0.5, s.pt(1)), color: C('rule') };
+    const padX = s.pt(m.padX);
+    const headCells = spec.cols.map((col) => ({
+      text: col.caption,
+      options: {
+        fontSize: s.pt(m.capPx),
+        bold: true,
+        color: ed ? C('accentText') : C('onAccent'),
+        align: col.status ? 'center' : 'left',
+        ...(ed ? {} : { fill: { color: C('accent') } }),
+        border: ed ? [rule, NONE, thin, NONE] : [NONE, NONE, NONE, NONE],
+        margin: [4, padX, 4, padX],
+      },
+    }));
+    const body = rows.map((r, ri) =>
+      r.cells.map((cell, ci) => ({
+        text: cell.text,
+        options: {
+          fontSize: s.pt(m.px),
+          bold: !!cell.bold,
+          color: C(cell.color ?? 'ink'),
+          align: spec.cols[ci].status ? 'center' : 'left',
+          ...(!ed && ri % 2 === 1 ? { fill: { color: C('surface') } } : {}),
+          border: [hair, NONE, ri === rows.length - 1 ? rule : hair, NONE],
+          margin: [4, padX, 4, padX],
+        },
+      })),
+    );
+    slide.addTable([headCells, ...body] as never, {
+      objectName: `part:list-${m.fam}`,
+      x: s.x(X),
+      y: box.top,
+      w: s.x(m.W),
+      colW: L.colW.map((w) => s.x(w)),
+      rowH: [s.y(L.headH), ...L.rows.map((r) => s.y(r.h))],
+      fontFace,
+      valign: 'middle',
+    });
+    return L;
+  }
+
+  if (isTableFamily(m.fam)) {
     const grid = m.fam === 'grid';
     const NONE = { type: 'none' as const };
     const hair = { type: 'solid' as const, pt: Math.max(0.5, s.pt(1)), color: C('line') };
@@ -466,6 +533,20 @@ export function drawListEmpty(c: Ctx, box: HeadBox, text: string, area?: { x: nu
     slide.addText(text, { ...shape, fontFace, fontSize: s.pt(d.tokens.type.body), color: C('ink2'), valign: 'middle', margin: 0 });
     return;
   }
+  if (fam === 'editorial') {
+    // 위 2px 먹선 · 아래 가는선 사이 한 줄
+    slide.addShape(pptx.ShapeType.line, { x: s.x(X), y: s.y(y), w: s.x(W), h: 0, line: { color: C('rule'), width: s.pt(2) } });
+    slide.addShape(pptx.ShapeType.line, { x: s.x(X), y: s.y(y + h), w: s.x(W), h: 0, line: { color: C('line'), width: Math.max(0.5, s.pt(1)) } });
+    slide.addText(text, { ...shape, fontFace, fontSize: s.pt(d.tokens.type.body), color: C('ink2'), valign: 'middle', margin: 0 });
+    return;
+  }
+  if (fam === 'consult') {
+    // 옅은 면 + 왼쪽 남색 띠
+    slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('surface') }, line: noLine(C('surface')) });
+    slide.addShape(pptx.ShapeType.rect, { x: s.x(X), y: s.y(y), w: s.x(10), h: s.y(h), fill: { color: C('accent') }, line: noLine(C('accent')) });
+    slide.addText(text, { x: s.x(X + 40), y: s.y(y), w: s.x(W - 80), h: s.y(h), fontFace, fontSize: s.pt(d.tokens.type.body), color: C('ink2'), valign: 'middle', margin: 0 });
+    return;
+  }
   if (fam === 'grid') slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('bg') }, line: { color: C('accent'), width: Math.max(0.5, s.pt(1)) } });
   else if (fam === 'rowcard') slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('bg') }, line: { color: C('ink'), width: s.pt(d.tokens.lines.rule) } });
   else if (fam === 'chipcard') slide.addShape(pptx.ShapeType.roundRect, { ...shape, rectRadius: s.y(Math.min(d.tokens.radius.card, h / 2)), fill: { color: C('surface') }, line: noLine(C('surface')) });
@@ -537,6 +618,8 @@ export function drawSign(c: Ctx, box: HeadBox, wanted: number, o: SignOptions = 
     rowcard: { headFill: 'accent', headColor: 'onAccent', headBold: true, top: ln('ink', d.tokens.lines.rule), mid: ln('ink', d.tokens.lines.rule), inner: ln('ink', d.tokens.lines.hair), bottom: ln('ink', d.tokens.lines.rule), side: ln('ink', d.tokens.lines.hair), outer: ln('ink', d.tokens.lines.rule) },
     chipcard: { headFill: 'surface', headColor: 'ink2', headBold: true, top: NONE, mid: NONE, inner: ln('line', 1), bottom: ln('line', 1), side: NONE, outer: NONE },
     storycard: { headFill: 'surface', headColor: 'ink2', headBold: true, top: ln('line', 1), mid: ln('ink', 2), inner: ln('line', 1), bottom: ln('line', 1), side: ln('line', 1), outer: ln('line', 1) },
+    editorial: { headFill: null, headColor: 'accentText', headBold: true, top: ln('rule', 2), mid: ln('rule', 1), inner: ln('line', 1), bottom: ln('rule', 2), side: NONE, outer: NONE },
+    consult: { headFill: 'accent', headColor: 'onAccent', headBold: true, top: ln('accent', 1), mid: ln('accent', 1), inner: ln('line', 1), bottom: ln('rule', 2), side: ln('line', 1), outer: ln('line', 1) },
   }[fam];
   for (let part = 0; part < tables; part++) {
     const start = part * half;

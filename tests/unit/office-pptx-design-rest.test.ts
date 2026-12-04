@@ -90,12 +90,12 @@ describe('(d) designsFor — quiet 히어로(첫 요약 수) 칸에 두 자리 �
   it('새로 생기거나 바뀐 위험 12건이면 quiet 는 ok=false, 이유에 「12」', () => {
     const s = finalSnapshotForDesign();
     s.hazards = Array.from({ length: 12 }, (_, i) => ({ id: `N-${i + 1}`, situation: `합성 위험 ${i + 1}`, cause: '', consequence: '', kind: 'new' as const }));
-    const q = designsFor(s).find((x) => x.id === 'quiet')!;
+    const q = designsFor(s, ['quiet'])[0];
     expect(q.ok).toBe(false);
     expect(q.reason).toContain('「12」');
   });
   it('한 자리면 quiet 도 ok', () => {
-    expect(designsFor(finalSnapshotForDesign()).find((x) => x.id === 'quiet')!.ok).toBe(true);
+    expect(designsFor(finalSnapshotForDesign(), ['quiet'])[0].ok).toBe(true);
   });
 });
 
@@ -127,7 +127,7 @@ describe('요약 장(B1) 큰 숫자·app 두 줄 문장 칸 높이 ≥ 글 높�
 });
 
 // 나머지 장 부품 — 프리셋마다 대책 장(B3) 문법을 따른 목록·서명란 부품 이름(objectName)
-const FAMILY: Record<DesignId, string> = { quiet: 'hairline', field: 'rowcard', app: 'chipcard', report: 'grid', story: 'storycard' };
+const FAMILY: Record<DesignId, string> = { quiet: 'hairline', field: 'rowcard', app: 'chipcard', report: 'grid', story: 'storycard', editorial: 'editorial', consulting: 'consult' };
 
 describe('나머지 장(B2·B4~B7)도 프리셋 부품 배치', () => {
   for (const id of DESIGN_IDS)

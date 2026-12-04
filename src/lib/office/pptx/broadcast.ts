@@ -6,13 +6,14 @@
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
-import { DESIGN_IDS, broadcastKpis, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
+import { broadcastKpis, designValueError, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
 import { drawHead, type HeadBox } from './design/head';
 import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/parts';
 import { b3PageLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
+import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
 import { deckOptErrors, neutralDocProps } from './deck-common';
 import { designSiteBox, designSiteStyle, drawSitePages, type SiteShot } from './site-photos';
 
@@ -117,7 +118,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   if ((snapshot as MeetingSnapshot).status?.label !== '확정') return fail(['전파본은 확정된 회의 스냅숏(status 확정)에서만 만든다 — 초안을 근로자에게 전하지 않는다']);
   const signatureRows = opts.signatureRows ?? 12;
   if (!Number.isInteger(signatureRows) || signatureRows < 1 || signatureRows > 30) return fail(['signatureRows 는 1~30']);
-  if (opts.design !== undefined && !isDesignId(opts.design)) return fail([`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`]);
+  if (opts.design !== undefined && !isDesignId(opts.design)) return fail([designValueError(opts.design)]);
   const optErrors = deckOptErrors(opts);
   if (optErrors.length) return fail(optErrors);
   // 생략 가능한 목록은 주지 않았을 때만 빈 배열 — 배열이 아닌 값을 덮으면 「위험 없음」 확정본이 나간다. 모양 검사는 readMeetingSnapshot 이 한다
@@ -161,14 +162,15 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const footRight = (no: number) => `데이터 기준 ${s.basisDate} · 확정 v${(s.status as { version: number }).version} · ${BROADCAST_TEMPLATE_VERSION}   ${no}`;
   const defaultBox: HeadBox = { left: X0, right: X0 + contentW, top: 1.6, bottom: H - 0.6, titleShrunk: false, titleFits: true };
 
-  const newSlide = (code: string, title: string, lead?: string, extra: { metaSuffix?: string; headline?: { text: string; accent?: boolean; breakLine?: boolean }[] } = {}) => {
+  // extra.photo = 사진 장 — 결론 제목 없이 그 장의 제목 그대로
+  const newSlide = (code: string, title: string, lead?: string, extra: { metaSuffix?: string; headline?: { text: string; accent?: boolean; breakLine?: boolean }[]; photo?: boolean } = {}) => {
     const added = pptx.addSlide();
     // 프리셋 판은 전 장 글 언어 ko-KR(낱말 사이 줄바꿈). 기본 출력은 그대로
     const slide = D ? koSlide(added) : added;
     const no = slides.length + 1;
     slides.push({ no, code, title });
     if (D && S) {
-      const box = drawHead(pptx, slide, D, S, { no, meta: metaLine + (extra.metaSuffix ?? ''), title, lead, fontFace, footLeft, footRight: footRight(no), headline: extra.headline });
+      const box = drawHead(pptx, slide, D, S, { no, meta: metaLine + (extra.metaSuffix ?? ''), title, lead, fontFace, footLeft, footRight: footRight(no), headline: extra.headline, conclusion: extra.photo ? undefined : concl[code] });
       if (!box.titleFits) warnings.push(`${code}(${D.id}): 제목 「${title}」 이 한 번 줄여도 한 줄에 들지 않음`);
       return { slide, no, box };
     }
@@ -222,14 +224,23 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const opinionResults = opinionResultsOf(s);
   const situationOf = new Map(s.hazards.map((h) => [h.id, h.situation]));
   const priorOf = new Map(s.prior.map((p) => [p.id, p.hazard]));
+  // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수. 숨김 프리셋·미지정은 빈 값(출력 그대로)
+  const cd = isConclusionDesign(D);
+  // 보이는 기본 프리셋은 빈 결정 글을 결정으로 보지 않는다(결론 제목·요약 수·의견 처리 표 같은 기준). 돌려주는 opinionResults 는 입력 그대로
+  const shownResults = cd ? opinionResultsOf({ ...s, decisions: (s.decisions ?? []).filter(hasDecisionText) }) : opinionResults;
+  const decided = shownResults.filter((o) => o.decisionIds.length).length;
+  const concl: Conclusions = cd ? broadcastConclusions(s, decided, shownResults.length) : {};
+  // 대책 뒤 점수를 못 실은 이유 — B2 는 그 장에 실린 위험만, 합계가 빠진 이유는 B1
+  if (cd) warnings.push(...residualWarnings('B2', D!.id, changed), ...residualTotalWarnings('B1', D!.id, s.hazards), ...blankDecisionWarnings('B4', D!.id, s.decisions));
 
   // B1 한눈 요약 — 큰 숫자 4개
   if (D && S) {
-    const reflected = opinionResults.filter((o) => o.decisionIds.length).length;
-    const kpis = broadcastKpis(s, reflected, opinionResults.length);
+    const kpis = broadcastKpis(s, decided, shownResults.length);
     const headline = D.slots.B1.part === 'chip-grid' ? [{ text: '이번 회의에서', breakLine: true }, { text: `대책 ${actions.length}개`, accent: true }, { text: '를 정했어요' }] : undefined;
     const { slide, no } = newSlide('B1', '이번 회의에서 정한 것', undefined, { metaSuffix: s.nextPeriod ? `  ·  다음 적용기간 ${s.nextPeriod}` : '', headline });
-    const r = drawB1({ pptx, slide, d: D, s: S, fontFace }, kpis);
+    // 위험도 합계(대책 전 → 대책 뒤) — 위험요인 전부가 표시 조건을 넘을 때만
+    const riskTotal = cd ? residualTotal(s.hazards).total : null;
+    const r = drawB1({ pptx, slide, d: D, s: S, fontFace }, kpis, riskTotal ? { riskTotal } : {});
     if (r.shrunk.length) warnings.push(`B1(${D.id}): 한 번 축소 — ${r.shrunk.join(', ')}`);
     checkParts(no, 'B1', r.checks);
   } else {
@@ -281,7 +292,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
           { text: h.kind === 'new' ? '신규' : '변경', bold: true, color: h.kind === 'new' ? 'accentText' : 'caution' },
           { text: h.situation || '-', bold: true },
           { text: [h.cause, h.consequence].filter(Boolean).join(' → ') || '-' },
-          { text: h.grade || '-' },
+          { text: (h.grade || '-') + residualSuffix(cd, h) },
         ],
       })),
       '이번 회차에 새로 생기거나 바뀐 위험요인 없음',
@@ -302,7 +313,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     drawSitePages(
       shots,
       (pi, n) => {
-        const { slide, no, box } = newSlide(code, title(pi, n), lead);
+        const { slide, no, box } = newSlide(code, title(pi, n), lead, { photo: true });
         return { slide, no, box: D && S ? designSiteBox({ pptx, d: D, s: S, fontFace }, box) : { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
       },
       D && S ? designSiteStyle({ pptx, d: D, s: S, fontFace }) : { fontFace, labelPt: T.typeScale.h2, subPt: T.typeScale.body, ink: T.colors.primary, muted: T.colors.muted, gapIn: 0.5 },
@@ -371,7 +382,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       '여러분 의견은 이렇게 처리했습니다',
       undefined,
       { code: 'B4', cols: [{ key: 'text', caption: '의견', ratio: 5.2 }, { key: 'result', caption: '결과', ratio: 3.5 }] },
-      opinionResults.map((r) => ({
+      shownResults.map((r) => ({
         id: r.opinionId,
         cells: [{ text: opinionById.get(r.opinionId)?.text || '-' }, { text: r.result, bold: r.decisionIds.length > 0, color: r.decisionIds.length ? 'positive' : 'ink2' }],
       })),

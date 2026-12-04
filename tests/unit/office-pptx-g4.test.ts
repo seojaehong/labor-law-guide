@@ -9,7 +9,7 @@ import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
 import { DEFAULT_LIMITS, makeBroadcastPptx as libBroadcast, makeEducationPptx as libEducation, makeMeetingPptx as libMeeting, makeTbmPptx as libTbm } from '@/lib/office';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { DESIGN_IDS, designsFor, getDeckDesign } from '../../src/lib/office/pptx/design';
+import { DESIGN_IDS, designsFor, getDeckDesign, visibleDesignIds } from '../../src/lib/office/pptx/design';
 import { education, meetingFinal, meetingPre, PNG_1PX, tbm } from './office-pptx-decks.fixture';
 
 const tbmOne = (h: Record<string, unknown>): TbmSnapshot => ({
@@ -334,12 +334,12 @@ describe('10 — designsFor 는 이상한 원소·없는 디자인 이름에 던
   it('null·숫자 원소, 글이 아닌 칸', () => {
     const junk = [null, 5, '합성', { id: 7, process: 5, status: '완료', acceptability: 9 }];
     const b = designsFor({ ...meetingFinal(), actions: junk, hazards: junk, prior: junk, opinions: junk } as never);
-    expect(b.map((x) => x.id)).toEqual([...DESIGN_IDS]);
+    expect(b.map((x) => x.id)).toEqual(visibleDesignIds());
     for (const kind of ['meeting-pre', 'meeting-final', 'tbm', 'education'] as const) {
-      const r = designsFor({ prior: junk, hazards: junk, questions: junk, tasks: junk } as never, kind);
+      const r = designsFor({ prior: junk, hazards: junk, questions: junk, tasks: junk } as never, kind, [...DESIGN_IDS]);
       expect(r.map((x) => x.id), kind).toEqual([...DESIGN_IDS]);
     }
-    expect(designsFor(null as never, 'tbm').length).toBe(DESIGN_IDS.length);
+    expect(designsFor(null as never, 'tbm').length).toBe(visibleDesignIds().length);
   });
   it('없는 디자인 이름은 ok:false 와 이유(덱 종류마다)', () => {
     for (const kind of ['broadcast', 'meeting-pre', 'tbm', 'education'] as const) {

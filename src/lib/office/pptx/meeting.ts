@@ -4,13 +4,14 @@
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
-import { DESIGN_IDS, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
+import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
+import { blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
 import { koSlide } from './design/lang';
 import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
-import { calloutHeight, checkCallout, drawCallout, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, recordChecks, statusTone, type Kit, type Page } from './design/deck';
+import { calloutHeight, checkCallout, drawCallout, drawPlannedList, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, planListPages, recordChecks, statusTone, type CalloutPart, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
 import { photoAlt, photoCaption, photoImage, readDeckPhotos, type DeckPhoto, type ReadyPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteCheck, type SiteHazard, type SiteShot } from './site-photos';
@@ -58,7 +59,7 @@ export interface HazardItem {
   measures?: { technical?: string; education?: string; management?: string };
   frequency?: number;
   severity?: number;
-  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. 지금은 받아서 검사만 하고 장에 그리지 않는다 */
+  /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. editorial·consulting 프리셋의 회의 전 검토안·전파본만 그린다(회의 P6 위험성 칸 「대책 뒤 rr」 · 전파 B2 「대책 전 r → 대책 뒤 rr」 · 전파 B1 위험도 합계). 대책 전 빈도·강도가 양의 정수이고 빈도·강도가 축마다 대책 전보다 크지 않을 때만, 척도 상한은 보지 않는다 */
   residualFrequency?: number | null;
   /** 대책 뒤 강도(1~5 정수, 선택, null = 없음) — residualFrequency 와 짝 */
   residualSeverity?: number | null;
@@ -446,7 +447,7 @@ export async function makeMeetingPptx(
   // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
   const read = readDeckPhotos(snapshot.photos, MEETING_SIDES);
   const errors = [...validate(snapshot, kind, read.errors), ...deckOptErrors(opts)];
-  if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(`design 은 ${DESIGN_IDS.join('·')} 중 하나(받은 값 ${String(opts.design)})`);
+  if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(designValueError(opts.design));
   if (errors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors };
   if (read.photos.length) snapshot.photos = read.photos;
 
@@ -1208,6 +1209,11 @@ async function makeMeetingDesign(
   const badgeTone = snapshot.status.label === '확정' ? ('positive' as const) : ('caution' as const);
   const v = (t: string | number | undefined | null) => (t === undefined || t === null || t === '' ? '-' : String(t));
   const titled = pagedTitle;
+  // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수(P6). 숨김 프리셋은 빈 값(출력 그대로)
+  const cd = isConclusionDesign(D);
+  const concl: Conclusions = cd ? meetingConclusions(snapshot, pre) : {};
+  if (cd && pre) warnings.push(...residualWarnings('P6', D.id, changedHazards(snapshot)));
+  if (cd && !pre) warnings.push(...blankDecisionWarnings('F3', D.id, snapshot.decisions));
   const notesOf = (anchors: string[]) =>
     anchors.length
       ? ['근거 anchor:', ...anchors.map((a) => {
@@ -1215,7 +1221,8 @@ async function makeMeetingDesign(
           return `- ${a}${m ? ` — ${[m.source, m.location].filter(Boolean).join(' ')}` : ''}`;
         })].join('\n')
       : '근거 anchor: 없음';
-  const page = (code: string, title: string, anchors: string[], lead?: string, headline?: HeadlinePart[]): Page => {
+  // photo = 사진 장(현장 사진·조치 전·후) — 결론 제목 없이 그 장의 제목 그대로
+  const page = (code: string, title: string, anchors: string[], lead?: string, headline?: HeadlinePart[], photo = false): Page => {
     const slide = koSlide(pptx.addSlide());
     const no = slides.length + 1;
     slides.push({ no, code, title: `${code} ${title}`, anchors });
@@ -1228,6 +1235,7 @@ async function makeMeetingDesign(
       fontFace,
       grow: true,
       badge: { text: badge, tone: badgeTone },
+      conclusion: photo ? undefined : concl[code],
       footLeft: `${snapshot.site}  ·  위험성평가 회의`,
       footRight: `데이터 기준 ${snapshot.basisDate} · ${snapshot.revision ?? '-'} · ${MEETING_TEMPLATE_VERSION}   ${no}`,
     });
@@ -1280,6 +1288,38 @@ async function makeMeetingDesign(
     return L.total;
   };
   const attendeeRows = (list: MeetingAttendee[], k: string): ListRow[] => list.map((a, i) => ({ id: `${k}[${i}]`, cells: [{ text: a.role, bold: true }, { text: v(a.name) }] }));
+  type Side = { spec: ListSpec; rows: ListRow[]; emptyText: string; cap?: number };
+  /**
+   * 나란한 목록 + 끝 상자(보이는 기본 프리셋) — 회의 개요 P2(의제·참석 예정 + 안전 사례) · 확정 참석 F2(예정·실제 + 근로자대표 참여).
+   * 목록마다 본문 높이로 행을 나눠(한 행이 본문보다 길면 이어지는 행으로) 같은 순번 장에 나란히 싣는다 — 장 수 = 긴 쪽, 나눌 때 맞춘 칸 폭으로 그린다.
+   * 빈 목록 글은 첫 장에만. 끝 상자는 마지막 장 under 목록 아래 남은 자리로 재고, 들지 않으면 이어지는 장에 본문 폭으로(alone 이 있으면 그 제목, 없으면 번호를 잇는다)
+   */
+  const sideLists = (code: string, title: string, sides: Side[], tail: { parts: CalloutPart[]; area: { x: number; w: number }; under: number[]; alone?: string; check?: { ref: string; field: string; text: string } }) => {
+    const room = bodyRoomFor(D, S, { title: `${title} (9/9)`, grow: true }) - SAFE;
+    const plans = sides.map((x) => planListPages(kit, code, x.spec, x.rows, room, x.cap ?? Infinity, warnings));
+    const n = Math.max(...plans.map((q) => q.pages.length));
+    const EMPTY_H = 120;
+    const heightOn = (i: number, pi: number) => {
+      const rows = plans[i].pages[pi] ?? [];
+      if (rows.length) return listLayout(D, S, plans[i].spec, rows).total;
+      return !sides[i].rows.length && pi === 0 ? EMPTY_H : 0;
+    };
+    const below = (pi: number) => Math.max(0, ...tail.under.map((i) => heightOn(i, pi)));
+    const fits = below(n - 1) + 32 + calloutHeight(kit, tail.area.w, tail.parts) <= room;
+    const total = fits || tail.alone ? n : n + 1;
+    for (let pi = 0; pi < n; pi++) {
+      const p = page(code, titled(title, pi, total), []);
+      sides.forEach((x, i) => {
+        if (x.rows.length) drawPlannedList(kit, p, code, plans[i], pi, room, overflow, warnings);
+        else if (pi === 0) drawListEmpty({ ...kit, slide: p.slide }, p.box, x.emptyText, x.spec.area);
+      });
+      if (pi === n - 1 && fits) drawCallout({ ...kit, slide: p.slide }, { x: tail.area.x, y: p.box.top / S.k + below(pi) + 32, w: tail.area.w }, tail.parts);
+    }
+    if (fits) return;
+    const p = page(code, tail.alone ?? titled(title, n, total), []);
+    const h = drawCallout({ ...kit, slide: p.slide }, { x: X, y: p.box.top / S.k, w: BW }, tail.parts);
+    if (tail.check) checkCallout(kit, p.no, code, tail.check.ref, tail.check.field, tail.check.text, BW, h, roomOf(p), overflow, warnings);
+  };
 
   if (pre) {
     // P1 표지
@@ -1295,6 +1335,7 @@ async function makeMeetingDesign(
 
     // P2 회의 개요 — 왼쪽 의제 목록, 오른쪽 참석 예정 목록 + 안전 사례 상자
     // 의제가 길면 장을 나눈다. 안전 사례 상자가 참석 목록 아래 들지 않으면 이어지는 장에 본문 폭으로
+    // editorial·consulting 은 참석 예정 목록도 의제와 나란히 장을 나누고, 안전 사례는 끝 장 참석 목록 아래(들지 않으면 이어지는 장). 숨김 프리셋은 그대로
     {
       const gap = 48;
       const lw = BW * 0.55;
@@ -1305,12 +1346,24 @@ async function makeMeetingDesign(
         { text: '안전 사례', bold: true, breakLine: true },
         { text: snapshot.safetyCase ?? '(선택 — 비워 둠)', tone: snapshot.safetyCase ? ('ink' as const) : ('ink2' as const) },
       ];
+      const agendaRows: ListRow[] = agenda.map((a, i) => ({ id: `agenda[${i}]`, cells: [{ text: String(i + 1).padStart(2, '0'), bold: true, color: 'accentText' }, { text: a, bold: true }] }));
+      const plannedSpec: ListSpec = { code: 'P2', area: { x: rx, w: rw }, cols: [col('role', '역할', 1, K), col('name', '참석 예정자', 1.2, K)] };
+      if (cd)
+        sideLists(
+          'P2',
+          '회의 개요',
+          [
+            { spec: { code: 'P2', area: { x: X, w: lw }, cols: [col('no', '순서', 1), col('agenda', '의제', 6)] }, rows: agendaRows, emptyText: '', cap: 8 },
+            { spec: plannedSpec, rows: attendeeRows(snapshot.attendees?.planned ?? [], 'planned'), emptyText: '참석 예정자 미입력' },
+          ],
+          { parts, area: { x: rx, w: rw }, under: [1], alone: '회의 개요 — 안전 사례', check: { ref: 'safetyCase', field: 'safetyCase', text: snapshot.safetyCase ?? '' } },
+        );
       let safetyLater = false;
-      list(
+      if (!cd) list(
         'P2',
         '회의 개요',
         { area: { x: X, w: lw }, cols: [col('no', '순서', 1), col('agenda', '의제', 6)] },
-        agenda.map((a, i) => ({ anchors: [], row: { id: `agenda[${i}]`, cells: [{ text: String(i + 1).padStart(2, '0'), bold: true, color: 'accentText' }, { text: a, bold: true }] } })),
+        agendaRows.map((row) => ({ anchors: [], row })),
         8,
         '',
         {
@@ -1442,7 +1495,7 @@ async function makeMeetingDesign(
               cells: [
                 { text: h.kind === 'new' ? '신규' : '변경', bold: true, color: h.kind === 'new' ? 'accentText' : 'caution' },
                 { text: h.situation, bold: true },
-                { text: `빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${risk(h.frequency, h.severity) ?? '-'}  ·  ${h.grade ?? '-'}` },
+                { text: `빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${risk(h.frequency, h.severity) ?? '-'}  ·  ${h.grade ?? '-'}${residualSuffix(cd, h, true)}` },
                 { text: `${v(h.cause)} → ${v(h.consequence)}` },
                 { text: ms || '-' },
                 { text: `${h.id}  ·  출처 ${h.sourceType ?? '-'}${h.tags?.length ? `  ·  ${h.tags.join('·')}` : ''}` },
@@ -1460,7 +1513,7 @@ async function makeMeetingDesign(
       drawSitePages(
         siteShown,
         (pi, n, ps) => {
-          const p = page('P6', titled('현장 사진', pi, n), uniq(ps.map((x) => hz.get(x.id)?.anchors)), lead);
+          const p = page('P6', titled('현장 사진', pi, n), uniq(ps.map((x) => hz.get(x.id)?.anchors)), lead, undefined, true);
           return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
         },
         designSiteStyle(kit),
@@ -1543,18 +1596,24 @@ async function makeMeetingDesign(
     ]);
 
     // F2 참석 — 예정 / 실제 두 목록 + 근로자대표 참여 상자(참여 = 긍정색, 불참 = 부정색)
+    // editorial·consulting 은 두 목록을 나란히 장을 나눠 「참석 (1/2)」로 잇고, 참여 상자는 끝 장 남은 자리에(들지 않으면 이어지는 장). 숨김 프리셋은 그대로 한 장
     {
-      const p = page('F2', '참석', []);
       const gap = 48;
       const half = (BW - gap) / 2;
-      const hs = (['planned', 'actual'] as const).map((k, i) => {
-        const label = k === 'planned' ? '참석 예정' : '실제 참석';
-        return areaList(p, { code: 'F2', area: { x: X + i * (half + gap), w: half }, cols: [col('role', '역할', 1, K), col('name', label, 1.2, K)] }, attendeeRows(snapshot.attendees?.[k] ?? [], k), `${label} 미입력`);
-      });
       const isRep = (a: MeetingAttendee) => a.workerRepresentative ?? a.role.includes('근로자대표');
       const rep = (snapshot.attendees?.actual ?? []).some(isRep);
-      const y = p.box.top / S.k + Math.max(...hs) + 32;
-      drawCallout({ ...kit, slide: p.slide }, { x: X, y, w: BW }, [{ text: `근로자대표 참여: ${rep ? '예' : '아니오'}`, bold: true, tone: rep ? 'positive' : 'negative' }]);
+      const repParts = [{ text: `근로자대표 참여: ${rep ? '예' : '아니오'}`, bold: true, tone: rep ? ('positive' as const) : ('negative' as const) }];
+      const lists = (['planned', 'actual'] as const).map((k, i) => {
+        const label = k === 'planned' ? '참석 예정' : '실제 참석';
+        const spec: ListSpec = { code: 'F2', area: { x: X + i * (half + gap), w: half }, cols: [col('role', '역할', 1, K), col('name', label, 1.2, K)] };
+        return { label, spec, rows: attendeeRows(snapshot.attendees?.[k] ?? [], k) };
+      });
+      if (cd) sideLists('F2', '참석', lists.map((x) => ({ spec: x.spec, rows: x.rows, emptyText: `${x.label} 미입력` })), { parts: repParts, area: { x: X, w: BW }, under: [0, 1] });
+      else {
+        const p = page('F2', '참석', []);
+        const hs = lists.map((x) => areaList(p, x.spec, x.rows, `${x.label} 미입력`));
+        drawCallout({ ...kit, slide: p.slide }, { x: X, y: p.box.top / S.k + Math.max(...hs) + 32, w: BW }, repParts);
+      }
     }
 
     // F3 확정 결정
@@ -1589,7 +1648,7 @@ async function makeMeetingDesign(
       drawSitePages(
         plan.site,
         (pi, n, ps) => {
-          const p = page('F4', titled('현장 사진', pi, n), uniq(ps.map((x) => hzMap.get(x.id)?.anchors)), '신규·변경 위험요인의 현장 사진');
+          const p = page('F4', titled('현장 사진', pi, n), uniq(ps.map((x) => hzMap.get(x.id)?.anchors)), '신규·변경 위험요인의 현장 사진', undefined, true);
           return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
         },
         designSiteStyle(kit),
@@ -1599,7 +1658,7 @@ async function makeMeetingDesign(
         drawSitePages(
           ba.shots,
           () => {
-            const p = page('F4', `조치 전·후 — ${ba.item.id}`, uniq([ba.item.anchors]), `${ba.item.id}  ${ba.item.hazard}`);
+            const p = page('F4', `조치 전·후 — ${ba.item.id}`, uniq([ba.item.anchors]), `${ba.item.id}  ${ba.item.hazard}`, undefined, true);
             return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box, SAFE) };
           },
           designSiteStyle(kit),
@@ -1624,6 +1683,7 @@ async function makeMeetingDesign(
 
     // F7 다음 회차로 넘길 목록 — 값은 기본 출력과 같은 함수
     carryOver = carryOverOf(snapshot, actions, warnings);
+    if (cd && carryOver.length) concl.F7 = `다음 회차로 넘길 것 ${carryOver.length}건`;
     list(
       'F7',
       '다음 회차로 넘길 목록',

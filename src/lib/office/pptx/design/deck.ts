@@ -4,7 +4,7 @@ import type { DeckPptx, DeckSlide } from './slide-types';
 import { designScale, type DeckDesign, type DesignColorKey, type DesignScale } from './index';
 import { color, type HeadBox } from './head';
 import { LINE_H, wrapLines } from './b3-geometry';
-import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planList, shortId, splitTallRow, type ListRow, type ListSpec } from './lists';
+import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planList, shortId, splitTallRow, type ListFamily, type ListRow, type ListSpec } from './lists';
 import { capacityOf, textUnits } from '../text-units';
 import type { OverflowEstimate } from '../meeting';
 import { iconLabel, iconPngData, isDeckIconName, type DeckIconName } from './icons';
@@ -94,6 +94,43 @@ export function listPages(a: ListPagesArgs): Page[] {
     }
     return p;
   });
+}
+
+/** 장으로 나눈 목록(그리기 전) — 칸 폭은 목록 전체로 한 번 맞춘 spec, pages = 장마다 실을 행 */
+export interface ListPlan {
+  spec: ListSpec;
+  pages: ListRow[][];
+  overPage: string[];
+}
+
+/**
+ * 목록을 장으로 나눌 계획만 — listPages 와 같은 규칙(칸 폭 한 번 맞춤 · 한 행이 본문보다 길면 낱말 경계에서 이어지는 행으로 · 높이로 나눔).
+ * 여러 목록을 같은 장에 나란히 실을 때 쓴다(회의 개요·참석). 빈 목록은 빈 장 하나([[]])
+ */
+export function planListPages(kit: Pick<Kit, 'd' | 's'>, code: string, spec0: ListSpec, rows0: ListRow[], roomPx: number, cap: number, warnings: string[]): ListPlan {
+  const fit = fitKeepCols(kit.d, kit.s, spec0, rows0);
+  const spec = fit.spec;
+  if (fit.short.length) warnings.push(`${code}(${kit.d.id}): ${fit.short.map((x) => `${x.key} 칸 낱말(${Math.ceil(x.need)}자)이 한 줄(${x.perLine}자)에 들지 않는다`).join('·')} — 칸이 많아 넓힐 폭이 없다, 원문 그대로 실었다`);
+  const rows = rows0.flatMap((r) => {
+    const parts = splitTallRow(kit.d, kit.s, spec, r, roomPx);
+    if (parts.length > 1) warnings.push(`${code}(${kit.d.id}): ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${parts.length}행으로 나눠 이어지는 장에 실었다`);
+    return parts;
+  });
+  if (!rows.length) return { spec, pages: [[]], overPage: [] };
+  const plan = planList(kit.d, kit.s, spec, rows, roomPx, cap);
+  return { spec, ...plan };
+}
+
+/** 계획한 목록의 pi 번째 장 분량을 p 에 그린다. 그린 높이(px) — 실을 행이 없으면 0(빈 목록 글은 부르는 쪽이) */
+export function drawPlannedList(kit: Kit, p: Page, code: string, plan: ListPlan, pi: number, roomPx: number, overflow: OverflowEstimate[], warnings: string[]): number {
+  const rows = plan.pages[pi] ?? [];
+  if (!rows.length) return 0;
+  const L = drawList({ ...kit, slide: p.slide }, p.box, plan.spec, rows);
+  for (const r of rows.filter((x) => plan.overPage.includes(x.id))) {
+    for (const k of listCapacity(kit.d, kit.s, plan.spec, r, roomPx)) if (textUnits(k.text) > k.capacity) overflow.push({ slide: p.no, code, ref: r.id, field: k.key, chars: k.text.length, capacity: k.capacity });
+    warnings.push(`${code}(${kit.d.id}) ${p.no}장: ${shortId(r.id)} 한 행의 글만으로도 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
+  }
+  return L.total;
 }
 
 /** 부품이 돌려준 글자 칸 점검(TextCheck) → 넘침 후보 · 경고(글은 자르지 않고 어느 칸이 넘치는지만 알린다) */
@@ -250,11 +287,16 @@ export interface CalloutPart {
 
 /** 안내 상자 높이(px) — 글 줄 수만큼(위아래 여백 포함). 그리기와 장 나누기가 같이 쓴다 */
 export function calloutHeight(kit: Pick<Kit, 'd' | 's'>, wPx: number, parts: CalloutPart[], px = kit.d.tokens.type.body): number {
-  const fam = listFamily(kit.d);
-  const padX = fam === 'hairline' ? 0 : 40;
-  const padY = fam === 'hairline' ? 18 : 26;
+  const { padX, padY } = calloutPad(listFamily(kit.d));
   const lines = paragraphs(parts).reduce((n, para) => n + wrapLines(para, capacityOf(kit.s.x(wPx - 2 * padX), kit.s.pt(px), 1)), 0);
   return lines * px * LINE_H + 2 * padY;
+}
+
+/** 안내 상자 안쪽 여백(px) — hairline 은 위아래 선만, editorial 은 왼쪽 강조 띠 뒤, 나머지는 면·테두리 안 */
+function calloutPad(fam: ListFamily): { padX: number; padY: number } {
+  if (fam === 'hairline') return { padX: 0, padY: 18 };
+  if (fam === 'editorial') return { padX: 36, padY: 18 };
+  return { padX: 40, padY: 26 };
 }
 
 function paragraphs(parts: CalloutPart[]): string[] {
@@ -277,10 +319,17 @@ export function drawCallout(c: Kit & { slide: DeckSlide }, at: { x: number; y: n
   const fam = listFamily(d);
   const px = o.px ?? d.tokens.type.body;
   const h = calloutHeight(c, at.w, parts, px);
-  const padX = fam === 'hairline' ? 0 : 40;
+  const { padX } = calloutPad(fam);
   const shape = { objectName: o.name ?? `part:callout-${fam}`, x: s.x(at.x), y: s.y(at.y), w: s.x(at.w), h: s.y(h) };
   const hair = Math.max(0.5, s.pt(1));
-  if (fam === 'hairline') {
+  if (fam === 'editorial') {
+    // 왼쪽 강조색 띠 하나(면 없음)
+    slide.addShape(pptx.ShapeType.rect, { ...shape, w: s.x(6), fill: { color: C('accent') }, line: { color: C('accent'), width: 0 } });
+  } else if (fam === 'consult') {
+    // 「결정 사항」 상자 — 옅은 면 + 왼쪽 남색 띠
+    slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('surface') }, line: { color: C('surface'), width: 0 } });
+    slide.addShape(pptx.ShapeType.rect, { x: s.x(at.x), y: s.y(at.y), w: s.x(10), h: s.y(h), fill: { color: C('accent') }, line: { color: C('accent'), width: 0 } });
+  } else if (fam === 'hairline') {
     for (const ly of [at.y, at.y + h]) slide.addShape(pptx.ShapeType.line, { x: s.x(at.x), y: s.y(ly), w: s.x(at.w), h: 0, line: { color: C(ly === at.y ? 'rule' : 'line'), width: ly === at.y ? s.pt(2) : hair } });
   } else if (fam === 'grid') slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('bg') }, line: { color: C('accent'), width: hair } });
   else if (fam === 'rowcard') slide.addShape(pptx.ShapeType.rect, { ...shape, fill: { color: C('bg') }, line: { color: C('ink'), width: s.pt(d.tokens.lines.rule) } });

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 // 엔진은 라이브러리 입구(k-labor/office) 하나로만 부른다 — SafeClaw·작업자와 같은 함수·같은 Result
-import { DEFAULT_LIMITS, DESIGN_IDS, extractDocx, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeBroadcastPptx, makeDocxFromMarkdown, makeEducationPptx, makeMeetingPptx, makeTbmPptx, makeXlsxFromSpec } from '@/lib/office';
+import { DEFAULT_LIMITS, DESIGN_IDS, DESIGN_VISIBILITY, extractDocx, extractPptx, extractXlsxRows, fillXlsxTemplate, inspectXlsx, makeBroadcastPptx, makeDocxFromMarkdown, makeEducationPptx, makeMeetingPptx, makeTbmPptx, makeXlsxFromSpec } from '@/lib/office';
 import {
   MAX_MCP_BODY_BYTES,
   REMOTE_OFFICE_LIMITS,
@@ -78,7 +78,7 @@ const residualScore = (key, what) => {
     .min(1, { message })
     .max(5, { message })
     .nullish()
-    .describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. 지금은 검사만 하고 장에 그리지 않는다`);
+    .describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. design 이 editorial·consulting 일 때 회의 전 검토안·전파본에만 「대책 전 → 대책 뒤」 점수를 싣는다 — 대책 전 빈도·강도가 양의 정수이고 대책 뒤 빈도·강도가 축마다 대책 전보다 크지 않을 때만, 척도 상한(scale)은 보지 않는다. 못 실으면 빼고 warnings. 확정본·TBM·교안은 값 검사만 하고 싣지 않는다`);
 };
 const hazardItem = item
   .and(z.object({ residualFrequency: residualScore('residualFrequency', '빈도'), residualSeverity: residualScore('residualSeverity', '강도') }))
@@ -138,11 +138,18 @@ const snapshotSchema = z
   })
   .passthrough()
   .describe('회의 스냅숏(사업장·회차·기준일·상태·척도·전회 항목·위험요인·사진·의견·결정 질문·근거 anchor 등)');
-/** 디자인 프리셋(전파·회의·TBM·교안 덱 공용) */
+/**
+ * 디자인 프리셋(전파·회의·TBM·교안 덱 공용) — 스키마 목록(enum)·설명에는 보이는 기본 프리셋만 싣는다.
+ * 그 밖의 값은 스키마에서 막지 않고 그대로 엔진에 넘긴다(.catch) — 숨김(legacy) 이름은 엔진이 받아 그리고(이름으로 부르던 호출 호환),
+ * 없는 이름·문자열이 아닌 값은 엔진이 입력 오류(보이는 둘만 안내)로 돌려준다.
+ * catch 함수는 ctx 없이도 던지지 않아야 한다 — zod 4(운영 경로는 루트 zod)는 JSON 스키마를 만들 때 ctx 없이 한 번 불러 보고, 던지면 tools/list 전체가 실패한다
+ */
+const VISIBLE_DESIGNS = DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] === 'default');
 const designOpt = z
-  .enum([...DESIGN_IDS])
+  .enum(VISIBLE_DESIGNS)
+  .catch((ctx) => ctx?.input)
   .optional()
-  .describe('디자인 프리셋 — quiet(고요)·field(현장 게시판)·app(앱 카드)·report(공문 보고서형)·story(전후 흐름). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4');
+  .describe('디자인 프리셋 — editorial(에디토리얼: 미색 바탕·먹색 머리줄·한 줄 결론 제목)·consulting(컨설팅 보고서: 남색 실행 제목·핵심 내용 판·실행 표). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4');
 const meetingOpts = {
   kind: z.enum(['pre', 'final']).optional().describe("pre = 회의 전 검토안(P1~P10), final = 회의 후 확정본(F1~F8). 비우면 snapshot.kind, 없으면 pre"),
   fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),
