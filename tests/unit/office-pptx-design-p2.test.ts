@@ -480,6 +480,21 @@ describe('회의 전 P2 — 참석 예정이 많으면 의제와 나란히 장�
           expect(at(s.safetyCase!)).toBeGreaterThanOrEqual(at(`>예정${String(n).padStart(2, '0')}호<`));
           for (const x of p2) insideFoot(id, layout, xs[x.no - 1], `${x.no}장`);
         });
+  for (const id of NEW)
+    it(`${id} 16:9 의제 20개 · 참석 예정 4명 — 안전 사례는 끝 장 오른쪽 칸(의제와 겹치지 않음)`, async () => {
+      const s = crowd(4);
+      s.agenda = Array.from({ length: 20 }, (_, i) => `합성 의제 ${i + 1}번`);
+      const r = (await makeMeetingPptx(s, { kind: 'pre', design: id, layout: '16:9' })) as unknown as R;
+      expect(r.warnings.filter((w) => w.startsWith('P2')), id).toEqual([]);
+      const xs = await slideXmls(r.bytes!);
+      const p2 = r.slides.filter((x) => x.code === 'P2');
+      expect(p2.length).toBeGreaterThan(1);
+      const text = p2.map((x) => xs[x.no - 1]).join('');
+      for (const a of s.agenda) expect(tally(text, `>${a}<`), a).toBe(1);
+      expect(tally(text, s.safetyCase!)).toBe(1);
+      expect(xs[p2[p2.length - 1].no - 1].includes(s.safetyCase!), '끝 장').toBe(true);
+      for (const x of p2) insideFoot(id, '16:9', xs[x.no - 1], `${x.no}장`);
+    });
   it('숨김 프리셋은 그대로(참석표는 첫 장 하나 · 넘침 경고 · 안전 사례는 다음 장)', async () => {
     const r = (await makeMeetingPptx(crowd(20), { kind: 'pre', design: 'quiet', layout: '16:9' })) as unknown as R;
     expect(r.slides.filter((x) => x.code === 'P2').map((x) => x.title)).toEqual(['P2 회의 개요', 'P2 회의 개요 — 안전 사례']);

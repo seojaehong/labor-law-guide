@@ -235,9 +235,15 @@ describe('deckDesignOptionErrors — 값 검사기(스키마와 같은 축 데�
 describe('design 선택값 — 등록 스키마 직렬화 · 오류 글 · 문자열 아닌 값', () => {
   const HIDDEN = DESIGN_IDS.filter((x) => DESIGN_VISIBILITY[x] === 'legacy');
   const DESIGN_TOOLS = ['make_meeting_pptx', 'make_tbm_pptx', 'make_broadcast_pptx', 'make_education_pptx', 'make_meeting_pptx_bytes', 'make_tbm_pptx_bytes', 'make_broadcast_pptx_bytes', 'make_education_pptx_bytes'];
-  /** 실제 MCP 서버(k-labor 가 쓰는 SDK)에 office 도구를 걸고 클라이언트로 붙는다 */
+  /** SDK 묶음 안 파일 — from 패키지에서 찾은 SDK(설치본 k-labor 쪽이 없으면 루트로 올라간다) */
+  const sdkAt = (from: string) => {
+    const found = createRequire(path.join(process.cwd(), from)).resolve('@modelcontextprotocol/sdk/server/mcp.js');
+    const root = found.slice(0, found.lastIndexOf(`${path.sep}dist${path.sep}`));
+    return (p: string) => import(/* @vite-ignore */ path.join(root, 'dist/esm', p));
+  };
+  /** 실제 MCP 서버(k-labor 설치본이 쓰는 SDK)에 office 도구를 걸고 클라이언트로 붙는다 */
   const connect = async () => {
-    const sdk = (p: string) => import(/* @vite-ignore */ path.join(process.cwd(), 'tools/k-labor/node_modules/@modelcontextprotocol/sdk/dist/esm', p));
+    const sdk = sdkAt('tools/k-labor/package.json');
     const [{ McpServer }, { Client }, { InMemoryTransport }] = await Promise.all([sdk('server/mcp.js'), sdk('client/index.js'), sdk('inMemory.js')]);
     const server = new McpServer({ name: 'design-schema-test', version: '0.0.0' });
     registerOffice(server);
@@ -260,6 +266,33 @@ describe('design 선택값 — 등록 스키마 직렬화 · 오류 글 · 문�
       const json = JSON.stringify(d);
       for (const id of HIDDEN) expect(json.includes(`"${id}"`), `${t.name} ${id}`).toBe(false);
     }
+  });
+
+  // 운영(웹 /api/mcp)은 설치본 의존성을 깔지 않아 office.mjs 가 루트 zod(4)·루트 SDK 로 돈다 — zod 4 는 JSON 스키마를 만들 때 catch 함수를 ctx 없이 불러 본다
+  it('루트 zod 4·루트 SDK 에서도 tools/list 가 되고 enum 은 보이는 둘 — catch 함수는 ctx 없이 불려도 던지지 않는다', async () => {
+    let design: unknown;
+    registerOffice({
+      registerTool(name: string, cfg: { inputSchema?: Record<string, unknown> }) {
+        if (name === 'make_tbm_pptx_bytes') design = cfg.inputSchema?.design;
+      },
+    });
+    const catchValue = (design as { _def: { innerType: { _def: { catchValue: (ctx?: unknown) => unknown } } } })._def.innerType._def.catchValue;
+    expect(() => catchValue(undefined)).not.toThrow();
+    expect(catchValue({ input: 'quiet', error: null })).toBe('quiet');
+    const { z } = await import('zod');
+    expect(typeof z.toJSONSchema, '루트 zod 는 4 판').toBe('function');
+    const sdk = sdkAt('package.json');
+    const [{ McpServer }, { Client }, { InMemoryTransport }] = await Promise.all([sdk('server/mcp.js'), sdk('client/index.js'), sdk('inMemory.js')]);
+    const server = new McpServer({ name: 'zod4', version: '0.0.0' });
+    server.registerTool('t', { description: 't', inputSchema: { design: z.enum([...DRAWN_DEFAULT_IDS]).catch(catchValue as never).optional() } }, async (a: { design?: unknown }) => ({ content: [{ type: 'text', text: JSON.stringify(a.design) }] }));
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'zod4', version: '0.0.0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const { tools } = await client.listTools();
+    expect((tools[0].inputSchema.properties.design as { enum?: string[] }).enum).toEqual([...DRAWN_DEFAULT_IDS]);
+    const r = await client.callTool({ name: 't', arguments: { design: 'quiet' } });
+    expect(r.content[0].text).toBe('"quiet"');
+    await client.close();
   });
 
   it('실제 서버로 부르면 숨김 이름은 그대로 만들고 · 없는 이름·문자열 아닌 값은 입력 오류(보이는 둘만 안내)', async () => {

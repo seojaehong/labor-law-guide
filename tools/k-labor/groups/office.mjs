@@ -141,12 +141,13 @@ const snapshotSchema = z
 /**
  * 디자인 프리셋(전파·회의·TBM·교안 덱 공용) — 스키마 목록(enum)·설명에는 보이는 기본 프리셋만 싣는다.
  * 그 밖의 값은 스키마에서 막지 않고 그대로 엔진에 넘긴다(.catch) — 숨김(legacy) 이름은 엔진이 받아 그리고(이름으로 부르던 호출 호환),
- * 없는 이름·문자열이 아닌 값은 엔진이 입력 오류(보이는 둘만 안내)로 돌려준다
+ * 없는 이름·문자열이 아닌 값은 엔진이 입력 오류(보이는 둘만 안내)로 돌려준다.
+ * catch 함수는 ctx 없이도 던지지 않아야 한다 — zod 4(운영 경로는 루트 zod)는 JSON 스키마를 만들 때 ctx 없이 한 번 불러 보고, 던지면 tools/list 전체가 실패한다
  */
 const VISIBLE_DESIGNS = DESIGN_IDS.filter((id) => DESIGN_VISIBILITY[id] === 'default');
 const designOpt = z
   .enum(VISIBLE_DESIGNS)
-  .catch((ctx) => ctx.input)
+  .catch((ctx) => ctx?.input)
   .optional()
   .describe('디자인 프리셋 — editorial(에디토리얼: 미색 바탕·먹색 머리줄·한 줄 결론 제목)·consulting(컨설팅 보고서: 남색 실행 제목·핵심 내용 판·실행 표). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4');
 const meetingOpts = {
