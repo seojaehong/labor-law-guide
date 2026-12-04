@@ -136,6 +136,51 @@ export const SPACING_RULES = [
 ];
 const SPACING_SKIP = ['#', '|', '---', '[관련', '[질의'];
 
+// ── 표기(261204) — 한글 맞춤법 본문·표준어가 한 꼴만 인정하는 낱말. checks 에 'spell' 을 적어야만 돈다.
+// 국립국어원 교정 말뭉치(EC 170만 쌍)에서 교정자가 고친 비율이 높고 교정문에 거의 남지 않은 꼴만 넣었다.
+// 같은 꼴의 다른 말(하지 않되·부지 안을·녹음으로서·점유율·갈려·올려)은 측정으로 뺐다. 진술을 따옴표 없이 옮긴 글도 있어 B 만 낸다.
+// 「치 → 지」는 「하」 앞 받침이 ㄱ·ㄷ·ㅂ·ㅅ 일 때만(넉넉지·명확지). 그 밖(간편치·필요치)은 「치」가 맞다
+const SPELL_CHI = JONG(1) + JONG(7) + JONG(17) + JONG(19);
+const W_END = '(?=[\\s,.?!)]|$)';
+export const SPELL_RULES = [
+  ['됬|됀', '「됬·됀」은 없는 꼴이다 — 「됐(되었)·된」으로 쓴다', 'B', '제35항 붙임 2'],
+  [`되(?:요${W_END}|서(?=[\\s,.]|는|도|$)|야(?=[\\s,.]|지|만|겠|$))`, '「되어」의 준말은 「돼」다 — 돼요·돼서·돼야', 'B', '제35항 붙임 2'],
+  ['돼(?=는|면|고(?![가-힣])|어(?![가-힣])|게(?![가-힣])|기(?![가-힣]))', '「되-」 뒤에 「-어」가 오지 않으면 「되」다 — 되는·되면·되고', 'B', '제35항 붙임 2'],
+  ['뵈(?:요|서)(?![가-힣])', '「뵈어」의 준말은 「봬」다 — 봬요·봬서', 'B', '제35항 붙임 2'],
+  // 「-지 않되」(연결 어미 「-되」)는 맞다 — 「되」는 보지 않는다
+  ['(?<!지 ?)않(?= ?[돼해했한할하])', '부정 부사는 「안」이다(안 돼·안 했다) — 「않-」은 「-지 않다」에만 쓴다', 'B', '표준국어대사전(안·않다)'],
+  // 명사 + 으로서(녹음으로서·그림으로서)는 자격이라 맞다 — 「-함·-됨·-았음」 꼴만 본다
+  [`(?:함|됨|[${PAST}않받없]음)으로서`, '수단·까닭은 「-(으)로써」다(개정함으로써) — 「-(으)로서」는 자격', 'B', '제57항'],
+  ['몇 ?일(?=[이을은에간동째만도]|[^가-힣]|$)', '「며칠」로 쓴다(몇 일·몇일은 없는 꼴)', 'B', '제27항 붙임 2'],
+  ['금새', '「금시에」의 준말은 「금세」다', 'B', '표준국어대사전'],
+  ['웬지', '「왜인지」의 준말은 「왠지」다', 'B', '표준국어대사전'],
+  ['왠(?=일|만한|만큼|만하|걸)', '「어찌 된·어떠한」은 「웬」이다(웬일·웬만한)', 'B', '표준국어대사전'],
+  ['어떻해|어떡게', '「어떡해(어떻게 해)」·「어떻게」로 쓴다', 'B', '표준국어대사전'],
+  [`[할줄갈볼올될]께(?=요|${W_END.slice(3)}`, '어미 「-(으)ㄹ게」는 예사소리로 적는다(할게요)', 'B', '제53항'],
+  ['역활', '「역할」로 쓴다', 'B', '표준국어대사전'],
+  ['희안', '「희한」으로 쓴다', 'B', '표준국어대사전'],
+  ['오랫만', '「오랜만」으로 쓴다(오래간만의 준말)', 'B', '표준국어대사전'],
+  ['(?:일일|깨끗|곰곰|틈틈|번번|겹겹|느긋|따뜻|버젓|깊숙)히|솔직이(?![가-힣])', '부사 끝 「-이·-히」를 가려 쓴다(일일이·깨끗이·틈틈이·솔직히)', 'B', '제51항'],
+  ['설겆이', '「설거지」로 쓴다', 'B', '표준어 규정'],
+  ['바램(?=[이을은과]|[\\s,.]|$)', '「바라다」의 명사형은 「바람」이다', 'B', '표준국어대사전'],
+  ['내노라', '「내로라」로 쓴다(내로라하는)', 'B', '표준국어대사전'],
+  ['어의 ?없', '「어이없다」로 쓴다', 'B', '표준국어대사전'],
+  ['들어났|들어나(?=[다고는서지])', '「드러나다」로 쓴다(본뜻에서 멀어진 말은 소리대로)', 'B', '제15항 붙임 1'],
+  // 갈려·올려는 「갈리다·올리다」와 겹쳐 뺀다
+  ['[할볼줄될]려(?:고|면|는)', '어미는 「-려고·-려면」이다(하려고·보려면)', 'B', '표준국어대사전(-려고)'],
+  ['[있없했됐겠]슴', '「-슴」은 없는 꼴이다 — 명사형은 「-음」(있음), 맺음은 「-습니다」', 'B', '표준국어대사전'],
+  ['제작년', '「재작년」으로 쓴다', 'B', '표준국어대사전'],
+  ['댓가|갯수|촛점', '두 음절 한자어는 여섯 낱말(곳간·셋방·숫자·찻간·툇간·횟수) 말고는 사이시옷을 적지 않는다(대가·개수·초점)', 'B', '제30항'],
+  ['뒷(?:처리|편|풀이)|윗(?:층|쪽)', '거센소리·된소리 앞에는 사이시옷을 적지 않는다(뒤처리·뒤풀이·위층)', 'B', '제30항'],
+  ['안밖', '「안팎」으로 쓴다(ㅎ 소리가 덧나는 말)', 'B', '제31항'],
+  ['서슴치', '기본형은 「서슴다」다 — 서슴지', 'B', '표준국어대사전'],
+  ['삼가해', '기본형은 「삼가다」다 — 삼가 주십시오', 'B', '표준국어대사전'],
+  ['염두해', '「염두에 두다」로 쓴다(「염두하다」는 없는 말)', 'B', '표준국어대사전'],
+  ['되뇌이', '기본형은 「되뇌다」다 — 되뇌며', 'B', '표준국어대사전'],
+  [`[${SPELL_CHI}]치(?= ?않)`, '「하」 앞 받침이 ㄱ·ㄷ·ㅂ·ㅅ 이면 「하」가 아주 준다 — 명확지·넉넉지·익숙지', 'B', '제40항 붙임 2'],
+  ['(?:할인|출산|증가|감소|비|환|백분|이자|규|선|운|분배)률|(?:이직|퇴직|합격|출석|참석|취업|실업|성장|입학|사망|발생|진학|가입|적중|달성|경쟁|정확|응답|재직|이용)율', '모음·ㄴ 받침 뒤는 「율」, 그 밖은 「률」이다(할인율·이직률)', 'B', '제11항 붙임 1 다만'],
+];
+
 // ── 문장 부호(부록) — 따옴표 안을 글자로 채운 줄에 보는 것
 export const PUNCT_RULES = [
   [',\\s*(?:……|…|\\.\\.\\.)', '줄임표 앞에 쉼표를 쓰지 않는다', 'A', '§4 (1) 다만 (나)'],
@@ -187,6 +232,7 @@ const COMMA_RULE = { reason: '연결어미 뒤 쉼표는 뺀다(쉼표가 꼭 �
 
 const compiled = {
   spacing: SPACING_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
+  spell: SPELL_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
   punct: PUNCT_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
   punctRaw: PUNCT_RAW_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
   // 파이썬 원본은 (\S+?),(?=[ \t]|$) — 걸림은 늘 낱말(공백 덩어리 사이) 첫 칸에서 시작한다(낱말 중간에서 시작하는 걸림이 있으면
@@ -224,8 +270,8 @@ const SPLITLINES = /[\n\v\f\x1c-\x1e\x85\u2028\u2029]/;
 
 /** checks 를 비우면 도는 검사(종전 셋 — 발송 게이트·퇴고 체험 화면이 기대는 기본값) */
 export const NORM_CHECKS = ['spacing', 'punct', 'comma'];
-/** 문서 안 일관성(261125) — checks 에 이름을 적어야만 돈다 */
-export const NORM_OPT_CHECKS = ['listEnd', 'abbrev'];
+/** 문서 안 일관성(261125)·표기(261204) — checks 에 이름을 적어야만 돈다 */
+export const NORM_OPT_CHECKS = ['listEnd', 'abbrev', 'spell'];
 /** 받는 검사 이름 전부(입력 검사용) */
 export const NORM_CHECKS_ALL = [...NORM_CHECKS, ...NORM_OPT_CHECKS];
 export const NORM_CAP = 500;
@@ -259,14 +305,15 @@ const materialize = (h) => ({
   ctx: around(h.s, h.idx, h.idx + h.m0.length, h.before, h.after),
 });
 
-function spacing(lines, quote) {
+// 표기(spell)도 띄어쓰기와 같은 줄을 본다(제목·표·[관련] 줄, > 인용, “ ” 인용은 quote 를 켜야 본다)
+function spacing(lines, quote, rules = compiled.spacing) {
   const out = [];
   lines.forEach((ln, i) => {
     const s = strip(ln);
     if (!s || SPACING_SKIP.some((p) => s.startsWith(p))) return;
     if (s.startsWith('>') && !quote) return;
     const line = quote ? ln : blankQuotes(ln, SPACING_QUOTES);
-    for (const r of compiled.spacing) for (const m of execAll(r.rx, line)) out.push(raw(i + 1, line, m, r, 8, 8));
+    for (const r of rules) for (const m of execAll(r.rx, line)) out.push(raw(i + 1, line, m, r, 8, 8));
   });
   return out;
 }
@@ -620,8 +667,8 @@ function pack(all, cap) {
 
 /**
  * @param {string} text
- * @param {{ checks?: ('spacing'|'punct'|'comma'|'listEnd'|'abbrev')[], quote?: boolean, warnOnly?: boolean, cap?: number }} [o]
- *   checks — 비우면 spacing·punct·comma. listEnd(목록 끝맺음)·abbrev(기관 약칭)는 적어야만 돈다.
+ * @param {{ checks?: ('spacing'|'punct'|'comma'|'listEnd'|'abbrev'|'spell')[], quote?: boolean, warnOnly?: boolean, cap?: number }} [o]
+ *   checks — 비우면 spacing·punct·comma. listEnd(목록 끝맺음)·abbrev(기관 약칭)·spell(표기)은 적어야만 돈다.
  *   quote — > 인용 줄과 “ ” 원문 인용도 본다(띄어쓰기·문장 부호. 쉼표·listEnd·abbrev 는 늘 인용을 뺀다). warnOnly — 쉼표 걸림을 B 로(PDF·PPTX 추출본).
  */
 export function checkNorms(text, o = {}) {
@@ -631,10 +678,11 @@ export function checkNorms(text, o = {}) {
   const t = String(text ?? '').replace(/\r\n?/g, '\n');
   const out = {};
   try {
-    if (checks.includes('spacing') || checks.includes('punct')) {
+    if (checks.includes('spacing') || checks.includes('punct') || checks.includes('spell')) {
       const lines = t.split(SPLITLINES);
       if (checks.includes('spacing')) out.spacing = pack(spacing(lines, !!o.quote), cap);
       if (checks.includes('punct')) out.punct = pack(punct(lines, !!o.quote), cap);
+      if (checks.includes('spell')) out.spell = pack(spacing(lines, !!o.quote, compiled.spell), cap);
     }
     if (checks.includes('comma')) out.comma = pack(comma(t.split('\n'), !!o.warnOnly), cap);
     if (checks.includes('listEnd') || checks.includes('abbrev')) {
