@@ -405,3 +405,16 @@ describe('docs 묶음 — check_norms 도구', () => {
     expect(stop.error).toContain('주민등록번호');
   });
 });
+
+describe('check_norms — 쉼표: 겹낫표가 겹친 인용(261204 발견 대장 #5)', () => {
+  const comma = (t: string) => checkNorms(t, { checks: ['comma'] }).comma as { hits: { word: string }[] };
+  it('「」 안에 「」 가 또 있어도 바깥 인용 전체를 뺀다', () => {
+    expect(comma('지침은 「쟁의는 「노조법」을 따르는 것을 원칙으로 하며, 예외를 둔다」고 정한다.').hits).toEqual([]);
+  });
+  it('인용 밖 쉼표는 그대로 잡는다', () => {
+    expect(comma('회사는 「「노조법」 제2조」를 검토하였고, 결론을 냈다.').hits.map((h) => h.word)).toEqual(['검토하였고,']);
+  });
+  it('짝 없는 여는 낫표는 종전처럼 다룬다', () => {
+    expect(comma('「근거 「노조법」을 검토하였고, 결론을 냈다.').hits.map((h) => h.word)).toEqual(['검토하였고,']);
+  });
+});

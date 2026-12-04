@@ -248,15 +248,26 @@ const COMMA_B = { grade: 'B', ...COMMA_RULE };
 // 닫히지 않는 여는 부호가 많은 줄에서 제곱이 된다(따옴표 5만 개 194초) → 닫는 부호의 마지막 위치를 먼저 구해 한 번만 훑는다
 const SPACING_QUOTES = [['“', '”']];
 const COMMA_QUOTES = [['“', '”'], ['‘', '’'], ['「', '」'], ['"', '"']];
+// 여닫는 부호가 다른 쌍(「」·“”)은 겹쳐 쓸 수 있다 — 「…「노조법」…」은 바깥 쌍까지 가린다(261204 #5).
+// 짝은 줄마다 스택으로 한 번 구한다(선형). 짝 없는 여는 부호는 종전처럼 처음 나오는 닫는 부호까지 가린다
+function nestMatch(line, o, c) {
+  const m = new Map();
+  const st = [];
+  for (let k = 0; k < line.length; k++) {
+    if (line[k] === o) st.push(k);
+    else if (line[k] === c && st.length) m.set(st.pop(), k);
+  }
+  return m;
+}
 function blankQuotes(line, pairs) {
-  const last = new Map(pairs.map(([o, c]) => [o, { c, at: line.lastIndexOf(c) }]));
+  const last = new Map(pairs.map(([o, c]) => [o, { c, at: line.lastIndexOf(c), nest: o !== c && line.includes(o) ? nestMatch(line, o, c) : null }]));
   let out = '';
   let from = 0;
   let i = 0;
   while (i < line.length) {
     const q = last.get(line[i]);
     if (q && q.at > i) {
-      const j = line.indexOf(q.c, i + 1);
+      const j = q.nest?.get(i) ?? line.indexOf(q.c, i + 1);
       out += line.slice(from, i) + ' '.repeat(cpLen(line.slice(i, j + 1)));
       i = j + 1;
       from = i;

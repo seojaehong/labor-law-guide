@@ -38,6 +38,16 @@ const WS_SET = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x1c, 0x1d, 0x1e, 0x
 for (let c = 0x2000; c <= 0x200a; c++) WS_SET.add(String.fromCharCode(c));
 const isWs = (ch) => WS_SET.has(ch);
 
+/** word 가 낱말 첫머리(앞 글자가 한글 음절이 아님)에 나온 횟수 — 겹치지 않게 센다(split 과 같은 방식) */
+function countAtWordStart(txt, word) {
+  let n = 0;
+  for (let i = txt.indexOf(word); i !== -1; i = txt.indexOf(word, i + word.length)) {
+    const p = i > 0 ? txt.charCodeAt(i - 1) : 0;
+    if (!(p >= 0xac00 && p <= 0xd7a3)) n++;
+  }
+  return n;
+}
+
 function strip(s) {
   let a = 0;
   let b = s.length;
@@ -464,7 +474,7 @@ export function validatePack(pack) {
   }
   if (pack.freq !== undefined) {
     const f = pack.freq;
-    if (!f || !Array.isArray(f.items) || !f.items.every((x) => isStr(x?.word) && isNum(x?.avg))) bad('FREQ_ITEMS');
+    if (!f || !Array.isArray(f.items) || !f.items.every((x) => isStr(x?.word) && isNum(x?.avg) && (x.start === undefined || typeof x.start === 'boolean'))) bad('FREQ_ITEMS');
     if (!isNum(f?.floor) || !isNum(f?.factor)) bad('FREQ_LIMIT');
     if (!isStr(f?.brief) || !optStr(f?.msg)) bad('FREQ_BRIEF');
   }
@@ -906,7 +916,8 @@ export function checkProse(text, o = {}) {
     try {
       if (p.freq?.items?.length) {
         for (const x of p.freq.items) {
-          const c = txt.split(x.word).length - 1;
+          // start = 낱말 첫머리만 센다(앞 글자가 한글이면 다른 낱말 속이다 — 부당해고의 「당해」·줄이는의 「이는」, 261204)
+          const c = x.start ? countAtWordStart(txt, x.word) : txt.split(x.word).length - 1;
           if (c > Math.max(p.freq.floor, x.avg * p.freq.factor)) note('freq', pyfmt(p.freq.msg ?? '%s %d', [x.word, c, x.avg]), p.freq.brief);
         }
       }

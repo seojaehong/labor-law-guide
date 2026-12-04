@@ -608,3 +608,19 @@ describe('execAll — matchAll 과 같은 일치(식 복제 없이)', () => {
     expect(() => execAll(/a/u, 'a')).toThrow(TypeError);
   });
 });
+
+describe('빈도 알림 — start 낱말은 낱말 첫머리만 센다(261204 발견 대장 #29)', () => {
+  const pk = (start?: boolean) => ({ pack: 'fq', rules: [], freq: { floor: 1, factor: 1, items: [{ word: '당해', avg: 0.5, ...(start === undefined ? {} : { start }) }], msg: '%s %d회', brief: '빈도' } });
+  const run = (text: string, start?: boolean) => checkProse(text, { packs: [pk(start)], detail: 'full' }).notes.filter((n) => n.kind === 'freq').map((n) => n.text);
+  const TXT = '부당해고였다. 부당해고 구제. 당해 연도와 당해 사업장을 본다.';
+  it('start 가 없으면 종전처럼 글자 덩어리로 센다', () => {
+    expect(run(TXT)).toEqual(['당해 4회']);
+  });
+  it('start 가 켜지면 앞 글자가 한글인 자리(부당해고)는 세지 않는다', () => {
+    expect(run(TXT, true)).toEqual(['당해 2회']);
+  });
+  it('start 는 참·거짓만 받는다', () => {
+    const bad = { ...pk(), freq: { ...pk().freq, items: [{ word: '당해', avg: 0.5, start: 'yes' }] } };
+    expect(validatePack(bad).map((e: { code: string }) => e.code)).toContain('FREQ_ITEMS');
+  });
+});
