@@ -127,7 +127,7 @@ const snapshotSchema = z
     prior: items(1000),
     hazards: z.array(hazardItem).max(1000).optional(),
     photos: photosOf(photoSchema),
-    opinions: items(1000),
+    opinions: items(1000).describe('근로자 의견(id·from·text·relatedIds 등) — from(낸 사람)은 역할만 적고 실명은 적지 않는다(예 「작업자(역할)」). design 이 editorial·consulting 이면 전파본 맨 앞 회의일·의견 장에 그 글을 인용한다'),
     questions: items(500),
     decisions: items(500),
     actions: items(1000),
@@ -149,7 +149,7 @@ const designOpt = z
   .enum(VISIBLE_DESIGNS)
   .catch((ctx) => ctx?.input)
   .optional()
-  .describe('디자인 프리셋 — editorial(에디토리얼: 미색 바탕·먹색 머리줄·한 줄 결론 제목)·consulting(컨설팅 보고서: 남색 실행 제목·핵심 내용 판·실행 표). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 미지정이면 기본 먹색 A4');
+  .describe('디자인 프리셋 — editorial(에디토리얼: 미색 바탕·먹색 머리줄·한 줄 결론 제목)·consulting(컨설팅 보고서: 남색 실행 제목·핵심 내용 판). 전 장의 제목 영역·색·부품 배치가 바뀌고 판형 기본이 16:9 가 된다. 둘 다 특수 구성을 더한다 — 전파본은 회의일·의견 인용 장, 대책 장은 기한별 열 + 위험요인별 조치 계획(단계 화살표·대책 전·뒤 점수 표), 회의 전 검토안·교안은 빈도·강도 점 척도 장. 미지정이면 기본 먹색 A4');
 const meetingOpts = {
   kind: z.enum(['pre', 'final']).optional().describe("pre = 회의 전 검토안(P1~P10), final = 회의 후 확정본(F1~F8). 비우면 snapshot.kind, 없으면 pre"),
   fontFace: z.string().max(60).optional().describe('글꼴(기본 맑은 고딕)'),

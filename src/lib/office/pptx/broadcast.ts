@@ -1,7 +1,8 @@
 // 회의 결과 전파본 — 확정된 회의 스냅숏(회의 덱 final 과 같은 입력)을 근로자에게 전하는 덱으로 다시 그린다(전파 덱 3종 중 2).
 // 근거: 법 제36조④ 전단(평가 결과 공유) · 규칙 제37조의3 2호(이행 결과 포함) · 고시 제17조(공유 방법).
 // 문장은 스냅숏 원문 그대로(지어 쓰지 않음). 확인 서명란은 빈칸. fs·네트워크 없음.
-// 디자인 프리셋(design)을 고르면 전 장이 프리셋 부품 배치로 — B1·B3 은 design/parts, B2·B4~B7 은 design/lists(대책 장 문법), 글 언어 ko-KR.
+// 디자인 프리셋(design)을 고르면 전 장이 프리셋 부품 배치로 — 숨김 5종은 B1·B3 이 design/parts, B2·B4~B7 이 design/lists(대책 장 문법).
+// 보이는 기본 프리셋(editorial·consulting)은 맨 앞 회의일·의견 장(B0), 대책 장 = 기한별 열 + 위험요인별 조치 계획(design/special), 나머지는 design/lists. 글 언어 ko-KR.
 // 고르지 않으면 지금 출력 그대로(먹색 MEETING_THEME, 슬라이드 XML 이 같음 — 시험으로 고정).
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
@@ -13,7 +14,8 @@ import { b3PageLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
-import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
+import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualOf, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
+import { STEP_OFFSET, actionPlan, dateQuoteOf, drawDateQuote, drawDeadlinePage, drawSteps, fitDateQuote, meetingDateOf, planDeadlines } from './design/special';
 import { deckOptErrors, neutralDocProps } from './deck-common';
 import { designSiteBox, designSiteStyle, drawSitePages, type SiteShot } from './site-photos';
 
@@ -156,21 +158,24 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const NONE = { type: 'none' as const };
   const INNER = { type: 'solid' as const, pt: T.table.innerLinePt, color: P.line };
   const RULE = { type: 'solid' as const, pt: T.table.ruleLinePt, color: P.rule };
+  // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수 · 특수 장. 숨김 프리셋·미지정은 빈 값(출력 그대로)
+  const cd = isConclusionDesign(D);
   const meetingDay = s.actualMeetingDate ?? s.meetingDate ?? s.basisDate;
-  const metaLine = `위험성평가 회의 결과 안내  ·  ${s.cycle}  ·  회의 ${meetingDay}`;
+  // 보이는 기본 프리셋의 머리줄 회의일은 회의일 장과 같은 판정(실제 → 예정, 기준일은 쓰지 않음). 숨김·미지정은 종전 그대로
+  const metaLine = `위험성평가 회의 결과 안내  ·  ${s.cycle}  ·  ${cd ? meetingDateOf(s).meta : `회의 ${meetingDay}`}`;
   const footLeft = `${s.site}  ·  위험성평가 결과 공유`;
   const footRight = (no: number) => `데이터 기준 ${s.basisDate} · 확정 v${(s.status as { version: number }).version} · ${BROADCAST_TEMPLATE_VERSION}   ${no}`;
   const defaultBox: HeadBox = { left: X0, right: X0 + contentW, top: 1.6, bottom: H - 0.6, titleShrunk: false, titleFits: true };
 
-  // extra.photo = 사진 장 — 결론 제목 없이 그 장의 제목 그대로
-  const newSlide = (code: string, title: string, lead?: string, extra: { metaSuffix?: string; headline?: { text: string; accent?: boolean; breakLine?: boolean }[]; photo?: boolean } = {}) => {
+  // extra.photo = 사진 장 · extra.plain = 같은 코드라도 결론 제목이 맞지 않는 장(조치 계획 표) — 결론 제목 없이 그 장의 제목 그대로
+  const newSlide = (code: string, title: string, lead?: string, extra: { metaSuffix?: string; headline?: { text: string; accent?: boolean; breakLine?: boolean }[]; photo?: boolean; plain?: boolean } = {}) => {
     const added = pptx.addSlide();
     // 프리셋 판은 전 장 글 언어 ko-KR(낱말 사이 줄바꿈). 기본 출력은 그대로
     const slide = D ? koSlide(added) : added;
     const no = slides.length + 1;
     slides.push({ no, code, title });
     if (D && S) {
-      const box = drawHead(pptx, slide, D, S, { no, meta: metaLine + (extra.metaSuffix ?? ''), title, lead, fontFace, footLeft, footRight: footRight(no), headline: extra.headline, conclusion: extra.photo ? undefined : concl[code] });
+      const box = drawHead(pptx, slide, D, S, { no, meta: metaLine + (extra.metaSuffix ?? ''), title, lead, fontFace, footLeft, footRight: footRight(no), headline: extra.headline, conclusion: extra.photo || extra.plain ? undefined : concl[code] });
       if (!box.titleFits) warnings.push(`${code}(${D.id}): 제목 「${title}」 이 한 번 줄여도 한 줄에 들지 않음`);
       return { slide, no, box };
     }
@@ -224,14 +229,28 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const opinionResults = opinionResultsOf(s);
   const situationOf = new Map(s.hazards.map((h) => [h.id, h.situation]));
   const priorOf = new Map(s.prior.map((p) => [p.id, p.hazard]));
-  // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수. 숨김 프리셋·미지정은 빈 값(출력 그대로)
-  const cd = isConclusionDesign(D);
   // 보이는 기본 프리셋은 빈 결정 글을 결정으로 보지 않는다(결론 제목·요약 수·의견 처리 표 같은 기준). 돌려주는 opinionResults 는 입력 그대로
   const shownResults = cd ? opinionResultsOf({ ...s, decisions: (s.decisions ?? []).filter(hasDecisionText) }) : opinionResults;
   const decided = shownResults.filter((o) => o.decisionIds.length).length;
   const concl: Conclusions = cd ? broadcastConclusions(s, decided, shownResults.length) : {};
   // 대책 뒤 점수를 못 실은 이유 — B2 는 그 장에 실린 위험만, 합계가 빠진 이유는 B1
   if (cd) warnings.push(...residualWarnings('B2', D!.id, changed), ...residualTotalWarnings('B1', D!.id, s.hazards), ...blankDecisionWarnings('B4', D!.id, s.decisions));
+
+  // B0 회의일·근로자 의견(큰 날짜·인용) — 보이는 기본 프리셋만, 글이 있는 의견이 있을 때만.
+  // 인용 = 대책 대상에 걸린 첫 의견(없으면 첫 의견) 원문 · 회의일 = 실제 → 예정(기준일은 쓰지 않음) · 대책 = 고른 위험 하나의 대책(이른 기한부터, 못 실은 것은 노트)
+  if (cd && D && S) {
+    const q = dateQuoteOf({ ...s, actions });
+    if (q) {
+      const room = roomPxOf(D, S, false);
+      const L = fitDateQuote(D, S, q, room);
+      if (L) {
+        const { slide, box } = newSlide('B0', '회의일과 근로자 의견');
+        drawDateQuote({ pptx, slide, d: D, s: S, fontFace }, box, L, room);
+        const rest = q.measureNotes.slice(L.shown.length);
+        if (rest.length) (slide as unknown as { addNotes(t: string): void }).addNotes(['이 장에 싣지 못한 대책(기한 순)', ...rest].join('\n'));
+      } else warnings.push(`B0(${D.id}): 회의일·의견·적용 기간·대책 글이 길어 회의일·의견 장 한 장에 들지 않아 이 장을 싣지 않았다 — 의견 원문은 B4 에 있다`);
+    }
+  }
 
   // B1 한눈 요약 — 큰 숫자 4개
   if (D && S) {
@@ -337,7 +356,55 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const target = a.targetId ?? a.id;
     return a.hazard ?? situationOf.get(target) ?? priorOf.get(target) ?? target;
   };
-  if (D && S) {
+  if (cd && D && S) {
+    // 보이는 기본 프리셋 — 기한별 열 뒤에 위험요인별 조치 계획. 기한별 열 = 기한마다 대책·담당, 조치 계획 = 위험마다 대책·담당·기한·점수
+    const kit = { pptx, d: D, s: S, fontFace };
+    // 빈 칸은 종류대로 — 대책·담당은 「-」, 기한은 「기한 없음」 열(앞뒤 공백을 걷어 판정)
+    const blankOf = (k: 'measure' | 'owner' | 'due') => actions.filter((a) => !String(a[k] ?? '').trim());
+    const [bm, bo, bd] = [blankOf('measure'), blankOf('owner'), blankOf('due')];
+    const idsOf = (as: typeof actions) => as.map((a) => shortId(a.id)).join('·');
+    const blanks = [...(bm.length ? [`대책 ${idsOf(bm)} 은 대책 글이 비어 「-」로`] : []), ...(bo.length ? [`대책 ${idsOf(bo)} 은 담당이 비어 「-」로`] : []), ...(bd.length ? [`대책 ${idsOf(bd)} 은 기한이 비어 「기한 없음」 열에`] : [])];
+    if (blanks.length) warnings.push(`B3(${D.id}): ${blanks.join(' · ')} 실었다`);
+    const dash = [bm.length ? '대책' : '', bo.length ? '담당' : ''].filter(Boolean).join('·');
+    const ask = '기한 전이라도 위험하면 바로 알려 주세요.';
+    const lead = !actions.length ? B3_LEAD : dash && bd.length ? `빈 ${dash}은 「-」, 빈 기한은 「기한 없음」 열에 두었습니다. ${ask}` : dash ? `비어 있는 ${dash} 칸은 「-」로 두었습니다. ${ask}` : bd.length ? `기한이 빈 대책은 「기한 없음」 열에 두었습니다. ${ask}` : B3_LEAD;
+    const room = roomPxOf(D, S, true);
+    const plan = planDeadlines(D, S, actions.map((a) => ({ id: a.id, measure: a.measure ?? '', owner: a.owner ?? '', due: a.due ?? '' })), room);
+    if (!plan.pages.length) {
+      const { slide, box } = newSlide('B3', '이번에 정한 대책', lead);
+      drawListEmpty({ ...kit, slide }, box, '이번 회의에서 새로 정한 대책 없음');
+    }
+    plan.pages.forEach((page, pi, all) => {
+      const { slide, box } = newSlide('B3', `이번에 정한 대책${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, lead);
+      drawDeadlinePage({ ...kit, slide }, box, page, room);
+    });
+    if (plan.raw.length) warnings.push(`B3(${D.id}): 기한 ${plan.raw.map((t) => `「${shortId(t)}」`).join('·')} 은 날짜로 읽지 못해 「그 밖의 기한」 열에 글 그대로 적었다(요일 없음)`);
+    for (const x of plan.split) warnings.push(`B3(${D.id}): ${shortId(x.id)} 대책 글이 기한 열 한 장 높이를 넘어 ${x.parts}조각으로 나눠 이어지는 장에 실었다(원문 그대로)`);
+    if (plan.pages.length > 1) warnings.push(`B3(${D.id}): 대책 ${actions.length}건 · 열 ${plan.dueCount}개 — 기한별 열 한 장에 다 들지 않아 「외 ${plan.pages[0].remaining}건」 표기 후 다음 장으로 이어 ${plan.pages.length}장`);
+    // 위험요인별 조치 계획 — (대상 위험, 위험 글)마다 한 행 · 대책 칸에 담당·기한 · 대책 전·뒤 점수(규칙은 actionPlan). 결론 제목(기한)은 이 장에 맞지 않아 싣지 않는다
+    if (actions.length) {
+      // B2 에서 이미 대책 뒤 점수 경고를 낸 위험(새로 생기거나 바뀐 위험)은 되풀이하지 않는다
+      const ap = actionPlan(D.id, { ...s, actions }, new Set(changed.map((h) => h.id)));
+      listPages({
+        kit,
+        code: 'B3',
+        spec: ap.spec,
+        rows: ap.rows,
+        cap: 8,
+        emptyText: '',
+        roomPx: roomPxOf(D, S, true),
+        offsetPx: STEP_OFFSET,
+        overflow,
+        warnings,
+        newPage: (pi, n) => {
+          const p = newSlide('B3', `위험요인별 조치 계획${n > 1 ? ` (${pi + 1}/${n})` : ''}`, ap.lead, { plain: true });
+          drawSteps({ ...kit, slide: p.slide }, p.box);
+          return p;
+        },
+      });
+      warnings.push(...ap.warnings);
+    }
+  } else if (D && S) {
     const slot = D.slots.B3;
     // 이 배치에 필요한 값(needs)이 빈 대책 — designsFor 를 거치지 않고 직접 만들 때도 알린다(빈 칸은 「-」)
     const lacking = actions.filter((a) => slot.needs.some((k) => !String((a as unknown as Record<string, unknown>)[k] ?? '').trim()));

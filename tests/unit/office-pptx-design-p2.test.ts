@@ -17,8 +17,8 @@ const NEW = ['editorial', 'consulting'] as const;
 type NewId = (typeof NEW)[number];
 
 const MARK: Record<NewId, { head: string; fam: string; b1: string; b3: string }> = {
-  editorial: { head: 'head:masthead', fam: 'editorial', b1: 'part:numeral-row', b3: 'part:ledger-table' },
-  consulting: { head: 'head:action', fam: 'consult', b1: 'part:findings-panel', b3: 'part:action-table' },
+  editorial: { head: 'head:masthead', fam: 'editorial', b1: 'part:numeral-row', b3: 'part:deadline-editorial' },
+  consulting: { head: 'head:action', fam: 'consult', b1: 'part:findings-panel', b3: 'part:deadline-consult' },
 };
 const OLD_FAMS = ['hairline', 'grid', 'rowcard', 'chipcard', 'storycard'];
 const OLD_PARTS = ['part:kpi-hero', 'part:kpi-list', 'part:tile-grid', 'part:chip-grid', 'part:summary-table', 'part:key-bar', 'part:before-after', 'part:risk-mark', 'part:hairline-table', 'part:row-cards', 'part:checklist-cards', 'part:report-grid', 'part:deadline-timeline'];
@@ -107,7 +107,8 @@ describe('P2 — 덱 4종 전 장이 고유 머리·부품으로(남의 부품 0
         r.slides.forEach((sl, i) => {
           const n = names(xs[i]);
           if (sl.code === 'B1') expect(n, `${deck} B1`).toContain(m.b1);
-          if (sl.code === 'B3' && !n.includes(`part:empty-${m.fam}`)) expect(n, `${deck} B3`).toContain(m.b3);
+          // 대책 장 = 기한별 열(2A) 장 + 위험요인별 조치 계획(4B: 단계 화살표 + 그 프리셋 목록 표) 장
+          if (sl.code === 'B3' && !n.includes(`part:empty-${m.fam}`)) expect(n, `${deck} B3`).toContain(n.includes('part:step') ? `part:list-${m.fam}` : m.b3);
           if (sl.code === 'B7' || sl.code === 'E6') expect(n, `${deck} ${sl.code}`).toContain(`part:sign-${m.fam}`);
         });
       });
@@ -336,7 +337,7 @@ function tableBottoms(xml: string): number[] {
   return out;
 }
 
-describe('P2 — 대책 한 건이 길어도 넘침 경고가 없으면 실제로 장 안(B3 실행 표·장부 표)', () => {
+describe('P2 — 대책 한 건이 길어도 넘침 경고가 없으면 실제로 장 안(B3 기한별 열·조치 계획 표)', () => {
   const LONG80 = '작업 전 사다리 상단 고정 장치를 설치하고 두 사람이 한 조로 작업하며 관리감독자가 고정 상태를 매번 확인한 뒤 작업을 시작하도록 한다 기록도 남긴다'.slice(0, 80);
   for (const id of NEW)
     for (const layout of ['16:9', 'A4'] as const)
@@ -356,7 +357,8 @@ describe('P2 — 대책 한 건이 길어도 넘침 경고가 없으면 실제�
           const footTop = (S.H - S.y(1080 - d.foot.y)) * 72;
           const xs = await slideXmls(r.bytes!);
           const b3 = r.slides.filter((x) => x.code === 'B3');
-          expect(b3.map((x) => xs[x.no - 1]).join(''), '원문 그대로').toContain(huge);
+          // 보이는 기본 프리셋은 앞뒤 공백을 걷어 싣는다(LONG80 끝이 공백)
+          expect(b3.map((x) => xs[x.no - 1]).join(''), '원문 그대로').toContain(huge.trim());
           for (const x of b3) {
             const xml = xs[x.no - 1];
             for (const tb of tableBottoms(xml)) expect(tb, `${x.no}장 표`).toBeLessThanOrEqual(footTop + 2);
@@ -419,7 +421,7 @@ function rowShortfall(xml: string): number {
   return worst;
 }
 
-describe('전파 B3 — 기한 칸도 행 높이·장 나눔에 넣는다(장부 표·실행 표)', () => {
+describe('전파 B3 — 기한 글도 높이·장 나눔에 넣는다(기한별 열·조치 계획 표)', () => {
   const dues = {
     '긴 글 기한': '2026-12-05 1차 점검 후 2026-12-19 2차 점검 및 2027-01-09 최종 확인',
     '여섯 줄 기한': Array.from({ length: 6 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')} 점검`).join('\n'),

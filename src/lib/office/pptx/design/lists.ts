@@ -58,6 +58,11 @@ export interface ListCol {
    * 이 칸을 넓히고 그만큼 다른 칸(글이 긴 칸)에서 덜어 온다(fitKeepCols). 글은 그대로다
    */
   keep?: boolean;
+  /**
+   * 한 행이 본문보다 길어 여러 행으로 나눌 때(splitTallRow) 이어지는 행에도 이 칸 글을 「(이어서)」와 함께 다시 싣는다 —
+   * 그 칸 글이 앞 행에서 끝났고 나눈 줄 수 안에 들 때만, 아니면 「(이어서)」만. 없으면 이어지는 행의 이 칸은 비운다(종전)
+   */
+  carry?: boolean;
 }
 export interface ListCell {
   text: string;
@@ -264,7 +269,7 @@ export function fitKeepCols(d: DeckDesign, s: DesignScale, spec: ListSpec, rows:
 }
 
 /** 글을 앞에서부터 perLine 글자 줄 maxLines 줄에 드는 만큼 — 띄어쓰기·줄바꿈 경계에서(낱말 하나가 한 줄보다 길면 글자 경계) */
-function takeLines(text: string, perLine: number, maxLines: number): [string, string] {
+export function takeLines(text: string, perLine: number, maxLines: number): [string, string] {
   const parts = text.split(/(\s+)/);
   let head = '';
   for (let i = 0; i < parts.length; i++) {
@@ -296,6 +301,8 @@ export function shortId(id: string): string {
 
 /** 한 행을 나눠 싣는 최대 행 수 */
 export const MAX_SPLIT_ROWS = 200;
+/** 이어지는 행의 carry 칸 표시 */
+const CARRY_MARK = '(이어서)';
 /** 덱 작업량 상한에 닿음 — 일부만 싣지 않고 멈춘다. 라이브러리 입구(office/index.ts)가 WORKLOAD_TOO_LARGE 로 돌려준다 */
 export class DeckWorkloadError extends Error {
   readonly code = 'WORKLOAD_TOO_LARGE' as const;
@@ -317,7 +324,13 @@ export function splitTallRow(d: DeckDesign, s: DesignScale, spec: ListSpec, row:
     const rest = row.cells.map((c) => c.text);
     while (rest.some((t) => t)) {
       if (out.length >= MAX_SPLIT_ROWS) throw new DeckWorkloadError(`${spec.code}(${d.id}): ${shortId(row.id)} 한 행의 글이 ${MAX_SPLIT_ROWS}행으로 나눠도 다 들지 않는다 — 일부만 싣지 않고 멈췄다, 입력에서 줄여 주세요`);
+      const cont = out.length > 0;
       const cells = row.cells.map((c, i) => {
+        // carry 칸 — 앞 행에서 글이 끝났으면 원문 + 「(이어서)」(줄 수 안에 들 때), 아니면 「(이어서)」만
+        if (cont && spec.cols[i]?.carry && !rest[i]) {
+          const label = `${c.text} ${CARRY_MARK}`;
+          return { ...c, text: takeLines(label, per[i], maxLines)[1] ? CARRY_MARK : label };
+        }
         const [h, r] = takeLines(rest[i], per[i], maxLines);
         rest[i] = r;
         return { ...c, text: h };

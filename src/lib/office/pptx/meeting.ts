@@ -6,7 +6,8 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
-import { blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
+import { blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
+import { scalePages } from './design/special';
 import { koSlide } from './design/lang';
 import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
@@ -1506,6 +1507,30 @@ async function makeMeetingDesign(
       4,
       '이번 회차 신규·변경 위험요인 후보가 없습니다',
     );
+    // P6 빈도·강도 점 척도(위험 4건까지 표, 5건부터 두 단 카드) — 보이는 기본 프리셋만. 대책 뒤 줄은 residualOf 를 넘을 때만, 알약 = 등급 글 그대로
+    if (cd) {
+      const hz6 = changedHazards(snapshot);
+      const am = new Map(hz6.map((h) => [h.id, h.anchors]));
+      const title = '빈도·강도로 본 위험요인';
+      const lead = '채운 점의 수가 빈도·강도 값입니다.';
+      scalePages({
+        kit,
+        code: 'P6',
+        pillCaption: '위험성',
+        warnings,
+        roomPx: bodyRoomFor(D, S, { title: `${title} (9/9)`, lead, grow: true }) - SAFE,
+        entries: hz6.map((h) => {
+          const after = residualOf(h).show;
+          return {
+            id: h.id,
+            name: h.situation || '-',
+            states: [{ when: '대책 전' as const, f: h.frequency, s: h.severity }, ...(after ? [{ when: '대책 뒤' as const, f: h.residualFrequency, s: h.residualSeverity }] : [])],
+            ...(h.grade?.trim() ? { pill: { text: h.grade, tone: 'ink' as const } } : {}),
+          };
+        }),
+        newPage: (pi, n, ids) => page('P6', titled(title, pi, n), uniq(ids.map((id) => am.get(id))), lead),
+      });
+    }
     // P6 현장 사진 — 목록에 실린 위험요인의 사진(side site)을 두 장씩
     {
       const hz = new Map(snapshot.hazards.map((h) => [h.id, h]));
