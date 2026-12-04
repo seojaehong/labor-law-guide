@@ -1,3 +1,4 @@
+import { maskRrn } from '../../tools/k-labor/lib/rrn.mjs';
 import { supabase } from "@/lib/supabase";
 import { decisionDate } from '@/lib/decision-date';
 import type { ReasonCategory } from "@/lib/types";
@@ -96,8 +97,7 @@ export async function getRecent(page = 1): Promise<{ rows: Recent[]; hasMore: bo
 // ── 검색 ────────────────────────────────────────────────────────────
 /** 결과 0건 검색어를 서버 로그(Vercel)에 남길 한 줄. DB 에 쓰지 않는다. 주민번호·전화번호 모양은 가린다. */
 export function zeroHitLogLine(q: string, type: Kind): string {
-  const masked = q
-    .replace(/\d{6}\s*-\s*\d{7}/g, "[가림]")
+  const masked = maskRrn(q, 'log', '[가림]')
     .replace(/01\d\s*-?\s*\d{3,4}\s*-?\s*\d{4}/g, "[가림]")
     .slice(0, 80);
   return `[zero-hit] type=${type} q=${masked}`;

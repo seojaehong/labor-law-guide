@@ -2,6 +2,7 @@
 // 🔴 클라이언트 컴포넌트에 묻지 않고 여기 둔다. 화면을 띄우지 않고 시험할 수 있어야 한다.
 // 🔴 받는 칸은 네 개(+직군)뿐이다 — 사번·출생연월·입사일·연봉. **이름도 주민등록번호도 칸이 없다**(#311 §3).
 //    틀린 줄은 조용히 버리지 않고 줄 번호와 사유를 돌려준다. 조용한 누락이 제일 나쁘다.
+import { rrnMatches } from '../../../tools/k-labor/lib/rrn.mjs';
 import type { Employee } from './retirement-plan';
 
 export interface RosterError {
@@ -60,11 +61,22 @@ export function parseRoster(text: string): RosterParse {
   const rows: Employee[] = [];
   const errors: RosterError[] = [];
   const seen = new Set<string>();
-  const lines = (text || '').split(/\r?\n/);
+  const rowsText = (text || '').replace(/\r\n?/g, '\n');
+  const lines = rowsText.split('\n');
+  const matches = rrnMatches(rowsText, 'roster');
+  let match = matches.next();
+  let offset = 0;
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     const line = i + 1;
+    const start = offset;
+    offset += raw.length + 1;
+    while (!match.done && match.value.end <= start) match = matches.next();
+    if ((!match.done && match.value.start < offset) || /\d{6}[-\s]?\d{7}/.test(raw)) {
+      errors.push({ line, raw, reason: '주민등록번호처럼 보이는 값이 있습니다 — 이 도구는 주민등록번호를 받지 않습니다. 사번과 출생연월만 넣으세요' });
+      continue;
+    }
     if (!raw.trim()) continue;
     const cells = raw.split(/\t|,|;/).map((c) => c.trim());
     // 머리글 — 두 칸 이상이 머리글 낱말이면 건너뛴다
@@ -76,10 +88,6 @@ export function parseRoster(text: string): RosterParse {
     const [id, b, h, p, group] = cells;
     if (!id) {
       errors.push({ line, raw, reason: '사번이 비었습니다' });
-      continue;
-    }
-    if (/\d{6}[-\s]?\d{7}/.test(raw)) {
-      errors.push({ line, raw, reason: '주민등록번호처럼 보이는 값이 있습니다 — 이 도구는 주민등록번호를 받지 않습니다. 사번과 출생연월만 넣으세요' });
       continue;
     }
     const birthYM = normBirthYM(b);

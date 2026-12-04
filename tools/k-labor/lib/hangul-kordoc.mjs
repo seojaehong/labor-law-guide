@@ -10,6 +10,7 @@
 
 let kordocP = null;
 /** kordoc 을 처음 쓸 때 한 번만 불러온다. 실패하면 다음 호출에서 다시 시도한다(실패한 약속을 붙잡아 두지 않는다) */
+import { maskRrn, rrnMatches } from './rrn.mjs';
 import { docParts, newRrnNumbers } from './common.mjs';
 
 export function loadKordoc() {
@@ -109,7 +110,7 @@ export function isDistributionSentinel(md) {
 }
 
 /** 발췌 가림(A9) — 잘린 주민번호 조각이 남지 않게 6자리 이상 숫자열과 「6자리-숫자」를 모두 가린다 */
-export const maskExcerpt = (s) => String(s ?? '').replace(/\d{6}\s*-\s*\d{1,7}/g, '******-*******').replace(/\d{6,}/g, (m) => '*'.repeat(m.length));
+export const maskExcerpt = (s) => maskRrn(String(s ?? ''), 'excerpt');
 
 /** kordoc 사유문 정리(A17) — 이 도구에 없는 CLI 안내를 도구 안내로, em dash·「대신」을 걷는다 */
 export function sanitizeReason(s) {
@@ -173,14 +174,14 @@ export function forcedBreakEdits(original, edited) {
   return edited.split('\n').filter((l) => / {2,}$/.test(l) && l.trim() && !orig.has(l));
 }
 
-// 주민번호 모양(입력 거름과 같은 날짜 조건 없이 넓게) · 응답 가림 표시
-// 줄을 넘어 잇지 않는다(다른 문단의 날짜·금액이 붙는 오탐, #338 G4) — 공백은 줄바꿈을 뺀 것만
-const RRN_ANY = /(?<!\d)\d{6}[^\S\n]*(?:-[^\S\n]*)?[1-8]\d{6}(?!\d)/g;
+const originalFullShape = /(?<!\d)\d{6}[^\S\n]*(?:-[^\S\n]*)?[1-8]\d{6}(?!\d)/g;
+const fullShapeCount = (s) => Array.from(rrnMatches(s, 'fullShape')).length;
 const MASK_MARK = /\*{6}-\*{7}/g;
 /** 원본 원고에 없던 주민번호 모양·가림 표시가 편집본에 생겼나(A8) */
 export function newSensitive(originalMd, editedMd) {
   const count = (s, re) => (s.match(re) ?? []).length;
-  return count(editedMd, RRN_ANY) > count(originalMd, RRN_ANY) || newRrnNumbers(originalMd, editedMd) || count(editedMd, MASK_MARK) > count(originalMd, MASK_MARK);
+  return count(editedMd, originalFullShape) > count(originalMd, originalFullShape) ||
+    fullShapeCount(editedMd) > fullShapeCount(originalMd) || newRrnNumbers(originalMd, editedMd) || count(editedMd, MASK_MARK) > count(originalMd, MASK_MARK);
 }
 
 const PARSE_OPTS = { ocr: false, images: false };
@@ -312,7 +313,7 @@ export async function patchHangul(bytes, markdown, { structure = false } = {}) {
   const skipped = (r.skipped ?? []).map((s) => ({ reason: sanitizeReason(s.reason), ...(s.before ? { before: maskExcerpt(s.before) } : {}), ...(s.after ? { after: maskExcerpt(s.after) } : {}), ...(s.partial ? { partial: true } : {}) }));
   // C2 — 행 끝 공백 두 칸만 단 줄은 kordoc 이 버린다. 건너뜀으로 알린다
   if (orig.success) {
-    for (const l of forcedBreakEdits(orig.markdown, markdown)) skipped.push({ reason: '행 끝 공백 두 칸(강제 줄바꿈)은 되쓰지 않습니다. 줄을 나누려면 한글에서 고쳐 주세요.', after: maskExcerpt(l.trim().slice(0, 80)) });
+    for (const l of forcedBreakEdits(orig.markdown, markdown)) skipped.push({ reason: '행 끝 공백 두 칸(강제 줄바꿈)은 되쓰지 않습니다. 줄을 나누려면 한글에서 고쳐 주세요.', after: maskExcerpt(l.trim()).slice(0, 80) });
   }
   const v = r.verification?.stats;
   const verification = v ? { added: v.added, removed: v.removed, modified: v.modified, unchanged: v.unchanged } : null;

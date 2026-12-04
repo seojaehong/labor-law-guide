@@ -90,3 +90,10 @@ it('확률·점수·적중률을 내보내지 않는다 — 값이 안 나가는
   // 값이 숫자로 새어 나가지 않는다 — 내보내는 칸은 전부 문자열이거나 null 이다
   for (const v of Object.values(out)) expect(typeof v === 'string' || v === null).toBe(true);
 });
+it('keeps the A2A first-digit policy and masks split full-width digits', () => {
+  expect(maskOut('０００２３１－\n３０ ０００００')).toBe('******－\n** *****');
+  expect(maskOut('０００２３１－\n８０ ０００００')).toBe('０００２３１－\n８０ ０００００');
+});
+it('masks an original A2A match even when folding joins a neighboring digit', () => {
+  expect(maskOut('９000231 - 3000000')).toBe('９******-*******');
+});

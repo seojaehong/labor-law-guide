@@ -70,3 +70,13 @@ describe('명단 파싱', () => {
     expect(r.errors).toHaveLength(0);
   });
 });
+it('blocks both roster rows of a split ID before parsing their cells', () => {
+  const r = parseRoster('A1,1969-06,2005-03-01,60000000,０００２３１－\r\n８００００００,1969-06,2005-03-01,60000000');
+  expect(r.rows).toHaveLength(0);
+  expect(r.errors.map(e => [e.line, e.reason.includes('주민등록번호')])).toEqual([[1, true], [2, true]]);
+});
+it('rejects an original roster match with a tab between adjacent fields', () => {
+  const r = parseRoster('A1,1969-06,2005-03-01,000231\t8000000');
+  expect(r.rows).toHaveLength(0);
+  expect(r.errors[0]).toMatchObject({ line: 1, reason: expect.stringContaining('주민등록번호') });
+});

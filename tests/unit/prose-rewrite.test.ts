@@ -397,3 +397,6 @@ describe('docs 묶음 — check_rewrite 도구', () => {
     expect(JSON.stringify(r)).not.toContain('1234567');
   });
 });
+it('retains rewrite detection after compatibility digits are folded', () => {
+  expect(rewriteRrnStop('①00231\n8000000', '')).toMatchObject({ rrnLines: { before: [1], after: [] } });
+});

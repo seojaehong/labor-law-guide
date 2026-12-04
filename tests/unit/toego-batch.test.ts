@@ -222,6 +222,15 @@ describe('runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사�
     }
   });
 
+  it('reports every start line for consecutive dashed and bare split inputs', async () => {
+    const text = '첫 줄\n가상 900101\t1234567 끝\n셋째 줄\n900101\n-1234567\n000231\n8000000';
+    const stopped = { ok: false, error: PROSE_RRN_STOP, rrnLines: [2, 4, 6] };
+    expect(runToego({ text })).toMatchObject(stopped);
+    for (const tool of ['check_prose', 'check_norms']) {
+      expect(await viaTool(tool, { text })).toMatchObject(stopped);
+    }
+  });
+
   it('입력이 틀리면 고정 오류(INVALID_ARGS)', () => {
     expect(runToego({ text: '' }).error).toBe('INVALID_ARGS');
     expect(runToego({ text: '가', genre: 'nope' }).error).toBe('INVALID_ARGS');

@@ -22,7 +22,7 @@ import { RULES_SOURCE } from '@/lib/nosa-council/rules-template';
 import { AMEND_SUBMISSION_NOTE, checkCouncilRules } from '@/lib/nosa-council/rules-check';
 import { formHwpx, formPdf } from '@/lib/work-rules-report/render';
 import { implLabel, previousResolutionsFor } from '@/lib/nosa-council/records';
-import { looksLikeRrn, text, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, looksLikeRrn, text, writeNew } from '../lib/common.mjs';
 import { loadCouncilDir } from '../lib/council-dir.mjs';
 
 export const nosaTools = ['assess_labor_council', 'check_council_meeting', 'make_labor_council_forms', 'make_council_meeting_docs', 'make_council_election_docs', 'check_council_rules'];
@@ -146,7 +146,7 @@ export function registerNosa(server) {
       annotations: READ_ONLY,
     },
     async (a) => {
-      if (looksLikeRrn(JSON.stringify(a))) return fail('입력에 주민등록번호 모양의 숫자가 있어 확인하지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
+      if (argsLookLikeRrn(a, { exemptDigests: false })) return fail('입력에 주민등록번호 모양의 숫자가 있어 확인하지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
       const indirect = !a.majorityUnion && !!a.indirectReason;
       const errors = inputErrors(a, DATE_KEYS, indirect);
       if (errors.length) return text({ ok: false, errors, error: '맞지 않는 칸이 있어 결과를 내지 않았습니다. 고쳐서 다시 부르세요.' });
@@ -227,7 +227,7 @@ export function registerNosa(server) {
       annotations: READ_ONLY,
     },
     async (a) => {
-      if (looksLikeRrn(JSON.stringify(a))) return fail('입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 숫자·날짜만 받습니다.');
+      if (argsLookLikeRrn(a, { exemptDigests: false })) return fail('입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 숫자·날짜만 받습니다.');
       const today = a.today ? isoDate(a.today) : todayKst();
       const errors = [...(a.today && !today ? [`today 는 YYYY-MM-DD 날짜입니다(받은 값: ${a.today}).`] : []), ...meetingErrors(a)];
       if (errors.length) return text({ ok: false, errors, error: '맞지 않는 칸이 있어 확인하지 않았습니다.' });
@@ -315,7 +315,7 @@ export function registerNosa(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (looksLikeRrn(JSON.stringify(a))) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
+      if (argsLookLikeRrn(a, { exemptDigests: false })) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
       const written = a.writtenDate ? isoDate(a.writtenDate) : todayKst();
       const input = {
         workplace: a.workplace ?? {}, headcount: a.headcount, majorityUnion: a.majorityUnion, indirectReason: a.indirectReason,
@@ -449,7 +449,7 @@ export function registerNosa(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (looksLikeRrn(JSON.stringify(a))) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
+      if (argsLookLikeRrn(a, { exemptDigests: false })) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
       const written = a.writtenDate ? isoDate(a.writtenDate) : todayKst();
       // 전분기 이행 상황 — 직접 주지 않았고 기록 폴더를 주면 그 이력(회의록의 이행 상황 + 이행 기록)에서 채운다
       let previous = a.previousResolutions;
@@ -562,7 +562,7 @@ export function registerNosa(server) {
       annotations: WRITES,
     },
     async (a) => {
-      if (looksLikeRrn(JSON.stringify(a))) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
+      if (argsLookLikeRrn(a, { exemptDigests: false })) return fail('입력에 주민등록번호 모양의 숫자가 있어 만들지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다.');
       const written = a.writtenDate ? isoDate(a.writtenDate) : todayKst();
       const input = {
         workplace: a.workplace ?? {}, councilName: a.councilName, seats: a.seats, majorityUnion: a.majorityUnion, indirectReason: a.indirectReason, districts: a.districts,

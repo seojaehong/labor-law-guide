@@ -286,3 +286,18 @@ describe.skipIf(!HAS)('#338 G4 — HWP 5.x', () => {
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
 });
+
+it('rejects split input and split output before writing HWPX', async () => {
+  const src = await make('split.hwpx', '# 합성 양식\n\n| 앞 | 뒤 |\n|---|---|\n| AAA | BBB |');
+  const outFile = path.join(dir, 'out-split.hwpx');
+  const edit = (edits: { old: string; new: string }[]) => call('edit_hwpx_text', { file: src, edits, outFile });
+  expect(await edit([{ old: 'AAA', new: '０００２３１－\r\n８００００００' }]))
+    .toMatchObject({ ok: false, code: 'RRN_BLOCKED', error: expect.stringContaining('입력') });
+  expect(await edit([{ old: 'AAA', new: '000231-' }, { old: 'BBB', new: '8000000' }]))
+    .toMatchObject({ ok: false, code: 'RRN_BLOCKED', error: expect.stringContaining('고친 문서') });
+  expect(fs.existsSync(outFile)).toBe(false);
+  expect((await edit([{ old: 'AAA', new: '000231' }, { old: 'BBB', new: '8000000' }])).ok).toBe(true);
+});
+it('blocks edits that introduce an original document match even when the digits were split before', () => {
+  expect(newRrnNumbers('000231-\n8000000', '000231-8000000')).toBe(true);
+});

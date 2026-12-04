@@ -32,3 +32,10 @@ it('주민번호·전화번호 모양은 가리고 사건번호는 그대로 둔
   expect(zeroHitLogLine('2013누8181', 'court')).toBe('[zero-hit] type=court q=2013누8181');
   expect(zeroHitLogLine('가'.repeat(120), 'admin')).toBe('[zero-hit] type=admin q=' + '가'.repeat(80));
 });
+it('keeps line breaks when masking a split number in the search log', () => {
+  expect(zeroHitLogLine('합성 ０００２３１－\r\n８０ ０００００ 끝', 'court'))
+    .toBe('[zero-hit] type=court q=합성 ******－\r\n** ***** 끝');
+});
+it('retains the original log redaction inside longer digit strings', () => {
+  expect(zeroHitLogLine('합성 0000231 - 90000008', 'court')).toBe('[zero-hit] type=court q=합성 0[가림]8');
+});
