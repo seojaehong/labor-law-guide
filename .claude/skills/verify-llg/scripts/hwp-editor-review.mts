@@ -76,7 +76,9 @@ export async function hwpReviewJourney(p: Page, step: Step) {
   const bootstrap = requests.filter(r => r.timing().startTime < opened);
   step('편집기 기동 요청 (파일 선택부터 열림까지)', /^\d+건/, `${bootstrap.length}건 ${urls(bootstrap)}`);
   // 사이트 공통 방문 통계(구글 애널리틱스)는 주소만 보내고 원문을 싣지 않는다 — 원문 유출은 아래 「원문이 담긴 요청」이 따로 본다
-  const analytics = [/^https:\/\/www\.googletagmanager\.com\//, /^https:\/\/[a-z0-9.-]*google-analytics\.com\//];
+  // 운영 도메인에서는 클라우드플레어가 방문 통계 비콘(static.cloudflareinsights.com/beacon.min.js)을 덧붙인다
+  const analytics = [/^https:\/\/www\.googletagmanager\.com\//, /^https:\/\/[a-z0-9.-]*google-analytics\.com\//,
+    /^https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/, /^https:\/\/[a-z0-9.-]+\/cdn-cgi\/rum/];
   const own = requests.filter(r => !analytics.some(a => a.test(r.url())));
   step('파일 선택부터 외부 출처 요청(방문 통계 제외)', /^$/, urls(own.filter(r => new URL(r.url()).origin !== new URL(p.url()).origin)));
   step('파일 선택부터 퇴고 청크 요청', /^$/, urls(own.filter(r => /toego.*engine|engine.bundle/i.test(r.url()))));
