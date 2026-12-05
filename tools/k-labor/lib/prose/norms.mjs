@@ -344,6 +344,29 @@ function punct(lines, quote) {
   return out;
 }
 
+const numeral = /(?:\p{Nd}+(?:[,.]\p{Nd}+)*|[영공일이삼사오육칠팔구십백천만억조]+|[零〇一二三四五六七八九十百千萬万億兆]+|(?:열|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔)(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)(?:[ \t]*[만억])?/u;
+const quantityUnit = /(?:명|인|개|건|회|점|일|주|개월|년|시간|분|초|원|[%％])/u;
+const minimumLabel = new RegExp('^(?:' + numeral.source + '(?:[ \\t]*' + quantityUnit.source + ')?[ \\t]*)?이상$', 'u');
+
+function tableMinimums(line) {
+  const positions = new Set();
+  if (!line.includes('|') || !line.includes('이상,')) return positions;
+  for (const cell of line.matchAll(/[^|]+/g)) {
+    const value = cell[0];
+    if (!value.includes('이상,')) continue;
+    let start = 0;
+    // A comma between digits belongs to the number, not the item list.
+    for (const comma of value.matchAll(/(?<!\p{Nd}),|,(?!\p{Nd})/gu)) {
+      const end = comma.index;
+      if (minimumLabel.test(value.slice(start, end).trimStart())) {
+        positions.add(cell.index + end - '이상'.length);
+      }
+      start = end + 1;
+    }
+  }
+  return positions;
+}
+
 function comma(lines, warnOnly) {
   const out = [];
   const r = warnOnly ? COMMA_B : COMMA_A;
@@ -351,10 +374,12 @@ function comma(lines, warnOnly) {
     const s = strip(ln);
     if (!s || COMMA_SKIP.some((p) => s.startsWith(p)) || s.includes('이상과 같이,')) return;
     const h = blankQuotes(ln, COMMA_QUOTES);
+    const minimums = tableMinimums(h);
     for (const m of execAll(compiled.commaCand, h)) {
       const w = m[1];
       const end = lastCp(w);
       if (!COMMA_ENDS.some((x) => w.endsWith(x)) || !compiled.hangulEnd.test(end)) continue;
+      if (w === '이상' && minimums.has(m.index)) continue;
       if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || compiled.digitEnd.test(end)) continue;
       out.push(raw(i + 1, h, m, r, 12, 10));
     }

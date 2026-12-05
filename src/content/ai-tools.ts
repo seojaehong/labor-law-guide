@@ -37,7 +37,7 @@ export const AI_PACKAGES: AiPackage[] = [
     repo: 'https://github.com/seojaehong/labor-law-guide',
     websiteUrl: 'https://yellowenvelope.kr/ai-tools',
     remote: 'https://yellowenvelope.kr/api/mcp/mcp',
-    remoteTools: 26,
+    remoteTools: 37,
   },
 ];
 
@@ -204,6 +204,7 @@ export const AI_TOOLS: AiTool[] = [
       '주휴수당 · 해고예고수당 · 공휴일 근로 수당 · 휴업수당',
       '퇴직금(평균임금 3개월 기준) · 입사·퇴사 달의 급여 일할계산',
       '임금 지연이자(근로기준법 제37조 연 20% — 퇴직 때 정산하는 임금·퇴직금, 재직 중 임금)',
+      '육아기 근로시간 단축 급여·사업주 장려금(내 PC 설치판)',
       '상시 근로자 수 — 5명 이상·10명 이상으로 보는 기간',
     ],
     privacy: '계산에 필요한 금액·시간·날짜만 받습니다. 이름이나 주민등록번호는 필요하지 않습니다.',

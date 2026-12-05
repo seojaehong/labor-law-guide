@@ -1,7 +1,7 @@
 // 퇴고 check_rewrite — 윤문 뒤 보존 대조(수치·인용·[관련 …] 블록·법령 용어·당위/추측·대구 + 글자 변경률).
 // 자기시험은 양쪽이다: 손대지 않은 윤문(어순·조사만 다듬음)은 보존됨, 일부러 망친 윤문은 그 항목만 훼손.
 // 합성 문장만 쓴다(실제 의견서·고객명 없음).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { checkRewrite, rateLevel, rewriteResult, rewriteRrnStop } from '../../tools/k-labor/lib/prose/preserve.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
 
@@ -109,6 +109,13 @@ describe('check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목�
     const r = run(b, '기한은 30일이다. 유예 기간도 5일이다.');
     expect(r.items.numbers.status).toBe('훼손');
     expect(r.items.numbers.changes[0]).toMatchObject({ kind: 'changed', value: { before: '30일', after: '5일' } });
+  });
+
+  it('교차하는 반복 수치에서 마지막 원문 표기 1000원을 삭제로 보고한다', () => {
+    const numbers = run('1,000원 … 20원 … 1000원', '20원 … 1000원', 'general').items.numbers;
+    expect(numbers.changes).toMatchObject([
+      { kind: 'removed', value: { before: '1000원' } },
+    ]);
   });
 
   it('표기만 바꾼 수치(천 단위 쉼표·날짜 점·앞자리 0)는 같은 값, 만·억 환산은 하지 않는다', () => {
@@ -340,9 +347,36 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
     expect(r.items.numbers.truncated).toBe(true);
   });
 
-  // 261125 — 절대 시간(8초)만 보면 전체 시험 부하에서 28초까지 늘어 실패했다(따로 돌리면 통과).
-  // 그래서 같은 입력의 1/8 크기와 비교해 「늘어나는 꼴」을 본다. 부하는 두 측정에 함께 걸리고,
-  // 제곱으로 늘면 8배 입력에 64배가 걸려 상한(24배)에 걸린다. 8초 안이면 비율은 보지 않는다.
+  it.each([256, 2048])('반복 수치 %i개의 인덱스 접근량은 입력 크기에 비례한다', (size) => {
+    const set = Map.prototype.set;
+    let accesses = 0;
+    const spy = vi.spyOn(Map.prototype, 'set').mockImplementation(function (this: Map<unknown, unknown>, key: unknown, value: unknown) {
+      if (key === '1원' && Array.isArray(value)) {
+        value = new Proxy(value, {
+          get(target, prop, receiver) {
+            if (typeof prop === 'string' && /^\d+$/.test(prop)) accesses++;
+            return Reflect.get(target, prop, receiver);
+          },
+          set(target, prop, item, receiver) {
+            if (typeof prop === 'string' && /^\d+$/.test(prop)) accesses++;
+            return Reflect.set(target, prop, item, receiver);
+          },
+        });
+      }
+      return set.call(this, key, value);
+    });
+    const repeated = '1원 '.repeat(size);
+    try {
+      expect(run(repeated + '안내 갑.', repeated + '안내 을.').items.numbers.status).toBe('보존됨');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(accesses).toBeGreaterThanOrEqual(size);
+    expect(accesses).toBeLessThanOrEqual(4 * size);
+  });
+
+  // Measure worker CPU time to exclude time spent waiting for other test files.
+  // An eightfold input should stay below quadratic growth (64x).
   it('40만 자 × 2(문장 일부만 바꿈·통째로 다름·긴 한 줄·닫히지 않는 따옴표)도 빨리 끝난다', { timeout: 180_000 }, () => {
     const unit = `${BEFORE.split('\n').slice(2, 9).join(' ')}\n`;
     const mkBig = (n: number) => unit.repeat(Math.floor(n / unit.length));
@@ -352,6 +386,10 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
     const S = '가나다라마바사';
     // k = 크기 배율(1 = 40만 자 기준)
     const cases: ((k: number) => [string, string])[] = [
+      (k) => {
+        const repeated = '1원 '.repeat(100_000 * k);
+        return [`${repeated}전.`, `${repeated}후.`];
+      },
       (k) => { const b = mkBig(400_000 * k); return [b, mkEdited(b)]; },
       (k) => [P.repeat(Math.floor((400_000 * k) / P.length)), O.repeat(Math.floor((400_000 * k) / O.length))],
       (k) => [S.repeat(Math.floor(57_000 * k)), `${S.repeat(Math.floor(28_000 * k))}아${S.repeat(Math.floor(29_000 * k))}`],
@@ -362,16 +400,17 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
       (k) => ['[관련 판결] 가\n\n'.repeat(30_000 * k), '[관련 판결] 나\n\n'.repeat(30_000 * k)],
     ];
     const timed = (b: string, a: string) => {
-      const t = performance.now();
+      const start = process.cpuUsage();
       const r = run(b, a, 'general');
+      const cpu = process.cpuUsage(start);
       expect(['보존됨', '훼손', '변경률 초과']).toContain(r.status);
-      return performance.now() - t;
+      return (cpu.user + cpu.system) / 1000;
     };
     for (const mk of cases) {
       const tBig = timed(...mk(1));
-      if (tBig < 8000) continue;
+      // Allow for CPU timer granularity even on the smallest cases.
       const tSmall = Math.max(timed(...mk(1 / 8)), 1);
-      expect(tBig / tSmall).toBeLessThan(24);
+      expect(tBig).toBeLessThan(24 * tSmall + 250);
     }
     const big = mkBig(400_000);
     expect(run(big, mkEdited(big)).items.numbers.status).toBe('훼손');

@@ -540,16 +540,18 @@ function seqDiff(groups, tokB, tokA, order = true) {
     const sa = g.a.flatMap((j) => tokA[j] ?? []);
     if (!sb.length && !sa.length) continue;
     const q = new Map();
-    sb.forEach((t, k) => {
-      const l = q.get(t.key);
+    // Collect indexes backwards so pop() consumes duplicates in source order.
+    for (let k = sb.length - 1; k >= 0; k--) {
+      const key = sb[k].key;
+      const l = q.get(key);
       if (l) l.push(k);
-      else q.set(t.key, [k]);
-    });
+      else q.set(key, [k]);
+    }
     const usedB = new Uint8Array(sb.length);
     const added = [];
     for (const t of sa) {
       const l = q.get(t.key);
-      if (l?.length) usedB[l.shift()] = 1;
+      if (l?.length) usedB[l.pop()] = 1;
       else added.push(t);
     }
     const removed = sb.filter((_, k) => !usedB[k]);
