@@ -4,10 +4,10 @@ import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
 import { AdvisoryCards, AdvisoryDetails } from '../tools/toego/AdvisoryCards';
 import { ADVICE, CHECK_LABELS, EDITOR_REVIEW as copy, GENRE_OPTIONS, type ToegoGenre } from '../tools/toego/copy';
-import type { IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
+import type { LegacyReviewBridge, IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
 
 type Props = {
-  bridge?: ReviewBridge;
+  bridge?: ReviewBridge | LegacyReviewBridge;
   engine: 'loading' | 'ready' | 'error';
   retryEngine: () => void;
   loaded: boolean;
@@ -66,10 +66,11 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
       if (loaded && engine === 'error') report('error');
       if (!bridge || engine !== 'ready') return;
       const source = bridge;
-      timer = setTimeout(() => {
+      timer = setTimeout(async () => {
         try {
           if (!live || revision !== version || !loaded) return;
-          const checked = source.read(genre);
+          const checked = await source.read(genre);
+          if (!checked || !live || revision !== version) return;
           setReview(checked);
           report(checked.ok ? 'ok' : 'error');
         } catch {

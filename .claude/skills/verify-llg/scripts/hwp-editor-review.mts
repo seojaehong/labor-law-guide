@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Locator, Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
+import JSZip from 'jszip';
 import { isAnalyticsBatch } from './analytics-wire.mts';
 
 const require = createRequire(import.meta.url);
@@ -27,9 +28,13 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   const change = panel.locator('.he-replace');
   const open = p.locator('.he-btn-primary').first();
   await open.waitFor();
-  await p.waitForFunction(() => !document.querySelector<HTMLButtonElement>('.he-btn-primary')?.disabled);
+  await p.locator('.he-review[data-engine-ready="true"]').waitFor();
   const ready = await panel.getAttribute('data-engine-ready');
   step('파일 선택 전 퇴고 준비', /^true$/, String(ready));
+  const origin = new URL(p.url()).origin;
+  const workers = p.workers().map(w => new URL(w.url()));
+  step('파일 선택 전 같은 출처 퇴고 Worker', /^1$/, String(workers.filter(url =>
+    url.origin === origin && /^\/toego-editor-worker\.[a-f0-9]{16}\.js$/.test(url.pathname)).length));
   await p.evaluate(() => {
     const observer = new MutationObserver(() => {
       if (document.querySelector('.he-file')) {
@@ -46,6 +51,9 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
     doc.insertText(0, 0, 0, '합성표지글 공사장에 살수 차량을 배치한다 .');
   }));
   await cards.first().waitFor({ timeout: 90000 });
+  const editorFrames = p.frames().map(frame => new URL(frame.url() || 'about:blank'));
+  step('같은 출처의 빌드별 편집기', /^1$/, String(editorFrames.filter(url =>
+    url.origin === origin && /^\/hwp-editor\/index\.[a-f0-9]{16}\.html$/.test(url.pathname)).length));
   step('문서 종류', /^일반$/, await panel.locator('.he-genre b').innerText());
   step('살수와 마침표', /^2$/, String(await cards.count()));
   const spacing = cards.filter({ hasText: '살수' });
@@ -427,6 +435,8 @@ async function verifyReviewEditing(p: Page, step: Step) {
   await cards.nth(499).waitFor({ timeout: 90_000 });
   step('167,000자 한 문단의 화면 카드', /^500$/, String(await cards.count()));
 
+  await verifyLongInput(p, step, open);
+
   // The synthetic fixture supplies distinct, registered character styles.
   const styled = new HwpDocument(readFileSync(new URL('../../../../tests/fixtures/laws/table-rules.hwpx', import.meta.url)));
   const para = styled.getParagraphCount(0);
@@ -463,4 +473,55 @@ async function verifyReviewEditing(p: Page, step: Step) {
   } finally { saved.free(); }
 
   await p.waitForFunction(() => !document.querySelector<HTMLButtonElement>('.he-btn-primary')?.disabled);
+}
+
+async function verifyLongInput(p: Page, step: Step, open: (name: string, buffer: Buffer) => Promise<void>) {
+  const frame = p.frameLocator('.he-host iframe');
+  const punctuation = p.locator('.he-card-main').filter({ hasText: '마침표' });
+  const lines = Array.from({ length: 10000 }, (_, i) => `제${i}조 근로자가 정해진 절차에 따라 서류를 제출`);
+  step('장문 입력 전 본문 글자 수', /^298889$/, String(lines.join('\n').length));
+  // Expand a real HWPX paragraph to avoid repaginating 10,000 times while building the fixture.
+  const template = fixture(doc => {
+    doc.insertText(0, 0, 0, lines[0]);
+    doc.insertParagraph(0, 1);
+    doc.insertText(0, 1, 0, 'BODY');
+  });
+  const zip = await JSZip.loadAsync(template.buffer);
+  const section = 'Contents/section0.xml';
+  const xml = await zip.file(section)!.async('string');
+  const para = xml.match(/<hp:p id="1"[^>]*>[\s\S]*?<\/hp:p>/)?.[0];
+  if (!para?.includes('<hp:t>BODY</hp:t>')) throw new Error('Missing long-document fixture paragraph');
+  zip.file(section, xml.replace(para, lines.slice(1).map((line, i) =>
+    para.replace('id="1"', `id="${i + 1}"`).replace('>BODY<', `>${line}<`)).join('')));
+  await open('장문 입력.hwpx', await zip.generateAsync({ type: 'nodebuffer' }));
+  await p.getByText('공개 규칙에 걸린 표현이 없어요.', { exact: true }).waitFor({ timeout: 90_000 });
+  await frame.getByLabel('문서 편집 입력').focus();
+  const observation = await p.evaluateHandle(() => {
+    if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) throw new Error('Long Tasks API unavailable');
+    const durations: number[] = [];
+    const observer = new PerformanceObserver(list => durations.push(...list.getEntries().map(e => e.duration)));
+    observer.observe({ type: 'longtask' });
+    return { observer, durations };
+  });
+  const editRequests: Request[] = [];
+  const recordEdit = (r: Request) => { if (!isAnalyticsBatch(r.url())) editRequests.push(r); };
+  p.context().on('request', recordEdit);
+  try {
+    await p.keyboard.press('End');
+    await p.keyboard.insertText('합성표지글');
+    await p.keyboard.insertText('이다 . ');
+    await punctuation.filter({ hasText: '다 .' }).waitFor({ timeout: 90_000 });
+    const durations = await observation.evaluate(async ({ observer, durations }) => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      durations.push(...observer.takeRecords().map(e => e.duration));
+      observer.disconnect();
+      return durations;
+    });
+    const max = Math.max(0, ...durations);
+    step('장문 입력부터 재점검 표시까지 메인 스레드 longtask ≤ 200ms', /^true /, `${max <= 200} max=${max}ms tasks=${durations.length}`);
+    step('장문 입력·재점검 요청', /^0$/, String(editRequests.length));
+  } finally {
+    p.context().off('request', recordEdit);
+    await observation.dispose();
+  }
 }

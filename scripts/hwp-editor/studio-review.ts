@@ -1,7 +1,23 @@
 import type { HwpDocument } from '@rhwp/core';
-import { indexParagraphs, type CellStep } from '../../src/lib/hwp/para-index';
-import type { IssuedCard, ReviewBridge, ReviewTarget, RevealReviewLine } from '../../src/lib/toego/editor-review';
-import { reviewPrivacyText } from './review-text';
+import { indexParagraphs, paragraphEntries, type IndexedPara, type ParaLoc, type CellStep } from '../../src/lib/hwp/para-index';
+import type { IssuedCard, LegacyReviewBridge, Review, ReviewBridge, ReviewTarget, RevealReviewLine } from '../../src/lib/toego/editor-review';
+import { legacyPrivacyText, readInSlices, reviewPrivacyText } from './review-text';
+import { joinParagraphs, makeReview, REVIEW_PROTOCOL_VERSION } from '../../src/lib/toego/editor-review';
+
+function* indexReview(doc: HwpDocument) {
+  const rows: IndexedPara[] = [];
+  const words: string[] = [];
+  const controls = new Map<ParaLoc, number>();
+  let nestedControls = false;
+  for (const row of paragraphEntries(doc)) {
+    if (row.loc.path.length && row.controls) nestedControls = true;
+    rows.push(row);
+    words.push(row.text);
+    controls.set(row.loc, row.controls);
+    yield;
+  }
+  return { rows, text: words.join('\n'), controls, nestedControls };
+}
 
 interface Position {
   sectionIndex: number;
@@ -22,18 +38,21 @@ function spaceDeletion(target: ReviewTarget, replacement?: string): Edit | undef
 }
 
 export function installReview(
-  frame: Window & { llgReview?: ReviewBridge },
+  frame: Window & { llgReview?: LegacyReviewBridge; llgReviewV2?: ReviewBridge },
   events: { on(event: string, handler: () => void): () => void },
   documentHandle: () => HwpDocument | null,
   canEdit: () => boolean,
   focusRange: (start: Position, end: Position, replacement?: string, caretOffset?: number, reveal?: RevealReviewLine) => boolean,
 ) {
-  let host: { doc: HwpDocument; documentId: string; readOnly: boolean; analyze: Parameters<ReviewBridge['bindDocument']>[1] } | undefined;
+  let host: { doc: HwpDocument; documentId: string; readOnly: boolean } | undefined;
   let round = 0;
+  let active: AbortController | undefined;
   let issued = new WeakMap<IssuedCard, Entry>();
   const listeners = new Set<() => void>();
   function invalidate() {
     round++;
+    active?.abort();
+    active = undefined;
     issued = new WeakMap();
   }
   for (const event of ['document-mutated', 'document-changed', 'document-swapped']) {
@@ -79,30 +98,29 @@ export function installReview(
     if (ok && replace) invalidate();
     return ok;
   }
-  frame.llgReview = {
-    bindDocument(readOnly, analyze) {
-      invalidate();
-      const doc = documentHandle();
-      host = doc ? { doc, readOnly, analyze, documentId: crypto.randomUUID() } : undefined;
-    },
+  function bind(readOnly: boolean) {
+    invalidate();
+    const doc = documentHandle();
+    host = doc ? { doc, readOnly, documentId: crypto.randomUUID() } : undefined;
+  }
+  function begin() {
+    invalidate();
+    if (!host || host.doc !== documentHandle()) throw new Error('Document is unavailable');
+    return host;
+  }
+  function issue(review: Review, controls: Map<ParaLoc, number>, documentId: string) {
+    const cards = review.cards.map(card => {
+      const token = { ...card, documentId, round };
+      if (card.target) {
+        const target = structuredClone(card.target);
+        issued.set(token, { target, edit: spaceDeletion(target, card.replacement), controls: controls.get(card.target.loc) ?? -1 });
+      }
+      return token;
+    });
+    return { ...review, cards };
+  }
+  const actions: Pick<ReviewBridge, 'invalidate' | 'canReplace' | 'subscribe' | 'select' | 'replace'> = {
     invalidate,
-    read(genre) {
-      invalidate();
-      if (!host || host.doc !== documentHandle()) throw new Error('Document is unavailable');
-      const rows = indexParagraphs(host.doc);
-      const review = host.analyze(rows, reviewPrivacyText(host.doc), genre);
-      const controls = new Map(rows.map(row => [row.loc, row.controls]));
-      const documentId = host.documentId;
-      const cards = review.cards.map(card => {
-        const token = { ...card, documentId, round };
-        if (card.target) {
-          const target = structuredClone(card.target);
-          issued.set(token, { target, edit: spaceDeletion(target, card.replacement), controls: controls.get(card.target.loc) ?? -1 });
-        }
-        return token;
-      });
-      return { ...review, cards };
-    },
     canReplace(card) {
       const entry = current(card);
       return !!entry && writable(entry);
@@ -113,6 +131,38 @@ export function installReview(
     },
     select: (card, reveal) => visit(card, false, reveal),
     replace: card => visit(card, true),
+  };
+  let legacyAnalyze: Parameters<LegacyReviewBridge['bindDocument']>[1];
+  frame.llgReview = {
+    ...actions,
+    bindDocument(readOnly, callback) { bind(readOnly); legacyAnalyze = callback; },
+    read(genre) {
+      const { doc, documentId } = begin();
+      const rows = indexParagraphs(doc);
+      const nestedControls = rows.some(row => row.loc.path.length > 0 && row.controls > 0);
+      const privacy = legacyPrivacyText(doc, joinParagraphs(rows), nestedControls);
+      const review = legacyAnalyze(rows, privacy, genre);
+      return issue(review, new Map(rows.map(row => [row.loc, row.controls])), documentId);
+    },
+  };
+  let analyze: Parameters<ReviewBridge['bindDocument']>[1];
+  frame.llgReviewV2 = {
+    ...actions,
+    protocolVersion: REVIEW_PROTOCOL_VERSION,
+    version: frame.document?.querySelector<HTMLMetaElement>('meta[name="llg-studio-version"]')?.content ?? '',
+    bindDocument(readOnly, callback) { bind(readOnly); analyze = callback; },
+    async read(genre) {
+      const { doc, documentId } = begin();
+      active = new AbortController();
+      const { signal } = active;
+      const isCurrent = () => !signal.aborted && documentHandle() === doc;
+      const index = await readInSlices(indexReview(doc), isCurrent);
+      if (!index || !isCurrent()) return;
+      const privacy = await reviewPrivacyText(doc, isCurrent, index.text, index.nestedControls);
+      if (privacy === undefined || !isCurrent()) return;
+      const result = await analyze(index.text, privacy, genre, signal);
+      if (result && isCurrent()) return issue(makeReview(index.rows, result, index.text), index.controls, documentId);
+    },
   };
 }
 

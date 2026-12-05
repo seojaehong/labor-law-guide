@@ -1,0 +1,106 @@
+import type { ToegoGenre, ToegoResult } from './engine.bundle.mjs';
+
+type Engine = Pick<typeof import('./engine.bundle.mjs'), 'reviewPrivacyStop' | 'runToegoBrowser'>;
+export type CheckInput = { text: string; privacyText: string; genre: ToegoGenre };
+export type CheckRequest = { id: number; input: CheckInput };
+export type CheckReply = { ready: true; version: string } | { id: number; result: ToegoResult } | { id: number; error: string };
+
+export function checkText(engine: Engine, input: CheckInput): ToegoResult {
+  return engine.reviewPrivacyStop(input.privacyText) ?? engine.runToegoBrowser({ text: input.text, genre: input.genre });
+}
+
+const STARTUP_TIMEOUT = 5000;
+const CHECK_TIMEOUT = 15000;
+
+export function createEditorRunner(engine: Engine, version: string) {
+  let worker: Worker | undefined;
+  let nextId = 0;
+  let running: number | undefined;
+  let booting = true;
+  let disposed = false;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  let pending: { request: CheckRequest; signal?: AbortSignal; resolve: (result?: ToegoResult) => void;
+    reject: (error: unknown) => void } | undefined;
+  let markReady!: () => void;
+  const ready = new Promise<void>(resolve => { markReady = resolve; });
+
+  function cancelPending() {
+    pending?.resolve();
+    pending = undefined;
+  }
+  function stopWorker() {
+    clearTimeout(deadline);
+    if (worker) {
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      worker.terminate();
+      worker = undefined;
+    }
+    running = undefined;
+    booting = false;
+    markReady();
+  }
+  function fallback() {
+    stopWorker();
+    dispatch();
+  }
+  function dispatch() {
+    const job = pending;
+    if (!job || booting || running !== undefined || disposed) return;
+    if (job.signal?.aborted) { cancelPending(); return; }
+    if (worker) {
+      running = job.request.id;
+      deadline = setTimeout(fallback, CHECK_TIMEOUT);
+      try { worker.postMessage(job.request); }
+      catch { fallback(); }
+      return;
+    }
+    pending = undefined;
+    try { job.resolve(checkText(engine, job.request.input)); }
+    catch (error) { job.reject(error); }
+  }
+  try {
+    worker = new Worker(`/toego-editor-worker.${version}.js`, { type: 'module' });
+    deadline = setTimeout(fallback, STARTUP_TIMEOUT);
+    worker.onmessage = ({ data }: MessageEvent<CheckReply>) => {
+      if ('ready' in data) {
+        if (data.version !== version) { fallback(); return; }
+        if (!booting) return;
+        clearTimeout(deadline);
+        booting = false;
+        markReady();
+      } else {
+        if (data.id !== running || booting) return;
+        clearTimeout(deadline);
+        running = undefined;
+        if (pending?.request.id === data.id) {
+          if ('error' in data) pending.reject(new Error(data.error));
+          else pending.resolve(data.result);
+          pending = undefined;
+        }
+      }
+      dispatch();
+    };
+    worker.onerror = worker.onmessageerror = fallback;
+  } catch { stopWorker(); }
+  return {
+    ready,
+    checkSync: (input: CheckInput) => checkText(engine, input),
+    check(input: CheckInput, signal?: AbortSignal): Promise<ToegoResult | undefined> {
+      if (disposed || signal?.aborted) return Promise.resolve(undefined);
+      cancelPending();
+      return new Promise((resolve, reject) => {
+        signal?.addEventListener('abort', cancelPending, { once: true });
+        const cleanup = () => signal?.removeEventListener('abort', cancelPending);
+        pending = { request: { id: ++nextId, input }, signal,
+          resolve(result) { cleanup(); resolve(result); },
+          reject(error) { cleanup(); reject(error); } };
+        dispatch();
+      });
+    },
+    dispose() {
+      disposed = true;
+      cancelPending();
+      stopWorker();
+    },
+  };
+}
