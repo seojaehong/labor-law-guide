@@ -1,6 +1,8 @@
 // labor-law-guide(일의 무늬) 계산 도구를 사용자처럼 돌려 증거를 남긴다.
 // 실행(저장소 루트): node .claude/skills/verify-llg/scripts/verify.mts <doctor|drive|list> [--feature <id>|all] [--base <url>] [--out <dir>]
 // 합성 입력만 쓴다. 입력·결과는 서버에 저장되지 않는 브라우저 계산이다.
+import type { Page, Route, Request, ConsoleMessage, Dialog } from 'playwright';
+import { hwpReviewJourney } from './hwp-editor-review.mts';
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -8,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { bannedHits } from '../../../../src/lib/tool-kit/banned.ts';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium }: typeof import('playwright') = require('playwright');
 
 const args = process.argv.slice(2);
 const cmd = args[0] ?? 'list';
@@ -21,7 +23,10 @@ const RUN = opt('run', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 1
 const OUT = resolve(opt('out', `artifacts/verify-llg/${RUN}`) as string);
 const VIEWPORTS = [{ name: 'pc', width: 1280, height: 900 }, { name: 'mobile', width: 390, height: 844 }];
 
-type Page = any;
+type DriveReport = {
+  feature: string; viewport: string; url: string; http?: number; steps: Step[];
+  banned: string[]; overflow: boolean; consoleErrors: string[]; thirdPartyConsole: string[]; screenshot: string;
+};
 type Step = { name: string; expect: string | RegExp; got: string; ok: boolean };
 type Journey = (p: Page, step: (name: string, expect: string | RegExp, got: string) => void) => Promise<void>;
 
@@ -36,7 +41,7 @@ async function workplaceScaleJourney(p: Page, step: (name: string, expect: strin
   if (!present) return;
   let count = 4;
   const pattern = '**/api/tools/workplace?bizNo=*';
-  await p.route(pattern, async (route: any) => {
+  await p.route(pattern, async (route: Route) => {
     await route.fulfill({ json: { ok: true, rows: [{ bizNo: '0000000000', name: '합성 사업장', address: '', headcount: count, since: null, industry: null }] } });
   });
   try {
@@ -60,6 +65,10 @@ const THIRD_PARTY_FRAMES = [/^https:\/\/challenges\.cloudflare\.com\//];
 // 기능마다 경로와 사용자 동작. 기대값은 손으로 센 값이다(features/<id>.md 와 같다).
 // waitUntil 'load' = 헤드리스에서 networkidle 에 닿지 않는 화면(Turnstile 이 챌린지를 계속 돌린다). 그런 화면은 여정이 하이드레이션을 기다린다
 const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'load' | 'networkidle' }> = {
+  'hwp-editor-toego': {
+    path: '/hwp-editor',
+    journey: hwpReviewJourney,
+  },
   // 퇴고 체험 — 점검은 브라우저 안에서 돈다. 기대값은 엔진 걸림을 손으로 센 값(features/toego.md)
   toego: {
     path: '/tools/toego',
@@ -148,7 +157,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       // 합성 값만. 주민번호가 어떤 요청에도 실리지 않는지 본다(브라우저 안에서만 PDF 를 만든다)
       const RRN = '900101-1000000';
       const sent: string[] = [];
-      p.on('request', (r: any) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
+      p.on('request', (r: Request) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
       // 사업자번호 → 공개 사업장 목록(여럿) → 고르면 주소·명칭이 채워진다.
       // 사업자번호 → 주소 한 단계만 공공데이터(근복)를 거친다. 그 단계는 합성 응답으로 바꿔 끼운다 — 인원 확인 여정과 같은 방식.
       // 261127~28 근복 API 504(SERVICETIMEOUT)로 이 기능 전체가 멈췄다. 고른 뒤의 주소 → 지사 찾기는 실제 서버로 간다
@@ -158,7 +167,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('사업자번호 자릿수 틀림 안내', /10자리를 확인/, await answer(p, '[data-step=branch]'));
       const bizPattern = '**/api/tools/branch-directory?bizNo=*';
       let bizReply: object = { ok: false, reason: 'upstream' };
-      await p.route(bizPattern, async (route: any) => { await route.fulfill({ json: bizReply }); });
+      await p.route(bizPattern, async (route: Route) => { await route.fulfill({ json: bizReply }); });
       try {
         // 공단 조회 실패 → 직접 적으라는 안내(화면이 멈추지 않는다)
         await p.getByLabel('사업자등록번호').fill('124-81-00998');
@@ -239,7 +248,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await p.locator('#hi-loss input[type=checkbox]').check();
       const popSent: string[] = [];
       const [pop] = await Promise.all([p.context().waitForEvent('page'), link.click()]);
-      pop.on('request', (r: any) => popSent.push(`${r.url()} ${r.headers().referer ?? ''}`));
+      pop.on('request', (r: Request) => popSent.push(`${r.url()} ${r.headers().referer ?? ''}`));
       await pop.waitForLoadState('load');
       await pop.locator('[data-loss-date]').waitFor({ timeout: 15000 });
       step('새 탭 — 마지막 근무일 채움', '2026-05-31', await pop.getByLabel('마지막 근무일(사망이면 사망일) 1').inputValue());
@@ -867,7 +876,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
     journey: async (p, step) => {
       // 의정부 주4 회귀 표본(261103 교정) — 기대값 = tests/unit/contract-write-design.test.ts·contract-write-document.test.ts
       const sent: string[] = [];
-      p.on('request', (r: any) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
+      p.on('request', (r: Request) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
       await p.waitForFunction(() => Object.keys(document.querySelector('input[aria-label="사업체명"]') ?? {}).some((k) => k.startsWith('__reactProps')));
       step('빈 입력 — 필요한 칸 안내', /입력이 필요합니다: 사업체명, 근로자 성명, 계약 시작일, 근무장소, 업무, 월 임금 총액/, await answer(p, '#cw-result'));
       await p.getByLabel('사업체명', { exact: true }).fill('합성테스트 사업장');
@@ -1052,20 +1061,20 @@ async function drive(id: string) {
   const f = FEATURES[id];
   if (!f) throw new Error(`없는 기능: ${id} (list 로 확인)`);
   const browser = await chromium.launch();
-  const report: any[] = [];
+  const report: DriveReport[] = [];
   try {
     for (const vp of VIEWPORTS) {
       const p = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
       const errors: string[] = [];
       const thirdParty: string[] = [];
       // 제3자 프레임(THIRD_PARTY_FRAMES) 안의 콘솔 오류는 report 에 따로 남기고 판정에서 뺀다. 출처를 모르면 우리 것으로 센다
-      p.on('console', (m: any) => {
+      p.on('console', (m: ConsoleMessage) => {
         if (m.type() !== 'error') return;
         const from = m.location()?.url ?? '';
         (THIRD_PARTY_FRAMES.some((r) => r.test(from)) ? thirdParty : errors).push(m.text());
       });
-      p.on('pageerror', (e: any) => errors.push(String(e)));
-      p.on('dialog', (d: any) => d.dismiss());
+      p.on('pageerror', (e: Error) => errors.push(String(e)));
+      p.on('dialog', (d: Dialog) => d.dismiss());
       const steps: Step[] = [];
       const step = (name: string, expect: string | RegExp, got: string) =>
         steps.push({ name, expect: String(expect), got, ok: typeof expect === 'string' ? got.includes(expect) : expect.test(got) });
@@ -1096,7 +1105,7 @@ async function drive(id: string) {
   return report;
 }
 
-function verdict(rows: any[]) {
+function verdict(rows: DriveReport[]) {
   return rows.every((r) => r.http === 200 && r.steps.every((s: Step) => s.ok) && r.banned.length === 0 && !r.overflow && r.consoleErrors.length === 0);
 }
 
@@ -1127,7 +1136,7 @@ if (cmd === 'list') {
 } else if (cmd === 'drive') {
   const which = opt('feature', 'all') as string;
   const ids = which === 'all' ? Object.keys(FEATURES) : which.split(',');
-  const all: any[] = [];
+  const all: DriveReport[] = [];
   for (const id of ids) all.push(...(await drive(id)));
   mkdirSync(OUT, { recursive: true });
   writeFileSync(resolve(OUT, 'report.json'), JSON.stringify({ base: BASE, run: RUN, rows: all }, null, 1));

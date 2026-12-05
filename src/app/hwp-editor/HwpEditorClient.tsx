@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Download, FileUp, MonitorSmartphone } from 'lucide-react';
 import type { RhwpEditor } from '@rhwp/editor';
+import { EDITOR_REVIEW, type ToegoGenre } from '../tools/toego/copy';
+import { joinParagraphs, makeReview, type ReviewBridge } from '@/lib/toego/editor-review';
+import ReviewPanel from './ReviewPanel';
 import type { HwpKind } from '@/lib/hwp/hwp-doc';
 
 /** public/hwp-editor/ 의 편집기(rhwp-studio). 같은 출처라 next.config 의 SAMEORIGIN 헤더로 iframe 에 뜬다 */
@@ -41,6 +44,21 @@ export default function HwpEditorClient() {
   const [pageCount, setPageCount] = useState(0);
   const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState<'' | 'engine' | 'open' | 'save'>('');
+  const [panelOpen, setPanelOpen] = useState(true);
+  const reviewModule = useRef<typeof import('@/lib/toego/engine.bundle.mjs') | null>(null);
+  const [engine, setEngine] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [engineAttempt, setEngineAttempt] = useState(0);
+  useEffect(() => {
+    if (!panelOpen || reviewModule.current) return;
+    let active = true;
+    import('@/lib/toego/engine.bundle.mjs').then(module => {
+      if (active) { reviewModule.current = module; setEngine('ready'); }
+    }).catch(() => { if (active) setEngine('error'); });
+    return () => { active = false; };
+  }, [panelOpen, engineAttempt]);
+  const [genre, setGenre] = useState<ToegoGenre>('general');
+  const [documentVersion, setDocumentVersion] = useState(0);
+  const [bridge, setBridge] = useState<ReviewBridge>();
   const [msg, setMsg] = useState<Msg | null>(null);
 
   useEffect(() => () => { editorRef.current?.then((e) => e.destroy()).catch(() => {}); }, []);
@@ -80,6 +98,17 @@ export default function HwpEditorClient() {
       setBusy('open');
       // 원본 바이트는 넘기지 않고 사본을 넘긴다 — 원본 파일은 그대로다
       const r = await editor.loadFile(bytes.slice(), f.name, { skipUnsavedGuard: true });
+      const frame = editor.element.contentWindow as (Window & { llgReview?: ReviewBridge }) | null;
+      frame?.llgReview?.bindDocument(viewText, (rows, privacyText, selectedGenre) => {
+        const engine = reviewModule.current;
+        if (!engine) throw new Error('Review engine is unavailable');
+        const text = joinParagraphs(rows);
+        const result = engine.reviewPrivacyStop(privacyText) ?? engine.runToegoBrowser({ text, genre: selectedGenre });
+        return makeReview(rows, result, text);
+      });
+      setBridge(frame?.llgReview);
+      setDocumentVersion(n => n + 1);
+      setGenre('general');
       setName(f.name); setKind(k); setPageCount(r.pageCount); setBlocked(viewText);
       setMsg(viewText
         ? { kind: 'error', text: `${f.name} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 이 형식의 기록을 다시 쓰지 못해 한글이 저장본을 거부하기 때문입니다. 보기와 글자 복사만 됩니다` }
@@ -138,24 +167,30 @@ export default function HwpEditorClient() {
 
         <section className="he-bar">
           <input ref={fileRef} type="file" accept=".hwp,.hwpx" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-          <button className="he-btn he-btn-primary" onClick={() => fileRef.current?.click()} disabled={!!busy}><FileUp size={16} /> {label}</button>
+          <button className="he-btn he-btn-primary" onClick={() => fileRef.current?.click()} disabled={!!busy || (panelOpen && engine !== 'ready')}><FileUp size={16} /> {label}</button>
           {kind && <>
             <span className="he-file">{name} · {pageCount}쪽</span>
             <span className="sp" />
             <button className="he-btn he-btn-primary" onClick={() => onSave('hwpx')} disabled={!!busy || blocked}><Download size={15} /> hwpx 로 저장</button>
             <button className="he-btn" onClick={() => onSave('hwp')} disabled={!!busy || blocked} title={HWP_WARNING}><Download size={15} /> hwp 로 저장</button>
           </>}
+          {!panelOpen && <button className="he-btn" onClick={() => setPanelOpen(true)}>{EDITOR_REVIEW.open}</button>}
         </section>
         {msg && <p className={`he-msg ${msg.kind === 'error' ? 'is-error' : ''}`} role={msg.kind === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
 
-        <section className="he-frame" aria-label="한글 문서 편집 영역">
-          <div ref={hostRef} className="he-host" />
-          {!kind && (
-            <div className="he-empty">
-              <p>{busy === 'engine' ? '편집기를 준비하고 있습니다…' : '위의 「hwp·hwpx 파일 열기」로 문서를 고르세요.'}</p>
-            </div>
-          )}
-        </section>
+        <div className={'he-stage' + (panelOpen ? ' with-review' : '')}>
+          <section className="he-frame" aria-label="한글 문서 편집 영역">
+            <div ref={hostRef} className="he-host" />
+            {!kind && (
+              <div className="he-empty">
+                <p>{busy === 'engine' ? '편집기를 준비하고 있습니다…' : '위의 「hwp·hwpx 파일 열기」로 문서를 고르세요.'}</p>
+              </div>
+            )}
+          </section>
+          {panelOpen && <ReviewPanel key={documentVersion} bridge={bridge} engine={engine}
+            retryEngine={() => { setEngine('loading'); setEngineAttempt(n => n + 1); }} loaded={!!kind} writable={!blocked && !busy}
+            genre={genre} onGenre={setGenre} onClose={() => setPanelOpen(false)} />}
+        </div>
 
         <footer className="he-foot">
           편집기는 오픈소스 <a href="https://github.com/edwardkim/rhwp" target="_blank" rel="noreferrer">rhwp</a>(<a href="/hwp-editor/LICENSE-rhwp.txt" target="_blank">MIT</a>)의 rhwp-studio 를 이 사이트에서 빌드해 씁니다.

@@ -46,53 +46,58 @@ const BREAK_PROSE = /\r\n|\r|\n/g;
 // 파이썬 splitlines 의 줄 나눔(U+2028·U+2029 는 정규식 글자에 그대로 두면 줄 끝으로 읽혀 이스케이프로 쓴다)
 const BREAK_SPLITLINES = /\r\n|\r|[\n\v\f\x1c-\x1e\x85\u2028\u2029]/g;
 
-// 마지막으로 센 글 하나만 들고 있다 — 걸림마다 줄 머리를 다시 세지 않게
-let last: { text: string; p?: number[]; s?: number[] } = { text: '' };
-
-/** 줄 머리 위치(UTF-16) */
-function lineStarts(text: string, splitlines: boolean): number[] {
-  if (last.text !== text) last = { text };
-  const kind = splitlines ? 's' : 'p';
-  let out = last[kind];
-  if (!out) {
-    out = [0];
-    const rx = splitlines ? BREAK_SPLITLINES : BREAK_PROSE;
-    rx.lastIndex = 0;
-    for (let m; (m = rx.exec(text)); ) out.push(m.index + m[0].length);
-    last[kind] = out;
+// A pair occupies two UTF-16 units but one code point. BMP-only text needs no table.
+export function codePointOffsets(text: string) {
+  let units: Uint32Array | undefined;
+  let points: Uint32Array | undefined;
+  if (/[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(text)) {
+    units = new Uint32Array(text.length + 1);
+    points = new Uint32Array(text.length + 1);
+    let unit = 0, point = 0;
+    for (const char of text) {
+      if (char.length === 2) points[unit + 1] = point;
+      unit += char.length;
+      points[unit] = ++point;
+      units[point] = unit;
+    }
   }
-  return out;
+  return {
+    toUnit: (point: number) => units ? units[point] : point,
+    toPoint: (unit: number) => points ? points[unit] : unit,
+  };
 }
 
-/** 줄 끝(UTF-16, 줄 나눔 글자 앞) */
-function lineEnd(text: string, from: number, splitlines: boolean): number {
-  const rx = splitlines ? BREAK_SPLITLINES : BREAK_PROSE;
-  rx.lastIndex = from;
-  const m = rx.exec(text);
-  return m ? m.index : text.length;
-}
-
-/** from 에서 n 코드포인트 앞으로(limit 를 넘지 않는다) */
-function forward(text: string, from: number, n: number, limit: number): number {
-  let i = from;
-  while (n > 0 && i < limit) {
-    const c = text.charCodeAt(i);
-    i += c >= 0xd800 && c <= 0xdbff && i + 1 < limit && (text.charCodeAt(i + 1) & 0xfc00) === 0xdc00 ? 2 : 1;
-    n--;
+function lineRanges(text: string, breaks: RegExp) {
+  const lines: { head: number; stop: number }[] = [];
+  let head = 0;
+  for (const match of text.matchAll(breaks)) {
+    lines.push({ head, stop: match.index });
+    head = match.index + match[0].length;
   }
-  return i;
+  lines.push({ head, stop: text.length });
+  return lines;
 }
 
-/** 걸림 하나 → 원문 [start, end). 엔진이 원문 밖을 가리키면 줄·글 끝에서 자른다 */
-export function hitRange(text: string, check: CheckKey, hit: Pick<EngineHit, 'line' | 'col' | 'len'>): { start: number; end: number } {
-  const split = check === 'spacing' || check === 'punct';
-  const ls = lineStarts(text, split);
-  if (hit.line < 1 || hit.line > ls.length) return { start: text.length, end: text.length };
-  const head = ls[hit.line - 1];
-  const stop = lineEnd(text, head, split);
-  const start = forward(text, head, Math.max(0, hit.col - 1), stop);
-  const end = forward(text, start, Math.max(0, hit.len), stop);
-  return { start, end };
+type HitPosition = Pick<EngineHit, 'line' | 'col' | 'len'>;
+
+function hitLocator(text: string, offsets: ReturnType<typeof codePointOffsets>) {
+  let splitLines: ReturnType<typeof lineRanges> | undefined;
+  let proseLines: ReturnType<typeof lineRanges> | undefined;
+  return (check: CheckKey, hit: HitPosition) => {
+    const lines = check === 'spacing' || check === 'punct'
+      ? splitLines ??= lineRanges(text, BREAK_SPLITLINES)
+      : proseLines ??= lineRanges(text, BREAK_PROSE);
+    const line = lines[hit.line - 1];
+    if (!line) return { start: text.length, end: text.length };
+    const limit = offsets.toPoint(line.stop);
+    const start = Math.min(limit, offsets.toPoint(line.head) + Math.max(0, hit.col - 1));
+    const end = Math.min(limit, start + Math.max(0, hit.len));
+    return { start: offsets.toUnit(start), end: offsets.toUnit(end) };
+  };
+}
+
+export function hitRange(text: string, check: CheckKey, hit: HitPosition) {
+  return hitLocator(text, codePointOffsets(text))(check, hit);
 }
 
 type ResultLike = {
@@ -102,12 +107,13 @@ type ResultLike = {
 };
 
 /** 응답의 걸림 전부를 원문 위치와 함께(문서 순서 · 같은 자리는 A 먼저) */
-export function collectMarks(text: string, r: ResultLike): Mark[] {
+export function collectMarks(text: string, r: ResultLike, offsets = codePointOffsets(text)): Mark[] {
+  const locate = hitLocator(text, offsets);
   const out: Mark[] = [];
   for (const check of CHECKS) {
     const hits = check === 'prose' ? r.prose?.hits : r.norms?.[check]?.hits;
     for (const h of hits ?? []) {
-      const { start, end } = hitRange(text, check, h);
+      const { start, end } = locate(check, h);
       out.push({ check, start, end, grade: h.grade, line: h.line, col: h.col, reason: h.reason, piece: text.slice(start, end), fix: h.fix, rule: h.rule, basis: h.basis });
     }
   }

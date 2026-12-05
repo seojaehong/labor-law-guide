@@ -65,6 +65,9 @@ function stampValue() {
   hash.update(`${TAG}\n${PINNED_COMMITS[TAG]}\n${FONTS.join(',')}\n`);
   hash.update(readFileSync(fileURLToPath(import.meta.url)));
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'rhwp-patches.mjs')));
+  hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'studio-review.ts')));
+  hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'review-text.ts')));
+  hash.update(readFileSync(join(ROOT, 'src/lib/hwp/para-index.ts')));
   return hash.digest('hex').slice(0, 16);
 }
 
@@ -108,11 +111,12 @@ async function buildStudio() {
       alias: {
         '@': join(studio, 'src'),
         '@wasm': wasmPkg,
+        '@llg/studio-review': join(SCRIPTS, 'hwp-editor', 'studio-review.ts'),
         '@rhwp/hwpctrl/studio-plugin': join(CACHE, 'npm', 'hwpctrl-ocx', 'src', 'studio-plugin.mjs'),
       },
     },
     // 원 vite.config 의 PWA(서비스 워커) 플러그인은 넣지 않는다 — configFile:false 라 플러그인은 이것뿐이다
-    plugins: [rhwpPatches('studio-password-flag')],
+    plugins: [rhwpPatches('studio-password-flag', 'studio-review', 'studio-review-selection')],
     build: { outDir: OUT, emptyOutDir: true, chunkSizeWarningLimit: 4096 },
   });
   // 라이선스는 산출물과 함께 간다

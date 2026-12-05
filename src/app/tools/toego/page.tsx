@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToegoTrial from './ToegoTrial';
-import { BEFORE_AFTER, CATCH, HERO, MCP, META, PRIVACY, WHAT_WE_CATCH } from './copy';
+import { BEFORE_AFTER, CATCH, EDITOR_REVIEW, HERO, MCP, META, PRIVACY, WHAT_WE_CATCH } from './copy';
 import './toego.css';
 
 // 퇴고 소개·체험. 점검은 ToegoTrial 이 브라우저 안에서 돌린다(엔진 판정 함수 묶음 — src/lib/toego).
@@ -44,6 +44,7 @@ export default function ToegoPage() {
       </p>
 
       <ToegoTrial />
+      <p><Link href="/hwp-editor" prefetch={false} className="text-sm font-semibold text-[var(--color-accent-ink)] underline underline-offset-2">{EDITOR_REVIEW.link}</Link></p>
 
       <section aria-labelledby="toego-catch" className="mt-14">
         <h2 id="toego-catch" className="t-h3 mb-2" style={ink}>{CATCH.heading}</h2>

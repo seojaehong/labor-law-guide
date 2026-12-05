@@ -52,3 +52,44 @@
 
 .he-foot { margin-top: 32px; font-size: 12px; line-height: 1.7; color: var(--he-body); }
 .he-foot a { color: inherit; text-decoration: underline; }
+
+.he-stage { display: grid; grid-template-columns: minmax(0,1fr); height: max(520px, calc(100dvh - 24px)); margin-top: 12px; overflow: hidden; border: 1px solid var(--he-hair); border-radius: 12px; background: var(--he-canvas); }
+.he-stage { scroll-margin-top: 64px; }
+.he-stage.with-review { grid-template-columns: minmax(0,1fr) 380px; }
+.he-stage .he-frame { margin: 0; height: 100%; min-height: 0; border-radius: 0; box-shadow: none; }
+/* Use installed fonts so document characters never trigger unicode-range downloads. */
+.he-review { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--he-hair); background: var(--he-canvas); font-family: Pretendard, 'Malgun Gothic', system-ui, sans-serif; }
+.he-review-head { padding: 20px 20px 14px; }
+.he-review-title, .he-genre { display: flex; align-items: center; gap: 6px; }
+.he-review-title { justify-content: space-between; margin-bottom: 12px; }
+.he-review-title h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.he-review-title button, .he-genre button, .he-review-retry { color: var(--color-accent-ink); font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 0 4px 8px; }
+.he-counts { display: flex; gap: 8px; }
+.he-counts > div { flex: 1; padding: 10px 12px; border-radius: 12px; background: var(--he-soft-2); color: var(--grey-700); }
+.dark .he-review { --he-grade-a-bg: var(--color-danger-bg); --he-grade-b-bg: var(--color-warn-bg); }
+.he-counts b { display: block; font-size: 22px; font-weight: 800; line-height: 1.25; }
+.he-counts span, .he-card-label { font-size: 12.5px; font-weight: 600; }
+.he-review [data-grade=A] { color: var(--color-danger-ink); }
+.he-review [data-grade=B] { color: var(--color-warn-ink); }
+.he-counts [data-grade=A] { background: var(--he-grade-a-bg, #fdecee); }
+.he-counts [data-grade=B] { background: var(--he-grade-b-bg, #fff4e0); }
+.he-genre { margin-top: 12px; color: var(--he-body); font-size: 13px; }
+.he-genre b { color: var(--he-ink); }
+.he-genre button { margin-left: auto; }
+.he-review-items { flex: 1; overflow: auto; padding: 4px 12px 16px; }
+.he-review-card { margin-bottom: 8px; border: 1px solid transparent; border-radius: 12px; }
+.he-review-card:hover { background: var(--he-soft); }
+.he-review-card.selected { border-color: var(--he-link); background: var(--he-link-soft); }
+.he-card-main { width: 100%; text-align: left; display: grid; gap: 4px; padding: 12px 14px; font-size: 14.5px; cursor: pointer; white-space: pre-wrap; overflow-wrap: anywhere; }
+.he-card-main ins { color: var(--color-success-ink); text-decoration: none; font-weight: 700; }
+.he-card-main s, .he-card-main small, .he-review footer, .he-review-status, .he-review summary { color: var(--grey-700); }
+.he-card-main small, .he-review footer { font-size: 12.5px; }
+.he-review footer { border-top: 1px solid var(--he-hair); padding: 12px 20px; }
+.he-replace { margin: 0 14px 12px; border-radius: 8px; background: var(--he-link); color: var(--color-on-accent-ink); font-size: 13px; font-weight: 600; padding: 7px 12px; cursor: pointer; }
+.he-review-status, .he-review summary { padding: 10px 14px; font-size: 13px; }
+.he-review summary { cursor: pointer; }
+@media (max-width: 860px) {
+  .he-stage, .he-stage.with-review { height: auto; grid-template-columns: minmax(0,1fr); }
+  .he-stage .he-frame { height: 62dvh; min-height: 320px; }
+  .he-review { max-height: 62dvh; border-left: 0; border-top: 1px solid var(--he-hair); }
+}

@@ -18,6 +18,85 @@
 export const PASSWORD_FLAG = 'passwordProtected';
 
 const PATCHES = {
+  'studio-review': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
+    find: 'function getContext(): EditorContext {',
+    replace: `import { installReview } from '@llg/studio-review';
+installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
+  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement, caretOffset) => {
+  const input = inputHandler;
+  if (!input) return false;
+  if (replacement === undefined) return input.focusReviewRange(start, end);
+  if (replacement !== '' || caretOffset === undefined || editMode !== 'normal'
+      || wasm.requiresPasswordForSave || (start.cellPath?.length ?? 0) > 1) return false;
+  if (!input.focusReviewRange(start, end)) return false;
+  let applied = false;
+  const rejected = new Error('Review deletion rejected');
+  try {
+    input.executeOperation({ kind: 'snapshot', operationType: 'replaceText', operation: bridge => {
+      const count = end.charOffset - start.charOffset;
+      const cell = start.cellPath?.[0];
+      if (cell) {
+        const result = bridge.deleteTextInCellDeferredPagination(start.sectionIndex, start.paragraphIndex,
+          cell.controlIndex, cell.cellIndex, cell.cellParaIndex, start.charOffset, count);
+        if (!result.ok) throw rejected;
+        // Finish pending page work before Studio moves the caret or renders the snapshot.
+        if (result.paginationDeferred && !bridge.flushDeferredPagination().ok) throw new Error('Review pagination failed');
+      } else if (JSON.parse(bridge.deleteText(start.sectionIndex, start.paragraphIndex, start.charOffset, count)).ok !== true) {
+        throw rejected;
+      }
+      applied = true;
+      return { ...start, charOffset: caretOffset };
+    }});
+  } catch (error) {
+    // SnapshotCommand rolls back partial mutations before rethrowing the original error.
+    if (error === rejected) return false;
+    throw error;
+  }
+  if (applied) input.finishReviewEdit();
+  return applied;
+});
+function getContext(): EditorContext {`,
+  },
+  'studio-review-selection': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
+    find: '  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {',
+    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition): boolean {
+    if (this.isComposing) return false;
+    this.exitFootnoteModeForBodyNavigation();
+    if (this.cursor.isInHeaderFooter()) {
+      this.cursor.exitHeaderFooterMode();
+      emitHeaderFooterModeChanged(this.eventBus, this.cursor);
+    }
+    if (this.cursor.isInPictureObjectSelection()) {
+      this.cursor.exitPictureObjectSelection();
+      this.pictureObjectRenderer?.clear();
+      this.eventBus.emit('picture-object-selection-changed', false);
+    }
+    if (this.cursor.isInTableObjectSelection()) {
+      this.cursor.exitTableObjectSelection();
+      this.eventBus.emit('table-object-selection-changed', false);
+    }
+    this.cursor.exitCellSelectionMode();
+    this.cellSelectionRenderer?.clear();
+    this.cursor.exitBlockSelectionMode();
+    this.cursor.moveTo(start);
+    this.cursor.setAnchor();
+    this.cursor.moveTo(end);
+    this.cursor.resetPreferredX();
+    this.active = true;
+    this.updateCaret();
+    return this.cursor.getRect() !== null;
+  }
+
+  finishReviewEdit(): void {
+    this.cursor.clearSelection();
+    this.updateCaret();
+    this.focusTextarea();
+  }
+
+  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {`,
+  },
   'studio-password-flag': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
     find: '    isDirty: documentState.isDirty(),',
