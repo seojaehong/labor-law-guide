@@ -17,17 +17,22 @@ type Props = {
   onClose: () => void;
 };
 
-function revealReviewLine(top: number, bottom: number, focusedCard?: HTMLButtonElement) {
+export function revealReviewLine(top: number, bottom: number, focusedCard?: HTMLButtonElement) {
   const menuBottom = document.querySelector('.editorial-nav')?.getBoundingClientRect().bottom ?? 0;
+  const viewport = window.visualViewport;
+  const viewportTop = Math.max(viewport?.offsetTop ?? 0, menuBottom);
+  const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
   if (focusedCard) {
     const card = focusedCard.getBoundingClientRect();
-    top = Math.min(top, card.top);
-    bottom = Math.max(bottom, card.bottom);
+    const bothTop = Math.min(top, card.top);
+    const bothBottom = Math.max(bottom, card.bottom);
+    const bothFit = Math.ceil(bothBottom - viewportBottom) <= Math.floor(bothTop - viewportTop);
+    top = bothFit ? bothTop : card.top;
+    bottom = bothFit ? bothBottom : card.bottom;
   }
   // A scroll delta in this interval keeps both ends in the unobscured viewport.
-  const minDelta = Math.ceil(bottom - window.innerHeight);
-  const maxDelta = Math.floor(top - menuBottom);
-  if (minDelta > maxDelta && focusedCard) return;
+  const minDelta = Math.ceil(bottom - viewportBottom);
+  const maxDelta = Math.floor(top - viewportTop);
   const delta = Math.min(maxDelta, Math.max(0, minDelta));
   if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
 }

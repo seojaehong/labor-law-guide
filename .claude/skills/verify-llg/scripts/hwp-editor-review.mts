@@ -190,16 +190,6 @@ async function verifyMobileLayout(p: Page, step: Step, out: string) {
   await p.screenshot({ path: join(out, 'mobile-card-390.png') });
   await card.click();
   const highlight = frame.locator('.selection-highlight:visible').first();
-  const edges = await highlight.evaluate(el => {
-    const view = el.closest('#scroll-container')!;
-    const rect = el.getBoundingClientRect();
-    const bounds = view.getBoundingClientRect();
-    const offset = rect.left - bounds.left;
-    return { visible: offset >= -1 && offset + Math.min(rect.width, view.clientWidth) <= view.clientWidth + 1
-      && rect.top >= bounds.top - 1 && rect.bottom <= bounds.top + view.clientHeight + 1,
-      offset, width: rect.width, viewport: view.clientWidth, top: rect.top - bounds.top };
-  });
-  step('확대 후 선택 구절의 시작과 표시 가능한 폭', /"visible":true/, JSON.stringify(edges));
   const viewport = p.viewportSize()!;
   const selectedPageY = await p.evaluate(() => window.scrollY);
   step('카드에서 본문으로 페이지 이동', /^true /, `${selectedPageY < cardPageY} ${cardPageY} → ${selectedPageY}`);
@@ -255,6 +245,18 @@ async function verifyKeyboardAndLandscape(p: Page, card: Locator, highlight: Loc
   });
   const enterY = await p.evaluate(() => scrollY);
   step('667×375 Enter 후 보이는 카드 포커스', /^true /, `${focus.active && focus.visible && enterY === focusY} ${JSON.stringify(focus)} ${focusY} → ${enterY}`);
+  const covered = await card.evaluate(el => {
+    const menu = document.querySelector('.editorial-nav')!.getBoundingClientRect();
+    window.scrollBy({ top: el.getBoundingClientRect().bottom - menu.bottom + 6, behavior: 'instant' });
+    return el.getBoundingClientRect().bottom < menu.bottom && document.activeElement === el;
+  });
+  await p.keyboard.press('Enter');
+  const uncovered = await card.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return document.activeElement === el && rect.top >= document.querySelector('.editorial-nav')!.getBoundingClientRect().bottom
+      && rect.bottom <= innerHeight && el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  });
+  step('667×375 메뉴에 가려진 카드에서 Enter', /^true /, `${covered && uncovered} covered=${covered} uncovered=${uncovered}`);
   await p.keyboard.press('Tab');
   step('667×375 Tab 후 바꾸기', /^true$/, String(await p.locator('.he-replace').evaluate(el => el === document.activeElement)));
   await p.keyboard.press('Tab');
@@ -265,7 +267,18 @@ async function verifyKeyboardAndLandscape(p: Page, card: Locator, highlight: Loc
 }
 
 async function verifyMissingSelection(p: Page, card: Locator, view: Locator, step: Step) {
-  // A valid caret alone cannot make an invisible selection navigable.
+  const input = p.frameLocator('.he-host iframe').getByLabel('문서 편집 입력');
+  await input.press('Control+Home');
+  await input.press('Shift+ArrowRight');
+  const selectedText = () => input.evaluate(el => {
+    el.focus({ preventScroll: true });
+    const clipboardData = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+    return clipboardData.getData('text/plain');
+  });
+  const previous = await selectedText();
+  const scroll = () => view.evaluate(el => [el.scrollLeft, el.scrollTop].join(','));
+  const innerBefore = await scroll();
   const hidden = await view.evaluateHandle(el => {
     const style = el.ownerDocument.createElement('style');
     style.textContent = '.selection-highlight { width: 0 !important; height: 0 !important; }';
@@ -276,7 +289,10 @@ async function verifyMissingSelection(p: Page, card: Locator, view: Locator, ste
   await card.click();
   const after = await p.evaluate(() => scrollY);
   const selected = await p.locator('.he-review-card.selected').count();
-  step('빈 선택 표시 거부와 페이지 위치 보존', /^true /, `${before === after && !selected} ${before} → ${after}, selected=${selected}`);
+  const innerAfter = await scroll();
+  const current = await selectedText();
+  step('빈 선택 표시 거부와 편집 범위·스크롤 보존', /^true /,
+    `${previous === '안' && current === previous && before === after && innerBefore === innerAfter && !selected} ${before} → ${after}, inner=${innerBefore} → ${innerAfter}, text=${previous} → ${current}`);
   await hidden.evaluate(el => el.remove());
   await hidden.dispose();
 }
@@ -287,11 +303,31 @@ async function verifyFitBoundary(p: Page, step: Step) {
   const file = p.locator('input[type=file]');
   const card = p.locator('.he-card-main').filter({ hasText: '마침표' });
   const boundary = fixture(doc => doc.insertText(0, 0, 0, '문장이다 .'));
+  const line = frame.locator('.selection-highlight:visible').first();
   const doc = new HwpDocument(boundary.buffer);
   let info: { width: number; height: number; bodyLeft: number; bodyRight: number };
   try { info = JSON.parse(doc.getPageInfo(0)); } finally { doc.free(); }
   for (const width of [860, 861]) {
     await p.setViewportSize({ width, height: 844 });
+    if (width === 861) {
+      await p.getByRole('complementary', { name: '퇴고', exact: true }).getByRole('button', { name: '접기' }).click();
+      await p.getByRole('button', { name: '퇴고 열기' }).click();
+      await card.waitFor();
+      await line.evaluate(el => {
+        const view = el.closest('#scroll-container')!;
+        view.scrollTop += el.getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientTop - 2;
+      });
+      const mark = (await line.boundingBox())!;
+      const menu = (await p.locator('.editorial-nav').boundingBox())!;
+      await p.evaluate(delta => window.scrollBy({ top: delta, behavior: 'instant' }), mark.y + mark.height - menu.y - menu.height + 4);
+      const before = await p.evaluate(() => scrollY);
+      const hidden = (await line.boundingBox())!;
+      await card.click();
+      const after = await p.evaluate(() => scrollY);
+      const selected = await p.locator('.he-review-card.selected .he-card-main').count();
+      step('861px 두 칸에서 같은 문서의 카드 클릭', /^true /,
+        `${before > 0 && hidden.y + hidden.height <= menu.y + menu.height && selected === 1 && before === after} ${before} → ${after}, lineBottom=${hidden.y + hidden.height}, menuBottom=${menu.y + menu.height}`);
+    }
     await frame.locator('#sb-zoom-fit').click();
     const name = `경계-${width}.hwpx`;
     await file.setInputFiles({ ...boundary, name });
@@ -307,14 +343,40 @@ async function verifyFitBoundary(p: Page, step: Step) {
     const fits = width === 860 ? Math.abs(geometry.left - 8) <= 1 && Math.abs(geometry.right - geometry.width) <= 1
       : Math.abs(geometry.zoom - geometry.fitPage) < 0.001;
     step(`${width}px 문서 다시 열기 배율`, /^true /, `${fits} ${JSON.stringify(geometry)}`);
+    if (width === 860) {
+      await card.click();
+      await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const hidden = (await line.boundingBox())!;
+      const menu = (await p.locator('.editorial-nav').boundingBox())!;
+      const before = await p.evaluate(() => scrollY);
+      await card.click();
+      const after = await p.evaluate(() => scrollY);
+      step('860px 한 칸에서 카드 클릭으로 가려진 줄로 이동', /^true /,
+        `${hidden.y + hidden.height <= menu.y + menu.height && after < before} ${before} → ${after}, lineBottom=${hidden.y + hidden.height}`);
+      await checkHostLine(p, line, step, '860px 카드 클릭 뒤 선택 줄');
+    }
   }
 }
 
 async function checkHostLine(p: Page, line: Locator, step: Step, name: string) {
   const mark = await line.boundingBox();
   const menu = await p.locator('.editorial-nav').boundingBox();
-  const height = p.viewportSize()!.height;
-  step(name, /^true /, `${mark !== null && menu !== null && mark.y >= menu.y + menu.height && mark.y + mark.height <= height} ${JSON.stringify({ mark, menu, height })}`);
+  const viewport = await p.evaluate(() => {
+    const v = window.visualViewport;
+    return { top: v?.offsetTop ?? 0, bottom: v ? v.offsetTop + v.height : window.innerHeight };
+  });
+  const inner = await line.evaluate(el => {
+    const view = el.closest('#scroll-container')!;
+    const rect = el.getBoundingClientRect();
+    const bounds = view.getBoundingClientRect();
+    const top = rect.top - bounds.top - view.clientTop;
+    const left = rect.left - bounds.left - view.clientLeft;
+    return { top, left, width: rect.width, height: rect.height, viewWidth: view.clientWidth, viewHeight: view.clientHeight };
+  });
+  const visible = mark && menu && mark.y >= Math.max(menu.y + menu.height, viewport.top) && mark.y + mark.height <= viewport.bottom
+    && inner.top >= -1 && inner.top + inner.height <= inner.viewHeight + 1
+    && inner.left >= -1 && inner.left + Math.min(inner.width, inner.viewWidth) <= inner.viewWidth + 1;
+  step(name, /^true /, `${Boolean(visible)} ${JSON.stringify({ mark, menu, viewport, inner })}`);
 }
 
 async function verifyReviewEditing(p: Page, step: Step) {

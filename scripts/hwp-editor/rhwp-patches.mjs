@@ -95,11 +95,34 @@ installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
 });
 function getContext(): EditorContext {`,
   },
+  'studio-review-preview': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
+    find: '    const sel = this.cursor.getSelectionOrdered();\n    if (!sel) {\n      this.selectionRenderer.clear();',
+    replace: `    this.renderBodySelection(this.cursor.getSelectionOrdered());
+  }
+
+  private renderBodySelection(sel: ReturnType<CursorState['getSelectionOrdered']>): void {
+    if (!sel) {
+      this.selectionRenderer.clear();`,
+  },
   'studio-review-selection': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
     find: '  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {',
     replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition, reveal?: (top: number, bottom: number) => void): boolean {
     if (this.isComposing) return false;
+    // Paint the proposed range before changing the live cursor or leaving its editing mode.
+    const probe = new CursorState(this.wasm);
+    probe.moveTo(end);
+    if (!probe.getRect()) return false;
+    this.renderBodySelection({ start, end });
+    const marks = Array.from(this.container.querySelectorAll<HTMLElement>('.selection-highlight')).filter(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+    if (!marks.length) {
+      this.updateSelection();
+      return false;
+    }
     this.exitFootnoteModeForBodyNavigation();
     if (this.cursor.isInHeaderFooter()) {
       this.cursor.exitHeaderFooterMode();
@@ -123,31 +146,26 @@ function getContext(): EditorContext {`,
     this.cursor.resetPreferredX();
     this.active = true;
     this.updateCaret();
-    if (this.cursor.getRect() === null) return false;
     const stacked = ${stackedReview};
-    const first = this.scrollReviewSelectionIntoView(stacked);
-    if (!first) return false;
+    if (stacked) this.scrollReviewSelectionIntoView(marks);
     const frame = window.frameElement;
     if (stacked && frame && reveal) {
+      const first = marks[0].getBoundingClientRect();
       const origin = frame.getBoundingClientRect().top + frame.clientTop;
       reveal(origin + first.top, origin + first.bottom);
     }
     return true;
   }
 
-  private scrollReviewSelectionIntoView(stacked: boolean): DOMRect | null {
-    const marks = this.container.querySelectorAll<HTMLElement>('.selection-highlight');
-    const lines = Array.from(marks, el => ({ el, rect: el.getBoundingClientRect() }))
-      .filter(({ rect }) => rect.width > 0 && rect.height > 0);
-    if (!lines.length) return null;
-    const first = lines[0].rect;
-    if (!stacked) return first;
+  private scrollReviewSelectionIntoView(marks: HTMLElement[]): void {
+    const lines = marks.map(el => el.getBoundingClientRect());
+    const first = lines[0];
     const width = this.container.clientWidth;
     const view = this.container.getBoundingClientRect();
     const left = view.left + this.container.clientLeft;
     const top = view.top + this.container.clientTop;
-    const min = lines.reduce((x, { rect }) => Math.min(x, rect.left), first.left);
-    const max = lines.reduce((x, { rect }) => Math.max(x, rect.right), first.right);
+    const min = lines.reduce((x, rect) => Math.min(x, rect.left), first.left);
+    const max = lines.reduce((x, rect) => Math.max(x, rect.right), first.right);
     if (max - min > width) {
       // Wrapped or oversized ranges may not fit. Reveal the start of the phrase.
       this.container.scrollLeft += first.left - left;
@@ -162,7 +180,6 @@ function getContext(): EditorContext {`,
     else if (first.bottom > top + this.container.clientHeight) {
       this.container.scrollTop += first.bottom - top - this.container.clientHeight + 8;
     }
-    return lines[0].el.getBoundingClientRect();
   }
 
   finishReviewEdit(): void {
@@ -183,14 +200,15 @@ function getContext(): EditorContext {`,
 export function applyPatch(name, code) {
   const patch = PATCHES[name];
   if (!patch) throw new Error(`rhwp patch: unknown patch "${name}"`);
-  const first = code.indexOf(patch.find);
-  if (first === -1 || code.indexOf(patch.find, first + 1) !== -1) {
+  const needle = code.includes('\r\n') ? patch.find.replaceAll('\n', '\r\n') : patch.find;
+  const first = code.indexOf(needle);
+  if (first === -1 || code.indexOf(needle, first + 1) !== -1) {
     throw new Error(
       `rhwp patch ${name}: 바꿀 글자가 정확히 한 번 있어야 합니다. ` +
         'rhwp 소스가 바뀌었으니 scripts/hwp-editor/rhwp-patches.mjs 를 다시 보세요',
     );
   }
-  return code.replace(patch.find, patch.replace);
+  return code.replace(needle, patch.replace);
 }
 
 /** 이름 붙인 패치를 운영 빌드 중에 거는 Vite 플러그인. 하나라도 안 걸리면 빌드 실패 */

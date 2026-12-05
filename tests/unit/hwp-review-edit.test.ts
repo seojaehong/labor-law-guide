@@ -39,22 +39,25 @@ function studio(doc: HwpDocument, reject = () => false,
   execute?: (operation: SnapshotAction, wasm: ReturnType<typeof adapter>) => Position | null,
 ) {
   const wasm = adapter(doc, reject);
-  let selected = false;
+  let anchor: Position | null = null;
   let position = pos(0);
   const focusTextarea = vi.fn();
   const cursor = {
     moveTo: (p: Position) => { position = p; },
-    setAnchor: () => { selected = true; },
-    clearSelection: () => { selected = false; },
+    setAnchor: () => { anchor ??= position; },
+    clearSelection: () => { anchor = null; },
     resetPreferredX: vi.fn(), getRect: () => ({}), isInHeaderFooter: () => false,
     isInPictureObjectSelection: () => false, isInTableObjectSelection: () => false,
-    exitCellSelectionMode: vi.fn(), exitBlockSelectionMode: vi.fn(),
+    exitCellSelectionMode: vi.fn(), exitBlockSelectionMode: () => { anchor = null; },
   };
   const snapshots: Position[] = [];
   const marks = vi.fn(() => [{ getBoundingClientRect: () => ({ width: 12, height: 14 }) }]);
+  const container = { querySelectorAll: marks, scrollTop: 71, scrollLeft: 29 };
   const parts = {
-    cursor, focusTextarea, container: { querySelectorAll: marks },
-    updateCaret: vi.fn(), exitFootnoteModeForBodyNavigation: vi.fn(),
+    cursor, focusTextarea, container,
+    renderBodySelection: vi.fn(), updateSelection: vi.fn(),
+    updateCaret: () => { container.scrollTop = position.charOffset * 10; },
+    exitFootnoteModeForBodyNavigation: vi.fn(),
     executeOperation: (desc: { operation: SnapshotAction }) => {
       const result = execute ? execute(desc.operation, wasm) : desc.operation(wasm);
       if (result) {
@@ -70,11 +73,12 @@ function studio(doc: HwpDocument, reject = () => false,
   const src = `${input}\nconst inputHandler = Object.assign(new Input(), parts);\n${main}`;
   const js = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   let visit!: Visit;
-  new Function('window', 'eventBus', 'editMode', 'wasm', 'parts', 'installReview', js)(
-    { matchMedia: () => ({ matches: false }) }, {}, 'normal', wasm, parts,
+  new Function('window', 'eventBus', 'editMode', 'wasm', 'parts', 'CursorState', 'installReview', js)(
+    { matchMedia: () => ({ matches: false }) }, {}, 'normal', wasm, parts, class { moveTo() {} getRect() { return {}; } },
     (...args: unknown[]) => { visit = args.at(-1) as Visit; },
   );
-  return { visit, wasm, focusTextarea, snapshots, marks, selected: () => selected, caret: () => position.charOffset };
+  return { visit, wasm, focusTextarea, snapshots, marks, container, selected: () => anchor !== null,
+    selection: () => anchor && [anchor.charOffset, position.charOffset], caret: () => position.charOffset };
 }
 
 describe('Studio review edits on pinned rhwp WASM', () => {
@@ -116,11 +120,16 @@ describe('Studio review edits on pinned rhwp WASM', () => {
     expect(editor.focusTextarea).not.toHaveBeenCalled();
   });
 
-  it('rejects a valid caret with no drawable selection', () => {
+  it('preserves the previous caret, directed selection and scroll when the new mark is empty', () => {
     const editor = studio(doc);
-    editor.marks.mockReturnValueOnce([]).mockReturnValueOnce([{ getBoundingClientRect: () => ({ width: 12, height: 0 }) }]);
+    editor.marks.mockReturnValueOnce([]);
     expect(editor.visit(pos(1), pos(4))).toBe(false);
+    expect.soft([editor.caret(), editor.selection(), editor.container.scrollTop, editor.container.scrollLeft]).toEqual([0, null, 71, 29]);
+    expect(editor.visit(pos(6), pos(5))).toBe(true);
+    editor.container.scrollTop = 97;
+    editor.marks.mockReturnValueOnce([{ getBoundingClientRect: () => ({ width: 12, height: 0 }) }]);
     expect(editor.visit(pos(1), pos(4))).toBe(false);
+    expect([editor.caret(), editor.selection(), editor.container.scrollTop, editor.container.scrollLeft]).toEqual([5, [6, 5], 97, 29]);
   });
 
   it('collapses selection at the corrected end before the next keystroke', () => {
