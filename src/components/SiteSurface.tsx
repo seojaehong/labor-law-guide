@@ -8,7 +8,7 @@ export default function SiteSurface({ children }: { children: React.ReactNode })
   // Route children can suspend while their server-component payload arrives.
   // Keep hydration retries inside this boundary instead of reusing the surface's DOM cursor.
   // The server-rendered decisions collection must remain visible without JS.
-  // Keep the existing retry boundary for other routes.
-  const content = pathname === '/decisions' ? children : <Suspense fallback={null}>{children}</Suspense>;
+  // A case lookup must finish before streaming to preserve its HTTP 404.
+  const content = (pathname === '/decisions' || pathname.startsWith('/cases/')) ? children : <Suspense fallback={null}>{children}</Suspense>;
   return <div className={privateView ? 'private-surface' : 'public-surface'} data-family={family}>{content}</div>;
 }

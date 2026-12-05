@@ -1,3 +1,4 @@
+import { cache, Suspense } from 'react';
 import { unwrapSourceAnnotations } from "@/lib/legal-display-text";
 import OfficialSourceLink from "@/components/OfficialSourceLink";
 import { serializeJsonLd } from "@/lib/safe-json-ld";
@@ -51,22 +52,60 @@ interface RelatedCase {
   verdict_type: string | null;
 }
 
-async function getCase(id: string): Promise<CaseDetail | null> {
-  const { data, error } = await supabaseServer
-    .from('cases')
+function caseQuery(segment: string, stage: 'case' | 'related') {
+  // schema() creates a fresh REST client while retaining the authenticated transport.
+  // Capture the wire status before postgrest-js maps some 404 responses to success.
+  const client = supabaseServer.schema('public');
+  const send = client.fetch ?? fetch;
+  let upstreamStatus: number | null = null;
+  client.fetch = async (input, init) => {
+    upstreamStatus = null;
+    const response = await send(input, init);
+    upstreamStatus = response.status;
+    return response;
+  };
+  return {
+    table: client.from('cases'),
+    status: () => upstreamStatus,
+    logFailure(code?: string) {
+      console.error('Case lookup failed', {
+        stage, pathBytes: Buffer.byteLength('/cases/' + segment), upstreamStatus,
+        code: code && /^(?:[A-Z0-9]{5}|PGRST[0-9]{3})$/.test(code) ? code : null,
+      });
+    },
+  };
+}
+
+const getCase = cache(async (segment: string): Promise<CaseDetail | null> => {
+  let id: string;
+  try {
+    id = decodeURIComponent(segment);
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    console.warn('Invalid case path', { stage: 'decode', pathBytes: Buffer.byteLength('/cases/' + segment) });
+    return null;
+  }
+  const lookup = caseQuery(segment, 'case');
+  const { data, error, status } = await lookup.table
     .select('id, case_number, court, title, decision_date, case_type, verdict_type, keywords_matched, summary, holding_points, law_references, url, original_url')
     .eq('id', id)
     .single();
+  if (status === 406 && error?.code === 'PGRST116' &&
+      /^(?:The result contains 0 rows|Results contain 0 rows, application\/vnd\.pgrst\.object\+json requires 1 row)$/.test(error.details)) {
+    return null;
+  }
+  if (error || status !== 200 || !data || typeof data !== 'object' || Array.isArray(data) || data.id !== id) {
+    lookup.logFailure(error?.code);
+    throw new Error('Case lookup failed');
+  }
+  return { ...data, decision_date: decisionDate(data.decision_date) } as CaseDetail;
+});
 
-  if (error || !data) return null;
-  return {...data,decision_date:decisionDate(data.decision_date)} as CaseDetail;
-}
-
-async function getRelatedCases(currentId: string, caseType: string | null, court: string | null): Promise<RelatedCase[]> {
+async function getRelatedCases(segment: string, currentId: string, caseType: string | null, court: string | null): Promise<RelatedCase[]> {
   if (!caseType && !court) return [];
 
-  const query = supabaseServer
-    .from('cases')
+  const lookup = caseQuery(segment, 'related');
+  const query = lookup.table
     .select('id, case_number, court, title, decision_date, verdict_type')
     .neq('id', currentId)
     .order('decision_date', { ascending: false })
@@ -76,8 +115,12 @@ async function getRelatedCases(currentId: string, caseType: string | null, court
     query.eq('case_type', caseType);
   }
 
-  const { data } = await query;
-  return (data || []) as RelatedCase[];
+  const { data, error } = await query;
+  if (error || lookup.status() !== 200 || !Array.isArray(data)) {
+    lookup.logFailure(error?.code);
+    return [];
+  }
+  return data as RelatedCase[];
 }
 
 export async function generateMetadata({
@@ -86,10 +129,10 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const item = await getCase(decodeURIComponent(id));
+  const item = await getCase(id);
 
   if (!item) {
-    return publicMetadata({ title: '판례를 찾을 수 없습니다' });
+    return publicMetadata({ title: '판례를 찾을 수 없습니다', robots: { index: false } });
   }
 
   const dateStr = formatDecisionDate(item.decision_date) || '';
@@ -137,19 +180,55 @@ function VerdictBadge({ type }: { type: string | null }) {
   );
 }
 
+async function RelatedCases({ segment, item }: { segment: string; item: CaseDetail }) {
+  const related = await getRelatedCases(segment, item.id, item.case_type, item.court);
+  if (related.length === 0) return null;
+  return (
+    <section className="mt-10 pt-8" style={{ borderTop: '1px solid var(--color-border)' }}>
+      <h2 className="flex items-center gap-2 text-[17px] font-bold mb-5" style={{ color: 'var(--color-text-primary)' }}>
+        <Scale size={18} style={{ color: 'var(--color-accent)' }} />
+        관련 판례
+      </h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {related.map((r) => (
+          <Link
+            key={r.id}
+            href={`/cases/${encodeURIComponent(r.id)}`}
+            className="rounded-xl border p-4 transition-shadow hover:shadow-md"
+            style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-surface)' }}
+          >
+            <div className="flex items-center gap-2 text-[12px] mb-1" style={{ color: 'var(--grey-700)' }}>
+              <span>{r.court}</span>
+              <span>{r.case_number}</span>
+              {r.verdict_type && <VerdictBadge type={r.verdict_type} />}
+            </div>
+            <p className="text-[13px] font-medium leading-snug" style={{ color: 'var(--color-text-primary)' }}>
+              {r.title}
+            </p>
+            {r.decision_date && (
+              <p className="mt-1 text-[12px]" style={{ color: 'var(--grey-700)' }}>
+                {formatDecisionDate(r.decision_date)}
+              </p>
+            )}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function CaseDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const item = await getCase(decodeURIComponent(id));
+  const item = await getCase(id);
 
   if (!item) {
     notFound();
   }
 
-  const related = await getRelatedCases(item.id, item.case_type, item.court);
   const summary = unwrapSourceAnnotations(getPreferredSummary(item), { markTruncatedReference: true });
   const detail = unwrapSourceAnnotations(getPreferredDetail(item), { markTruncatedReference: true });
   const dateStr = formatDecisionDate(item.decision_date);
@@ -314,43 +393,9 @@ export default async function CaseDetailPage({
               </section>
             )}
 
-            {/* Source link */}
-
-
-            {/* Related Cases */}
-            {related.length > 0 && (
-              <section className="mt-10 pt-8" style={{ borderTop: '1px solid var(--color-border)' }}>
-                <h2 className="flex items-center gap-2 text-[17px] font-bold mb-5" style={{ color: 'var(--color-text-primary)' }}>
-                  <Scale size={18} style={{ color: 'var(--color-accent)' }} />
-                  관련 판례
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {related.map((r) => (
-                    <Link
-                      key={r.id}
-                      href={`/cases/${encodeURIComponent(r.id)}`}
-                      className="rounded-xl border p-4 transition-shadow hover:shadow-md"
-                      style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-surface)' }}
-                    >
-                      <div className="flex items-center gap-2 text-[12px] mb-1" style={{ color: 'var(--grey-700)' }}>
-                        <span>{r.court}</span>
-                        <span>{r.case_number}</span>
-                        {r.verdict_type && <VerdictBadge type={r.verdict_type} />}
-                      </div>
-                      <p className="text-[13px] font-medium leading-snug" style={{ color: 'var(--color-text-primary)' }}>
-                        {r.title}
-                      </p>
-                      {r.decision_date && (
-                        <p className="mt-1 text-[12px]" style={{ color: 'var(--grey-700)' }}>
-                          {formatDecisionDate(r.decision_date)}
-                        </p>
-                      )}
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            )}
-
+            <Suspense fallback={null}>
+              <RelatedCases segment={id} item={item} />
+            </Suspense>
             {/* CTA Section */}
             <section className="mt-10 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">

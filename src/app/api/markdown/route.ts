@@ -81,19 +81,9 @@ function markdownResponse(markdown: string, status = 200): NextResponse {
   })
 }
 
-function normalizePath(path: string | null): string {
-  if (!path) return '/'
-  try {
-    const decoded = decodeURIComponent(path)
-    if (!decoded.startsWith('/')) return '/'
-    return decoded
-  } catch {
-    return '/'
-  }
-}
-
 export async function GET(request: NextRequest) {
-  const requestedPath = normalizePath(request.nextUrl.searchParams.get('path'))
+  const path = request.headers.get('x-markdown-source-path') ?? request.nextUrl.searchParams.get('path')
+  const requestedPath = path?.startsWith('/') ? path : '/'
   const host = request.headers.get('host')
   const proto = request.headers.get('x-forwarded-proto') ?? 'https'
 

@@ -75,6 +75,16 @@ export function middleware(request: NextRequest) {
   const accept = request.headers.get('accept') || ''
   const { pathname, search } = request.nextUrl
 
+  if (pathname.startsWith('/cases/') && pathname.includes('%')) {
+    // The matcher can reject malformed escapes before the page or its error hook runs.
+    try {
+      decodeURI(pathname)
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error
+      console.warn('Invalid case path', { stage: 'route', pathBytes: new TextEncoder().encode(pathname).byteLength })
+    }
+  }
+
   // 게시 대기 도구(PENDING_TOOLS) — 운영 배포에서는 화면·마크다운 요청 모두 404 로 끊는다(2026-12-03).
   // page.tsx 의 notFound() 만으로는 응답이 200 이고 제목·설명이 그대로 나갔다(soft 404 실측).
   // 미리보기·로컬은 통과시켜 검수한다.
@@ -91,9 +101,11 @@ export function middleware(request: NextRequest) {
     const rewriteUrl = request.nextUrl.clone()
     rewriteUrl.pathname = '/api/markdown'
     rewriteUrl.search = ''
-    rewriteUrl.searchParams.set('path', `${pathname}${search}`)
+    // Preserve the encoded URL across Next's rewrite query normalization.
+    const headers = new Headers(request.headers)
+    headers.set('x-markdown-source-path', pathname + search)
 
-    const response = NextResponse.rewrite(rewriteUrl)
+    const response = NextResponse.rewrite(rewriteUrl, { request: { headers } })
     response.headers.set('Vary', 'Accept')
     response.headers.set('X-Markdown-Available', 'true')
     response.headers.set('Content-Signal', 'ai-train=yes, search=yes, ai-input=yes')
