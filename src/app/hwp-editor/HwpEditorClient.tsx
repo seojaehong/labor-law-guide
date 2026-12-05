@@ -6,13 +6,16 @@ import Link from 'next/link';
 import { Download, FileUp, MonitorSmartphone } from 'lucide-react';
 import type { RhwpEditor } from '@rhwp/editor';
 import { EDITOR_REVIEW, type ToegoGenre } from '../tools/toego/copy';
-import type { ReviewBridge } from '@/lib/toego/editor-review';
-import { createEditorRunner } from '@/lib/toego/editor-runner';
+import studioVersion from '@/lib/toego/studio-version.json';
+import workerVersion from '@/lib/toego/worker-version.json';
+import { joinParagraphs, makeReview, type LegacyReviewBridge, type ReviewBridge } from '@/lib/toego/editor-review';
+import { checkText, createEditorRunner } from '@/lib/toego/editor-runner';
 import ReviewPanel from './ReviewPanel';
 import type { HwpKind } from '@/lib/hwp/hwp-doc';
 
 /** public/hwp-editor/ 의 편집기(rhwp-studio). 같은 출처라 next.config 의 SAMEORIGIN 헤더로 iframe 에 뜬다 */
-const STUDIO_URL = '/hwp-editor/index.html?chrome=embed&lang=ko';
+const STUDIO_URL = `/hwp-editor/index.${studioVersion}.html?chrome=embed&lang=ko`;
+const LEGACY_URL = '/hwp-editor/index.html?chrome=embed&lang=ko';
 const HWP_WARNING = 'hwp 저장본은 한글에서 열리지 않을 수 있고, 바탕쪽(둘째 이후)·메모·수식 캡션이 빠질 수 있습니다(rhwp 0.8.7 알려진 한계). 제출본은 hwpx 를 권합니다';
 
 type Msg = { kind: 'info' | 'error'; text: string };
@@ -54,7 +57,7 @@ export default function HwpEditorClient() {
     let active = true;
     import('@/lib/toego/engine.bundle.mjs').then(async module => {
       if (!active) return;
-      runner.current = createEditorRunner(module);
+      runner.current = createEditorRunner(module, workerVersion);
       await runner.current.ready;
       if (active) setEngine('ready');
     }).catch(() => { if (active) setEngine('error'); });
@@ -62,7 +65,7 @@ export default function HwpEditorClient() {
   }, [engineAttempt]);
   const [genre, setGenre] = useState<ToegoGenre>('general');
   const [documentVersion, setDocumentVersion] = useState(0);
-  const [bridge, setBridge] = useState<ReviewBridge>();
+  const [bridge, setBridge] = useState<ReviewBridge | LegacyReviewBridge>();
   const [msg, setMsg] = useState<Msg | null>(null);
 
   useEffect(() => () => { editorRef.current?.then((e) => e.destroy()).catch(() => {}); }, []);
@@ -73,9 +76,13 @@ export default function HwpEditorClient() {
       prepareStudioSettings();
       // 빌드에서 편집기가 빠졌으면(scripts/build-hwp-editor.mjs 가 실패를 건너뜀) 기다리지 말고 바로 알린다
       editorRef.current = fetch(STUDIO_URL, { method: 'HEAD' })
-        .then((r) => { if (!r.ok) throw new Error('지금은 편집기를 쓸 수 없습니다. 「한글 문서 열기·고치기」(/tools/hwp)에서 찾아 바꾸기로 고칠 수 있습니다'); })
-        .then(() => import('@rhwp/editor'))
-        .then((m) => m.createEditor(hostRef.current!, { studioUrl: STUDIO_URL }));
+        .then(async response => {
+          const studioUrl = response.status === 404 ? LEGACY_URL : STUDIO_URL;
+          if (studioUrl === LEGACY_URL) response = await fetch(LEGACY_URL, { method: 'HEAD' });
+          if (!response.ok) throw new Error('지금은 편집기를 쓸 수 없습니다. 「한글 문서 열기·고치기」(/tools/hwp)에서 찾아 바꾸기로 고칠 수 있습니다');
+          const { createEditor } = await import('@rhwp/editor');
+          return createEditor(hostRef.current!, { studioUrl });
+        });
       editorRef.current.catch(() => { editorRef.current = null; hostRef.current?.replaceChildren(); });
     }
     return editorRef.current;
@@ -102,12 +109,24 @@ export default function HwpEditorClient() {
       setBusy('open');
       // 원본 바이트는 넘기지 않고 사본을 넘긴다 — 원본 파일은 그대로다
       const r = await editor.loadFile(bytes.slice(), f.name, { skipUnsavedGuard: true });
-      const frame = editor.element.contentWindow as (Window & { llgReview?: ReviewBridge }) | null;
-      frame?.llgReview?.bindDocument(viewText, (text, privacyText, genre) => {
-        if (!runner.current) throw new Error('Review engine is unavailable');
-        return runner.current.check({ text, privacyText, genre });
-      });
-      setBridge(frame?.llgReview);
+      const frame = editor.element.contentWindow as (Window & { llgReviewV2?: ReviewBridge; llgReview?: LegacyReviewBridge }) | null;
+      const modern = frame?.llgReviewV2;
+      if (modern && modern.version === studioVersion) {
+        modern.bindDocument(viewText, (text, privacyText, genre, signal) => {
+          if (!runner.current) throw new Error('Review engine is unavailable');
+          return runner.current.check({ text, privacyText, genre }, signal);
+        });
+        setBridge(modern);
+      } else {
+        // A tab can outlive its hashed assets. The fixed entry retains the synchronous host protocol.
+        const main = await import('@/lib/toego/engine.bundle.mjs');
+        const legacy = frame?.llgReview;
+        legacy?.bindDocument(viewText, (rows, privacyText, genre) => {
+          const text = joinParagraphs(rows);
+          return makeReview(rows, checkText(main, { text, privacyText, genre }), text);
+        });
+        setBridge(legacy);
+      }
       recordBrowserToolUsage('hwp-editor', 'ok');
       setDocumentVersion(n => n + 1);
       setGenre('general');

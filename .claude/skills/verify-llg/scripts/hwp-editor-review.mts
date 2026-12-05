@@ -31,8 +31,10 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   await p.waitForFunction(() => !document.querySelector<HTMLButtonElement>('.he-btn-primary')?.disabled);
   const ready = await panel.getAttribute('data-engine-ready');
   step('파일 선택 전 퇴고 준비', /^true$/, String(ready));
-  const workerUrl = new URL('/toego-editor-worker.js', p.url()).href;
-  step('파일 선택 전 같은 출처 퇴고 Worker', /^1$/, String(p.workers().filter(w => w.url() === workerUrl).length));
+  const origin = new URL(p.url()).origin;
+  const workers = p.workers().map(w => new URL(w.url()));
+  step('파일 선택 전 같은 출처 퇴고 Worker', /^1$/, String(workers.filter(url =>
+    url.origin === origin && /^\/toego-editor-worker\.[a-f0-9]{16}\.js$/.test(url.pathname)).length));
   await p.evaluate(() => {
     const observer = new MutationObserver(() => {
       if (document.querySelector('.he-file')) {
@@ -49,6 +51,9 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
     doc.insertText(0, 0, 0, '합성표지글 공사장에 살수 차량을 배치한다 .');
   }));
   await cards.first().waitFor({ timeout: 90000 });
+  const editorFrames = p.frames().map(frame => new URL(frame.url() || 'about:blank'));
+  step('같은 출처의 빌드별 편집기', /^1$/, String(editorFrames.filter(url =>
+    url.origin === origin && /^\/hwp-editor\/index\.[a-f0-9]{16}\.html$/.test(url.pathname)).length));
   step('문서 종류', /^일반$/, await panel.locator('.he-genre b').innerText());
   step('살수와 마침표', /^2$/, String(await cards.count()));
   const spacing = cards.filter({ hasText: '살수' });

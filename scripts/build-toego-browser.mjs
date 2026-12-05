@@ -9,7 +9,8 @@
 // 그래서 엔진 파일은 그대로 두고, 진입점(src/lib/toego/entry.mjs)만 vite(저장소 직접 의존, build-contract-check-offline.mjs 와 같은 방식)로
 // 묶으면서 node: 모듈 넷을 src/lib/toego/node-stub.mjs(불리면 던진다)로 바꿔 끼운다. 결과는 들여오기가 하나도 없는 ES 모듈 한 파일이다.
 // predev·prebuild 에 걸려 있다. 묶음에 node: 가져오기나 네트워크 통로가 남으면 쓰지 않고 멈춘다.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -42,7 +43,7 @@ export function forbiddenIn(code) {
   return bad;
 }
 
-export async function buildToegoBrowser({ out = DEFAULT_OUT, worker = false } = {}) {
+export async function buildToegoBrowser({ out = DEFAULT_OUT, worker = false, versioned = false } = {}) {
   const { build } = await import('vite');
   const result = await build({
     configFile: false,
@@ -70,8 +71,12 @@ export async function buildToegoBrowser({ out = DEFAULT_OUT, worker = false } = 
   if (bad.length) throw new Error(`퇴고 묶음에 남으면 안 되는 것이 있습니다: ${bad.join(', ')}`);
   const head = '// 자동 생성 — scripts/build-toego-browser.mjs 가 src/lib/toego/entry.mjs 와 엔진(tools/k-labor/lib/prose)을 묶은 것. 고치지 말 것.\n/* eslint-disable */\n';
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, head + code, 'utf8');
-  return { out, bytes: Buffer.byteLength(head + code) };
+  const source = head + code;
+  const version = createHash('sha256').update(source).digest('hex').slice(0, 16);
+  const contents = worker ? source.replace('__LLG_EDITOR_WORKER_DIGEST__', version) : source;
+  if (versioned) out = join(dirname(out), `toego-editor-worker.${version}.js`);
+  writeFileSync(out, contents, 'utf8');
+  return { out, bytes: Buffer.byteLength(contents), version };
 }
 
 /** 명령줄 → 출력 경로. --out 뒤에 경로가 없으면 오류 */
@@ -94,7 +99,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const r = await buildToegoBrowser({ out });
   console.log(`toego browser engine: ${r.out} (${r.bytes} bytes)`);
   if (out === DEFAULT_OUT) {
-    const asset = await buildToegoBrowser({ out: join(ROOT, 'public/toego-editor-worker.js'), worker: true });
+    const asset = await buildToegoBrowser({ out: join(ROOT, 'public/toego-editor-worker.js'), worker: true, versioned: true });
+    writeFileSync(join(dirname(ENTRY), 'worker-version.json'), JSON.stringify(asset.version));
+    for (const file of readdirSync(dirname(asset.out))) {
+      const path = join(dirname(asset.out), file);
+      if (/^toego-editor-worker(?:\.[a-f0-9]{16})?\.js$/.test(file) && path !== asset.out) unlinkSync(path);
+    }
     console.log(`toego editor worker: ${asset.out} (${asset.bytes} bytes)`);
   }
 }

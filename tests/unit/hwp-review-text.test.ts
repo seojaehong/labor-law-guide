@@ -44,7 +44,7 @@ it.each(areas)('stops the first check and recheck with a marker only in %s', asy
     for (let check = 0; check < 2; check++) {
       const rows = indexParagraphs(doc);
       const text = joinParagraphs(rows);
-      const result = reviewPrivacyStop((await reviewPrivacyText(doc))!) ?? runToegoBrowser({ text, genre: 'general' });
+      const result = reviewPrivacyStop((await reviewPrivacyText(doc, () => true, text))!) ?? runToegoBrowser({ text, genre: 'general' });
       const review = makeReview(rows, result, text);
       expect(review.message).toBe(runToegoBrowser({ text: marker }).error);
       expect(review.cards).toHaveLength(0);
@@ -86,5 +86,18 @@ it.each(['picture', 'shape', 'field memo'] as const)('checks the model text of %
       expect(JSON.parse(doc.getPictureProperties(0, 0, controlIdx)).description).toBe(marker);
     }
     expect(reviewPrivacyStop((await reviewPrivacyText(doc))!)?.error).toBe(runToegoBrowser({ text: marker }).error);
+  } finally { doc.free(); }
+});
+
+it('yields before scanning all 50,000 privacy entries and checks the round on resume', async () => {
+  const doc = HwpDocument.createEmpty();
+  try {
+    doc.getScanItems = () => JSON.stringify(Array.from({ length: 50000 }, () => ({ text: 'abc' })));
+    let headersRead = false;
+    doc.getHeaderFooterList = () => { headersRead = true; return '{"items":[]}'; };
+    let current = true;
+    setTimeout(() => { current = false; }, 0);
+    expect(await reviewPrivacyText(doc, () => current)).toBeUndefined();
+    expect(headersRead).toBe(false);
   } finally { doc.free(); }
 });

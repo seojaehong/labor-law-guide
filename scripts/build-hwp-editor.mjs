@@ -64,6 +64,7 @@ function stampValue() {
   const hash = createHash('sha256');
   hash.update(`${TAG}\n${PINNED_COMMITS[TAG]}\n${FONTS.join(',')}\n`);
   hash.update(readFileSync(fileURLToPath(import.meta.url)));
+  hash.update(readFileSync(join(ROOT, 'package-lock.json')));
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'rhwp-patches.mjs')));
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'studio-review.ts')));
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'review-text.ts')));
@@ -159,3 +160,13 @@ if (!force && existsSync(join(OUT, 'index.html')) && existsSync(STAMP) && readFi
     console.warn(`hwp-editor: ⚠ 편집기 빌드를 건너뜁니다(사이트 빌드는 계속) — ${e instanceof Error ? e.message : e}`);
   }
 }
+
+// Vite's HTML references content-hashed chunks. Keep the fixed entry on the original host contract.
+let version = stamp;
+if (existsSync(join(OUT, 'index.html'))) {
+  const html = readFileSync(join(OUT, 'index.html'), 'utf8');
+  version = createHash('sha256').update(html).digest('hex').slice(0, 16);
+  const tag = `<meta name="llg-studio-version" content="${version}">`;
+  writeFileSync(join(OUT, `index.${version}.html`), html.replace('<head>', `<head>${tag}`));
+}
+writeFileSync(join(ROOT, 'src/lib/toego/studio-version.json'), JSON.stringify(version));

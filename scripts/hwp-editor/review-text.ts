@@ -47,18 +47,35 @@ function nestedObjectWords(doc: HwpDocument, item: RenderedControl): string {
 }
 
 /** Additional text views for the privacy check only. Their offsets are not editable positions. */
-export async function reviewPrivacyText(doc: HwpDocument, isCurrent: () => boolean = () => true) {
-  let sliceStart = performance.now();
+function* privacySteps(doc: HwpDocument, indexedText?: string): Generator<void, string> {
   const controls: RootControl[] = JSON.parse(doc.getControls());
   const parts: string[] = [];
-  const scan: { text: string }[] = JSON.parse(doc.getScanItems());
-  // The scan stream contains paragraph breaks and visits table and textbox sublists.
-  parts.push(scan.map(item => item.text).join(''));
+  yield;
+  // Plain body paragraphs are already indexed. Only the scan API visits all
+  // textboxes and other control sublists, including ones outside the rendered pages.
+  let bodyOnly = indexedText !== undefined;
+  for (const c of controls) {
+    if (c.ctrlId !== 'secd' && c.ctrlId !== 'cold') { bodyOnly = false; break; }
+    yield;
+  }
+  if (bodyOnly && indexedText !== undefined) {
+    parts.push(indexedText);
+  } else {
+    const scan: { text: string }[] = JSON.parse(doc.getScanItems());
+    const words: string[] = [];
+    for (const item of scan) {
+      words.push(item.text);
+      yield;
+    }
+    parts.push(words.join(''));
+  }
+  yield;
 
   // Include odd/even variants even when the current document has no corresponding page.
   const headers: { items: { sectionIdx: number; isHeader: boolean; applyTo: number }[] } =
     JSON.parse(doc.getHeaderFooterList(0, true, 0));
   for (const h of headers.items) {
+    yield;
     parts.push(JSON.parse(doc.getHeaderFooter(h.sectionIdx, h.isHeader, h.applyTo)).text);
   }
 
@@ -66,9 +83,11 @@ export async function reviewPrivacyText(doc: HwpDocument, isCurrent: () => boole
   // can exist inside a single WASM section, so use its physical paragraph counts.
   const starts = [0];
   for (let section = 1; section < doc.getSectionCount(); section++) {
+    yield;
     starts.push(starts[section - 1] + doc.getParagraphCount(section - 1));
   }
   for (const c of controls) {
+    yield;
     if (c.list !== 0) continue;
     const section = starts.findLastIndex(start => start <= c.para);
     const para = c.para - starts[section];
@@ -84,25 +103,31 @@ export async function reviewPrivacyText(doc: HwpDocument, isCurrent: () => boole
     }
   }
 
+  yield;
   const objects: { para: number; controlIndex: number; kind: string }[] = JSON.parse(doc.getObjects());
   for (const o of objects) {
+    yield;
     const s = starts.findLastIndex(start => start <= o.para);
     const p = o.para - starts[s];
     if (o.kind === 'picture') parts.push(objectWords(doc.getPictureProperties(s, p, o.controlIndex)));
     if (o.kind === 'shape') parts.push(objectWords(doc.getShapeProperties(s, p, o.controlIndex)));
     if (o.kind === 'table') parts.push(objectWords(doc.getTableProperties(s, p, o.controlIndex)));
   }
+  yield;
   const fields: { fieldId: number; fieldType: string; cellField: boolean; guide: string; name: string; value: string; command: string }[] =
     JSON.parse(doc.getFieldList());
   for (const f of fields) {
+    yield;
     parts.push(f.guide, f.name, f.value, f.command);
     if (f.fieldType === 'clickhere' && !f.cellField) {
       const props: { memo?: string } = JSON.parse(doc.getClickHereProps(f.fieldId));
       parts.push(props.memo ?? '');
     }
   }
+  yield;
   const charts: { index: number }[] = JSON.parse(doc.listCharts());
   for (const { index } of charts) {
+    yield;
     const chart: { labels?: string[]; series?: { name: string; values: string[] }[] } =
       JSON.parse(doc.getChartDataByIndex(index));
     parts.push((chart.labels ?? []).join('\n'));
@@ -111,23 +136,22 @@ export async function reviewPrivacyText(doc: HwpDocument, isCurrent: () => boole
 
   // Rendered runs also cover captions, master-page text, and shapes nested in other controls.
   // Do not serialize the file, its images, or the page render tree during a recheck.
+  yield;
   const pages = doc.pageCount();
   for (let page = 0; page < pages; page++) {
-    if (performance.now() - sliceStart >= 16) {
-      await new Promise<void>(resolve => setTimeout(resolve, 0));
-      // A file swap can free the old WASM document while the event loop is running.
-      if (!isCurrent()) return;
-      sliceStart = performance.now();
-    }
+    yield;
     const pageObjects: { controls: RenderedControl[] } = JSON.parse(doc.getPageControlLayout(page));
     for (const item of pageObjects.controls) {
+      yield;
       const words = nestedObjectWords(doc, item);
       if (words) parts.push(words);
     }
+    yield;
     const layout: { runs: { text: string; secIdx: number; paraIdx: number; charStart: number }[] } =
       JSON.parse(doc.getPageTextLayout(page));
     let previous: typeof layout.runs[number] | undefined;
     for (const run of layout.runs) {
+      yield;
       if (!previous || previous.secIdx !== run.secIdx || previous.paraIdx !== run.paraIdx
         || previous.charStart >= run.charStart) parts.push('');
       parts[parts.length - 1] += run.text;
@@ -135,5 +159,30 @@ export async function reviewPrivacyText(doc: HwpDocument, isCurrent: () => boole
     }
   }
   // Unrelated views or controls must never combine into one identifier.
+  yield;
   return parts.join('\n| |\n');
+}
+
+/** The old host reads synchronously. Both hosts consume the same privacy views. */
+export function legacyPrivacyText(doc: HwpDocument): string {
+  const steps = privacySteps(doc);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+export async function readInSlices<T>(steps: Generator<void, T>, isCurrent: () => boolean): Promise<T | undefined> {
+  while (isCurrent()) {
+    const until = performance.now() + 8;
+    for (let n = 0; n < 512; n++) {
+      const step = steps.next();
+      if (step.done) return step.value;
+      if (performance.now() >= until) break;
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+  }
+}
+
+export function reviewPrivacyText(doc: HwpDocument, isCurrent = () => true, indexedText?: string) {
+  return readInSlices(privacySteps(doc, indexedText), isCurrent);
 }

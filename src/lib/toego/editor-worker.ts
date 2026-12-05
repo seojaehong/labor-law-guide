@@ -6,4 +6,5 @@ self.onmessage = ({ data: { id, input } }: MessageEvent<CheckRequest>) => {
   try { reply({ id, result: checkText(engine, input) }); }
   catch { reply({ id, error: 'Editor review failed' }); }
 };
-reply({ ready: true });
+// Replaced with the digest of this bundle (including the engine rules) at build time.
+reply({ ready: true, version: '__LLG_EDITOR_WORKER_DIGEST__' });

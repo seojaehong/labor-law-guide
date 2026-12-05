@@ -4,10 +4,10 @@ import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
 import { AdvisoryCards, AdvisoryDetails } from '../tools/toego/AdvisoryCards';
 import { ADVICE, CHECK_LABELS, EDITOR_REVIEW as copy, GENRE_OPTIONS, type ToegoGenre } from '../tools/toego/copy';
-import type { IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
+import type { LegacyReviewBridge, IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
 
 type Props = {
-  bridge?: ReviewBridge;
+  bridge?: ReviewBridge | LegacyReviewBridge;
   engine: 'loading' | 'ready' | 'error';
   retryEngine: () => void;
   loaded: boolean;

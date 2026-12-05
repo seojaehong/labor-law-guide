@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, afterEach, expect, it, vi } from 'vitest';
 import { HwpDocument, initSync } from '@rhwp/core';
 import { installReview } from '../../scripts/hwp-editor/studio-review';
-import type { ReviewBridge } from '../../src/lib/toego/editor-review';
+import { makeReview, joinParagraphs, type LegacyReviewBridge, type ReviewBridge } from '../../src/lib/toego/editor-review';
 import { runToegoBrowser } from '../../src/lib/toego/entry.mjs';
 
 const require = createRequire(import.meta.url);
@@ -22,18 +22,18 @@ async function analyze(text: string) {
 }
 function studio(first: HwpDocument) {
   let doc = first;
-  const frame = {} as Window & { llgReview: ReviewBridge };
+  const frame = {} as Window & { llgReview: LegacyReviewBridge; llgReviewV2: ReviewBridge };
   const events = new Map<string, () => void>();
   const focus = vi.fn(() => true);
   installReview(frame, { on: (name, handler) => {
     events.set(name, handler);
     return () => events.delete(name);
   } }, () => doc, () => true, focus);
-  const bridge = frame.llgReview;
+  const bridge = frame.llgReviewV2;
   const bind = (readOnly = false) => bridge.bindDocument(readOnly, analyze);
   const cards = async () => (await bridge.read('general'))!.cards;
   bind();
-  return { bridge, cards, bind, focus, swap(next: HwpDocument) {
+  return { frame, bridge, cards, bind, focus, swap(next: HwpDocument) {
     doc = next;
     events.get('document-swapped')!();
     bind();
@@ -115,4 +115,43 @@ it('refuses an ambiguous deletion when a note is anchored between two spaces', a
   expect(s.bridge.replace(card)).toBe(false);
   expect(doc.getControlTextPositions(0, 0)).toBe('[3]');
   expect(doc.getTextRange(0, 0, 0, 7)).toBe('가다  . 뒤');
+});
+
+it('supports the fixed URL synchronous host callback and returns issued cards immediately', () => {
+  const { frame } = studio(documentWith('가다 .'));
+  const legacy = frame.llgReview;
+  legacy.bindDocument(false, (rows, _privacy, genre) => makeReview(rows, runToegoBrowser({ text: joinParagraphs(rows), genre })));
+  const result = legacy.read('general');
+  expect(result.cards).toHaveLength(1);
+  expect(legacy.select(result.cards[0])).toBe(true);
+});
+
+it('invalidating a panel aborts its submitted analysis', async () => {
+  const { bridge } = studio(documentWith('가다 .'));
+  let started!: (signal: AbortSignal) => void;
+  const submitted = new Promise<AbortSignal>(resolve => { started = resolve; });
+  bridge.bindDocument(false, async (_text, _privacy, _genre, signal) => {
+    started(signal);
+    return new Promise(resolve => signal?.addEventListener('abort', () => resolve(undefined)));
+  });
+  const reading = bridge.read('general');
+  const signal = await submitted;
+  bridge.invalidate();
+  expect(signal?.aborted).toBe(true);
+  await expect(reading).resolves.toBeUndefined();
+});
+
+it.each(['body', 'cell'])('interrupts indexing inside 50,000 %s paragraphs before privacy extraction', async area => {
+  const doc = documentWith('abc');
+  const table = area === 'cell';
+  if (table) doc.createTable(0, 0, 0, 1, 1);
+  vi.spyOn(doc, table ? 'getCellParagraphCountByPath' : 'getParagraphCount').mockReturnValue(50000);
+  const length = vi.spyOn(doc, table ? 'getCellParagraphLengthByPath' : 'getParagraphLength').mockReturnValue(0);
+  const privacy = vi.spyOn(doc, 'getScanItems');
+  const { bridge } = studio(doc);
+  setTimeout(() => bridge.invalidate(), 0);
+  await expect(bridge.read('general')).resolves.toBeUndefined();
+  expect(length.mock.calls.length).toBeGreaterThan(0);
+  expect(length.mock.calls.length).toBeLessThan(50000);
+  expect(privacy).not.toHaveBeenCalled();
 });
