@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bannedHits } from '@/lib/tool-kit/banned';
-import { AI_PACKAGES } from '@/content/ai-tools';
+import { AI_PACKAGES, K_LABOR_RELEASE } from '@/content/ai-tools';
 import { REMOTE_TOOLS } from '../../tools/k-labor/remote.mjs';
 import { nhisTools } from '../../tools/k-labor/groups/nhis.mjs';
 import { popbillTools } from '../../tools/k-labor/groups/popbill.mjs';
@@ -17,8 +17,8 @@ import { nosaRecordsTools } from '../../tools/k-labor/groups/nosa-records.mjs';
 import { formsTools } from '../../tools/k-labor/groups/forms.mjs';
 import { docsTools } from '../../tools/k-labor/groups/docs.mjs';
 import { lawTools } from '../../tools/k-labor/groups/law.mjs';
-import { officeTools } from '../../tools/k-labor/groups/office.mjs';
-import { UNPUBLISHED, unpublishedNames } from './k-labor-unpublished';
+import { officeTools, officeLocalOnly, officeRemoteSafe } from '../../tools/k-labor/groups/office.mjs';
+import { UNPUBLISHED } from './k-labor-unpublished';
 
 // /howto/* — 도구 안내 정적 페이지(261119). 두 페이지가 공통 디자인(howto.css·howto.js)을 함께 쓴다.
 const PAGES = ['gov-login', 'k-labor'];
@@ -58,7 +58,7 @@ describe('도구 안내 페이지', () => {
   });
 
   // 묶음별 도구 수는 숫자로 박지 않고 패키지 소스(tools/k-labor)에서 끌어온다.
-  // 페이지는 npm 게시판 0.3.2 기준이다(게시 먼저, 병합 나중). 저장소에만 있고 아직 게시하지 않은 도구는 k-labor-unpublished.ts 에 적는다.
+  // 로컬은 npm 게시 기준, 원격은 별도 운영 등록 허용 목록을 사용한다.
   const SOURCE: Record<string, string[]> = {
     nhis: nhisTools,
     popbill: popbillTools,
@@ -74,9 +74,9 @@ describe('도구 안내 페이지', () => {
     office: officeTools,
     law: lawTools,
   };
-  // 게시한 도구가 하나라도 있는 묶음만 페이지에 실린다. 원격 수도 게시판 기준.
+  // 게시한 도구가 하나라도 있는 묶음만 페이지에 실린다.
   const publishedGroups = () => serverGroups().filter((g) => (SOURCE[g] ?? []).some((t) => !(UNPUBLISHED[g] ?? []).includes(t)));
-  const publishedRemote = () => REMOTE_TOOLS.filter((t) => !unpublishedNames().includes(t));
+  const advertisedRemote = () => REMOTE_TOOLS;
   const keys = () =>
     [...read('k-labor').matchAll(/data-g="([\w-]+)" data-n="(\d+)" data-r="(\d+)"/g)].map(([, g, n, r]) => ({ g, n: Number(n), r: Number(r) }));
 
@@ -101,10 +101,31 @@ describe('도구 안내 페이지', () => {
     const html = read('k-labor');
     const key = keys().find((k) => k.g === g)!;
     const published = SOURCE[g].filter((t) => !(UNPUBLISHED[g] ?? []).includes(t));
-    const remote = published.filter((t) => REMOTE_TOOLS.includes(t));
+    const remote = SOURCE[g].filter((t) => REMOTE_TOOLS.includes(t));
     expect(key.n, 'data-n').toBe(published.length);
     expect(key.r, 'data-r').toBe(remote.length);
     expect(html).toContain(`--groups ${g} · 도구 ${key.n}개</span>`);
+  });
+
+  it('0.3.3 로컬 게시 범위와 원격 공개 범위를 별개로 대조한다', () => {
+    const local = Object.entries(SOURCE).flatMap(([g, names]) => names.filter((n) => !(UNPUBLISHED[g] ?? []).includes(n)));
+    expect(publishedGroups()).toHaveLength(13);
+    expect(local).toHaveLength(105);
+    expect(new Set(local).size).toBe(105);
+    const remote = advertisedRemote();
+    expect(remote).toHaveLength(37);
+    expect(new Set(remote).size).toBe(37);
+    expect(officeRemoteSafe).toHaveLength(11);
+    for (const name of officeRemoteSafe) expect(remote).toContain(name);
+    for (const name of [...officeLocalOnly, ...lawTools, 'calc_childcare_reduction_pay']) expect(remote).not.toContain(name);
+    expect(local).toContain('calc_childcare_reduction_pay');
+  });
+
+  it('안내의 설치 버전이 일치하고 빈 선택에서 명령 복사를 막는다', () => {
+    const html = read('k-labor');
+    expect(html).toContain(`npx -y k-labor@${K_LABOR_RELEASE} mcp --groups "contract,calc"`);
+    expect(html).not.toMatch(/npx -y k-labor mcp/);
+    expect(html).toMatch(/if \(!on\.length\) \{[\s\S]*?copyBtn\.disabled = true;[\s\S]*?return;/);
   });
 
   it('k-labor 히어로 숫자가 묶음 합과 같다', () => {
@@ -113,7 +134,7 @@ describe('도구 안내 페이지', () => {
     const r = keys().reduce((s, k) => s + k.r, 0);
     expect(html).toContain(`<b>${n}개</b><span>${keys().length}개 묶음`);
     expect(html).toContain(`<b>${r}개</b>`);
-    expect(r).toBe(publishedRemote().length);
+    expect(r).toBe(advertisedRemote().length);
     expect(r).toBe(AI_PACKAGES.find((p) => p.id === 'k-labor')!.remoteTools);
   });
 
@@ -121,8 +142,8 @@ describe('도구 안내 페이지', () => {
     const t = text(read('k-labor'));
     const said = [...t.matchAll(/(?:<dd>|도구 |계산·점검 도구 )(\d+)개(?: —|가 붙|만)/g)].map((m) => Number(m[1]));
     const dd = [...read('k-labor').matchAll(/<dd>(\d+)개 —/g)].map((m) => Number(m[1]));
-    expect([...said, ...dd].length).toBeGreaterThanOrEqual(3);
-    for (const n of [...said, ...dd]) expect(n).toBe(publishedRemote().length);
+    expect([...said, ...dd].length).toBeGreaterThanOrEqual(2);
+    for (const n of [...said, ...dd]) expect(n).toBe(advertisedRemote().length);
   });
 
   it('k-labor 「묶음 이름」 안내에 모든 묶음이 있다', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
-import { AI_PACKAGES, AI_TOOLS, serverCard } from '@/content/ai-tools';
+import { AI_PACKAGES, AI_TOOLS, K_LABOR_RELEASE, serverCard } from '@/content/ai-tools';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 // AI 연결 도구(MCP) 안내 — 공개된 것만 설치 명령을 싣는다.
@@ -30,6 +30,9 @@ describe('AI 연결 도구 목록', () => {
       'leave-tax': 'leave,tax',
       checks: 'calc,duties',
       'work-rules': 'work-rules',
+      docs: 'docs',
+      law: 'law',
+      office: 'office',
     };
     for (const [id, g] of Object.entries(groups)) {
       const t = AI_TOOLS.find((x) => x.id === id);
@@ -37,7 +40,7 @@ describe('AI 연결 도구 목록', () => {
       // "--"·"a,b" 는 PowerShell(claude.ps1)에서 깨지지 않게 따옴표로 감싼다(261119)
       expect(t?.install?.claudeCode, id).toContain('"--" npx');
       const q = g.includes(',') ? `"${g}"` : g;
-      expect(t?.install?.claudeCode, id).toMatch(new RegExp(`npx -y k-labor mcp --groups ${q}$`));
+      expect(t?.install?.claudeCode, id).toContain(`npx -y k-labor@${K_LABOR_RELEASE} mcp --groups ${q}`);
     }
     // 묶음 이름은 패키지 server.mjs 의 GROUPS 와 같아야 한다
     const server = fs.readFileSync('tools/k-labor/server.mjs', 'utf8');
@@ -65,7 +68,7 @@ describe('AI 연결 도구 목록', () => {
       }
       const p = AI_PACKAGES.find((x) => x.id === t.package);
       expect(p, t.id).toBeDefined();
-      expect(t.install.claudeCode, t.id).toContain(`npx -y ${p!.npm} mcp`);
+      expect(t.install.claudeCode, t.id).toContain(`npx -y ${p!.npm}${p!.id === 'k-labor' ? `@${K_LABOR_RELEASE}` : ''} mcp`);
       if (t.install.remote) expect(t.install.remote, t.id).toBe(p!.remote);
     }
     for (const p of AI_PACKAGES) expect(AI_TOOLS.some((t) => t.package === p.id), p.id).toBe(true);
@@ -76,7 +79,7 @@ describe('AI 연결 도구 목록', () => {
     const remote = (id: string) => AI_TOOLS.find((t) => t.id === id)?.install?.remote;
     expect(AI_PACKAGES.find((p) => p.id === 'k-labor')?.remote).toBe('https://yellowenvelope.kr/api/mcp/mcp');
     for (const id of ['contract', 'calc', 'leave-tax', 'checks']) expect(remote(id), id).toBe('https://yellowenvelope.kr/api/mcp/mcp');
-    for (const id of ['insurance-forms', 'work-rules']) expect(remote(id), id).toBeUndefined();
+    for (const id of ['insurance-forms', 'work-rules', 'docs', 'law', 'office']) expect(remote(id), id).toBeUndefined();
     expect(remote('sanjae-apply')).toBe('https://sanjae-apply.vercel.app/api/mcp/mcp');
   });
 
@@ -84,6 +87,7 @@ describe('AI 연결 도구 목록', () => {
     const p = AI_PACKAGES.find((x) => x.id === 'k-labor')!;
     const pkg = JSON.parse(fs.readFileSync('tools/k-labor/package.json', 'utf8'));
     const srv = JSON.parse(fs.readFileSync('tools/k-labor/server.json', 'utf8'));
+    expect(pkg.version).toBe(K_LABOR_RELEASE);
     expect(pkg.name).toBe(p.npm);
     expect(pkg.mcpName).toBe(p.mcpName);
     expect(srv.name).toBe(p.mcpName);
@@ -95,6 +99,19 @@ describe('AI 연결 도구 목록', () => {
     expect(srv.packages).toHaveLength(1);
     expect(srv.packages[0]).toMatchObject({ registryType: 'npm', identifier: p.npm, version: pkg.version, transport: { type: 'stdio' } });
     expect(srv.remotes).toBeUndefined();
+    const groups = srv.packages[0].environmentVariables.find((v: { name: string }) => v.name === 'LLG_MCP_GROUPS');
+    expect(groups.description).toMatch(/\blaw\b/);
+  });
+
+  it('README의 Claude Code 명령도 PowerShell용 구분자와 복수 묶음 따옴표를 쓴다', () => {
+    const readme = fs.readFileSync('tools/k-labor/README.md', 'utf8');
+    const commands = readme.split('\n').filter((line) => line.trimStart().startsWith('claude mcp add ') && line.includes(' k-labor '));
+    expect(commands.length).toBeGreaterThan(0);
+    for (const cmd of commands) {
+      expect(cmd).toContain('"--" npx');
+      expect(cmd).toContain(`k-labor@${K_LABOR_RELEASE} mcp`);
+      if (cmd.includes(',')) expect(cmd).toMatch(/--groups "[\w,-]+"$/);
+    }
   });
 
   it('server-card.json 은 목록에서 만든 것과 같다', () => {

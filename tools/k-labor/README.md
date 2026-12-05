@@ -1,7 +1,7 @@
 # k-labor — 노동 업무 도구 (Korea Labor Tools)
 
 4대보험 신고서·근로계약서·노동 계산기·취업규칙 점검을 [일의 무늬](https://yellowenvelope.kr)가 만든 그대로 **내 PC 의 AI(Claude Code·Claude Desktop 등)** 에서 쓰도록 한 패키지로 묶은 로컬 MCP 서버입니다.
-도구는 **묶음(group)** 단위로 들어 있고, 필요한 묶음만 켤 수 있습니다. 묶음은 앞으로 늘어납니다.
+npm 0.3.3 설치판은 13개 묶음, 105개 도구를 등록합니다. 필요한 묶음만 켤 수 있습니다. 공개 원격은 별도 배포이며 고객 문서를 보내지 마세요. 2026년 12월 5일 운영 `tools/list` 기준 37개(Office 바이트 도구 11개 포함)입니다. 원격 Office는 작은 가상 표본 시험용(요청 64 KiB, 디코딩한 입력 파일 45 KiB, 파일 출력 5 MiB)이며 법제처 OC 조회와 육아기 근로시간 단축 급여는 PC 설치판에서 쓰세요.
 
 npm [`k-labor`](https://www.npmjs.com/package/k-labor) · 공식 MCP 레지스트리 이름 `io.github.seojaehong/k-labor` · 도구 안내 https://yellowenvelope.kr/ai-tools
 
@@ -14,14 +14,16 @@ Node.js 20 이상만 있으면 됩니다.
 ### Claude Code
 
 ```bash
-claude mcp add --scope user k-labor -- npx -y k-labor mcp
+claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp
 ```
 
 일부 묶음만 켜려면 `--groups` 를 붙입니다.
 
 ```bash
-claude mcp add --scope user k-labor -- npx -y k-labor mcp --groups nhis
+claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups nhis
 ```
+
+기존 등록에서 npm 인자만 `k-labor@0.3.3`으로 바꾸고 AI 앱을 재시작합니다. 그룹 설정과 환경변수는 유지합니다. `npx -y k-labor@0.3.3 --version`, `npx -y k-labor@0.3.3 --help`, `claude mcp list`로 확인합니다.
 
 ### 셸·스크립트에서 도구 하나 부르기 (`call`)
 
@@ -29,7 +31,7 @@ MCP 연결 없이 도구 하나를 바로 부릅니다. 인자는 JSON 파일로
 
 ```bash
 echo '{"unit":"hour","amount":10500}' > args.json
-npx -y k-labor call check_min_wage args.json --groups calc
+npx -y k-labor@0.3.3 call check_min_wage args.json --groups calc
 ```
 
 ### Claude Desktop
@@ -41,7 +43,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
   "mcpServers": {
     "k-labor": {
       "command": "npx",
-      "args": ["-y", "k-labor", "mcp"],
+      "args": ["-y", "k-labor@0.3.3", "mcp"],
       "env": {
         "POPBILL_LINK_ID": "내 링크아이디",
         "POPBILL_SECRET_KEY": "내 비밀키",
@@ -61,7 +63,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
 ```json
 {
   "mcpServers": {
-    "k-labor": { "command": "cmd", "args": ["/c", "npx", "-y", "k-labor", "mcp"] }
+    "k-labor": { "command": "cmd", "args": ["/c", "npx", "-y", "k-labor@0.3.3", "mcp"] }
   }
 }
 ```
@@ -179,7 +181,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
 - 없는 묶음 이름을 넣으면 서버가 뜨지 않고 있는 묶음 목록을 알려 줍니다.
 
 ```bash
-npx -y k-labor --help
+npx -y k-labor@0.3.3 --help
 ```
 
 ### docs 묶음 — 한글 읽기·채우기·되쓰기 (kordoc)
@@ -210,7 +212,7 @@ npx -y k-labor --help
 - 각 묶음 파일이 원격(HTTP)판에 실어도 되는 도구 목록을 내보냅니다 — `contractRemoteSafe`(설계·점검), `calcRemoteSafe`(전부). 파일을 쓰는 `make_contract_files` 는 `contractLocalOnly` 로 따로 표시했습니다.
 
 ```bash
-claude mcp add --scope user k-labor -- npx -y k-labor mcp --groups contract,calc
+claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups "contract,calc"
 ```
 
 > 「주4 월화수목 10:00~22:00, 휴게 155분, 공휴일 22일, 월 260만원으로 근로계약서 임금 구성 짜 줘.」
@@ -227,7 +229,7 @@ claude mcp add --scope user k-labor -- npx -y k-labor mcp --groups contract,calc
 - 원격(HTTP)판에 실어도 되는 도구 = `leaveRemoteSafe`·`taxRemoteSafe`·`dutiesRemoteSafe`(전부).
 
 ```bash
-claude mcp add --scope user k-labor -- npx -y k-labor mcp --groups calc,leave,tax,duties
+claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups "calc,leave,tax,duties"
 ```
 
 > 「2014년 1월 2일 입사, 2026년 7월 15일 퇴사, 퇴직금 6,000만원이면 퇴직소득세 얼마야?」
@@ -250,7 +252,7 @@ claude mcp add --scope user k-labor -- npx -y k-labor mcp --groups calc,leave,ta
 - 법령명·조문 원문·개정 요지는 법제처·사이트 자료 글자를 고치지 않고 싣습니다.
 
 ```bash
-claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --groups work-rules
+claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor@0.3.3 mcp --groups work-rules
 ```
 
 > 「우리 취업규칙(C:/규정/취업규칙.hwpx) 2024-03-01 개정본인데, 그 뒤 시행된 노동법 개정 반영됐는지 봐 줘. 법제처 최신 공포분도 같이.」
@@ -267,7 +269,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 - **원격(HTTP)판에 싣지 않습니다.** 법제처가 등록 IP 와 이용자별 OC 로만 받아, 서버 쪽 OC 를 어떻게 둘지 정하기 전까지 로컬 전용입니다.
 
 ```bash
-claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --groups "work-rules,law"
+claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor@0.3.3 mcp --groups "work-rules,law"
 ```
 
 > 「연차 사용촉진에 관한 고용노동부 행정해석 찾아서 회답 원문 보여 줘.」
@@ -354,7 +356,7 @@ npm.cmd pack --dry-run   # 올라갈 파일 확인
 
 - 새 묶음 = `groups/<이름>.mjs` 에 `register…(server)` 를 만들고 `server.mjs` 의 `GROUPS` 에 한 줄 더합니다.
 - `contract`·`calc` 묶음은 저장소 루트의 의존성(exceljs·jszip 등)을 함께 묶으므로, 빌드 전에 저장소 루트에서도 `npm.cmd ci` 를 해 둡니다.
-- 저장소 빌드본을 바로 등록할 때: `claude mcp add <이름> -s user -- node <이 폴더>/dist/server.mjs`
+- 저장소 빌드본을 바로 등록할 때: `claude mcp add <이름> -s user "--" node "<이 폴더>/dist/server.mjs"`
 
 ## 📄 라이선스
 
