@@ -18,7 +18,10 @@
 export const PASSWORD_FLAG = 'passwordProtected';
 
 // The review sidebar can make the iframe narrow even on a desktop.
-const narrowHost = "(window.frameElement?.ownerDocument.defaultView ?? window).matchMedia('(max-width: 600px)').matches";
+const hostWindow = '(window.frameElement?.ownerDocument.defaultView ?? window)';
+const narrowHost = `${hostWindow}.matchMedia('(max-width: 600px)').matches`;
+// Matches the single-column review layout in hwp-editor.css.
+const stackedReview = `${hostWindow}.matchMedia('(max-width: 860px)').matches`;
 
 const PATCHES = {
   'studio-mobile-open': {
@@ -33,11 +36,12 @@ const PATCHES = {
     replace: `if (fitBody && canvasView && pageInfo.bodyRight > pageInfo.bodyLeft && container.clientWidth > 0) {
       // Page geometry is in CSS pixels at 96 dpi. Preserve the saved fit mode.
       const bodyWidth = pageInfo.bodyRight - pageInfo.bodyLeft;
+      const leftGutter = 8;
       const minZoom = 9 / (10 * 96 / 72);
-      vm.setZoom(Math.max(container.clientWidth / bodyWidth, minZoom), CENTER_ZOOM_ANCHOR, mode);
+      vm.setZoom(Math.max((container.clientWidth - leftGutter) / bodyWidth, minZoom), CENTER_ZOOM_ANCHOR, mode);
       const layout = canvasView.getVirtualScroll();
       const pageLeft = layout.getPageLeftResolved(0, layout.getTotalWidth());
-      vm.setScrollLeft(pageLeft + pageInfo.bodyLeft * vm.getZoom());
+      vm.setScrollLeft(pageLeft + pageInfo.bodyLeft * vm.getZoom() - leftGutter);
       // A centered zoom can leave the opening lines above the viewport.
       vm.setScrollTop(layout.getPageOffset(0));
       return;
@@ -60,7 +64,7 @@ installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
   () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement, caretOffset) => {
   const input = inputHandler;
   if (!input) return false;
-  if (replacement === undefined) return input.focusReviewRange(start, end);
+  if (replacement === undefined) return input.focusReviewRange(start, end, true);
   if (replacement !== '' || caretOffset === undefined || editMode !== 'normal'
       || wasm.requiresPasswordForSave || (start.cellPath?.length ?? 0) > 1) return false;
   if (!input.focusReviewRange(start, end)) return false;
@@ -95,7 +99,7 @@ function getContext(): EditorContext {`,
   'studio-review-selection': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
     find: '  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {',
-    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition): boolean {
+    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition, revealEditor = false): boolean {
     if (this.isComposing) return false;
     this.exitFootnoteModeForBodyNavigation();
     if (this.cursor.isInHeaderFooter()) {
@@ -120,8 +124,12 @@ function getContext(): EditorContext {`,
     this.cursor.resetPreferredX();
     this.active = true;
     this.updateCaret();
-    if (${narrowHost}) this.scrollReviewSelectionIntoView();
-    return this.cursor.getRect() !== null;
+    if (this.cursor.getRect() === null) return false;
+    if (${stackedReview}) {
+      this.scrollReviewSelectionIntoView();
+      if (revealEditor) window.frameElement?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    }
+    return true;
   }
 
   private scrollReviewSelectionIntoView(): void {

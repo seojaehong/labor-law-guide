@@ -48,7 +48,14 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   await cards.first().waitFor({ timeout: 90000 });
   step('문서 종류', /^일반$/, await panel.locator('.he-genre b').innerText());
   step('살수와 마침표', /^2$/, String(await cards.count()));
-  await cards.filter({ hasText: '살수' }).click();
+  const spacing = cards.filter({ hasText: '살수' });
+  await spacing.scrollIntoViewIfNeeded();
+  const pageY = await p.evaluate(() => window.scrollY);
+  await spacing.click();
+  if (p.viewportSize()?.width === 1280) {
+    step('PC 카드 선택 전후 페이지 위치', /^true /,
+      await p.evaluate(before => `${window.scrollY === before} ${before} → ${window.scrollY}`, pageY));
+  }
   step('살수는 안내만', /^0$/, String(await change.count()));
   const punctuation = cards.filter({ hasText: '마침표' });
   await punctuation.focus();
@@ -156,10 +163,10 @@ async function verifyMobileLayout(p: Page, step: Step, out: string) {
         fontPx: 10 * 96 / 72 * zoom, scrollLeft: el.scrollLeft, scrollable: el.scrollWidth > el.clientWidth };
     }, info);
     const fits = narrowBody
-      ? Math.abs(geometry.scaledWidth - geometry.viewport) <= 1 && geometry.fontPx > 9
+      ? Math.abs(geometry.offset + geometry.scaledWidth - geometry.viewport) <= 1 && geometry.fontPx > 9
       : geometry.scaledWidth > geometry.viewport && Math.abs(geometry.fontPx - 9) < 0.01 && geometry.scrollable;
     step(narrowBody ? '비대칭 여백 문서의 본문 폭 맞춤' : '10pt 최소 크기와 가로 스크롤',
-      /^true /, `${fits && geometry.lineVisible && Math.abs(geometry.offset) <= 1} ${JSON.stringify(geometry)}`);
+      /^true /, `${fits && geometry.lineVisible && Math.abs(geometry.offset - 8) <= 1} ${JSON.stringify(geometry)}`);
   }
   const gaps = await frame.locator('#status-bar').evaluate(el => {
     const [page, section, mode] = ['#sb-page', '#sb-section', '#sb-mode'].map(id => el.querySelector(id)!.getBoundingClientRect());
@@ -167,19 +174,20 @@ async function verifyMobileLayout(p: Page, step: Step, out: string) {
   });
   step('쪽·구역·입력 상태 간격', /^true /, String(gaps.every(gap => gap >= 6)) + ' ' + gaps.join(', '));
   mkdirSync(out, { recursive: true });
-  const capture = async (name: string) => {
-    await p.locator('.he-frame').evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 120));
-    await p.screenshot({ path: join(out, name) });
-  };
-  await capture('mobile-fit-390.png');
+  await p.locator('.he-frame').evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 120));
+  await p.screenshot({ path: join(out, 'mobile-fit-390.png') });
   await frame.locator('#sb-zoom-display').click();
   await frame.locator('.zoom-dialog input[value="custom"]').check();
   const percent = frame.locator('input[aria-describedby="zoom-dialog-custom-error"]');
   await percent.fill('120');
   await percent.press('Enter');
   await frame.locator('#sb-zoom-val').filter({ hasText: '120%' }).waitFor();
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const cardPageY = await p.evaluate(() => window.scrollY);
+  await p.screenshot({ path: join(out, 'mobile-card-390.png') });
   await card.click();
-  const edges = await frame.locator('.selection-highlight:visible').first().evaluate(el => {
+  const highlight = frame.locator('.selection-highlight:visible').first();
+  const edges = await highlight.evaluate(el => {
     const view = el.closest('#scroll-container')!;
     const rect = el.getBoundingClientRect();
     const bounds = view.getBoundingClientRect();
@@ -189,7 +197,12 @@ async function verifyMobileLayout(p: Page, step: Step, out: string) {
       offset, width: rect.width, viewport: view.clientWidth, top: rect.top - bounds.top };
   });
   step('확대 후 선택 구절의 시작과 표시 가능한 폭', /"visible":true/, JSON.stringify(edges));
-  await capture('mobile-selection-390.png');
+  const mark = await highlight.boundingBox();
+  const viewport = p.viewportSize()!;
+  const selectedPageY = await p.evaluate(() => window.scrollY);
+  step('카드에서 본문으로 이동해 선택 시작 줄 표시', /^true /,
+    `${selectedPageY < cardPageY && mark !== null && mark.y >= 0 && mark.y + mark.height <= viewport.height} ${JSON.stringify({ cardPageY, selectedPageY, mark })}`);
+  await p.screenshot({ path: join(out, 'mobile-selection-390.png') });
 }
 
 async function verifyReviewEditing(p: Page, step: Step) {
