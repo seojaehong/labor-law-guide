@@ -294,6 +294,19 @@ describe('check_norms — 연결어미 뒤 쉼표', () => {
     expect(checkNorms(line, { checks: ['comma'] }).comma.hits).toEqual([]);
   });
 
+  it('수량 뒤 마지막 쉼표에는 경고하지 않는다', () => {
+    expect(checkNorms('| 2 이상, 1명 이상, |', { checks: ['comma'] }).comma.hits).toEqual([]);
+  });
+
+  it('한 칸에 수량과 조건절이 섞이면 조건절의 쉼표만 표시한다', () => {
+    const line = '| 5인 이상, 임금이 0인 이상, 지급한다 |';
+    expect(checkNorms(line, { checks: ['comma'] }).comma.hits).toMatchObject([{ word: '이상,', col: 17 }]);
+  });
+
+  it.each(['3만 원', '1억 원', '1억원'])('금액 범위 %s 뒤의 쉼표에는 경고하지 않는다', (amount) => {
+    expect(checkNorms(`| ${amount} 이상, 2만 원 미만 |`, { checks: ['comma'] }).comma.hits).toEqual([]);
+  });
+
   it('수량을 열거한 표에서도 조건절 뒤의 쉼표만 잡는다', () => {
     const text = '| 2 이상, 1명 이상, 3개 이상, 40% 이상, 기타 | 확정된 이상, 기록한다 |';
     expect(checkNorms(text, { checks: ['comma'] }).comma.hits).toMatchObject([

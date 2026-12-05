@@ -27,6 +27,12 @@ describe('도구 안내 페이지', () => {
     }
   });
 
+  it('개인정보 안내에 응답 텍스트의 가림 범위와 반환 파일의 원본 셀 값을 명시한다', () => {
+    const privacy = /<section id="privacy"[\s\S]*?<\/section>/.exec(read('k-labor'))?.[0];
+    expect(privacy).toMatch(/응답 텍스트에서만[^<.]*가립니다/);
+    expect(privacy).toMatch(/돌려받은 엑셀 파일에는[^<.]*원본 셀 값이 그대로 남습니다/);
+  });
+
   it('연결 방법 첫 문단에서 설치판 경로와 원격 문서 입출력을 구분한다', () => {
     const intro = /id="ways-h"[^<]*<\/h2><p>([^<]*)/.exec(read('k-labor'))?.[1];
     expect(intro).toMatch(/설치판.*파일 경로/);

@@ -111,6 +111,13 @@ describe('check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목�
     expect(r.items.numbers.changes[0]).toMatchObject({ kind: 'changed', value: { before: '30일', after: '5일' } });
   });
 
+  it('교차하는 반복 수치에서 마지막 원문 표기 1000원을 삭제로 보고한다', () => {
+    const numbers = run('1,000원 … 20원 … 1000원', '20원 … 1000원', 'general').items.numbers;
+    expect(numbers.changes).toMatchObject([
+      { kind: 'removed', value: { before: '1000원' } },
+    ]);
+  });
+
   it('표기만 바꾼 수치(천 단위 쉼표·날짜 점·앞자리 0)는 같은 값, 만·억 환산은 하지 않는다', () => {
     expect(run('금액은 1,000원이고 날짜는 2026. 03. 02.이다.', '금액은 1000원이고 날짜는 2026.3.2.이다.').items.numbers.status).toBe('보존됨');
     expect(run('금액은 1만 원이다.', '금액은 10,000원이다.').items.numbers.status).toBe('훼손');
