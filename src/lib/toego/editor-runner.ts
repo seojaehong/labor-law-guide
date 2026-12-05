@@ -84,6 +84,7 @@ export function createEditorRunner(engine: Engine, version: string) {
   } catch { stopWorker(); }
   return {
     ready,
+    checkSync: (input: CheckInput) => checkText(engine, input),
     check(input: CheckInput, signal?: AbortSignal): Promise<ToegoResult | undefined> {
       if (disposed || signal?.aborted) return Promise.resolve(undefined);
       cancelPending();

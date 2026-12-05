@@ -2,19 +2,21 @@ import type { HwpDocument } from '@rhwp/core';
 import { indexParagraphs, paragraphEntries, type IndexedPara, type ParaLoc, type CellStep } from '../../src/lib/hwp/para-index';
 import type { IssuedCard, LegacyReviewBridge, Review, ReviewBridge, ReviewTarget, RevealReviewLine } from '../../src/lib/toego/editor-review';
 import { legacyPrivacyText, readInSlices, reviewPrivacyText } from './review-text';
-import { makeReview } from '../../src/lib/toego/editor-review';
+import { joinParagraphs, makeReview, REVIEW_PROTOCOL_VERSION } from '../../src/lib/toego/editor-review';
 
 function* indexReview(doc: HwpDocument) {
   const rows: IndexedPara[] = [];
   const words: string[] = [];
   const controls = new Map<ParaLoc, number>();
+  let nestedControls = false;
   for (const row of paragraphEntries(doc)) {
+    if (row.loc.path.length && row.controls) nestedControls = true;
     rows.push(row);
     words.push(row.text);
     controls.set(row.loc, row.controls);
     yield;
   }
-  return { rows, text: words.join('\n'), controls };
+  return { rows, text: words.join('\n'), controls, nestedControls };
 }
 
 interface Position {
@@ -137,13 +139,16 @@ export function installReview(
     read(genre) {
       const { doc, documentId } = begin();
       const rows = indexParagraphs(doc);
-      const review = legacyAnalyze(rows, legacyPrivacyText(doc), genre);
+      const nestedControls = rows.some(row => row.loc.path.length > 0 && row.controls > 0);
+      const privacy = legacyPrivacyText(doc, joinParagraphs(rows), nestedControls);
+      const review = legacyAnalyze(rows, privacy, genre);
       return issue(review, new Map(rows.map(row => [row.loc, row.controls])), documentId);
     },
   };
   let analyze: Parameters<ReviewBridge['bindDocument']>[1];
   frame.llgReviewV2 = {
     ...actions,
+    protocolVersion: REVIEW_PROTOCOL_VERSION,
     version: frame.document?.querySelector<HTMLMetaElement>('meta[name="llg-studio-version"]')?.content ?? '',
     bindDocument(readOnly, callback) { bind(readOnly); analyze = callback; },
     async read(genre) {
@@ -153,7 +158,7 @@ export function installReview(
       const isCurrent = () => !signal.aborted && documentHandle() === doc;
       const index = await readInSlices(indexReview(doc), isCurrent);
       if (!index || !isCurrent()) return;
-      const privacy = await reviewPrivacyText(doc, isCurrent, index.text);
+      const privacy = await reviewPrivacyText(doc, isCurrent, index.text, index.nestedControls);
       if (privacy === undefined || !isCurrent()) return;
       const result = await analyze(index.text, privacy, genre, signal);
       if (result && isCurrent()) return issue(makeReview(index.rows, result, index.text), index.controls, documentId);

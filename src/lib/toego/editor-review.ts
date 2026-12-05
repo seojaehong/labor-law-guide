@@ -9,7 +9,9 @@ export type Review = ReturnType<typeof makeReview>;
 export type IssuedReview = Omit<Review, 'cards'> & { cards: IssuedCard[] };
 export type RevealReviewLine = (top: number, bottom: number) => void;
 type Analyze = (text: string, privacyText: string, genre: ToegoGenre, signal: AbortSignal) => Promise<ToegoResult | undefined>;
+export const REVIEW_PROTOCOL_VERSION = 2;
 export type ReviewBridge = {
+  protocolVersion: number;
   version: string;
   bindDocument(readOnly: boolean, analyze: Analyze): void;
   invalidate(): void;
@@ -20,7 +22,7 @@ export type ReviewBridge = {
   replace(card: IssuedCard): boolean;
 };
 
-export type LegacyReviewBridge = Omit<ReviewBridge, 'bindDocument' | 'read' | 'version'> & {
+export type LegacyReviewBridge = Omit<ReviewBridge, 'bindDocument' | 'read' | 'version' | 'protocolVersion'> & {
   bindDocument(readOnly: boolean, analyze: (rows: IndexedPara[], privacyText: string, genre: ToegoGenre) => Review): void;
   read(genre: ToegoGenre): IssuedReview;
 };

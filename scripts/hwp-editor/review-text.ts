@@ -1,5 +1,5 @@
 import type { HwpDocument } from '@rhwp/core';
-import type { CellStep } from '../../src/lib/hwp/para-index';
+import { cellParagraphEntries, paragraphEntries, type CellStep } from '../../src/lib/hwp/para-index';
 
 interface RootControl {
   ctrlId: string;
@@ -47,29 +47,30 @@ function nestedObjectWords(doc: HwpDocument, item: RenderedControl): string {
 }
 
 /** Additional text views for the privacy check only. Their offsets are not editable positions. */
-function* privacySteps(doc: HwpDocument, indexedText?: string): Generator<void, string> {
-  const controls: RootControl[] = JSON.parse(doc.getControls());
+function* privacySteps(doc: HwpDocument, indexedText?: string, nestedControls = true): Generator<void, string> {
   const parts: string[] = [];
-  yield;
-  // Plain body paragraphs are already indexed. Only the scan API visits all
-  // textboxes and other control sublists, including ones outside the rendered pages.
-  let bodyOnly = indexedText !== undefined;
-  for (const c of controls) {
-    if (c.ctrlId !== 'secd' && c.ctrlId !== 'cold') { bodyOnly = false; break; }
-    yield;
-  }
-  if (bodyOnly && indexedText !== undefined) {
-    parts.push(indexedText);
-  } else {
-    const scan: { text: string }[] = JSON.parse(doc.getScanItems());
+  if (indexedText === undefined) {
     const words: string[] = [];
-    for (const item of scan) {
-      words.push(item.text);
+    nestedControls = false;
+    for (const row of paragraphEntries(doc)) {
+      words.push(row.text);
+      if (row.loc.path.length && row.controls) nestedControls = true;
       yield;
     }
-    parts.push(words.join(''));
+    indexedText = words.join('\n');
   }
-  yield;
+  parts.push(indexedText);
+  const controls: RootControl[] = JSON.parse(doc.getControls());
+  // 0.8.7 has no ranged scan API. Keep the complete scan for sublists
+  // without a reliable model address, including nested drawing objects.
+  let needsScan = nestedControls && controls.some(c => c.ctrlId === 'tbl');
+  const covered = new Set(['secd', 'cold', 'head', 'foot', 'fn', 'en', 'eqed', 'form', 'tbl', 'gso']);
+  let drawingCount = 0;
+  for (const c of controls) {
+    if (!covered.has(c.ctrlId)) needsScan = true;
+    if (c.ctrlId === 'gso') drawingCount++;
+    yield;
+  }
 
   // Include odd/even variants even when the current document has no corresponding page.
   const headers: { items: { sectionIdx: number; isHeader: boolean; applyTo: number }[] } =
@@ -104,14 +105,36 @@ function* privacySteps(doc: HwpDocument, indexedText?: string): Generator<void, 
   }
 
   yield;
-  const objects: { para: number; controlIndex: number; kind: string }[] = JSON.parse(doc.getObjects());
+  const objects: { para: number; controlIndex: number; kind: string; listId: number | null }[] = JSON.parse(doc.getObjects());
   for (const o of objects) {
     yield;
     const s = starts.findLastIndex(start => start <= o.para);
     const p = o.para - starts[s];
-    if (o.kind === 'picture') parts.push(objectWords(doc.getPictureProperties(s, p, o.controlIndex)));
-    if (o.kind === 'shape') parts.push(objectWords(doc.getShapeProperties(s, p, o.controlIndex)));
-    if (o.kind === 'table') parts.push(objectWords(doc.getTableProperties(s, p, o.controlIndex)));
+    if (o.kind === 'table' || o.kind === 'shape' || o.kind === 'picture') {
+      const props = o.kind === 'table' ? doc.getTableProperties(s, p, o.controlIndex)
+        : o.kind === 'shape' ? doc.getShapeProperties(s, p, o.controlIndex) : doc.getPictureProperties(s, p, o.controlIndex);
+      parts.push(objectWords(props));
+      if (JSON.parse(props).hasCaption) needsScan = true;
+      if (o.kind !== 'table') drawingCount--;
+      if (o.kind === 'shape') {
+        if (o.listId == null) { needsScan = true; continue; }
+        const cell = { controlIndex: o.controlIndex, cellIndex: 0, cellParaIndex: 0 };
+        for (const row of cellParagraphEntries(doc, s, p, [cell])) {
+          parts.push(row.text);
+          if (row.controls) needsScan = true;
+          yield;
+        }
+      }
+    }
+  }
+  if (needsScan || drawingCount !== 0) {
+    const scan: { text: string }[] = JSON.parse(doc.getScanItems());
+    const words: string[] = [];
+    for (const item of scan) {
+      words.push(item.text);
+      yield;
+    }
+    parts.push(words.join(''));
   }
   yield;
   const fields: { fieldId: number; fieldType: string; cellField: boolean; guide: string; name: string; value: string; command: string }[] =
@@ -164,8 +187,8 @@ function* privacySteps(doc: HwpDocument, indexedText?: string): Generator<void, 
 }
 
 /** The old host reads synchronously. Both hosts consume the same privacy views. */
-export function legacyPrivacyText(doc: HwpDocument): string {
-  const steps = privacySteps(doc);
+export function legacyPrivacyText(doc: HwpDocument, text?: string, nestedControls?: boolean): string {
+  const steps = privacySteps(doc, text, nestedControls);
   let step = steps.next();
   while (!step.done) step = steps.next();
   return step.value;
@@ -183,6 +206,6 @@ export async function readInSlices<T>(steps: Generator<void, T>, isCurrent: () =
   }
 }
 
-export function reviewPrivacyText(doc: HwpDocument, isCurrent = () => true, indexedText?: string) {
-  return readInSlices(privacySteps(doc, indexedText), isCurrent);
+export function reviewPrivacyText(doc: HwpDocument, isCurrent = () => true, indexedText?: string, nestedControls?: boolean) {
+  return readInSlices(privacySteps(doc, indexedText, nestedControls), isCurrent);
 }

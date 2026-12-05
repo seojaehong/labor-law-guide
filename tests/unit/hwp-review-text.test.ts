@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { HwpDocument, initSync } from '@rhwp/core';
 import { indexParagraphs } from '../../src/lib/hwp/para-index';
 import { joinParagraphs, makeReview } from '../../src/lib/toego/editor-review';
@@ -52,6 +52,17 @@ it.each(areas)('stops the first check and recheck with a marker only in %s', asy
   } finally { doc.free(); }
 });
 
+it.each(['header', 'even footer', 'cell', 'textbox'] as const)('reads %s without serializing the full scan', async area => {
+  const doc = HwpDocument.createEmpty();
+  try {
+    doc.insertText(0, 0, 0, '가다 . 뒤');
+    writeMarker(doc, area);
+    const scan = vi.spyOn(doc, 'getScanItems');
+    expect(await reviewPrivacyText(doc)).toContain(marker);
+    expect(scan).not.toHaveBeenCalled();
+  } finally { doc.free(); }
+});
+
 it('reads a note after a logical section break in a single physical WASM section', async () => {
   const doc = HwpDocument.createEmpty();
   try {
@@ -92,7 +103,9 @@ it.each(['picture', 'shape', 'field memo'] as const)('checks the model text of %
 it('yields before scanning all 50,000 privacy entries and checks the round on resume', async () => {
   const doc = HwpDocument.createEmpty();
   try {
-    doc.getScanItems = () => JSON.stringify(Array.from({ length: 50000 }, () => ({ text: 'abc' })));
+    doc.getParagraphCount = () => 50_000;
+    doc.getParagraphLength = () => 0;
+    doc.getControlTextPositions = () => '[]';
     let headersRead = false;
     doc.getHeaderFooterList = () => { headersRead = true; return '{"items":[]}'; };
     let current = true;

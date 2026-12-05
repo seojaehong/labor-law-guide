@@ -28,7 +28,7 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   const change = panel.locator('.he-replace');
   const open = p.locator('.he-btn-primary').first();
   await open.waitFor();
-  await p.waitForFunction(() => !document.querySelector<HTMLButtonElement>('.he-btn-primary')?.disabled);
+  await p.locator('.he-review[data-engine-ready="true"]').waitFor();
   const ready = await panel.getAttribute('data-engine-ready');
   step('파일 선택 전 퇴고 준비', /^true$/, String(ready));
   const origin = new URL(p.url()).origin;

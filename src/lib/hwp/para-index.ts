@@ -71,23 +71,24 @@ function cellTables(d: Doc, s: number, p: number, path: CellStep[]): { tables: T
   return { tables, controls };
 }
 
+export function* cellParagraphEntries(d: Doc, s: number, p: number, cell: CellStep[]): Generator<IndexedPara> {
+  const n = d.getCellParagraphCountByPath(s, p, json(cell));
+  for (let k = 0; k < n; k++) {
+    const path = withPara(cell, k);
+    const len = d.getCellParagraphLengthByPath(s, p, json(path));
+    const { tables, controls } = cellTables(d, s, p, path);
+    yield { text: len ? d.getTextInCellByPath(s, p, json(path), 0, len) : '', loc: { section: s, para: p, path }, controls };
+    for (const t of tables) for (let c = 0; c < t.cells; c++) yield* cellParagraphEntries(d, s, p, [...path, { controlIndex: t.controlIndex, cellIndex: c, cellParaIndex: 0 }]);
+  }
+}
+
 export function* paragraphEntries(d: Doc): Generator<IndexedPara> {
-  function* walkCell(s: number, p: number, cell: CellStep[]): Generator<IndexedPara> {
-    const n = d.getCellParagraphCountByPath(s, p, json(cell));
-    for (let k = 0; k < n; k++) {
-      const path = withPara(cell, k);
-      const len = d.getCellParagraphLengthByPath(s, p, json(path));
-      const { tables, controls } = cellTables(d, s, p, path);
-      yield { text: len ? d.getTextInCellByPath(s, p, json(path), 0, len) : '', loc: { section: s, para: p, path }, controls };
-      for (const t of tables) for (let c = 0; c < t.cells; c++) yield* walkCell(s, p, [...path, { controlIndex: t.controlIndex, cellIndex: c, cellParaIndex: 0 }]);
-    }
-  };
   for (let s = 0; s < d.getSectionCount(); s++) {
     for (let p = 0; p < d.getParagraphCount(s); p++) {
       const n = d.getParagraphLength(s, p);
       const { tables, controls } = bodyTables(d, s, p);
       yield { text: n ? d.getTextRange(s, p, 0, n) : '', loc: { section: s, para: p, path: [] }, controls };
-      for (const t of tables) for (let c = 0; c < t.cells; c++) yield* walkCell(s, p, [{ controlIndex: t.controlIndex, cellIndex: c, cellParaIndex: 0 }]);
+      for (const t of tables) for (let c = 0; c < t.cells; c++) yield* cellParagraphEntries(d, s, p, [{ controlIndex: t.controlIndex, cellIndex: c, cellParaIndex: 0 }]);
     }
   }
 }
