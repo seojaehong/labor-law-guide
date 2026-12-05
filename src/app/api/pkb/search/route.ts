@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 // PKB 검색 + RAG API
 // POST /api/pkb/search
 //   body: { query: string, k?: number, folder?: string, withAnswer?: boolean }
@@ -35,10 +36,15 @@ function isAuthorized(req: Request): boolean {
 }
 
 export async function POST(req: Request) {
+  return withToolUsage('pkb-search', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: Request, usage: UsageContext) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   if (!supabaseAdmin) {
+    usage.setOutcome('error', 'not_configured');
     return NextResponse.json({ error: 'supabase admin not configured' }, { status: 500 });
   }
 
@@ -59,6 +65,7 @@ export async function POST(req: Request) {
   try {
     queryEmbedding = await embedQuery(query);
   } catch (e) {
+    usage.setOutcome('error', 'upstream_failed');
     return NextResponse.json({ error: 'embed failed', detail: String(e) }, { status: 500 });
   }
 
@@ -69,6 +76,7 @@ export async function POST(req: Request) {
     filter_folder: folder,
   });
   if (error) {
+    usage.setOutcome('error', 'upstream_failed');
     return NextResponse.json({ error: 'search rpc failed', detail: error.message }, { status: 500 });
   }
   const chunks = (rows || []) as Chunk[];
@@ -111,7 +119,9 @@ ${ctx}
     const cand = result.response.candidates?.[0];
     const parts = cand?.content?.parts || [];
     answer = parts.map((p) => (typeof p === 'object' && 'text' in p ? p.text : '')).join('').trim();
+    if (!answer) usage.setOutcome('error', 'upstream_failed');
   } catch (e) {
+    usage.setOutcome('error', 'upstream_failed');
     answer = `(LLM 답변 생성 실패: ${String(e).slice(0, 120)})`;
   }
 

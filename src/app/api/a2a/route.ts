@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 // A2A(Agent2Agent) 공개 수신구 — POST /api/a2a
 //
 // 왜 여기인가. 2026-11-25 결정.
@@ -59,8 +60,15 @@ async function lookup(query: string) {
 }
 
 export async function POST(req: Request) {
+  return withToolUsage('a2a-search', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: Request, usage: UsageContext) {
   // 토큰이 설정돼 있지 않으면 **닫는다.** 빈 문자열 비교로 통과하면 공개 수신구가 무인증이 된다.
-  if (!TOKEN) return rpcErr(null, -32060, 'endpoint disabled', 503);
+  if (!TOKEN) {
+    usage.setOutcome('error', 'not_configured');
+    return rpcErr(null, -32060, 'endpoint disabled', 503);
+  }
   const auth = req.headers.get('authorization') || '';
   if (auth !== `Bearer ${TOKEN}`) return rpcErr(null, -32050, 'unauthorized', 401);
 
@@ -71,6 +79,7 @@ export async function POST(req: Request) {
   try {
     body = JSON.parse(raw);
   } catch {
+    usage.setOutcome('error', 'parse_failed');
     return rpcErr(null, -32700, 'parse error');
   }
   const id = body.id ?? null;
@@ -80,11 +89,13 @@ export async function POST(req: Request) {
   const ipKey = hashIp(extractIp(req));
   const rl = await incrRateLimit('ip', `a2a:${ipKey}`, PER_DAY);
   if (rl.failed || !rl.allowed) {
+    if (rl.failed) usage.setOutcome('error', 'upstream_failed');
     return rpcErr(id, -32070, rl.failed ? 'rate limiter unavailable' : 'rate limited', 429);
   }
 
   const method = body.method;
   if (method !== 'message/send' && method !== 'SendMessage') {
+    usage.setOutcome('error', 'invalid_request');
     return rpcErr(id, -32601, 'method not found. 이 수신구는 조회만 한다(message/send)');
   }
 
@@ -95,9 +106,13 @@ export async function POST(req: Request) {
     .map((p) => (typeof p.text === 'string' ? p.text : ''))
     .join('\n')
     .trim();
-  if (!text) return rpcErr(id, -32602, 'message.parts[].text 가 비어 있다');
+  if (!text) {
+    usage.setOutcome('error', 'invalid_request');
+    return rpcErr(id, -32602, 'message.parts[].text 가 비어 있다');
+  }
 
   const { kinds, safe } = await lookup(text);
+  if (safe.length >= 2 && Object.keys(kinds).length < Object.keys(FN).length) usage.setOutcome('error', 'upstream_failed');
   const total = Object.values(kinds).reduce((n, v) => n + v.length, 0);
 
   const taskId = `task-${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;

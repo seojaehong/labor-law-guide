@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcWeeklyHoliday } from '@/lib/calc/weekly-holiday';
 import { rateOn } from '@/content/rates';
@@ -28,9 +29,10 @@ export default function WeeklyHolidayClient() {
   const out = useMemo(() => {
     // 시급은 10억원까지(실수령액 계산기와 같은 한도). 빈칸·0 은 계산하지 않고 알린다 — 계산식은 그대로다
     const bad = wonInputError('시급', wage, { required: true });
-    if (bad) return { error: bad };
+    if (bad) return { error: bad, attempted: false };
     try {
       return {
+        attempted: true,
         r: calcWeeklyHoliday({
           hourlyWage: num(wage),
           weeklyHours: num(weekly),
@@ -40,15 +42,17 @@ export default function WeeklyHolidayClient() {
         }),
       };
     } catch (e) {
-      return { error: (e as Error).message };
+      return { error: (e as Error).message, attempted: true };
     }
   }, [wage, weekly, attended, days, span]);
 
   const wageNote = defaultWageNote(minRate);
+  const ready = out.attempted && !!weekly.trim() && !!days.trim();
+  const markEdited = useCalculationUsage('weekly-holiday-pay', ready, 'r' in out ? 'ok' : 'error');
   return (
     <ToolSplit
       inputs={
-      <section className={`${card} grid gap-4 sm:grid-cols-2`}>
+      <section onChangeCapture={markEdited} className={`${card} grid gap-4 sm:grid-cols-2`}>
         <div>
           <label className={`${small} block`} style={muted}>
             시급(원)
@@ -90,7 +94,7 @@ export default function WeeklyHolidayClient() {
       <FoldedDetail summary="더 정확히 — 통상근로자 근무일 수와 계산식">
         <label className={`${small} block max-w-xs`} style={muted}>
           같은 일을 하는 정규 직원의 1주 근무일 수
-          <input inputMode="numeric" className={inputCls} value={days} onChange={(e) => setDays(e.target.value)} />
+          <input inputMode="numeric" className={inputCls} value={days} onChange={(e) => { markEdited(); setDays(e.target.value); }} />
         </label>
         <ul className={`${small} list-disc space-y-1 pl-5`} style={muted}>
           <li>주휴수당 = 시급 × 1일 소정근로시간</li>

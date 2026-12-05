@@ -1,5 +1,6 @@
 'use client';
 
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Download, FileUp, RotateCcw, Undo2, Replace } from 'lucide-react';
@@ -58,10 +59,12 @@ export default function HwpToolClient() {
       original.current = bytes;
       setName(f.name); setKind(doc.kind); setBlocked(doc.saveBlocked); setSteps([]); setShown(PAGE_BATCH);
       swap(doc, PAGE_BATCH);
+      recordBrowserToolUsage('hwp', 'ok');
       setMsg(doc.saveBlocked
         ? { kind: 'error', text: `${f.name} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 보기와 글자 복사만 됩니다` }
         : { kind: 'info', text: `${f.name} — ${doc.pageCount}쪽을 열었습니다` });
     } catch (e) {
+      recordBrowserToolUsage('hwp', 'error');
       setMsg({ kind: 'error', text: (e as Error).message });
     } finally { setBusy(false); }
   };
@@ -100,11 +103,17 @@ export default function HwpToolClient() {
   const onSave = async (k: HwpKind) => {
     const doc = docRef.current;
     if (!doc) return;
-    const { editedName } = await import('@/lib/hwp/hwp-doc');
-    const blob = new Blob([doc.export(k).slice()], { type: 'application/octet-stream' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = editedName(name, k); a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    try {
+      const { editedName } = await import('@/lib/hwp/hwp-doc');
+      const blob = new Blob([doc.export(k).slice()], { type: 'application/octet-stream' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = editedName(name, k); a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      recordBrowserToolUsage('hwp', 'ok');
+    } catch (error) {
+      recordBrowserToolUsage('hwp', 'error');
+      throw error;
+    }
   };
 
   return (

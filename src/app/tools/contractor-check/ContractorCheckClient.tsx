@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { checkItems, compareTakeHome, QUESTIONS, SOURCES, type Answer, type Answers } from '@/lib/calc/contractor-check';
 import FoldedDetail from '@/components/tool/FoldedDetail';
@@ -33,8 +34,9 @@ export default function ContractorCheckClient() {
     }
   }, [pay, meal, family, today]);
 
+  const markEdited = useCalculationUsage('contractor-check', Boolean(out.r) || Object.keys(answers).length > 0);
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <h2 className={heading} style={ink}>① 실제로 일한 모습 대조</h2>
       <section className={`${card} space-y-4`}>
         {QUESTIONS.map((q) => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcRetirementTax } from '@/lib/calc/retirement-tax';
 import FoldedDetail from '@/components/tool/FoldedDetail';
@@ -40,8 +41,9 @@ export default function RetirementTaxClient() {
   const r = 'r' in out ? out.r : undefined;
   const p = num(pay);
 
+  const markEdited = useCalculationUsage('retirement-tax', Boolean(r));
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>
         <label className={`${small} sm:col-span-2`} style={muted}>
           퇴직급여(원)

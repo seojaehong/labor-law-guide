@@ -3,6 +3,7 @@
 // 퇴고 체험 — 글을 받아 브라우저 안에서 엔진 판정(engine.bundle.mjs = 엔진 checkProse·checkNorms 묶음)을 돌리고,
 // 걸린 곳을 원문에 칠하고 목록으로 보여 준다. 글은 이 컴포넌트 밖(서버·저장소·주소·분석)으로 나가지 않는다 —
 // fetch·저장 API 를 부르지 않고 <form> 제출도 쓰지 않는다(분석 도구의 양식 추적에도 걸리지 않게).
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useMemo, useRef, useState } from 'react';
 import { runToegoBrowser, type ToegoResult } from '@/lib/toego/engine.bundle.mjs';
 import { CHECKS, collectMarks, segments, type CheckKey, type Mark } from '@/lib/toego/highlight';
@@ -53,7 +54,12 @@ export default function ToegoTrial() {
     // 「점검 중입니다」가 먼저 그려지게 한 박자 미룬다(긴 글은 수백 ms 걸린다)
     window.setTimeout(() => {
       try {
-        setChecked({ text: t, genre: g, result: runToegoBrowser({ text: t, genre: g }) });
+        const result = runToegoBrowser({ text: t, genre: g });
+        setChecked({ text: t, genre: g, result });
+        recordBrowserToolUsage('toego', result.ok ? 'ok' : 'error');
+      } catch (error) {
+        recordBrowserToolUsage('toego', 'error');
+        throw error;
       } finally {
         setRunning(false);
       }

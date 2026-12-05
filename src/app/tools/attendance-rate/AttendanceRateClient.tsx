@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcAttendanceRate, CAUSE_IDS, CAUSES, monthlyLeaveDay, type AttendanceCause } from '@/lib/calc/attendance-rate';
 import ResultBlock from '@/components/tool-result/ResultBlock';
@@ -54,8 +55,9 @@ export default function AttendanceRateClient() {
   const r = 'r' in out ? out.r! : null;
   const showMonth = !!r && (r.status === 'under1y' || r.primary?.status === 'monthly' || r.alt?.status === 'monthly');
 
+  const markEdited = useCalculationUsage('attendance-rate', Boolean(r));
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>
         <label className={small} style={muted}>
           입사일

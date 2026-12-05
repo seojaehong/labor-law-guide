@@ -370,7 +370,7 @@ export async function lookupLawArticle(input: {
   law: string;
   article: number;
   sub?: number;
-}) {
+}, onLookupFailure?: () => void) {
   const label = `제${input.article}조${input.sub ? `의${input.sub}` : ''}`;
   const { data, error } = await db
     .from('law_articles')
@@ -387,6 +387,7 @@ export async function lookupLawArticle(input: {
     .limit(1);
 
   const row = (data as LawArticleRow[] | null)?.[0];
+  if (error) onLookupFailure?.();
   if (error || !row) {
     return {
       exists: false,

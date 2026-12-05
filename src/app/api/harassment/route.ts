@@ -1,9 +1,14 @@
+import { withToolUsage } from '@/lib/usage/server';
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase-server";
 
 const PAGE_SIZE = 20;
 
 export async function GET(req: NextRequest) {
+  return withToolUsage('harassment', 'web-api', () => handle(req), { signal: req.signal });
+}
+
+async function handle(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const page = Number(searchParams.get("page") || "0");

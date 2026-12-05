@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { supabase } from '@/lib/supabase';
@@ -230,6 +231,10 @@ function buildQuery(b: Body, checks: Check[]): string {
 }
 
 export async function POST(req: NextRequest) {
+  return withToolUsage('severance-context', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: NextRequest, usage: UsageContext) {
   let body: Body;
   try {
     body = (await req.json()) as Body;
@@ -241,6 +246,7 @@ export async function POST(req: NextRequest) {
   // 계산을 쓰지 못하게 막는 것은 과하다.
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const limited = overLimit(ip);
+  if (limited) usage.setOutcome('limited', 'rate_limited');
 
   const checks = buildChecks(body);
   const query = buildQuery(body, checks);
@@ -270,6 +276,7 @@ export async function POST(req: NextRequest) {
     faq: Array<{ id: number; question: string; url: string }>;
   } = { interpretations: [], faq: [] };
 
+  if (!embedding && !limited) usage.setOutcome('error', process.env.OPENAI_API_KEY ? 'upstream_failed' : 'not_configured');
   if (embedding && !limited) {
     const [interp, faq] = await Promise.all([
       // 유사도 하한 0.50 — **챗봇(0.35)보다 높게 잡았다.**
@@ -286,6 +293,7 @@ export async function POST(req: NextRequest) {
         max_results: 100, canonical_only: false,
       }),
     ]);
+    if (interp.error || faq.error) usage.setOutcome('error', 'upstream_failed');
     if (!interp.error) {
       for (const it of (interp.data ?? []) as Array<Record<string, string>>) {
         sources.interpretations.push({

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -131,8 +132,9 @@ export default function ExitEmployerClient() {
 
   const doneCount = steps.filter(s => done[s.id]).length;
 
+  const markEdited = useCalculationUsage('exit-employer', Boolean(dates) && !hireAfter);
   return (
-    <div className="ee">
+    <div onChangeCapture={markEdited} className="ee">
       <div className="ee-wrap">
         <header className="ee-hero">
           <div className="ee-eyebrow">사업장용 · 법제처 현행 법령 원문 기준 · {CHECKED} 확인</div>

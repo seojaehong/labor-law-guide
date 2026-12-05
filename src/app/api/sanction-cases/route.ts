@@ -1,3 +1,4 @@
+import { withToolUsage } from '@/lib/usage/server';
 // 양정 사례 API — 1차는 우리만(SANCTION_API_TOKEN). 토큰이 틀리면 DB 를 부르지 않는다.
 import { NextResponse } from 'next/server';
 import { fetchSanctionCases } from '@/lib/sanction-cases';
@@ -10,6 +11,10 @@ export const runtime = 'nodejs';
 const noStore = { 'cache-control': 'no-store' };
 
 export async function GET(request: Request) {
+  return withToolUsage('sanction-cases', 'web-api', () => handle(request), { signal: request.signal });
+}
+
+async function handle(request: Request) {
   if (!sanctionAuthorized(request)) return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: noStore });
   const p = new URL(request.url).searchParams;
   const type = p.get('type') ?? '';

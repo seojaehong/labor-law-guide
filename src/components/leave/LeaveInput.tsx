@@ -1,5 +1,6 @@
 "use client";
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { compareRow } from "@/lib/leave/annual-leave";
@@ -224,8 +225,9 @@ export function LeaveInput() {
   const noRecord = ok.filter((x) => x.row.recordedDays === null && !x.row.recordedRaw);
   const comparedCount = withRecorded.length;
 
+  const markEdited = useCalculationUsage('leave', usable.length > 0);
   return (
-    <section className="lv-input">
+    <section onChangeCapture={markEdited} className="lv-input">
       <div className="lv-input__privacy">
         붙여넣은 내용과 엑셀 파일은 <strong>브라우저 안에서만</strong> 처리됩니다 — 서버로 올라가지 않습니다. 
       </div>
@@ -261,7 +263,7 @@ export function LeaveInput() {
         >
           빈 서식 내려받기
         </button>
-        <button type="button" className="lv-input__btn is-ghost" onClick={() => setText(SAMPLE)}>
+        <button type="button" className="lv-input__btn is-ghost" onClick={() => { markEdited(); setText(SAMPLE); }}>
           예시 채우기
         </button>
         {text && (

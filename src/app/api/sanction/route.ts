@@ -1,3 +1,4 @@
+import { startToolUsage } from '@/lib/usage/server';
 import { activeConversation, conversationQuery } from '@/lib/ai/conversation-query';
 import { NextRequest, NextResponse } from 'next/server';
 import { extractTags, searchCases } from '@/lib/ai/retrieval';
@@ -182,11 +183,13 @@ function validateMessages(messages: unknown): { valid: true; messages: { role: s
 }
 
 export async function POST(req: NextRequest) {
+  const usage = startToolUsage('sanction', 'web-api', { signal: req.signal });
   // LLM 실패 시 catch에서 raw 검색 결과 보존용 (UX 안전장치)
   let retrievalCache: { tags: string[]; cases: unknown[]; comparison: ComparisonMeta | null } | null = null;
 
   try {
     if (!GEMINI_API_KEY && !OPENAI_API_KEY && !ANTHROPIC_API_KEY) {
+      usage.finish('error', 'not_configured');
       return NextResponse.json({ content: 'AI 서비스가 준비되지 않았습니다 (LLM 키 부재).', tags: [], cases: [] });
     }
 
@@ -211,12 +214,14 @@ export async function POST(req: NextRequest) {
 
     const validation = validateMessages(candidateMessages);
     if (!validation.valid) {
+      usage.finish('error', 'invalid_request');
       return NextResponse.json({ content: validation.error, tags: [], cases: [], comparison: null }, { status: 400 });
     }
 
     const { messages } = validation;
     const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
     if (!lastUserMsg) {
+      usage.finish('error', 'invalid_request');
       return NextResponse.json({ content: '질문을 입력해주세요.', tags: [], cases: [], comparison: null }, { status: 400 });
     }
 
@@ -243,6 +248,7 @@ export async function POST(req: NextRequest) {
       searchCases(tags, searchQuery),
       faqWithTimeout,
     ]);
+    if (retrieval.degraded) usage.setOutcome('error', 'upstream_failed');
     _t.search = Date.now() - t_search;
     const faqContext = faqResult.context;
     const topFaqIds = faqResult.topIds;
@@ -303,6 +309,7 @@ export async function POST(req: NextRequest) {
             });
 
             if (!resp.body) {
+              usage.finish('error', 'upstream_failed');
               controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', content: '응답 생성에 실패했습니다.' })}\n\n`));
               controller.close();
               return;
@@ -347,13 +354,16 @@ export async function POST(req: NextRequest) {
             // 카드·쟁점·차이·체크리스트는 모두 DB 산출물이다. LLM 이 바꾸지 않는다.
             const finalComparison = comparison;
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'done', content: analysis, comparison: finalComparison, provider })}\n\n`));
+            usage.finish();
           } catch (error) {
+            usage.finish('error', 'upstream_failed');
             const safeTail = citationGuard.flush();
             if (safeTail) controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'delta', text: safeTail })}\n\n`));
             controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'error', content: error instanceof ProviderCompletionError ? error.message : '응답 생성이 지연되고 있습니다.', error_code: error instanceof ProviderCompletionError ? error.code : 'stream_failed' })}\n\n`));
           }
           controller.close();
         },
+        cancel() { usage.finish('error', 'cancelled'); },
       });
 
       return new Response(stream, {
@@ -378,6 +388,7 @@ export async function POST(req: NextRequest) {
     // 카드·쟁점·차이·체크리스트는 모두 DB 산출물이다. LLM 이 바꾸지 않는다.
     const finalComparison = comparison;
 
+    usage.finish();
     return NextResponse.json({
       content: analysis,
       tags: retrieval.tags,
@@ -388,6 +399,7 @@ export async function POST(req: NextRequest) {
       faqs: faqEntries,
     });
   } catch (error) {
+    usage.finish('error', error instanceof SyntaxError ? 'invalid_request' : 'upstream_failed');
     const isTimeout = error instanceof Error && error.name === 'TimeoutError';
     const llmFailedButHasResults = retrievalCache && (retrievalCache.cases?.length ?? 0) > 0;
 

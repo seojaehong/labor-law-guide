@@ -53,6 +53,7 @@ export interface PreciseResult {
   rows: Row[];
   articles: number;
   flagged: number;
+  failedArticles: number;
 }
 
 export async function precisePipeline(input: PreciseInput, ruleSpecs: RuleSpec[],
@@ -73,7 +74,7 @@ export async function precisePipeline(input: PreciseInput, ruleSpecs: RuleSpec[]
       hits.delete(k);
     }
   }
-  const judged = await judgeAll(pairs, drops, hits, { ...opts, headcount: input.headcount ?? '', focus: input.focus ?? '' }); // opts.signal = 요청 전체 시간 상한
+  const { findings: judged, failedArticles } = await judgeAll(pairs, drops, hits, { ...opts, headcount: input.headcount ?? '', focus: input.focus ?? '' }); // opts.signal = 요청 전체 시간 상한
   const dups = duplicated(pairs.map((p) => p.no));
   const rows: Row[] = [];
   for (const p of pairs) {
@@ -87,7 +88,7 @@ export async function precisePipeline(input: PreciseInput, ruleSpecs: RuleSpec[]
     rows.push({ 조문: '신설 필요', 현행: '', 개정안: '', '개정 사유': h.topic, '근거·시행일': basisOf([h]),
       불이익변경: hasOld ? '해당 없음' : NO_BASELINE, '점검 결과': '추가 확인', '운영 메모': h.negated ? NEGATED_NOTE : '', '제안 문안': '' });
   }
-  return { rows, articles: pairs.length, flagged: rows.length };
+  return { rows, articles: pairs.length, flagged: rows.length, failedArticles };
 }
 
 /** 불이익변경 칸. 종전 규칙이 없으면 판단과 무관하게 「비교 불가 — 종전 규칙 미제공」이다(대조하지 않은 것을 「해당 없음」으로 쓰지 않는다).

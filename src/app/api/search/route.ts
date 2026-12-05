@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 import { startServiceObservation } from '@/lib/observations/service-completion';
 import { NextRequest, NextResponse } from 'next/server';
 import type { DecisionResult, ReasonCategory } from '@/lib/types';
@@ -10,6 +11,10 @@ function asMode(value: string | null): SearchMode {
 }
 
 export async function GET(req: NextRequest) {
+  return withToolUsage('search', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: NextRequest, usage: UsageContext) {
   const observation = startServiceObservation('case_search', req.signal, () => 'retrieval');
   try {
     const { searchParams } = new URL(req.url);
@@ -34,11 +39,13 @@ export async function GET(req: NextRequest) {
     const expected = mode === 'compare' ? 2 : 1;
     const resultCount = (baselineFailed ? 0 : payload.baseline?.items.length ?? 0)
       + (candidateFailed ? 0 : payload.candidate?.items.length ?? 0);
+    if (bucketErrors || secondaryFailed) usage.setOutcome('error', 'upstream_failed');
     observation.finish({ stage: bucketErrors || secondaryFailed ? 'retrieval' : 'completed',
       outcome: bucketErrors === expected ? 'failure' : bucketErrors || secondaryFailed ? 'partial_failure' : 'success',
       error_code: bucketErrors || secondaryFailed ? 'search_failed' : 'none', result_count: bucketErrors === expected ? null : resultCount });
     return NextResponse.json(payload);
   } catch (error) {
+    usage.setOutcome('error', 'upstream_failed');
     observation.finish({stage:'retrieval',outcome:'failure',error_code:'search_failed',result_count:null});
     return NextResponse.json(
       {

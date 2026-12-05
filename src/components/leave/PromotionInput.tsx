@@ -1,5 +1,6 @@
 "use client";
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from "react";
 
 import { scheduleStatusLabel } from "@/lib/leave/leave-promotion";
@@ -31,8 +32,9 @@ export function PromotionInput() {
     });
   }, [usagePeriodEnd, kind, sentOn, receivedOn, repliedOn, secondOn]);
 
+  const markEdited = useCalculationUsage('leave-promotion', Boolean(result));
   return (
-    <section className="lv-input">
+    <section onChangeCapture={markEdited} className="lv-input">
       <div className="lv-input__privacy">
         입력한 내용은 <strong>브라우저 안에서만</strong> 계산됩니다 — 서버로 올라가지 않습니다. 
       </div>

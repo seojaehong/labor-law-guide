@@ -4,6 +4,7 @@ const { insert, search, jobs, provider } = vi.hoisted(()=>({insert:vi.fn(),searc
 vi.mock('server-only',()=>({}));
 vi.mock('next/server',async original=>({...await original<typeof import('next/server')>(),after:(job:()=>Promise<void>)=>jobs.push(job)}));
 vi.mock('@supabase/supabase-js',()=>({createClient:()=>({from:()=>({insert}),rpc:async()=>({data:{allowed:true,count:1},error:null})})}));
+vi.mock('@/lib/supabase-server', () => ({supabaseAdmin: {from: () => ({insert: (row: unknown) => ({abortSignal: () => insert(row)})})}}));
 vi.mock('@/lib/search/search-modes',()=>({runSearch:search}));
 vi.mock('@/lib/turnstile',()=>({isTurnstileEnabled:()=>false,verifyTurnstile:vi.fn()}));
 vi.mock('@/lib/contract-check/extract-output',()=>({extractJsonPayload:(s:string)=>s,sanitizeExtracted:()=>({contract:{synthetic:true},notes:[]})}));
@@ -16,10 +17,11 @@ it('search request abort is persisted once even when search later succeeds',asyn
  const abort=new AbortController();let resolve!:(value:unknown)=>void;
  search.mockImplementation(()=>new Promise(r=>{resolve=r;}));
  const pending=GET(new NextRequest('http://localhost/api/search?q=PRIVATE_QUERY',{signal:abort.signal}));
- abort.abort();await jobs[0]();
- expect(insert.mock.calls[0][0]).toMatchObject({status:'failure',reason:'cancelled',result_count:null,metadata:{service:'case_search',stage:'retrieval'}});
+ abort.abort();await Promise.all(jobs.map(job => job()));
+ expect(insert).toHaveBeenCalledWith(expect.objectContaining({status:'failure',reason:'cancelled',result_count:null,metadata:expect.objectContaining({service:'case_search',stage:'retrieval'})}));
+ expect(insert).toHaveBeenCalledWith(expect.objectContaining({tool_id:'search',path_kind:'web-api',result:'error',error_code:'cancelled'}));
  resolve({baseline:{items:[{title:'PRIVATE_RESULT'}]}});expect((await pending).status).toBe(200);
- expect(insert).toHaveBeenCalledTimes(1);expect(JSON.stringify(insert.mock.calls)).not.toContain('PRIVATE');
+ expect(insert).toHaveBeenCalledTimes(2);expect(JSON.stringify(insert.mock.calls)).not.toContain('PRIVATE');
 });
 it('contract request abort is persisted once before a mocked provider later completes',async()=>{
  const abort=new AbortController();let resolve!:(value:unknown)=>void;
@@ -27,10 +29,11 @@ it('contract request abort is persisted once before a mocked provider later comp
  const form=new FormData();form.append('images',new File([new Uint8Array(10)],'PRIVATE_FILENAME.jpg',{type:'image/jpeg'}));
  const pending=POST(new Request('http://localhost/api/tools/contract-check/extract',{method:'POST',signal:abort.signal,body:form}));
  await vi.waitFor(()=>expect(provider).toHaveBeenCalledTimes(1),{interval:1});
- abort.abort();await jobs[0]();
- expect(insert.mock.calls[0][0]).toMatchObject({status:'failure',reason:'cancelled',result_count:null,metadata:{service:'contract_extract',stage:'generation'}});
+ abort.abort();await Promise.all(jobs.map(job => job()));
+ expect(insert).toHaveBeenCalledWith(expect.objectContaining({status:'failure',reason:'cancelled',result_count:null,metadata:expect.objectContaining({service:'contract_extract',stage:'generation'})}));
+ expect(insert).toHaveBeenCalledWith(expect.objectContaining({tool_id:'contract-check-extract',path_kind:'web-api',result:'error',error_code:'cancelled'}));
  resolve(Response.json({content:[{type:'text',text:'{}'}]}));expect((await pending).status).toBe(200);
- expect(insert).toHaveBeenCalledTimes(1);expect(JSON.stringify(insert.mock.calls)).not.toContain('PRIVATE');
+ expect(insert).toHaveBeenCalledTimes(2);expect(JSON.stringify(insert.mock.calls)).not.toContain('PRIVATE');
 });
 it('already-aborted request cannot later become success',async()=>{
  const abort=new AbortController();abort.abort();

@@ -5,6 +5,7 @@
 // 사업장 카드(WorkplacePicker)는 사용자가 「카드에 저장」을 누를 때만 이 브라우저 저장소에 쓴다(leave-workspaces 와 같은 정책).
 // 최근 입력(RecentInputs)은 파일을 내려받을 때 1건 남는다(작성일 제외, tool-history — 기본 sessionStorage, 기억하기를 켜면 localStorage).
 
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useMemo, useState } from 'react';
 
 import { ruleName } from '@/lib/contract-check/present';
@@ -145,7 +146,9 @@ export default function ContractWriteClient() {
       }
       // 파일을 만든 뒤에만 남긴다 — 작성일은 빼고(불러오면 오늘), 계산 결과는 남기지 않는다
       addHistory(HISTORY_TOOL, historyLabel(s), toHistoryState(s));
+      recordBrowserToolUsage('contract-write', 'ok');
     } catch (e) {
+      recordBrowserToolUsage('contract-write', 'error');
       setError(`파일을 만들지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setBusy(null);

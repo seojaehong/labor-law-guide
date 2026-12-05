@@ -265,11 +265,11 @@ export function registerContract(server) {
         return text({ ok: true, template: blankTemplate(), next: '값을 채워 contract 로 다시 부르세요. 모르는 값은 null 로 둡니다.' });
       }
       if (argsLookLikeRrn(contract, { exemptDigests: false })) {
-        return text({ ok: false, error: '입력에 주민등록번호 모양의 숫자가 있어 점검하지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다 — 지우고 다시 넣어 주세요.' });
+        return text({ ok: false, error: '입력에 주민등록번호 모양의 숫자가 있어 점검하지 않았습니다. 이 도구는 주민등록번호를 받지 않습니다 — 지우고 다시 넣어 주세요.' }, 'invalid_request');
       }
       const data = dropRrnField(contract);
       const v = validateInput(data);
-      if (v.errors.length) return text({ ok: false, error: '점검하지 않았습니다. 아래 칸을 고쳐 주세요.', errors: v.errors, warnings: v.warnings });
+      if (v.errors.length) return text({ ok: false, error: '점검하지 않았습니다. 아래 칸을 고쳐 주세요.', errors: v.errors, warnings: v.warnings }, 'invalid_request');
       let results;
       try {
         results = check(data);

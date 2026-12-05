@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import {
   KIND_LABEL, PERF_YEAR_HINT, PERF_YEAR_LABEL, ROUNDING_NOTE, TIMES, UNIT_HOURS_NOTE,
@@ -187,8 +188,9 @@ export default function OrdinaryWageClient() {
 
   const example = splitOvertime({ oldHourly: 13_000, newHourly: 15_000, hoursBefore: 15, hoursAfter: 10 });
 
+  const markEdited = useCalculationUsage('ordinary-wage-check', !('error' in summary));
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>
         <label className={small} style={muted}>
           연장근로 등을 제공한 날(점검 기준일)

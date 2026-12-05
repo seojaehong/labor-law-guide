@@ -5,7 +5,7 @@ export async function searchBlogTool(args: {
   query: string;
   category?: string;
   limit?: number;
-}) {
+}, onLookupFailure?: () => void) {
   const limit = Math.min(args.limit ?? 3, 5);
   const q = (args.query || '').trim().slice(0, 80);
   if (!q) return { results: [] };
@@ -18,6 +18,7 @@ export async function searchBlogTool(args: {
     .limit(limit);
   if (args.category) query = query.eq('category', args.category);
   const { data, error } = await query;
+  if (error || !data) onLookupFailure?.();
   if (error || !data) return { results: [] };
   return {
     results: data.map((r) => ({

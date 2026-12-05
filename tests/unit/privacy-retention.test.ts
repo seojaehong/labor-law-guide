@@ -21,9 +21,15 @@ describe('처리방침 보유기간 = 삭제 작업', () => {
     }
   });
 
-  it('계획에만 있고 방침에 없는 테이블이 없다', () => {
+  it('운영 통계 외의 테이블은 방침에 모두 있다', () => {
     const listed = RETENTION.flatMap((r) => (r.table ? r.table.split('·') : []));
-    for (const p of plan) expect(listed, p.table).toContain(p.table);
+    for (const p of plan.filter((p) => p.table !== 'tool_usage_events')) expect(listed, p.table).toContain(p.table);
+  });
+
+  it('도구 운영 통계는 180일이 지난 시각부터 삭제한다', () => {
+    expect(plan.filter((p) => p.table === 'tool_usage_events')).toEqual([
+      { table: 'tool_usage_events', column: 'created_at', before: daysAgo(180) },
+    ]);
   });
 
   it('구독은 해지자와 인증 안 한 신청만 지운다(구독 중인 사람은 남는다)', () => {

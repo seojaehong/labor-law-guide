@@ -2,6 +2,7 @@
 
 // 입력값은 이 컴포넌트 안에서만 한글(hwpx) 파일로 만든다. 서버로 보내는 요청은 없다.
 // 한글 엔진(md-hwpx)은 「내려받기」를 누를 때 불러온다.
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useMemo, useState } from 'react';
 import { buildForm, FormError, HR_FORMS, review, type FormField, type Values } from '@/lib/hr-forms';
 import { AI_LINE, BUTTON, DONE, FAIL, NOTES_FOOT, NOTES_HEAD, PRIVACY, PROBLEMS_HEAD, REQUIRED_MARK, STEP, WRITER } from './copy';
@@ -46,7 +47,10 @@ export default function HrFormsClient() {
 
   async function make() {
     setTried(true);
-    if (r.problems.length) return;
+    if (r.problems.length) {
+      recordBrowserToolUsage('hr-forms', 'error');
+      return;
+    }
     setBusy(true);
     try {
       const b = await buildForm(id, v);
@@ -57,7 +61,9 @@ export default function HrFormsClient() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
       setMsg(DONE);
+      recordBrowserToolUsage('hr-forms', 'ok');
     } catch (e) {
+      recordBrowserToolUsage('hr-forms', 'error');
       setMsg(e instanceof FormError ? e.problems.join(' ') : FAIL);
     } finally {
       setBusy(false);

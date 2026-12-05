@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import type { HwpSource } from './HwpApply';
@@ -158,14 +159,24 @@ export default function RulesCheck({ onClose, toast }: { onClose: () => void; to
   const { data, loadError, retry } = useReviewData();
   const [text, updateText] = useState('');
   const [runId, setRunId] = useState(() => crypto.randomUUID());
+  const [usageRunId, setUsageRunId] = useState<string | null>(null);
   const currentRun = useRef(runId);
-  const freshRun = () => { const next=crypto.randomUUID();currentRun.current=next;setRunId(next); };
-  const setText = (value: string) => { updateText(value); freshRun(); };
+  // Each edit invalidates pending downloads, but typing in a live check counts only once.
+  const freshRun = (action: 'new' | 'edit' | 'clear' = 'new') => {
+    const next = crypto.randomUUID();
+    currentRun.current = next;
+    setRunId(next);
+    setUsageRunId(previous => action === 'clear' ? null : action === 'edit' ? previous ?? next : next);
+  };
+  const setText = (value: string, newCheck = false) => {
+    updateText(value);
+    freshRun(newCheck ? 'new' : value.trim() ? 'edit' : 'clear');
+  };
   // 수집 시작이 2023.1.1. 로 내려가 기본값을 「2025년 초에 고친 취업규칙」으로 둔다(예시)
   const [from, updateFrom] = useState('20250101');
-  const setFrom = (value: string) => { updateFrom(value); freshRun(); };
+  const setFrom = (value: string) => { updateFrom(value); freshRun('edit'); };
   const [to, updateTo] = useState(today);
-  const setTo = (value: string) => { updateTo(value); freshRun(); };
+  const setTo = (value: string) => { updateTo(value); freshRun('edit'); };
   const [busy, setBusy] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   // 올린 한글 파일 — 반영 단계가 원본 바이트에서 새 파일을 만든다. text = 그 파일에서 읽은 글자(본문 칸과 같을 때만 반영)
@@ -202,7 +213,7 @@ export default function RulesCheck({ onClose, toast }: { onClose: () => void; to
     setBusy(true);
     try {
       const r = await readRulesFile(f);
-      setText(r.text);
+      setText(r.text, true);
       setSource(r.source);
       setRulesOnly(r.rulesOnly);
       toast(`${f.name} — 이 브라우저 안에서 글자만 읽었습니다`);
@@ -245,7 +256,7 @@ export default function RulesCheck({ onClose, toast }: { onClose: () => void; to
               <span className="sp" />
               <input ref={fileRef} type="file" accept=".hwpx,.docx,.hwp,.pdf" hidden onChange={(e) => onFile(e.target.files?.[0])} />
             <button className="lr-btn lr-btn-ghost lr-btn-sm" onClick={() => fileRef.current?.click()} disabled={busy}><FileUp size={14} /> {busy ? '읽는 중…' : 'hwp·hwpx·docx·pdf 올리기'}</button>
-              {!text && <button className="lr-btn lr-btn-ghost lr-btn-sm" onClick={() => setText(SAMPLE)}>예시로 해보기</button>}
+              {!text && <button className="lr-btn lr-btn-ghost lr-btn-sm" onClick={() => setText(SAMPLE, true)}>예시로 해보기</button>}
               {text && <button className="lr-btn lr-btn-ghost lr-btn-sm" onClick={() => setText('')}>지우기</button>}
             </div>
             <HwpNotice />
@@ -254,7 +265,7 @@ export default function RulesCheck({ onClose, toast }: { onClose: () => void; to
           <div className="lr-check-out" aria-live="polite">
             <h3 className="lr-output-title">2. 원문과 대조할 항목</h3>
             <PeriodResults data={data} loadError={loadError} onRetry={() => { retry(); freshRun(); }} text={text} from={from} to={to} source={source}
-              runId={runId} currentRun={currentRun} onFresh={freshRun} toast={toast} onLeave={onClose} />
+              runId={runId} usageRunId={usageRunId} currentRun={currentRun} onFresh={() => freshRun()} toast={toast} onLeave={onClose} />
           </div>
         </div>
         {rulesOnly && <p className="lr-check-note">PDF에서 읽은 본문은 기본 점검만 합니다. AI 정밀 점검과 원본 반영은 제공하지 않습니다.</p>}
@@ -297,9 +308,9 @@ export function PeriodControls({ data, from, to, today, lastUpcoming, setFrom, s
 }
 
 /** 기간별 대조 결과 — 요약·내려받기·조문 카드·놓친 개정·제93조. 창과 챗 화면이 같이 쓴다 */
-export function PeriodResults({ data, loadError, onRetry, text, from, to, source, runId, currentRun, onFresh, toast, onLeave, ownNotice = true }: {
+export function PeriodResults({ data, loadError, onRetry, text, from, to, source, runId, usageRunId = runId, currentRun, onFresh, toast, onLeave, ownNotice = true }: {
   data: Data | null; loadError: boolean; onRetry: () => void; text: string; from: string; to: string; source: RulesSource | null;
-  runId: string; currentRun: { current: string }; onFresh: () => void; toast: (m: string) => void; onLeave?: () => void;
+  runId: string; usageRunId?: string | null; currentRun: { current: string }; onFresh: () => void; toast: (m: string) => void; onLeave?: () => void;
   /** false 면 기록 기능 안내를 이 결과 안에 두지 않는다 — 결과가 여러 번 쌓이는 챗 화면은 화면에 한 번만 둔다 */
   ownNotice?: boolean;
 }) {
@@ -316,6 +327,11 @@ export function PeriodResults({ data, loadError, onRetry, text, from, to, source
     [data, text, from, to],
   );
   const open = result?.items.filter((i) => i.status !== '반영됨') ?? [];
+  const loggedRun = useRef<string | null>(null);
+  useEffect(() => {
+    if (!usageRunId || loggedRun.current === usageRunId || (!loadError && !result)) return;
+    if (recordBrowserToolUsage('work-rules', loadError ? 'error' : 'ok')) loggedRun.current = usageRunId;
+  }, [usageRunId, loadError, result]);
   const ok = result?.items.filter((i) => i.status === '반영됨') ?? [];
   const fixN = open.filter((i) => i.status === '고칠 것' || i.status === '조문 추가').length;
   // 시행일이 아직 안 온 것은 「고칠 것」에서 뺀다 — 지금 고칠 일이 아니다(2026-10-21)

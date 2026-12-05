@@ -207,7 +207,11 @@ export function rrnLines(s) {
 // 한글 무압축 바이트의 base64 에 숫자 13자리가 우연히 이어질 수 있다. 바이트 안의 글자는 도구가 입력 단계에서 주민번호를 거부한다.
 const B64_VALUE = /^[A-Za-z0-9+/]*={0,2}$/;
 export const isBytesField = (k, v) => k === 'base64' && typeof v === 'string' && v.length % 4 === 0 && B64_VALUE.test(v);
-export const text = (obj) => ({
+// Keep the structured failure flag available to the remote dispatcher. Symbols
+// never enter the JSON-RPC payload and require no second pass over the text.
+export const toolFailure = Symbol('tool failure code');
+export const text = (obj, failureCode = 'internal_error') => ({
+  ...(obj?.ok === false ? { [toolFailure]: failureCode } : {}),
   content: [{
     type: 'text',
     text: typeof obj === 'string' ? mask(obj) : JSON.stringify(obj, (k, v) => (typeof v === 'string' && !isBytesField(k, v) ? mask(v) : v), 2),

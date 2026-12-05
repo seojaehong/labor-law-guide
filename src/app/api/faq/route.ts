@@ -1,3 +1,4 @@
+import { withToolUsage } from '@/lib/usage/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { supabase } from '@/lib/supabase';
@@ -5,6 +6,12 @@ import { supabase } from '@/lib/supabase';
 const db = supabaseAdmin || supabase;
 
 export async function GET(req: NextRequest) {
+  const params = req.nextUrl.searchParams;
+  if (!params.get('q') || /^\d+$/.test(params.get('id') ?? '')) return handle(req);
+  return withToolUsage('faq-search', 'web-api', () => handle(req), { signal: req.signal });
+}
+
+async function handle(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
   const idParam = searchParams.get('id');
   const category = searchParams.get('category') || null;

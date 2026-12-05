@@ -2,7 +2,8 @@
 // 실행(저장소 루트): node .claude/skills/verify-llg/scripts/verify.mts <doctor|drive|list> [--feature <id>|all] [--base <url>] [--out <dir>]
 // 합성 입력만 쓴다. 입력·결과는 서버에 저장되지 않는 브라우저 계산이다.
 import type { Page, Route, Request, ConsoleMessage, Dialog } from 'playwright';
-import { hwpReviewJourney } from './hwp-editor-review.mts';
+import { editorMarkers, hwpReviewJourney } from './hwp-editor-review.mts';
+import { interceptAnalytics, isAnalyticsBatch } from './analytics-wire.mts';
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -75,7 +76,9 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
     journey: async (p, step) => {
       const MARK = '합성표지글';
       const sent: string[] = [];
-      p.on('request', (r: { url(): string; postData(): string | null }) => sent.push(`${r.url()} ${r.postData() ?? ''}`));
+      p.on('request', (r: { url(): string; postData(): string | null }) => {
+        if (!isAnalyticsBatch(r.url())) sent.push(`${r.url()} ${r.postData() ?? ''}`);
+      });
       const summary = p.locator('[data-toego-summary]');
       await p.getByRole('button', { name: '예시: 보고서', exact: true }).click();
       await summary.waitFor();
@@ -1057,6 +1060,14 @@ async function api(step: (n: string, e: string | RegExp, g: string) => void) {
   step('챗봇 계산 API 주 시간 없음 → 금액 null·needs', 'null weekly_hours', `${n?.result?.severance_pay} ${n?.result?.needs?.[0]?.key}`);
 }
 
+const wireChecks: Record<string, { counts: Record<string, number>; markers: readonly string[] }> = {
+  'hwp-editor-toego': {
+    counts: { 'hwp-editor.ok': 10, 'hwp-editor-review.ok': 8, 'hwp-editor-review.error': 2 }, markers: editorMarkers,
+  },
+  toego: { counts: { 'toego.ok': 2, 'toego.error': 2 }, markers: ['합성표지글'] },
+  'min-wage': { counts: { 'min-wage.ok': 1 }, markers: ['2156879', '1075000'] },
+};
+
 async function drive(id: string) {
   const f = FEATURES[id];
   if (!f) throw new Error(`없는 기능: ${id} (list 로 확인)`);
@@ -1064,7 +1075,8 @@ async function drive(id: string) {
   const report: DriveReport[] = [];
   try {
     for (const vp of VIEWPORTS) {
-      const p = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
+      const check = wireChecks[id];
+      const p = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, serviceWorkers: check ? 'block' : undefined });
       const errors: string[] = [];
       const thirdParty: string[] = [];
       // 제3자 프레임(THIRD_PARTY_FRAMES) 안의 콘솔 오류는 report 에 따로 남기고 판정에서 뺀다. 출처를 모르면 우리 것으로 센다
@@ -1078,8 +1090,26 @@ async function drive(id: string) {
       const steps: Step[] = [];
       const step = (name: string, expect: string | RegExp, got: string) =>
         steps.push({ name, expect: String(expect), got, ok: typeof expect === 'string' ? got.includes(expect) : expect.test(got) });
-      const res = await p.goto(`${BASE}${f.path}`, { waitUntil: f.waitUntil ?? 'networkidle' });
+      const wire = check ? await interceptAnalytics(p, BASE, check.markers) : undefined;
+      const local = ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(BASE).hostname);
+      const res = await p.goto(`${BASE}${f.path}`, { waitUntil: f.waitUntil ?? 'networkidle',
+        referer: wire && local ? `${BASE}/fixture-referrer-filename.hwpx` : undefined });
       await f.journey(p, step);
+      if (wire) {
+        const { events, markerRequests } = await wire();
+        const counts: Record<string, number> = {};
+        for (const event of events) {
+          const key = `${event.get('ep.tool_id')}.${event.get('ep.result')}`;
+          counts[key] = (counts[key] ?? 0) + 1;
+        }
+        const summary = (map: Record<string, number>) => Object.entries(map).sort().map(([k, n]) => `${k}=${n}`).join(', ');
+        step('수집 요청의 도구별 결과·건수', /^true /, `${summary(counts) === summary(check.counts)} ${summary(counts)}`);
+        step('수집 요청의 고정 dl·dr 위반', /^0$/, String(events.filter(e =>
+          e.get('dl') !== `https://yellowenvelope.kr${f.path}` || e.get('dr') !== 'https://yellowenvelope.kr/').length));
+        step('수집 요청의 사용자 정의 필드 위반', /^0$/, String(events.filter(e =>
+          [...e.keys()].filter(k => /^epn?\./.test(k)).sort().join(',') !== 'ep.result,ep.tool_id').length));
+        step('최종 수집 배치까지 원문·파일명 표지가 담긴 요청', /^0$/, String(markerRequests));
+      }
       if (id === 'severance' && vp.name === 'pc') await api(step);
       // [data-official] = 공단 홈페이지 원문 인용(부서·담당업무). 우리 문장이 아니므로 금지어 검사에서 뺀다
       const text = await p.evaluate(() => {

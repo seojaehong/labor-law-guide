@@ -1,5 +1,6 @@
 "use client";
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from "react";
 
 import {
@@ -46,8 +47,9 @@ export function UsageInput() {
     [records, hoursPerDay, allowHalf, allowQuarter, allowHourly]
   );
 
+  const markEdited = useCalculationUsage('leave-usage', Boolean(summary));
   return (
-    <section className="lv-input">
+    <section onChangeCapture={markEdited} className="lv-input">
       <div className="lv-input__privacy">
         입력한 내용은 <strong>브라우저 안에서만</strong> 계산됩니다 — 서버로 올라가지 않습니다. 
       </div>
@@ -65,7 +67,7 @@ export function UsageInput() {
             style={{ width: 110 }}
           />
         </label>
-        <button type="button" className="lv-input__btn is-ghost" onClick={() => setText(SAMPLE)}>
+        <button type="button" className="lv-input__btn is-ghost" onClick={() => { markEdited(); setText(SAMPLE); }}>
           예시 채우기
         </button>
       </div>

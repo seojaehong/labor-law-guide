@@ -60,7 +60,7 @@ function withinJsonBudget(root: unknown): boolean {
 }
 
 export async function readMcpJson(request: Request): Promise<
-  { data: unknown; response?: never } | { response: Response; data?: never }
+  { data: unknown; response?: never } | { response: Response; data?: never; parseFailed?: true }
 > {
   const mediaType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
   if (mediaType !== 'application/json') {
@@ -72,7 +72,7 @@ export async function readMcpJson(request: Request): Promise<
   }
 
   const reader = request.body?.getReader();
-  if (!reader) return { response: mcpError(400, -32700, 'Parse error') };
+  if (!reader) return { response: mcpError(400, -32700, 'Parse error'), parseFailed: true };
   const buffer = new Uint8Array(MAX_MCP_BODY_BYTES);
   let size = 0;
   let data: unknown;
@@ -90,7 +90,7 @@ export async function readMcpJson(request: Request): Promise<
     data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, size)));
   } catch {
     // 예외/요청 본문을 로그 또는 응답에 넣지 않는다.
-    return { response: mcpError(400, -32700, 'Parse error') };
+    return { response: mcpError(400, -32700, 'Parse error'), parseFailed: true };
   } finally {
     reader.releaseLock();
   }

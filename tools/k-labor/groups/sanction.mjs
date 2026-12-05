@@ -3,6 +3,7 @@
 // ★ 조회는 주입받은 fetchCases 로만 한다 — 이 파일은 DB·네트워크를 직접 모른다(등록 함수에 I/O 없음).
 // ★ 이 묶음이 쓰는 안내 문구에 공개 금지어(src/lib/tool-kit/banned.ts)를 쓰지 않는다. 판결 원문 칸은 고치지 않는다.
 import { z } from 'zod';
+import { toolFailure } from '../lib/common.mjs';
 import { formatRows, TYPE_LABEL } from '../lib/sanction-format.mjs';
 
 export const sanctionTools = ['search_sanction_cases'];
@@ -40,7 +41,7 @@ export function registerSanction(server, { fetchCases }) {
       try {
         rows = await fetchCases({ type: a.type, sanction: a.sanction, disposition: a.disposition, keyword: a.keyword, fitsOnly: (a.format ?? 'block') === 'block', limit: a.limit ?? 8 });
       } catch {
-        return { ...text('양정 사례를 읽지 못했습니다. 잠시 뒤 다시 불러 주세요.'), isError: true };
+        return { ...text('양정 사례를 읽지 못했습니다. 잠시 뒤 다시 불러 주세요.'), isError: true, [toolFailure]: 'upstream_failed' };
       }
       if (!rows.length) return text('조건에 맞는 판결이 이 자료 안에 없습니다. 조건을 줄여 보세요(0건은 「그런 판결이 없다」가 아니라 아직 수록되지 않았다는 뜻일 수 있습니다).');
       const head = `${TYPE_LABEL[a.type]} · ${rows.length}건${a.sanction ? ` · 양정 판단 ${a.sanction}` : ''}`;
