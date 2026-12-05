@@ -17,7 +17,7 @@ const code = src
   .join('\n');
 
 it('토큰이 비어 있으면 열지 않고 닫는다 — 빈 문자열 비교로 통과시키면 무인증 공개가 된다', () => {
-  expect(src).toMatch(/if \(!TOKEN\) return rpcErr\(null, -32060, 'endpoint disabled', 503\)/);
+  expect(src).toMatch(/if \(!TOKEN\) \{\s*usage\.setOutcome\('error', 'not_configured'\);\s*return rpcErr\(null, -32060, 'endpoint disabled', 503\)/);
   // 토큰 검사가 레이트리밋 **호출**보다 앞에 있어야 한다.
   // (import 줄의 incrRateLimit 을 세면 늘 앞이라 시험이 벽지가 된다 — 호출 지점으로 본다)
   expect(src.indexOf("!== `Bearer ${TOKEN}`")).toBeLessThan(src.indexOf('await incrRateLimit('));

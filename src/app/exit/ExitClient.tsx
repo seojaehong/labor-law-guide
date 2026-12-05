@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { CHECKED, COUNTING_NOTE, ESTIMATE_LIMITS, PHASES, SOURCES, STEPS, type Step } from '@/content/exit-worker-data';
@@ -101,8 +102,9 @@ export default function ExitClient() {
   const err = (k: string) => errs.includes(k as never);
   const touched = hireDate || lastDay || wage || leave;
 
+  const markEdited = useCalculationUsage('exit', ready);
   return (
-    <div className="ex">
+    <div onChangeCapture={markEdited} className="ex">
       <div className="ex-wrap">
         <header className="ex-hero">
           <div className="ex-eyebrow">근로자 퇴사 점검 · 법제처 현행 법령 원문 기준 · {CHECKED} 확인</div>

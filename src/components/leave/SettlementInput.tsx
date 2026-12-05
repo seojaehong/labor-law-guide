@@ -1,5 +1,6 @@
 "use client";
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useState } from "react";
 
 import { settleOnTermination } from "@/lib/leave/leave-ledger";
@@ -76,8 +77,9 @@ export function SettlementInput() {
   const hasError = result && "error" in result;
   const r = result && !hasError ? result : null;
 
+  const markEdited = useCalculationUsage('leave-settlement', Boolean(r));
   return (
-    <section className="lv-input">
+    <section onChangeCapture={markEdited} className="lv-input">
       <div className="lv-input__privacy">
         입력한 내용은 <strong>브라우저 안에서만</strong> 계산됩니다 — 서버로 올라가지 않습니다. 
       </div>

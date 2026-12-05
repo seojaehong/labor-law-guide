@@ -103,7 +103,8 @@ describe('묶음 판단', () => {
 
   it('회차 합집합 — 한 회차만 지적해도 남는다', async () => {
     const seq: (Finding[] | string)[] = [[f('제1조'), f('제2조')], [f('제1조'), f('제2조', '현행 수정 필요', '확인 필요')]];
-    const out = await judgeAll(pairs(2), new Map(), new Map(), { ask: async () => seq.shift()!, runs: 2, workers: 1 });
+    const { findings: out, failedArticles } = await judgeAll(pairs(2), new Map(), new Map(), { ask: async () => seq.shift()!, runs: 2, workers: 1 });
+    expect(failedArticles).toBe(0);
     expect([...out.keys()]).toEqual(['제2조']);
   });
 
@@ -115,11 +116,12 @@ describe('묶음 판단', () => {
   it('어느 회차도 답하지 않은 조문만 재질문, 그래도 없으면 추가 확인', async () => {
     const asked: string[][] = [];
     const seq: (Finding[] | string)[] = [[f('제1조')], 'http_500', [f('제2조')]];
-    const out = await judgeAll(pairs(3), new Map(), new Map(), {
+    const { findings: out, failedArticles } = await judgeAll(pairs(3), new Map(), new Map(), {
       ask: async (b) => { asked.push(JSON.parse(b).조문들.map((x: { 조문: string }) => x.조문)); return seq.shift() ?? 'x'; },
       runs: 2, workers: 1,
     });
     expect(asked[2]).toEqual(['제2조', '제3조']);
+    expect(failedArticles).toBe(1);
     expect(out.get('제3조')?.result).toBe('추가 확인');
     expect(out.has('제1조')).toBe(false);
   });
@@ -142,7 +144,8 @@ describe('묶음 판단', () => {
     });
     setTimeout(() => ctl.abort(), 30);
     const t0 = Date.now();
-    const out = await judgeAll(pairs(3), new Map(), new Map(), { ask: slow, runs: 2, workers: 8, signal: ctl.signal });
+    const { findings: out, failedArticles } = await judgeAll(pairs(3), new Map(), new Map(), { ask: slow, runs: 2, workers: 8, signal: ctl.signal });
+    expect(failedArticles).toBe(3);
     expect(Date.now() - t0).toBeLessThan(2000);
     expect(out.get('제1조')?.reason).toBe('판단 실패: 응답 시간 초과');
   });

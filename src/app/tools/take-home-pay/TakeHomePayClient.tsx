@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcTakeHomePay, takeHomeRatesOn, type TakeHomeInput } from '@/lib/calc/take-home-pay';
 import FoldedDetail from '@/components/tool/FoldedDetail';
@@ -39,8 +40,9 @@ export default function TakeHomePayClient() {
     }
   }, [rates, pay, meal, other, family, children, ratio, npsExempt, employmentExempt]);
 
+  const markEdited = useCalculationUsage('take-home-pay', 'r' in out);
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>
         <label className={`${small} sm:col-span-2`} style={muted}>
           월 급여(원, 세전, 식대 등 비과세 포함 그달 받기로 한 금액 전부)

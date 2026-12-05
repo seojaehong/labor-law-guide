@@ -1,4 +1,5 @@
-import { startServiceObservation, type Stage, type ErrorCode } from '@/lib/observations/service-completion';
+import { withToolUsage, type UsageContext, type UsageCode } from '@/lib/usage/server';
+import { startServiceObservation, type Stage } from '@/lib/observations/service-completion';
 // 근로계약서 파일(사진·PDF·DOCX·XLSX·HWPX) → 스키마 규격 계약 JSON 추출 API.
 // - 이미지·판독 결과는 저장하지 않는다. 로그에도 본문·파일명을 남기지 않는다(상태코드/에러 종류만).
 // - env(ANTHROPIC_API_KEY)가 없으면 기능 전체가 501로 닫힌다.
@@ -167,13 +168,19 @@ function isFile(v: FormDataEntryValue): v is FormDataEntryValue & UploadFile {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  return withToolUsage('contract-check-extract', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: Request, usage: UsageContext): Promise<Response> {
   let stage: Stage = 'validation';
   const observation = startServiceObservation('contract_extract', req.signal, () => stage);
   // Error enums come from our own response codes, never from upstream messages.
   const respond = (status: number, body: Obj) => {
-    const errorCodes: Record<string, ErrorCode> = {not_configured:'not_configured',bot_check_failed:'blocked',rate_limited:'rate_limited',extract_failed:'upstream_failed',parse_failed:'parse_failed'};
+    const errorCodes: Record<string, UsageCode> = {not_configured:'not_configured',bot_check_failed:'blocked',rate_limited:'rate_limited',extract_failed:'upstream_failed',parse_failed:'parse_failed'};
+    const code = errorCodes[String(body.error)] ?? 'invalid_request';
+    if (status !== 200) usage.setOutcome(status === 429 ? 'limited' : 'error', code);
     observation.finish({stage: status === 200 ? 'completed' : stage, outcome: status === 200 ? 'success' : 'failure',
-      error_code: status === 200 ? 'none' : errorCodes[String(body.error)] ?? 'invalid_request',result_count:status === 200 ? 1 : null});
+      error_code: status === 200 ? 'none' : code,result_count:status === 200 ? 1 : null});
     return json(status, body);
   };
   try {

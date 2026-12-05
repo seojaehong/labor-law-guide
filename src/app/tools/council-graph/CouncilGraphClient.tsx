@@ -1,6 +1,7 @@
 'use client';
 // 노사협의회 회의록 그래프 — 기록 폴더를 브라우저 안에서 읽어 sigma.js(WebGL) + graphology + ForceAtlas2 로 그린다.
 // 파일은 서버로 보내지 않는다. 자료·필터는 src/lib/nosa-council/graph-view.ts(시험됨), 여기서는 그리기와 화면만.
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { choiceLabel, todayKst } from '@/lib/tool-kit';
@@ -62,7 +63,11 @@ export default function CouncilGraphClient() {
       s.on('clickStage', () => setSelected(null));
       sigma.current = s;
       setSelected(null);
-    })().catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      recordBrowserToolUsage('council-graph', 'ok');
+    })().catch((e) => {
+      if (alive) recordBrowserToolUsage('council-graph', 'error');
+      setError(e instanceof Error ? e.message : String(e));
+    });
     return () => {
       alive = false;
     };
@@ -91,14 +96,20 @@ export default function CouncilGraphClient() {
   async function openFiles(list: FileList | null) {
     setError('');
     if (!list?.length) return;
-    const got = await readFiles(list);
-    const f = parseCouncilFiles(got);
-    if (!f.minutes.length) {
-      setError('고른 파일에 노사협의회 회의록(.json)이 없습니다. 회의록·_이행기록.jsonl·_고충대장.jsonl 이 있는 기록 폴더를 고릅니다.');
-      return;
+    try {
+      const got = await readFiles(list);
+      const f = parseCouncilFiles(got);
+      if (!f.minutes.length) {
+        recordBrowserToolUsage('council-graph', 'error');
+        setError('고른 파일에 노사협의회 회의록(.json)이 없습니다. 회의록·_이행기록.jsonl·_고충대장.jsonl 이 있는 기록 폴더를 고릅니다.');
+        return;
+      }
+      setFiles(f);
+      setSource('폴더');
+    } catch (error) {
+      recordBrowserToolUsage('council-graph', 'error');
+      throw error;
     }
-    setFiles(f);
-    setSource('폴더');
   }
 
   const sel = view && selected ? view.nodes.find((n) => n.id === selected) : null;

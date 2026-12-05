@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcLeavePay, type LeavePayInput, type WageUnit } from '@/lib/calc/leave-pay';
 import ResultBlock from '@/components/tool-result/ResultBlock';
@@ -72,8 +73,9 @@ export default function LeavePayClient() {
 
   const r = 'r' in out ? out.r : undefined;
 
+  const markEdited = useCalculationUsage('leave-pay', Boolean(r));
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`} aria-label="입력">
         <fieldset className={`${small} sm:col-span-2`} style={muted}>
           <legend className="mb-1">상시 근로자 수</legend>

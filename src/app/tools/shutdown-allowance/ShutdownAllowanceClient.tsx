@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import BizNoLookup from '@/components/BizNoLookup';
@@ -76,8 +77,9 @@ export default function ShutdownAllowanceClient() {
 
   const r = 'r' in out ? out.r : undefined;
 
+  const markEdited = useCalculationUsage('shutdown-allowance', Boolean(r));
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`} aria-label="적용 범위">
         <fieldset className={`${small} sm:col-span-2`} style={muted}>
           <legend className="mb-1">상시 근로자 수</legend>

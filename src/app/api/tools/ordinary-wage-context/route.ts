@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-server';
 import { supabase } from '@/lib/supabase';
@@ -167,6 +168,10 @@ function buildQueries(b: Body): string[] {
 }
 
 export async function POST(req: NextRequest) {
+  return withToolUsage('ordinary-wage-context', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: NextRequest, usage: UsageContext) {
   let body: Body;
   try {
     body = (await req.json()) as Body;
@@ -176,6 +181,7 @@ export async function POST(req: NextRequest) {
 
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const limited = overLimit(ip);
+  if (limited) usage.setOutcome('limited', 'rate_limited');
   const checks = buildChecks(body);
   const queries = buildQueries(body);
 
@@ -205,7 +211,10 @@ export async function POST(req: NextRequest) {
           }
         } catch { /* 근거 없이 간다 */ }
       }
-      if (!embedding) continue;
+      if (!embedding) {
+        usage.setOutcome('error', process.env.OPENAI_API_KEY ? 'upstream_failed' : 'not_configured');
+        continue;
+      }
 
       const [interp, faq] = await Promise.all([
         db.rpc('search_interpretation_semantic_v2', {
@@ -216,6 +225,7 @@ export async function POST(req: NextRequest) {
           max_results: 100, canonical_only: false,
         }),
       ]);
+      if (interp.error || faq.error) usage.setOutcome('error', 'upstream_failed');
       if (!interp.error) {
         for (const it of (interp.data ?? []) as Array<Record<string, string>>) {
           if (sources.interpretations.some((x) => x.id === it.id)) continue;

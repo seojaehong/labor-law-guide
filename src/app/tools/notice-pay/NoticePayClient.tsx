@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcNoticePay, type NoticePayInput } from '@/lib/calc/notice-pay';
 import FoldedDetail from '@/components/tool/FoldedDetail';
@@ -44,8 +45,9 @@ export default function NoticePayClient() {
     }
   }, [unit, amount, weekly, daily, hire, dismissal, noticed, notice, partTime, fullDays, weeklyShown]);
 
+  const markEdited = useCalculationUsage('notice-pay', 'r' in out);
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>
         <label className={small} style={muted}>
           입사일

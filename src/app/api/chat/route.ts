@@ -1,3 +1,4 @@
+import { startToolUsage } from '@/lib/usage/server';
 import { startServiceObservation, type Stage } from '@/lib/observations/service-completion';
 import { NextRequest } from 'next/server';
 import { SYSTEM_PROMPT } from '@/content/ai-knowledge';
@@ -54,12 +55,18 @@ async function getQueryEmbedding(text: string): Promise<number[] | null> {
 }
 
 export async function POST(req: NextRequest) {
+  const usage = startToolUsage('chat', 'web-api');
   const recorder = startServiceObservation('consultation');
   let stage: Stage = 'validation';
   let emittedChars = 0;
   const observation = { finish(value: Parameters<typeof recorder.finish>[0]) {
     req.signal.removeEventListener('abort', onAbort);
     recorder.finish(value);
+    const code = value.error_code;
+    if (value.outcome === 'success') usage.finish('ok');
+    else if (code === 'rate_limited') usage.finish('limited', code);
+    else if (code === 'cancelled' || code === 'invalid_request' || code === 'not_configured' || code === 'blocked' || code === 'internal_error') usage.finish('error', code);
+    else usage.finish('error', 'upstream_failed');
   } };
   const onAbort = () => observation.finish({stage, outcome: emittedChars > 0 ? 'partial_failure' : 'failure',error_code:'cancelled',result_count:null});
   req.signal.addEventListener('abort', onAbort, {once:true});

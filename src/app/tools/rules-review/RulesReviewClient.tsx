@@ -1,6 +1,7 @@
 'use client';
 // 규정 정비 점검 — 기관 규정 묶음을 올리면 규정끼리 맞춰 보고(브라우저 안), 담당자가 항목마다 확인해 결재 묶음을 만든다.
 // 흐름: 올리기 → 읽은 결과 → 확인(작업대) → 부서 의견 → 결재 묶음. 작업은 이 브라우저에 자동 저장한다.
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { FileArchive, FolderOpen, Files, ShieldCheck, Upload as UploadIcon } from 'lucide-react';
 import type { Ingested, PdfReader, Source, Upload } from '@/lib/rules-review/ingest';
@@ -162,6 +163,7 @@ export default function RulesReviewClient() {
         got.report.pdf = attachChecks(got.report.pdf, byPath);
       }
       if (!got.regs.length) {
+        recordBrowserToolUsage('rules-review', 'error');
         setError(got.report.skipped.length || got.report.failed.length
           ? '읽을 수 있는 규정 파일이 없습니다. hwp·hwpx·docx·txt·pdf 파일이나 그것을 담은 zip 을 올려 주세요.'
           : '규정 파일을 찾지 못했습니다.');
@@ -169,13 +171,19 @@ export default function RulesReviewClient() {
       }
       const next = newWorkspace(got.regs, runChecks(got.regs), got.report, name.trim());
       // 다시 올린 규정이 지난번보다 적으면 바꾸기 전에 묻는다(일부 파일만 고른 실수일 수 있다)
-      if (ws && next.regs.length < ws.regs.length) { setPending({ next, src: got.sources }); return; }
+      if (ws && next.regs.length < ws.regs.length) {
+        setPending({ next, src: got.sources });
+        recordBrowserToolUsage('rules-review', 'ok');
+        return;
+      }
       await apply(next, got.sources);
+      recordBrowserToolUsage('rules-review', 'ok');
       if (ocr) {
         const done = tally.haiku + tally.sonnet;
         setNotice((n) => `${n ? `${n} ` : ''}스캔 쪽 ${done}쪽을 읽었습니다(하이쿠 ${tally.haiku}쪽${tally.sonnet ? ` · 덜 읽혀 소넷으로 다시 읽은 쪽 ${tally.sonnet}쪽` : ''})${tally.failed ? `. 읽지 못한 쪽 ${tally.failed}쪽` : ''}${tally.stopped ? ` — ${tally.stopped.replace(/\.$/, '')}` : ''}. 스캔에서 읽은 글자는 원문과 한 번 대조하세요.`);
       }
     } catch (e) {
+      recordBrowserToolUsage('rules-review', 'error');
       setError(`파일을 읽지 못했습니다: ${(e as Error).message}`);
     } finally {
       void second?.close();

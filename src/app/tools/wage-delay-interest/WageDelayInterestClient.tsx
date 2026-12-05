@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcWageDelayInterest, type DelayKind, type WageDelayInput } from '@/lib/calc/wage-delay-interest';
 import ResultBlock from '@/components/tool-result/ResultBlock';
@@ -60,8 +61,9 @@ export default function WageDelayInterestClient() {
 
   const r = 'r' in out ? out.r : undefined;
 
+  const markEdited = useCalculationUsage('wage-delay-interest', Boolean(r));
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>
         <fieldset className={`${small} sm:col-span-2`} style={muted}>
           <legend className="mb-1">지금 일하고 있습니까?</legend>

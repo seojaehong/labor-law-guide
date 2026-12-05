@@ -13,6 +13,25 @@ import {
 } from '@/lib/mcp/request-boundary';
 import { REMOTE_TOOLS } from '../../tools/k-labor/remote.mjs';
 
+const track = vi.hoisted(() => vi.fn());
+const elapsed = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/sanction-cases', () => ({ fetchSanctionCases: async () => { throw new Error('synthetic'); } }));
+vi.mock('@/lib/usage/server', () => ({
+  withToolUsage: async (
+    id: string,
+    path: string,
+    run: (usage: { setOutcome(result: string, code?: string): void }) => Promise<Response>,
+    options?: { startedAt?: number },
+  ) => {
+    let outcome: { result: string; code?: string } | undefined;
+    const response = await run({ setOutcome: (result, code) => { outcome = { result, code }; } });
+    elapsed(performance.now() - (options?.startedAt ?? performance.now()));
+    track(id, path, outcome?.result ?? (response.status === 429 ? 'limited' : 'ok'),
+      outcome?.code ?? (response.status === 429 ? 'rate_limited' : null));
+    return response;
+  },
+}));
+
 // 서버/SDK까지 로컬 메모리에서 실행한다. 네트워크·개인정보·실제 호스트 설정은 쓰지 않는다.
 const URL_ = 'https://example.test/api/mcp/mcp';
 const HEAD = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
@@ -29,10 +48,27 @@ function call(name: string, args: object, id = 2) {
   return rpc({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
 }
 
-beforeEach(() => { vi.stubEnv('K_LABOR_REMOTE_ENABLED', 'true'); });
+beforeEach(() => { vi.stubEnv('K_LABOR_REMOTE_ENABLED', 'true'); track.mockClear(); elapsed.mockClear(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe('원격 k-labor 라우트', () => {
+  it('classifies contract validation after SDK dispatch', async () => {
+    const response = await call('check_contract', { contract: [] });
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.json.result.content[0].text)).toMatchObject({ ok: false });
+    expect(track.mock.calls).toEqual([['check_contract', 'mcp', 'error', 'invalid_request']]);
+  });
+
+  it('classifies a rejected sanction case lookup', async () => {
+    const key = 'synthetic-test-authorization';
+    vi.stubEnv('SANCTION_API_TOKEN', key);
+    const response = await route.POST(req(JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_sanction_cases', arguments: { type: 'sexual' } },
+    }), { ...HEAD, authorization: `Bearer ${key}` }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).result.isError).toBe(true);
+    expect(track.mock.calls).toEqual([['search_sanction_cases', 'mcp', 'error', 'upstream_failed']]);
+  });
   it('선호 리전·동적 Node 실행을 선언한다(실제 리전을 입증하는 시험은 아님)', () => {
     expect(route.preferredRegion).toBe('icn1');
     expect(route.dynamic).toBe('force-dynamic');
@@ -56,6 +92,64 @@ describe('원격 k-labor 라우트', () => {
     expect(over.status).toBe(429);
     expect(over.headers.get('retry-after')).toBeTruthy();
     expect((await send('203.0.113.10')).status).toBe(200);
+    expect(track.mock.calls).toEqual([['mcp', 'mcp', 'limited', 'rate_limited']]);
+  });
+
+  it('counts each tool call once, including schema and tool failures, without caller-supplied labels', async () => {
+    await rpc(list);
+    await call('calc_weekly_holiday_pay', { hourlyWage: 10320, weeklyHours: 40, ...PLAIN_WEEK });
+    await call('calc_weekly_holiday_pay', { hourlyWage: 'synthetic-invalid' });
+    await call('inspect_xlsx_bytes', { base64: 'synthetic-invalid' });
+    await call('private-filename-synthetic.pdf', {});
+    await call('search_sanction_cases', {});
+    expect(track.mock.calls).toEqual([
+      ['calc_weekly_holiday_pay', 'mcp', 'ok', null],
+      ['calc_weekly_holiday_pay', 'mcp', 'error', 'invalid_request'],
+      ['inspect_xlsx_bytes', 'mcp', 'error', 'internal_error'],
+      ['mcp', 'mcp', 'error', 'invalid_request'],
+      ['mcp', 'mcp', 'error', 'invalid_request'],
+    ]);
+  });
+
+  it('records canonical transport failures without reading rejected bodies for labels', async () => {
+    await route.POST(req('{'));
+    await route.POST(req('{}', { ...HEAD, 'content-length': String(MAX_MCP_BODY_BYTES + 1) }));
+    vi.stubEnv('K_LABOR_REMOTE_ENABLED', 'false');
+    await rpc(list);
+    expect(track.mock.calls).toEqual([
+      ['mcp', 'mcp', 'error', 'parse_failed'],
+      ['mcp', 'mcp', 'error', 'invalid_request'],
+      ['mcp', 'mcp', 'error', 'blocked'],
+    ]);
+  });
+
+  it('records an authorized private tool using its registered identifier', async () => {
+    const token = 'synthetic-token-0123456789abcdef';
+    vi.stubEnv('SANCTION_API_TOKEN', token);
+    const body = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: {
+      name: 'search_sanction_cases', arguments: { type: 'secret' },
+    } };
+    // This unindexed category returns a notice without querying the database.
+    const response = await route.POST(req(JSON.stringify(body), { ...HEAD, authorization: `Bearer ${token}` }));
+    expect(response.status).toBe(200);
+    expect(track.mock.calls).toEqual([['search_sanction_cases', 'mcp', 'ok', null]]);
+  });
+
+  it.each(['tool', 'malformed'])('includes time spent reading the body for %s', async (kind) => {
+    let now = 100;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const data = kind === 'malformed' ? '{' : JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'calc_weekly_holiday_pay', arguments: { hourlyWage: 10320, weeklyHours: 40, ...PLAIN_WEEK } } });
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        now += 450;
+        controller.enqueue(new TextEncoder().encode(data));
+        controller.close();
+      },
+    }, { highWaterMark: 0 });
+    const init = { method: 'POST', headers: HEAD, body, duplex: 'half' };
+    await route.POST(new Request(URL_, init));
+    expect(elapsed).toHaveBeenLastCalledWith(450);
   });
 
   it('initialize에 원격 입력 전송 고지와 도구 기능이 있다', async () => {

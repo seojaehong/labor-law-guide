@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { AlertTriangle, Shield, ShieldCheck } from 'lucide-react';
 import type { ChecklistItem, ChecklistResult } from '@/content/checklist-data';
 
@@ -91,7 +92,10 @@ export default function SimpleChecklistWidget({ title, description, items, resul
         </div>
       ))}
 
-      <button onClick={() => setShowResult(true)} disabled={checkedCount === 0} className="mt-4 w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 py-2.5 text-[15px] font-semibold transition-[background-color,transform] hover:-translate-y-px bg-[var(--color-accent-ink)] text-[var(--color-on-accent-ink)] hover:bg-[var(--color-accent-ink-hover)] disabled:opacity-50 disabled:cursor-not-allowed">
+      <button onClick={() => {
+          setShowResult(true);
+          recordBrowserToolUsage('checklist', 'ok');
+        }} disabled={checkedCount === 0} className="mt-4 w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 py-2.5 text-[15px] font-semibold transition-[background-color,transform] hover:-translate-y-px bg-[var(--color-accent-ink)] text-[var(--color-on-accent-ink)] hover:bg-[var(--color-accent-ink-hover)] disabled:opacity-50 disabled:cursor-not-allowed">
         진단 결과 보기
       </button>
 

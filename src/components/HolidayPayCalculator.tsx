@@ -1,5 +1,6 @@
 'use client';
 
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useState, useCallback, useEffect } from 'react';
 import { Calculator, ChevronRight, Share2, Download, Copy, Check, AlertTriangle, Info, MessageCircle } from 'lucide-react';
 import { calcHolidayPay, validateHolidayHours, type Result, type SiteSize, type WorkerType, type HolidayKind } from '@/lib/holiday-pay';
@@ -159,6 +160,7 @@ export default function HolidayPayCalculator() {
     const nh = Math.max(parseFloat(nightHours) || 0, 0);
     const invalid = validateHolidayHours(wh, nh);
     if (invalid) {
+      recordBrowserToolUsage('holiday-pay', 'error');
       alert(invalid);
       return;
     }
@@ -168,6 +170,7 @@ export default function HolidayPayCalculator() {
       const mp = parseFloat(monthlyPay.replace(/[,\s]/g, '')) || 0;
       const mh = parseFloat(monthlyHours) || 209;
       if (mp <= 0) {
+        recordBrowserToolUsage('holiday-pay', 'error');
         alert('월 통상임금 항목 합계를 입력해주세요.');
         return;
       }
@@ -185,6 +188,7 @@ export default function HolidayPayCalculator() {
       const dw = parseFloat(dailyWage.replace(/[,\s]/g, '')) || 0;
       const dh = parseFloat(dailyHours) || 8;
       if (dw <= 0) {
+        recordBrowserToolUsage('holiday-pay', 'error');
         alert('일급을 입력해주세요.');
         return;
       }
@@ -202,11 +206,13 @@ export default function HolidayPayCalculator() {
       const hw = parseFloat(hourlyWage.replace(/[,\s]/g, '')) || 0;
       const wkh = parseFloat(weeklyHours) || 0;
       if (hw <= 0) {
+        recordBrowserToolUsage('holiday-pay', 'error');
         alert('시급을 입력해주세요.');
         return;
       }
       // 261127 needs — 빈칸을 0 으로 보면 15시간 미만 검사(휴일 가산 여부)를 건너뛰고 1.5배가 나간다
       if (wkh <= 0 && (holidayKind === 'public_holiday' || hourlyIncludesWeekly)) {
+        recordBrowserToolUsage('holiday-pay', 'error');
         alert('1주 소정근로시간을 입력해주세요. 15시간 미만이면 관공서 공휴일 휴일 가산이 붙지 않고, 시급에 주휴가 들어 있으면 이 시간으로 기본시급을 나눕니다.');
         return;
       }
@@ -223,6 +229,7 @@ export default function HolidayPayCalculator() {
     }
 
     setResult(r);
+    recordBrowserToolUsage('holiday-pay', 'ok');
     setStep('result');
   };
 

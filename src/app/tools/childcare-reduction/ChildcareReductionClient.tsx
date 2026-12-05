@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcChildcareReduction } from '@/lib/calc/childcare-reduction';
 import ResultBlock from '@/components/tool-result/ResultBlock';
@@ -57,8 +58,9 @@ export default function ChildcareReductionClient() {
     </label>
   );
 
+  const markEdited = useCalculationUsage('childcare-reduction', Boolean(r));
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`} aria-label="임금과 근로시간">
         <div className="sm:col-span-2">{text('월 통상임금(단축 시작일 기준, 단축 전 근로시간으로 받던 금액, 원)', 'wage')}</div>
         {text('단축 전 1주 소정근로시간', 'before', 'decimal')}

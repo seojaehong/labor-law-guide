@@ -9,6 +9,7 @@ import { registerDuties, dutiesRemoteSafe } from './groups/duties.mjs';
 import { registerNosa, nosaRemoteSafe } from './groups/nosa.mjs';
 import { registerForms, formsRemoteSafe } from './groups/forms.mjs';
 import { registerOffice, officeRemoteSafe } from './groups/office.mjs';
+import { toolFailure } from './lib/common.mjs';
 
 const GROUPS = [
   [registerContract, contractRemoteSafe],
@@ -22,6 +23,25 @@ const GROUPS = [
 ];
 
 export const REMOTE_TOOLS = GROUPS.flatMap(([, names]) => names);
+
+// Observe only the outcome. Neither the arguments nor the returned content
+// enter the usage callback. SDK validation failures do not invoke a handler.
+export function observeRemoteResults(server, onResult) {
+  return {
+    registerTool(name, config, handler) {
+      return server.registerTool(name, config, async (...args) => {
+        try {
+          const value = await handler(...args);
+          onResult(value?.[toolFailure] ?? (value?.isError === true ? 'internal_error' : null));
+          return value;
+        } catch (error) {
+          onResult('internal_error');
+          throw error;
+        }
+      });
+    },
+  };
+}
 
 // 허용 이름만 넘기는 얇은 대리 서버. 옛 server.tool() 은 title·annotations 가 없어 디렉터리 요건을 못 넘으므로 막는다.
 function only(server, allowed) {

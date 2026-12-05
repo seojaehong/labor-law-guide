@@ -2,6 +2,7 @@
 
 // 입력값(주민등록번호 포함)은 이 컴포넌트 안에서만 PDF 로 만든다. 서버로 가는 요청은 지사 찾기(사업장 주소)와 같은 출처 정적 자산뿐이다.
 // PDF 엔진(pdf-lib·글꼴·서식 지도)은 「PDF 만들기」를 누를 때 받는다.
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useState } from 'react';
 import { MAX_PEOPLE, lossDateOf, parseYmd } from '@/lib/nhis-forms/dates';
 import { readPrefill } from '@/lib/nhis-forms/prefill';
@@ -151,10 +152,10 @@ export default function NhisReportFormClient() {
     setBusy(true); setMsg(null); setDone(null);
     try {
       const { input, problems } = collect();
-      if (!input) { setMsg(problems); return; }
+      if (!input) { recordBrowserToolUsage('nhis-report-form', 'error'); setMsg(problems); return; }
       const { buildPacket, validate, PacketError } = await import('@/lib/nhis-forms/build');
       const bad = validate(input);
-      if (bad.length) { setMsg(bad); return; }
+      if (bad.length) { recordBrowserToolUsage('nhis-report-form', 'error'); setMsg(bad); return; }
       const form = kind === 'loss' ? '/forms/nhis/NHIS_8_LOSS.pdf' : '/forms/nhis/NHIS_6_ACQ.pdf';
       const [formPdf, font] = await Promise.all([bytes(form), bytes('/fonts/llg-forms/LLGFormsSans-Regular.ttf')]);
       try {
@@ -166,11 +167,14 @@ export default function NhisReportFormClient() {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
         setDone(pdf.length);
+        recordBrowserToolUsage('nhis-report-form', 'ok');
       } catch (e) {
-        if (e instanceof PacketError) setMsg(e.problems);
-        else throw e;
+        if (!(e instanceof PacketError)) throw e;
+        recordBrowserToolUsage('nhis-report-form', 'error');
+        setMsg(e.problems);
       }
     } catch (e) {
+      recordBrowserToolUsage('nhis-report-form', 'error');
       setMsg([failLine(e instanceof Error ? e.message : String(e))]);
     } finally {
       setBusy(false);

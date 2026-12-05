@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { extractIp, hashIp, incrRateLimit } from '@/lib/rate-limit';
 import { fetchWorkplaces, normalizeBizNo } from '@/lib/workplace-lookup';
@@ -11,6 +12,10 @@ const BIZ_DAILY_LIMIT = 60; // 공공데이터 호출 — /api/tools/workplace �
 const ADDR_DAILY_LIMIT = 300;
 
 export async function GET(req: NextRequest) {
+  return withToolUsage('branch-directory', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: NextRequest, usage: UsageContext) {
   const q = req.nextUrl.searchParams;
   const ip = hashIp(extractIp(req));
   let address = (q.get('address') ?? '').trim().slice(0, 200);
@@ -19,9 +24,15 @@ export async function GET(req: NextRequest) {
     const bizNo = normalizeBizNo(q.get('bizNo') ?? '');
     if (!bizNo) return NextResponse.json({ ok: false, reason: 'invalid' }, { status: 400 });
     const limit = await incrRateLimit('ip', `workplace:${ip}`, BIZ_DAILY_LIMIT);
-    if (!limit.allowed) return NextResponse.json({ ok: false, reason: 'limit' }, { status: 429 });
+    if (limit.failed) usage.setOutcome('error', 'upstream_failed');
+    if (!limit.allowed) {
+      return NextResponse.json({ ok: false, reason: 'limit' }, { status: 429 });
+    }
     const w = await fetchWorkplaces(bizNo, process.env.DATA_GO_KR_SERVICE_KEY ?? '');
-    if (!w.ok) return NextResponse.json({ ok: false, reason: w.reason });
+    if (!w.ok) {
+      if (w.reason !== 'none') usage.setOutcome('error', w.reason === 'no-key' ? 'not_configured' : 'upstream_failed');
+      return NextResponse.json({ ok: false, reason: w.reason });
+    }
     // 지점이 여럿이면 화면에서 고르게 한다
     if (w.rows.length > 1) return NextResponse.json({ ok: true, pick: w.rows.map(r => ({ name: r.name, address: r.address })) });
     address = w.rows[0].address;
@@ -29,7 +40,11 @@ export async function GET(req: NextRequest) {
   if (!address) return NextResponse.json({ ok: false, reason: 'invalid' }, { status: 400 });
 
   const limit = await incrRateLimit('ip', `branch-dir:${ip}`, ADDR_DAILY_LIMIT);
-  if (!limit.allowed) return NextResponse.json({ ok: false, reason: 'limit' }, { status: 429 });
+  if (limit.failed) usage.setOutcome('error', 'upstream_failed');
+  if (!limit.allowed) {
+    usage.setOutcome('limited', 'rate_limited');
+    return NextResponse.json({ ok: false, reason: 'limit' }, { status: 429 });
+  }
 
   const ag = loadAgencies();
   const a = parseAddress(address);

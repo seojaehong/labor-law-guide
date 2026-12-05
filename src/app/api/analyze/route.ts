@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   buildChecklist,
@@ -33,6 +34,10 @@ function sanitizeLimit(limit?: number) {
 }
 
 export async function POST(req: NextRequest) {
+  return withToolUsage('analyze', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: NextRequest, usage: UsageContext) {
   try {
     const body = (await req.json()) as AnalyzeRequestBody;
     const query = body.query?.trim();
@@ -42,6 +47,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!supabaseAdmin) {
+      usage.setOutcome('error', 'not_configured');
       return NextResponse.json(
         { error: 'SUPABASE_SERVICE_ROLE_KEY가 설정되지 않았습니다.' },
         { status: 500 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcDailyWorkerTax, expandLines, type DailyWorkerTaxResult } from '@/lib/calc/daily-worker-tax';
 import FoldedDetail from '@/components/tool/FoldedDetail';
@@ -63,8 +64,9 @@ export default function DailyWorkerTaxClient() {
     }
   }, [eligible, pays]);
 
+  const markEdited = useCalculationUsage('daily-worker-tax', 'r' in out || 'stop' in out);
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={card}>
         <fieldset className={small} style={muted}>
           <legend className="mb-2 font-semibold" style={ink}>먼저 확인 — 일용근로자입니까</legend>

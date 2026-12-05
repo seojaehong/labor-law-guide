@@ -5,6 +5,7 @@
 // 단 사진 자동 입력(PhotoUploadCard)은 이미지를 서버로 POST 한다 — "전송 없음"으로 뭉뚱그리지 말 것.
 // 모르는 항목은 건너뛰기 허용(needs_data).
 
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Printer, ShieldCheck } from 'lucide-react';
@@ -305,11 +306,17 @@ export default function ContractCheckClient() {
   };
 
   const runCheck = () => {
-    const [contract] = normalize(buildContract(form));
-    const sorted = sortFindings(checkContract(contract));
-    setAmendMap(amendmentMap(contract, sorted));
-    setFindings(sorted);
-    setStep(5);
+    try {
+      const [contract] = normalize(buildContract(form));
+      const sorted = sortFindings(checkContract(contract));
+      setAmendMap(amendmentMap(contract, sorted));
+      setFindings(sorted);
+      setStep(5);
+      recordBrowserToolUsage('contract-check', 'ok');
+    } catch (error) {
+      recordBrowserToolUsage('contract-check', 'error');
+      throw error;
+    }
   };
 
   const restart = () => {

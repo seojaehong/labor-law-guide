@@ -1,4 +1,5 @@
-import { startServiceObservation, type Stage, type ErrorCode } from '@/lib/observations/service-completion';
+import { withToolUsage, type UsageContext, type UsageCode } from '@/lib/usage/server';
+import { startServiceObservation, type Stage } from '@/lib/observations/service-completion';
 // 규정 정비 점검 — 글자층이 없는(스캔) pdf 쪽 하나를 이미지로 받아 글자로 돌려준다.
 // - 담당자가 화면에서 「이 N쪽을 서버로 보내 읽기」에 동의한 쪽만 온다. 나머지 규정 파일은 브라우저 밖으로 나가지 않는다.
 // - 이미지·읽은 글자는 저장하지 않는다. 로그에도 본문을 남기지 않는다(상태·모델·에러 종류만).
@@ -35,13 +36,19 @@ const isFile = (v: FormDataEntryValue | null): v is FormDataEntryValue & UploadF
   !!v && typeof v === 'object' && typeof (v as UploadFile).size === 'number' && typeof (v as UploadFile).arrayBuffer === 'function';
 
 export async function POST(req: Request): Promise<Response> {
+  return withToolUsage('rules-review-ocr', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: Request, usage: UsageContext): Promise<Response> {
   const started = Date.now();
   let stage: Stage = 'validation';
   const observation = startServiceObservation('rules_review_ocr', req.signal, () => stage);
-  const codes: Record<string, ErrorCode> = { not_configured: 'not_configured', bot_check_failed: 'blocked', rate_limited: 'rate_limited', ocr_failed: 'upstream_failed', unreadable: 'parse_failed', limit_unavailable: 'internal_error' };
+  const codes: Record<string, UsageCode> = { not_configured: 'not_configured', bot_check_failed: 'blocked', rate_limited: 'rate_limited', ocr_failed: 'upstream_failed', unreadable: 'parse_failed', limit_unavailable: 'internal_error' };
   const respond = (status: number, body: Obj) => {
+    const code = codes[String(body.error)] ?? 'invalid_request';
+    if (status !== 200) usage.setOutcome(status === 429 ? 'limited' : 'error', code);
     observation.finish({ stage: status === 200 ? 'completed' : stage, outcome: status === 200 ? 'success' : 'failure',
-      error_code: status === 200 ? 'none' : codes[String(body.error)] ?? 'invalid_request', result_count: status === 200 ? 1 : null });
+      error_code: status === 200 ? 'none' : code, result_count: status === 200 ? 1 : null });
     return json(status, body);
   };
 

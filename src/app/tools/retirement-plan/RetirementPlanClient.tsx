@@ -2,6 +2,7 @@
 
 // 🔴 이 화면은 서버로 아무것도 보내지 않는다 — fetch·/api 호출이 0건이다(#311 §3).
 //    명단은 브라우저 메모리에만 있고 새로고침하면 사라진다. 그렇게 화면에도 적는다.
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import {
   simulate, CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP,
@@ -122,8 +123,9 @@ export default function RetirementPlanClient() {
     return lines.join('\n');
   }, [results, parsed.rows]);
 
+  const markEdited = useCalculationUsage('retirement-plan', results.length > 0);
   return (
-    <div className="space-y-5">
+    <div onChangeCapture={markEdited} className="space-y-5">
       {/* ① 명단 */}
       <section className={card}>
         <h2 className="mb-1 text-base font-semibold" style={ink}>① 명단</h2>
@@ -144,7 +146,7 @@ export default function RetirementPlanClient() {
           className={`${inputCls} mt-3 w-full font-mono text-sm`}
         />
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" className="min-h-[44px] rounded-md border px-3 text-sm font-semibold" style={chip(false)} onClick={() => setText(EXAMPLE_ROSTER)}>
+          <button type="button" className="min-h-[44px] rounded-md border px-3 text-sm font-semibold" style={chip(false)} onClick={() => { markEdited(); setText(EXAMPLE_ROSTER); }}>
             예시 10명 채우기
           </button>
           {text ? (

@@ -147,7 +147,7 @@ async function pool<T, R>(items: T[], workers: number, fn: (x: T) => Promise<R>)
 export async function judgeAll(
   pairs: ArticlePair[], drops: Map<string, Drop[]>, hits: Map<string, RuleHit[]>,
   opts: { ask: Ask; size?: number; runs?: number; workers?: number; headcount?: string; focus?: string; signal?: AbortSignal },
-): Promise<Map<string, Finding>> {
+): Promise<{ findings: Map<string, Finding>; failedArticles: number }> {
   const { ask, size = BATCH_SIZE, runs = BATCH_RUNS, workers = 8, headcount = '', focus = '', signal } = opts;
   const groups = chunks(pairs, size);
   const jobs = Array.from({ length: runs }, (_, k) => groups.map((_, gi) => [k, gi] as const)).flat();
@@ -170,17 +170,21 @@ export async function judgeAll(
     else a.forEach((f) => g.m.set(f.no, [...(g.m.get(f.no) ?? []), f]));
   });
   const out = new Map<string, Finding>();
+  let failedArticles = 0;
   for (const { group, m, code } of found) {
     for (const p of group) {
       const fs = m.get(p.no);
-      if (!fs) out.set(p.no, failed(p.no, code));
+      if (!fs) {
+        failedArticles++;
+        out.set(p.no, failed(p.no, code));
+      }
       else {
         const f = merge(fs);
         if (f.result !== '문제없음') out.set(p.no, f);
       }
     }
   }
-  return out;
+  return { findings: out, failedArticles };
 }
 
 const PRICE = { input: 2.0, output: 10.0, cacheRead: 0.2 }; // claude-sonnet-5-5, 백만 토큰당 달러

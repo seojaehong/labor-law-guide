@@ -13,6 +13,7 @@ const days = (table: string) => {
 export function retentionPlan(now: Date): Step[] {
   const cut = (table: string) => new Date(now.getTime() - days(table) * 86_400_000).toISOString();
   return [
+    { table: 'tool_usage_events', column: 'created_at', before: new Date(now.getTime() - 180 * 86_400_000).toISOString() },
     { table: 'chat_logs', column: 'created_at', before: cut('chat_logs') },
     { table: 'user_situation', column: 'updated_at', before: cut('user_situation') },
     { table: 'chat_rate_limit', column: 'last_at', before: cut('chat_rate_limit') },

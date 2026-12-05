@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { calcMidyear, defaultYear, type MidyearOutcome } from '@/lib/calc/midyear-settlement';
 import FoldedDetail from '@/components/tool/FoldedDetail';
@@ -50,8 +51,9 @@ export default function MidyearSettlementClient() {
     }
   }, [scope, year, vals]);
 
+  const markEdited = useCalculationUsage('midyear-settlement', 'o' in out || 'stop' in out);
   return (
-    <div className="space-y-4">
+    <div onChangeCapture={markEdited} className="space-y-4">
       <section className={card}>
         <fieldset className={small} style={muted}>
           <legend className="mb-2 font-semibold" style={ink}>먼저 확인 — 올해 아래에 해당하는 것이 있습니까</legend>

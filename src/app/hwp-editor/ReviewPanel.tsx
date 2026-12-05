@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
+import { useEffect, useRef, useState } from 'react';
 import { CHECK_LABELS, EDITOR_REVIEW as copy, GENRE_OPTIONS, type ToegoGenre } from '../tools/toego/copy';
 import type { IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
 
@@ -22,6 +23,14 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
   const [choosing, setChoosing] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  const counted = useRef(false);
+
+  const report = (result: 'ok' | 'error') => {
+    if (counted.current) return;
+    counted.current = true;
+    recordBrowserToolUsage('hwp-editor-review', result);
+  };
+
   useEffect(() => {
     let live = true;
     let revision = 0;
@@ -33,20 +42,27 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
       setReview(undefined);
       setError('');
       bridge?.invalidate();
+      if (loaded && engine === 'error') report('error');
       if (!bridge || engine !== 'ready') return;
       const source = bridge;
       timer = setTimeout(() => {
         try {
-          if (live && revision === version) setReview(source.read(genre));
+          if (!live || revision !== version || !loaded) return;
+          const checked = source.read(genre);
+          setReview(checked);
+          report(checked.ok ? 'ok' : 'error');
         } catch {
-          if (live && revision === version) setError(copy.failed);
+          if (live && revision === version) {
+            setError(copy.failed);
+            report('error');
+          }
         }
       }, 350);
     }
     const unsubscribe = bridge?.subscribe(schedule);
     schedule();
     return () => { live = false; clearTimeout(timer); unsubscribe?.(); bridge?.invalidate(); };
-  }, [bridge, genre, attempt, engine]);
+  }, [bridge, genre, attempt, engine, loaded]);
 
   function visit(card: IssuedCard, replace = false) {
     if (!bridge || !card.target) return;
@@ -73,7 +89,7 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
         <div className="he-genre">{copy.genre}
           {choosing ? <select aria-label={copy.genre} autoFocus value={genre} onChange={e => {
             const option = GENRE_OPTIONS.find(o => o.value === e.target.value);
-            if (option) onGenre(option.value);
+            if (option && option.value !== genre) { counted.current = false; onGenre(option.value); }
             setChoosing(false);
           }} onBlur={() => setChoosing(false)}>{GENRE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
             : <><b>{GENRE_OPTIONS.find(o => o.value === genre)?.label}</b><button onClick={() => setChoosing(true)}>{copy.change}</button></>}
@@ -81,8 +97,8 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
       </header>
       <div className="he-review-items">
         {status && <p className="he-review-status" role="status">{status}</p>}
-        {engine === 'error' && <button className="he-review-retry" onClick={retryEngine}>{copy.retry}</button>}
-        {error && bridge && <button className="he-review-retry" onClick={() => setAttempt(n => n + 1)}>{copy.retry}</button>}
+        {engine === 'error' && <button className="he-review-retry" onClick={() => { counted.current = false; retryEngine(); }}>{copy.retry}</button>}
+        {error && bridge && <button className="he-review-retry" onClick={() => { counted.current = false; setAttempt(n => n + 1); }}>{copy.retry}</button>}
         {review?.ok && !review.cards.length && !notes.length && <p className="he-review-status">{copy.clean}</p>}
         {review?.limited && <p className="he-review-status">{copy.limited}</p>}
         {(['A', 'B'] as const).map(g => review?.cards.filter(c => c.grade === g).map((card, i) => (

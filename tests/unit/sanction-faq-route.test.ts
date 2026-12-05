@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 const { db } = vi.hoisted(() => ({ db: { rpc: vi.fn(), from: vi.fn() } }));
+const usage = vi.hoisted(() => ({ finish: vi.fn(), setOutcome: vi.fn() }));
+vi.mock('@/lib/usage/server', () => ({ startToolUsage: () => usage }));
 vi.mock('@/lib/supabase', () => ({ supabase: db }));
 vi.mock('@/lib/supabase-server', () => ({ supabaseAdmin: db }));
 vi.mock('@/lib/chat/context/jev', () => ({ jevRerank: async (_query: string, rows: unknown[], count: number) => rows.slice(0, count) }));
 vi.mock('@/lib/ai/retrieval', () => ({ extractTags: () => [], searchCases: async () => ({ tags: [], cases: [], allCases: [], timings: {}, degraded: false }) }));
 vi.mock('@/lib/ai/prompt', () => ({ SYSTEM_PROMPT: 'offline system', buildComparisonMeta: () => null, buildUserContext: () => 'offline context', trimHistory: vi.fn((_messages: unknown, context: string) => [{role:'user',content:context}]) }));
 beforeEach(() => {
+  usage.finish.mockClear();
   vi.resetModules();vi.stubEnv('OPENAI_API_KEY', 'offline-never-sent');vi.stubEnv('GEMINI_API_KEY', '');vi.stubEnv('ANTHROPIC_API_KEY', '');
   db.rpc.mockReset().mockResolvedValue({ data: [{ id: 123, question: 'fixture question', answer: 'FIRST_LOOKUP_ANSWER', source: 'fixture source' }], error: null });
   db.from.mockReset().mockImplementation(() => { throw new Error('second FAQ lookup must never happen'); });
@@ -28,12 +31,19 @@ it('one FAQ snapshot reaches prompt and UI while invented streamed citations are
   expect(streamed).not.toContain('FAQ#999');expect(streamed).toContain('[FAQ#123]');
   expect(events.find(event => event.type === 'done').content).not.toContain('FAQ#999');
   expect(db.from).not.toHaveBeenCalled();expect(fakeFetch).toHaveBeenCalledTimes(1);
+  expect(usage.finish.mock.calls).toEqual([[]]);
 });
 it('provider EOF without its terminal becomes error, never application done', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(delta('partial fixture answer'))));
+  let release!: (value: Response) => void;
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { release = resolve; })));
   const {POST} = await import('@/app/api/sanction/route');
-  const response = await (await POST(req())).text();
+  const stream = await POST(req());
+  expect(stream.status).toBe(200);
+  expect(usage.finish).not.toHaveBeenCalled();
+  release(new Response(delta('partial fixture answer')));
+  const response = await stream.text();
   expect(response).toContain('"type":"error"');expect(response).not.toContain('"type":"done"');
+  expect(usage.finish.mock.calls).toEqual([['error', 'upstream_failed']]);
 });
 
 it('explicit reset removes old provider history as well as old retrieval context', async () => {

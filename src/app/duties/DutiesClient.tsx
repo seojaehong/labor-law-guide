@@ -1,5 +1,6 @@
 'use client';
 
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -35,6 +36,7 @@ export default function DutiesClient() {
 
   const pick = (min: TierMin) => {
     setTier(min);
+    recordBrowserToolUsage('duties', 'ok');
     const url = new URL(window.location.href);
     url.searchParams.set('size', String(min));
     window.history.replaceState(null, '', url);

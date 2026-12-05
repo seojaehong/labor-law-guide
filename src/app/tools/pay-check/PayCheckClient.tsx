@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { renderCard, STATUS_TEXT } from '@/lib/pay-check/card';
@@ -171,8 +172,9 @@ export default function PayCheckClient() {
     window.setTimeout(() => setToast(''), 2400);
   };
 
+  const markEdited = useCalculationUsage('pay-check', Boolean(result && result.status !== 'NEEDS_CONFIRMATION') || pick === 'NORMAL_MONTH' || pick === 'MULTIPLE');
   return (
-    <div className="pc">
+    <div onChangeCapture={markEdited} className="pc">
       <div className="pc-wrap">
         <header className="pc-hero">
           <div className="pc-eyebrow">명세서 한 항목 대조 · 브라우저 안에서만 계산</div>
@@ -190,7 +192,7 @@ export default function PayCheckClient() {
           <h2><span>1</span>어떤 예외가 있는 달입니까</h2>
           <div className="pc-picks" role="group" aria-label="예외">
             {PICKS.map((p) => (
-              <button key={p.id} type="button" aria-pressed={pick === p.id} onClick={() => choose(p.id)}>
+              <button key={p.id} type="button" aria-pressed={pick === p.id} onClick={() => { markEdited(); choose(p.id); }}>
                 <span className="n">{p.label}</span>
                 <span className="m">{p.note}</span>
               </button>

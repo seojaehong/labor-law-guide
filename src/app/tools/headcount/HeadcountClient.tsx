@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useReducer, useState } from 'react';
 import {
   answerPlan,
@@ -134,7 +135,7 @@ function CrewCard({ crew, openDays, canRemove, edit }: { crew: Crew; openDays: n
 
 export default function HeadcountClient() {
   const [today] = useState(todayKst);
-  const [plan, edit] = useReducer(editPlan, today, defaultPlan);
+  const [plan, dispatch] = useReducer(editPlan, today, defaultPlan);
   const answer = useMemo(() => answerPlan(plan, today), [plan, today]);
   const firstStart = answer.five.kind === 'spans' && answer.five.spans[0].start !== 'open' ? answer.five.spans[0].start.date : today;
   const [picked, setPicked] = useState<string | null>(null);
@@ -144,6 +145,8 @@ export default function HeadcountClient() {
   const leaveAt = useMemo(() => explainLeave(plan, inspectDate), [plan, inspectDate]);
   const ten = tenLine(answer, today);
 
+  const markEdited = useCalculationUsage('headcount', Boolean(answer));
+  const edit: typeof dispatch = action => { markEdited(); dispatch(action); };
   return (
     <div className="space-y-6">
       <section className={card}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import { checkMinWage, type MinWageInput } from '@/lib/calc/min-wage';
 import { rateOn } from '@/content/rates';
@@ -60,10 +61,11 @@ export default function MinWageClient() {
   }, [ys, unit, amount, bonus, welfare, weekly, daily, days, prob]);
 
   const first = 'rows' in out ? out.rows![0]?.r : undefined;
+  const markEdited = useCalculationUsage('min-wage', Boolean(first));
   return (
     <ToolSplit
       inputs={
-      <section className={`${card} grid gap-4 sm:grid-cols-2`}>
+      <section onChangeCapture={markEdited} className={`${card} grid gap-4 sm:grid-cols-2`}>
         <fieldset className={`${small} sm:col-span-2`} style={muted}>
           <legend className="mb-1">임금을 어떤 단위로 정했습니까</legend>
           <div className="flex flex-wrap gap-4">

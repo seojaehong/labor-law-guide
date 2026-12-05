@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { relaxLaborQuery } from '@/lib/search/relax-query';
@@ -6,6 +7,10 @@ type Row = Record<string, unknown>;
 type SourceResult = { rows: Row[]; usedRelaxed: boolean };
 
 export async function GET(req: NextRequest) {
+  return withToolUsage('cases', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: NextRequest, usage: UsageContext) {
   const { searchParams } = req.nextUrl;
   const q = searchParams.get('q') || '';
   const type = searchParams.get('type') || 'all'; // 'cases' | 'admin' | 'news' | 'all'
@@ -28,6 +33,7 @@ export async function GET(req: NextRequest) {
       ({ data, error } = await run(relaxed));
       if (!error && data && data.length > 0) return { rows: data, usedRelaxed: true };
     }
+    if (error) usage.setOutcome('error', 'upstream_failed');
     return { rows: !error && data ? data : [], usedRelaxed: false };
   };
 

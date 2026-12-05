@@ -1,3 +1,4 @@
+import { withToolUsage, type UsageContext } from '@/lib/usage/server';
 // 취업규칙 정밀 점검 API — 본문을 받아 조문별 묶음 판단(Sonnet, 2회 합집합)을 돌려 대조표 행을 돌려준다.
 // - 플래그(WORK_RULES_PRECISE_ENABLED=1)와 키(WORK_RULES_PRECISE_ANTHROPIC_API_KEY, 없으면 ANTHROPIC_API_KEY)가 있어야 열린다. 아니면 501.
 // - 본문 전체가 이 서버를 거쳐 Anthropic(외부 AI 제공사)으로 간다. 본문은 로그에 남기지 않는다.
@@ -55,9 +56,14 @@ async function underLimit(scope: 'ip' | 'global', key: string, max: number): Pro
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 export async function POST(req: Request): Promise<Response> {
+  return withToolUsage('work-rules-precise', 'web-api', usage => handle(req, usage), { signal: req.signal });
+}
+
+async function handle(req: Request, observation: UsageContext): Promise<Response> {
   // 전용 키(크레딧 계정)를 먼저 쓴다 — 사이트 공용 ANTHROPIC_API_KEY(챗·계약서 판독)와 청구를 가른다
   const apiKey = process.env.WORK_RULES_PRECISE_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY;
   if (process.env.WORK_RULES_PRECISE_ENABLED !== '1' || !apiKey) {
+    observation.setOutcome('error', 'not_configured');
     return json(501, { error: 'not_configured', message: '정밀 점검을 준비 중입니다.' });
   }
   let input: Obj;
@@ -117,6 +123,7 @@ export async function POST(req: Request): Promise<Response> {
     console.error('[work-rules-precise] pipeline failed', err instanceof Error ? err.name : 'unknown');
     return json(502, { error: 'judge_failed', message: '점검 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.' });
   }
+  if (result.failedArticles > 0 || usage.output_tokens === 0) observation.setOutcome('error', 'upstream_failed');
   if (usage.output_tokens === 0) { // 한 묶음도 답을 못 받았다 — 전부 「판단 실패」인 표를 성공으로 내지 않는다
     console.error('[work-rules-precise] all calls failed');
     return json(502, { error: 'judge_failed', message: 'AI 점검 서버가 응답하지 않았습니다. 잠시 후 다시 시도해 주세요.' });

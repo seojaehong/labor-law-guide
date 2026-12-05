@@ -1,5 +1,6 @@
 'use client';
 
+import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Download, FileUp, MonitorSmartphone } from 'lucide-react';
@@ -107,6 +108,7 @@ export default function HwpEditorClient() {
         return makeReview(rows, result, text);
       });
       setBridge(frame?.llgReview);
+      recordBrowserToolUsage('hwp-editor', 'ok');
       setDocumentVersion(n => n + 1);
       setGenre('general');
       setName(f.name); setKind(k); setPageCount(r.pageCount); setBlocked(viewText);
@@ -114,6 +116,7 @@ export default function HwpEditorClient() {
         ? { kind: 'error', text: `${f.name} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 이 형식의 기록을 다시 쓰지 못해 한글이 저장본을 거부하기 때문입니다. 보기와 글자 복사만 됩니다` }
         : { kind: 'info', text: `${f.name} — ${r.pageCount}쪽을 열었습니다. 편집기 안을 눌러 고치세요` });
     } catch (e) {
+      recordBrowserToolUsage('hwp-editor', 'error');
       setMsg({ kind: 'error', text: e instanceof Error && e.message ? e.message : '문서를 열지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다' });
     } finally { setBusy(''); }
   };
@@ -125,6 +128,7 @@ export default function HwpEditorClient() {
       const editor = await editorRef.current;
       const ctx = await editor.commands.context();
       if (ctx.passwordProtected) {
+        recordBrowserToolUsage('hwp-editor', 'error');
         setMsg({ kind: 'error', text: '암호가 걸린 문서입니다. 이 편집기는 저장할 때 암호를 다시 걸지 못해 암호 없는 사본이 나가므로 저장을 막았습니다. 한글에서 저장하세요' });
         return;
       }
@@ -142,7 +146,9 @@ export default function HwpEditorClient() {
         setMsg({ kind: 'info', text: `${fileName} 을 내려받았습니다. 제출 전에 한글에서 한 번 열어 쪽 나눔을 확인하세요` });
       }
       await editor.notifySaved(fileName).catch(() => {});
+      recordBrowserToolUsage('hwp-editor', 'ok');
     } catch (e) {
+      recordBrowserToolUsage('hwp-editor', 'error');
       setMsg({ kind: 'error', text: (e as Error).message || '저장하지 못했습니다' });
     } finally { setBusy(''); }
   };

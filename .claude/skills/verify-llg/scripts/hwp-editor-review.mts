@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
+import { isAnalyticsBatch } from './analytics-wire.mts';
 
 const require = createRequire(import.meta.url);
 type Step = (name: string, expected: RegExp, actual: string) => void;
+
+export const editorMarkers = ['합성표지글', '연습.hwp', '합성 각주', '각주와 글자모양', '쪽 계산', '배포 표식', '긴 문단', '합성마지막본문'];
 
 function fixture(fill: (doc: HwpDocument) => void, hwp = false) {
   const doc = HwpDocument.createEmpty();
@@ -75,15 +78,14 @@ export async function hwpReviewJourney(p: Page, step: Step) {
   const urls = (rs: Request[]) => rs.map(r => new URL(r.url()).pathname).join(', ');
   const bootstrap = requests.filter(r => r.timing().startTime < opened);
   step('편집기 기동 요청 (파일 선택부터 열림까지)', /^\d+건/, `${bootstrap.length}건 ${urls(bootstrap)}`);
-  // 사이트 공통 방문 통계(구글 애널리틱스)는 주소만 보내고 원문을 싣지 않는다 — 원문 유출은 아래 「원문이 담긴 요청」이 따로 본다
+  // Include GA batches in the text and filename check below.
   // 운영 도메인에서는 클라우드플레어가 방문 통계 비콘(static.cloudflareinsights.com/beacon.min.js)을 덧붙인다
   const analytics = [/^https:\/\/www\.googletagmanager\.com\//, /^https:\/\/[a-z0-9.-]*google-analytics\.com\//,
     /^https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/, /^https:\/\/[a-z0-9.-]+\/cdn-cgi\/rum/];
-  const own = requests.filter(r => !analytics.some(a => a.test(r.url())));
+  const own = requests.filter(r => !isAnalyticsBatch(r.url()) && !analytics.some(a => a.test(r.url())));
   step('파일 선택부터 외부 출처 요청(방문 통계 제외)', /^$/, urls(own.filter(r => new URL(r.url()).origin !== new URL(p.url()).origin)));
   step('파일 선택부터 퇴고 청크 요청', /^$/, urls(own.filter(r => /toego.*engine|engine.bundle/i.test(r.url()))));
   step('파일 열림부터 최초 점검·교정·재점검 요청(방문 통계 제외)', /^$/, urls(own.filter(r => r.timing().startTime >= opened)));
-  step('파일 선택부터 원문이 담긴 요청', /^0$/, String(requests.filter(r => decodeURI(r.url()).includes('합성표지글') || r.postData()?.includes('합성표지글')).length));
   // Re-open a clean document through the file picker after making an edit.
   const accept = (dialog: import('playwright').Dialog) => dialog.accept();
   p.removeAllListeners('dialog');
@@ -131,40 +133,6 @@ async function verifyReviewEditing(p: Page, step: Step) {
     await p.locator('.he-file').filter({ hasText: name }).waitFor({ timeout: 90_000 });
   }
 
-  // The synthetic fixture supplies distinct, registered character styles.
-  const styled = new HwpDocument(readFileSync(new URL('../../../../tests/fixtures/laws/table-rules.hwpx', import.meta.url)));
-  const para = styled.getParagraphCount(0);
-  let original: Buffer;
-  try {
-    styled.insertParagraph(0, para);
-    styled.insertText(0, para, 0, '가다 . 뒤');
-    const { controlIdx } = JSON.parse(styled.insertFootnote(0, para, 2));
-    styled.insertTextInFootnote(0, para, controlIdx, 0, 0, '합성 각주');
-    styled.setCharShapeId(0, para, 0, 6, 0);
-    styled.setCharShapeId(0, para, 3, 4, 2);
-    original = Buffer.from(styled.exportHwp());
-  } finally { styled.free(); }
-  await open('각주와 글자모양.hwp', original);
-  await punctuation.filter({ hasText: '다 .' }).first().click();
-  await change.click();
-  await p.keyboard.insertText('끝');
-  const [download] = await Promise.all([
-    p.waitForEvent('download'),
-    p.getByRole('button', { name: 'hwp 로 저장', exact: true }).click(),
-  ]);
-  const savedPath = await download.path();
-  if (!savedPath) throw new Error('교정본을 내려받지 못했습니다');
-  const saved = new HwpDocument(readFileSync(savedPath));
-  try {
-    const length = saved.getParagraphLength(0, para);
-    step('교정 직후 입력 위치', /^가다\. 끝뒤$/, saved.getTextRange(0, para, 0, length));
-    step('교정본 각주 위치', /^\[2\]$/, saved.getControlTextPositions(0, para));
-    step('교정본 각주 내용', /합성 각주/, saved.getFootnoteInfo(0, para, 0));
-    const runs: { startOffset: number; endOffset: number; charShapeId: number }[] = JSON.parse(saved.getCharShapeRuns(0, para, 0, length));
-    step('마침표만 가진 서식', /^true$/, String(runs.some(run =>
-      run.startOffset === 2 && run.endOffset === 3 && run.charShapeId === 2)));
-  } finally { saved.free(); }
-
   const compact = fixture(doc => {
     doc.insertText(0, 0, 0, '할수 있다');
     const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));
@@ -197,8 +165,45 @@ async function verifyReviewEditing(p: Page, step: Step) {
   step('ViewText 저장 잠금', /^true$/, String(await p.getByRole('button', { name: 'hwp 로 저장', exact: true }).isDisabled()));
   step('ViewText 바꾸기 단추', /^0$/, String(await change.count()));
 
-  const large = fixture(doc => doc.insertText(0, 0, 0, '설명 '.repeat(55_000) + ' 다 .'.repeat(500)));
+  const large = fixture(doc => doc.insertText(0, 0, 0, '합성마지막본문 ' + '설명 '.repeat(55_000) + ' 다 .'.repeat(500)));
   await open('긴 문단.hwpx', large.buffer);
   await cards.nth(499).waitFor({ timeout: 90_000 });
   step('167,000자 한 문단의 화면 카드', /^500$/, String(await cards.count()));
+
+  // The synthetic fixture supplies distinct, registered character styles.
+  const styled = new HwpDocument(readFileSync(new URL('../../../../tests/fixtures/laws/table-rules.hwpx', import.meta.url)));
+  const para = styled.getParagraphCount(0);
+  let original: Buffer;
+  try {
+    styled.insertParagraph(0, para);
+    styled.insertText(0, para, 0, '가다 . 뒤');
+    const { controlIdx } = JSON.parse(styled.insertFootnote(0, para, 2));
+    styled.insertTextInFootnote(0, para, controlIdx, 0, 0, '합성 각주');
+    styled.setCharShapeId(0, para, 0, 6, 0);
+    styled.setCharShapeId(0, para, 3, 4, 2);
+    original = Buffer.from(styled.exportHwp());
+  } finally { styled.free(); }
+  await open('각주와 글자모양.hwp', original);
+  await punctuation.filter({ hasText: '다 .' }).first().click();
+  await change.click();
+  await p.keyboard.insertText('끝');
+  const [download] = await Promise.all([
+    p.waitForEvent('download'),
+    p.getByRole('button', { name: 'hwp 로 저장', exact: true }).click(),
+  ]);
+  step('마지막 파일 저장', /^각주와 글자모양_수정\.hwp$/, download.suggestedFilename());
+  const savedPath = await download.path();
+  if (!savedPath) throw new Error('교정본을 내려받지 못했습니다');
+  const saved = new HwpDocument(readFileSync(savedPath));
+  try {
+    const length = saved.getParagraphLength(0, para);
+    step('교정 직후 입력 위치', /^가다\. 끝뒤$/, saved.getTextRange(0, para, 0, length));
+    step('교정본 각주 위치', /^\[2\]$/, saved.getControlTextPositions(0, para));
+    step('교정본 각주 내용', /합성 각주/, saved.getFootnoteInfo(0, para, 0));
+    const runs: { startOffset: number; endOffset: number; charShapeId: number }[] = JSON.parse(saved.getCharShapeRuns(0, para, 0, length));
+    step('마침표만 가진 서식', /^true$/, String(runs.some(run =>
+      run.startOffset === 2 && run.endOffset === 3 && run.charShapeId === 2)));
+  } finally { saved.free(); }
+
+  await p.waitForFunction(() => !document.querySelector<HTMLButtonElement>('.he-btn-primary')?.disabled);
 }
