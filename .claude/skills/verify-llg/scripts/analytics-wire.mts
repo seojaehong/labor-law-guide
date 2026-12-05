@@ -53,6 +53,10 @@ export async function interceptAnalytics(page: Page, base: string, markers: read
       return route.fulfill({ contentType: 'application/javascript', body: await tagBytes() });
     } else if (url.origin === origin && !/\/(?:g\/)?collect\/?$/.test(url.pathname)) {
       return route.continue();
+    } else if (url.href.startsWith('https://static.cloudflareinsights.com/beacon.min.js') && request.resourceType() === 'script') {
+      // 운영 도메인에 클라우드플레어가 붙이는 비콘 스크립트는 무결성(integrity) 값이 있어
+      // 빈 응답으로 바꾸면 콘솔 오류가 난다 — 스크립트만 그대로 받고, 비콘 전송은 아래에서 막는다.
+      return route.continue();
     }
     // All other destinations, including unknown collection hosts, receive a local response.
     return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
