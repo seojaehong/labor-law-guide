@@ -103,6 +103,17 @@ describe('AI 연결 도구 목록', () => {
     expect(groups.description).toMatch(/\blaw\b/);
   });
 
+  it('README의 Claude Code 명령도 PowerShell용 구분자와 복수 묶음 따옴표를 쓴다', () => {
+    const readme = fs.readFileSync('tools/k-labor/README.md', 'utf8');
+    const commands = readme.split('\n').filter((line) => line.trimStart().startsWith('claude mcp add ') && line.includes(' k-labor '));
+    expect(commands.length).toBeGreaterThan(0);
+    for (const cmd of commands) {
+      expect(cmd).toContain('"--" npx');
+      expect(cmd).toContain(`k-labor@${K_LABOR_RELEASE} mcp`);
+      if (cmd.includes(',')) expect(cmd).toMatch(/--groups "[\w,-]+"$/);
+    }
+  });
+
   it('server-card.json 은 목록에서 만든 것과 같다', () => {
     const file = JSON.parse(fs.readFileSync('public/.well-known/mcp/server-card.json', 'utf8'));
     expect(file).toEqual(serverCard());

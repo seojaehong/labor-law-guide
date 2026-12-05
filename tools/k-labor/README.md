@@ -212,7 +212,7 @@ npx -y k-labor@0.3.3 --help
 - 각 묶음 파일이 원격(HTTP)판에 실어도 되는 도구 목록을 내보냅니다 — `contractRemoteSafe`(설계·점검), `calcRemoteSafe`(전부). 파일을 쓰는 `make_contract_files` 는 `contractLocalOnly` 로 따로 표시했습니다.
 
 ```bash
-claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups contract,calc
+claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups "contract,calc"
 ```
 
 > 「주4 월화수목 10:00~22:00, 휴게 155분, 공휴일 22일, 월 260만원으로 근로계약서 임금 구성 짜 줘.」
@@ -229,7 +229,7 @@ claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups contr
 - 원격(HTTP)판에 실어도 되는 도구 = `leaveRemoteSafe`·`taxRemoteSafe`·`dutiesRemoteSafe`(전부).
 
 ```bash
-claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups calc,leave,tax,duties
+claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups "calc,leave,tax,duties"
 ```
 
 > 「2014년 1월 2일 입사, 2026년 7월 15일 퇴사, 퇴직금 6,000만원이면 퇴직소득세 얼마야?」
@@ -252,7 +252,7 @@ claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups calc,
 - 법령명·조문 원문·개정 요지는 법제처·사이트 자료 글자를 고치지 않고 싣습니다.
 
 ```bash
-claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor@0.3.3 mcp --groups work-rules
+claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor@0.3.3 mcp --groups work-rules
 ```
 
 > 「우리 취업규칙(C:/규정/취업규칙.hwpx) 2024-03-01 개정본인데, 그 뒤 시행된 노동법 개정 반영됐는지 봐 줘. 법제처 최신 공포분도 같이.」
@@ -269,7 +269,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor@0.3.3 mcp 
 - **원격(HTTP)판에 싣지 않습니다.** 법제처가 등록 IP 와 이용자별 OC 로만 받아, 서버 쪽 OC 를 어떻게 둘지 정하기 전까지 로컬 전용입니다.
 
 ```bash
-claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor@0.3.3 mcp --groups "work-rules,law"
+claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor@0.3.3 mcp --groups "work-rules,law"
 ```
 
 > 「연차 사용촉진에 관한 고용노동부 행정해석 찾아서 회답 원문 보여 줘.」
@@ -356,7 +356,7 @@ npm.cmd pack --dry-run   # 올라갈 파일 확인
 
 - 새 묶음 = `groups/<이름>.mjs` 에 `register…(server)` 를 만들고 `server.mjs` 의 `GROUPS` 에 한 줄 더합니다.
 - `contract`·`calc` 묶음은 저장소 루트의 의존성(exceljs·jszip 등)을 함께 묶으므로, 빌드 전에 저장소 루트에서도 `npm.cmd ci` 를 해 둡니다.
-- 저장소 빌드본을 바로 등록할 때: `claude mcp add <이름> -s user -- node <이 폴더>/dist/server.mjs`
+- 저장소 빌드본을 바로 등록할 때: `claude mcp add <이름> -s user "--" node "<이 폴더>/dist/server.mjs"`
 
 ## 📄 라이선스
 
