@@ -1,10 +1,14 @@
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { HwpDocument, initSync } from '@rhwp/core';
 import { expect, it, vi } from 'vitest';
 import { buildToegoBrowser } from '../../scripts/build-toego-browser.mjs';
+import { reviewPrivacyText } from '../../scripts/hwp-editor/review-text';
+import { indexParagraphs } from '../../src/lib/hwp/para-index';
 import { joinParagraphs, makeReview } from '../../src/lib/toego/editor-review';
 import { createEditorRunner, type CheckInput, type CheckReply } from '../../src/lib/toego/editor-runner';
 import * as engine from '../../src/lib/toego/entry.mjs';
@@ -19,6 +23,32 @@ const input: CheckInput = { text: joinParagraphs(rows), privacyText: '', genre: 
 const version = '0123456789abcdef';
 const workerUrl = `/toego-editor-worker.${version}.js`;
 const stop = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 가린 뒤 다시 점검해 주세요.';
+
+async function reopenedTextboxInput(): Promise<CheckInput> {
+  const require = createRequire(import.meta.url);
+  initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
+  const doc = HwpDocument.createEmpty();
+  let bytes: Uint8Array;
+  try {
+    doc.insertText(0, 0, 0, '가다 . 뒤');
+    const { paraIdx, controlIdx } = JSON.parse(doc.createShapeControl(JSON.stringify({
+      sectionIdx: 0, paraIdx: 0, charOffset: 0, width: 8000, height: 3000, shapeType: 'textbox',
+    })));
+    doc.insertTextInCell(0, paraIdx, controlIdx, 0, 0, 0, '900101-' + '1234567');
+    doc.splitParagraphInCell(0, paraIdx, controlIdx, 0, 0, 7);
+    bytes = doc.exportHwp();
+  } finally { doc.free(); }
+  const reopened = new HwpDocument(bytes);
+  try {
+    const [box] = JSON.parse(reopened.getObjects());
+    expect(reopened.getCellParagraphCount(0, box.para, box.controlIndex, 0)).toBe(2);
+    expect(reopened.getTextInCell(0, box.para, box.controlIndex, 0, 0, 0, 7)).toBe('900101-');
+    expect(reopened.getTextInCell(0, box.para, box.controlIndex, 0, 1, 0, 7)).toBe('1234567');
+    const text = joinParagraphs(indexParagraphs(reopened));
+    expect(text).toBe('가다 . 뒤');
+    return { text, genre: 'general', privacyText: (await reviewPrivacyText(reopened, () => true, text))! };
+  } finally { reopened.free(); }
+}
 
 it('issues identical cards, cell locations and privacy stops across the actual bundled worker boundary', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'toego-worker-'));
@@ -46,6 +76,9 @@ it('issues identical cards, cell locations and privacy stops across the actual b
     }
     expect(hello).toEqual({ ready: true, version: expect.stringMatching(/^[a-f0-9]{16}$/) });
     expect(hello.version).toBe(asset.version);
+    worker.postMessage({ id: 18, input: await reopenedTextboxInput() });
+    const [textboxReply] = await once(worker, 'message');
+    expect(textboxReply).toMatchObject({ id: 18, result: { ok: false, error: stop } });
   } finally {
     await worker?.terminate();
     rmSync(dir, { recursive: true, force: true });
@@ -61,6 +94,7 @@ it('runs the same review on the main thread when workers are unavailable', async
     const stopped = await runner.check({ ...input, privacyText: '머리말 900101-' + '1234567' });
     expect(stopped).toEqual({ ok: false, error: stop, rrnLines: [1] });
     expect(makeReview(rows, stopped!).cards).toHaveLength(0);
+    expect(await runner.check(await reopenedTextboxInput())).toMatchObject({ ok: false, error: stop });
     for (const genre of ['general', 'legal'] as const) {
       const result = await runner.check({ ...input, genre, text: '질문을 건넨다.' });
       expect(result?.prose?.hits.map(hit => hit.rule)).toEqual(genre === 'legal' ? ['gen-AST-16'] : []);

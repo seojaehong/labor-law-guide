@@ -1,5 +1,5 @@
 import type { HwpDocument } from '@rhwp/core';
-import { cellParagraphEntries, paragraphEntries, type CellStep } from '../../src/lib/hwp/para-index';
+import { cellParagraphEntries, listKey, paragraphEntries, type CellStep } from '../../src/lib/hwp/para-index';
 
 interface RootControl {
   ctrlId: string;
@@ -119,8 +119,12 @@ function* privacySteps(doc: HwpDocument, indexedText?: string, nestedControls = 
       if (o.kind === 'shape') {
         if (o.listId == null) { needsScan = true; continue; }
         const cell = { controlIndex: o.controlIndex, cellIndex: 0, cellParaIndex: 0 };
+        let previousList: string | undefined;
         for (const row of cellParagraphEntries(doc, s, p, [cell])) {
-          parts.push(row.text);
+          const list = listKey(row.loc);
+          if (list === previousList) parts[parts.length - 1] += '\n' + row.text;
+          else parts.push(row.text);
+          previousList = list;
           if (row.controls) needsScan = true;
           yield;
         }

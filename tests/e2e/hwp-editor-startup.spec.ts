@@ -15,13 +15,14 @@ function fixture() {
 }
 
 const hashed = /\/hwp-editor\/index\.[a-f0-9]{16}\.html/;
-test('an unresponsive hashed iframe recovers once and sends the review to the worker', async ({ page }) => {
+test('without AbortSignal.any an unresponsive hashed iframe recovers once and sends the review to the worker', async ({ page }) => {
   test.setTimeout(90_000);
   const frames: string[] = [];
   page.on('request', request => {
     if (request.isNavigationRequest() && /\/hwp-editor\/index[.]/.test(request.url())) frames.push(new URL(request.url()).pathname);
   });
   await page.addInitScript(() => {
+    if (window === window.parent) Object.defineProperty(AbortSignal, 'any', { value: undefined });
     Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
       apply(method, worker, args) {
         if (args[0]?.input) performance.mark('review-worker-check');

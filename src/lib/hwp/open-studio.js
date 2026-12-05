@@ -45,11 +45,17 @@ async function connect(host, url, signal) {
 export async function openStudio(host, hashed, fixed, lifetime) {
   /** @param {string} url @param {number} timeoutMs */
   async function attempt(url, timeoutMs) {
-    const deadline = new AbortController();
-    const timer = setTimeout(() => deadline.abort(new Error('편집기 준비 시간이 초과되었습니다')), timeoutMs);
+    lifetime.throwIfAborted();
+    const controller = new AbortController();
+    const onClose = () => controller.abort(lifetime.reason);
+    lifetime.addEventListener('abort', onClose, { once: true });
+    const timer = setTimeout(() => controller.abort(new Error('편집기 준비 시간이 초과되었습니다')), timeoutMs);
     try {
-      return await connect(host, url, AbortSignal.any([lifetime, deadline.signal]));
-    } finally { clearTimeout(timer); }
+      return await connect(host, url, controller.signal);
+    } finally {
+      clearTimeout(timer);
+      lifetime.removeEventListener('abort', onClose);
+    }
   }
   try { return await attempt(hashed, 12_000); }
   catch (error) {
