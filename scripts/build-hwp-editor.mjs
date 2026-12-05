@@ -116,7 +116,8 @@ async function buildStudio() {
       },
     },
     // 원 vite.config 의 PWA(서비스 워커) 플러그인은 넣지 않는다 — configFile:false 라 플러그인은 이것뿐이다
-    plugins: [rhwpPatches('studio-password-flag', 'studio-review', 'studio-review-selection')],
+    plugins: [rhwpPatches('studio-password-flag', 'studio-review', 'studio-review-selection',
+      'studio-mobile-open', 'studio-mobile-fit-body', 'studio-mobile-status')],
     build: { outDir: OUT, emptyOutDir: true, chunkSizeWarningLimit: 4096 },
   });
   // 라이선스는 산출물과 함께 간다

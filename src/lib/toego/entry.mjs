@@ -1,14 +1,17 @@
 // 퇴고 체험(/tools/toego) 브라우저 진입점 — 판정은 엔진(tools/k-labor/lib/prose) 함수를 그대로 부른다.
 //   · 문체 = checkProse(범용 팩 하나만 넘긴다 — 비공개 팩 폴더 PROSE_PACK_DIR 를 읽는 loadPackSet 을 부르지 않는다)
+//   · semantic and rhetoric use the embedded public sections and the same response builders as runToego.
 //   · 띄어쓰기·문장 부호·쉼표 = checkNorms, 주민등록번호 모양 = rrnLines
 // 응답 모양은 엔진 runToego(MCP 도구 check_prose·check_norms, dist/toego.mjs)와 같다. 시험(tests/unit/toego-browser.test.ts)이
 // 같은 글을 runToego 와 이 함수에 넣어 응답 전체를 맞춰 본다. 아래 입력 검사·멈춤 문구는 엔진 toego.mjs 의 값이다 —
 // toego.mjs 를 그대로 들여오면 zod 와 팩 폴더 읽기가 브라우저 번들에 딸려 와서 값만 옮겼다(바뀌면 그 시험이 먼저 붉어진다).
 // 이 파일은 scripts/build-toego-browser.mjs 가 engine.bundle.mjs 로 묶어 화면이 싣는다. 글은 이 함수 밖으로 나가지 않는다.
 import { checkProse, foldGenre, GENERIC_PACK } from '../../../tools/k-labor/lib/prose/check.mjs';
+import { PUBLIC_PACK_SET, semanticFromSet, rhetoricFromSet } from '../../../tools/k-labor/lib/prose/section-results.mjs';
 import { checkNorms } from '../../../tools/k-labor/lib/prose/norms.mjs';
 import { rrnLines } from '../../../tools/k-labor/lib/common.mjs';
 
+/** @import { ToegoResult } from "./engine.bundle.mjs" */
 export const TOEGO_GENRES = ['legal', 'consulting', 'lecture', 'general', 'official'];
 
 /** 범용 팩 머리 정보(화면에 출처·항목 수를 적는다) */
@@ -35,7 +38,7 @@ export function reviewPrivacyStop(text) {
 /**
  * 문체와 공개 규범을 한 번에 — runToego 와 같은 응답.
  * @param {{ text: string, genre?: string }} raw
- * @returns {{ ok: boolean, error?: string, reason?: string, rrnLines?: number[], prose?: any, norms?: any }}
+ * @returns {{ ok: boolean, error?: string, reason?: string, rrnLines?: number[], prose?: any, norms?: any, semantic?: ToegoResult["semantic"], rhetoric?: ToegoResult["rhetoric"] }}
  */
 export function runToegoBrowser(raw) {
   const text = raw?.text;
@@ -67,5 +70,8 @@ export function runToegoBrowser(raw) {
   } catch {
     norms = { ok: false, error: 'NORMS_CHECK_FAILED' };
   }
-  return { ok: Boolean(prose.ok && norms.ok), prose, norms };
+  const semantic = semanticFromSet({ text, genre: requestedGenre }, PUBLIC_PACK_SET);
+  const track = requestedGenre === 'consulting' ? 'consult' : requestedGenre === 'lecture' ? 'lecture' : 'legal';
+  const rhetoric = rhetoricFromSet({ text, track }, PUBLIC_PACK_SET);
+  return { ok: Boolean(prose.ok && norms.ok && semantic.ok && rhetoric.ok), prose, norms, semantic, rhetoric };
 }

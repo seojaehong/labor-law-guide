@@ -1,5 +1,5 @@
 import type { IndexedPara, ParaLoc } from '../hwp/para-index';
-import { CHECKS, codePointOffsets, collectMarks, type Mark } from './highlight';
+import { codePointOffsets, reviewLocations, type Mark } from './highlight';
 import type { ToegoGenre, ToegoResult } from './engine.bundle.mjs';
 
 export type ReviewTarget = { loc: ParaLoc; at: number; length: number; piece: string };
@@ -52,22 +52,13 @@ function replacementFor(mark: Mark) {
 
 export function makeReview(rows: IndexedPara[], result: ToegoResult, text = joinParagraphs(rows)) {
   const notes = result.ok ? result.prose?.notes ?? [] : [];
-  const counts = { A: 0, B: 0, note: notes.length };
-  const parts = CHECKS.map(check => check === 'prose' ? result.prose : result.norms?.[check]);
-  const cards: ReviewCard[] = [];
-  if (result.ok) {
-    for (const part of parts) {
-      counts.A += part?.counts.A ?? 0;
-      counts.B += part?.counts.B ?? 0;
-    }
-    const starts = paragraphStarts(rows);
-    const offsets = codePointOffsets(text);
-    for (const mark of collectMarks(text, result, offsets)) {
-      const target = reviewRange(rows, mark.start, mark.end, starts, offsets);
-      cards.push({ ...mark, target, replacement: replacementFor(mark) });
-    }
-  }
-  const limited = result.prose?.incomplete || parts.some(part => part?.truncated);
-  return { cards, counts, notes, limited, ok: result.ok, message: result.ok ? undefined : result.reason ?? result.error };
+  const offsets = codePointOffsets(text);
+  const { marks, advisories, counts, limited, displayedOnly } = reviewLocations(text, result, offsets);
+  const starts = paragraphStarts(rows);
+  const cards: ReviewCard[] = marks.map(mark => ({
+    ...mark, target: reviewRange(rows, mark.start, mark.end, starts, offsets), replacement: replacementFor(mark),
+  }));
+  return { cards, advisories, counts: { ...counts, note: notes.length }, notes, limited, displayedOnly,
+    ok: result.ok, message: result.ok ? undefined : result.reason ?? result.error };
 }
 

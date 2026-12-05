@@ -69,7 +69,8 @@ function studio(doc: HwpDocument, reject = () => false,
   const js = ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   let visit!: Visit;
   new Function('window', 'eventBus', 'editMode', 'wasm', 'parts', 'installReview', js)(
-    {}, {}, 'normal', wasm, parts, (...args: unknown[]) => { visit = args.at(-1) as Visit; },
+    { matchMedia: () => ({ matches: false }) }, {}, 'normal', wasm, parts,
+    (...args: unknown[]) => { visit = args.at(-1) as Visit; },
   );
   return { visit, wasm, focusTextarea, snapshots, selected: () => selected, caret: () => position.charOffset };
 }

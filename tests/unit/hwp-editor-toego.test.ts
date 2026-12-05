@@ -10,6 +10,45 @@ const rows: IndexedPara[] = [
   { text: '첫줄\r\n😀끝이다 .', loc: { section: 1, para: 0, path }, controls: 0 },
 ];
 describe('편집 문서의 퇴고', () => {
+  it('같은 출처·위치는 한 카드로 묶고 각 검사의 원건수와 원문 선택을 유지한다', () => {
+    const text = '😀 잠재력을 잠금 해제한다. 잠재력을 잠금 해제한다.\n이는 협업의 중요성을 강조한다.';
+    const result = runToegoBrowser({ text });
+    const review = makeReview([{ ...rows[0], text }], result);
+    expect(review.counts.B).toBe(3);
+    expect(review.advisories).toHaveLength(0);
+    expect(review.cards.map(c => c.advisories?.map(a => a.check))).toEqual([['semantic'], ['semantic'], ['rhetoric']]);
+    expect(review.cards.every(c => c.target && c.replacement === undefined)).toBe(true);
+    expect(result).toMatchObject({ prose: { counts: { B: 3 } }, semantic: { count: 2 }, rhetoric: { counts: { B: 1 } } });
+  });
+  it('유니코드 줄 구분자 뒤의 카드와 원문 위치는 같은 줄을 가리킨다', () => {
+    const text = '안내 사항\u2028😀 잠재력을 잠금 해제한다. 이는 협업의 중요성을 강조한다.';
+    const review = makeReview([{ ...rows[0], text }], runToegoBrowser({ text }));
+    expect(review.cards.map(c => [c.line, c.col])).toEqual([[2, 8], [2, 17]]);
+  });
+  it('같은 위치에서도 출처가 다른 안내는 독립 카드이며 바꾸기를 제공하지 않는다', () => {
+    const text = '잠재력을 잠금 해제한다.';
+    const result = runToegoBrowser({ text });
+    if (!result.semantic?.ok || !result.rhetoric?.ok) throw new Error('Public sections are required');
+    const [hit] = result.semantic.hits;
+    result.rhetoric.hits = [hit.sourceRule, 'other'].map(sourceRule => ({
+      ...hit, sourceRule, grade: 'B', alt: '', family: 'example', rule: sourceRule,
+    }));
+    result.rhetoric.counts.B = 2;
+    const review = makeReview([{ ...rows[0], text }], result);
+    expect(review.counts.B).toBe(2);
+    expect(review.cards[0].advisories?.map(a => a.check)).toEqual(['semantic', 'rhetoric']);
+    expect(review.advisories).toHaveLength(1);
+    expect(review.advisories[0]).not.toHaveProperty('target');
+    expect(review.advisories[0]).not.toHaveProperty('replacement');
+  });
+  it('문체와 새 검사 목록이 잘리면 요약은 실제로 표시한 카드만 센다', () => {
+    const text = Array(501).fill('이는 협업의 중요성을 강조한다.').join('\n');
+    const result = runToegoBrowser({ text });
+    const review = makeReview([{ ...rows[0], text }], result);
+    expect(review.counts.B).toBe(500);
+    expect(review.displayedOnly).toBe(true);
+    expect(result).toMatchObject({ prose: { counts: { B: 501 } }, rhetoric: { counts: { B: 501 } } });
+  });
   it('의존 명사 수는 문맥을 확인하도록 안내하고 바꾸기를 주지 않는다', () => {
     const text = '공사장에 살수 차량을 배치한다.\n할수 있다.\n할수박';
     const { cards } = makeReview([{ ...rows[0], text }], runToegoBrowser({ text, genre: 'general' }));

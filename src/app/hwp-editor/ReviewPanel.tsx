@@ -2,7 +2,8 @@
 
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
-import { CHECK_LABELS, EDITOR_REVIEW as copy, GENRE_OPTIONS, type ToegoGenre } from '../tools/toego/copy';
+import { AdvisoryCards, AdvisoryDetails } from '../tools/toego/AdvisoryCards';
+import { ADVICE, CHECK_LABELS, EDITOR_REVIEW as copy, GENRE_OPTIONS, type ToegoGenre } from '../tools/toego/copy';
 import type { IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
 
 type Props = {
@@ -83,6 +84,7 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
     <aside className="he-review" data-engine-ready={engine === 'ready'} aria-label={copy.title}>
       <header className="he-review-head">
         <div className="he-review-title"><h2>{copy.title}</h2><button onClick={onClose}>{copy.close}</button></div>
+        {review?.displayedOnly && <small>{ADVICE.displayed}</small>}
         <div className="he-counts">{(['A', 'B', 'note'] as const).map(g => (
           <div key={g} data-grade={g}><b>{review?.counts[g] ?? (loaded ? '–' : 0)}</b><span>{copy.grades[g]}{g !== 'note' && ' ' + g}</span></div>
         ))}</div>
@@ -99,7 +101,7 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
         {status && <p className="he-review-status" role="status">{status}</p>}
         {engine === 'error' && <button className="he-review-retry" onClick={() => { counted.current = false; retryEngine(); }}>{copy.retry}</button>}
         {error && bridge && <button className="he-review-retry" onClick={() => { counted.current = false; setAttempt(n => n + 1); }}>{copy.retry}</button>}
-        {review?.ok && !review.cards.length && !notes.length && <p className="he-review-status">{copy.clean}</p>}
+        {review?.ok && !review.cards.length && !review.advisories.length && !notes.length && <p className="he-review-status">{copy.clean}</p>}
         {review?.limited && <p className="he-review-status">{copy.limited}</p>}
         {(['A', 'B'] as const).map(g => review?.cards.filter(c => c.grade === g).map((card, i) => (
           <div className={'he-review-card' + (selected === card ? ' selected' : '')} key={g + i}>
@@ -109,10 +111,12 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
               <small>{card.reason}</small>
               {card.fix && <small>{copy.hint} · {card.fix}</small>}
             </button>
+            <AdvisoryDetails items={card.advisories} />
             {selected === card && writable && card.replacement !== undefined && bridge?.canReplace(card) &&
               <button className="he-replace" onClick={() => visit(card, true)}>{copy.change}</button>}
           </div>
         )))}
+        {review?.ok && <AdvisoryCards cards={review.advisories} />}
         {notes.length > 0 && <details key={attempt + genre}><summary>{copy.grades.note} {notes.length}{copy.unit}</summary>
           {notes.map((n, i) => <p className="he-review-status" key={i}>{n.text}</p>)}</details>}
       </div>

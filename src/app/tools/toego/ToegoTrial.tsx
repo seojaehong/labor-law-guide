@@ -6,8 +6,9 @@
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useMemo, useRef, useState } from 'react';
 import { runToegoBrowser, type ToegoResult } from '@/lib/toego/engine.bundle.mjs';
-import { CHECKS, collectMarks, segments, type CheckKey, type Mark } from '@/lib/toego/highlight';
-import { CHECK_LABELS, EXAMPLES, GENRE_OPTIONS, GRADE_LABELS, TRIAL, type ToegoGenre } from './copy';
+import { CHECKS, reviewLocations, segments, type Mark } from '@/lib/toego/highlight';
+import { AdvisoryCards, AdvisoryDetails } from './AdvisoryCards';
+import { ADVICE, CHECK_LABELS, EXAMPLES, GENRE_OPTIONS, GRADE_LABELS, TRIAL, type ToegoGenre } from './copy';
 
 const brandBtn = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 py-2.5 text-[15px] font-semibold transition-[background-color,transform] hover:-translate-y-px bg-[var(--color-brand-solid)] text-[#191f28] hover:bg-[var(--brand-500)] disabled:cursor-not-allowed disabled:opacity-50';
 const subBtn = 'inline-flex min-h-[44px] items-center rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:border-[var(--grey-400)]';
@@ -34,10 +35,6 @@ function basisOf(m: Mark): string {
 /** 점검을 끝낸 응답(멈춤이 아닌 것) */
 type Done = ToegoResult & { prose: NonNullable<ToegoResult['prose']>; norms: NonNullable<ToegoResult['norms']> };
 const isDone = (r: ToegoResult | undefined): r is Done => Boolean(r?.prose && r.norms);
-
-function partOf(r: Done, check: CheckKey) {
-  return check === 'prose' ? r.prose : r.norms[check];
-}
 
 export default function ToegoTrial() {
   const [genre, setGenre] = useState<ToegoGenre>('legal');
@@ -75,8 +72,8 @@ export default function ToegoTrial() {
 
   const view = useMemo(() => {
     if (!checked || !isDone(checked.result)) return null;
-    const marks = collectMarks(checked.text, checked.result);
-    return { marks, segs: segments(checked.text, marks) };
+    const locations = reviewLocations(checked.text, checked.result);
+    return { ...locations, segs: segments(checked.text, locations.marks) };
   }, [checked]);
 
   const showMark = (id: number) => {
@@ -86,11 +83,6 @@ export default function ToegoTrial() {
   };
 
   const r = checked?.result;
-  const done = isDone(r) ? r : null;
-  const totals = done
-    ? CHECKS.reduce((t, c) => ({ A: t.A + partOf(done, c).counts.A, B: t.B + partOf(done, c).counts.B }), { A: 0, B: 0 })
-    : null;
-  const truncated = done ? CHECKS.some((c) => partOf(done, c).truncated) : false;
 
   return (
     <section aria-labelledby="toego-trial" className="mt-2">
@@ -136,17 +128,15 @@ export default function ToegoTrial() {
 
       <div className="mt-6">
         {running && <p role="status" className="text-sm" style={{ color: 'var(--grey-700)' }}>{TRIAL.running}</p>}
-        {!running && r && <ResultView r={r} view={view} totals={totals} truncated={truncated} focus={focus} onShow={showMark} originalRef={originalRef} />}
+        {!running && r && <ResultView r={r} view={view} focus={focus} onShow={showMark} originalRef={originalRef} />}
       </div>
     </section>
   );
 }
 
-function ResultView({ r, view, totals, truncated, focus, onShow, originalRef }: {
+function ResultView({ r, view, focus, onShow, originalRef }: {
   r: ToegoResult;
-  view: { marks: Mark[]; segs: ReturnType<typeof segments> } | null;
-  totals: { A: number; B: number } | null;
-  truncated: boolean;
+  view: (ReturnType<typeof reviewLocations> & { segs: ReturnType<typeof segments> }) | null;
   focus: number | null;
   onShow: (id: number) => void;
   originalRef: React.RefObject<HTMLDivElement | null>;
@@ -167,6 +157,7 @@ function ResultView({ r, view, totals, truncated, focus, onShow, originalRef }: 
   if (!r.ok) return <p role="alert" data-toego-stop className="text-sm" style={{ color: 'var(--color-warn-ink)' }}>{TRIAL.failed}</p>;
 
   const marks = view?.marks ?? [];
+  const totals = view?.counts;
   const firstSeg = new Map<number, number>();
   view?.segs.forEach((s, k) => s.marks.forEach((id) => { if (!firstSeg.has(id)) firstSeg.set(id, k); }));
 
@@ -174,6 +165,7 @@ function ResultView({ r, view, totals, truncated, focus, onShow, originalRef }: 
     <div data-toego-result>
       <h3 className="t-h4 mb-2">{TRIAL.resultHeading}</h3>
       <p role="status" className="text-base font-semibold" style={{ color: 'var(--color-text-primary)' }} data-toego-summary>
+        {view?.displayedOnly && ADVICE.displayed + ' · '}
         {totals && totals.A + totals.B > 0
           ? `${GRADE_LABELS.A} ${totals.A}곳 · ${GRADE_LABELS.B} ${totals.B}곳`
           : TRIAL.none}
@@ -183,9 +175,11 @@ function ResultView({ r, view, totals, truncated, focus, onShow, originalRef }: 
           const n = (c === 'prose' ? r.prose : r.norms[c]).counts;
           return <li key={c}>{`${CHECK_LABELS[c]} ${GRADE_LABELS.A} ${n.A} · ${GRADE_LABELS.B} ${n.B}`}</li>;
         })}
+        {r.semantic?.ok && <li>{CHECK_LABELS.semantic} {GRADE_LABELS.B} {r.semantic.count}</li>}
+        {r.rhetoric?.ok && <li>{CHECK_LABELS.rhetoric} {GRADE_LABELS.A} {r.rhetoric.counts.A} · {GRADE_LABELS.B} {r.rhetoric.counts.B}</li>}
       </ul>
       <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--grey-700)' }}>{TRIAL.gradeNote}</p>
-      {truncated && <p className="mt-1 text-xs" style={{ color: 'var(--grey-700)' }}>{TRIAL.truncated}</p>}
+      {view?.limited && <p className="mt-1 text-xs" style={{ color: 'var(--grey-700)' }}>{TRIAL.truncated}</p>}
 
       {marks.length > 0 && view && (
         <>
@@ -223,6 +217,7 @@ function ResultView({ r, view, totals, truncated, focus, onShow, originalRef }: 
                         </button>
                       </div>
                       <p className="mt-1 text-sm" style={{ color: 'var(--color-text-primary)' }}>{m.reason}</p>
+                      <AdvisoryDetails items={m.advisories} />
                       {m.fix && <p className="mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--grey-700)' }}>{`${TRIAL.fixLabel}: ${m.fix}`}</p>}
                       <p className="mt-0.5 text-xs" style={{ color: 'var(--grey-700)' }}>{`${TRIAL.basisLabel}: ${basisOf(m)}`}</p>
                     </li>
@@ -233,6 +228,7 @@ function ResultView({ r, view, totals, truncated, focus, onShow, originalRef }: 
           })}
         </>
       )}
+      <AdvisoryCards cards={view?.advisories ?? []} />
       {r.prose.notes.length > 0 && (
         <ul className="mt-4 list-disc pl-5 text-sm" style={{ color: 'var(--color-text-primary)' }}>
           {r.prose.notes.map((n, i) => <li key={i}>{n.text}</li>)}

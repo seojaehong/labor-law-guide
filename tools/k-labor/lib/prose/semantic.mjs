@@ -9,6 +9,7 @@
 //                allowBy: [묶음 이름…](처음 값이 있는 묶음 글이 허용 낱말이면 버린다) · fragMax: 조각 길이 상한,
 //                allow: { 장르: [낱말…] }(빈 목록 가능) }
 import { cpLen, pyCompile, splitlines, strip, universalNewlines } from './pyre.mjs';
+/** @import { publicSource } from './public-source.mjs' */
 
 export const SEMANTIC_FORMAT = 2;
 
@@ -88,15 +89,16 @@ function inException(pack, line, m) {
 
 /**
  * @param {string} text
- * @param {{ pack: any, genre?: string }} o  pack = compileSemanticPack 의 pack
+ * @param {{ pack: ReturnType<typeof compileSemanticPack>['pack'], genre?: string, source?: ReturnType<typeof publicSource> }} o
  * @returns {{ hits: { line: number, tag: string, frag: string }[] }}  파이썬 검사기의 걸림 순서 그대로(행 → 긴 조각 먼저)
  */
-export function checkSemantic(text, { pack, genre = 'legal' }) {
+export function checkSemantic(text, { pack, genre = 'legal', source }) {
   const allow = Object.hasOwn(pack.allow, genre) ? pack.allow[genre] : new Set();
   const hits = [];
-  splitlines(universalNewlines(String(text ?? ''))).forEach((line, k) => {
+  const lines = source?.maskedLines ?? splitlines(universalNewlines(String(text ?? '')));
+  lines.forEach((line, k) => {
     if (!strip(line) || pack.skip.match(line)) return;
-    const qs = pack.span.finditer(line).map((q) => [q.start(), q.end()]);
+    const qs = source ? [] : pack.span.finditer(line).map((q) => [q.start(), q.end()]);
     for (const { rx, tag } of pack.rules) {
       for (const m of rx.finditer(line)) {
         const gd = m.groupdict();
@@ -109,7 +111,8 @@ export function checkSemantic(text, { pack, genre = 'legal' }) {
         if (qs.some(([a, b]) => a <= st && st < b)) continue;
         const frag = strip(m.group(0));
         if (cpLen(frag) > pack.fragMax) continue;
-        hits.push({ line: k + 1, tag, frag, len: cpLen(frag), ord: hits.length });
+        hits.push({ line: k + 1, tag, frag, len: cpLen(frag), ord: hits.length,
+          ...(source && { start: source.starts[k] + st, end: source.starts[k] + m.end() }) });
       }
     }
   });
@@ -120,9 +123,16 @@ export function checkSemantic(text, { pack, genre = 'legal' }) {
   for (const h of hits) {
     const spans = taken.get(h.line) ?? [];
     taken.set(h.line, spans);
-    if (spans.some((s0) => h.frag.includes(s0) || s0.includes(h.frag))) continue;
-    spans.push(h.frag);
-    out.push({ line: h.line, tag: h.tag, frag: h.frag });
+    if (source) {
+      // finditer returns disjoint ranges within one rule; compare across rules only.
+      if (pack.rules.length > 1 && spans.some(s => s.start < h.end && h.start < s.end)) continue;
+      spans.push(h);
+      out.push({ line: h.line, tag: h.tag, frag: h.frag, start: h.start, end: h.end, sourceRule: h.tag });
+    } else {
+      if (spans.some((s0) => h.frag.includes(s0) || s0.includes(h.frag))) continue;
+      spans.push(h.frag);
+      out.push({ line: h.line, tag: h.tag, frag: h.frag });
+    }
   }
   return { hits: out };
 }

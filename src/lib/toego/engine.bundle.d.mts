@@ -33,6 +33,12 @@ export interface NormsResult {
   comma: NormsPart;
 }
 
+interface PublicHitLocation {
+  sourceRule: string;
+  start: number;
+  end: number;
+}
+
 export interface ToegoResult {
   ok: boolean;
   /** INVALID_ARGS · 주민등록번호 멈춤 문구 */
@@ -43,6 +49,15 @@ export interface ToegoResult {
   /** 멈춤(빈 글·40만 자 초과·주민등록번호 모양)에는 없다 */
   prose?: ProseResult;
   norms?: NormsResult;
+  semantic?: { ok: false; error?: string; code?: string } | {
+    ok: true; genre: string; pack: string; count: number; truncated?: boolean;
+    hits: (PublicHitLocation & { line: number; tag: string; frag: string })[];
+  };
+  rhetoric?: { ok: false; error?: string; code?: string } | {
+    ok: true; track: string; pack: string; chars: number; truncated?: boolean;
+    counts: { A: number; B: number };
+    hits: (PublicHitLocation & { line: number; grade: 'A' | 'B'; frag: string; alt: string; family: string; rule: string })[];
+  };
 }
 
 export const TOEGO_GENRES: ToegoGenre[];
