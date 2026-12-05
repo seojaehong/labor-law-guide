@@ -23,11 +23,23 @@ describe('퇴고 화면 글', () => {
     expect(bannedHits(all)).toEqual([]);
   });
 
+  it('MCP 안내가 기본 제공 검사와 별도 팩이 필요한 검사를 구분한다', () => {
+    expect(COPY.MCP.tools.map(tool => tool.name)).toEqual(['check_prose', 'check_norms', 'check_rewrite']);
+    expect(COPY.MCP.lead).toContain('별도 팩 없이');
+    for (const label of [COPY.CHECK_LABELS.semantic, COPY.CHECK_LABELS.rhetoric]) {
+      expect(COPY.MCP.note).toContain(label);
+    }
+    expect(COPY.MCP.note).toMatch(/MCP에서는.+팩이 필요/);
+  });
+
   it('글쓴이를 가려낸다거나 결과를 보증하는 말을 쓰지 않는다', () => {
     for (const w of ['AI가 썼', '사람이 썼', 'AI가 쓴', '사람이 쓴', '검증 완료', '검증된', '적중', '정확도', '%']) expect(all, w).not.toContain(w);
   });
 
-  it('비공개 규칙 파일이 있어야 도는 검사(의미범주·AI 수사)는 적지 않는다 — 공개 체험·npm 범용으로 돌지 않는다', () => {
+  it('공개 검사 예시의 두 표현이 실제로 걸리고 내부 함수명은 화면에 나오지 않는다', () => {
+    const result = runToegoBrowser({ text: '잠재력을 잠금 해제한다. 이는 협업의 중요성을 강조한다.' });
+    expect(result.semantic).toMatchObject({ ok: true, count: 1 });
+    expect(result.rhetoric).toMatchObject({ ok: true, counts: { A: 0, B: 1 } });
     for (const w of ['check_semantic', 'check_rhetoric']) expect(all, w).not.toContain(w);
   });
 

@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import type { Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
 import { isAnalyticsBatch } from './analytics-wire.mts';
@@ -18,7 +19,7 @@ function fixture(fill: (doc: HwpDocument) => void, hwp = false) {
   } finally { doc.free(); }
 }
 
-export async function hwpReviewJourney(p: Page, step: Step) {
+export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
   const file = p.locator('input[type=file]');
   const panel = p.getByRole('complementary', { name: '퇴고', exact: true });
@@ -119,7 +120,76 @@ export async function hwpReviewJourney(p: Page, step: Step) {
   }, true));
   await punctuation.click();
   step('보호 셀 바꾸기 단추', /^0$/, String(await change.count()));
+  if (p.viewportSize()?.width === 390) await verifyMobileLayout(p, step, out);
   await verifyReviewEditing(p, step);
+}
+
+async function verifyMobileLayout(p: Page, step: Step, out: string) {
+  const frame = p.frameLocator('.he-host iframe');
+  const file = p.locator('input[type=file]');
+  // Reopen after choosing fit-page to exercise restoration of a prior view.
+  await frame.locator('#sb-zoom-fit').click();
+  const card = p.locator('.he-card-main').filter({ hasText: '마침표' });
+  const view = frame.locator('#scroll-container');
+  for (const narrowBody of [true, false]) {
+    const name = narrowBody ? '비대칭 여백.hwpx' : '가로 선택.hwpx';
+    const sample = fixture(doc => {
+      if (narrowBody) doc.setPageDef(0, JSON.stringify({ marginLeft: 18000, marginRight: 14000 }));
+      doc.insertText(0, 0, 0, '안내 문장이다' + ' '.repeat(88) + '.');
+    });
+    const saved = new HwpDocument(sample.buffer);
+    let info: { width: number; bodyLeft: number; bodyRight: number; firstLine: { y: number; height: number } };
+    try {
+      info = { ...JSON.parse(saved.getPageInfo(0)), firstLine: JSON.parse(saved.getCursorRect(0, 0, 0)) };
+    } finally { saved.free(); }
+    await file.setInputFiles({ ...sample, name });
+    await p.locator('.he-file').filter({ hasText: name }).waitFor();
+    await card.waitFor();
+    const geometry = await view.evaluate((el, info) => {
+      const page = el.querySelector('.document-page-canvas')!.getBoundingClientRect();
+      const zoom = page.width / info.width;
+      const bodyWidth = info.bodyRight - info.bodyLeft;
+      const offset = page.left + info.bodyLeft * zoom - el.getBoundingClientRect().left - el.clientLeft;
+      const lineTop = page.top + info.firstLine.y * zoom - el.getBoundingClientRect().top - el.clientTop;
+      const lineVisible = lineTop >= 0 && lineTop + info.firstLine.height * zoom <= el.clientHeight;
+      return { offset, lineVisible, bodyWidth, viewport: el.clientWidth, scaledWidth: bodyWidth * zoom,
+        fontPx: 10 * 96 / 72 * zoom, scrollLeft: el.scrollLeft, scrollable: el.scrollWidth > el.clientWidth };
+    }, info);
+    const fits = narrowBody
+      ? Math.abs(geometry.scaledWidth - geometry.viewport) <= 1 && geometry.fontPx > 9
+      : geometry.scaledWidth > geometry.viewport && Math.abs(geometry.fontPx - 9) < 0.01 && geometry.scrollable;
+    step(narrowBody ? '비대칭 여백 문서의 본문 폭 맞춤' : '10pt 최소 크기와 가로 스크롤',
+      /^true /, `${fits && geometry.lineVisible && Math.abs(geometry.offset) <= 1} ${JSON.stringify(geometry)}`);
+  }
+  const gaps = await frame.locator('#status-bar').evaluate(el => {
+    const [page, section, mode] = ['#sb-page', '#sb-section', '#sb-mode'].map(id => el.querySelector(id)!.getBoundingClientRect());
+    return [section.left - page.right, mode.left - section.right];
+  });
+  step('쪽·구역·입력 상태 간격', /^true /, String(gaps.every(gap => gap >= 6)) + ' ' + gaps.join(', '));
+  mkdirSync(out, { recursive: true });
+  const capture = async (name: string) => {
+    await p.locator('.he-frame').evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 120));
+    await p.screenshot({ path: join(out, name) });
+  };
+  await capture('mobile-fit-390.png');
+  await frame.locator('#sb-zoom-display').click();
+  await frame.locator('.zoom-dialog input[value="custom"]').check();
+  const percent = frame.locator('input[aria-describedby="zoom-dialog-custom-error"]');
+  await percent.fill('120');
+  await percent.press('Enter');
+  await frame.locator('#sb-zoom-val').filter({ hasText: '120%' }).waitFor();
+  await card.click();
+  const edges = await frame.locator('.selection-highlight:visible').first().evaluate(el => {
+    const view = el.closest('#scroll-container')!;
+    const rect = el.getBoundingClientRect();
+    const bounds = view.getBoundingClientRect();
+    const offset = rect.left - bounds.left;
+    return { visible: offset >= -1 && offset + Math.min(rect.width, view.clientWidth) <= view.clientWidth + 1
+      && rect.top >= bounds.top - 1 && rect.bottom <= bounds.top + view.clientHeight + 1,
+      offset, width: rect.width, viewport: view.clientWidth, top: rect.top - bounds.top };
+  });
+  step('확대 후 선택 구절의 시작과 표시 가능한 폭', /"visible":true/, JSON.stringify(edges));
+  await capture('mobile-selection-390.png');
 }
 
 async function verifyReviewEditing(p: Page, step: Step) {

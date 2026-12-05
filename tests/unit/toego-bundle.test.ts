@@ -59,7 +59,10 @@ describe('브라우저 묶음', () => {
     delete process.env.PROSE_PACK_DIR;
     try {
       for (const text of CORPUS) {
-        for (const genre of GENRES) expect(mod.runToegoBrowser({ text, genre })).toEqual(runToego({ text, genre }));
+        for (const genre of GENRES) {
+          const track = genre === 'consulting' ? 'consult' : genre === 'lecture' ? 'lecture' : 'legal';
+          expect(mod.runToegoBrowser({ text, genre })).toEqual(runToego({ text, genre, semantic: { genre }, rhetoric: { track } }, { publicOnly: true }));
+        }
       }
     } finally {
       if (old !== undefined) process.env.PROSE_PACK_DIR = old;

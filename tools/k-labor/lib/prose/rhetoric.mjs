@@ -5,6 +5,7 @@
 // 판정은 옛 파이썬과 같아야 한다(게이트 출력 줄 단위 대조 차이 0).
 // 위치는 UTF-16 코드 단위로 통일하고, 글자 수(len)·n 글자 자르기만 코드포인트로 센다(pyre.mjs).
 import { cpBack, toJsSource } from './check.mjs';
+/** @import { publicSource } from './public-source.mjs' */
 import {
   cpAhead,
   cpHead,
@@ -522,10 +523,11 @@ function pageSkip(R, lines) {
 }
 
 /** 줄을 문장 단위(unit)로 잇는다 — { text, offs: [[unit 안 위치, 행]], wraps: 줄잇기 공백 위치, cont: 앞 unit 과 같은 문단, gap: 앞에 빈 줄 } */
-function buildUnits(c, lines) {
+function buildUnits(c, lines, publicRules) {
   const { R } = c;
   const units = [];
   let cur = '';
+  let publicChars = 0, publicLeading = 0, publicTrailing = 0;
   let offs = [];
   let wraps = new Set();
   let prev = '';
@@ -540,6 +542,7 @@ function buildUnits(c, lines) {
       cont = nextCont;
     } else cont = false;
     cur = '';
+    publicChars = 0;
     offs = [];
     wraps = new Set();
   };
@@ -560,7 +563,8 @@ function buildUnits(c, lines) {
     const punctOnly = !!R.r09.fullmatch(s);
     const struct = !!R.r12.match(line);
     const psLen = cpLen(ps);
-    const label = strip(cur) === ps && psLen >= 15 && psLen < 30 && !R.r08.search(ps) && !R.r07.search(ps)
+    // The public pack never deletes a preceding line. A multi-line unit cannot be this label.
+    const label = (!publicRules || offs.length === 1) && psLen >= 15 && psLen < 30 && strip(cur) === ps && !R.r08.search(ps) && !R.r07.search(ps)
       && !R.r15.search(ps) && !R.r16.search(ps) && !!R.r08.search(s)
       && !R.r17.match(line) && !R.r18.match(s) && !pageBreak
       && !R.r19.match(ps) && !R.r20.search(ps);
@@ -569,7 +573,7 @@ function buildUnits(c, lines) {
       || !!(R.r22.search(prev) && struct)
       || label
       || (isCell(R, ps) && cpLen(s) > 2 && !(prev.endsWith(' ') || prev.endsWith('\t')) && !pageBreak
-        && !(cpLen(strip(cur)) > psLen + 15 && !R.r12.match(prev)));
+        && !((publicRules ? publicChars - publicLeading - publicTrailing : cpLen(strip(cur))) > psLen + 15 && !R.r12.match(prev)));
     if (punctOnly && cur) isNew = false;
     else if (isNew && cur && !R.r08.search(prev) && !R.r21.match(line) && !R.r21.match(prev)) {
       const tail80 = cpTail(cur, 80);
@@ -581,7 +585,7 @@ function buildUnits(c, lines) {
       }
     }
     if (isNew) flush(!!strip(cur) && !struct && !isCell(R, ps));
-    else if (cur && !punctOnly && !pyIsspace(cpLast(cur)) && !pyIsspace(cpHead(line, 1)) && R.r05.match(s)) {
+    else if (cur && !punctOnly && R.r05.match(s) && !pyIsspace(cpHead(line, 1)) && !pyIsspace(cpLast(cur))) {
       if (R.r26.search(cur)) cur = cur.slice(0, -1); // 줄 끝 하이픈으로 낱말을 나눈 추출본
       else if (R.r18.match(s)) {
         // 낱말 중간에서 끊긴 것(공백 없이 잇는다)
@@ -595,6 +599,13 @@ function buildUnits(c, lines) {
       gap = gapNext;
       gapNext = false;
     }
+    if (publicRules) {
+      // Public lines are appended verbatim, so their trimmed unit length is incremental.
+      const leading = line.indexOf(s);
+      if (!cur) publicLeading = leading;
+      publicTrailing = line.length - leading - s.length;
+      publicChars += cpLen(line);
+    }
     offs.push([cur.length, n]);
     cur += line;
     prev = line;
@@ -605,7 +616,7 @@ function buildUnits(c, lines) {
 }
 
 /** bisect_right 로 위치의 행 번호 */
-function lineOf(offs, pos) {
+function lineOffset(offs, pos) {
   let lo = 0;
   let hi = offs.length;
   while (lo < hi) {
@@ -613,8 +624,10 @@ function lineOf(offs, pos) {
     if (pos < offs[mid][0]) hi = mid;
     else lo = mid + 1;
   }
-  return offs[Math.max(lo - 1, 0)][1];
+  return offs[Math.max(lo - 1, 0)];
 }
+
+const lineOf = (offs, pos) => lineOffset(offs, pos)[1];
 
 function sentenceSpan(c, text, pos) {
   let ends = c.sent.get(text);
@@ -908,14 +921,21 @@ const gradeCmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * AI 수사 검사. pack = compileRhetoricPack(...).pack, track ∈ RHETORIC_TRACKS(부르는 쪽이 거른다).
  * 글은 파이썬이 파일을 읽을 때처럼 \r\n·\r 을 \n 으로 바꿔 본다(BOM 은 남긴다).
+ * @param {string} text
+ * @param {{pack: ReturnType<typeof compileRhetoricPack>['pack'], track: string, source?: ReturnType<typeof publicSource>}} opts
  * @returns {{ hits: { line: number, grade: 'A'|'B', frag: string, alt: string, family: string, rule: string }[], chars: number }}
  */
-export function checkRhetoric(text, { pack, track }) {
+export function checkRhetoric(text, { pack, track, source = undefined }) {
   const c = { R: pack.R, W: pack.W, P: pack, sent: new Map() };
   const { R, W } = c;
-  const lines = prepare(c, universalNewlines(String(text)));
+  const lines = prepare(c, source ? source.lines.join('\n') : universalNewlines(String(text)));
   const body = lines.join('\n');
-  const units = buildUnits(c, lines);
+  if (source && source.maskedLines !== source.lines) {
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i] && source.lines[i] !== source.maskedLines[i]) lines[i] = source.maskedLines[i].replaceAll('**', '');
+    }
+  }
+  const units = buildUnits(c, lines, Boolean(source));
   const hits = [];
   let prevText = '';
   let quoteRun = 0;
@@ -980,8 +1000,13 @@ export function checkRhetoric(text, { pack, track }) {
     const aa = kept.filter((h) => ids.has(h[5]) && h[1] === 'A');
     if (aa.length < need) for (const h of aa) h[1] = 'B';
   }
+  function originalPosition(ui, pos) {
+    const [base, line] = lineOffset(units[ui].offs, pos);
+    return source.offset(line, pos - base);
+  }
   return {
-    hits: kept.map((h) => ({ line: h[0], grade: h[1], frag: h[2], alt: h[3], family: h[4], rule: h[5] })),
+    hits: kept.map((h) => ({ line: h[0], grade: h[1], frag: h[2], alt: h[3], family: h[4], rule: h[5],
+      ...(source && { start: originalPosition(h[8], h[6]), end: originalPosition(h[8], h[7] - 1) + 1, sourceRule: h[5] }) })),
     chars: nonWsCp(body),
   };
 }

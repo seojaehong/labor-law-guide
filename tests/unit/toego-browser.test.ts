@@ -12,6 +12,11 @@ import { CORPUS } from '../fixtures/toego/corpus';
 
 const GENRES = ['legal', 'consulting', 'lecture', 'general', 'official'] as const;
 
+function publicReview(text: string, genre: typeof GENRES[number]) {
+  const track = genre === 'consulting' ? 'consult' : genre === 'lecture' ? 'lecture' : 'legal';
+  return runToego({ text, genre, semantic: { genre }, rhetoric: { track } }, { publicOnly: true });
+}
+
 let saved: string | undefined;
 beforeEach(() => {
   saved = process.env.PROSE_PACK_DIR;
@@ -24,12 +29,40 @@ afterEach(() => {
 });
 
 describe('브라우저 진입점 = 엔진 runToego', () => {
+  it('공개 팩의 의미 범주와 AI 수사도 같은 줄과 조각을 돌려준다', () => {
+    const text = '잠재력을 잠금 해제한다.\n이는 협업의 중요성을 강조한다.';
+    const actual = runToegoBrowser({ text });
+    expect(actual).toMatchObject({
+      semantic: { ok: true, count: 1, hits: [{ line: 1, frag: '잠재력을 잠금 해제' }] },
+      rhetoric: { ok: true, counts: { A: 0, B: 1 }, hits: [{ line: 2, frag: '이는 협업의 중요성을 강조한다' }] },
+    });
+    expect(actual).toEqual(runToego({ text, semantic: {}, rhetoric: {} }, { publicOnly: true }));
+  });
+
   it('합성 글 × 장르 다섯 — 응답이 글자까지 같다', () => {
     for (const text of CORPUS) {
       for (const genre of GENRES) {
-        expect(runToegoBrowser({ text, genre }), `${genre} ${JSON.stringify(text).slice(0, 40)}`).toEqual(runToego({ text, genre }));
+        expect(runToegoBrowser({ text, genre }), `${genre} ${JSON.stringify(text).slice(0, 40)}`).toEqual(publicReview(text, genre));
       }
     }
+  });
+
+  it('기기 잠금과 인용된 예문은 의미 범주에서 제외한다', () => {
+    const text = '화면 잠금을 해제한다. 「잠재력을 잠금 해제」를 인용했다.';
+    const got = runToegoBrowser({ text, genre: 'official' });
+    expect(got.semantic).toMatchObject({ ok: true, count: 0, hits: [] });
+    expect(got.rhetoric).toMatchObject({ ok: true, counts: { A: 0, B: 0 }, hits: [] });
+    expect(got).toEqual(publicReview(text, 'official'));
+  });
+
+  it('500곳 뒤에는 전체 건수를 남기고 안내 목록만 자른다', () => {
+    const text = Array(501).fill('잠재력을 잠금 해제한다. 이는 협업의 중요성을 강조한다.').join('\n');
+    const got = runToegoBrowser({ text, genre: 'consulting' });
+    expect(got.semantic).toMatchObject({ ok: true, count: 501, truncated: true });
+    expect(got.rhetoric).toMatchObject({ ok: true, track: 'consult', counts: { A: 0, B: 501 }, truncated: true });
+    expect(got.semantic?.ok && got.semantic.hits.length).toBe(500);
+    expect(got.rhetoric?.ok && got.rhetoric.hits.length).toBe(500);
+    expect(got).toEqual(publicReview(text, 'consulting'));
   });
 
   it('예시 글은 실제로 걸린다 — 체험이 빈 결과를 보여 주지 않는다', () => {
@@ -63,7 +96,7 @@ describe('브라우저 진입점 = 엔진 runToego', () => {
     ];
     for (const text of cases) {
       const got = runToegoBrowser({ text, genre: 'general' });
-      expect(got, `${text.length}`).toEqual(runToego({ text, genre: 'general' }));
+      expect(got, `${text.length}`).toEqual(publicReview(text, 'general'));
     }
     expect(runToegoBrowser({ text: '', genre: 'legal' })).toMatchObject({ ok: false, error: 'INVALID_ARGS', reason: '빈 글' });
     expect(runToegoBrowser({ text: 'a'.repeat(400_001), genre: 'legal' })).toMatchObject({ ok: false, reason: '40만 자 초과' });
@@ -109,6 +142,7 @@ describe('비공개 팩을 쓰지 않는다', () => {
     expect(engine.prose.hits.some((h: { pack?: string }) => h.pack === 'decoy')).toBe(true);
     const got = runToegoBrowser({ text, genre: 'legal' });
     expect(got).toEqual(base);
+    expect(got).toEqual(publicReview(text, 'legal'));
     expect(got.prose.packCount).toBe(1);
     expect(got.prose.packs).toEqual([`${GENERIC_INFO.pack}@${GENERIC_INFO.version}`]);
     expect(JSON.stringify(got)).not.toContain('decoy');

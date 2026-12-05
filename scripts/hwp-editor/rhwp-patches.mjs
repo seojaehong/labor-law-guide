@@ -17,7 +17,41 @@
 /** studio-password-flag 가 명령 문맥에 더하는 필드 이름 */
 export const PASSWORD_FLAG = 'passwordProtected';
 
+// The review sidebar can make the iframe narrow even on a desktop.
+const narrowHost = "(window.frameElement?.ownerDocument.defaultView ?? window).matchMedia('(max-width: 600px)').matches";
+
 const PATCHES = {
+  'studio-mobile-open': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
+    find: "  if (mode === 'none') return;",
+    replace: `  const fitBody = ${narrowHost};
+  if (!fitBody && mode === 'none') return;`,
+  },
+  'studio-mobile-fit-body': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
+    find: 'const zoom = resolveZoomFitZoom(mode, {',
+    replace: `if (fitBody && canvasView && pageInfo.bodyRight > pageInfo.bodyLeft && container.clientWidth > 0) {
+      // Page geometry is in CSS pixels at 96 dpi. Preserve the saved fit mode.
+      const bodyWidth = pageInfo.bodyRight - pageInfo.bodyLeft;
+      const minZoom = 9 / (10 * 96 / 72);
+      vm.setZoom(Math.max(container.clientWidth / bodyWidth, minZoom), CENTER_ZOOM_ANCHOR, mode);
+      const layout = canvasView.getVirtualScroll();
+      const pageLeft = layout.getPageLeftResolved(0, layout.getTotalWidth());
+      vm.setScrollLeft(pageLeft + pageInfo.bodyLeft * vm.getZoom());
+      // A centered zoom can leave the opening lines above the viewport.
+      vm.setScrollTop(layout.getPageOffset(0));
+      return;
+    }
+    const zoom = resolveZoomFitZoom(mode, {`,
+  },
+  'studio-mobile-status': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]style\.css$/,
+    find: '.rhwp-chrome-no-status #status-bar { display: none; }',
+    replace: `.rhwp-chrome-no-status #status-bar { display: none; }
+@media (max-width: 767px) {
+  #status-bar { column-gap: 8px; }
+}`,
+  },
   'studio-review': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
     find: 'function getContext(): EditorContext {',
@@ -86,7 +120,35 @@ function getContext(): EditorContext {`,
     this.cursor.resetPreferredX();
     this.active = true;
     this.updateCaret();
+    if (${narrowHost}) this.scrollReviewSelectionIntoView();
     return this.cursor.getRect() !== null;
+  }
+
+  private scrollReviewSelectionIntoView(): void {
+    const marks = this.container.querySelectorAll<HTMLElement>('.selection-highlight');
+    const rects = Array.from(marks, el => el.getBoundingClientRect()).filter(rect => rect.width > 0);
+    if (!rects.length) return;
+    const width = this.container.clientWidth;
+    const view = this.container.getBoundingClientRect();
+    const left = view.left + this.container.clientLeft;
+    const top = view.top + this.container.clientTop;
+    const first = rects[0];
+    const min = rects.reduce((x, rect) => Math.min(x, rect.left), rects[0].left);
+    const max = rects.reduce((x, rect) => Math.max(x, rect.right), rects[0].right);
+    if (max - min > width) {
+      // Wrapped or oversized ranges may not fit. Reveal the start of the phrase.
+      this.container.scrollLeft += first.left - left;
+    } else if (min < left) {
+      this.container.scrollLeft += min - left;
+    } else if (max > left + width) {
+      this.container.scrollLeft += max - left - width;
+    }
+    // updateCaret scrolls to the end. On a wrapped selection this may hide
+    // the first highlighted line above the ruler.
+    if (first.top < top) this.container.scrollTop += first.top - top - 8;
+    else if (first.bottom > top + this.container.clientHeight) {
+      this.container.scrollTop += first.bottom - top - this.container.clientHeight + 8;
+    }
   }
 
   finishReviewEdit(): void {

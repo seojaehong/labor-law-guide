@@ -601,11 +601,21 @@ function deepFreeze(x) {
 }
 deepFreeze(GENERIC);
 OWNED.add(GENERIC);
+
+// JSON objects compare by fields, arrays by their ordered elements.
+function sameJson(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && sameJson(a[k], b[k]));
+}
+
 function readPackFile(file) {
   const buf = fs.readFileSync(file);
   const hit = FILE_CACHE.get(file);
   if (hit && hit.buf.equals(buf)) return hit.obj;
-  const obj = JSON.parse(buf.toString('utf8').replace(/^﻿/, ''));
+  let obj = JSON.parse(buf.toString('utf8').replace(/^﻿/, ''));
+  if (obj?.pack === GENERIC_PACK.pack && sameJson(GENERIC_PACK, obj)) obj = GENERIC_PACK;
   if (obj && typeof obj === 'object') {
     deepFreeze(obj);
     OWNED.add(obj);
@@ -650,6 +660,12 @@ export function loadPackSet({ dir = process.env.PROSE_PACK_DIR } = {}) {
   names.forEach((f, k) => {
     try {
       const p = readPackFile(path.join(dir, f));
+      if (p === GENERIC_PACK) return;
+      if (p?.pack === GENERIC_PACK.pack) {
+        skipped.push({ code: 'PACK_DUP' });
+        console.error(`[check_prose] ${k + 1}번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다`);
+        return;
+      }
       if (p && typeof p === 'object') FROM_DIR.add(p);
       packs.push(p);
     } catch (e) {
@@ -658,7 +674,7 @@ export function loadPackSet({ dir = process.env.PROSE_PACK_DIR } = {}) {
       console.error(`[check_prose] 팩 파일 ${k + 1}번째를 읽지 못했습니다(${e instanceof SyntaxError ? 'JSON' : 'IO'})`);
     }
   });
-  if (packs.length === 1 && !skipped.length) {
+  if (!names.length) {
     skipped.push({ code: 'PACK_DIR_EMPTY' });
     console.error('[check_prose] PROSE_PACK_DIR 에서 읽은 팩이 없습니다 — 범용 팩만 씁니다');
   }

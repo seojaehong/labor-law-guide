@@ -4,6 +4,12 @@
 //   · 띄어쓰기·문장 부호(norms.mjs) = \r\n?→\n 뒤 파이썬 splitlines(\n \v \f \x1c-\x1e \x85 U+2028 U+2029)
 // 화면에는 엔진의 word(문체는 24자에서 잘리고, 문장 부호는 따옴표 안을 채운 글에서 나온다)가 아니라 원문 조각을 칠한다.
 
+import type { ToegoResult } from './engine.bundle.mjs';
+
+export type Advisory = { check: 'semantic' | 'rhetoric'; line: number; piece: string; grade: Grade };
+
+export type AdvisoryGroup = { grade: Grade; advisories: Advisory[] };
+
 export const CHECKS = ['prose', 'spacing', 'punct', 'comma'] as const;
 export type CheckKey = (typeof CHECKS)[number];
 export type Grade = 'A' | 'B';
@@ -33,6 +39,7 @@ export interface Mark {
   fix?: string;
   rule?: string;
   basis?: string;
+  advisories?: Advisory[];
 }
 
 export interface Segment {
@@ -78,6 +85,16 @@ function lineRanges(text: string, breaks: RegExp) {
   return lines;
 }
 
+function displayPosition(lines: ReturnType<typeof lineRanges>, start: number, offsets: ReturnType<typeof codePointOffsets>) {
+  let lo = 0, hi = lines.length;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (lines[mid].head <= start) lo = mid;
+    else hi = mid;
+  }
+  return { line: lo + 1, col: offsets.toPoint(start) - offsets.toPoint(lines[lo].head) + 1 };
+}
+
 type HitPosition = Pick<EngineHit, 'line' | 'col' | 'len'>;
 
 function hitLocator(text: string, offsets: ReturnType<typeof codePointOffsets>) {
@@ -109,15 +126,72 @@ type ResultLike = {
 /** 응답의 걸림 전부를 원문 위치와 함께(문서 순서 · 같은 자리는 A 먼저) */
 export function collectMarks(text: string, r: ResultLike, offsets = codePointOffsets(text)): Mark[] {
   const locate = hitLocator(text, offsets);
+  let lines: ReturnType<typeof lineRanges> | undefined;
   const out: Mark[] = [];
   for (const check of CHECKS) {
     const hits = check === 'prose' ? r.prose?.hits : r.norms?.[check]?.hits;
     for (const h of hits ?? []) {
       const { start, end } = locate(check, h);
-      out.push({ check, start, end, grade: h.grade, line: h.line, col: h.col, reason: h.reason, piece: text.slice(start, end), fix: h.fix, rule: h.rule, basis: h.basis });
+      const position = displayPosition(lines ??= lineRanges(text, BREAK_SPLITLINES), start, offsets);
+      out.push({ check, start, end, grade: h.grade, ...position, reason: h.reason, piece: text.slice(start, end), fix: h.fix, rule: h.rule, basis: h.basis });
     }
   }
   return out.sort((a, b) => a.start - b.start || (a.grade === b.grade ? 0 : a.grade === 'A' ? -1 : 1) || CHECKS.indexOf(a.check) - CHECKS.indexOf(b.check));
+}
+
+export function reviewLocations(text: string, result: ToegoResult, offsets = codePointOffsets(text)) {
+  const marks = result.ok ? collectMarks(text, result, offsets) : [];
+  const { semantic, rhetoric, prose, norms } = result;
+  type Location = { sourceRule: string; start: number; end: number };
+  const matches: (Location & ({ mark: Mark } | { advice: Advisory }))[] = [];
+  for (const mark of marks) {
+    if (mark.check === 'prose' && mark.rule?.startsWith('gen-')) {
+      matches.push({ sourceRule: mark.rule.slice(4), start: mark.start, end: mark.end, mark });
+    }
+  }
+  if (result.ok && semantic?.ok) for (const h of semantic.hits) {
+    matches.push({ ...h, advice: { check: 'semantic', line: h.line, piece: h.frag, grade: 'B' } });
+  }
+  if (result.ok && rhetoric?.ok) for (const h of rhetoric.hits) {
+    matches.push({ ...h, advice: { check: 'rhetoric', line: h.line, piece: h.frag, grade: h.grade } });
+  }
+  // The prose portion of AST-01 is contained in the longer semantic phrase.
+  matches.sort((a, b) => a.start - b.start || b.end - a.end);
+  type Row = AdvisoryGroup & { end: number; mark?: Mark };
+  const latest = new Map<string, Row>();
+  const groups: Row[] = [];
+  for (const match of matches) {
+    let row = latest.get(match.sourceRule);
+    if (!row || match.end > row.end) {
+      row = { end: match.end, grade: 'B', advisories: [] };
+      latest.set(match.sourceRule, row);
+      groups.push(row);
+    }
+    if ('mark' in match) row.mark = match.mark;
+    else row.advisories.push(match.advice);
+    if (('mark' in match ? match.mark : match.advice).grade === 'A') row.grade = 'A';
+  }
+  const advisories: AdvisoryGroup[] = [];
+  for (const row of groups) {
+    if (!row.advisories.length) continue;
+    if (row.mark) {
+      row.mark.advisories = row.advisories;
+      row.mark.grade = row.grade;
+    } else advisories.push({ grade: row.grade, advisories: row.advisories });
+  }
+  const displayedOnly = Boolean(prose?.truncated || (semantic?.ok && semantic.truncated) || (rhetoric?.ok && rhetoric.truncated));
+  const counts = { A: 0, B: 0 };
+  for (const card of [...marks, ...advisories]) counts[card.grade]++;
+  // Norm checks have no shared source rules. Their full counts remain exact.
+  const normParts = [norms?.spacing, norms?.punct, norms?.comma];
+  if (result.ok && !displayedOnly) for (const part of normParts) {
+    if (!part?.truncated) continue;
+    counts.A += part.counts.A;
+    counts.B += part.counts.B;
+    for (const shown of part.hits) counts[shown.grade]--;
+  }
+  const limited = Boolean(displayedOnly || prose?.incomplete || normParts.some(part => part?.truncated));
+  return { marks, advisories, counts, limited, displayedOnly };
 }
 
 /** 원문을 칠할 조각으로 — 경계마다 끊고, 조각마다 덮는 걸림 순번. 이어 붙이면 원문 그대로 */

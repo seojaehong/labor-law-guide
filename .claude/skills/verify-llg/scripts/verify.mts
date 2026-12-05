@@ -68,7 +68,7 @@ const THIRD_PARTY_FRAMES = [/^https:\/\/challenges\.cloudflare\.com\//];
 const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'load' | 'networkidle' }> = {
   'hwp-editor-toego': {
     path: '/hwp-editor',
-    journey: hwpReviewJourney,
+    journey: (p, step) => hwpReviewJourney(p, step, OUT),
   },
   // 퇴고 체험 — 점검은 브라우저 안에서 돈다. 기대값은 엔진 걸림을 손으로 센 값(features/toego.md)
   toego: {
@@ -1060,9 +1060,14 @@ async function api(step: (n: string, e: string | RegExp, g: string) => void) {
   step('챗봇 계산 API 주 시간 없음 → 금액 null·needs', 'null weekly_hours', `${n?.result?.severance_pay} ${n?.result?.needs?.[0]?.key}`);
 }
 
-const wireChecks: Record<string, { counts: Record<string, number>; markers: readonly string[] }> = {
+const wireChecks: Record<string, {
+  counts: Record<string, number>; mobileCounts?: Record<string, number>; markers: readonly string[];
+}> = {
   'hwp-editor-toego': {
-    counts: { 'hwp-editor.ok': 10, 'hwp-editor-review.ok': 8, 'hwp-editor-review.error': 2 }, markers: editorMarkers,
+    counts: { 'hwp-editor.ok': 10, 'hwp-editor-review.ok': 8, 'hwp-editor-review.error': 2 },
+    // 모바일 여정은 쪽 맞춤 확인용 문서 두 개를 더 연다(열기·점검 각 +2)
+    mobileCounts: { 'hwp-editor.ok': 12, 'hwp-editor-review.ok': 10, 'hwp-editor-review.error': 2 },
+    markers: editorMarkers,
   },
   toego: { counts: { 'toego.ok': 2, 'toego.error': 2 }, markers: ['합성표지글'] },
   'min-wage': { counts: { 'min-wage.ok': 1 }, markers: ['2156879', '1075000'] },
@@ -1103,7 +1108,7 @@ async function drive(id: string) {
           counts[key] = (counts[key] ?? 0) + 1;
         }
         const summary = (map: Record<string, number>) => Object.entries(map).sort().map(([k, n]) => `${k}=${n}`).join(', ');
-        step('수집 요청의 도구별 결과·건수', /^true /, `${summary(counts) === summary(check.counts)} ${summary(counts)}`);
+        step('수집 요청의 도구별 결과·건수', /^true /, `${summary(counts) === summary(vp.name === 'mobile' ? check.mobileCounts ?? check.counts : check.counts)} ${summary(counts)}`);
         step('수집 요청의 고정 dl·dr 위반', /^0$/, String(events.filter(e =>
           e.get('dl') !== `https://yellowenvelope.kr${f.path}` || e.get('dr') !== 'https://yellowenvelope.kr/').length));
         step('수집 요청의 사용자 정의 필드 위반', /^0$/, String(events.filter(e =>

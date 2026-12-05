@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
+import { GENERIC_PACK } from '../../tools/k-labor/lib/prose/check.mjs';
 import { PROSE_RRN_STOP, runToego } from '../../tools/k-labor/lib/prose/toego.mjs';
 import { toyRhetoric, toyRule } from '../fixtures/prose/toy-rhetoric';
 
@@ -51,9 +52,9 @@ function withEnv<T>(env: Record<string, string | undefined>, fn: () => T, after?
 const genericOnly = <T>(fn: () => T): T => withEnv({ PROSE_PACK_DIR: '' }, fn);
 
 /** 장난감 비공개 팩 폴더를 PROSE_PACK_DIR 로 두고 fn 을 부른다(allowFull = PROSE_ALLOW_FULL=1) */
-function withPack<T>(pack: unknown, allowFull: boolean, fn: () => T): T {
+function withPack<T>(pack: unknown, allowFull: boolean, fn: () => T, additional: unknown[] = []): T {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'toego-pack-'));
-  fs.writeFileSync(path.join(dir, 'toy.json'), JSON.stringify(pack));
+  [pack, ...additional].forEach((p, i) => fs.writeFileSync(path.join(dir, `pack-${i}.json`), JSON.stringify(p)));
   return withEnv({ PROSE_PACK_DIR: dir, PROSE_ALLOW_FULL: allowFull ? '1' : undefined }, fn,
     () => fs.rmSync(dir, { recursive: true, force: true }));
 }
@@ -104,6 +105,54 @@ describe('runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사�
     expect(r).not.toHaveProperty('rhetoric');
     expect(r.ok).toBe(Boolean(r.prose?.ok && r.norms?.ok));
     expect(r.ok).toBe(true);
+  });
+
+  it('a disk copy of the embedded pack does not supply private MCP sections', async () => {
+    const input = { text: DOC, ...BOTH };
+    const missing = { ok: false, code: 'NO_PRIVATE_PACK' };
+    await withPack(GENERIC_PACK, true, async () => {
+      expect.soft(await viaTool('check_semantic', { text: DOC })).toMatchObject(missing);
+      expect.soft(await viaTool('check_rhetoric', { text: DOC })).toMatchObject(missing);
+      expect(runToego(input)).toMatchObject({
+        ok: false, prose: { ok: true, packCount: 1 }, semantic: missing, rhetoric: missing,
+      });
+    });
+  });
+
+  it('private sections give the same full MCP and batch results with a public copy present', async () => {
+    const input = { text: RH_DOC, detail: 'full', semantic: { text: SEM_DOC }, rhetoric: { allA: true } };
+    const runAll = async () => ({
+      batch: runToego(input),
+      semantic: await viaTool('check_semantic', { text: SEM_DOC, detail: 'full' }),
+      rhetoric: await viaTool('check_rhetoric', { text: RH_DOC, detail: 'full' }),
+    });
+    const clean = await withPack(toyPack(), true, runAll);
+    expect(clean).toMatchObject({
+      batch: { ok: true, prose: { packCount: 2 } },
+      semantic: { ok: true, pack: 'toy@sem-v1', count: 2 },
+      rhetoric: { ok: true, pack: 'toy@rh-v1', counts: { A: 1, B: 0 } },
+    });
+    expect(await withPack(GENERIC_PACK, true, runAll, [toyPack()])).toEqual(clean);
+  });
+
+  it('two independent providers of the same sections still fail with PACK_SECTION_DUP', async () => {
+    const duplicate = { ok: false, code: 'PACK_SECTION_DUP' };
+    await withPack(GENERIC_PACK, true, async () => {
+      expect(await viaTool('check_semantic', { text: DOC })).toMatchObject(duplicate);
+      expect(await viaTool('check_rhetoric', { text: DOC })).toMatchObject(duplicate);
+      expect(runToego({ text: DOC, ...BOTH })).toMatchObject({
+        ok: false, prose: { ok: true, packCount: 3 }, semantic: duplicate, rhetoric: duplicate,
+      });
+    }, [toyPack(), { ...toyPack(), pack: 'toy-other' }]);
+  });
+
+  it('a different pack claiming the embedded name makes the folder incomplete', async () => {
+    const collision = { ...toyPack(), pack: GENERIC_PACK.pack };
+    const incomplete = { ok: false, code: 'PACK_SKIPPED', skipped: [{ code: 'PACK_DUP' }] };
+    await withPack(collision, true, async () => {
+      expect(await viaTool('check_semantic', { text: DOC })).toMatchObject(incomplete);
+      expect(await viaTool('check_rhetoric', { text: DOC })).toMatchObject(incomplete);
+    });
   });
 
   it('키를 줬는데 비공개 팩이 없으면 그 검사는 「불완전」으로 실패한다(조용히 통과하지 않는다)', () => {

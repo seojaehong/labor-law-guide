@@ -12,7 +12,7 @@ export const META = {
 
 export const HERO = {
   title: '퇴고',
-  lead: '업무 문서를 붙여 넣으면 상투어와 띄어쓰기·문장 부호·쉼표를 줄마다 찾아 원문에 표시합니다.',
+  lead: '업무 문서를 붙여 넣으면 상투어와 띄어쓰기·문장 부호·쉼표를 원문에 표시합니다. 낱말의 뜻이 어울리는지 살펴볼 구절과 강조 표현은 줄 번호와 함께 안내합니다.',
   note: '글은 이 브라우저 안에서만 점검하고 서버로 보내지 않습니다.',
   back: '← 계산·점검 도구',
 };
@@ -77,6 +77,15 @@ export const CHECK_LABELS = {
   spacing: '띄어쓰기',
   punct: '문장 부호',
   comma: '쉼표',
+  semantic: '의미 범주',
+  rhetoric: 'AI 수사',
+} as const;
+
+export const ADVICE = {
+  displayed: '표시된 카드',
+  semantic: '잠재력에 잠금 해제라는 말이 어울리는지 살펴보세요. 어떤 능력을 어떻게 쓸 수 있게 됐는지 적어 보세요.',
+  rhetoric: '중요하다고 강조한 대목에서 독자가 알아야 할 사실을 구체적으로 적어 보세요.',
+  line: '줄',
 } as const;
 
 export const GRADE_LABELS = { A: '반드시 교정', B: '문맥 확인' } as const;
@@ -143,6 +152,16 @@ export const WHAT_WE_CATCH: { key: keyof typeof CHECK_LABELS; title: string; bod
     body: '「~하였고,」「~경우,」처럼 연결어미 뒤에 찍은 쉼표를 찾습니다. 「경고, 견책」처럼 「고」로 끝나는 명사는 뺍니다.',
     source: '맞춤법 규정이 아니라 업무 문서에서 굳어진 관행입니다. 필요한 쉼표인지는 글쓴이가 정합니다.',
   },
+  {
+    key: 'semantic', title: CHECK_LABELS.semantic,
+    body: '「잠재력을 잠금 해제」처럼 추상적인 대상에 물건을 다루는 표현을 붙인 구절을 찾습니다.',
+    source: 'im-not-ai 공개 사전 AST-01의 예문',
+  },
+  {
+    key: 'rhetoric', title: CHECK_LABELS.rhetoric,
+    body: '「이는 협업의 중요성을 강조한다」처럼 중요성을 되풀이하는 문형을 찾습니다.',
+    source: 'im-not-ai 공개 사전 L-51의 문형',
+  },
 ];
 
 export const BEFORE_AFTER = {
@@ -170,14 +189,14 @@ export const BEFORE_AFTER = {
 
 export const MCP = {
   heading: '내 AI 도구에 연결해 쓰기',
-  lead: '같은 점검을 Claude Code 같은 AI 도구에서 부를 수 있습니다. 일의 무늬가 공개한 MCP 서버 k-labor 의 문서 묶음(docs)에 들어 있습니다.',
+  lead: 'Claude Code 같은 AI 도구에 k-labor의 문서 묶음(docs)을 연결하면 아래 세 도구를 별도 팩 없이 쓸 수 있습니다.',
   command: 'claude mcp add --scope user k-labor -- npx -y k-labor mcp --groups docs',
   tools: [
     { name: 'check_prose', body: '문체 상투어 점검. 이 화면과 같은 공개 사전을 씁니다. 내가 만든 규칙 묶음(JSON)을 더 얹을 수도 있습니다.' },
     { name: 'check_norms', body: '띄어쓰기·문장 부호·연결어미 뒤 쉼표 점검.' },
     { name: 'check_rewrite', body: '윤문 전후 보존 점검. 고치기 전과 후를 맞대어 금액·날짜·조항 같은 수치, 인용, 판례 블록, 법령 용어, 부정 표현이 그대로인지 보고, 글이 너무 많이 바뀌었으면 알립니다. AI 에게 윤문을 맡긴 뒤 뜻이 바뀌지 않았는지 확인할 때 씁니다.' },
   ],
-  note: 'k-labor 0.3.0 부터 들어 있습니다. 고치기 전후 비교는 이 화면 체험에는 없으며 연결해 쓸 때만 부를 수 있습니다.',
+  note: '이 화면에서는 의미 범주와 AI 수사의 공개 규칙도 점검합니다. MCP에서는 두 검사를 쓰려면 각각 해당 규칙이 담긴 별도 팩이 필요합니다. 고치기 전후 비교는 MCP에서 쓸 수 있습니다.',
   privacy: '연결해 쓰면 점검은 내 PC 에서 돕니다. 다만 AI 도구에 붙여 넣은 글은 그 서비스의 약관대로 처리됩니다.',
   more: 'AI 도구 연결 전체 안내',
   toolsLabel: '들어 있는 도구',
