@@ -66,10 +66,11 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
       if (loaded && engine === 'error') report('error');
       if (!bridge || engine !== 'ready') return;
       const source = bridge;
-      timer = setTimeout(() => {
+      timer = setTimeout(async () => {
         try {
           if (!live || revision !== version || !loaded) return;
-          const checked = source.read(genre);
+          const checked = await source.read(genre);
+          if (!checked || !live || revision !== version) return;
           setReview(checked);
           report(checked.ok ? 'ok' : 'error');
         } catch {

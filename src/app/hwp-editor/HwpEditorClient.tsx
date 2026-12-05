@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { Download, FileUp, MonitorSmartphone } from 'lucide-react';
 import type { RhwpEditor } from '@rhwp/editor';
 import { EDITOR_REVIEW, type ToegoGenre } from '../tools/toego/copy';
-import { joinParagraphs, makeReview, type ReviewBridge } from '@/lib/toego/editor-review';
+import type { ReviewBridge } from '@/lib/toego/editor-review';
+import { createEditorRunner } from '@/lib/toego/editor-runner';
 import ReviewPanel from './ReviewPanel';
 import type { HwpKind } from '@/lib/hwp/hwp-doc';
 
@@ -46,17 +47,19 @@ export default function HwpEditorClient() {
   const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState<'' | 'engine' | 'open' | 'save'>('');
   const [panelOpen, setPanelOpen] = useState(true);
-  const reviewModule = useRef<typeof import('@/lib/toego/engine.bundle.mjs') | null>(null);
+  const runner = useRef<ReturnType<typeof createEditorRunner> | null>(null);
   const [engine, setEngine] = useState<'loading' | 'ready' | 'error'>('loading');
   const [engineAttempt, setEngineAttempt] = useState(0);
   useEffect(() => {
-    if (!panelOpen || reviewModule.current) return;
     let active = true;
-    import('@/lib/toego/engine.bundle.mjs').then(module => {
-      if (active) { reviewModule.current = module; setEngine('ready'); }
+    import('@/lib/toego/engine.bundle.mjs').then(async module => {
+      if (!active) return;
+      runner.current = createEditorRunner(module);
+      await runner.current.ready;
+      if (active) setEngine('ready');
     }).catch(() => { if (active) setEngine('error'); });
-    return () => { active = false; };
-  }, [panelOpen, engineAttempt]);
+    return () => { active = false; runner.current?.dispose(); runner.current = null; };
+  }, [engineAttempt]);
   const [genre, setGenre] = useState<ToegoGenre>('general');
   const [documentVersion, setDocumentVersion] = useState(0);
   const [bridge, setBridge] = useState<ReviewBridge>();
@@ -100,12 +103,9 @@ export default function HwpEditorClient() {
       // 원본 바이트는 넘기지 않고 사본을 넘긴다 — 원본 파일은 그대로다
       const r = await editor.loadFile(bytes.slice(), f.name, { skipUnsavedGuard: true });
       const frame = editor.element.contentWindow as (Window & { llgReview?: ReviewBridge }) | null;
-      frame?.llgReview?.bindDocument(viewText, (rows, privacyText, selectedGenre) => {
-        const engine = reviewModule.current;
-        if (!engine) throw new Error('Review engine is unavailable');
-        const text = joinParagraphs(rows);
-        const result = engine.reviewPrivacyStop(privacyText) ?? engine.runToegoBrowser({ text, genre: selectedGenre });
-        return makeReview(rows, result, text);
+      frame?.llgReview?.bindDocument(viewText, (text, privacyText, genre) => {
+        if (!runner.current) throw new Error('Review engine is unavailable');
+        return runner.current.check({ text, privacyText, genre });
       });
       setBridge(frame?.llgReview);
       recordBrowserToolUsage('hwp-editor', 'ok');

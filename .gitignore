@@ -91,3 +91,4 @@ artifacts/
 /tools/convert-worker/node_modules/
 # 퇴고 체험 브라우저 묶음(scripts/build-toego-browser.mjs 가 predev·prebuild 때 엔진에서 만든다)
 /src/lib/toego/engine.bundle.mjs
+/public/toego-editor-worker.js

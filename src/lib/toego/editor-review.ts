@@ -8,12 +8,12 @@ export type IssuedCard = ReviewCard & { documentId: string; round: number };
 export type Review = ReturnType<typeof makeReview>;
 export type IssuedReview = Omit<Review, 'cards'> & { cards: IssuedCard[] };
 export type RevealReviewLine = (top: number, bottom: number) => void;
-type Analyze = (rows: IndexedPara[], privacyText: string, genre: ToegoGenre) => Review;
+type Analyze = (text: string, privacyText: string, genre: ToegoGenre) => Promise<ToegoResult | undefined>;
 export type ReviewBridge = {
   bindDocument(readOnly: boolean, analyze: Analyze): void;
   invalidate(): void;
   canReplace(card: IssuedCard): boolean;
-  read(genre: ToegoGenre): IssuedReview;
+  read(genre: ToegoGenre): Promise<IssuedReview | undefined>;
   subscribe(listener: () => void): () => void;
   select(card: IssuedCard, reveal?: RevealReviewLine): boolean;
   replace(card: IssuedCard): boolean;

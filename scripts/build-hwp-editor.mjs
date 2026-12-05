@@ -68,6 +68,8 @@ function stampValue() {
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'studio-review.ts')));
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'review-text.ts')));
   hash.update(readFileSync(join(ROOT, 'src/lib/hwp/para-index.ts')));
+  hash.update(readFileSync(join(ROOT, 'src/lib/toego/editor-review.ts')));
+  hash.update(readFileSync(join(ROOT, 'src/lib/toego/highlight.ts')));
   return hash.digest('hex').slice(0, 16);
 }
 

@@ -47,7 +47,8 @@ function nestedObjectWords(doc: HwpDocument, item: RenderedControl): string {
 }
 
 /** Additional text views for the privacy check only. Their offsets are not editable positions. */
-export function reviewPrivacyText(doc: HwpDocument): string {
+export async function reviewPrivacyText(doc: HwpDocument, isCurrent: () => boolean = () => true) {
+  let sliceStart = performance.now();
   const controls: RootControl[] = JSON.parse(doc.getControls());
   const parts: string[] = [];
   const scan: { text: string }[] = JSON.parse(doc.getScanItems());
@@ -110,7 +111,14 @@ export function reviewPrivacyText(doc: HwpDocument): string {
 
   // Rendered runs also cover captions, master-page text, and shapes nested in other controls.
   // Do not serialize the file, its images, or the page render tree during a recheck.
-  for (let page = 0; page < doc.pageCount(); page++) {
+  const pages = doc.pageCount();
+  for (let page = 0; page < pages; page++) {
+    if (performance.now() - sliceStart >= 16) {
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      // A file swap can free the old WASM document while the event loop is running.
+      if (!isCurrent()) return;
+      sliceStart = performance.now();
+    }
     const pageObjects: { controls: RenderedControl[] } = JSON.parse(doc.getPageControlLayout(page));
     for (const item of pageObjects.controls) {
       const words = nestedObjectWords(doc, item);

@@ -36,7 +36,7 @@ function writeMarker(doc: HwpDocument, area: typeof areas[number]) {
   }
 }
 
-it.each(areas)('stops the first check and recheck with a marker only in %s', (area) => {
+it.each(areas)('stops the first check and recheck with a marker only in %s', async (area) => {
   const doc = HwpDocument.createEmpty();
   try {
     doc.insertText(0, 0, 0, '가다 . 뒤');
@@ -44,7 +44,7 @@ it.each(areas)('stops the first check and recheck with a marker only in %s', (ar
     for (let check = 0; check < 2; check++) {
       const rows = indexParagraphs(doc);
       const text = joinParagraphs(rows);
-      const result = reviewPrivacyStop(reviewPrivacyText(doc)) ?? runToegoBrowser({ text, genre: 'general' });
+      const result = reviewPrivacyStop((await reviewPrivacyText(doc))!) ?? runToegoBrowser({ text, genre: 'general' });
       const review = makeReview(rows, result, text);
       expect(review.message).toBe(runToegoBrowser({ text: marker }).error);
       expect(review.cards).toHaveLength(0);
@@ -52,7 +52,7 @@ it.each(areas)('stops the first check and recheck with a marker only in %s', (ar
   } finally { doc.free(); }
 });
 
-it('reads a note after a logical section break in a single physical WASM section', () => {
+it('reads a note after a logical section break in a single physical WASM section', async () => {
   const doc = HwpDocument.createEmpty();
   try {
     doc.insertText(0, 0, 0, '가다 . 뒤');
@@ -62,11 +62,11 @@ it('reads a note after a logical section break in a single physical WASM section
     expect(JSON.parse(doc.getSectionStarts())).toEqual([0, 1]);
     const { controlIdx } = JSON.parse(doc.insertFootnote(0, 2, 0));
     doc.insertTextInFootnote(0, 2, controlIdx, 0, 0, marker);
-    expect(reviewPrivacyStop(reviewPrivacyText(doc))?.error).toBe(runToegoBrowser({ text: marker }).error);
+    expect(reviewPrivacyStop((await reviewPrivacyText(doc))!)?.error).toBe(runToegoBrowser({ text: marker }).error);
   } finally { doc.free(); }
 });
 
-it.each(['picture', 'shape', 'field memo'] as const)('checks the model text of %s with no marker in visible text', (kind) => {
+it.each(['picture', 'shape', 'field memo'] as const)('checks the model text of %s with no marker in visible text', async (kind) => {
   const doc = HwpDocument.createEmpty();
   try {
     doc.insertText(0, 0, 0, '가다 . 뒤');
@@ -85,6 +85,6 @@ it.each(['picture', 'shape', 'field memo'] as const)('checks the model text of %
       const { controlIdx } = JSON.parse(doc.insertPicture(0, 0, 0, '[]', png, 1000, 1000, 1, 1, 'png', marker));
       expect(JSON.parse(doc.getPictureProperties(0, 0, controlIdx)).description).toBe(marker);
     }
-    expect(reviewPrivacyStop(reviewPrivacyText(doc))?.error).toBe(runToegoBrowser({ text: marker }).error);
+    expect(reviewPrivacyStop((await reviewPrivacyText(doc))!)?.error).toBe(runToegoBrowser({ text: marker }).error);
   } finally { doc.free(); }
 });

@@ -20,11 +20,12 @@ export const DEFAULT_OUT = join(ROOT, 'src', 'lib', 'toego', 'engine.bundle.mjs'
 const NODE_MODULES = /^node:(fs|path|url|crypto)$/;
 
 /** node: 모듈 넷을 스텁으로. 그 밖의 node: 모듈이 나오면 멈춘다(브라우저에서 돌 수 없다) */
-function nodeStub() {
+function nodeStub(worker) {
   return {
     name: 'toego-node-stub',
     enforce: 'pre',
     resolveId(id) {
+      if (worker && id === './engine.bundle.mjs') return ENTRY;
       if (NODE_MODULES.test(id)) return STUB;
       if (id.startsWith('node:')) throw new Error(`퇴고 묶음: 브라우저에 실을 수 없는 모듈 ${id}`);
       return null;
@@ -41,14 +42,14 @@ export function forbiddenIn(code) {
   return bad;
 }
 
-export async function buildToegoBrowser({ out = DEFAULT_OUT } = {}) {
+export async function buildToegoBrowser({ out = DEFAULT_OUT, worker = false } = {}) {
   const { build } = await import('vite');
   const result = await build({
     configFile: false,
     root: ROOT,
     logLevel: 'warn',
     publicDir: false,
-    plugins: [nodeStub()],
+    plugins: [nodeStub(worker)],
     build: {
       write: false,
       emptyOutDir: false,
@@ -57,7 +58,7 @@ export async function buildToegoBrowser({ out = DEFAULT_OUT } = {}) {
       minify: false,
       target: 'es2022',
       modulePreload: false,
-      lib: { entry: ENTRY, formats: ['es'], fileName: () => 'engine.bundle.mjs' },
+      lib: { entry: worker ? join(dirname(ENTRY), 'editor-worker.ts') : ENTRY, formats: ['es'], fileName: () => 'engine.bundle.mjs' },
       rollupOptions: { output: { comments: { legal: false } } },
     },
   });
@@ -92,4 +93,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
   const r = await buildToegoBrowser({ out });
   console.log(`toego browser engine: ${r.out} (${r.bytes} bytes)`);
+  if (out === DEFAULT_OUT) {
+    const asset = await buildToegoBrowser({ out: join(ROOT, 'public/toego-editor-worker.js'), worker: true });
+    console.log(`toego editor worker: ${asset.out} (${asset.bytes} bytes)`);
+  }
 }

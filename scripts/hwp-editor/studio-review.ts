@@ -2,6 +2,7 @@ import type { HwpDocument } from '@rhwp/core';
 import { indexParagraphs, type CellStep } from '../../src/lib/hwp/para-index';
 import type { IssuedCard, ReviewBridge, ReviewTarget, RevealReviewLine } from '../../src/lib/toego/editor-review';
 import { reviewPrivacyText } from './review-text';
+import { joinParagraphs, makeReview } from '../../src/lib/toego/editor-review';
 
 interface Position {
   sectionIndex: number;
@@ -86,13 +87,21 @@ export function installReview(
       host = doc ? { doc, readOnly, analyze, documentId: crypto.randomUUID() } : undefined;
     },
     invalidate,
-    read(genre) {
+    async read(genre) {
       invalidate();
       if (!host || host.doc !== documentHandle()) throw new Error('Document is unavailable');
-      const rows = indexParagraphs(host.doc);
-      const review = host.analyze(rows, reviewPrivacyText(host.doc), genre);
+      const source = host;
+      const version = round;
+      const isCurrent = () => round === version && documentHandle() === source.doc;
+      const rows = indexParagraphs(source.doc);
+      const text = joinParagraphs(rows);
+      const privacyText = await reviewPrivacyText(source.doc, isCurrent);
+      if (privacyText === undefined || !isCurrent()) return;
+      const result = await source.analyze(text, privacyText, genre);
+      if (!result || !isCurrent()) return;
+      const review = makeReview(rows, result, text);
       const controls = new Map(rows.map(row => [row.loc, row.controls]));
-      const documentId = host.documentId;
+      const documentId = source.documentId;
       const cards = review.cards.map(card => {
         const token = { ...card, documentId, round };
         if (card.target) {
