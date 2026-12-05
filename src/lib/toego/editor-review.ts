@@ -7,6 +7,7 @@ export type ReviewCard = Mark & { target: ReviewTarget | null; replacement?: str
 export type IssuedCard = ReviewCard & { documentId: string; round: number };
 export type Review = ReturnType<typeof makeReview>;
 export type IssuedReview = Omit<Review, 'cards'> & { cards: IssuedCard[] };
+export type RevealReviewLine = (top: number, bottom: number) => void;
 type Analyze = (rows: IndexedPara[], privacyText: string, genre: ToegoGenre) => Review;
 export type ReviewBridge = {
   bindDocument(readOnly: boolean, analyze: Analyze): void;
@@ -14,7 +15,7 @@ export type ReviewBridge = {
   canReplace(card: IssuedCard): boolean;
   read(genre: ToegoGenre): IssuedReview;
   subscribe(listener: () => void): () => void;
-  select(card: IssuedCard): boolean;
+  select(card: IssuedCard, reveal?: RevealReviewLine): boolean;
   replace(card: IssuedCard): boolean;
 };
 

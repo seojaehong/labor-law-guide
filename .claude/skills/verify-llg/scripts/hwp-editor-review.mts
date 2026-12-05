@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import type { Page, Request } from 'playwright';
+import type { Locator, Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
 import { isAnalyticsBatch } from './analytics-wire.mts';
 
@@ -48,7 +48,17 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   await cards.first().waitFor({ timeout: 90000 });
   step('문서 종류', /^일반$/, await panel.locator('.he-genre b').innerText());
   step('살수와 마침표', /^2$/, String(await cards.count()));
-  await cards.filter({ hasText: '살수' }).click();
+  const spacing = cards.filter({ hasText: '살수' });
+  await spacing.scrollIntoViewIfNeeded();
+  if (p.viewportSize()?.width === 1280) {
+    await spacing.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - innerHeight / 3, behavior: 'instant' }));
+  }
+  const pageY = await p.evaluate(() => window.scrollY);
+  await spacing.click();
+  if (p.viewportSize()?.width === 1280) {
+    step('PC 카드 선택 전후 페이지 위치', /^true /,
+      await p.evaluate(before => `${before > 0 && window.scrollY === before} ${before} → ${window.scrollY}`, pageY));
+  }
   step('살수는 안내만', /^0$/, String(await change.count()));
   const punctuation = cards.filter({ hasText: '마침표' });
   await punctuation.focus();
@@ -156,10 +166,10 @@ async function verifyMobileLayout(p: Page, step: Step, out: string) {
         fontPx: 10 * 96 / 72 * zoom, scrollLeft: el.scrollLeft, scrollable: el.scrollWidth > el.clientWidth };
     }, info);
     const fits = narrowBody
-      ? Math.abs(geometry.scaledWidth - geometry.viewport) <= 1 && geometry.fontPx > 9
+      ? Math.abs(geometry.offset + geometry.scaledWidth - geometry.viewport) <= 1 && geometry.fontPx > 9
       : geometry.scaledWidth > geometry.viewport && Math.abs(geometry.fontPx - 9) < 0.01 && geometry.scrollable;
     step(narrowBody ? '비대칭 여백 문서의 본문 폭 맞춤' : '10pt 최소 크기와 가로 스크롤',
-      /^true /, `${fits && geometry.lineVisible && Math.abs(geometry.offset) <= 1} ${JSON.stringify(geometry)}`);
+      /^true /, `${fits && geometry.lineVisible && Math.abs(geometry.offset - 8) <= 1} ${JSON.stringify(geometry)}`);
   }
   const gaps = await frame.locator('#status-bar').evaluate(el => {
     const [page, section, mode] = ['#sb-page', '#sb-section', '#sb-mode'].map(id => el.querySelector(id)!.getBoundingClientRect());
@@ -167,29 +177,206 @@ async function verifyMobileLayout(p: Page, step: Step, out: string) {
   });
   step('쪽·구역·입력 상태 간격', /^true /, String(gaps.every(gap => gap >= 6)) + ' ' + gaps.join(', '));
   mkdirSync(out, { recursive: true });
-  const capture = async (name: string) => {
-    await p.locator('.he-frame').evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 120));
-    await p.screenshot({ path: join(out, name) });
-  };
-  await capture('mobile-fit-390.png');
+  await p.locator('.he-frame').evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 120));
+  await p.screenshot({ path: join(out, 'mobile-fit-390.png') });
   await frame.locator('#sb-zoom-display').click();
   await frame.locator('.zoom-dialog input[value="custom"]').check();
   const percent = frame.locator('input[aria-describedby="zoom-dialog-custom-error"]');
   await percent.fill('120');
   await percent.press('Enter');
   await frame.locator('#sb-zoom-val').filter({ hasText: '120%' }).waitFor();
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const cardPageY = await p.evaluate(() => window.scrollY);
+  await p.screenshot({ path: join(out, 'mobile-card-390.png') });
   await card.click();
-  const edges = await frame.locator('.selection-highlight:visible').first().evaluate(el => {
+  const highlight = frame.locator('.selection-highlight:visible').first();
+  const viewport = p.viewportSize()!;
+  const selectedPageY = await p.evaluate(() => window.scrollY);
+  step('카드에서 본문으로 페이지 이동', /^true /, `${selectedPageY < cardPageY} ${cardPageY} → ${selectedPageY}`);
+  await checkHostLine(p, highlight, step, '390px 메뉴 아래 선택 시작 줄');
+  await p.screenshot({ path: join(out, 'mobile-selection-390.png') });
+  await verifyKeyboardAndLandscape(p, card, highlight, step);
+  await verifyMissingSelection(p, card, view, step);
+  await verifyFitBoundary(p, step);
+  await p.setViewportSize(viewport);
+}
+
+async function verifyKeyboardAndLandscape(p: Page, card: Locator, highlight: Locator, step: Step) {
+  const frame = p.frameLocator('.he-host iframe');
+  // With more vertical room, keyboard selection can keep both targets on screen.
+  await p.setViewportSize({ width: 390, height: 1080 });
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await card.focus();
+  await p.keyboard.press('Enter');
+  await checkHostLine(p, highlight, step, '390×1080 Enter 후 선택 줄');
+  const cardFits = await card.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return document.activeElement === el && rect.top >= document.querySelector('.editorial-nav')!.getBoundingClientRect().bottom
+      && rect.bottom <= innerHeight;
+  });
+  step('390×1080 Enter 후 카드도 표시', /^true$/, String(cardFits));
+  await p.setViewportSize({ width: 667, height: 375 });
+  const toolbar = frame.locator('#icon-toolbar');
+  if (await toolbar.isVisible()) {
+    await frame.getByLabel('문서 편집 입력').press('Control+F1');
+    await card.click();
+  }
+  step('667×375 도구 상자 접힘', /^true$/, String(await toolbar.isHidden() && await frame.locator('#style-bar').isHidden()));
+  // Position the selected line just inside the editor, where centering the frame hides it.
+  await highlight.evaluate(el => {
+    const view = el.closest('#scroll-container')!;
+    view.scrollTop += el.getBoundingClientRect().top - view.getBoundingClientRect().top - 2;
+  });
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await card.click();
+  await checkHostLine(p, highlight, step, '667×375 카드 클릭 후 메뉴 아래 선택 줄');
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await p.locator('.he-replace').focus();
+  await p.keyboard.press('Shift+Tab');
+  const focusY = await p.evaluate(() => scrollY);
+  await p.keyboard.press('Enter');
+  const focus = await card.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const list = el.closest('.he-review-items')!.getBoundingClientRect();
+    const top = Math.max(rect.top, list.top, document.querySelector('.editorial-nav')!.getBoundingClientRect().bottom);
+    const bottom = Math.min(rect.bottom, list.bottom, innerHeight);
+    return { active: document.activeElement === el, visible: rect.top >= top - 1 && rect.bottom <= bottom + 1 &&
+      el.contains(document.elementFromPoint(rect.x + rect.width / 2, (top + bottom) / 2)), top, bottom, cardHeight: rect.height };
+  });
+  const enterY = await p.evaluate(() => scrollY);
+  step('667×375 Enter 후 보이는 카드 포커스', /^true /, `${focus.active && focus.visible && enterY === focusY} ${JSON.stringify(focus)} ${focusY} → ${enterY}`);
+  const covered = await card.evaluate(el => {
+    const menu = document.querySelector('.editorial-nav')!.getBoundingClientRect();
+    window.scrollBy({ top: el.getBoundingClientRect().bottom - menu.bottom + 6, behavior: 'instant' });
+    return el.getBoundingClientRect().bottom < menu.bottom && document.activeElement === el;
+  });
+  await p.keyboard.press('Enter');
+  const uncovered = await card.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return document.activeElement === el && rect.top >= document.querySelector('.editorial-nav')!.getBoundingClientRect().bottom
+      && rect.bottom <= innerHeight && el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  });
+  step('667×375 메뉴에 가려진 카드에서 Enter', /^true /, `${covered && uncovered} covered=${covered} uncovered=${uncovered}`);
+  await p.keyboard.press('Tab');
+  step('667×375 Tab 후 바꾸기', /^true$/, String(await p.locator('.he-replace').evaluate(el => el === document.activeElement)));
+  await p.keyboard.press('Tab');
+  const show = p.getByRole('button', { name: '본문 위치 보기' });
+  step('667×375 다음 Tab은 본문 위치 보기', /^true$/, String(await show.evaluate(el => el === document.activeElement)));
+  await p.keyboard.press('Enter');
+  await checkHostLine(p, highlight, step, '667×375 본문 위치 보기 후 선택 줄');
+}
+
+async function verifyMissingSelection(p: Page, card: Locator, view: Locator, step: Step) {
+  const input = p.frameLocator('.he-host iframe').getByLabel('문서 편집 입력');
+  await input.press('Control+Home');
+  await input.press('Shift+ArrowRight');
+  const selectedText = () => input.evaluate(el => {
+    el.focus({ preventScroll: true });
+    const clipboardData = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+    return clipboardData.getData('text/plain');
+  });
+  const previous = await selectedText();
+  const scroll = () => view.evaluate(el => [el.scrollLeft, el.scrollTop].join(','));
+  const innerBefore = await scroll();
+  const hidden = await view.evaluateHandle(el => {
+    const style = el.ownerDocument.createElement('style');
+    style.textContent = '.selection-highlight { width: 0 !important; height: 0 !important; }';
+    return el.ownerDocument.head.appendChild(style);
+  });
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const before = await p.evaluate(() => scrollY);
+  await card.click();
+  const after = await p.evaluate(() => scrollY);
+  const selected = await p.locator('.he-review-card.selected').count();
+  const innerAfter = await scroll();
+  const current = await selectedText();
+  step('빈 선택 표시 거부와 편집 범위·스크롤 보존', /^true /,
+    `${previous === '안' && current === previous && before === after && innerBefore === innerAfter && !selected} ${before} → ${after}, inner=${innerBefore} → ${innerAfter}, text=${previous} → ${current}`);
+  await hidden.evaluate(el => el.remove());
+  await hidden.dispose();
+}
+
+async function verifyFitBoundary(p: Page, step: Step) {
+  const frame = p.frameLocator('.he-host iframe');
+  const view = frame.locator('#scroll-container');
+  const file = p.locator('input[type=file]');
+  const card = p.locator('.he-card-main').filter({ hasText: '마침표' });
+  const boundary = fixture(doc => doc.insertText(0, 0, 0, '문장이다 .'));
+  const line = frame.locator('.selection-highlight:visible').first();
+  const doc = new HwpDocument(boundary.buffer);
+  let info: { width: number; height: number; bodyLeft: number; bodyRight: number };
+  try { info = JSON.parse(doc.getPageInfo(0)); } finally { doc.free(); }
+  for (const width of [860, 861]) {
+    await p.setViewportSize({ width, height: 844 });
+    if (width === 861) {
+      await p.getByRole('complementary', { name: '퇴고', exact: true }).getByRole('button', { name: '접기' }).click();
+      await p.getByRole('button', { name: '퇴고 열기' }).click();
+      await card.waitFor();
+      await line.evaluate(el => {
+        const view = el.closest('#scroll-container')!;
+        view.scrollTop += el.getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientTop - 2;
+      });
+      const mark = (await line.boundingBox())!;
+      const menu = (await p.locator('.editorial-nav').boundingBox())!;
+      await p.evaluate(delta => window.scrollBy({ top: delta, behavior: 'instant' }), mark.y + mark.height - menu.y - menu.height + 4);
+      const before = await p.evaluate(() => scrollY);
+      const hidden = (await line.boundingBox())!;
+      await card.click();
+      const after = await p.evaluate(() => scrollY);
+      const selected = await p.locator('.he-review-card.selected .he-card-main').count();
+      step('861px 두 칸에서 같은 문서의 카드 클릭', /^true /,
+        `${before > 0 && hidden.y + hidden.height <= menu.y + menu.height && selected === 1 && before === after} ${before} → ${after}, lineBottom=${hidden.y + hidden.height}, menuBottom=${menu.y + menu.height}`);
+    }
+    await frame.locator('#sb-zoom-fit').click();
+    const name = `경계-${width}.hwpx`;
+    await file.setInputFiles({ ...boundary, name });
+    await p.locator('.he-file').filter({ hasText: name }).waitFor();
+    await card.waitFor();
+    const geometry = await view.evaluate((el, info) => {
+      const page = el.querySelector('.document-page-canvas')!.getBoundingClientRect();
+      const zoom = page.width / info.width;
+      const left = page.left + info.bodyLeft * zoom - el.getBoundingClientRect().left - el.clientLeft;
+      const right = left + (info.bodyRight - info.bodyLeft) * zoom;
+      return { left, right, width: el.clientWidth, zoom, fitPage: Math.min((el.clientWidth - 40) / info.width, (el.clientHeight - 20) / info.height) };
+    }, info);
+    const fits = width === 860 ? Math.abs(geometry.left - 8) <= 1 && Math.abs(geometry.right - geometry.width) <= 1
+      : Math.abs(geometry.zoom - geometry.fitPage) < 0.001;
+    step(`${width}px 문서 다시 열기 배율`, /^true /, `${fits} ${JSON.stringify(geometry)}`);
+    if (width === 860) {
+      await card.click();
+      await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const hidden = (await line.boundingBox())!;
+      const menu = (await p.locator('.editorial-nav').boundingBox())!;
+      const before = await p.evaluate(() => scrollY);
+      await card.click();
+      const after = await p.evaluate(() => scrollY);
+      step('860px 한 칸에서 카드 클릭으로 가려진 줄로 이동', /^true /,
+        `${hidden.y + hidden.height <= menu.y + menu.height && after < before} ${before} → ${after}, lineBottom=${hidden.y + hidden.height}`);
+      await checkHostLine(p, line, step, '860px 카드 클릭 뒤 선택 줄');
+    }
+  }
+}
+
+async function checkHostLine(p: Page, line: Locator, step: Step, name: string) {
+  const mark = await line.boundingBox();
+  const menu = await p.locator('.editorial-nav').boundingBox();
+  const viewport = await p.evaluate(() => {
+    const v = window.visualViewport;
+    return { top: v?.offsetTop ?? 0, bottom: v ? v.offsetTop + v.height : window.innerHeight };
+  });
+  const inner = await line.evaluate(el => {
     const view = el.closest('#scroll-container')!;
     const rect = el.getBoundingClientRect();
     const bounds = view.getBoundingClientRect();
-    const offset = rect.left - bounds.left;
-    return { visible: offset >= -1 && offset + Math.min(rect.width, view.clientWidth) <= view.clientWidth + 1
-      && rect.top >= bounds.top - 1 && rect.bottom <= bounds.top + view.clientHeight + 1,
-      offset, width: rect.width, viewport: view.clientWidth, top: rect.top - bounds.top };
+    const top = rect.top - bounds.top - view.clientTop;
+    const left = rect.left - bounds.left - view.clientLeft;
+    return { top, left, width: rect.width, height: rect.height, viewWidth: view.clientWidth, viewHeight: view.clientHeight };
   });
-  step('확대 후 선택 구절의 시작과 표시 가능한 폭', /"visible":true/, JSON.stringify(edges));
-  await capture('mobile-selection-390.png');
+  const visible = mark && menu && mark.y >= Math.max(menu.y + menu.height, viewport.top) && mark.y + mark.height <= viewport.bottom
+    && inner.top >= -1 && inner.top + inner.height <= inner.viewHeight + 1
+    && inner.left >= -1 && inner.left + Math.min(inner.width, inner.viewWidth) <= inner.viewWidth + 1;
+  step(name, /^true /, `${Boolean(visible)} ${JSON.stringify({ mark, menu, viewport, inner })}`);
 }
 
 async function verifyReviewEditing(p: Page, step: Step) {

@@ -86,10 +86,16 @@
 .he-card-main small, .he-review footer { font-size: 12.5px; }
 .he-review footer { border-top: 1px solid var(--he-hair); padding: 12px 20px; }
 .he-replace { margin: 0 14px 12px; border-radius: 8px; background: var(--he-link); color: var(--color-on-accent-ink); font-size: 13px; font-weight: 600; padding: 7px 12px; cursor: pointer; }
+.he-show-location { display: none; }
 .he-review-status, .he-review summary { padding: 10px 14px; font-size: 13px; }
 .he-review summary { cursor: pointer; }
 @media (max-width: 860px) {
+  .he-show-location { display: inline-block; margin: 0 14px 12px; padding: 7px 0; color: var(--color-accent-ink); font-size: 13px; text-decoration: underline; cursor: pointer; }
   .he-stage, .he-stage.with-review { height: auto; grid-template-columns: minmax(0,1fr); }
   .he-stage .he-frame { height: 62dvh; min-height: 320px; }
   .he-review { max-height: 62dvh; border-left: 0; border-top: 1px solid var(--he-hair); }
+}
+@media (max-width: 860px) and (max-height: 500px) {
+  /* Leave room for the focused card below the panel header in landscape. */
+  .he-review { max-height: 100dvh; }
 }

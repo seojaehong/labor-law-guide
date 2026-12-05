@@ -1065,8 +1065,8 @@ const wireChecks: Record<string, {
 }> = {
   'hwp-editor-toego': {
     counts: { 'hwp-editor.ok': 10, 'hwp-editor-review.ok': 8, 'hwp-editor-review.error': 2 },
-    // 모바일 여정은 쪽 맞춤 확인용 문서 두 개를 더 연다(열기·점검 각 +2)
-    mobileCounts: { 'hwp-editor.ok': 12, 'hwp-editor-review.ok': 10, 'hwp-editor-review.error': 2 },
+    // Reopening the panel at 861px reruns the review on the document opened at 860px.
+    mobileCounts: { 'hwp-editor.ok': 14, 'hwp-editor-review.ok': 13, 'hwp-editor-review.error': 2 },
     markers: editorMarkers,
   },
   toego: { counts: { 'toego.ok': 2, 'toego.error': 2 }, markers: ['합성표지글'] },

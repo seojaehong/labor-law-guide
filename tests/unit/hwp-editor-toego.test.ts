@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { revealReviewLine } from '../../src/app/hwp-editor/ReviewPanel';
 import { makeReview, reviewRange, joinParagraphs } from '../../src/lib/toego/editor-review';
 import { runToegoBrowser } from '../../src/lib/toego/entry.mjs';
 import type { IndexedPara } from '../../src/lib/hwp/para-index';
@@ -10,6 +11,20 @@ const rows: IndexedPara[] = [
   { text: '첫줄\r\n😀끝이다 .', loc: { section: 1, para: 0, path }, controls: 0 },
 ];
 describe('편집 문서의 퇴고', () => {
+  it('확대 화면의 위·아래 경계와 고정 메뉴에 가려진 줄만 이동한다', () => {
+    const scrollBy = vi.fn();
+    const viewport = { offsetTop: 250, height: 422 };
+    vi.stubGlobal('window', { visualViewport: viewport, innerHeight: 844, scrollBy });
+    vi.stubGlobal('document', { querySelector: () => ({ getBoundingClientRect: () => ({ bottom: 118 }) }) });
+    try {
+      revealReviewLine(250, 264);
+      revealReviewLine(180, 194);
+      revealReviewLine(666, 680);
+      viewport.offsetTop = 100;
+      revealReviewLine(110, 124);
+      expect(scrollBy.mock.calls.map(([options]) => options.top)).toEqual([-70, 8, -8]);
+    } finally { vi.unstubAllGlobals(); }
+  });
   it('같은 출처·위치는 한 카드로 묶고 각 검사의 원건수와 원문 선택을 유지한다', () => {
     const text = '😀 잠재력을 잠금 해제한다. 잠재력을 잠금 해제한다.\n이는 협업의 중요성을 강조한다.';
     const result = runToegoBrowser({ text });

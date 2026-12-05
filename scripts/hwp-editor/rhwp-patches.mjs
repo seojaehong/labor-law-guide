@@ -18,13 +18,15 @@
 export const PASSWORD_FLAG = 'passwordProtected';
 
 // The review sidebar can make the iframe narrow even on a desktop.
-const narrowHost = "(window.frameElement?.ownerDocument.defaultView ?? window).matchMedia('(max-width: 600px)').matches";
+const hostWindow = '(window.frameElement?.ownerDocument.defaultView ?? window)';
+// Matches the single-column review layout in hwp-editor.css.
+const stackedReview = `${hostWindow}.matchMedia('(max-width: 860px)').matches`;
 
 const PATCHES = {
   'studio-mobile-open': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
     find: "  if (mode === 'none') return;",
-    replace: `  const fitBody = ${narrowHost};
+    replace: `  const fitBody = ${stackedReview};
   if (!fitBody && mode === 'none') return;`,
   },
   'studio-mobile-fit-body': {
@@ -33,11 +35,12 @@ const PATCHES = {
     replace: `if (fitBody && canvasView && pageInfo.bodyRight > pageInfo.bodyLeft && container.clientWidth > 0) {
       // Page geometry is in CSS pixels at 96 dpi. Preserve the saved fit mode.
       const bodyWidth = pageInfo.bodyRight - pageInfo.bodyLeft;
+      const leftGutter = 8;
       const minZoom = 9 / (10 * 96 / 72);
-      vm.setZoom(Math.max(container.clientWidth / bodyWidth, minZoom), CENTER_ZOOM_ANCHOR, mode);
+      vm.setZoom(Math.max((container.clientWidth - leftGutter) / bodyWidth, minZoom), CENTER_ZOOM_ANCHOR, mode);
       const layout = canvasView.getVirtualScroll();
       const pageLeft = layout.getPageLeftResolved(0, layout.getTotalWidth());
-      vm.setScrollLeft(pageLeft + pageInfo.bodyLeft * vm.getZoom());
+      vm.setScrollLeft(pageLeft + pageInfo.bodyLeft * vm.getZoom() - leftGutter);
       // A centered zoom can leave the opening lines above the viewport.
       vm.setScrollTop(layout.getPageOffset(0));
       return;
@@ -57,10 +60,10 @@ const PATCHES = {
     find: 'function getContext(): EditorContext {',
     replace: `import { installReview } from '@llg/studio-review';
 installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
-  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement, caretOffset) => {
+  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement, caretOffset, reveal) => {
   const input = inputHandler;
   if (!input) return false;
-  if (replacement === undefined) return input.focusReviewRange(start, end);
+  if (replacement === undefined) return input.focusReviewRange(start, end, reveal);
   if (replacement !== '' || caretOffset === undefined || editMode !== 'normal'
       || wasm.requiresPasswordForSave || (start.cellPath?.length ?? 0) > 1) return false;
   if (!input.focusReviewRange(start, end)) return false;
@@ -92,11 +95,34 @@ installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
 });
 function getContext(): EditorContext {`,
   },
+  'studio-review-preview': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
+    find: '    const sel = this.cursor.getSelectionOrdered();\n    if (!sel) {\n      this.selectionRenderer.clear();',
+    replace: `    this.renderBodySelection(this.cursor.getSelectionOrdered());
+  }
+
+  private renderBodySelection(sel: ReturnType<CursorState['getSelectionOrdered']>): void {
+    if (!sel) {
+      this.selectionRenderer.clear();`,
+  },
   'studio-review-selection': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
     find: '  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {',
-    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition): boolean {
+    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition, reveal?: (top: number, bottom: number) => void): boolean {
     if (this.isComposing) return false;
+    // Paint the proposed range before changing the live cursor or leaving its editing mode.
+    const probe = new CursorState(this.wasm);
+    probe.moveTo(end);
+    if (!probe.getRect()) return false;
+    this.renderBodySelection({ start, end });
+    const marks = Array.from(this.container.querySelectorAll<HTMLElement>('.selection-highlight')).filter(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+    if (!marks.length) {
+      this.updateSelection();
+      return false;
+    }
     this.exitFootnoteModeForBodyNavigation();
     if (this.cursor.isInHeaderFooter()) {
       this.cursor.exitHeaderFooterMode();
@@ -120,21 +146,26 @@ function getContext(): EditorContext {`,
     this.cursor.resetPreferredX();
     this.active = true;
     this.updateCaret();
-    if (${narrowHost}) this.scrollReviewSelectionIntoView();
-    return this.cursor.getRect() !== null;
+    const stacked = ${stackedReview};
+    if (stacked) this.scrollReviewSelectionIntoView(marks);
+    const frame = window.frameElement;
+    if (stacked && frame && reveal) {
+      const first = marks[0].getBoundingClientRect();
+      const origin = frame.getBoundingClientRect().top + frame.clientTop;
+      reveal(origin + first.top, origin + first.bottom);
+    }
+    return true;
   }
 
-  private scrollReviewSelectionIntoView(): void {
-    const marks = this.container.querySelectorAll<HTMLElement>('.selection-highlight');
-    const rects = Array.from(marks, el => el.getBoundingClientRect()).filter(rect => rect.width > 0);
-    if (!rects.length) return;
+  private scrollReviewSelectionIntoView(marks: HTMLElement[]): void {
+    const lines = marks.map(el => el.getBoundingClientRect());
+    const first = lines[0];
     const width = this.container.clientWidth;
     const view = this.container.getBoundingClientRect();
     const left = view.left + this.container.clientLeft;
     const top = view.top + this.container.clientTop;
-    const first = rects[0];
-    const min = rects.reduce((x, rect) => Math.min(x, rect.left), rects[0].left);
-    const max = rects.reduce((x, rect) => Math.max(x, rect.right), rects[0].right);
+    const min = lines.reduce((x, rect) => Math.min(x, rect.left), first.left);
+    const max = lines.reduce((x, rect) => Math.max(x, rect.right), first.right);
     if (max - min > width) {
       // Wrapped or oversized ranges may not fit. Reveal the start of the phrase.
       this.container.scrollLeft += first.left - left;
@@ -169,14 +200,15 @@ function getContext(): EditorContext {`,
 export function applyPatch(name, code) {
   const patch = PATCHES[name];
   if (!patch) throw new Error(`rhwp patch: unknown patch "${name}"`);
-  const first = code.indexOf(patch.find);
-  if (first === -1 || code.indexOf(patch.find, first + 1) !== -1) {
+  const needle = code.includes('\r\n') ? patch.find.replaceAll('\n', '\r\n') : patch.find;
+  const first = code.indexOf(needle);
+  if (first === -1 || code.indexOf(needle, first + 1) !== -1) {
     throw new Error(
       `rhwp patch ${name}: 바꿀 글자가 정확히 한 번 있어야 합니다. ` +
         'rhwp 소스가 바뀌었으니 scripts/hwp-editor/rhwp-patches.mjs 를 다시 보세요',
     );
   }
-  return code.replace(patch.find, patch.replace);
+  return code.replace(needle, patch.replace);
 }
 
 /** 이름 붙인 패치를 운영 빌드 중에 거는 Vite 플러그인. 하나라도 안 걸리면 빌드 실패 */
