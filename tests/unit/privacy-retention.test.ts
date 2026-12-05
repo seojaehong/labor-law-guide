@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from 'vitest';
+import { describe, expect, it, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import { RETENTION } from '@/lib/privacy-retention';
 import { retentionPlan } from '@/lib/retention';
@@ -38,17 +38,33 @@ describe('처리방침 보유기간 = 삭제 작업', () => {
 });
 
 describe('삭제 크론 인증', () => {
-  const saved = process.env.CRON_SECRET;
-  afterEach(() => { process.env.CRON_SECRET = saved; });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
 
   it('CRON_SECRET 이 없으면 503', async () => {
-    delete process.env.CRON_SECRET;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('CRON_SECRET', undefined);
     const res = await GET(new Request('https://yellowenvelope.kr/api/cron/retention'));
     expect(res.status).toBe(503);
+    expect(log).toHaveBeenCalledWith('[retention] missing CRON_SECRET');
+  });
+
+  it('reports a missing service role only after authentication', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('CRON_SECRET', 'synthetic');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:1');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'synthetic-anon');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', undefined);
+    const res = await GET(new Request('http://localhost/api/cron/retention', { headers: { authorization: 'Bearer synthetic' } }));
+    expect(res.status).toBe(503);
+    expect(log).toHaveBeenCalledWith('[retention] missing SUPABASE_SERVICE_ROLE_KEY');
+    expect(await res.json()).toEqual({ error: 'retention disabled' });
   });
 
   it('틀린 토큰이면 401', async () => {
-    process.env.CRON_SECRET = 'right';
+    vi.stubEnv('CRON_SECRET', 'right');
     const res = await GET(new Request('https://yellowenvelope.kr/api/cron/retention', { headers: { authorization: 'Bearer wrong' } }));
     expect(res.status).toBe(401);
   });

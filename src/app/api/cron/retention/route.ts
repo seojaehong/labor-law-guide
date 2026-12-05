@@ -7,13 +7,19 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return NextResponse.json({ error: 'retention disabled' }, { status: 503 });
+  if (!secret) {
+    console.error('[retention] missing CRON_SECRET');
+    return NextResponse.json({ error: 'retention disabled' }, { status: 503 });
+  }
   if (req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   // supabase-server 는 불러오는 순간 클라이언트를 만든다 — 인증을 통과한 뒤에만 부른다.
   const { supabaseAdmin } = await import('@/lib/supabase-server');
-  if (!supabaseAdmin) return NextResponse.json({ error: 'retention disabled' }, { status: 503 });
+  if (!supabaseAdmin) {
+    console.error('[retention] missing SUPABASE_SERVICE_ROLE_KEY');
+    return NextResponse.json({ error: 'retention disabled' }, { status: 503 });
+  }
   const result = await runRetention(supabaseAdmin);
   const failed = result.filter((r) => r.error);
   return NextResponse.json({ ok: failed.length === 0, result }, { status: failed.length ? 500 : 200 });

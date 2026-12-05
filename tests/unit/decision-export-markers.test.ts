@@ -32,12 +32,13 @@ vi.mock('@/lib/supabase', () => ({
 }));
 vi.mock('@/lib/supabase-server', () => ({
   supabaseServer: {
+    schema() { return { ...this }; },
     from: (table: string) => {
       const chain: Record<string, unknown> = {};
       const row = table === 'cases' ? rows.case : table === 'molab_interpretations' ? rows.interp : null;
       Object.assign(chain, {
         select: () => chain, eq: () => chain, neq: () => chain, contains: () => chain, order: () => chain, limit: () => chain,
-        single: () => Promise.resolve({ data: row, error: null }), maybeSingle: () => Promise.resolve({ data: row, error: null }),
+        single: () => Promise.resolve({ data: row, error: null, status: 200 }), maybeSingle: () => Promise.resolve({ data: row, error: null, status: 200 }),
         then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
       });
       return chain;
