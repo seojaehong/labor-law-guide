@@ -51,8 +51,10 @@ function studio(doc: HwpDocument, reject = () => false,
     exitCellSelectionMode: vi.fn(), exitBlockSelectionMode: vi.fn(),
   };
   const snapshots: Position[] = [];
+  const marks = vi.fn(() => [{ getBoundingClientRect: () => ({ width: 12, height: 14 }) }]);
   const parts = {
-    cursor, focusTextarea, updateCaret: vi.fn(), exitFootnoteModeForBodyNavigation: vi.fn(),
+    cursor, focusTextarea, container: { querySelectorAll: marks },
+    updateCaret: vi.fn(), exitFootnoteModeForBodyNavigation: vi.fn(),
     executeOperation: (desc: { operation: SnapshotAction }) => {
       const result = execute ? execute(desc.operation, wasm) : desc.operation(wasm);
       if (result) {
@@ -72,7 +74,7 @@ function studio(doc: HwpDocument, reject = () => false,
     { matchMedia: () => ({ matches: false }) }, {}, 'normal', wasm, parts,
     (...args: unknown[]) => { visit = args.at(-1) as Visit; },
   );
-  return { visit, wasm, focusTextarea, snapshots, selected: () => selected, caret: () => position.charOffset };
+  return { visit, wasm, focusTextarea, snapshots, marks, selected: () => selected, caret: () => position.charOffset };
 }
 
 describe('Studio review edits on pinned rhwp WASM', () => {
@@ -112,6 +114,13 @@ describe('Studio review edits on pinned rhwp WASM', () => {
     expect(editor.visit(pos(1), pos(4))).toBe(true);
     expect(editor.selected()).toBe(true);
     expect(editor.focusTextarea).not.toHaveBeenCalled();
+  });
+
+  it('rejects a valid caret with no drawable selection', () => {
+    const editor = studio(doc);
+    editor.marks.mockReturnValueOnce([]).mockReturnValueOnce([{ getBoundingClientRect: () => ({ width: 12, height: 0 }) }]);
+    expect(editor.visit(pos(1), pos(4))).toBe(false);
+    expect(editor.visit(pos(1), pos(4))).toBe(false);
   });
 
   it('collapses selection at the corrected end before the next keystroke', () => {

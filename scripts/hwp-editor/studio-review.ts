@@ -1,6 +1,6 @@
 import type { HwpDocument } from '@rhwp/core';
 import { indexParagraphs, type CellStep } from '../../src/lib/hwp/para-index';
-import type { IssuedCard, ReviewBridge, ReviewTarget } from '../../src/lib/toego/editor-review';
+import type { IssuedCard, ReviewBridge, ReviewTarget, RevealReviewLine } from '../../src/lib/toego/editor-review';
 import { reviewPrivacyText } from './review-text';
 
 interface Position {
@@ -26,7 +26,7 @@ export function installReview(
   events: { on(event: string, handler: () => void): () => void },
   documentHandle: () => HwpDocument | null,
   canEdit: () => boolean,
-  focusRange: (start: Position, end: Position, replacement?: string, caretOffset?: number) => boolean,
+  focusRange: (start: Position, end: Position, replacement?: string, caretOffset?: number, reveal?: RevealReviewLine) => boolean,
 ) {
   let host: { doc: HwpDocument; documentId: string; readOnly: boolean; analyze: Parameters<ReviewBridge['bindDocument']>[1] } | undefined;
   let round = 0;
@@ -63,7 +63,7 @@ export function installReview(
     const offsets: number[] = JSON.parse(host.doc.getControlTextPositions(section, para));
     return offsets.every(offset => offset <= start || offset >= end);
   }
-  function visit(card: IssuedCard, replace: boolean) {
+  function visit(card: IssuedCard, replace: boolean, reveal?: RevealReviewLine) {
     const entry = current(card);
     if (!entry || !host || (replace && !writable(entry))) return false;
     const { loc: { section, para, path }, at, length, piece } = entry.target;
@@ -74,7 +74,8 @@ export function installReview(
     const edit = replace ? entry.edit : undefined;
     const start: Position = { sectionIndex: section, paragraphIndex: para, charOffset: edit?.start ?? at,
       ...(cell && { parentParaIndex: para, ...cell, cellPath: path }) };
-    const ok = focusRange(start, { ...start, charOffset: edit?.end ?? at + length }, edit && '', edit?.caret);
+    const end = { ...start, charOffset: edit?.end ?? at + length };
+    const ok = edit ? focusRange(start, end, '', edit.caret) : focusRange(start, end, undefined, undefined, reveal);
     if (ok && replace) invalidate();
     return ok;
   }
@@ -110,7 +111,7 @@ export function installReview(
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    select: card => visit(card, false),
+    select: (card, reveal) => visit(card, false, reveal),
     replace: card => visit(card, true),
   };
 }

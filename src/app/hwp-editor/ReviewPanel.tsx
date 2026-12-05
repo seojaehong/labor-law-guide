@@ -17,6 +17,21 @@ type Props = {
   onClose: () => void;
 };
 
+function revealReviewLine(top: number, bottom: number, focusedCard?: HTMLButtonElement) {
+  const menuBottom = document.querySelector('.editorial-nav')?.getBoundingClientRect().bottom ?? 0;
+  if (focusedCard) {
+    const card = focusedCard.getBoundingClientRect();
+    top = Math.min(top, card.top);
+    bottom = Math.max(bottom, card.bottom);
+  }
+  // A scroll delta in this interval keeps both ends in the unobscured viewport.
+  const minDelta = Math.ceil(bottom - window.innerHeight);
+  const maxDelta = Math.floor(top - menuBottom);
+  if (minDelta > maxDelta && focusedCard) return;
+  const delta = Math.min(maxDelta, Math.max(0, minDelta));
+  if (delta) window.scrollBy({ top: delta, behavior: 'instant' });
+}
+
 export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writable, genre, onGenre, onClose }: Props) {
   const [review, setReview] = useState<IssuedReview>();
   const [error, setError] = useState('');
@@ -65,12 +80,12 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
     return () => { live = false; clearTimeout(timer); unsubscribe?.(); bridge?.invalidate(); };
   }, [bridge, genre, attempt, engine, loaded]);
 
-  function visit(card: IssuedCard, replace = false) {
+  function visit(card: IssuedCard, replace = false, focusedCard?: HTMLButtonElement) {
     if (!bridge || !card.target) return;
     try {
       const ok = replace && card.replacement !== undefined
         ? bridge.replace(card)
-        : bridge.select(card);
+        : bridge.select(card, (top, bottom) => revealReviewLine(top, bottom, focusedCard));
       if (!ok) { setError(copy.stale); setSelected(undefined); return; }
       setError('');
       if (replace) setAttempt(n => n + 1);
@@ -105,7 +120,8 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
         {review?.limited && <p className="he-review-status">{copy.limited}</p>}
         {(['A', 'B'] as const).map(g => review?.cards.filter(c => c.grade === g).map((card, i) => (
           <div className={'he-review-card' + (selected === card ? ' selected' : '')} key={g + i}>
-            <button className="he-card-main" disabled={!card.target} onClick={() => visit(card)}>
+            <button className="he-card-main" disabled={!card.target}
+              onClick={event => visit(card, false, event.detail === 0 ? event.currentTarget : undefined)}>
               <span className="he-card-label" data-grade={g}>{copy.grades[g]} · {CHECK_LABELS[card.check]}</span>
               {card.replacement !== undefined ? <span><s>{card.piece}</s> → <ins>{card.replacement}</ins></span> : <span>{card.piece}</span>}
               <small>{card.reason}</small>
@@ -114,6 +130,8 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
             <AdvisoryDetails items={card.advisories} />
             {selected === card && writable && card.replacement !== undefined && bridge?.canReplace(card) &&
               <button className="he-replace" onClick={() => visit(card, true)}>{copy.change}</button>}
+            {selected === card &&
+              <button className="he-show-location" onClick={() => visit(card)}>본문 위치 보기</button>}
           </div>
         )))}
         {review?.ok && <AdvisoryCards cards={review.advisories} />}

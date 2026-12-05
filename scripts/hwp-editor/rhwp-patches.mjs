@@ -19,7 +19,6 @@ export const PASSWORD_FLAG = 'passwordProtected';
 
 // The review sidebar can make the iframe narrow even on a desktop.
 const hostWindow = '(window.frameElement?.ownerDocument.defaultView ?? window)';
-const narrowHost = `${hostWindow}.matchMedia('(max-width: 600px)').matches`;
 // Matches the single-column review layout in hwp-editor.css.
 const stackedReview = `${hostWindow}.matchMedia('(max-width: 860px)').matches`;
 
@@ -27,7 +26,7 @@ const PATCHES = {
   'studio-mobile-open': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
     find: "  if (mode === 'none') return;",
-    replace: `  const fitBody = ${narrowHost};
+    replace: `  const fitBody = ${stackedReview};
   if (!fitBody && mode === 'none') return;`,
   },
   'studio-mobile-fit-body': {
@@ -61,10 +60,10 @@ const PATCHES = {
     find: 'function getContext(): EditorContext {',
     replace: `import { installReview } from '@llg/studio-review';
 installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
-  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement, caretOffset) => {
+  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement, caretOffset, reveal) => {
   const input = inputHandler;
   if (!input) return false;
-  if (replacement === undefined) return input.focusReviewRange(start, end, true);
+  if (replacement === undefined) return input.focusReviewRange(start, end, reveal);
   if (replacement !== '' || caretOffset === undefined || editMode !== 'normal'
       || wasm.requiresPasswordForSave || (start.cellPath?.length ?? 0) > 1) return false;
   if (!input.focusReviewRange(start, end)) return false;
@@ -99,7 +98,7 @@ function getContext(): EditorContext {`,
   'studio-review-selection': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
     find: '  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {',
-    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition, revealEditor = false): boolean {
+    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition, reveal?: (top: number, bottom: number) => void): boolean {
     if (this.isComposing) return false;
     this.exitFootnoteModeForBodyNavigation();
     if (this.cursor.isInHeaderFooter()) {
@@ -125,24 +124,30 @@ function getContext(): EditorContext {`,
     this.active = true;
     this.updateCaret();
     if (this.cursor.getRect() === null) return false;
-    if (${stackedReview}) {
-      this.scrollReviewSelectionIntoView();
-      if (revealEditor) window.frameElement?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const stacked = ${stackedReview};
+    const first = this.scrollReviewSelectionIntoView(stacked);
+    if (!first) return false;
+    const frame = window.frameElement;
+    if (stacked && frame && reveal) {
+      const origin = frame.getBoundingClientRect().top + frame.clientTop;
+      reveal(origin + first.top, origin + first.bottom);
     }
     return true;
   }
 
-  private scrollReviewSelectionIntoView(): void {
+  private scrollReviewSelectionIntoView(stacked: boolean): DOMRect | null {
     const marks = this.container.querySelectorAll<HTMLElement>('.selection-highlight');
-    const rects = Array.from(marks, el => el.getBoundingClientRect()).filter(rect => rect.width > 0);
-    if (!rects.length) return;
+    const lines = Array.from(marks, el => ({ el, rect: el.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.width > 0 && rect.height > 0);
+    if (!lines.length) return null;
+    const first = lines[0].rect;
+    if (!stacked) return first;
     const width = this.container.clientWidth;
     const view = this.container.getBoundingClientRect();
     const left = view.left + this.container.clientLeft;
     const top = view.top + this.container.clientTop;
-    const first = rects[0];
-    const min = rects.reduce((x, rect) => Math.min(x, rect.left), rects[0].left);
-    const max = rects.reduce((x, rect) => Math.max(x, rect.right), rects[0].right);
+    const min = lines.reduce((x, { rect }) => Math.min(x, rect.left), first.left);
+    const max = lines.reduce((x, { rect }) => Math.max(x, rect.right), first.right);
     if (max - min > width) {
       // Wrapped or oversized ranges may not fit. Reveal the start of the phrase.
       this.container.scrollLeft += first.left - left;
@@ -157,6 +162,7 @@ function getContext(): EditorContext {`,
     else if (first.bottom > top + this.container.clientHeight) {
       this.container.scrollTop += first.bottom - top - this.container.clientHeight + 8;
     }
+    return lines[0].el.getBoundingClientRect();
   }
 
   finishReviewEdit(): void {

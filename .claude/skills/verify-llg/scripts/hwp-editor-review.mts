@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import type { Page, Request } from 'playwright';
+import type { Locator, Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
 import { isAnalyticsBatch } from './analytics-wire.mts';
 
@@ -50,11 +50,14 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   step('살수와 마침표', /^2$/, String(await cards.count()));
   const spacing = cards.filter({ hasText: '살수' });
   await spacing.scrollIntoViewIfNeeded();
+  if (p.viewportSize()?.width === 1280) {
+    await spacing.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - innerHeight / 3, behavior: 'instant' }));
+  }
   const pageY = await p.evaluate(() => window.scrollY);
   await spacing.click();
   if (p.viewportSize()?.width === 1280) {
     step('PC 카드 선택 전후 페이지 위치', /^true /,
-      await p.evaluate(before => `${window.scrollY === before} ${before} → ${window.scrollY}`, pageY));
+      await p.evaluate(before => `${before > 0 && window.scrollY === before} ${before} → ${window.scrollY}`, pageY));
   }
   step('살수는 안내만', /^0$/, String(await change.count()));
   const punctuation = cards.filter({ hasText: '마침표' });
@@ -197,12 +200,121 @@ async function verifyMobileLayout(p: Page, step: Step, out: string) {
       offset, width: rect.width, viewport: view.clientWidth, top: rect.top - bounds.top };
   });
   step('확대 후 선택 구절의 시작과 표시 가능한 폭', /"visible":true/, JSON.stringify(edges));
-  const mark = await highlight.boundingBox();
   const viewport = p.viewportSize()!;
   const selectedPageY = await p.evaluate(() => window.scrollY);
-  step('카드에서 본문으로 이동해 선택 시작 줄 표시', /^true /,
-    `${selectedPageY < cardPageY && mark !== null && mark.y >= 0 && mark.y + mark.height <= viewport.height} ${JSON.stringify({ cardPageY, selectedPageY, mark })}`);
+  step('카드에서 본문으로 페이지 이동', /^true /, `${selectedPageY < cardPageY} ${cardPageY} → ${selectedPageY}`);
+  await checkHostLine(p, highlight, step, '390px 메뉴 아래 선택 시작 줄');
   await p.screenshot({ path: join(out, 'mobile-selection-390.png') });
+  await verifyKeyboardAndLandscape(p, card, highlight, step);
+  await verifyMissingSelection(p, card, view, step);
+  await verifyFitBoundary(p, step);
+  await p.setViewportSize(viewport);
+}
+
+async function verifyKeyboardAndLandscape(p: Page, card: Locator, highlight: Locator, step: Step) {
+  const frame = p.frameLocator('.he-host iframe');
+  // With more vertical room, keyboard selection can keep both targets on screen.
+  await p.setViewportSize({ width: 390, height: 1080 });
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await card.focus();
+  await p.keyboard.press('Enter');
+  await checkHostLine(p, highlight, step, '390×1080 Enter 후 선택 줄');
+  const cardFits = await card.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return document.activeElement === el && rect.top >= document.querySelector('.editorial-nav')!.getBoundingClientRect().bottom
+      && rect.bottom <= innerHeight;
+  });
+  step('390×1080 Enter 후 카드도 표시', /^true$/, String(cardFits));
+  await p.setViewportSize({ width: 667, height: 375 });
+  const toolbar = frame.locator('#icon-toolbar');
+  if (await toolbar.isVisible()) {
+    await frame.getByLabel('문서 편집 입력').press('Control+F1');
+    await card.click();
+  }
+  step('667×375 도구 상자 접힘', /^true$/, String(await toolbar.isHidden() && await frame.locator('#style-bar').isHidden()));
+  // Position the selected line just inside the editor, where centering the frame hides it.
+  await highlight.evaluate(el => {
+    const view = el.closest('#scroll-container')!;
+    view.scrollTop += el.getBoundingClientRect().top - view.getBoundingClientRect().top - 2;
+  });
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await card.click();
+  await checkHostLine(p, highlight, step, '667×375 카드 클릭 후 메뉴 아래 선택 줄');
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await p.locator('.he-replace').focus();
+  await p.keyboard.press('Shift+Tab');
+  const focusY = await p.evaluate(() => scrollY);
+  await p.keyboard.press('Enter');
+  const focus = await card.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const list = el.closest('.he-review-items')!.getBoundingClientRect();
+    const top = Math.max(rect.top, list.top, document.querySelector('.editorial-nav')!.getBoundingClientRect().bottom);
+    const bottom = Math.min(rect.bottom, list.bottom, innerHeight);
+    return { active: document.activeElement === el, visible: rect.top >= top - 1 && rect.bottom <= bottom + 1 &&
+      el.contains(document.elementFromPoint(rect.x + rect.width / 2, (top + bottom) / 2)), top, bottom, cardHeight: rect.height };
+  });
+  const enterY = await p.evaluate(() => scrollY);
+  step('667×375 Enter 후 보이는 카드 포커스', /^true /, `${focus.active && focus.visible && enterY === focusY} ${JSON.stringify(focus)} ${focusY} → ${enterY}`);
+  await p.keyboard.press('Tab');
+  step('667×375 Tab 후 바꾸기', /^true$/, String(await p.locator('.he-replace').evaluate(el => el === document.activeElement)));
+  await p.keyboard.press('Tab');
+  const show = p.getByRole('button', { name: '본문 위치 보기' });
+  step('667×375 다음 Tab은 본문 위치 보기', /^true$/, String(await show.evaluate(el => el === document.activeElement)));
+  await p.keyboard.press('Enter');
+  await checkHostLine(p, highlight, step, '667×375 본문 위치 보기 후 선택 줄');
+}
+
+async function verifyMissingSelection(p: Page, card: Locator, view: Locator, step: Step) {
+  // A valid caret alone cannot make an invisible selection navigable.
+  const hidden = await view.evaluateHandle(el => {
+    const style = el.ownerDocument.createElement('style');
+    style.textContent = '.selection-highlight { width: 0 !important; height: 0 !important; }';
+    return el.ownerDocument.head.appendChild(style);
+  });
+  await card.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const before = await p.evaluate(() => scrollY);
+  await card.click();
+  const after = await p.evaluate(() => scrollY);
+  const selected = await p.locator('.he-review-card.selected').count();
+  step('빈 선택 표시 거부와 페이지 위치 보존', /^true /, `${before === after && !selected} ${before} → ${after}, selected=${selected}`);
+  await hidden.evaluate(el => el.remove());
+  await hidden.dispose();
+}
+
+async function verifyFitBoundary(p: Page, step: Step) {
+  const frame = p.frameLocator('.he-host iframe');
+  const view = frame.locator('#scroll-container');
+  const file = p.locator('input[type=file]');
+  const card = p.locator('.he-card-main').filter({ hasText: '마침표' });
+  const boundary = fixture(doc => doc.insertText(0, 0, 0, '문장이다 .'));
+  const doc = new HwpDocument(boundary.buffer);
+  let info: { width: number; height: number; bodyLeft: number; bodyRight: number };
+  try { info = JSON.parse(doc.getPageInfo(0)); } finally { doc.free(); }
+  for (const width of [860, 861]) {
+    await p.setViewportSize({ width, height: 844 });
+    await frame.locator('#sb-zoom-fit').click();
+    const name = `경계-${width}.hwpx`;
+    await file.setInputFiles({ ...boundary, name });
+    await p.locator('.he-file').filter({ hasText: name }).waitFor();
+    await card.waitFor();
+    const geometry = await view.evaluate((el, info) => {
+      const page = el.querySelector('.document-page-canvas')!.getBoundingClientRect();
+      const zoom = page.width / info.width;
+      const left = page.left + info.bodyLeft * zoom - el.getBoundingClientRect().left - el.clientLeft;
+      const right = left + (info.bodyRight - info.bodyLeft) * zoom;
+      return { left, right, width: el.clientWidth, zoom, fitPage: Math.min((el.clientWidth - 40) / info.width, (el.clientHeight - 20) / info.height) };
+    }, info);
+    const fits = width === 860 ? Math.abs(geometry.left - 8) <= 1 && Math.abs(geometry.right - geometry.width) <= 1
+      : Math.abs(geometry.zoom - geometry.fitPage) < 0.001;
+    step(`${width}px 문서 다시 열기 배율`, /^true /, `${fits} ${JSON.stringify(geometry)}`);
+  }
+}
+
+async function checkHostLine(p: Page, line: Locator, step: Step, name: string) {
+  const mark = await line.boundingBox();
+  const menu = await p.locator('.editorial-nav').boundingBox();
+  const height = p.viewportSize()!.height;
+  step(name, /^true /, `${mark !== null && menu !== null && mark.y >= menu.y + menu.height && mark.y + mark.height <= height} ${JSON.stringify({ mark, menu, height })}`);
 }
 
 async function verifyReviewEditing(p: Page, step: Step) {
