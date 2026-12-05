@@ -321,7 +321,7 @@ describe('G4 — 마감 점검(조사 없는 징계 수위 옆 당사자 맞바�
 });
 
 describe('G4 ⑨ 닻 맞추기 작업량 상한', () => {
-  it('같은 문장이 두 번씩 엮인 글(k=8,000)도 8초 안에 끝난다', { timeout: 60_000 }, () => {
+  it('같은 문장이 두 번씩 엮인 글(k=8,000)도 CPU 시간 8초 안에 끝난다', { timeout: 60_000 }, () => {
     const S = ['가나다라마바사아자차카타파하', '고노도로모보소오조초코토포호', '구누두루무부수우주추쿠투푸후', '기니디리미비시이지치키티피히'];
     const tok = (i: number) => S.map((row, d) => row[Math.floor(i / 14 ** d) % 14]).join('');
     const A: string[] = [];
@@ -330,9 +330,10 @@ describe('G4 ⑨ 닻 맞추기 작업량 상한', () => {
       A.push(`${tok(i)}임.`, `${tok(i - 1)}임.`);
       B.push(`${tok(i)}임.`, `${tok(i)}쪽.`, `${tok(i - 1)}임.`, `${tok(i - 1)}곳.`);
     }
-    const t = performance.now();
+    const start = process.cpuUsage();
     const r = run(A.join('\n'), B.join('\n'), 'general');
+    const cpu = process.cpuUsage(start);
     expect(['보존됨', '훼손', '변경률 초과']).toContain(r.status);
-    expect(performance.now() - t).toBeLessThan(8000);
+    expect((cpu.user + cpu.system) / 1000).toBeLessThan(8000);
   });
 });
