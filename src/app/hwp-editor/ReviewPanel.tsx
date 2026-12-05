@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { CHECK_LABELS, EDITOR_REVIEW as copy, GENRE_OPTIONS, type ToegoGenre } from '../tools/toego/copy';
-import { joinParagraphs, makeReview, type ReviewBridge, type ReviewCard } from '@/lib/toego/editor-review';
+import type { IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
 
 type Props = {
   bridge?: ReviewBridge;
+  engine: 'loading' | 'ready' | 'error';
+  retryEngine: () => void;
   loaded: boolean;
   writable: boolean;
   genre: ToegoGenre;
@@ -13,10 +15,10 @@ type Props = {
   onClose: () => void;
 };
 
-export default function ReviewPanel({ bridge, loaded, writable, genre, onGenre, onClose }: Props) {
-  const [review, setReview] = useState<ReturnType<typeof makeReview>>();
+export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writable, genre, onGenre, onClose }: Props) {
+  const [review, setReview] = useState<IssuedReview>();
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<ReviewCard>();
+  const [selected, setSelected] = useState<IssuedCard>();
   const [choosing, setChoosing] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -30,15 +32,12 @@ export default function ReviewPanel({ bridge, loaded, writable, genre, onGenre, 
       setSelected(undefined);
       setReview(undefined);
       setError('');
-      if (!bridge) return;
+      bridge?.invalidate();
+      if (!bridge || engine !== 'ready') return;
       const source = bridge;
-      timer = setTimeout(async () => {
+      timer = setTimeout(() => {
         try {
-          const { runToegoBrowser } = await import('@/lib/toego/engine.bundle.mjs');
-          if (!live || revision !== version) return;
-          const rows = source.read();
-          const text = joinParagraphs(rows);
-          setReview(makeReview(rows, runToegoBrowser({ text, genre }), text));
+          if (live && revision === version) setReview(source.read(genre));
         } catch {
           if (live && revision === version) setError(copy.failed);
         }
@@ -46,15 +45,15 @@ export default function ReviewPanel({ bridge, loaded, writable, genre, onGenre, 
     }
     const unsubscribe = bridge?.subscribe(schedule);
     schedule();
-    return () => { live = false; clearTimeout(timer); unsubscribe?.(); };
-  }, [bridge, genre, attempt]);
+    return () => { live = false; clearTimeout(timer); unsubscribe?.(); bridge?.invalidate(); };
+  }, [bridge, genre, attempt, engine]);
 
-  function visit(card: ReviewCard, replace = false) {
+  function visit(card: IssuedCard, replace = false) {
     if (!bridge || !card.target) return;
     try {
       const ok = replace && card.replacement !== undefined
-        ? bridge.replace(card.target, card.replacement)
-        : bridge.select(card.target);
+        ? bridge.replace(card)
+        : bridge.select(card);
       if (!ok) { setError(copy.stale); setSelected(undefined); return; }
       setError('');
       if (replace) setAttempt(n => n + 1);
@@ -62,10 +61,10 @@ export default function ReviewPanel({ bridge, loaded, writable, genre, onGenre, 
     } catch { setError(copy.stale); setSelected(undefined); }
   }
 
-  const status = error || (!loaded ? copy.waiting : !bridge ? copy.failed : !review ? copy.checking : !review.ok ? review.message ?? copy.failed : undefined);
+  const status = error || (engine === 'error' ? copy.failed : !loaded ? copy.waiting : !bridge ? copy.failed : !review ? copy.checking : !review.ok ? review.message ?? copy.failed : undefined);
   const notes = review?.notes ?? [];
   return (
-    <aside className="he-review" aria-label={copy.title}>
+    <aside className="he-review" data-engine-ready={engine === 'ready'} aria-label={copy.title}>
       <header className="he-review-head">
         <div className="he-review-title"><h2>{copy.title}</h2><button onClick={onClose}>{copy.close}</button></div>
         <div className="he-counts">{(['A', 'B', 'note'] as const).map(g => (
@@ -82,6 +81,7 @@ export default function ReviewPanel({ bridge, loaded, writable, genre, onGenre, 
       </header>
       <div className="he-review-items">
         {status && <p className="he-review-status" role="status">{status}</p>}
+        {engine === 'error' && <button className="he-review-retry" onClick={retryEngine}>{copy.retry}</button>}
         {error && bridge && <button className="he-review-retry" onClick={() => setAttempt(n => n + 1)}>{copy.retry}</button>}
         {review?.ok && !review.cards.length && !notes.length && <p className="he-review-status">{copy.clean}</p>}
         {review?.limited && <p className="he-review-status">{copy.limited}</p>}
@@ -93,7 +93,7 @@ export default function ReviewPanel({ bridge, loaded, writable, genre, onGenre, 
               <small>{card.reason}</small>
               {card.fix && <small>{copy.hint} · {card.fix}</small>}
             </button>
-            {selected === card && writable && bridge?.canReplace() && card.target && card.target.loc.path.length <= 1 && card.replacement !== undefined &&
+            {selected === card && writable && card.replacement !== undefined && bridge?.canReplace(card) &&
               <button className="he-replace" onClick={() => visit(card, true)}>{copy.change}</button>}
           </div>
         )))}

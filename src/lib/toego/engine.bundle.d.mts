@@ -48,3 +48,4 @@ export interface ToegoResult {
 export const TOEGO_GENRES: ToegoGenre[];
 export const GENERIC_INFO: { pack: string; version: string; ruleCount: number; grades: string[] };
 export function runToegoBrowser(raw: { text: string; genre?: ToegoGenre }): ToegoResult;
+export function reviewPrivacyStop(text: string): ToegoResult | undefined;

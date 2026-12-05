@@ -1,0 +1,202 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import type { Page, Request } from 'playwright';
+import { HwpDocument, initSync } from '@rhwp/core';
+
+const require = createRequire(import.meta.url);
+type Step = (name: string, expected: RegExp, actual: string) => void;
+
+function fixture(fill: (doc: HwpDocument) => void, hwp = false) {
+  const doc = HwpDocument.createEmpty();
+  try {
+    fill(doc);
+    return { name: hwp ? '연습.hwp' : '연습.hwpx', mimeType: 'application/octet-stream',
+      buffer: Buffer.from(hwp ? doc.exportHwp() : doc.exportHwpx()) };
+  } finally { doc.free(); }
+}
+
+export async function hwpReviewJourney(p: Page, step: Step) {
+  initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
+  const file = p.locator('input[type=file]');
+  const panel = p.getByRole('complementary', { name: '퇴고', exact: true });
+  const cards = panel.locator('.he-card-main');
+  const change = panel.locator('.he-replace');
+  const open = p.locator('.he-btn-primary').first();
+  await open.waitFor();
+  await p.waitForFunction(() => !document.querySelector<HTMLButtonElement>('.he-btn-primary')?.disabled);
+  const ready = await panel.getAttribute('data-engine-ready');
+  step('파일 선택 전 퇴고 준비', /^true$/, String(ready));
+  await p.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('.he-file')) {
+        performance.mark('llg-test-file-open');
+        observer.disconnect();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  const requests: Request[] = [];
+  const record = (r: Request) => requests.push(r);
+  p.on('request', record);
+  await file.setInputFiles(fixture(doc => {
+    doc.insertText(0, 0, 0, '합성표지글 공사장에 살수 차량을 배치한다 .');
+  }));
+  await cards.first().waitFor({ timeout: 90000 });
+  step('문서 종류', /^일반$/, await panel.locator('.he-genre b').innerText());
+  step('살수와 마침표', /^2$/, String(await cards.count()));
+  await cards.filter({ hasText: '살수' }).click();
+  step('살수는 안내만', /^0$/, String(await change.count()));
+  const punctuation = cards.filter({ hasText: '마침표' });
+  await punctuation.focus();
+  await p.keyboard.press('Enter');
+  const cardFocus = await punctuation.evaluate(el => el === document.activeElement);
+  step('Enter 후 카드 포커스', /^true$/, String(cardFocus));
+  if (cardFocus) {
+    await p.keyboard.press('Tab');
+    step('Tab 후 바꾸기 포커스', /^true$/, String(await change.evaluate(el => el === document.activeElement)));
+  }
+  await p.evaluate(() => document.documentElement.classList.add('dark'));
+  const colors = await change.evaluate(el => {
+    const expected = document.createElement('span');
+    expected.style.color = 'var(--color-on-accent-ink)';
+    el.append(expected);
+    const matches = getComputedStyle(expected).color === getComputedStyle(el).color;
+    expected.remove();
+    return matches;
+  });
+  step('다크 모드 버튼 글자색', /^true$/, String(colors));
+  await p.evaluate(() => document.documentElement.classList.remove('dark'));
+  await change.click();
+  await punctuation.waitFor({ state: 'detached' });
+  await cards.first().waitFor();
+  step('교정 뒤 안내 카드', /^1$/, String(await cards.count()));
+  const opened = await p.evaluate(() => performance.timeOrigin + performance.getEntriesByName('llg-test-file-open')[0].startTime);
+  p.off('request', record);
+  const urls = (rs: Request[]) => rs.map(r => new URL(r.url()).pathname).join(', ');
+  const bootstrap = requests.filter(r => r.timing().startTime < opened);
+  step('편집기 기동 요청 (파일 선택부터 열림까지)', /^\d+건/, `${bootstrap.length}건 ${urls(bootstrap)}`);
+  // 사이트 공통 방문 통계(구글 애널리틱스)는 주소만 보내고 원문을 싣지 않는다 — 원문 유출은 아래 「원문이 담긴 요청」이 따로 본다
+  const analytics = [/^https:\/\/www\.googletagmanager\.com\//, /^https:\/\/[a-z0-9.-]*google-analytics\.com\//];
+  const own = requests.filter(r => !analytics.some(a => a.test(r.url())));
+  step('파일 선택부터 외부 출처 요청(방문 통계 제외)', /^$/, urls(own.filter(r => new URL(r.url()).origin !== new URL(p.url()).origin)));
+  step('파일 선택부터 퇴고 청크 요청', /^$/, urls(own.filter(r => /toego.*engine|engine.bundle/i.test(r.url()))));
+  step('파일 열림부터 최초 점검·교정·재점검 요청(방문 통계 제외)', /^$/, urls(own.filter(r => r.timing().startTime >= opened)));
+  step('파일 선택부터 원문이 담긴 요청', /^0$/, String(requests.filter(r => decodeURI(r.url()).includes('합성표지글') || r.postData()?.includes('합성표지글')).length));
+  // Re-open a clean document through the file picker after making an edit.
+  const accept = (dialog: import('playwright').Dialog) => dialog.accept();
+  p.removeAllListeners('dialog');
+  p.on('dialog', accept);
+  await file.setInputFiles(fixture(doc => doc.insertText(0, 0, 0, '할수 있다')));
+  const oldCard = cards.filter({ hasText: '할수' });
+  await oldCard.click();
+  const oldElement = await oldCard.elementHandle();
+  await file.setInputFiles(fixture(doc => doc.insertText(0, 0, 0, '할수박')));
+  await panel.getByText('공개 규칙에 걸린 표현이 없어요.', { exact: true }).waitFor();
+  step('이전 문서에서 선택한 카드 제거', /^false$/, String(await oldElement?.evaluate(el => el.isConnected)));
+  await oldElement?.dispose();
+  step('다른 파일의 첫 점검 뒤 이전 카드', /^0$/, String(await cards.count()));
+  await file.setInputFiles(fixture(doc => {
+    doc.insertText(0, 0, 0, '가다 . 뒤');
+    doc.createHeaderFooter(0, true, 0);
+    doc.insertTextInHeaderFooter(0, true, 0, 0, 0, '900101-' + '1234567');
+  }, true));
+  const stopped = panel.getByText(/주민등록번호 모양의 숫자가 있어 멈췄습니다/);
+  await stopped.or(cards.first()).first().waitFor();
+  step('머리말 모양 검사', /^true$/, String(await stopped.isVisible()));
+  await panel.getByRole('button', { name: '접기' }).click();
+  await p.getByRole('button', { name: '퇴고 열기' }).click();
+  await stopped.or(cards.first()).first().waitFor();
+  step('머리말 재점검', /^true$/, String(await stopped.isVisible()));
+  await file.setInputFiles(fixture(doc => {
+    doc.insertText(0, 0, 0, '본문');
+    const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));
+    doc.insertTextInCell(0, paraIdx, controlIdx, 0, 0, 0, '가다 .');
+    doc.setCellProperties(0, paraIdx, controlIdx, 0, JSON.stringify({ cellProtect: true }));
+  }, true));
+  await punctuation.click();
+  step('보호 셀 바꾸기 단추', /^0$/, String(await change.count()));
+  await verifyReviewEditing(p, step);
+}
+
+async function verifyReviewEditing(p: Page, step: Step) {
+  const file = p.locator('input[type=file]');
+  const cards = p.locator('.he-card-main');
+  const punctuation = cards.filter({ hasText: '마침표' });
+  const change = p.locator('.he-replace');
+  const frame = p.frameLocator('.he-host iframe');
+  async function open(name: string, buffer: Buffer) {
+    await file.setInputFiles({ name, buffer, mimeType: 'application/octet-stream' });
+    await p.locator('.he-file').filter({ hasText: name }).waitFor({ timeout: 90_000 });
+  }
+
+  // The synthetic fixture supplies distinct, registered character styles.
+  const styled = new HwpDocument(readFileSync(new URL('../../../../tests/fixtures/laws/table-rules.hwpx', import.meta.url)));
+  const para = styled.getParagraphCount(0);
+  let original: Buffer;
+  try {
+    styled.insertParagraph(0, para);
+    styled.insertText(0, para, 0, '가다 . 뒤');
+    const { controlIdx } = JSON.parse(styled.insertFootnote(0, para, 2));
+    styled.insertTextInFootnote(0, para, controlIdx, 0, 0, '합성 각주');
+    styled.setCharShapeId(0, para, 0, 6, 0);
+    styled.setCharShapeId(0, para, 3, 4, 2);
+    original = Buffer.from(styled.exportHwp());
+  } finally { styled.free(); }
+  await open('각주와 글자모양.hwp', original);
+  await punctuation.filter({ hasText: '다 .' }).first().click();
+  await change.click();
+  await p.keyboard.insertText('끝');
+  const [download] = await Promise.all([
+    p.waitForEvent('download'),
+    p.getByRole('button', { name: 'hwp 로 저장', exact: true }).click(),
+  ]);
+  const savedPath = await download.path();
+  if (!savedPath) throw new Error('교정본을 내려받지 못했습니다');
+  const saved = new HwpDocument(readFileSync(savedPath));
+  try {
+    const length = saved.getParagraphLength(0, para);
+    step('교정 직후 입력 위치', /^가다\. 끝뒤$/, saved.getTextRange(0, para, 0, length));
+    step('교정본 각주 위치', /^\[2\]$/, saved.getControlTextPositions(0, para));
+    step('교정본 각주 내용', /합성 각주/, saved.getFootnoteInfo(0, para, 0));
+    const runs: { startOffset: number; endOffset: number; charShapeId: number }[] = JSON.parse(saved.getCharShapeRuns(0, para, 0, length));
+    step('마침표만 가진 서식', /^true$/, String(runs.some(run =>
+      run.startOffset === 2 && run.endOffset === 3 && run.charShapeId === 2)));
+  } finally { saved.free(); }
+
+  const compact = fixture(doc => {
+    doc.insertText(0, 0, 0, '할수 있다');
+    const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));
+    doc.insertTextInCell(0, paraIdx, controlIdx, 0, 0, 0, '문장이다 .');
+  }, true);
+  await open('쪽 계산.hwp', compact.buffer);
+  const following = cards.filter({ hasText: '할수' });
+  const paragraphY = async () => {
+    await following.click();
+    return frame.locator('.selection-highlight:visible').first().evaluate(el => parseFloat((el as HTMLElement).style.top));
+  };
+  const compactY = await paragraphY();
+  await punctuation.click();
+  await frame.getByLabel('문서 편집 입력').focus();
+  await p.keyboard.insertText('다' + ' '.repeat(171) + '.');
+  await p.waitForFunction(() => Array.from(document.querySelectorAll('.he-card-main s')).some(el => /다 {171}\./.test(el.textContent ?? '')));
+  const expandedY = await paragraphY();
+  await punctuation.click();
+  await change.click();
+  await punctuation.waitFor({ state: 'detached' });
+  const correctedY = await paragraphY();
+  step('셀 줄바꿈과 교정 뒤 다음 문단 세로 위치', /^true /,
+    String(expandedY > compactY && Math.abs(compactY - correctedY) < 1) + ' (' + [compactY, expandedY, correctedY].join(' → ') + ')');
+
+  const protectedDoc = fixture(doc => doc.insertText(0, 0, 0, '가다 .'), true);
+  // Same host ViewText signature as the hwp-edit-doc regression fixture.
+  await open('배포 표식.hwp', Buffer.concat([protectedDoc.buffer, Buffer.from('ViewText', 'utf16le')]));
+  await p.getByRole('alert').filter({ hasText: '배포용' }).waitFor();
+  await punctuation.click();
+  step('ViewText 저장 잠금', /^true$/, String(await p.getByRole('button', { name: 'hwp 로 저장', exact: true }).isDisabled()));
+  step('ViewText 바꾸기 단추', /^0$/, String(await change.count()));
+
+  const large = fixture(doc => doc.insertText(0, 0, 0, '설명 '.repeat(55_000) + ' 다 .'.repeat(500)));
+  await open('긴 문단.hwpx', large.buffer);
+  await cards.nth(499).waitFor({ timeout: 90_000 });
+  step('167,000자 한 문단의 화면 카드', /^500$/, String(await cards.count()));
+}

@@ -26,6 +26,12 @@ const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄
 const RRN_LINES_MAX = 50;
 const textFits = (s) => s.length <= 400_000 || (s.length <= 800_000 && [...s].length <= 400_000);
 
+/** @param {string} text */
+export function reviewPrivacyStop(text) {
+  const lines = rrnLines(text);
+  if (lines.length) return { ok: false, error: RRN_STOP, rrnLines: lines.slice(0, RRN_LINES_MAX) };
+}
+
 /**
  * 문체와 공개 규범을 한 번에 — runToego 와 같은 응답.
  * @param {{ text: string, genre?: string }} raw
@@ -43,8 +49,8 @@ export function runToegoBrowser(raw) {
   }
   if (!text) return { ok: false, error: 'INVALID_ARGS', reason: TEXT_EMPTY };
   if (!textFits(text)) return { ok: false, error: 'INVALID_ARGS', reason: TEXT_LONG };
-  const lines = rrnLines(text);
-  if (lines.length) return { ok: false, error: RRN_STOP, rrnLines: lines.slice(0, RRN_LINES_MAX) };
+  const stop = reviewPrivacyStop(text);
+  if (stop) return stop;
 
   const requestedGenre = genre ?? 'legal';
   let prose;

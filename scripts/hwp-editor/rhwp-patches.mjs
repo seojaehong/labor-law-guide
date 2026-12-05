@@ -23,22 +23,37 @@ const PATCHES = {
     find: 'function getContext(): EditorContext {',
     replace: `import { installReview } from '@llg/studio-review';
 installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
-  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement) => {
+  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement, caretOffset) => {
   const input = inputHandler;
-  if (!input || !input.focusReviewRange(start, end)) return false;
-  if (replacement === undefined) return true;
-  if (editMode !== 'normal' || wasm.requiresPasswordForSave || start.cellPath?.length > 1) return false;
+  if (!input) return false;
+  if (replacement === undefined) return input.focusReviewRange(start, end);
+  if (replacement !== '' || caretOffset === undefined || editMode !== 'normal'
+      || wasm.requiresPasswordForSave || (start.cellPath?.length ?? 0) > 1) return false;
+  if (!input.focusReviewRange(start, end)) return false;
   let applied = false;
-  input.executeOperation({ kind: 'snapshot', operationType: 'replaceText', operation: bridge => {
-    const count = end.charOffset - start.charOffset;
-    const cell = start.cellPath?.[0];
-    const result = cell
-      ? bridge.replaceTextInCellDeferredPagination(start.sectionIndex, start.paragraphIndex, cell.controlIndex,
-          cell.cellIndex, cell.cellParaIndex, start.charOffset, count, replacement)
-      : bridge.replaceText(start.sectionIndex, start.paragraphIndex, start.charOffset, count, replacement);
-    applied = result.ok;
-    return { ...start, charOffset: start.charOffset + (applied ? Array.from(replacement).length : 0) };
-  }});
+  const rejected = new Error('Review deletion rejected');
+  try {
+    input.executeOperation({ kind: 'snapshot', operationType: 'replaceText', operation: bridge => {
+      const count = end.charOffset - start.charOffset;
+      const cell = start.cellPath?.[0];
+      if (cell) {
+        const result = bridge.deleteTextInCellDeferredPagination(start.sectionIndex, start.paragraphIndex,
+          cell.controlIndex, cell.cellIndex, cell.cellParaIndex, start.charOffset, count);
+        if (!result.ok) throw rejected;
+        // Finish pending page work before Studio moves the caret or renders the snapshot.
+        if (result.paginationDeferred && !bridge.flushDeferredPagination().ok) throw new Error('Review pagination failed');
+      } else if (JSON.parse(bridge.deleteText(start.sectionIndex, start.paragraphIndex, start.charOffset, count)).ok !== true) {
+        throw rejected;
+      }
+      applied = true;
+      return { ...start, charOffset: caretOffset };
+    }});
+  } catch (error) {
+    // SnapshotCommand rolls back partial mutations before rethrowing the original error.
+    if (error === rejected) return false;
+    throw error;
+  }
+  if (applied) input.finishReviewEdit();
   return applied;
 });
 function getContext(): EditorContext {`,
@@ -71,8 +86,13 @@ function getContext(): EditorContext {`,
     this.cursor.resetPreferredX();
     this.active = true;
     this.updateCaret();
-    this.focusTextarea();
     return this.cursor.getRect() !== null;
+  }
+
+  finishReviewEdit(): void {
+    this.cursor.clearSelection();
+    this.updateCaret();
+    this.focusTextarea();
   }
 
   focusBodyParagraph(section: number, paragraph: number, length: number): boolean {`,

@@ -85,7 +85,7 @@
 .he-card-main s, .he-card-main small, .he-review footer, .he-review-status, .he-review summary { color: var(--grey-700); }
 .he-card-main small, .he-review footer { font-size: 12.5px; }
 .he-review footer { border-top: 1px solid var(--he-hair); padding: 12px 20px; }
-.he-replace { margin: 0 14px 12px; border-radius: 8px; background: var(--he-link); color: white; font-size: 13px; font-weight: 600; padding: 7px 12px; cursor: pointer; }
+.he-replace { margin: 0 14px 12px; border-radius: 8px; background: var(--he-link); color: var(--color-on-accent-ink); font-size: 13px; font-weight: 600; padding: 7px 12px; cursor: pointer; }
 .he-review-status, .he-review summary { padding: 10px 14px; font-size: 13px; }
 .he-review summary { cursor: pointer; }
 @media (max-width: 860px) {

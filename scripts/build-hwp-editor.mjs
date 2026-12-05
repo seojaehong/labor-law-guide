@@ -66,6 +66,7 @@ function stampValue() {
   hash.update(readFileSync(fileURLToPath(import.meta.url)));
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'rhwp-patches.mjs')));
   hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'studio-review.ts')));
+  hash.update(readFileSync(join(SCRIPTS, 'hwp-editor', 'review-text.ts')));
   hash.update(readFileSync(join(ROOT, 'src/lib/hwp/para-index.ts')));
   return hash.digest('hex').slice(0, 16);
 }
