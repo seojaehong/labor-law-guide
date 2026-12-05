@@ -18,6 +18,65 @@
 export const PASSWORD_FLAG = 'passwordProtected';
 
 const PATCHES = {
+  'studio-review': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
+    find: 'function getContext(): EditorContext {',
+    replace: `import { installReview } from '@llg/studio-review';
+installReview(window, eventBus, () => wasm.borrowDocumentHandle(),
+  () => editMode === 'normal' && !wasm.requiresPasswordForSave, (start, end, replacement) => {
+  const input = inputHandler;
+  if (!input || !input.focusReviewRange(start, end)) return false;
+  if (replacement === undefined) return true;
+  if (editMode !== 'normal' || wasm.requiresPasswordForSave || start.cellPath?.length > 1) return false;
+  let applied = false;
+  input.executeOperation({ kind: 'snapshot', operationType: 'replaceText', operation: bridge => {
+    const count = end.charOffset - start.charOffset;
+    const cell = start.cellPath?.[0];
+    const result = cell
+      ? bridge.replaceTextInCellDeferredPagination(start.sectionIndex, start.paragraphIndex, cell.controlIndex,
+          cell.cellIndex, cell.cellParaIndex, start.charOffset, count, replacement)
+      : bridge.replaceText(start.sectionIndex, start.paragraphIndex, start.charOffset, count, replacement);
+    applied = result.ok;
+    return { ...start, charOffset: start.charOffset + (applied ? Array.from(replacement).length : 0) };
+  }});
+  return applied;
+});
+function getContext(): EditorContext {`,
+  },
+  'studio-review-selection': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
+    find: '  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {',
+    replace: `  focusReviewRange(start: DocumentPosition, end: DocumentPosition): boolean {
+    if (this.isComposing) return false;
+    this.exitFootnoteModeForBodyNavigation();
+    if (this.cursor.isInHeaderFooter()) {
+      this.cursor.exitHeaderFooterMode();
+      emitHeaderFooterModeChanged(this.eventBus, this.cursor);
+    }
+    if (this.cursor.isInPictureObjectSelection()) {
+      this.cursor.exitPictureObjectSelection();
+      this.pictureObjectRenderer?.clear();
+      this.eventBus.emit('picture-object-selection-changed', false);
+    }
+    if (this.cursor.isInTableObjectSelection()) {
+      this.cursor.exitTableObjectSelection();
+      this.eventBus.emit('table-object-selection-changed', false);
+    }
+    this.cursor.exitCellSelectionMode();
+    this.cellSelectionRenderer?.clear();
+    this.cursor.exitBlockSelectionMode();
+    this.cursor.moveTo(start);
+    this.cursor.setAnchor();
+    this.cursor.moveTo(end);
+    this.cursor.resetPreferredX();
+    this.active = true;
+    this.updateCaret();
+    this.focusTextarea();
+    return this.cursor.getRect() !== null;
+  }
+
+  focusBodyParagraph(section: number, paragraph: number, length: number): boolean {`,
+  },
   'studio-password-flag': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
     find: '    isDirty: documentState.isDirty(),',

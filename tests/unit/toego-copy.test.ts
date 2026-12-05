@@ -14,6 +14,11 @@ const hitsOf = (text: string, check: 'prose' | 'spacing' | 'punct' | 'comma', ge
 const all = JSON.stringify(COPY);
 
 describe('퇴고 화면 글', () => {
+  it('편집기 옆 칸 제목과 바로가기 문구가 있다', () => {
+    expect(COPY.EDITOR_REVIEW?.title).toBe('퇴고');
+    expect(COPY.EDITOR_REVIEW?.link).toBe('한글 파일에서 바로 점검하기 →');
+  });
+
   it('사이트 금지어가 없다(banned.ts)', () => {
     expect(bannedHits(all)).toEqual([]);
   });

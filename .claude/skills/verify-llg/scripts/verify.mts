@@ -2,7 +2,7 @@
 // 실행(저장소 루트): node .claude/skills/verify-llg/scripts/verify.mts <doctor|drive|list> [--feature <id>|all] [--base <url>] [--out <dir>]
 // 합성 입력만 쓴다. 입력·결과는 서버에 저장되지 않는 브라우저 계산이다.
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { bannedHits } from '../../../../src/lib/tool-kit/banned.ts';
@@ -60,6 +60,40 @@ const THIRD_PARTY_FRAMES = [/^https:\/\/challenges\.cloudflare\.com\//];
 // 기능마다 경로와 사용자 동작. 기대값은 손으로 센 값이다(features/<id>.md 와 같다).
 // waitUntil 'load' = 헤드리스에서 networkidle 에 닿지 않는 화면(Turnstile 이 챌린지를 계속 돌린다). 그런 화면은 여정이 하이드레이션을 기다린다
 const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'load' | 'networkidle' }> = {
+  'hwp-editor-toego': {
+    path: '/hwp-editor',
+    journey: async (p, step) => {
+      const { initSync, HwpDocument } = await import('@rhwp/core');
+      initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
+      const doc = HwpDocument.createEmpty();
+      let buffer: Buffer;
+      try {
+        doc.insertText(0, 0, 0, '합성표지글을 검토할수 있다 .');
+        buffer = Buffer.from(doc.exportHwpx());
+      } finally { doc.free(); }
+      const panel = p.getByRole('complementary', { name: '퇴고', exact: true });
+      await p.locator('input[type=file]').setInputFiles({ name: '연습.hwpx', mimeType: 'application/octet-stream', buffer });
+      const cards = panel.locator('.he-card-main');
+      await cards.first().waitFor({ timeout: 60000 });
+      step('문서 종류', '일반', await panel.locator('.he-genre b').innerText());
+      step('띄어쓰기와 마침표', '2', String(await cards.count()));
+      await p.evaluate(() => document.fonts.ready.then(() => undefined));
+      let editsRequested = 0;
+      const countRequest = () => { editsRequested++; };
+      p.on('request', countRequest);
+      await cards.filter({ hasText: '마침표' }).click();
+      await panel.locator('.he-replace').click();
+      await cards.filter({ hasText: '마침표' }).waitFor({ state: 'detached' });
+      await cards.first().waitFor();
+      step('범위 치환 뒤 남은 항목', '1', String(await cards.count()));
+      p.off('request', countRequest);
+      step('카드 선택·치환·재점검 중 요청', '0', String(editsRequested));
+      await panel.getByRole('button', { name: '접기' }).click();
+      await p.getByRole('button', { name: '퇴고 열기' }).click();
+      await panel.locator('.he-card-main').first().click();
+      step('다시 연 옆 칸', '1', String(await panel.locator('.he-review-card.selected').count()));
+    },
+  },
   // 퇴고 체험 — 점검은 브라우저 안에서 돈다. 기대값은 엔진 걸림을 손으로 센 값(features/toego.md)
   toego: {
     path: '/tools/toego',

@@ -81,6 +81,17 @@ export const CHECK_LABELS = {
 
 export const GRADE_LABELS = { A: '반드시 교정', B: '문맥 확인' } as const;
 
+export const EDITOR_REVIEW = {
+  title: '퇴고', open: '퇴고 열기', close: '접기', link: '한글 파일에서 바로 점검하기 →',
+  grades: { A: '고칠 것', B: '권함', note: '참고' },
+  genre: '문서 종류', change: '바꾸기', show: '펼치기', hide: '접기', unit: '건',
+  waiting: '문서를 열면 여기에서 점검할 수 있어요.', checking: '글을 점검하고 있어요.',
+  clean: '공개 규칙에 걸린 표현이 없어요.', failed: '글을 점검하지 못했습니다.',
+  stale: '위치가 달라졌거나 편집할 수 없는 곳입니다.', retry: '다시 점검',
+  limited: '표시할 수 있는 범위의 결과입니다.', hint: '고칠 방향',
+  footer: '한글 맞춤법 · 공개 문체 규칙 · 고칠지는 글쓴이가 정합니다.',
+} as const;
+
 export const TRIAL = {
   heading: '바로 점검해 보기',
   genreLabel: '문서 종류',
