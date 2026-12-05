@@ -72,7 +72,7 @@ export default function ConnectGuide() {
         {STEPS.map((s) => <li key={s}>{s}</li>)}
       </ol>
       <p className="mt-3 text-sm leading-7" style={sub}>
-        입력은 서버로 전송되지만 저장하지 않습니다. 4대보험 신고서와 취업규칙 묶음은 PC 설치판으로 씁니다(아래 「개발자용」).
+        입력은 서버로 전송됩니다. 고객 문서와 개인정보는 넣지 마세요. 공개 원격 Office는 작은 가상 표본 시험용입니다. 4대보험 신고서와 취업규칙 묶음은 PC 설치판으로 씁니다(아래 「개발자용」).
       </p>
     </section>
   );

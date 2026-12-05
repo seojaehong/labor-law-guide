@@ -5,7 +5,6 @@ import { renderToString } from 'react-dom/server';
 import { bannedHits } from '@/lib/tool-kit/banned';
 import { REMOTE_CONNECTORS } from '@/content/ai-tools';
 import { REMOTE_TOOLS } from '../../tools/k-labor/remote.mjs';
-import { unpublishedNames } from './k-labor-unpublished';
 import ConnectGuide from '@/app/ai-tools/ConnectGuide';
 import AiToolsPage from '@/app/ai-tools/page';
 
@@ -22,14 +21,14 @@ describe('Claude 앱에 연결하기 절', () => {
     expect(html).toContain('Claude 앱에 연결하기');
     expect(html).toContain(K);
     expect(html).toContain(S);
-    expect(html).toContain('도구 26개');
+    expect(html).toContain('도구 37개');
     expect(html).toContain('도구 8개');
     expect(html.match(/<button/g)).toHaveLength(2);
   });
 
   it('k-labor 도구 수는 원격 등록 목록과 같다', () => {
-    // 안내는 게시판 기준 — 아직 게시하지 않은 도구(k-labor-unpublished.ts)는 빼고 센다
-    expect(REMOTE_CONNECTORS[0].remoteTools).toBe(REMOTE_TOOLS.filter((t) => !unpublishedNames().includes(t)).length);
+    // 원격 목록은 로컬 npm 미게시 목록과 별개로 관리한다.
+    expect(REMOTE_CONNECTORS[0].remoteTools).toBe(REMOTE_TOOLS.length);
   });
 
   it('3단계 안내와 서버 전송 고지를 싣는다', () => {
@@ -39,7 +38,7 @@ describe('Claude 앱에 연결하기 절', () => {
     expect(t).toMatch(/커넥터/);
     expect(t).toMatch(/커스텀 커넥터 추가/);
     expect(t).toMatch(/OAuth/);
-    expect(t).toContain('입력은 서버로 전송되지만 저장하지 않습니다');
+    expect(t).toContain('입력은 서버로 전송됩니다. 고객 문서와 개인정보는 넣지 마세요.');
   });
 
   it('페이지가 안내 절을 첫 내용으로 렌더하고 커넥터 이름을 한 가지로 쓴다', () => {

@@ -3,7 +3,9 @@
 // 이 파일이 도구 목록의 정본이다. server-card.json·k-labor server.json 은 시험(ai-tools.test.ts)이 여기와 대조한다.
 
 // 등재 단위 = 패키지(MCP 서버). 카드 여러 장이 같은 패키지의 다른 묶음일 수 있다.
-// 버전은 싣지 않는다 — npm·MCP 레지스트리가 정본이다.
+// k-labor 안내는 검증한 npm 버전을 명령에 고정한다.
+export const K_LABOR_RELEASE = '0.3.3';
+
 export interface AiPackage {
   id: 'sanjae-apply' | 'k-labor';
   title: string;
@@ -37,7 +39,7 @@ export const AI_PACKAGES: AiPackage[] = [
     repo: 'https://github.com/seojaehong/labor-law-guide',
     websiteUrl: 'https://yellowenvelope.kr/ai-tools',
     remote: 'https://yellowenvelope.kr/api/mcp/mcp',
-    remoteTools: 26,
+    remoteTools: 37,
   },
 ];
 
@@ -166,7 +168,7 @@ export const AI_TOOLS: AiTool[] = [
       '사업주 본인 팝빌 계정으로 팩스·문자를 보내고 전송 결과를 확인하는 기능(시험 중, popbill 묶음을 따로 켭니다)',
     ],
     privacy: '사람 명단은 PC 안의 파일로만 받습니다. 도구가 그 파일을 직접 읽어 PDF 를 만들기 때문에 주민등록번호가 AI 대화에 실리지 않습니다.',
-    install: { claudeCode: 'claude mcp add --scope user k-labor "--" npx -y k-labor mcp --groups nhis' },
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups nhis` },
     links: [
       { label: '사용 안내', href: '/howto/k-labor' },
       { label: 'npm', href: 'https://www.npmjs.com/package/k-labor' },
@@ -186,7 +188,7 @@ export const AI_TOOLS: AiTool[] = [
       '근로계약서 엑셀(xlsx)·한글(hwpx)·PDF 저장(내 PC 에서만)',
     ],
     privacy: '주민등록번호는 받지 않습니다. 점검 입력에 주민번호 모양이 있으면 거절하고, 근로자 이름도 비워 두면 「근로자」로 씁니다.',
-    install: { claudeCode: 'claude mcp add --scope user k-labor "--" npx -y k-labor mcp --groups contract', remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups contract`, remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
     links: [
       { label: '사용 안내', href: '/howto/k-labor' },
       { label: '웹에서 계약서 쓰기', href: '/tools/contract-write' },
@@ -205,9 +207,10 @@ export const AI_TOOLS: AiTool[] = [
       '퇴직금(평균임금 3개월 기준) · 입사·퇴사 달의 급여 일할계산',
       '임금 지연이자(근로기준법 제37조 연 20% — 퇴직 때 정산하는 임금·퇴직금, 재직 중 임금)',
       '상시 근로자 수 — 5명 이상·10명 이상으로 보는 기간',
+      '육아기 근로시간 단축 급여와 사업주 장려금 참고 계산(PC 설치판)',
     ],
     privacy: '계산에 필요한 금액·시간·날짜만 받습니다. 이름이나 주민등록번호는 필요하지 않습니다.',
-    install: { claudeCode: 'claude mcp add --scope user k-labor "--" npx -y k-labor mcp --groups calc', remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups calc`, remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
     links: [
       { label: '사용 안내', href: '/howto/k-labor' },
       { label: '웹 계산기 모음', href: '/tools' },
@@ -227,7 +230,7 @@ export const AI_TOOLS: AiTool[] = [
       '중도퇴사자 연말정산 — 결정세액과 기납부세액의 차액',
     ],
     privacy: '날짜와 금액만 받습니다. 이름이나 주민등록번호는 필요하지 않습니다.',
-    install: { claudeCode: 'claude mcp add --scope user k-labor "--" npx -y k-labor mcp --groups "leave,tax"', remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups "leave,tax"`, remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
     links: [
       { label: '사용 안내', href: '/howto/k-labor' },
       { label: '연차 계산기', href: '/tools/leave' },
@@ -248,7 +251,7 @@ export const AI_TOOLS: AiTool[] = [
       '사업장 규모별 사업주 의무 — 상시 근로자 수에 따라 생기는 의무 목록',
     ],
     privacy: '이름과 주민등록번호 칸이 없습니다. 금액·시간·근무 조건만 받습니다.',
-    install: { claudeCode: 'claude mcp add --scope user k-labor "--" npx -y k-labor mcp --groups "calc,duties"', remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups "calc,duties"`, remote: 'https://yellowenvelope.kr/api/mcp/mcp' },
     links: [
       { label: '사용 안내', href: '/howto/k-labor' },
       { label: '월급 대조', href: '/tools/pay-check' },
@@ -270,10 +273,43 @@ export const AI_TOOLS: AiTool[] = [
       '취업규칙 신고 서류(별지 제15호서식) 만들기(내 PC 에서만)',
     ],
     privacy: '취업규칙 파일은 내 PC 에서 읽습니다. 법제처에는 법령 이름과 조문 번호만 보냅니다. 법제처 실시간 조회는 본인의 국가법령정보 Open API 이용자 ID(OC)를 넣어야 켜지고, 없으면 묶어 둔 자료로 답합니다.',
-    install: { claudeCode: 'claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor mcp --groups work-rules' },
+    install: { claudeCode: `claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups work-rules` },
     links: [
       { label: '사용 안내', href: '/howto/k-labor' },
       { label: '노동법 개정 알림판', href: '/laws' },
     ],
+  },
+  {
+    id: 'office',
+    name: 'Office 문서',
+    status: 'public',
+    package: 'k-labor',
+    summary: '엑셀 서식, 워드 문서, 회의·안전교육 PPT를 읽고 만듭니다.',
+    does: ['엑셀 구조·행 읽기, 기존 서식 채우기와 새 서식 만들기', '워드·PPT 내용 읽기, 마크다운을 워드로 저장', '회의·TBM·전파·교육 PPT 제작'],
+    privacy: '고객 문서는 PC 설치판을 쓰세요. 공개 원격판은 작은 가상 표본 시험용입니다.',
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups office` },
+    links: [{ label: '사용 안내', href: '/howto/k-labor' }],
+  },
+  {
+    id: 'docs',
+    name: '한글 문서·퇴고',
+    status: 'public',
+    package: 'k-labor',
+    summary: '한글 서식을 읽고 채우며 원고를 점검합니다.',
+    does: ['문체·띄어쓰기·표기 점검, 수치·인용·법률 용어 변경 대조', '가상 증거 PDF에 호증 표시를 넣어 별도 파일로 저장'],
+    privacy: 'PC 설치판입니다. AI 앱과 공유할 본문·결과에서 식별정보를 확인하세요.',
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups docs` },
+    links: [{ label: '사용 안내', href: '/howto/k-labor' }],
+  },
+  {
+    id: 'law',
+    name: '법령·판례 조회',
+    status: 'public',
+    package: 'k-labor',
+    summary: '법제처 OC로 법령과 판례를 찾아 근거를 대조합니다.',
+    does: ['조문 원문·인용 대조 및 개정 시행일 확인', '행정규칙·기관 결정례·조례·법령 체계 조회'],
+    privacy: '법제처 API를 사용합니다. 이름·회사·사건을 식별할 수 있는 문구를 검색에 넣지 마세요.',
+    install: { claudeCode: `claude mcp add --scope user k-labor "--" npx -y k-labor@${K_LABOR_RELEASE} mcp --groups law` },
+    links: [{ label: 'OC 설정과 사용 안내', href: '/howto/k-labor' }],
   },
 ];

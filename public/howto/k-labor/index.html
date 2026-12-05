@@ -60,13 +60,13 @@
   <div class="wrap">
     <div>
       <span class="eyebrow"><b></b>Claude·Cursor 등 MCP 지원 AI · 무료 · 소스 공개(MIT)</span>
-      <h1 id="hero-h">대화창에서<br><em>노동 계산과 서류</em>를<br>바로 처리합니다</h1>
-      <p class="lead">AI에 연결해 쓰는 도구 묶음입니다. 퇴직금·주휴수당·연차를 계산하고, 근로계약서와 건강보험 신고서를 만들고, 취업규칙에 개정 법령이 반영됐는지 짚습니다. 일의 무늬 사이트 계산기와 같은 엔진이라 같은 입력이면 같은 값이 나옵니다.</p>
+      <h1 id="hero-h">대화창에서<br><em>노동법 검색부터<br>실무 문서까지</em></h1>
+      <p class="lead">AI에 연결해 쓰는 도구 묶음입니다. 퇴직금·주휴수당·연차를 계산하고, 근로계약서와 건강보험 신고서를 만들고, 법령·판례를 찾아 대조하고, 한글 문서·엑셀·워드·PPT를 읽거나 만듭니다. 필요한 업무 묶음만 골라 연결하세요.</p>
       <div class="cta">
         <a class="btn pri" href="#install">설치 순서 보기 <small>Node.js 20 이상</small></a>
         <a class="btn sec" href="#ways">설치 없이 쓰기</a>
       </div>
-      <p class="fine">입력값을 저장하지 않습니다 · 신고를 접수하지 않습니다 · 주민등록번호는 내 PC 안에서만 다룹니다</p>
+      <p class="fine">npm PC 설치판 0.3.3 · 원격 연결에는 가상 표본이나 식별정보 없는 예시만 사용하세요.</p>
     </div>
 
     <div class="board" aria-labelledby="pick-h">
@@ -75,19 +75,20 @@
         <button type="button" class="key" data-g="nhis" data-n="2" data-r="0" aria-pressed="false"><span class="led"></span>건강보험 신고<small>관할 지사·신고서</small></button>
         <button type="button" class="key" data-g="popbill" data-n="5" data-r="0" aria-pressed="false"><span class="led"></span>팩스·문자<small>내 팝빌 계정</small></button>
         <button type="button" class="key" data-g="contract" data-n="3" data-r="2" aria-pressed="true"><span class="led"></span>근로계약서<small>설계·점검·파일</small></button>
-        <button type="button" class="key" data-g="calc" data-n="14" data-r="14" aria-pressed="true"><span class="led"></span>임금·수당<small>계산·점검 14개</small></button>
+        <button type="button" class="key" data-g="calc" data-n="15" data-r="14" aria-pressed="true"><span class="led"></span>임금·수당<small>계산·점검 15개</small></button>
         <button type="button" class="key" data-g="leave" data-n="3" data-r="3" aria-pressed="false"><span class="led"></span>연차<small>발생·정산·출근율</small></button>
         <button type="button" class="key" data-g="tax" data-n="3" data-r="3" aria-pressed="false"><span class="led"></span>세금<small>퇴직·일용·중도퇴사</small></button>
         <button type="button" class="key" data-g="duties" data-n="1" data-r="1" aria-pressed="false"><span class="led"></span>사업주 의무<small>규모별 목록</small></button>
         <button type="button" class="key" data-g="work-rules" data-n="6" data-r="0" aria-pressed="false"><span class="led"></span>취업규칙·법령<small>법제처 실시간</small></button>
         <button type="button" class="key" data-g="nosa" data-n="10" data-r="2" aria-pressed="false"><span class="led"></span>노사협의회<small>설치·회의·서류</small></button>
         <button type="button" class="key" data-g="forms" data-n="3" data-r="1" aria-pressed="false"><span class="led"></span>모성보호 서식<small>육아휴직·배우자 휴가</small></button>
-        <button type="button" class="key" data-g="docs" data-n="10" data-r="0" aria-pressed="false"><span class="led"></span>한글 문서·퇴고<small>hwpx · 문장 검수</small></button>
-        <button type="button" class="key" data-g="law" data-n="8" data-r="0" aria-pressed="false"><span class="led"></span>법령·판례 조회<small>법제처 실시간</small></button>
+        <button type="button" class="key" data-g="docs" data-n="11" data-r="0" aria-pressed="false"><span class="led"></span>한글 문서·퇴고<small>hwpx · 문장 검수</small></button>
+        <button type="button" class="key" data-g="office" data-n="22" data-r="11" aria-pressed="false"><span class="led"></span>Office 문서<small>엑셀·워드·PPT</small></button>
+        <button type="button" class="key" data-g="law" data-n="21" data-r="0" aria-pressed="false"><span class="led"></span>법령·판례 조회<small>법제처 실시간</small></button>
         <button type="button" class="key mod all" data-all aria-pressed="false">전체 켜기</button>
       </div>
-      <div class="cmd"><pre><code id="pick-cmd">claude mcp add --scope user k-labor "--" npx -y k-labor mcp --groups "contract,calc"</code></pre><button type="button" class="copy">복사</button></div>
-      <div class="count" aria-live="polite"><span>켠 도구 <b id="pick-n">17</b>개</span><span>이 중 원격 주소에도 있는 것 <b id="pick-r">16</b>개</span></div>
+      <div class="cmd"><pre><code id="pick-cmd">claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp --groups "contract,calc"</code></pre><button type="button" class="copy">복사</button></div>
+      <div class="count" aria-live="polite"><span>켠 도구 <b id="pick-n">18</b>개</span><span>이 중 원격 주소에도 있는 것 <b id="pick-r">16</b>개</span></div>
       <p class="warn-line" id="pick-law" hidden>취업규칙·법령 묶음과 법령·판례 조회 묶음은 법제처 이용자 ID(OC)가 있어야 실시간 조회가 켜집니다. 없으면 취업규칙·법령 묶음은 묶어 둔 자료로만 답하고, 법령·판례 조회 묶음은 OC를 넣으라고 알립니다. 넣는 법은 <a href="#popbill">법제처 설정</a>을 보세요.</p>
       <p class="warn-line" id="pick-fax" hidden>팩스·문자 묶음은 본인 팝빌 계정 값이 있어야 보냅니다. <a href="#popbill">팩스·문자 설정</a>을 보세요.</p>
     </div>
@@ -96,24 +97,24 @@
 
 <div class="facts">
   <div class="wrap">
-    <div><b>68개</b><span>12개 묶음, 필요한 것만 켭니다</span></div>
-    <div><b>26개</b><span>설치 없이 원격 주소로</span></div>
+    <div><b>105개</b><span>13개 묶음, 필요한 것만 켭니다</span></div>
+    <div><b>37개</b><span>공개 원격 목록 · 2026.12.5 확인</span></div>
     <div><b>같은 값</b><span>사이트 계산기와 같은 엔진</span></div>
-    <div><b>대화에 싣지 않음</b><span>주민등록번호는 PC 안에서만</span></div>
+    <div><b>민감정보 주의</b><span>고객자료는 공개 원격에 올리지 않음</span></div>
   </div>
 </div>
 
 <section id="ways" class="sec" aria-labelledby="ways-h">
   <div class="wrap">
-    <div class="sec-head"><span class="no">01 · 연결 방법</span><h2 id="ways-h">내 PC에 설치하거나, 주소만 넣거나</h2><p>설치하면 전 묶음을 씁니다. 원격 주소는 설치가 필요 없지만 계산·점검 도구만 붙고, 파일·팩스·법제처 조회처럼 내 PC나 내 계정이 필요한 도구는 빠집니다.</p></div>
+    <div class="sec-head"><span class="no">01 · 연결 방법</span><h2 id="ways-h">내 PC에 설치하거나, 주소만 넣거나</h2><p>설치하면 전 묶음을 씁니다. 원격 주소는 설치 없이 연결됩니다. 계산·점검과 소형 Office 시험 도구만 제공하며, PC 파일 경로·개인 계정·법제처 OC가 필요한 기능은 제공하지 않습니다.</p></div>
     <div class="sites ways">
       <article class="site">
-        <header><span class="badge t-mod">PC</span><div><h3>내 PC에 설치</h3><span class="host">npx -y k-labor mcp</span></div></header>
-        <dl><dt>쓰는 곳</dt><dd>Claude Code · Claude Desktop · Cursor · Windsurf</dd><dt>도구</dt><dd>12개 묶음 68개 전부</dd><dt>필요한 것</dt><dd>Node.js 20 이상</dd><dt>여기서만</dt><dd>계약서·신고서 파일 만들기, 팩스·문자, 취업규칙 파일 읽기, 법제처 실시간 조회(법령·판례·법령해석)</dd></dl>
+        <header><span class="badge t-mod">PC</span><div><h3>내 PC에 설치</h3><span class="host">npx -y k-labor@0.3.3 mcp</span></div></header>
+        <dl><dt>쓰는 곳</dt><dd>Claude Code · Claude Desktop · Cursor · Windsurf</dd><dt>도구</dt><dd>13개 묶음 105개 전부</dd><dt>필요한 것</dt><dd>Node.js 20 이상</dd><dt>여기서만</dt><dd>계약서·신고서 파일 만들기, 팩스·문자, 취업규칙 파일 읽기, 법제처 실시간 조회(법령·판례·법령해석)</dd></dl>
       </article>
       <article class="site">
         <header><span class="badge t-ink">URL</span><div><h3>원격 주소로 연결</h3><span class="host">https://yellowenvelope.kr/api/mcp/mcp</span></div></header>
-        <dl><dt>쓰는 곳</dt><dd>claude.ai · Claude 앱의 커스텀 커넥터</dd><dt>도구</dt><dd>26개 — 근로계약서 설계·점검, 임금·수당, 연차, 세금, 사업주 의무, 노사협의회 계산, 모성보호 서식 목록</dd><dt>필요한 것</dt><dd>없음. 주소만 넣습니다</dd><dt>빠지는 것</dt><dd>건강보험 신고·팩스·문자·취업규칙·법령·한글 문서·법령·판례 조회 묶음 전체, 근로계약서 파일 저장, 노사협의회 서류·기록, 모성보호 서식 칸 검사·파일</dd><dt>입력값</dt><dd>도구에 넣은 값이 일의 무늬 서버로 전송됩니다. 저장하지 않습니다</dd></dl>
+        <dl><dt>쓰는 곳</dt><dd>claude.ai · Claude 앱의 커스텀 커넥터</dd><dt>도구</dt><dd>37개 — 계산·점검·목록 26개와 작은 가상 Office 표본용 11개</dd><dt>필요한 것</dt><dd>없음. 주소만 넣습니다</dd><dt>빠지는 것</dt><dd>건강보험 신고·팩스·문자·취업규칙·한글 문서·법령 조회, 육아기 근로시간 단축 급여, PC 파일 경로에 접근하는 기능</dd><dt>입력값</dt><dd>입력이 일의 무늬 서버로 전송됩니다. 고객 문서와 개인정보는 넣지 마세요.</dd></dl>
       </article>
     </div>
   </div>
@@ -139,9 +140,9 @@
         <div><span class="tag">원격 2개</span> <span class="tag amber">파일 저장은 내 PC</span></div>
       </article>
       <article class="site">
-        <header><span class="badge t-mod">계산</span><div><h3>임금·수당 계산</h3><span class="host">--groups calc · 도구 14개</span></div></header>
+        <header><span class="badge t-mod">계산</span><div><h3>임금·수당 계산</h3><span class="host">--groups calc · 도구 15개</span></div></header>
         <p>최저임금 비교, 주휴수당, 상시 근로자 수, 실수령액, 해고예고수당, 연차수당, 퇴직금, 공휴일 근로 수당, 일할계산, 휴업수당, 통상임금 점검, 지연이자, 3.3% 계약의 근로자성, 월급 대조.</p>
-        <div><span class="tag">원격 14개 전부</span></div>
+        <div><span class="tag">원격 14개 · 육아기 단축 급여는 PC에서만</span></div>
       </article>
       <article class="site">
         <header><span class="badge t-mod">연차</span><div><h3>연차</h3><span class="host">--groups leave · 도구 3개</span></div></header>
@@ -174,14 +175,19 @@
         <div><span class="tag">원격 1개</span> <span class="tag amber">검사·파일은 내 PC</span></div>
       </article>
       <article class="site">
-        <header><span class="badge t-mod">문서</span><div><h3>한글 문서·퇴고</h3><span class="host">--groups docs · 도구 10개</span></div></header>
-        <p>마크다운 원고를 한글(hwpx) 파일로 만들고(사내 문서·노동위원회 제출 양식 두 가지), 이미 있는 한글 파일의 글자를 바꾸거나 표 칸을 채웁니다. 한글 파일을 마크다운으로 읽어 오기도 합니다. 퇴고 도구는 원고의 문체 상투어·띄어쓰기·문장 부호·연결어미 뒤 쉼표를 줄 단위로 찾고, 윤문 전후를 맞대어 수치·인용·판례 블록·법령 용어가 그대로인지 봅니다. 의미범주·AI 수사 검사는 규칙 파일을 따로 넣어야 돕니다. 주민등록번호 모양의 숫자가 있으면 멈춥니다. 파일을 쓰므로 내 PC에서만 씁니다.</p>
+        <header><span class="badge t-mod">문서</span><div><h3>한글 문서·퇴고</h3><span class="host">--groups docs · 도구 11개</span></div></header>
+        <p>마크다운 원고를 한글(hwpx) 파일로 만들고(사내 문서·노동위원회 제출 양식 두 가지), 이미 있는 한글 파일의 글자를 바꾸거나 표 칸을 채웁니다. 한글 파일을 마크다운으로 읽어 오기도 합니다. 퇴고 도구는 원고의 문체 상투어·띄어쓰기·문장 부호·연결어미 뒤 쉼표를 줄 단위로 찾고, 윤문 전후를 맞대어 수치·인용·판례 블록·법령 용어가 그대로인지 봅니다. 의미범주·AI 수사 검사는 규칙 파일을 따로 넣어야 돕니다. 주민등록번호 모양의 숫자가 있으면 멈춥니다. 증거 PDF에 호증 표시를 넣어 별도 파일로 저장할 수 있습니다. 이 묶음은 내 PC에서만 씁니다.</p>
         <div><span class="tag amber">내 PC 전용</span></div>
       </article>
       <article class="site">
-        <header><span class="badge t-mod">판례</span><div><h3>법령·판례 조회</h3><span class="host">--groups law · 도구 8개</span></div></header>
-        <p>법령 이름 검색, 별표·별지 서식 목록과 내려받을 파일 주소, 조문 하나의 개정 연혁, 판례 검색·본문, 고용노동부 법령해석과 법제처 법령해석례 검색·본문을 법제처에서 가져옵니다. 글자는 법제처 응답 그대로입니다. 문서의 [관련 판결] 인용이 판결 전문에 글자 그대로 있는지도 대조합니다(법제처에는 사건번호만 보냅니다).</p>
+        <header><span class="badge t-mod">판례</span><div><h3>법령·판례 조회</h3><span class="host">--groups law · 도구 21개</span></div></header>
+        <p>법령 이름 검색, 별표·별지 서식 목록과 내려받을 파일 주소, 조문 하나의 개정 연혁, 판례 검색·본문, 고용노동부 법령해석과 법제처 법령해석례 검색·본문을 법제처에서 가져옵니다. 여러 조문의 원문 및 조문 인용 대조, 시행 예정 개정, 행정규칙·결정례·조례, 법령 3단 비교·체계도·용어 정의를 조회합니다. 조회 결과의 시행일·적용 범위와 사건 적용 여부는 별도로 확인하세요. 상황 검색은 검색 문구를 외부 법제처 API로 보내므로 회사·사건 식별정보 없는 일반 문구만 사용하세요.</p>
         <div><span class="tag amber">내 PC에서만</span> <span class="tag grey">법제처 OC 필요</span></div>
+      </article>
+      <article class="site">
+        <header><span class="badge t-mod">Office</span><div><h3>Office 문서</h3><span class="host">--groups office · 도구 22개</span></div></header>
+        <p>엑셀 구조·행 읽기, 기존 서식 채우기, 새 엑셀 만들기, 워드·PPT 읽기, 마크다운을 워드로 저장, 회의·TBM·전파·교육 PPT 만들기 등 11가지 작업입니다. 파일 경로와 바이트 방식 각각 11개입니다.</p>
+        <div><span class="tag amber">고객 문서는 PC 설치판</span> <span class="tag grey">원격은 소형 가상 표본만</span></div>
       </article>
     </div>
   </div>
@@ -190,23 +196,24 @@
 <section id="install" class="sec" aria-labelledby="install-h">
   <div class="wrap">
     <div class="sec-head"><span class="no">03 · 설치</span><h2 id="install-h">명령 한 줄이면 등록됩니다</h2><p>설치 파일을 따로 받지 않습니다. AI가 도구를 부를 때 npm에서 k-labor를 받아 내 PC에서 실행합니다.</p></div>
+    <p><b>기존 설치 업데이트:</b> 등록한 명령에서 npm 패키지 인자만 <code>k-labor@0.3.3</code>으로 바꾸고 AI 앱을 다시 시작하세요. 기존 묶음과 법제처·팝빌 환경변수는 유지하세요. <code>npx -y k-labor@0.3.3 --version</code>, <code>npx -y k-labor@0.3.3 --help</code>, <code>claude mcp list</code>로 버전·묶음·등록 상태를 확인합니다.</p>
     <div class="two">
       <ol class="flow">
         <li><div><h3>Node.js 20 이상 확인</h3><p>명령 창에서 아래를 실행해 <code>v20</code> 이상이 나오면 됩니다. 없으면 nodejs.org에서 LTS 판을 설치합니다.</p><div class="cmd"><pre><code>node -v</code></pre><button type="button" class="copy">복사</button></div></div></li>
-        <li><div><h3>AI에 등록</h3><p><b>Claude Code</b>는 명령 한 줄입니다. 묶음을 고르려면 맨 위 <a href="#pick-h">묶음 고르기</a>에서 만든 명령을 씁니다.</p><div class="cmd"><pre><code>claude mcp add --scope user k-labor "--" npx -y k-labor mcp</code></pre><button type="button" class="copy">복사</button></div>
+        <li><div><h3>AI에 등록</h3><p><b>Claude Code</b>는 명령 한 줄입니다. 묶음을 고르려면 맨 위 <a href="#pick-h">묶음 고르기</a>에서 만든 명령을 씁니다.</p><div class="cmd"><pre><code>claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp</code></pre><button type="button" class="copy">복사</button></div>
           <p style="margin-top:16px"><b>Claude Desktop</b>은 설정 파일 <code>claude_desktop_config.json</code>에 넣습니다.</p><div class="cmd"><pre><code>{
   "mcpServers": {
-    "k-labor": { "command": "npx", "args": ["-y", "k-labor", "mcp"] }
+    "k-labor": { "command": "npx", "args": ["-y", "k-labor@0.3.3", "mcp"] }
   }
 }</code></pre><button type="button" class="copy">복사</button></div>
           <p class="cmd-cap">Cursor·Windsurf 등도 같은 command·args를 그 프로그램의 MCP 설정에 넣습니다.</p></div></li>
         <li><div><h3>다시 열고 말 걸기</h3><p>Claude Desktop은 껐다 켜고, Claude Code는 새 대화를 엽니다. 「k-labor 도구 목록 보여 줘」라고 하면 켜진 도구가 나옵니다.</p></div></li>
       </ol>
       <div>
-        <div class="note tip"><h4>설치 없이 — 원격 주소</h4><p>claude.ai에서 <b>설정 → 커넥터 → 커스텀 커넥터 추가</b>를 누르고 아래 주소를 넣습니다. 도구 26개가 붙습니다.</p><div class="cmd"><pre><code>https://yellowenvelope.kr/api/mcp/mcp</code></pre><button type="button" class="copy">복사</button></div></div>
+        <div class="note tip"><h4>설치 없이 — 원격 주소</h4><p>claude.ai에서 <b>설정 → 커넥터 → 커스텀 커넥터 추가</b>를 누르고 아래 주소를 넣습니다. 도구 37개가 붙습니다. Office 도구는 작은 가상 표본으로만 시험하세요.</p><div class="cmd"><pre><code>https://yellowenvelope.kr/api/mcp/mcp</code></pre><button type="button" class="copy">복사</button></div></div>
         <div class="note amber" style="margin-top:14px"><h4>Windows에서 Claude Desktop이 npx를 못 찾으면</h4><p><code>cmd /c</code>로 감쌉니다.</p><div class="cmd"><pre><code>{
   "mcpServers": {
-    "k-labor": { "command": "cmd", "args": ["/c", "npx", "-y", "k-labor", "mcp"] }
+    "k-labor": { "command": "cmd", "args": ["/c", "npx", "-y", "k-labor@0.3.3", "mcp"] }
   }
 }</code></pre><button type="button" class="copy">복사</button></div></div>
       </div>
@@ -220,6 +227,9 @@
     <div class="use">
       <div class="card"><p class="ask">시급 10,320원, 주 22.5시간이면 주휴수당 얼마야?</p><div class="who"><span class="key mod">임금·수당</span>주휴수당 계산</div></div>
       <div class="card"><p class="ask">주4 월화수목 10:00~22:00, 휴게 155분, 월 260만원으로 근로계약서 임금 구성 짜 줘.</p><div class="who"><span class="key mod">근로계약서</span>항목별 시간·금액</div></div>
+      <div class="card"><p class="ask">가상 엑셀 서식에서 입력해야 할 시트와 칸 주소를 보여줘.</p><div class="who"><span class="key mod">Office</span>엑셀 구조 확인</div></div>
+      <div class="card"><p class="ask">근로기준법 제23조와 제27조 원문을 오늘 기준으로 확인해줘.</p><div class="who"><span class="key mod">법령·판례</span>법제처 OC 필요</div></div>
+      <div class="card"><p class="ask">가상 사례입니다. 주 40시간에서 25시간으로 줄이고 2026년 12월 1일부터 시작하며 월 통상임금은 300만 원입니다. 단축 급여와 사업주 장려금을 나눠 보여주고, 추가로 확인할 요건을 알려줘.</p><div class="who"><span class="key mod">임금·수당</span>PC 설치판 · 수급자격 확정 아님</div></div>
       <div class="card"><p class="ask">2014년 1월 2일 입사, 2026년 7월 15일 퇴사, 퇴직금 6,000만원이면 퇴직소득세 얼마야?</p><div class="who"><span class="key mod">세금</span>퇴직소득세·지방소득세</div></div>
       <div class="card"><p class="ask">상시 근로자 7명 사업장이 지켜야 할 의무 알려 줘.</p><div class="who"><span class="key mod">사업주 의무</span>의무·교육·제재 목록</div></div>
       <div class="card"><p class="ask">충북 청주시 상당구 상당로 155 사업장의 건강보험 관할 지사 팩스 번호 찾아줘.</p><div class="who"><span class="key mod">건강보험 신고</span>관할 지사·담당 번호 <span class="tag amber">내 PC</span></div></div>
@@ -247,7 +257,7 @@
         </table>
       </div>
       <div>
-        <div class="note tip"><h4>넣는 곳</h4><p>Claude Desktop은 설정 파일의 <code>"env"</code> 칸에, Claude Code는 등록할 때 <code>-e 이름=값</code>으로 넣습니다.</p><div class="cmd"><pre><code>claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor mcp --groups work-rules</code></pre><button type="button" class="copy">복사</button></div><p class="cmd-cap"><code>내OC</code>를 법제처에서 받은 ID로 바꿉니다. <code>"--"</code>의 따옴표는 PowerShell에서 <code>--</code>가 빠지지 않게 하려는 것으로, 다른 명령 창에서도 그대로 써도 됩니다.</p></div>
+        <div class="note tip"><h4>넣는 곳</h4><p>Claude Desktop은 설정 파일의 <code>"env"</code> 칸에, Claude Code는 등록할 때 <code>-e 이름=값</code>으로 넣습니다.</p><div class="cmd"><pre><code>claude mcp add --scope user k-labor -e LAW_OC=내OC "--" npx -y k-labor@0.3.3 mcp --groups "law,work-rules"</code></pre><button type="button" class="copy">복사</button></div><p class="cmd-cap"><code>내OC</code>를 법제처에서 받은 ID로 바꿉니다. <code>"--"</code>의 따옴표는 PowerShell에서 <code>--</code>가 빠지지 않게 하려는 것으로, 다른 명령 창에서도 그대로 써도 됩니다.</p></div>
         <div class="note amber" style="margin-top:14px"><h4>법제처 조회가 막힐 때</h4><p>법제처는 OC를 신청할 때 등록한 IP·도메인이 아니면 「사용자 정보 검증에 실패하였습니다」로 거절합니다. 해외 IP도 막습니다.</p></div>
       </div>
     </div>
@@ -256,17 +266,17 @@
 
 <section id="privacy" class="sec alt" aria-labelledby="privacy-h">
   <div class="wrap">
-    <div class="sec-head"><span class="no">06 · 개인정보</span><h2 id="privacy-h">주민등록번호는 AI 대화에 실리지 않습니다</h2><p>계산·계약 도구는 주민등록번호를 받지 않습니다. 신고서처럼 꼭 필요한 곳은 명단을 파일 경로로만 받아 도구가 직접 읽습니다.</p></div>
+    <div class="sec-head"><span class="no">06 · 개인정보</span><h2 id="privacy-h">고객 문서는 공개 원격에 올리지 마세요</h2><p>계산·계약 도구는 주민등록번호를 받지 않습니다. 신고서처럼 꼭 필요한 곳은 명단을 파일 경로로만 받아 도구가 직접 읽습니다.</p></div>
     <div class="vault">
       <div class="diagram" aria-label="데이터가 머무는 곳 그림">
         <div style="font-weight:700">내 PC에 설치했을 때</div>
         <div class="box"><h4>명단·서류</h4><span class="chip lock">신고서 명단 파일(peopleFile)</span><span class="chip lock">신고서 PDF</span><span class="chip lock">취업규칙 본문·파일</span><span class="chip lock">계약서 파일</span></div>
-        <div class="box out"><h4>설치판에서 밖으로 나가는 것은 세 가지뿐</h4><ol><li>사업자등록번호로 관할 지사를 찾을 때 그 번호만 일의 무늬로 보냅니다. 주소로 찾으면 아무것도 나가지 않습니다.</li><li>팩스·문자는 본인 팝빌 계정으로 보냅니다.</li><li>법제처에는 법령명·날짜·판 번호만 묻습니다.</li></ol></div>
-        <div class="box out"><h4>원격 주소로 쓸 때</h4><p style="margin:0">도구에 넣는 값이 일의 무늬 서버로 전송돼 계산됩니다. 주민등록번호를 받는 도구는 원격 주소에 없습니다.</p></div>
-        <p style="margin:16px 0 0"><span class="x">✕</span> 일의 무늬는 입력값을 저장하거나 모으지 않습니다</p>
+        <div class="box out"><h4>설치판에서도 외부 서비스에 연결되는 경우</h4><ol><li>사업자등록번호로 관할 지사를 찾을 때 그 번호만 일의 무늬로 보냅니다. 주소로 찾으면 아무것도 나가지 않습니다.</li><li>팩스·문자는 본인 팝빌 계정으로 보냅니다.</li><li>법령 조회는 법제처 API를 사용합니다. 특히 상황 검색은 입력 문구를 그대로 보낼 수 있으니 이름·회사명·사건 내용이 담긴 문구를 입력하지 마세요.</li></ol></div>
+        <div class="box out"><h4>원격 주소로 쓸 때</h4><p style="margin:0">입력이 일의 무늬 서버로 전송됩니다. 공개 원격 Office는 가상 표본·작은 서식 시험용으로, HTTP 요청 64 KiB와 디코딩한 입력 파일 45 KiB, 파일 출력 5 MiB 한도가 적용됩니다. 고객 파일을 올리지 마세요.</p></div>
+        <p style="margin:16px 0 0"><span class="x">✕</span> 읽은 문서 내용이나 도구 결과가 AI 앱의 대화에 표시될 수 있습니다</p>
       </div>
       <div>
-        <div class="note tip"><h4>응답에서도 가립니다</h4><p>도구 응답에 주민등록번호 모양이 섞이면 나가기 전에 가립니다. 근로계약서 점검은 입력에 주민등록번호 모양이 있으면 점검하지 않습니다.</p></div>
+        <div class="note tip"><h4>문서·응답을 보내기 전에 확인</h4><p>도구가 일부 주민등록번호 모양을 차단하거나 가리더라도 모든 이름·금액·식별정보를 걸러내지는 못합니다. AI 앱에 전달되기 전 직접 확인하세요.</p></div>
         <div class="note amber" style="margin-top:14px"><h4>보내기 전에 미리보기</h4><p>팩스·문자는 AI가 보내기 표시(<code>confirm: true</code>)를 넣어 부른 호출에서만 실제로 나가고, 그 전에는 미리보기만 돌려줍니다. 이 표시는 AI가 넣는 값이니 AI 앱의 도구 승인 창을 켜 두고 미리보기를 읽은 뒤 승인하세요. 문자 본문에 주민등록번호 모양이 있으면 보내지 않습니다.</p></div>
       </div>
     </div>
@@ -277,9 +287,9 @@
   <div class="wrap">
     <div class="sec-head"><span class="no">07 · 문제 해결</span><h2 id="trouble-h">안 될 때 먼저 볼 것</h2></div>
     <details class="qa"><summary>Claude Desktop에 도구가 안 보여요</summary><div class="a"><p>설정 파일을 고친 뒤 Claude Desktop을 완전히 껐다 켜야 합니다. Windows에서 npx를 못 찾는 경우가 많으니 위의 <code>cmd /c</code> 설정으로 바꿔 보세요.</p></div></details>
-    <details class="qa"><summary>서버가 뜨지 않고 묶음 목록만 나와요</summary><div class="a"><p>없는 묶음 이름을 넣은 경우입니다. 묶음 이름은 <code>nhis</code>·<code>popbill</code>·<code>contract</code>·<code>calc</code>·<code>leave</code>·<code>tax</code>·<code>duties</code>·<code>work-rules</code>·<code>nosa</code>·<code>forms</code>·<code>docs</code>·<code>law</code>입니다. <code>fax</code>·<code>sms</code>는 <code>popbill</code>로 받습니다.</p><div class="cmd"><pre><code>npx -y k-labor --help</code></pre><button type="button" class="copy">복사</button></div></div></details>
+    <details class="qa"><summary>서버가 뜨지 않고 묶음 목록만 나와요</summary><div class="a"><p>없는 묶음 이름을 넣은 경우입니다. 묶음 이름은 <code>nhis</code>·<code>popbill</code>·<code>contract</code>·<code>calc</code>·<code>leave</code>·<code>tax</code>·<code>duties</code>·<code>work-rules</code>·<code>nosa</code>·<code>forms</code>·<code>docs</code>·<code>law</code>·<code>office</code>입니다. <code>fax</code>·<code>sms</code>는 <code>popbill</code>로 받습니다.</p><div class="cmd"><pre><code>npx -y k-labor@0.3.3 --help</code></pre><button type="button" class="copy">복사</button></div></div></details>
     <details class="qa"><summary>Node 버전 오류가 나요</summary><div class="a"><p><code>node -v</code>가 <code>v20</code>보다 낮으면 nodejs.org에서 LTS 판으로 올립니다.</p></div></details>
-    <details class="qa"><summary>원격 주소에 없는 도구가 있어요</summary><div class="a"><p>정상입니다. 원격 주소에는 계산·점검 도구 26개만 있습니다. 건강보험 신고(관할 지사 찾기 포함)·팩스·문자·취업규칙·법령·한글 문서·법령·판례 조회 묶음 전체, 근로계약서 파일 저장, 노사협의회 서류·기록, 모성보호 서식 칸 검사·파일은 내 PC 설치판에만 있습니다. 이것들이 필요하면 내 PC에 설치하세요.</p></div></details>
+    <details class="qa"><summary>원격 주소에 없는 도구가 있어요</summary><div class="a"><p>정상입니다. 원격 주소에는 공개 도구 37개만 있습니다. 육아기 근로시간 단축 급여, 법제처 조회, 로컬 파일 경로는 원격으로 쓸 수 없습니다. Office 원격은 작은 가상 표본 시험용입니다. 나머지는 PC 설치판을 쓰세요.</p></div></details>
     <details class="qa"><summary>팩스가 안 나가요</summary><div class="a"><p>응답에 빠진 값이 적혀 있습니다. 발신번호가 팝빌에 등록돼 있는지, <code>POPBILL_IS_TEST</code>가 기본값(테스트환경)으로 남아 있지 않은지 확인하세요.</p></div></details>
   </div>
 </section>
@@ -366,7 +376,7 @@
     copyBtn.disabled = false;
     // "--"·"a,b" 는 따옴표로 감싼다 — PowerShell(claude.ps1)에서 맨 -- 는 빠지고 a,b 는 배열로 갈린다. bash·cmd 에서도 같은 뜻.
     var groups = every ? '' : ' --groups "' + on.map(function (k) { return k.dataset.g; }).join(',') + '"';
-    cmd.textContent = 'claude mcp add --scope user k-labor "--" npx -y k-labor mcp' + groups;
+    cmd.textContent = 'claude mcp add --scope user k-labor "--" npx -y k-labor@0.3.3 mcp' + groups;
   }
   keys.forEach(function (k) {
     k.addEventListener('click', function () {
