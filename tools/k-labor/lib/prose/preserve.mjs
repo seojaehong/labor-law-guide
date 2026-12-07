@@ -533,36 +533,28 @@ function changeRate(bu, au, pairs, hunks, entries) {
 // ── 낱말 단위 항목(수치·인용·용어) — 무리 안 순서열을 견준다. tok = { key, u, start, len, disp?, quote? }
 // 같은 값끼리 앞에서부터 맞추고, 남은 before = 빠짐, 남은 after = 더해짐, 같은 무리의 빠짐·더해짐은 차례로 짝지어 바뀜.
 // 다 맞았는데 차례가 다르면 자리 바뀜(reordered) 하나
-function unmatchedTokens(before, after, field) {
-  const queues = new Map();
-  // Collect indexes backwards so pop() consumes duplicates in source order.
-  for (let k = before.length - 1; k >= 0; k--) {
-    const key = before[k][field];
-    if (key === undefined) continue;
-    const queue = queues.get(key);
-    if (queue) queue.push(k);
-    else queues.set(key, [k]);
-  }
-  const used = new Uint8Array(before.length);
-  const added = after.filter((token) => {
-    const queue = queues.get(token[field]);
-    if (!queue?.length) return true;
-    used[queue.pop()] = 1;
-    return false;
-  });
-  return [before.filter((_, k) => !used[k]), added];
-}
-
 function seqDiff(groups, tokB, tokA, order = true) {
   const out = [];
   for (const g of groups) {
     const sb = g.b.flatMap((i) => tokB[i] ?? []);
     const sa = g.a.flatMap((j) => tokA[j] ?? []);
     if (!sb.length && !sa.length) continue;
-    // Reserve equal amounts with the same item label before value-only matching.
-    const [before, after] = sb.some((t) => t.labeledAmount) && sa.some((t) => t.labeledAmount)
-      ? unmatchedTokens(sb, sa, 'labeledAmount') : [sb, sa];
-    const [removed, added] = unmatchedTokens(before, after, 'key');
+    const q = new Map();
+    // Collect indexes backwards so pop() consumes duplicates in source order.
+    for (let k = sb.length - 1; k >= 0; k--) {
+      const key = sb[k].key;
+      const l = q.get(key);
+      if (l) l.push(k);
+      else q.set(key, [k]);
+    }
+    const usedB = new Uint8Array(sb.length);
+    const added = [];
+    for (const t of sa) {
+      const l = q.get(t.key);
+      if (l?.length) usedB[l.pop()] = 1;
+      else added.push(t);
+    }
+    const removed = sb.filter((_, k) => !usedB[k]);
     const n = Math.max(removed.length, added.length);
     for (let k = 0; k < n; k++) {
       if (k < removed.length && k < added.length) out.push({ kind: 'changed', b: removed[k], a: added[k] });
@@ -649,20 +641,9 @@ function numbersOf(units) {
     if (u.block) return null;
     const out = [];
     const head = ENUM_HEAD.exec(u.raw)?.[0].length ?? 0;
-    let previousEnd = 0;
     for (const m of u.raw.matchAll(NUM_RX)) {
       const len = m[0].trimEnd().length;
-      if (len && m.index + len > head) {
-        const key = numKey(m.groups);
-        const token = { key, u: -1, start: m.index, len };
-        if (['원', '달러', '엔', '유로'].includes(m.groups.unit?.trim())) {
-          const prefix = u.raw.slice(previousEnd, m.index);
-          const label = norm(prefix.slice(prefix.lastIndexOf(',') + 1));
-          if (/\p{L}/u.test(label)) token.labeledAmount = `${key}:${label}`;
-        }
-        out.push(token);
-      }
-      previousEnd = m.index + len;
+      if (len && m.index + len > head) out.push({ key: numKey(m.groups), u: -1, start: m.index, len });
     }
     return out;
   });
