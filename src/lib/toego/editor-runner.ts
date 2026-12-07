@@ -17,7 +17,6 @@ export function createEditorRunner(engine: Engine, version: string) {
   let nextId = 0;
   let running: number | undefined;
   let booting = true;
-  let restartOnCheck = false;
   let disposed = false;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let pending: { request: CheckRequest; signal?: AbortSignal; resolve: (result?: ToegoResult) => void;
@@ -48,20 +47,9 @@ export function createEditorRunner(engine: Engine, version: string) {
     const job = pending;
     if (!job || booting || running !== undefined || disposed) return;
     if (job.signal?.aborted) { cancelPending(); return; }
-    if (restartOnCheck) {
-      restartOnCheck = false;
-      startWorker();
-      return;
-    }
     if (worker) {
       running = job.request.id;
-      deadline = setTimeout(() => {
-        if (running !== job.request.id || disposed) return;
-        if (!job.signal?.aborted && pending?.request.id === running) { fallback(); return; }
-        stopWorker();
-        restartOnCheck = true;
-        dispatch();
-      }, CHECK_TIMEOUT);
+      deadline = setTimeout(fallback, CHECK_TIMEOUT);
       try { worker.postMessage(job.request); }
       catch { fallback(); }
       return;
@@ -70,34 +58,30 @@ export function createEditorRunner(engine: Engine, version: string) {
     try { job.resolve(checkText(engine, job.request.input)); }
     catch (error) { job.reject(error); }
   }
-  function startWorker() {
-    booting = true;
-    try {
-      worker = new Worker(`/toego-editor-worker.${version}.js`, { type: 'module' });
-      deadline = setTimeout(fallback, STARTUP_TIMEOUT);
-      worker.onmessage = ({ data }: MessageEvent<CheckReply>) => {
-        if ('ready' in data) {
-          if (data.version !== version) { fallback(); return; }
-          if (!booting) return;
-          clearTimeout(deadline);
-          booting = false;
-          markReady();
-        } else {
-          if (data.id !== running || booting) return;
-          clearTimeout(deadline);
-          running = undefined;
-          if (pending?.request.id === data.id) {
-            if ('error' in data) pending.reject(new Error(data.error));
-            else pending.resolve(data.result);
-            pending = undefined;
-          }
+  try {
+    worker = new Worker(`/toego-editor-worker.${version}.js`, { type: 'module' });
+    deadline = setTimeout(fallback, STARTUP_TIMEOUT);
+    worker.onmessage = ({ data }: MessageEvent<CheckReply>) => {
+      if ('ready' in data) {
+        if (data.version !== version) { fallback(); return; }
+        if (!booting) return;
+        clearTimeout(deadline);
+        booting = false;
+        markReady();
+      } else {
+        if (data.id !== running || booting) return;
+        clearTimeout(deadline);
+        running = undefined;
+        if (pending?.request.id === data.id) {
+          if ('error' in data) pending.reject(new Error(data.error));
+          else pending.resolve(data.result);
+          pending = undefined;
         }
-        dispatch();
-      };
-      worker.onerror = worker.onmessageerror = fallback;
-    } catch { fallback(); }
-  }
-  startWorker();
+      }
+      dispatch();
+    };
+    worker.onerror = worker.onmessageerror = fallback;
+  } catch { stopWorker(); }
   return {
     ready,
     checkSync: (input: CheckInput) => checkText(engine, input),

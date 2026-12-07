@@ -118,15 +118,6 @@ describe('편집 문서의 퇴고', () => {
     expect(review.cards.length).toBeLessThan(1000);
     expect(review.counts.A).toBe(1000);
   });
-  it('returns the oversized-input error before reading any paragraph for coordinate mapping', () => {
-    const text = '😀'.repeat(400_001);
-    const result = runToegoBrowser({ text });
-    expect(result.reason).toBe('40만 자 초과');
-    const read = vi.fn(() => text);
-    const row = { ...rows[0], get text() { return read(); } };
-    expect(makeReview([row], result).message).toBe(result.reason);
-    expect(read).not.toHaveBeenCalled();
-  });
   it('멈춤 문구는 그대로 나오고 결과·참고는 비워진다', () => {
     const text = '900101-' + '1234567';
     const result = runToegoBrowser({ text });

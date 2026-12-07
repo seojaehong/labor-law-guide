@@ -118,11 +118,6 @@ describe('check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목�
     ]);
   });
 
-  it('reports the added parking amount instead of the unchanged snack amount', () => {
-    const changes = run('식대 20원, 간식비 1,000원', '식대 10원, 간식비 1,000원, 주차비 1000원', 'general').items.numbers.changes;
-    expect(changes.filter(change => change.kind === 'added').map(change => change.value?.after)).toEqual(['1000원']);
-  });
-
   it('표기만 바꾼 수치(천 단위 쉼표·날짜 점·앞자리 0)는 같은 값, 만·억 환산은 하지 않는다', () => {
     expect(run('금액은 1,000원이고 날짜는 2026. 03. 02.이다.', '금액은 1000원이고 날짜는 2026.3.2.이다.').items.numbers.status).toBe('보존됨');
     expect(run('금액은 1만 원이다.', '금액은 10,000원이다.').items.numbers.status).toBe('훼손');

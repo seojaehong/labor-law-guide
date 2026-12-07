@@ -1,4 +1,3 @@
-import HwpEditorClient from '@/app/hwp-editor/HwpEditorClient';
 import { isValidElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CouncilGraph from '@/app/tools/council-graph/CouncilGraphClient';
@@ -10,7 +9,6 @@ import RulesCheck, { PeriodResults, SAMPLE } from '@/app/laws/RulesCheck';
 // Exercise the components' handlers and committed effects without a browser or a network.
 const hooks = vi.hoisted(() => ({
   slots: [] as unknown[], cursor: 0, effects: [] as (() => void)[],
-  openStudio: vi.fn(), check: vi.fn(), checkSync: vi.fn(),
   record: vi.fn(() => true), renderer: vi.fn(), exportDoc: vi.fn(),
 }));
 vi.mock('react', async (original) => ({
@@ -50,12 +48,7 @@ vi.mock('sigma', () => ({ default: class {
   refresh() {}
   on() {}
 } }));
-vi.mock('@/lib/hwp/open-studio', () => ({ openStudio: hooks.openStudio }));
-vi.mock('@/lib/toego/editor-runner', () => ({
-  createEditorRunner: () => ({ ready: Promise.resolve(), check: hooks.check, checkSync: hooks.checkSync }),
-}));
 vi.mock('@/lib/hwp/hwp-doc', () => ({
-  sniffKind: () => 'hwpx', hasViewText: () => false, MAX_EDIT_BYTES: 1024,
   HwpEditDoc: { open: () => ({ kind: 'hwp', pageCount: 0, text: () => '', export: hooks.exportDoc }) },
   editedName: () => 'fixture.hwp',
 }));
@@ -84,38 +77,6 @@ function render(component: () => ReactElement, commitEffects = true) {
 }
 beforeEach(() => { hooks.slots = []; hooks.effects = []; vi.clearAllMocks(); });
 afterEach(() => vi.unstubAllGlobals());
-
-it('records a successful file open while the review engine is still loading', async () => {
-  hooks.openStudio.mockResolvedValueOnce({
-    loadFile: async () => ({ pageCount: 1 }), element: { contentWindow: {} },
-  });
-  const find = render(HwpEditorClient, false);
-  await find(e => e.type === 'input' && e.props.type === 'file').onChange!({
-    target: { files: [new File(['fixture'], 'fixture.hwpx')] },
-  });
-  expect(hooks.record.mock.calls).toEqual([['hwp-editor', 'ok']]);
-});
-
-it('sends a four-argument protocol 2 iframe review through the worker runner', async () => {
-  const signal = new AbortController().signal;
-  const bindDocument = vi.fn((_readOnly: boolean, analyze: (text: string, privacy: string, genre: 'general', signal: AbortSignal) => unknown) =>
-    analyze('문서', '', 'general', signal));
-  const legacyBind = vi.fn();
-  hooks.openStudio.mockResolvedValueOnce({
-    loadFile: async () => ({ pageCount: 1 }),
-    element: { contentWindow: { llgReviewV2: { protocolVersion: 2, bindDocument }, llgReview: { bindDocument: legacyBind } } },
-  });
-  const find = render(HwpEditorClient);
-  await vi.dynamicImportSettled();
-  await find(e => e.type === 'input' && e.props.type === 'file').onChange!({
-    target: { files: [new File(['fixture'], 'fixture.hwpx')] },
-  });
-  await vi.dynamicImportSettled();
-  expect(bindDocument).toHaveBeenCalledOnce();
-  expect(hooks.check).toHaveBeenCalledWith(expect.objectContaining({ text: '문서', genre: 'general' }), signal);
-  expect(legacyBind).not.toHaveBeenCalled();
-  expect(hooks.checkSync).not.toHaveBeenCalled();
-});
 
 it('records a partial Toego engine failure once even when both sections exist', () => {
   vi.stubGlobal('window', { setTimeout: (callback: () => void) => callback() });

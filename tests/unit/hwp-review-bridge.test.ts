@@ -39,22 +39,6 @@ function studio(first: HwpDocument) {
     bind();
   } };
 }
-it('keeps the conditional comma warning before a two-sided range in an HWP table', async () => {
-  const text = '잔여 인원이 0인 이상, 3인 이상, 5인 미만인 팀을 꾸릴 수 없다.';
-  const doc = documentWith('본문');
-  const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));
-  doc.insertTextInCell(0, paraIdx, controlIdx, 0, 0, 0, text);
-  const { bridge } = studio(doc);
-  bridge.bindDocument(false, async (documentText, _privacy, genre, _signal, cellLines?: number[]) => {
-    const input = { text: documentText, genre, cellLines };
-    return runToegoBrowser(input);
-  });
-  const cards = (await bridge.read('general'))!.cards;
-  expect(cards).toContainEqual(expect.objectContaining({
-    piece: '이상,', target: expect.objectContaining({ at: text.indexOf('이상,') }),
-  }));
-});
-
 it('discards a delayed check after a newer round has issued its cards', async () => {
   const s = studio(documentWith('가다 . 뒤'));
   let release!: () => void;

@@ -59,11 +59,8 @@ function replacementFor(mark: Mark) {
   if (mark.check === 'punct' && mark.basis === '§4 띄어쓰기' && /^ +,$/.test(mark.piece)) return ',';
 }
 
-export function makeReview(rows: IndexedPara[], result: ToegoResult, text?: string) {
-  if (!result.ok) return { cards: [] as ReviewCard[], advisories: [], counts: { A: 0, B: 0, note: 0 },
-    notes: [], limited: false, displayedOnly: false, ok: false, message: result.reason ?? result.error };
-  text ??= joinParagraphs(rows);
-  const notes = result.prose?.notes ?? [];
+export function makeReview(rows: IndexedPara[], result: ToegoResult, text = joinParagraphs(rows)) {
+  const notes = result.ok ? result.prose?.notes ?? [] : [];
   const offsets = codePointOffsets(text);
   const { marks, advisories, counts, limited, displayedOnly } = reviewLocations(text, result, offsets);
   const starts = paragraphStarts(rows);
@@ -71,6 +68,6 @@ export function makeReview(rows: IndexedPara[], result: ToegoResult, text?: stri
     ...mark, target: reviewRange(rows, mark.start, mark.end, starts, offsets), replacement: replacementFor(mark),
   }));
   return { cards, advisories, counts: { ...counts, note: notes.length }, notes, limited, displayedOnly,
-    ok: true, message: undefined };
+    ok: result.ok, message: result.ok ? undefined : result.reason ?? result.error };
 }
 

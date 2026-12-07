@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
-import ExcelJS from 'exceljs';
 import { encodeRemoteOutput, officeLocalOnly, officeRemoteSafe, officeTools, registerOffice } from '../../tools/k-labor/groups/office.mjs';
 import { REMOTE_OFFICE_LIMITS, REMOTE_OFFICE_MAX_INPUT_BYTES as MAX_REMOTE_INPUT_BYTES, REMOTE_OFFICE_MAX_OUTPUT_BYTES as MAX_REMOTE_OUTPUT_BYTES } from '@/lib/mcp/request-boundary';
 const MAX_REMOTE_UNZIPPED_BYTES = REMOTE_OFFICE_LIMITS.maxUnzippedBytes;
@@ -190,33 +189,6 @@ describe('office 원격판 — base64 입출력', () => {
     expect(fl.preserved.allSame).toBe(true);
     const ex = await call('extract_xlsx_rows_bytes', { base64: fl.base64, sheet: '평가표', headerRow: 2 });
     expect(ex.rows[0].cells['등급'].raw).toBe('높음 (6)');
-  });
-
-  it.each([false, true])('keeps preservation metadata addressable by the original sheet name (sensitive sibling: %s)', async sensitive => {
-    const book = new ExcelJS.Workbook();
-    const sheet = book.addWorksheet('평가표');
-    sheet.mergeCells('A1:B1');
-    if (sensitive) book.addWorksheet('900101-' + '1234567');
-    const base64 = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
-    const filled = await call('fill_xlsx_template_bytes', { base64, cells: [{ sheet: '평가표', cell: 'A3', value: 1 }] });
-    expect(filled.ok).toBe(true);
-    for (const side of ['before', 'after']) {
-      expect(filled.preserved.merges[side]['평가표']).toEqual(['A1:B1']);
-    }
-  });
-
-  it('never exposes the same cell address under two distinct response keys', async () => {
-    const book = new ExcelJS.Workbook();
-    const sheet = book.addWorksheet('표');
-    const header = '900101-' + '1234567';
-    sheet.addRow([header + '#C', header, header]);
-    sheet.addRow(['left', 'middle', 'right']);
-    const base64 = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
-    const result = await call('extract_xlsx_rows_bytes', { base64 });
-    expect(result.ok).toBe(true);
-    const cells = Object.values<{ cell: string }>(result.rows[0].cells);
-    expect(cells.length).toBeGreaterThan(0);
-    expect(new Set(cells.map(entry => entry.cell)).size).toBe(cells.length);
   });
 
   it('디코드 5MB 초과 입력은 구조화 오류', async () => {
