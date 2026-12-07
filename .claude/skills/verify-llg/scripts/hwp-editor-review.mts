@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Locator, Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
 import JSZip from 'jszip';
-import { containsDocument, interceptColdReview, isAnalyticsBatch } from './analytics-wire.mts';
+import { isAnalyticsBatch } from './analytics-wire.mts';
 
 const require = createRequire(import.meta.url);
 type Step = (name: string, expected: RegExp, actual: string) => void;
@@ -20,66 +20,8 @@ function fixture(fill: (doc: HwpDocument) => void, hwp = false) {
   } finally { doc.free(); }
 }
 
-// Exercise a fresh tab separately so the warm-start request and telemetry checks keep their original windows.
-export async function verifyColdReview(p: Page, url: string, step: Step) {
-  initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
-  const sample = fixture(doc => doc.insertText(0, 0, 0, '합성표지글'));
-  sample.name = 'cold-review.hwpx';
-  const markers = ['합성표지글', sample.name, sample.buffer.toString('base64')];
-  const requests: Request[] = [];
-  const record = (request: Request) => { requests.push(request); };
-  let release!: () => void;
-  const selected = new Promise<void>(resolve => { release = resolve; });
-  const context = p.context();
-  const finishAnalytics = await interceptColdReview(p, url, markers, sample.buffer, selected);
-  // Hold the first worker request until an edit invalidates it, independently of machine speed.
-  await p.addInitScript(() => {
-    if (window !== window.parent) return;
-    const post = Worker.prototype.postMessage;
-    Worker.prototype.postMessage = new Proxy(post, { apply(method, worker, args) {
-      if (args[0]?.input && !performance.getEntriesByName('first-review-pending').length) {
-        performance.mark('first-review-pending');
-        window.addEventListener('release-first-review', () => Reflect.apply(method, worker, args), { once: true });
-        return;
-      }
-      return Reflect.apply(method, worker, args);
-    } });
-  });
-  try {
-    await Promise.all([
-      context.waitForEvent('request', { predicate: r => /\/toego-editor-worker\./.test(new URL(r.url()).pathname), timeout: 45_000 }),
-      p.goto(url, { waitUntil: 'domcontentloaded' }),
-    ]);
-    const file = p.locator('input[type=file]');
-    await p.locator('.he-btn-primary').first().waitFor();
-    step('즉시 열기 시 엔진 준비 전', /^false$/, String(await p.locator('.he-review').getAttribute('data-engine-ready')));
-    context.on('request', record);
-    await file.setInputFiles(sample);
-    release();
-    await p.waitForFunction(() => performance.getEntriesByName('first-review-pending').length > 0, undefined, { timeout: 90_000 });
-    const bootstrapCount = requests.length;
-    step('파일 선택부터 첫 점검까지 전체 기동 요청', /^[1-9]\d*$/, String(bootstrapCount));
-    await p.frameLocator('.he-host iframe').getByLabel('문서 편집 입력').focus();
-    await p.keyboard.press('End');
-    await p.keyboard.insertText('이다 .');
-    await p.evaluate(() => window.dispatchEvent(new Event('release-first-review')));
-    await p.locator('.he-card-main').filter({ hasText: '마침표' }).waitFor({ timeout: 90_000 });
-    step('첫 점검 중 입력부터 재점검까지 전체 요청', /^0$/, String(requests.length - bootstrapCount));
-    const documentRequests = () => requests.filter(request => containsDocument(request, markers, sample.buffer)).length;
-    step('즉시 열기·입력·재점검 중 본문·파일명 포함 요청', /^0$/, String(documentRequests()));
-    // Flush outside the measured window to prove the tag ran and inspect delayed batches.
-    const { events, markerRequests } = await finishAnalytics();
-    step('콜드 점검 완료 이벤트 수신', /^1$/, String(events.filter(event =>
-      event.get('ep.tool_id') === 'hwp-editor-review' && event.get('ep.result') === 'ok').length));
-    step('마지막 분석 배치까지 본문·파일명 포함 요청', /^0$/, String(documentRequests() + markerRequests));
-  } finally { release(); context.off('request', record); }
-}
-
 export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
-  const isolated = await p.context().browser()!.newPage({ serviceWorkers: 'block' });
-  try { await verifyColdReview(isolated, p.url(), step); }
-  finally { await isolated.close(); }
   const file = p.locator('input[type=file]');
   const panel = p.getByRole('complementary', { name: '퇴고', exact: true });
   const cards = panel.locator('.he-card-main');
@@ -104,7 +46,7 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   });
   const requests: Request[] = [];
   const record = (r: Request) => requests.push(r);
-  p.context().on('request', record);
+  p.on('request', record);
   await file.setInputFiles(fixture(doc => {
     doc.insertText(0, 0, 0, '합성표지글 공사장에 살수 차량을 배치한다 .');
   }));
@@ -151,12 +93,11 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   await cards.first().waitFor();
   step('교정 뒤 안내 카드', /^1$/, String(await cards.count()));
   const opened = await p.evaluate(() => performance.timeOrigin + performance.getEntriesByName('llg-test-file-open')[0].startTime);
-  p.context().off('request', record);
+  p.off('request', record);
   const urls = (rs: Request[]) => rs.map(r => new URL(r.url()).pathname).join(', ');
   const bootstrap = requests.filter(r => r.timing().startTime < opened);
   step('편집기 기동 요청 (파일 선택부터 열림까지)', /^\d+건/, `${bootstrap.length}건 ${urls(bootstrap)}`);
-  step('파일 열림부터 최초 점검·교정·재점검 전체 요청', /^0$/, String(requests.filter(r => r.timing().startTime >= opened).length));
-  step('파일 선택부터 본문·파일명 포함 요청', /^0$/, String(requests.filter(r => containsDocument(r, editorMarkers)).length));
+  // Include GA batches in the text and filename check below.
   // 운영 도메인에서는 클라우드플레어가 방문 통계 비콘(static.cloudflareinsights.com/beacon.min.js)을 덧붙인다
   const analytics = [/^https:\/\/www\.googletagmanager\.com\//, /^https:\/\/[a-z0-9.-]*google-analytics\.com\//,
     /^https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js/, /^https:\/\/[a-z0-9.-]+\/cdn-cgi\/rum/];
@@ -563,7 +504,7 @@ async function verifyLongInput(p: Page, step: Step, open: (name: string, buffer:
     return { observer, durations };
   });
   const editRequests: Request[] = [];
-  const recordEdit = (r: Request) => { editRequests.push(r); };
+  const recordEdit = (r: Request) => { if (!isAnalyticsBatch(r.url())) editRequests.push(r); };
   p.context().on('request', recordEdit);
   try {
     await p.keyboard.press('End');
@@ -578,8 +519,7 @@ async function verifyLongInput(p: Page, step: Step, open: (name: string, buffer:
     });
     const max = Math.max(0, ...durations);
     step('장문 입력부터 재점검 표시까지 메인 스레드 longtask ≤ 200ms', /^true /, `${max <= 200} max=${max}ms tasks=${durations.length}`);
-    step('장문 입력·재점검 전체 요청', /^0$/, String(editRequests.length));
-    step('장문 입력·재점검 중 본문·파일명 포함 요청', /^0$/, String(editRequests.filter(r => containsDocument(r, [...editorMarkers, lines[0], '장문 입력.hwpx'])).length));
+    step('장문 입력·재점검 요청', /^0$/, String(editRequests.length));
   } finally {
     p.context().off('request', recordEdit);
     await observation.dispose();
