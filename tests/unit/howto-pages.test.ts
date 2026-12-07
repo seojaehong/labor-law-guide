@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bannedHits } from '@/lib/tool-kit/banned';
 import { AI_PACKAGES } from '@/content/ai-tools';
 import { publishedCatalog } from './k-labor-published';
@@ -9,6 +9,13 @@ import { publishedCatalog } from './k-labor-published';
 const PAGES = ['gov-login', 'k-labor'];
 const read = (slug: string) => readFileSync(join(process.cwd(), 'public/howto', slug, 'index.html'), 'utf8');
 const text = (html: string) => html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+
+// A source checkout (including CI archives) may have no release tags.
+vi.mock('node:child_process', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return { ...actual, execFileSync: (file: string, args: string[], options: { encoding: 'utf8' }) =>
+    file === 'git' && args[0] === 'tag' ? '' : actual.execFileSync(file, args, options) };
+});
 
 const release = await publishedCatalog();
 
@@ -29,7 +36,10 @@ describe('도구 안내 페이지', () => {
 
   it('개인정보 안내에 응답 텍스트의 가림 범위와 반환 파일의 원본 셀 값을 명시한다', () => {
     const privacy = /<section id="privacy"[\s\S]*?<\/section>/.exec(read('k-labor'))?.[0];
-    expect(privacy).toMatch(/응답 텍스트에서만[^<.]*가립니다/);
+    expect(privacy).toContain('문자열 값에서는 주민등록번호 모양을 가립니다');
+    expect(privacy).toContain('시트 이름이나 열 제목');
+    expect(privacy).toContain('숫자로 저장한 셀과 수식의 계산 결과');
+    expect(privacy).not.toContain('응답 텍스트에서만 가립니다');
     expect(privacy).toMatch(/돌려받은 엑셀 파일에는[^<.]*원본 셀 값이 그대로 남습니다/);
   });
 
@@ -73,7 +83,7 @@ describe('도구 안내 페이지', () => {
   const keys = () =>
     [...read('k-labor').matchAll(/data-g="([\w-]+)" data-n="(\d+)" data-r="(\d+)"/g)].map(([, g, n, r]) => ({ g, n: Number(n), r: Number(r) }));
 
-  it('게시 태그의 묶음별 도구 이름과 원격 수가 안내와 일치한다', () => {
+  it('게시 패키지의 묶음별 이름 및 현재 HTTP 등록 도구 수가 안내와 일치한다', () => {
     const html = read('k-labor');
     const lists = [...html.matchAll(/<details data-tools="([\w-]+)">([\s\S]*?)<\/details>/g)];
     expect(Object.keys(release.groups).length).toBeGreaterThan(0);
@@ -96,6 +106,8 @@ describe('도구 안내 페이지', () => {
     expect(html).toContain(`<b>${n}개</b><span>${keys().length}개 묶음`);
     expect(html).toContain(`<b>${r}개</b>`);
     expect(r).toBe(release.remote.length);
+    const installed = Object.values(release.groups).flat();
+    expect([...release.remote].sort()).toEqual(installed.filter(name => release.remote.includes(name)).sort());
     expect(r).toBe(AI_PACKAGES.find((p) => p.id === 'k-labor')!.remoteTools);
   });
 

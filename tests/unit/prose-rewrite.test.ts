@@ -375,6 +375,14 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
     expect(accesses).toBeLessThanOrEqual(4 * size);
   });
 
+  function withinCpuBudget(smallMs: number, largeMs: number) {
+    return largeMs < 8000 && largeMs < 24 * smallMs + 250;
+  }
+
+  it('rejects a slow maximum input even when the growth ratio passes', () => {
+    expect(withinCpuBudget(3000, 24000)).toBe(false);
+  });
+
   // Measure worker CPU time to exclude time spent waiting for other test files.
   // An eightfold input should stay below quadratic growth (64x).
   it('40만 자 × 2(문장 일부만 바꿈·통째로 다름·긴 한 줄·닫히지 않는 따옴표)도 빨리 끝난다', { timeout: 180_000 }, () => {
@@ -400,6 +408,7 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
       (k) => ['[관련 판결] 가\n\n'.repeat(30_000 * k), '[관련 판결] 나\n\n'.repeat(30_000 * k)],
     ];
     const timed = (b: string, a: string) => {
+      // Vitest runs this file in a separate fork, including on Node versions without threadCpuUsage.
       const start = process.cpuUsage();
       const r = run(b, a, 'general');
       const cpu = process.cpuUsage(start);
@@ -410,7 +419,7 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
       const tBig = timed(...mk(1));
       // Allow for CPU timer granularity even on the smallest cases.
       const tSmall = Math.max(timed(...mk(1 / 8)), 1);
-      expect(tBig).toBeLessThan(24 * tSmall + 250);
+      expect(withinCpuBudget(tSmall, tBig), `CPU ms: small=${tSmall} large=${tBig}`).toBe(true);
     }
     const big = mkBig(400_000);
     expect(run(big, mkEdited(big)).items.numbers.status).toBe('훼손');
