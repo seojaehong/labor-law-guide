@@ -46,7 +46,7 @@ export function proseResult(a, set = undefined) {
 /** check_norms 응답 객체(주민번호 검사 뒤) */
 export function normsResult(a) {
   try {
-    return { ok: true, ...checkNorms(a.text, { checks: a.checks, quote: a.quote, warnOnly: a.warnOnly }) };
+    return { ok: true, ...checkNorms(a.text, { checks: a.checks, quote: a.quote, warnOnly: a.warnOnly, cellLines: a.cellLines }) };
   } catch (e) {
     console.error('[check_norms]', stackOnly(e));
     return { ok: false, error: 'NORMS_CHECK_FAILED' };
@@ -76,6 +76,7 @@ const TOEGO_INPUT = z.object({
     checks: NORM_CHECKS_SCHEMA.optional(),
     quote: z.boolean().optional(),
     warnOnly: z.boolean().optional(),
+    cellLines: z.array(z.number().int().positive()).max(400_001).optional(),
   }).strict().optional(),
   // 의미범주는 글을 따로 받을 수 있다(HTML 원고 — 게이트가 말풍선 메모와 태그 뺀 글을 만들어 넘긴다)
   semantic: z.object({ genre: LABEL_SCHEMA.optional(), text: TEXT_SCHEMA.optional() }).strict().optional(),

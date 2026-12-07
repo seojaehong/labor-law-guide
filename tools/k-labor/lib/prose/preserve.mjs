@@ -539,9 +539,12 @@ function seqDiff(groups, tokB, tokA, order = true) {
     const sb = g.b.flatMap((i) => tokB[i] ?? []);
     const sa = g.a.flatMap((j) => tokA[j] ?? []);
     if (!sb.length && !sa.length) continue;
+    let start = 0, endB = sb.length, endA = sa.length;
+    while (start < endB && start < endA && sb[start].key === sa[start].key) start++;
+    while (endB > start && endA > start && sb[endB - 1].key === sa[endA - 1].key) { endB--; endA--; }
     const q = new Map();
     // Collect indexes backwards so pop() consumes duplicates in source order.
-    for (let k = sb.length - 1; k >= 0; k--) {
+    for (let k = endB - 1; k >= start; k--) {
       const key = sb[k].key;
       const l = q.get(key);
       if (l) l.push(k);
@@ -549,12 +552,13 @@ function seqDiff(groups, tokB, tokA, order = true) {
     }
     const usedB = new Uint8Array(sb.length);
     const added = [];
-    for (const t of sa) {
+    for (let k = start; k < endA; k++) {
+      const t = sa[k];
       const l = q.get(t.key);
       if (l?.length) usedB[l.pop()] = 1;
       else added.push(t);
     }
-    const removed = sb.filter((_, k) => !usedB[k]);
+    const removed = sb.slice(start, endB).filter((_, k) => !usedB[start + k]);
     const n = Math.max(removed.length, added.length);
     for (let k = 0; k < n; k++) {
       if (k < removed.length && k < added.length) out.push({ kind: 'changed', b: removed[k], a: added[k] });

@@ -2,21 +2,24 @@ import type { HwpDocument } from '@rhwp/core';
 import { indexParagraphs, paragraphEntries, type IndexedPara, type ParaLoc, type CellStep } from '../../src/lib/hwp/para-index';
 import type { IssuedCard, LegacyReviewBridge, Review, ReviewBridge, ReviewTarget, RevealReviewLine } from '../../src/lib/toego/editor-review';
 import { legacyPrivacyText, readInSlices, reviewPrivacyText } from './review-text';
-import { joinParagraphs, makeReview, REVIEW_PROTOCOL_VERSION } from '../../src/lib/toego/editor-review';
+import { collectCellLines, joinParagraphs, makeReview, REVIEW_PROTOCOL_VERSION } from '../../src/lib/toego/editor-review';
 
 function* indexReview(doc: HwpDocument) {
   const rows: IndexedPara[] = [];
   const words: string[] = [];
   const controls = new Map<ParaLoc, number>();
   let nestedControls = false;
+  const cellLines: number[] = [];
+  let line = 1;
   for (const row of paragraphEntries(doc)) {
     if (row.loc.path.length && row.controls) nestedControls = true;
+    line = collectCellLines(row, line, cellLines);
     rows.push(row);
     words.push(row.text);
     controls.set(row.loc, row.controls);
     yield;
   }
-  return { rows, text: words.join('\n'), controls, nestedControls };
+  return { rows, text: words.join('\n'), controls, nestedControls, cellLines };
 }
 
 interface Position {
@@ -160,7 +163,7 @@ export function installReview(
       if (!index || !isCurrent()) return;
       const privacy = await reviewPrivacyText(doc, isCurrent, index.text, index.nestedControls);
       if (privacy === undefined || !isCurrent()) return;
-      const result = await analyze(index.text, privacy, genre, signal);
+      const result = await analyze(index.text, privacy, genre, signal, index.cellLines);
       if (result && isCurrent()) return issue(makeReview(index.rows, result, index.text), index.controls, documentId);
     },
   };

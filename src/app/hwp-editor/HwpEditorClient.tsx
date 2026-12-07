@@ -8,7 +8,7 @@ import type { RhwpEditor } from '@rhwp/editor';
 import { EDITOR_REVIEW, type ToegoGenre } from '../tools/toego/copy';
 import studioVersion from '@/lib/toego/studio-version.json';
 import workerVersion from '@/lib/toego/worker-version.json';
-import { REVIEW_PROTOCOL_VERSION, joinParagraphs, makeReview, type LegacyReviewBridge, type ReviewBridge } from '@/lib/toego/editor-review';
+import { REVIEW_PROTOCOL_VERSION, collectCellLines, joinParagraphs, makeReview, type LegacyReviewBridge, type ReviewBridge } from '@/lib/toego/editor-review';
 import { createEditorRunner } from '@/lib/toego/editor-runner';
 import ReviewPanel from './ReviewPanel';
 import type { HwpKind } from '@/lib/hwp/hwp-doc';
@@ -121,9 +121,9 @@ export default function HwpEditorClient() {
       const frame = editor.element.contentWindow as (Window & { llgReviewV2?: ReviewBridge; llgReview?: LegacyReviewBridge }) | null;
       const modern = frame?.llgReviewV2;
       if (modern && modern.protocolVersion === REVIEW_PROTOCOL_VERSION) {
-        modern.bindDocument(viewText, (text, privacyText, genre, signal) => {
+        modern.bindDocument(viewText, (text, privacyText, genre, signal, cellLines) => {
           if (!runner.current) throw new Error('Review engine is unavailable');
-          return runner.current.check({ text, privacyText, genre }, signal);
+          return runner.current.check({ text, privacyText, genre, cellLines }, signal);
         });
         setBridge(modern);
       } else {
@@ -132,7 +132,9 @@ export default function HwpEditorClient() {
         legacy?.bindDocument(viewText, (rows, privacyText, genre) => {
           const text = joinParagraphs(rows);
           if (!runner.current) throw new Error('Review engine is unavailable');
-          return makeReview(rows, runner.current.checkSync({ text, privacyText, genre }), text);
+          const cellLines: number[] = [];
+          rows.reduce((line, row) => collectCellLines(row, line, cellLines), 1);
+          return makeReview(rows, runner.current.checkSync({ text, privacyText, genre, cellLines }), text);
         });
         setBridge(legacy);
       }

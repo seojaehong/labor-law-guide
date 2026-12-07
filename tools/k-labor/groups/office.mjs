@@ -707,7 +707,16 @@ function registerOfficeRemote(server) {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
       const r = await fillXlsxTemplate(d.bytes, { ...REMOTE, cells: a.cells, rows: a.rows });
-      return text(remoteOut(r));
+      // Sheet names from the uploaded workbook can occur as object keys. Keep distinct
+      // entries even when several names redact to the same text.
+      const output = remoteOut(r);
+      for (const item of Object.values(output.preserved ?? {})) {
+        if (!item?.before || ![...Object.keys(item.before), ...Object.keys(item.after)].some(name => textHasRrn(name))) continue;
+        for (const side of ['before', 'after']) {
+          item[side] = Object.entries(item[side]).map(([sheet, value]) => ({ sheet, value }));
+        }
+      }
+      return text(output);
     },
   );
 

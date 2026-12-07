@@ -127,6 +127,36 @@ it('coalesces pending input and falls back on a worker load or transport error',
   } finally { runner.dispose(); vi.unstubAllGlobals(); }
 });
 
+it('keeps the latest check on a replacement worker after an aborted check times out', async () => {
+  vi.useFakeTimers();
+  const workers: StubWorker[] = [];
+  class StubWorker {
+    postMessage = vi.fn();
+    terminate = vi.fn();
+    onmessage(_event: { data: CheckReply }) {}
+    constructor() { workers.push(this); }
+  }
+  vi.stubGlobal('Worker', StubWorker);
+  const runToegoBrowser = vi.fn(engine.runToegoBrowser);
+  const runner = createEditorRunner({ ...engine, runToegoBrowser }, version);
+  try {
+    workers[0].onmessage({ data: { ready: true, version } });
+    const old = new AbortController();
+    const first = runner.check(input, old.signal);
+    old.abort();
+    await expect(first).resolves.toBeUndefined();
+    const latest = runner.check({ ...input, text: '최신' });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(runToegoBrowser).not.toHaveBeenCalled();
+    expect(workers[0].terminate).toHaveBeenCalledOnce();
+    expect(workers).toHaveLength(2);
+    workers[1].onmessage({ data: { ready: true, version } });
+    expect(workers[1].postMessage).toHaveBeenCalledWith({ id: 2, input: { ...input, text: '최신' } });
+    workers[1].onmessage({ data: { id: 2, result: { ok: true } } });
+    await expect(latest).resolves.toEqual({ ok: true });
+  } finally { runner.dispose(); vi.unstubAllGlobals(); vi.useRealTimers(); }
+});
+
 it.each(['startup', 'silent check', 'wrong version', 'aborted check'] as const)('recovers from %s', async mode => {
   vi.useFakeTimers();
   const worker = { terminate: vi.fn(), postMessage: vi.fn(), onerror() {}, onmessage(_e: { data: CheckReply }) {} };
@@ -145,7 +175,8 @@ it.each(['startup', 'silent check', 'wrong version', 'aborted check'] as const)(
     } else {
       const last = mode === 'aborted check' ? undefined : runner.check({ ...input, text: '최신' });
       await vi.runAllTimersAsync();
-      expect(worker.terminate).toHaveBeenCalledOnce();
+      // A silent, superseded check gets a replacement; its own startup deadline also expires here.
+      expect(worker.terminate).toHaveBeenCalledTimes(mode === 'silent check' ? 2 : 1);
       await runner.ready;
       expect(await old).toBeUndefined();
       await last;

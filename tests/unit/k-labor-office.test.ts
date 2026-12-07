@@ -191,6 +191,28 @@ describe('office 원격판 — base64 입출력', () => {
     expect(ex.rows[0].cells['등급'].raw).toBe('높음 (6)');
   });
 
+  it('masks numeric sheet names in remote preservation metadata and preserves both workbook sheets', async () => {
+    const names = ['900101-' + '1234567', '900101-' + '1234568'];
+    const mk = await call('make_xlsx_from_spec_bytes', { spec: { sheets: ['표1', '표2', '평가표'].map(name => ({ ...SPEC.sheets[0], name })) } });
+    const zip = await JSZip.loadAsync(Buffer.from(mk.base64, 'base64'));
+    const workbook = 'xl/workbook.xml';
+    zip.file(workbook, (await zip.file(workbook)!.async('string')).replaceAll('표1', names[0]).replaceAll('표2', names[1]));
+    const filled = await call('fill_xlsx_template_bytes', {
+      base64: await zip.generateAsync({ type: 'base64' }), cells: [{ sheet: '평가표', cell: 'A3', value: 1 }],
+    });
+    expect(filled.ok).toBe(true);
+    const { base64, ...metadata } = filled;
+    for (const name of names) expect(JSON.stringify(metadata).includes(name)).toBe(false);
+    for (const side of ['before', 'after']) {
+      const entries = metadata.preserved.merges[side] as { sheet: string; value: string[] }[];
+      expect(entries).toHaveLength(3);
+      expect(entries.map(entry => entry.sheet)).toEqual(['******-*******', '******-*******', '평가표']);
+    }
+    const output = await JSZip.loadAsync(Buffer.from(base64, 'base64'));
+    const xml = await output.file(workbook)!.async('string');
+    for (const name of names) expect(xml).toContain(name);
+  });
+
   it('디코드 5MB 초과 입력은 구조화 오류', async () => {
     const r = await call('inspect_xlsx_bytes', { base64: b64(new Uint8Array(MAX_REMOTE_INPUT_BYTES + 1)) });
     expect(r.ok).toBe(false);

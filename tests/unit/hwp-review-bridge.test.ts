@@ -1,3 +1,5 @@
+import JSZip from 'jszip';
+import { runToego } from '../../tools/k-labor/lib/prose/toego.mjs';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { beforeAll, afterEach, expect, it, vi } from 'vitest';
@@ -78,6 +80,41 @@ it('document replacement and a new review revoke previously issued cards', async
   expect(reopened.documentId).not.toBe(b.documentId);
   expect(s.bridge.select(b)).toBe(false);
 });
+it('keeps quantity lists and conditional clauses distinct in reopened HWPX cells', async () => {
+  const condition = '잔여 인원이 0인 이상, 회의를 열 수 없다';
+  const values = ['5인 이상, 10인 미만', '근로자 5인 이상, 10인 미만', '100제곱미터 이상, 200제곱미터 미만', '1년 6개월 이상, 2년 미만', condition];
+  const zip = await JSZip.loadAsync(readFileSync('tests/fixtures/laws/table-rules.hwpx'));
+  const section = 'Contents/section1.xml';
+  const xml = await zip.file(section)!.async('string');
+  const body = xml.replace(/<hp:tc\b[\s\S]*?<\/hp:tc>/, cell => {
+    let i = 0;
+    return cell.replace(/<hp:p\b[\s\S]*?<\/hp:p>/g, paragraph => {
+      if (i >= values.length) return paragraph;
+      let content = values[i++];
+      return paragraph.replace(/<hp:t>[^<]*<\/hp:t>/g, () => {
+        const run = `<hp:t>${content}</hp:t>`;
+        content = '';
+        return run;
+      });
+    });
+  });
+  zip.file(section, body);
+  const reopened = new HwpDocument(await zip.generateAsync({ type: 'uint8array' }));
+  docs.push(reopened);
+  const { bridge } = studio(reopened);
+  bridge.bindDocument(false, async (text, _privacy, genre, _signal, cellLines) => {
+    expect(text).not.toContain('|');
+    expect(text.split('\n')).toEqual(expect.arrayContaining(values));
+    const result = runToegoBrowser({ text, genre, cellLines });
+    expect(result.norms).toEqual(runToego({ text, genre, norms: cellLines ? { cellLines } : {} }, { publicOnly: true }).norms);
+    return result;
+  });
+  const review = await bridge.read('general');
+  const hits = review!.cards.filter(card => card.piece === '이상,');
+  expect(hits.map(card => card.target?.loc.path.at(-1)?.cellIndex)).toEqual([0]);
+  expect(hits[0].target?.at).toBe(condition.indexOf('이상,'));
+});
+
 it('cell protection and host read-only policy disable the write action', async () => {
   const doc = documentWith('본문');
   const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));

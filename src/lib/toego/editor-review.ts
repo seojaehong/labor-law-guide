@@ -8,7 +8,7 @@ export type IssuedCard = ReviewCard & { documentId: string; round: number };
 export type Review = ReturnType<typeof makeReview>;
 export type IssuedReview = Omit<Review, 'cards'> & { cards: IssuedCard[] };
 export type RevealReviewLine = (top: number, bottom: number) => void;
-type Analyze = (text: string, privacyText: string, genre: ToegoGenre, signal: AbortSignal) => Promise<ToegoResult | undefined>;
+type Analyze = (text: string, privacyText: string, genre: ToegoGenre, signal: AbortSignal, cellLines: number[]) => Promise<ToegoResult | undefined>;
 export const REVIEW_PROTOCOL_VERSION = 2;
 export type ReviewBridge = {
   protocolVersion: number;
@@ -28,6 +28,14 @@ export type LegacyReviewBridge = Omit<ReviewBridge, 'bindDocument' | 'read' | 'v
 };
 
 export const joinParagraphs = (rows: IndexedPara[]) => rows.map(r => r.text).join('\n');
+
+// Comma diagnostics use one-based CR/LF-normalized line numbers.
+export function collectCellLines(row: IndexedPara, first: number, cellLines: number[]) {
+  let next = first + 1;
+  for (const _break of row.text.matchAll(/\r\n?|\n/g)) next++;
+  if (row.loc.path.length) for (let line = first; line < next; line++) cellLines.push(line);
+  return next;
+}
 
 function paragraphStarts(rows: IndexedPara[]) {
   let at = 0;
@@ -59,8 +67,11 @@ function replacementFor(mark: Mark) {
   if (mark.check === 'punct' && mark.basis === '§4 띄어쓰기' && /^ +,$/.test(mark.piece)) return ',';
 }
 
-export function makeReview(rows: IndexedPara[], result: ToegoResult, text = joinParagraphs(rows)) {
-  const notes = result.ok ? result.prose?.notes ?? [] : [];
+export function makeReview(rows: IndexedPara[], result: ToegoResult, text?: string) {
+  if (!result.ok) return { cards: [] as ReviewCard[], advisories: [], counts: { A: 0, B: 0, note: 0 },
+    notes: [], limited: false, displayedOnly: false, ok: false, message: result.reason ?? result.error };
+  text ??= joinParagraphs(rows);
+  const notes = result.prose?.notes ?? [];
   const offsets = codePointOffsets(text);
   const { marks, advisories, counts, limited, displayedOnly } = reviewLocations(text, result, offsets);
   const starts = paragraphStarts(rows);
@@ -68,6 +79,6 @@ export function makeReview(rows: IndexedPara[], result: ToegoResult, text = join
     ...mark, target: reviewRange(rows, mark.start, mark.end, starts, offsets), replacement: replacementFor(mark),
   }));
   return { cards, advisories, counts: { ...counts, note: notes.length }, notes, limited, displayedOnly,
-    ok: result.ok, message: result.ok ? undefined : result.reason ?? result.error };
+    ok: true, message: undefined };
 }
 

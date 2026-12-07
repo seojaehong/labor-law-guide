@@ -111,10 +111,10 @@ describe('check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목�
     expect(r.items.numbers.changes[0]).toMatchObject({ kind: 'changed', value: { before: '30일', after: '5일' } });
   });
 
-  it('교차하는 반복 수치에서 마지막 원문 표기 1000원을 삭제로 보고한다', () => {
-    const numbers = run('1,000원 … 20원 … 1000원', '20원 … 1000원', 'general').items.numbers;
+  it('반복 금액 중 실제로 삭제된 식대의 표기와 문맥을 보고한다', () => {
+    const numbers = run('식대 1,000원, 교통비 20원, 간식비 1000원', '교통비 20원, 간식비 1000원', 'general').items.numbers;
     expect(numbers.changes).toMatchObject([
-      { kind: 'removed', value: { before: '1000원' } },
+      { kind: 'removed', value: { before: '1,000원' }, before: expect.stringMatching(/^식대 1,000원/) },
     ]);
   });
 
@@ -368,11 +368,21 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
     const repeated = '1원 '.repeat(size);
     try {
       expect(run(repeated + '안내 갑.', repeated + '안내 을.').items.numbers.status).toBe('보존됨');
+      // Different boundary tokens force duplicate matching in the unresolved middle.
+      expect(run('2원 ' + repeated + '3원', '4원 ' + repeated + '5원').items.numbers.changes).toHaveLength(2);
     } finally {
       spy.mockRestore();
     }
     expect(accesses).toBeGreaterThanOrEqual(size);
     expect(accesses).toBeLessThanOrEqual(4 * size);
+  });
+
+  function withinCpuBudget(smallMs: number, largeMs: number) {
+    return largeMs < 8000 && largeMs < 24 * smallMs + 250;
+  }
+
+  it('rejects a slow maximum input even when the growth ratio passes', () => {
+    expect(withinCpuBudget(3000, 24000)).toBe(false);
   });
 
   // Measure worker CPU time to exclude time spent waiting for other test files.
@@ -400,6 +410,7 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
       (k) => ['[관련 판결] 가\n\n'.repeat(30_000 * k), '[관련 판결] 나\n\n'.repeat(30_000 * k)],
     ];
     const timed = (b: string, a: string) => {
+      // Vitest runs this file in a separate fork, including on Node versions without threadCpuUsage.
       const start = process.cpuUsage();
       const r = run(b, a, 'general');
       const cpu = process.cpuUsage(start);
@@ -410,7 +421,7 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
       const tBig = timed(...mk(1));
       // Allow for CPU timer granularity even on the smallest cases.
       const tSmall = Math.max(timed(...mk(1 / 8)), 1);
-      expect(tBig).toBeLessThan(24 * tSmall + 250);
+      expect(withinCpuBudget(tSmall, tBig), `CPU ms: small=${tSmall} large=${tBig}`).toBe(true);
     }
     const big = mkBig(400_000);
     expect(run(big, mkEdited(big)).items.numbers.status).toBe('훼손');
