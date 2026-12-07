@@ -344,63 +344,26 @@ function punct(lines, quote) {
   return out;
 }
 
-const wordNumber = /[영공일이삼사오육칠팔구십백천만억조]+|[零〇一二三四五六七八九十百千萬万億兆]+|(?:열|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔)(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉/u;
-const numeral = new RegExp(String.raw`(?:\p{Nd}+(?:[,.]\p{Nd}+)*|${wordNumber.source})(?:[ \t]*[만억])?`, 'u');
+const numeral = /(?:\p{Nd}+(?:[,.]\p{Nd}+)*|[영공일이삼사오육칠팔구십백천만억조]+|[零〇一二三四五六七八九十百千萬万億兆]+|(?:열|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔)(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)(?:[ \t]*[만억])?/u;
 const quantityUnit = /(?:명|인|개|건|회|점|일|주|개월|년|시간|분|초|원|[%％])/u;
 const minimumLabel = new RegExp('^(?:' + numeral.source + '(?:[ \\t]*' + quantityUnit.source + ')?[ \\t]*)?이상$', 'u');
-const rangeNumber = String.raw`(?:(?:\p{Nd}{1,3}(?:,\p{Nd}{3})+|\p{Nd}+)(?:\.\p{Nd}+)?|${wordNumber.source})(?:[ \t]*[만억])?[ \t]*`;
-const period = String.raw`(?=\S)(?:${rangeNumber}년\s*)?(?:${rangeNumber}개월\s*)?(?:${rangeNumber}일)?`;
-const bound = `(?:(?<period>${period})|${rangeNumber}(?<unit>명|인|세|시간|제곱미터|㎡|원|개|건|회|점|주|분|초|[%％])?)`;
-const lowerBound = new RegExp(`^(?:[가-힣]+[ \\t]+)*?${bound}$`, 'u');
-const upperBound = new RegExp(`^${bound}$`, 'u');
-function boundFamily(pattern, text) {
-  const match = pattern.exec(text);
-  if (!match) return undefined;
-  const unit = match.groups.unit;
-  if (match.groups.period || unit === '주') return '기간';
-  if (!unit) return '수';
-  if (unit === '인' || unit === '명') return '인원';
-  if (unit === '㎡') return '제곱미터';
-  return unit.normalize('NFKC');
-}
-
-function* tableCells(line) {
-  const first = /^[ \t]*\|/u.exec(line);
-  if (!first) return;
-  let start = first[0].length;
-  // A backslash consumes the next character, including another backslash.
-  const delimiters = /\\.|[|]/gu;
-  delimiters.lastIndex = start;
-  for (const m of line.matchAll(delimiters)) {
-    if (m[0] !== '|') continue;
-    yield { value: line.slice(start, m.index), start };
-    start = m.index + 1;
-  }
-  if (start > first[0].length && start < line.length) yield { value: line.slice(start), start };
-}
+const rangeQuantity = String.raw`(?:\p{Nd}+[ \t]*(?:인|명|제곱미터)|\p{Nd}+[ \t]*년[ \t]*\p{Nd}+[ \t]*개월|\p{Nd}+[ \t]*개월[ \t]*\p{Nd}+[ \t]*일)`;
+// A heading is safe only within a complete pair of bounds in the same cell.
+const tableRange = new RegExp(String.raw`^[ \t]*(?:근로자[ \t]+)?${rangeQuantity}[ \t]+이상,\s*${rangeQuantity}[ \t]+(?:미만|이하)[.]?[ \t]*$`, 'u');
 
 function tableMinimums(line) {
   const positions = new Set();
-  if (!line.includes('이상,')) return positions;
-  for (const { value, start: offset } of tableCells(line)) {
-    const minimum = value.indexOf('이상,');
-    if (minimum < 0) continue;
-    // Commas between digits belong to the number, not the item list.
-    const separators = [...value.matchAll(/(?<!\p{Nd}),|,(?!\p{Nd})/gu)];
-    if (separators.length === 1 && /(?:미만|이하)\.?\s*$/u.test(value)) {
-      const lower = value.slice(0, minimum).trim();
-      const upper = value.slice(minimum + '이상,'.length).trim().replace(/(?:미만|이하)\.?$/u, '').trimEnd();
-      const low = boundFamily(lowerBound, lower);
-      const high = boundFamily(upperBound, upper);
-      if (low && low === high) positions.add(colOf(line, offset + minimum));
-      // A range with incompatible units must not fall through to the list exception.
-      if (lower || upper) continue;
-    }
+  if (!line.includes('|') || !line.includes('이상,')) return positions;
+  for (const cell of line.matchAll(/[^|]+/g)) {
+    const value = cell[0];
+    if (!value.includes('이상,')) continue;
+    if (tableRange.test(value)) positions.add(cell.index + value.indexOf('이상,'));
     let start = 0;
-    for (const comma of separators) {
+    // A comma between digits belongs to the number, not the item list.
+    for (const comma of value.matchAll(/(?<!\p{Nd}),|,(?!\p{Nd})/gu)) {
       const end = comma.index;
       if (minimumLabel.test(value.slice(start, end).trimStart())) {
-        positions.add(colOf(line, offset + end - '이상'.length));
+        positions.add(cell.index + end - '이상'.length);
       }
       start = end + 1;
     }
@@ -415,13 +378,12 @@ function comma(lines, warnOnly) {
     const s = strip(ln);
     if (!s || COMMA_SKIP.some((p) => s.startsWith(p)) || s.includes('이상과 같이,')) return;
     const h = blankQuotes(ln, COMMA_QUOTES);
-    // Quoted text is still cell content. Its masked form shares code-point columns.
-    const minimums = tableMinimums(ln);
+    const minimums = tableMinimums(h);
     for (const m of execAll(compiled.commaCand, h)) {
       const w = m[1];
       const end = lastCp(w);
       if (!COMMA_ENDS.some((x) => w.endsWith(x)) || !compiled.hangulEnd.test(end)) continue;
-      if (w === '이상' && minimums.has(colOf(h, m.index))) continue;
+      if (w === '이상' && minimums.has(m.index)) continue;
       if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || compiled.digitEnd.test(end)) continue;
       out.push(raw(i + 1, h, m, r, 12, 10));
     }
