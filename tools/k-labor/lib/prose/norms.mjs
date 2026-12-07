@@ -346,10 +346,12 @@ function punct(lines, quote) {
 
 const numeral = /(?:\p{Nd}+(?:[,.]\p{Nd}+)*|[영공일이삼사오육칠팔구십백천만억조]+|[零〇一二三四五六七八九十百千萬万億兆]+|(?:열|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔)(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉)?|하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)(?:[ \t]*[만억])?/u;
 const quantityUnit = /(?:명|인|개|건|회|점|일|주|개월|년|시간|분|초|원|제곱미터|㎡|[%％])/u;
-const minimumLabel = new RegExp('^(?:' + numeral.source + '(?:[ \\t]*' + quantityUnit.source + ')?[ \\t]*)?이상$', 'u');
-
-const finalQuantity = new RegExp('(?:^|[ \\t])' + numeral.source + '(?:[ \\t]*' + quantityUnit.source + ')?[ \\t]*이상$', 'u');
-const nextQuantity = new RegExp('[ \\t]*' + numeral.source + '(?:[ \\t]*' + quantityUnit.source + ')?[ \\t]*(?:이상|이하|미만|초과)', 'uy');
+const space = '[ \\t]*';
+const duration = numeral.source + space + '년' + space + numeral.source + space + '개월';
+const quantity = '(?:' + duration + '|' + numeral.source + '(?:' + space + quantityUnit.source + ')?)';
+const minimumLabel = new RegExp('^(?:' + quantity + space + ')?이상$', 'u');
+const finalQuantity = new RegExp('(?:^|[ \\t])' + quantity + space + '이상$', 'u');
+const nextQuantity = new RegExp(space + '(?:기타|' + quantity + space + '(?:이상|이하|미만|초과))' + space + '(?=,|$)', 'uy');
 
 function tableMinimums(line, inCell) {
   const positions = new Set();

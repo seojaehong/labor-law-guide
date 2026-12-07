@@ -117,7 +117,7 @@ export async function extractXlsxRows(bytes: Uint8Array, opts: ExtractXlsxOption
   const lastRow = ws.rowCount;
   for (let r = headerRow + 1; r <= lastRow; r++) {
     const row = ws.getRow(r);
-    const cells: Record<string, ExtractedCell> = {};
+    const cells: Record<string, ExtractedCell> = Object.create(null);
     let hasOwnValue = false;
     const rowWarnings: string[] = [];
     for (let c = 1; c <= colCount; c++) {

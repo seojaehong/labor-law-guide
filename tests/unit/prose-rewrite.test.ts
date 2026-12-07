@@ -118,6 +118,20 @@ describe('check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목�
     ]);
   });
 
+  it.each([
+    ['식대 1,000원, 간식비 1000원', '간식비 1000원', ['1,000원']],
+    ['식대 20원, 간식비 1,000원, 교통비 1000원', '간식비 1,000원', ['20원', '1000원']],
+  ] as const)('B4 reports the removed amounts in %s', (before, after, expected) => {
+    const changes = run(before, after, 'general').items.numbers.changes;
+    expect(changes.map(change => [change.kind, change.value?.before])).toEqual(expected.map(value => ['removed', value]));
+  });
+
+  it('B4 leaves the location open for an indistinguishable duplicate', () => {
+    const changes = run('식대 1000원, 식대 1000원', '식대 1000원', 'general').items.numbers.changes;
+    expect(changes).toMatchObject([{ kind: 'removed', line: { before: null }, value: { before: '1000원' } }]);
+    expect(changes[0]).not.toHaveProperty('before');
+  });
+
   it('표기만 바꾼 수치(천 단위 쉼표·날짜 점·앞자리 0)는 같은 값, 만·억 환산은 하지 않는다', () => {
     expect(run('금액은 1,000원이고 날짜는 2026. 03. 02.이다.', '금액은 1000원이고 날짜는 2026.3.2.이다.').items.numbers.status).toBe('보존됨');
     expect(run('금액은 1만 원이다.', '금액은 10,000원이다.').items.numbers.status).toBe('훼손');

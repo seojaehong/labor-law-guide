@@ -157,6 +157,64 @@ it('keeps the latest check on a replacement worker after an aborted check times 
   } finally { runner.dispose(); vi.unstubAllGlobals(); vi.useRealTimers(); }
 });
 
+it.each(['onerror', 'onmessageerror'] as const)('B1 replaces a cancelled worker on %s and keeps the next check off the main thread', async event => {
+  class StubWorker {
+    postMessage = vi.fn();
+    terminate = vi.fn();
+    onmessage(_event: { data: CheckReply }) {}
+    onerror() {}
+    onmessageerror() {}
+    constructor() { workers.push(this); }
+  }
+  const workers: StubWorker[] = [];
+  vi.stubGlobal('Worker', StubWorker);
+  const runToegoBrowser = vi.fn(engine.runToegoBrowser);
+  const runner = createEditorRunner({ ...engine, runToegoBrowser }, version);
+  try {
+    workers[0].onmessage({ data: { ready: true, version } });
+    const old = new AbortController();
+    const first = runner.check(input, old.signal);
+    old.abort();
+    await expect(first).resolves.toBeUndefined();
+    const latestInput = { ...input, text: '가'.repeat(208_889) };
+    const latest = runner.check(latestInput);
+    workers[0][event]();
+    expect(workers).toHaveLength(2);
+    workers[1].onmessage({ data: { ready: true, version } });
+    expect(workers[1].postMessage).toHaveBeenCalledWith({ id: 2, input: latestInput });
+    workers[1].onmessage({ data: { id: 2, result: { ok: true } } });
+    await expect(latest).resolves.toEqual({ ok: true });
+    const next = runner.check(input);
+    expect(workers[1].postMessage).toHaveBeenLastCalledWith({ id: 3, input });
+    workers[1].onmessage({ data: { id: 3, result: { ok: true } } });
+    await expect(next).resolves.toEqual({ ok: true });
+    expect(runToegoBrowser).not.toHaveBeenCalled();
+  } finally { runner.dispose(); vi.unstubAllGlobals(); }
+});
+
+it('B1 reports a failed replacement instead of replaying the pending text synchronously', async () => {
+  const worker = { onmessage(_event: { data: CheckReply }) {}, onerror() {}, terminate: vi.fn(), postMessage: vi.fn() };
+  let started = false;
+  vi.stubGlobal('Worker', class { constructor() {
+    if (started) throw new Error('replacement unavailable');
+    started = true;
+    return worker;
+  } });
+  const runToegoBrowser = vi.fn(engine.runToegoBrowser);
+  const runner = createEditorRunner({ ...engine, runToegoBrowser }, version);
+  try {
+    worker.onmessage({ data: { ready: true, version } });
+    const old = new AbortController();
+    const first = runner.check(input, old.signal);
+    old.abort();
+    await first;
+    const latest = runner.check(input);
+    worker.onerror();
+    await expect(latest).rejects.toThrow();
+    expect(runToegoBrowser).not.toHaveBeenCalled();
+  } finally { runner.dispose(); vi.unstubAllGlobals(); }
+});
+
 it.each(['startup', 'silent check', 'wrong version', 'aborted check'] as const)('recovers from %s', async mode => {
   vi.useFakeTimers();
   const worker = { terminate: vi.fn(), postMessage: vi.fn(), onerror() {}, onmessage(_e: { data: CheckReply }) {} };

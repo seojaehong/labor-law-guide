@@ -8,7 +8,7 @@ import type { RhwpEditor } from '@rhwp/editor';
 import { EDITOR_REVIEW, type ToegoGenre } from '../tools/toego/copy';
 import studioVersion from '@/lib/toego/studio-version.json';
 import workerVersion from '@/lib/toego/worker-version.json';
-import { REVIEW_PROTOCOL_VERSION, collectCellLines, joinParagraphs, makeReview, type LegacyReviewBridge, type ReviewBridge } from '@/lib/toego/editor-review';
+import { bindEditorReview, type LegacyReviewBridge, type ReviewBridge } from '@/lib/toego/editor-review';
 import { createEditorRunner } from '@/lib/toego/editor-runner';
 import ReviewPanel from './ReviewPanel';
 import type { HwpKind } from '@/lib/hwp/hwp-doc';
@@ -111,7 +111,8 @@ export default function HwpEditorClient() {
       setBusy('open');
       // 원본 바이트는 넘기지 않고 사본을 넘긴다 — 원본 파일은 그대로다
       const r = await editor.loadFile(bytes.slice(), f.name, { skipUnsavedGuard: true });
-      recordBrowserToolUsage('hwp-editor', 'ok');
+      // A selection made during cold startup must only request editor assets.
+      if (engine !== 'loading') recordBrowserToolUsage('hwp-editor', 'ok');
       setDocumentVersion(n => n + 1);
       setGenre('general');
       setName(f.name); setKind(k); setPageCount(r.pageCount); setBlocked(viewText);
@@ -119,25 +120,10 @@ export default function HwpEditorClient() {
         ? { kind: 'error', text: `${f.name} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 이 형식의 기록을 다시 쓰지 못해 한글이 저장본을 거부하기 때문입니다. 보기와 글자 복사만 됩니다` }
         : { kind: 'info', text: `${f.name} — ${r.pageCount}쪽을 열었습니다. 편집기 안을 눌러 고치세요` });
       const frame = editor.element.contentWindow as (Window & { llgReviewV2?: ReviewBridge; llgReview?: LegacyReviewBridge }) | null;
-      const modern = frame?.llgReviewV2;
-      if (modern && modern.protocolVersion === REVIEW_PROTOCOL_VERSION) {
-        modern.bindDocument(viewText, (text, privacyText, genre, signal, cellLines) => {
-          if (!runner.current) throw new Error('Review engine is unavailable');
-          return runner.current.check({ text, privacyText, genre, cellLines }, signal);
-        });
-        setBridge(modern);
-      } else {
-        // A tab can outlive its hashed assets. The fixed entry retains the synchronous host protocol.
-        const legacy = frame?.llgReview;
-        legacy?.bindDocument(viewText, (rows, privacyText, genre) => {
-          const text = joinParagraphs(rows);
-          if (!runner.current) throw new Error('Review engine is unavailable');
-          const cellLines: number[] = [];
-          rows.reduce((line, row) => collectCellLines(row, line, cellLines), 1);
-          return makeReview(rows, runner.current.checkSync({ text, privacyText, genre, cellLines }), text);
-        });
-        setBridge(legacy);
-      }
+      setBridge(bindEditorReview(frame, viewText, () => {
+        if (!runner.current) throw new Error('Review engine is unavailable');
+        return runner.current;
+      }));
     } catch (e) {
       recordBrowserToolUsage('hwp-editor', 'error');
       setMsg({ kind: 'error', text: e instanceof Error && e.message ? e.message : '문서를 열지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다' });

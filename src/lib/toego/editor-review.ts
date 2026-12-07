@@ -9,7 +9,7 @@ export type Review = ReturnType<typeof makeReview>;
 export type IssuedReview = Omit<Review, 'cards'> & { cards: IssuedCard[] };
 export type RevealReviewLine = (top: number, bottom: number) => void;
 type Analyze = (text: string, privacyText: string, genre: ToegoGenre, signal: AbortSignal, cellLines: number[]) => Promise<ToegoResult | undefined>;
-export const REVIEW_PROTOCOL_VERSION = 2;
+export const REVIEW_PROTOCOL_VERSION = 3;
 export type ReviewBridge = {
   protocolVersion: number;
   version: string;
@@ -33,8 +33,30 @@ export const joinParagraphs = (rows: IndexedPara[]) => rows.map(r => r.text).joi
 export function collectCellLines(row: IndexedPara, first: number, cellLines: number[]) {
   let next = first + 1;
   for (const _break of row.text.matchAll(/\r\n?|\n/g)) next++;
+  // The joining LF completes a trailing CR instead of starting another line.
+  if (row.text.endsWith('\r')) next--;
   if (row.loc.path.length) for (let line = first; line < next; line++) cellLines.push(line);
   return next;
+}
+
+type ReviewFrame = { llgReviewV2?: ReviewBridge; llgReview?: LegacyReviewBridge };
+type Runner = Pick<ReturnType<typeof import('./editor-runner').createEditorRunner>, 'check' | 'checkSync'>;
+
+export function bindEditorReview(frame: ReviewFrame | null, readOnly: boolean, runner: () => Runner) {
+  const modern = frame?.llgReviewV2;
+  if (modern?.protocolVersion === REVIEW_PROTOCOL_VERSION) {
+    modern.bindDocument(readOnly, (text, privacyText, genre, signal, cellLines) =>
+      runner().check({ text, privacyText, genre, cellLines }, signal));
+    return modern;
+  }
+  const legacy = frame?.llgReview;
+  legacy?.bindDocument(readOnly, (rows, privacyText, genre) => {
+    const text = joinParagraphs(rows);
+    const cellLines: number[] = [];
+    rows.reduce((line, row) => collectCellLines(row, line, cellLines), 1);
+    return makeReview(rows, runner().checkSync({ text, privacyText, genre, cellLines }), text);
+  });
+  return legacy;
 }
 
 function paragraphStarts(rows: IndexedPara[]) {

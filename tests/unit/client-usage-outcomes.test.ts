@@ -1,3 +1,4 @@
+import ReviewPanel from '@/app/hwp-editor/ReviewPanel';
 import { isValidElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CouncilGraph from '@/app/tools/council-graph/CouncilGraphClient';
@@ -77,6 +78,29 @@ function render(component: () => ReactElement, commitEffects = true) {
 }
 beforeEach(() => { hooks.slots = []; hooks.effects = []; vi.clearAllMocks(); });
 afterEach(() => vi.unstubAllGlobals());
+
+it('B7 queues no analytics when the first completed review is a recheck after an edit', async () => {
+  vi.useFakeTimers();
+  let edit = () => {};
+  let cancel!: () => void;
+  const pending = new Promise<undefined>(resolve => { cancel = () => resolve(undefined); });
+  const done = { ok: true, cards: [], advisories: [], notes: [], counts: { A: 0, B: 0, note: 0 }, limited: false, displayedOnly: false };
+  const read = vi.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(done);
+  const bridge = {
+    protocolVersion: 3, version: '', read, bindDocument: vi.fn(), invalidate: vi.fn(), canReplace: vi.fn(),
+    select: vi.fn(), replace: vi.fn(), subscribe(callback: () => void) { edit = callback; return () => {}; },
+  };
+  try {
+    render(() => ReviewPanel({ bridge, engine: 'ready', loaded: true, writable: true, genre: 'general',
+      retryEngine: vi.fn(), onClose: vi.fn(), onGenre: vi.fn() }));
+    await vi.advanceTimersByTimeAsync(350);
+    edit();
+    cancel();
+    await vi.runAllTimersAsync();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(hooks.record).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
 
 it('records a partial Toego engine failure once even when both sections exist', () => {
   vi.stubGlobal('window', { setTimeout: (callback: () => void) => callback() });

@@ -115,6 +115,67 @@ it('keeps quantity lists and conditional clauses distinct in reopened HWPX cells
   expect(hits[0].target?.at).toBe(condition.indexOf('이상,'));
 });
 
+it.each([
+  ['1년 6개월 이상, 2년 6개월 미만', false],
+  ['근로자 5인 이상, 기타', false],
+  ['잔여 인원이 0인 이상, 3인 이상을 선발할 수 없다', true],
+  ['잔여 인원이 0인 이상, 1인 이상을 추가로 배정한다', true],
+  ['5인 이상, 10인 미만', false],
+] as const)('B5 distinguishes a quantity list from a condition in an HWP cell for %s', async (cell, warn) => {
+  const doc = documentWith('본문');
+  const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));
+  doc.insertTextInCell(0, paraIdx, controlIdx, 0, 0, 0, cell);
+  const { bridge } = studio(doc);
+  bridge.bindDocument(false, async (text, _privacy, genre, _signal, cellLines) => {
+    const line = text.replace(/\r\n?/g, '\n').split('\n').indexOf(cell) + 1;
+    expect(line).toBeGreaterThan(0);
+    const result = runToegoBrowser({ text, genre, cellLines });
+    expect.soft(cellLines).toContain(line);
+    expect(result.norms).toEqual(runToego({ text, genre, norms: { cellLines } }, { publicOnly: true }).norms);
+    return result;
+  });
+  const cards = (await bridge.read('general'))!.cards.filter(card => card.piece === '이상,');
+  expect(cards).toHaveLength(warn ? 1 : 0);
+  if (warn) expect(cards[0].target?.loc.path.at(-1)?.cellIndex).toBe(0);
+});
+
+it.each([true, false])('B5 indexes a real table after a body paragraph ending in CR (same paragraph: %s)', async sameParagraph => {
+  const doc = documentWith(sameParagraph ? '' : '본문\r');
+  const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, sameParagraph ? 0 : 3, 1, 1));
+  if (sameParagraph) doc.insertText(0, paraIdx, 0, '본문\r');
+  const cell = '5인 이상, 10인 미만';
+  doc.insertTextInCell(0, paraIdx, controlIdx, 0, 0, 0, cell);
+  const { bridge } = studio(doc);
+  bridge.bindDocument(false, async (text, _privacy, genre, _signal, cellLines) => {
+    expect(text).toContain('본문\r\n');
+    const line = text.replace(/\r\n?/g, '\n').split('\n').indexOf(cell) + 1;
+    expect(line).toBe(sameParagraph ? 2 : 3);
+    expect.soft(cellLines).toEqual([line]);
+    return runToegoBrowser({ text, genre, cellLines });
+  });
+  expect((await bridge.read('general'))!.cards.filter(card => card.piece === '이상,')).toHaveLength(0);
+});
+
+it('B6 distinguishes the four-argument V2 iframe from the cell-aware protocol', () => {
+  expect(studio(documentWith('본문')).bridge.protocolVersion).toBeGreaterThan(2);
+});
+
+it('B6 binds an old V2 iframe through its legacy bridge and recomputes its cell lines', async () => {
+  const doc = documentWith('본문');
+  const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));
+  doc.insertTextInCell(0, paraIdx, controlIdx, 0, 0, 0, '근로자 5인 이상, 10인 미만');
+  const { frame } = studio(doc);
+  const bindOld = vi.fn(() => { throw new Error('four-argument callback'); });
+  frame.llgReviewV2 = { ...frame.llgReviewV2, protocolVersion: 2, bindDocument: bindOld };
+  const { bindEditorReview } = await import('../../src/lib/toego/editor-review');
+  const checkSync = vi.fn(runToegoBrowser);
+  const bridge = bindEditorReview(frame, false, () => ({ check: vi.fn(), checkSync }));
+  expect(bridge).toBe(frame.llgReview);
+  expect(bindOld).not.toHaveBeenCalled();
+  expect((await bridge!.read('general'))!.cards.filter(card => card.piece === '이상,')).toEqual([]);
+  expect(checkSync).toHaveBeenCalledWith(expect.objectContaining({ cellLines: [2] }));
+});
+
 it('cell protection and host read-only policy disable the write action', async () => {
   const doc = documentWith('본문');
   const { paraIdx, controlIdx } = JSON.parse(doc.createTable(0, 0, 0, 1, 1));

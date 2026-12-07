@@ -533,7 +533,46 @@ function changeRate(bu, au, pairs, hunks, entries) {
 // ── 낱말 단위 항목(수치·인용·용어) — 무리 안 순서열을 견준다. tok = { key, u, start, len, disp?, quote? }
 // 같은 값끼리 앞에서부터 맞추고, 남은 before = 빠짐, 남은 after = 더해짐, 같은 무리의 빠짐·더해짐은 차례로 짝지어 바뀜.
 // 다 맞았는데 차례가 다르면 자리 바뀜(reordered) 하나
-function seqDiff(groups, tokB, tokA, order = true) {
+// For numbers the same normalized value may belong to different line items.
+// Match the surviving label and spelling before falling back to value alone.
+function locateRemovedNumbers(sb, sa, removedByKey) {
+  const missingKeys = new Set(removedByKey.map(t => t.key));
+  const addedCandidates = sa.filter(t => missingKeys.has(t.key));
+  if (!addedCandidates.length) return removedByKey;
+  const repeatedKeys = new Set(addedCandidates.map(t => t.key));
+  let removed = sb.filter(t => repeatedKeys.has(t.key));
+  let added = addedCandidates;
+  const uncertain = new Set();
+  for (const identity of [
+    t => JSON.stringify([t.key, t.label, t.spelling]),
+    t => t.label && JSON.stringify([t.key, t.label]),
+    t => JSON.stringify([t.key, t.spelling]),
+    t => t.key,
+  ]) {
+    if (!removed.length || !added.length) break;
+    const groups = new Map();
+    for (const token of removed) {
+      const key = identity(token);
+      if (!key) continue;
+      if (!groups.has(key)) groups.set(key, { tokens: [], used: 0 });
+      groups.get(key).tokens.push(token);
+    }
+    const matched = new Set();
+    added = added.filter(token => {
+      const group = groups.get(identity(token));
+      if (!group || group.used === group.tokens.length) return true;
+      matched.add(group.tokens[group.used++]);
+      return false;
+    });
+    for (const { tokens, used } of groups.values()) {
+      if (used && used < tokens.length) for (let i = used; i < tokens.length; i++) uncertain.add(tokens[i]);
+    }
+    removed = removed.filter(token => !matched.has(token));
+  }
+  const missing = new Set([...removedByKey.filter(t => !repeatedKeys.has(t.key)), ...removed]);
+  return sb.filter(t => missing.has(t)).map(t => uncertain.has(t) ? { ...t, ambiguous: true } : t);
+}
+function seqDiff(groups, tokB, tokA, order = true, locateNumbers = false) {
   const out = [];
   for (const g of groups) {
     const sb = g.b.flatMap((i) => tokB[i] ?? []);
@@ -558,7 +597,8 @@ function seqDiff(groups, tokB, tokA, order = true) {
       if (l?.length) usedB[l.pop()] = 1;
       else added.push(t);
     }
-    const removed = sb.slice(start, endB).filter((_, k) => !usedB[start + k]);
+    let removed = sb.slice(start, endB).filter((_, k) => !usedB[start + k]);
+    if (locateNumbers && removed.length) removed = locateRemovedNumbers(sb, sa, removed);
     const n = Math.max(removed.length, added.length);
     for (let k = 0; k < n; k++) {
       if (k < removed.length && k < added.length) out.push({ kind: 'changed', b: removed[k], a: added[k] });
@@ -588,8 +628,8 @@ const tokenShow = (B, A, extra) => (c) => {
       ...extra(c),
     };
   }
-  const e = { kind: c.kind, line: { before: c.b ? B.units[c.b.u].line : null, after: c.a ? A.units[c.a.u].line : null } };
-  if (c.b) e.before = c.b.quote ? c.b.disp : around(safeOf(B.units[c.b.u]), c.b.start, c.b.len);
+  const e = { kind: c.kind, line: { before: c.b && !c.b.ambiguous ? B.units[c.b.u].line : null, after: c.a ? A.units[c.a.u].line : null } };
+  if (c.b && !c.b.ambiguous) e.before = c.b.quote ? c.b.disp : around(safeOf(B.units[c.b.u]), c.b.start, c.b.len);
   if (c.a) e.after = c.a.quote ? c.a.disp : around(safeOf(A.units[c.a.u]), c.a.start, c.a.len);
   return Object.assign(e, extra(c));
 };
@@ -647,7 +687,10 @@ function numbersOf(units) {
     const head = ENUM_HEAD.exec(u.raw)?.[0].length ?? 0;
     for (const m of u.raw.matchAll(NUM_RX)) {
       const len = m[0].trimEnd().length;
-      if (len && m.index + len > head) out.push({ key: numKey(m.groups), u: -1, start: m.index, len });
+      if (len && m.index + len > head) {
+        const label = /[\p{L}]+\s*$/u.exec(u.raw.slice(Math.max(0, m.index - 64), m.index))?.[0].trim() ?? '';
+        out.push({ key: numKey(m.groups), label, spelling: m[0].trimEnd(), u: -1, start: m.index, len });
+      }
     }
     return out;
   });
@@ -1059,7 +1102,7 @@ function blocksItem(B, A) {
     const e = { kind: c.kind, line: { before: c.b ? lineAt(c.b, p) : null, after: c.a ? lineAt(c.a, p) : null } };
     if ((c.b ?? c.a).cand) e.unrecognized = true;
     const s = Math.max(0, p - SNIP);
-    if (c.b) e.before = (s ? '…' : '') + clip(hide(c.b.key.slice(s)), SNIP * 3);
+    if (c.b && !c.b.ambiguous) e.before = (s ? '…' : '') + clip(hide(c.b.key.slice(s)), SNIP * 3);
     if (c.a) e.after = (s ? '…' : '') + clip(hide(c.a.key.slice(s)), SNIP * 3);
     return e;
   }, extra);
@@ -1087,10 +1130,10 @@ export function checkRewrite(before, after, o = {}) {
   const numA = place(numbersOf(A.units));
   const flatCount = (tok) => tok.reduce((s, l) => s + (l?.length ?? 0), 0);
   const dispOf = (P, t) => norm(safeOf(P.units[t.u]).slice(t.start, t.start + t.len));
-  const numbers = itemOf('numbers', seqDiff(groups, numB, numA), { before: flatCount(numB), after: flatCount(numA) },
+  const numbers = itemOf('numbers', seqDiff(groups, numB, numA, true, true), { before: flatCount(numB), after: flatCount(numA) },
     tokenShow(B, A, (c) => (c.kind === 'reordered'
       ? { value: { before: c.sb.map((t) => dispOf(B, t)).join(', '), after: c.sa.map((t) => dispOf(A, t)).join(', ') } }
-      : { value: { ...(c.b ? { before: dispOf(B, c.b) } : {}), ...(c.a ? { after: dispOf(A, c.a) } : {}) } })));
+      : { value: { ...(c.b ? { before: c.b.ambiguous ? hide(c.b.key) : dispOf(B, c.b) } : {}), ...(c.a ? { after: dispOf(A, c.a) } : {}) } })));
 
   const qB = quotesOf(B);
   const qA = quotesOf(A);

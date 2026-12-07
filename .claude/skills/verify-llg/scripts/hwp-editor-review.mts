@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Locator, Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
 import JSZip from 'jszip';
-import { containsDocument, interceptColdReview, isAnalyticsBatch } from './analytics-wire.mts';
+import { containsDocument, interceptColdReview, isColdAsset, onlyFlush, isAnalyticsBatch } from './analytics-wire.mts';
 
 const require = createRequire(import.meta.url);
 type Step = (name: string, expected: RegExp, actual: string) => void;
@@ -21,7 +21,7 @@ function fixture(fill: (doc: HwpDocument) => void, hwp = false) {
 }
 
 // Exercise a fresh tab separately so the warm-start request and telemetry checks keep their original windows.
-export async function verifyColdReview(p: Page, url: string, step: Step) {
+export async function verifyColdReview(p: Page, url: string, step: Step, assets: ReadonlySet<string>) {
   initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
   const sample = fixture(doc => doc.insertText(0, 0, 0, '합성표지글'));
   sample.name = 'cold-review.hwpx';
@@ -31,7 +31,10 @@ export async function verifyColdReview(p: Page, url: string, step: Step) {
   let release!: () => void;
   const selected = new Promise<void>(resolve => { release = resolve; });
   const context = p.context();
-  const finishAnalytics = await interceptColdReview(p, url, markers, sample.buffer, selected);
+  let engineHeld!: () => void;
+  const held = new Promise<void>(resolve => { engineHeld = resolve; });
+  const finishAnalytics = await interceptColdReview(p, url, markers, sample.buffer, selected, engineHeld);
+  const workerRequest = (r: Request) => /^\/toego-editor-worker\.[a-f0-9]{16}\.js$/.test(new URL(r.url()).pathname);
   // Hold the first worker request until an edit invalidates it, independently of machine speed.
   await p.addInitScript(() => {
     if (window !== window.parent) return;
@@ -46,19 +49,28 @@ export async function verifyColdReview(p: Page, url: string, step: Step) {
     } });
   });
   try {
-    await Promise.all([
-      context.waitForEvent('request', { predicate: r => /\/toego-editor-worker\./.test(new URL(r.url()).pathname), timeout: 45_000 }),
-      p.goto(url, { waitUntil: 'domcontentloaded' }),
-    ]);
+    context.on('request', record);
+    await p.goto(url, { waitUntil: 'commit' });
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([held, new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Cold engine chunk was not intercepted')), 45_000);
+      })]);
+    } finally { clearTimeout(timeout); }
     const file = p.locator('input[type=file]');
     await p.locator('.he-btn-primary').first().waitFor();
     step('즉시 열기 시 엔진 준비 전', /^false$/, String(await p.locator('.he-review').getAttribute('data-engine-ready')));
-    context.on('request', record);
+    await p.waitForFunction(() => typeof (window as Window & { gtag?: unknown }).gtag === 'function');
+    await finishAnalytics();
+    step('파일 선택 전 Worker 요청', /^0$/, String(requests.filter(workerRequest).length));
+    const selection = requests.length;
     await file.setInputFiles(sample);
     release();
     await p.waitForFunction(() => performance.getEntriesByName('first-review-pending').length > 0, undefined, { timeout: 90_000 });
     const bootstrapCount = requests.length;
-    step('파일 선택부터 첫 점검까지 전체 기동 요청', /^[1-9]\d*$/, String(bootstrapCount));
+    const bootstrap = requests.slice(selection, bootstrapCount);
+    step('파일 선택 뒤 시작한 Worker 요청', /^1$/, String(bootstrap.filter(workerRequest).length));
+    step('파일 선택 뒤 허용 목록 밖 기동 요청', /^$/, bootstrap.filter(r => !assets.has(r.url()) || !isColdAsset(r.url(), r.method(), url)).map(r => r.url()).join(', '));
     await p.frameLocator('.he-host iframe').getByLabel('문서 편집 입력').focus();
     await p.keyboard.press('End');
     await p.keyboard.insertText('이다 .');
@@ -67,19 +79,18 @@ export async function verifyColdReview(p: Page, url: string, step: Step) {
     step('첫 점검 중 입력부터 재점검까지 전체 요청', /^0$/, String(requests.length - bootstrapCount));
     const documentRequests = () => requests.filter(request => containsDocument(request, markers, sample.buffer)).length;
     step('즉시 열기·입력·재점검 중 본문·파일명 포함 요청', /^0$/, String(documentRequests()));
-    // Flush outside the measured window to prove the tag ran and inspect delayed batches.
-    const { events, markerRequests } = await finishAnalytics();
-    step('콜드 점검 완료 이벤트 수신', /^1$/, String(events.filter(event =>
-      event.get('ep.tool_id') === 'hwp-editor-review' && event.get('ep.result') === 'ok').length));
+    const { events, markerRequests, barrier } = await finishAnalytics();
+    const afterEdit = requests.slice(bootstrapCount);
+    const controls = afterEdit.filter(r => onlyFlush(r.url(), r.postData() ?? '', barrier));
+    step('검수 종료 표식만 담은 분석 요청', /^1$/, String(controls.length));
+    step('입력부터 마지막 배치까지 검수 표식 외 전체 요청', /^0$/, String(afterEdit.length - controls.length));
+    step('재점검이 대기열에 넣은 퇴고 이벤트', /^0$/, String(events.filter(event => event.get('ep.tool_id') === 'hwp-editor-review').length));
     step('마지막 분석 배치까지 본문·파일명 포함 요청', /^0$/, String(documentRequests() + markerRequests));
   } finally { release(); context.off('request', record); }
 }
 
 export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
-  const isolated = await p.context().browser()!.newPage({ serviceWorkers: 'block' });
-  try { await verifyColdReview(isolated, p.url(), step); }
-  finally { await isolated.close(); }
   const file = p.locator('input[type=file]');
   const panel = p.getByRole('complementary', { name: '퇴고', exact: true });
   const cards = panel.locator('.he-card-main');
@@ -164,6 +175,13 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   step('파일 선택부터 외부 출처 요청(방문 통계 제외)', /^$/, urls(own.filter(r => new URL(r.url()).origin !== new URL(p.url()).origin)));
   step('파일 선택부터 퇴고 청크 요청', /^$/, urls(own.filter(r => /toego.*engine|engine.bundle/i.test(r.url()))));
   step('파일 열림부터 최초 점검·교정·재점검 요청(방문 통계 제외)', /^$/, urls(own.filter(r => r.timing().startTime >= opened)));
+  // Pin the permitted asset URLs to this build's clean startup. Later cold
+  // requests must also pass the origin, method and path checks.
+  const pageResources = await p.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name));
+  const assets = new Set([...pageResources, ...workers.map(url => url.href), ...bootstrap.map(r => r.url())]);
+  const isolated = await p.context().browser()!.newPage({ serviceWorkers: 'block' });
+  try { await verifyColdReview(isolated, p.url(), step, assets); }
+  finally { await isolated.close(); }
   // Re-open a clean document through the file picker after making an edit.
   const accept = (dialog: import('playwright').Dialog) => dialog.accept();
   p.removeAllListeners('dialog');

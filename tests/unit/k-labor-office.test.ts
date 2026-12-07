@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import JSZip from 'jszip';
+import ExcelJS from 'exceljs';
 import { encodeRemoteOutput, officeLocalOnly, officeRemoteSafe, officeTools, registerOffice } from '../../tools/k-labor/groups/office.mjs';
 import { REMOTE_OFFICE_LIMITS, REMOTE_OFFICE_MAX_INPUT_BYTES as MAX_REMOTE_INPUT_BYTES, REMOTE_OFFICE_MAX_OUTPUT_BYTES as MAX_REMOTE_OUTPUT_BYTES } from '@/lib/mcp/request-boundary';
 const MAX_REMOTE_UNZIPPED_BYTES = REMOTE_OFFICE_LIMITS.maxUnzippedBytes;
@@ -189,6 +190,37 @@ describe('office 원격판 — base64 입출력', () => {
     expect(fl.preserved.allSame).toBe(true);
     const ex = await call('extract_xlsx_rows_bytes', { base64: fl.base64, sheet: '평가표', headerRow: 2 });
     expect(ex.rows[0].cells['등급'].raw).toBe('높음 (6)');
+  });
+
+  it('B2 masks document keys and names without losing colliding columns or workbook metadata', async () => {
+    const wb = new ExcelJS.Workbook();
+    const secrets = ['900101-' + '1234567', '900101-' + '1234568'];
+    const sheet = wb.addWorksheet('표');
+    sheet.addRow([...secrets, '등급', '******-*******', '__proto__', '123456-1']);
+    sheet.addRow(['left', 'right', 'normal', 'literal', 'special', 'partial']);
+    wb.addWorksheet('123456-1');
+    wb.definedNames.add('표!$A$2', 'N_' + secrets[0].replace('-', ''));
+    const base64 = Buffer.from(await wb.xlsx.writeBuffer()).toString('base64');
+    const extract = await call('extract_xlsx_rows_bytes', { base64 });
+    expect(extract.ok).toBe(true);
+    const cells = extract.rows[0].cells;
+    for (const secret of secrets) expect(JSON.stringify(extract)).not.toContain(secret);
+    expect(Object.values(cells)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ cell: 'A2', raw: 'left' }), expect.objectContaining({ cell: 'B2', raw: 'right' }),
+    ]));
+    expect(extract.headers.map((key: string) => cells[key].raw)).toEqual(['left', 'right', 'normal', 'literal', 'special', 'partial']);
+    expect(JSON.stringify(extract)).not.toContain('123456-1');
+    expect(cells['등급'].raw).toBe('normal');
+    const inspect = await call('inspect_xlsx_bytes', { base64 });
+    expect(inspect.definedNames).toHaveLength(1);
+    expect(inspect.definedNames[0].name).not.toContain(secrets[0].replace('-', ''));
+    const filled = await call('fill_xlsx_template_bytes', { base64, cells: [{ sheet: '표', cell: 'C2', value: 3 }] });
+    for (const side of ['before', 'after']) {
+      expect(filled.preserved.merges[side]).toEqual([
+        expect.objectContaining({ sheet: '표' }), expect.objectContaining({ sheet: '******-*******' }),
+      ]);
+    }
+    expect(JSON.stringify(filled.preserved)).not.toContain(secrets[0].replace('-', ''));
   });
 
   it('masks numeric sheet names in remote preservation metadata and preserves both workbook sheets', async () => {
