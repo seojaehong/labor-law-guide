@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page } from 'playwright';
+import type { Page, Request } from 'playwright';
 
 const tagScript = 'https://www.googletagmanager.com/gtag/js?id=G-GKKFCZ235H';
 const endEvent = 'verify_batch_end';
@@ -7,6 +7,25 @@ const endEvent = 'verify_batch_end';
 export function isAnalyticsBatch(raw: string): boolean {
   const url = new URL(raw);
   return url.origin === 'https://analytics.google.com' && url.pathname === '/g/collect';
+}
+
+export function containsDocument(request: Request, markers: readonly string[], bytes?: Buffer) {
+  const body = request.postDataBuffer();
+  return Boolean(bytes && body?.includes(bytes)) ||
+    [request.url(), ...Object.values(request.headers()), body?.toString() ?? ''].some(field => hasFixtureMarker(field, markers));
+}
+
+export async function interceptColdReview(page: Page, base: string, markers: readonly string[], bytes: Buffer, selected: Promise<void>) {
+  const origin = new URL(base).origin;
+  const finishAnalytics = await interceptAnalytics(page, base, markers);
+  await page.context().route('**/*', async route => {
+    const request = route.request();
+    if (containsDocument(request, markers, bytes)) return route.fulfill({ status: 204 });
+    const asset = new URL(request.url());
+    if (asset.origin === origin && /\/toego-editor-worker\./.test(asset.pathname)) await selected;
+    return route.fallback();
+  });
+  return finishAnalytics;
 }
 
 let script: Promise<Buffer> | undefined;

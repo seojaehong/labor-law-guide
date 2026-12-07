@@ -1,10 +1,47 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Page, Route } from 'playwright';
 import { recordBrowserToolUsage } from '../../src/lib/browser-tool-usage';
-import { isAnalyticsBatch } from '../../.claude/skills/verify-llg/scripts/analytics-wire.mjs';
+import { interceptColdReview, isAnalyticsBatch } from '../../.claude/skills/verify-llg/scripts/analytics-wire.mjs';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('local tool usage', () => {
+  it('serves the analytics script and intercepts its collector during cold review', async () => {
+    const handlers: ((route: Route) => Promise<unknown>)[] = [];
+    const context = {
+      route: (_pattern: string, handler: typeof handlers[number]) => handlers.unshift(handler),
+      routeWebSocket: vi.fn(),
+    };
+    async function intercept(url: string, resourceType: string) {
+      const request = { url: () => url, resourceType: () => resourceType, headers: () => ({}),
+        allHeaders: async () => ({}), postData: () => null, postDataBuffer: () => null };
+      const fulfill = vi.fn();
+      const chain = [...handlers];
+      const route = { request: () => request, fulfill, fallback: (): Promise<unknown> => next() };
+      function next(): Promise<unknown> {
+        const handler = chain.shift();
+        if (!handler) throw new Error('Request escaped interception');
+        return handler(route as unknown as Route);
+      }
+      await next();
+      return fulfill.mock.calls[0]?.[0];
+    }
+    const collector = 'https://analytics.google.com/g/collect';
+    const page = { context: () => context,
+      evaluate: () => intercept(collector + '?en=verify_batch_end', 'ping') };
+    vi.stubEnv('LLG_VERIFY_GTAG_JS', '');
+    vi.stubGlobal('fetch', async () => new Response('tag fixture'));
+    try {
+      const finish = await interceptColdReview(page as unknown as Page, 'https://example.test/hwp-editor',
+        ['fixture.hwpx'], Buffer.from('fixture bytes'), Promise.resolve());
+      const tag = await intercept('https://www.googletagmanager.com/gtag/js?id=G-GKKFCZ235H', 'script');
+      expect(tag).toMatchObject({ contentType: 'application/javascript', body: Buffer.from('tag fixture') });
+      expect(await intercept(collector + '?en=tool_usage&ep.tool_id=hwp-editor-review', 'ping')).toMatchObject({ status: 204 });
+      const { events } = await finish();
+      expect(events.map(event => event.get('ep.tool_id'))).toEqual(['hwp-editor-review']);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('recognizes the measured HTTPS GA batch endpoint only', () => {
     expect(isAnalyticsBatch('https://analytics.google.com/g/collect?v=2')).toBe(true);
     for (const url of [

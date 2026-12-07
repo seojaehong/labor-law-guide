@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Locator, Page, Request } from 'playwright';
 import { HwpDocument, initSync } from '@rhwp/core';
 import JSZip from 'jszip';
-import { hasFixtureMarker, isAnalyticsBatch } from './analytics-wire.mts';
+import { containsDocument, interceptColdReview, isAnalyticsBatch } from './analytics-wire.mts';
 
 const require = createRequire(import.meta.url);
 type Step = (name: string, expected: RegExp, actual: string) => void;
@@ -20,34 +20,18 @@ function fixture(fill: (doc: HwpDocument) => void, hwp = false) {
   } finally { doc.free(); }
 }
 
-function containsDocument(request: Request, markers: string[], bytes?: Buffer) {
-  const body = request.postDataBuffer();
-  return Boolean(bytes && body?.includes(bytes)) ||
-    [request.url(), ...Object.values(request.headers()), body?.toString() ?? ''].some(field => hasFixtureMarker(field, markers));
-}
-
 // Exercise a fresh tab separately so the warm-start request and telemetry checks keep their original windows.
 export async function verifyColdReview(p: Page, url: string, step: Step) {
   initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) });
   const sample = fixture(doc => doc.insertText(0, 0, 0, '합성표지글'));
   sample.name = 'cold-review.hwpx';
   const markers = ['합성표지글', sample.name, sample.buffer.toString('base64')];
-  const origin = new URL(url).origin;
   const requests: Request[] = [];
   const record = (request: Request) => { requests.push(request); };
   let release!: () => void;
   const selected = new Promise<void>(resolve => { release = resolve; });
   const context = p.context();
-  await context.route('**/*', async route => {
-    const request = route.request();
-    if (containsDocument(request, markers, sample.buffer) || new URL(request.url()).origin !== origin) {
-      return route.fulfill({ status: 204 });
-    }
-    if (/\/toego-editor-worker\./.test(new URL(request.url()).pathname)) {
-      await selected;
-    }
-    return route.continue();
-  });
+  const finishAnalytics = await interceptColdReview(p, url, markers, sample.buffer, selected);
   // Hold the first worker request until an edit invalidates it, independently of machine speed.
   await p.addInitScript(() => {
     if (window !== window.parent) return;
@@ -81,7 +65,13 @@ export async function verifyColdReview(p: Page, url: string, step: Step) {
     await p.evaluate(() => window.dispatchEvent(new Event('release-first-review')));
     await p.locator('.he-card-main').filter({ hasText: '마침표' }).waitFor({ timeout: 90_000 });
     step('첫 점검 중 입력부터 재점검까지 전체 요청', /^0$/, String(requests.length - bootstrapCount));
-    step('즉시 열기·입력·재점검 중 본문·파일명 포함 요청', /^0$/, String(requests.filter(r => containsDocument(r, markers, sample.buffer)).length));
+    const documentRequests = () => requests.filter(request => containsDocument(request, markers, sample.buffer)).length;
+    step('즉시 열기·입력·재점검 중 본문·파일명 포함 요청', /^0$/, String(documentRequests()));
+    // Flush outside the measured window to prove the tag ran and inspect delayed batches.
+    const { events, markerRequests } = await finishAnalytics();
+    step('콜드 점검 완료 이벤트 수신', /^1$/, String(events.filter(event =>
+      event.get('ep.tool_id') === 'hwp-editor-review' && event.get('ep.result') === 'ok').length));
+    step('마지막 분석 배치까지 본문·파일명 포함 요청', /^0$/, String(documentRequests() + markerRequests));
   } finally { release(); context.off('request', record); }
 }
 
