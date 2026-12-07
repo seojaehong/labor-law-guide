@@ -81,11 +81,7 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
         }
       }, 350);
     }
-    const unsubscribe = bridge?.subscribe(() => {
-      // Editing must not enqueue telemetry, even if it cancels the first review.
-      counted.current = true;
-      schedule();
-    });
+    const unsubscribe = bridge?.subscribe(schedule);
     schedule();
     return () => { live = false; clearTimeout(timer); unsubscribe?.(); bridge?.invalidate(); };
   }, [bridge, genre, attempt, engine, loaded]);

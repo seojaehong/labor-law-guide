@@ -37,7 +37,7 @@ export function reviewPrivacyStop(text) {
 
 /**
  * 문체와 공개 규범을 한 번에 — runToego 와 같은 응답.
- * @param {{ text: string, genre?: string, cellLines?: number[] }} raw
+ * @param {{ text: string, genre?: string }} raw
  * @returns {{ ok: boolean, error?: string, reason?: string, rrnLines?: number[], prose?: any, norms?: any, semantic?: ToegoResult["semantic"], rhetoric?: ToegoResult["rhetoric"] }}
  */
 export function runToegoBrowser(raw) {
@@ -66,7 +66,7 @@ export function runToegoBrowser(raw) {
   }
   let norms;
   try {
-    norms = { ok: true, ...checkNorms(text, { cellLines: raw.cellLines }) };
+    norms = { ok: true, ...checkNorms(text, {}) };
   } catch {
     norms = { ok: false, error: 'NORMS_CHECK_FAILED' };
   }

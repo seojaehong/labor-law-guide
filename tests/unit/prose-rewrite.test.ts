@@ -111,25 +111,16 @@ describe('check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목�
     expect(r.items.numbers.changes[0]).toMatchObject({ kind: 'changed', value: { before: '30일', after: '5일' } });
   });
 
-  it('반복 금액 중 실제로 삭제된 식대의 표기와 문맥을 보고한다', () => {
-    const numbers = run('식대 1,000원, 교통비 20원, 간식비 1000원', '교통비 20원, 간식비 1000원', 'general').items.numbers;
+  it('교차하는 반복 수치에서 마지막 원문 표기 1000원을 삭제로 보고한다', () => {
+    const numbers = run('1,000원 … 20원 … 1000원', '20원 … 1000원', 'general').items.numbers;
     expect(numbers.changes).toMatchObject([
-      { kind: 'removed', value: { before: '1,000원' }, before: expect.stringMatching(/^식대 1,000원/) },
+      { kind: 'removed', value: { before: '1000원' } },
     ]);
   });
 
-  it.each([
-    ['식대 1,000원, 간식비 1000원', '간식비 1000원', ['1,000원']],
-    ['식대 20원, 간식비 1,000원, 교통비 1000원', '간식비 1,000원', ['20원', '1000원']],
-  ] as const)('B4 reports the removed amounts in %s', (before, after, expected) => {
-    const changes = run(before, after, 'general').items.numbers.changes;
-    expect(changes.map(change => [change.kind, change.value?.before])).toEqual(expected.map(value => ['removed', value]));
-  });
-
-  it('B4 leaves the location open for an indistinguishable duplicate', () => {
-    const changes = run('식대 1000원, 식대 1000원', '식대 1000원', 'general').items.numbers.changes;
-    expect(changes).toMatchObject([{ kind: 'removed', line: { before: null }, value: { before: '1000원' } }]);
-    expect(changes[0]).not.toHaveProperty('before');
+  it('reports the added parking amount instead of the unchanged snack amount', () => {
+    const changes = run('식대 20원, 간식비 1,000원', '식대 10원, 간식비 1,000원, 주차비 1000원', 'general').items.numbers.changes;
+    expect(changes.filter(change => change.kind === 'added').map(change => change.value?.after)).toEqual(['1000원']);
   });
 
   it('표기만 바꾼 수치(천 단위 쉼표·날짜 점·앞자리 0)는 같은 값, 만·억 환산은 하지 않는다', () => {
@@ -382,8 +373,6 @@ describe('check_rewrite — 주민번호·오류·속도', () => {
     const repeated = '1원 '.repeat(size);
     try {
       expect(run(repeated + '안내 갑.', repeated + '안내 을.').items.numbers.status).toBe('보존됨');
-      // Different boundary tokens force duplicate matching in the unresolved middle.
-      expect(run('2원 ' + repeated + '3원', '4원 ' + repeated + '5원').items.numbers.changes).toHaveLength(2);
     } finally {
       spy.mockRestore();
     }

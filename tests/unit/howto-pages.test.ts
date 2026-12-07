@@ -36,7 +36,10 @@ describe('도구 안내 페이지', () => {
 
   it('개인정보 안내에 응답 텍스트의 가림 범위와 반환 파일의 원본 셀 값을 명시한다', () => {
     const privacy = /<section id="privacy"[\s\S]*?<\/section>/.exec(read('k-labor'))?.[0];
-    expect(privacy).toMatch(/응답 텍스트에서만[^<.]*가립니다/);
+    expect(privacy).toContain('문자열 값에서는 주민등록번호 모양을 가립니다');
+    expect(privacy).toContain('시트 이름이나 열 제목');
+    expect(privacy).toContain('숫자로 저장한 셀과 수식의 계산 결과');
+    expect(privacy).not.toContain('응답 텍스트에서만 가립니다');
     expect(privacy).toMatch(/돌려받은 엑셀 파일에는[^<.]*원본 셀 값이 그대로 남습니다/);
   });
 

@@ -15,7 +15,7 @@ import {
   REMOTE_OFFICE_MAX_INPUT_BYTES,
   REMOTE_OFFICE_MAX_OUTPUT_BYTES,
 } from '@/lib/mcp/request-boundary';
-import { argsLookLikeRrn, docHasRrn, looksLikeRrn, mask, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
+import { argsLookLikeRrn, docHasRrn, looksLikeRrn, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
 
 /** 파일 경로 입출력 — 이 PC 에서만 */
 export const officeLocalOnly = ['inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'make_meeting_pptx', 'extract_pptx', 'make_tbm_pptx', 'make_broadcast_pptx', 'make_education_pptx', 'extract_docx', 'make_docx_from_markdown'];
@@ -646,43 +646,6 @@ function remoteOut(r) {
   return { ...toTool(r), base64: o.base64, outputBytes: out.size, sha256: out.sha256 };
 }
 
-// Document names may be JSON keys at any depth. Preserve ordinary lookups and
-// reserve every original key so redaction cannot overwrite another entry.
-function maskedNames(names, columnKeys = false) {
-  const reserved = new Set(names);
-  let suffix = 1;
-  return names.map((name, index) => {
-    const display = mask(name);
-    if (display === name) return name;
-    const base = columnKeys ? display + '#' + (index + 1) : display;
-    let key = base;
-    while (reserved.has(key)) key = base + '#' + suffix++;
-    reserved.add(key);
-    return key;
-  });
-}
-
-function workbookText(output) {
-  const columns = Array.isArray(output.headers) ? maskedNames(output.headers, true) : undefined;
-  const cellMaps = new Set(columns && Array.isArray(output.rows) ? output.rows.map(row => row.cells) : []);
-  function redact(value) {
-    if (Array.isArray(value)) return value.map(redact);
-    if (value === null || typeof value !== 'object') return value;
-    // The headers array indexes the same cells even if two display names collide.
-    if (cellMaps.has(value)) return Object.fromEntries(output.headers.map((name, i) => [columns[i], redact(value[name])]));
-    const names = Object.keys(value);
-    const keys = maskedNames(names);
-    return Object.fromEntries(names.map((name, i) => {
-      const child = value[name];
-      if (columns && value === output && name === 'headers') return [keys[i], columns];
-      // Only the transport's top-level base64 is a file.
-      if (value !== output && name === 'base64' && typeof child === 'string') return [keys[i], mask(child)];
-      return [keys[i], redact(child)];
-    }));
-  }
-  return text(redact(output));
-}
-
 function registerOfficeRemote(server) {
   server.registerTool(
     'inspect_xlsx_bytes',
@@ -697,7 +660,7 @@ function registerOfficeRemote(server) {
     async (a) => {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
-      return workbookText(toTool(await inspectXlsx(d.bytes, REMOTE)));
+      return text(toTool(await inspectXlsx(d.bytes, REMOTE)));
     },
   );
 
@@ -719,7 +682,7 @@ function registerOfficeRemote(server) {
     async (a) => {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
-      return workbookText(toTool(await extractXlsxRows(d.bytes, { ...REMOTE, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows })));
+      return text(toTool(await extractXlsxRows(d.bytes, { ...REMOTE, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows })));
     },
   );
 
@@ -729,7 +692,7 @@ function registerOfficeRemote(server) {
       title: '엑셀(xlsx) 원본 서식 그대로 칸 채우기(base64)',
       description:
         'base64 로 받은 원본 xlsx 의 지정 칸(cells)과 표 행(rows)만 채워 새 xlsx 를 base64 로 돌려준다. 서버에 파일을 남기지 않는다. ' +
-        '수식 칸의 저장된 계산값은 지우고 열 때 다시 계산하게 표시한다(fullCalcOnLoad). preserved 의 시트별 before·after 는 {sheet,value} 목록이다. ' +
+        '수식 칸의 저장된 계산값은 지우고 열 때 다시 계산하게 표시한다(fullCalcOnLoad). preserved 에 서식 항목을 채우기 전후로 비교해 돌려준다. ' +
         `rows 가 템플릿 빈 행보다 많으면 overflow='error'(기본) 는 채우지 않고, 'insertRows' 는 행을 넣고 warnings 를 낸다. 결과는 ${REMOTE_OUT} 까지. ${REMOTE_POLICY}`,
       inputSchema: {
         base64: b64In('xlsx'),
@@ -744,16 +707,7 @@ function registerOfficeRemote(server) {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
       const r = await fillXlsxTemplate(d.bytes, { ...REMOTE, cells: a.cells, rows: a.rows });
-      // Sheet names from the uploaded workbook can occur as object keys. Keep distinct
-      // entries even when several names redact to the same text.
-      const output = remoteOut(r);
-      for (const [kind, item] of Object.entries(output.preserved ?? {})) {
-        if (kind === 'definedNames' || !item?.before || !item.after) continue;
-        for (const side of ['before', 'after']) {
-          item[side] = Object.entries(item[side]).map(([sheet, value]) => ({ sheet, value }));
-        }
-      }
-      return workbookText(output);
+      return text(remoteOut(r));
     },
   );
 
@@ -769,7 +723,7 @@ function registerOfficeRemote(server) {
     },
     async (a) => {
       if (argsLookLikeRrn({ spec: a.spec })) return fail(RRN_STOP);
-      return workbookText(remoteOut(await makeXlsxFromSpec(a.spec, REMOTE)));
+      return text(remoteOut(await makeXlsxFromSpec(a.spec, REMOTE)));
     },
   );
 

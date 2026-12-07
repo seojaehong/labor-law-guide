@@ -1,12 +1,12 @@
 import type { ToegoGenre, ToegoResult } from './engine.bundle.mjs';
 
 type Engine = Pick<typeof import('./engine.bundle.mjs'), 'reviewPrivacyStop' | 'runToegoBrowser'>;
-export type CheckInput = { text: string; privacyText: string; genre: ToegoGenre; cellLines?: number[] };
+export type CheckInput = { text: string; privacyText: string; genre: ToegoGenre };
 export type CheckRequest = { id: number; input: CheckInput };
 export type CheckReply = { ready: true; version: string } | { id: number; result: ToegoResult } | { id: number; error: string };
 
 export function checkText(engine: Engine, input: CheckInput): ToegoResult {
-  return engine.reviewPrivacyStop(input.privacyText) ?? engine.runToegoBrowser({ text: input.text, genre: input.genre, cellLines: input.cellLines });
+  return engine.reviewPrivacyStop(input.privacyText) ?? engine.runToegoBrowser({ text: input.text, genre: input.genre });
 }
 
 const STARTUP_TIMEOUT = 5000;
@@ -17,8 +17,7 @@ export function createEditorRunner(engine: Engine, version: string) {
   let nextId = 0;
   let running: number | undefined;
   let booting = true;
-  let restartOnCheck: 'optional' | 'required' | undefined;
-  let replacement = false;
+  let restartOnCheck = false;
   let disposed = false;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let pending: { request: CheckRequest; signal?: AbortSignal; resolve: (result?: ToegoResult) => void;
@@ -45,53 +44,40 @@ export function createEditorRunner(engine: Engine, version: string) {
     stopWorker();
     dispatch();
   }
-  function replacementFailed() {
-    stopWorker();
-    const job = pending;
-    pending = undefined;
-    restartOnCheck = 'required';
-    job?.reject(new Error('Review worker could not complete the check'));
-  }
-  function recoverStaleWorker(mode: 'optional' | 'required' = 'required') {
-    stopWorker();
-    restartOnCheck = mode;
-    dispatch();
-  }
   function dispatch() {
     const job = pending;
     if (!job || booting || running !== undefined || disposed) return;
     if (job.signal?.aborted) { cancelPending(); return; }
     if (restartOnCheck) {
-      const mode = restartOnCheck;
-      restartOnCheck = undefined;
-      startWorker(mode);
+      restartOnCheck = false;
+      startWorker();
       return;
     }
     if (worker) {
       running = job.request.id;
       deadline = setTimeout(() => {
         if (running !== job.request.id || disposed) return;
-        if (pending?.request.id === running && replacement) replacementFailed();
-        else recoverStaleWorker(!job.signal?.aborted && pending?.request.id !== running ? 'optional' : 'required');
+        if (!job.signal?.aborted && pending?.request.id === running) { fallback(); return; }
+        stopWorker();
+        restartOnCheck = true;
+        dispatch();
       }, CHECK_TIMEOUT);
       try { worker.postMessage(job.request); }
-      catch { if (replacement) replacementFailed(); else fallback(); }
+      catch { fallback(); }
       return;
     }
     pending = undefined;
     try { job.resolve(checkText(engine, job.request.input)); }
     catch (error) { job.reject(error); }
   }
-  function startWorker(mode?: 'optional' | 'required') {
-    replacement = mode !== undefined;
+  function startWorker() {
     booting = true;
     try {
       worker = new Worker(`/toego-editor-worker.${version}.js`, { type: 'module' });
-      const onFailure = replacement ? replacementFailed : fallback;
-      deadline = setTimeout(mode === 'required' ? onFailure : fallback, STARTUP_TIMEOUT);
+      deadline = setTimeout(fallback, STARTUP_TIMEOUT);
       worker.onmessage = ({ data }: MessageEvent<CheckReply>) => {
         if ('ready' in data) {
-          if (data.version !== version) { onFailure(); return; }
+          if (data.version !== version) { fallback(); return; }
           if (!booting) return;
           clearTimeout(deadline);
           booting = false;
@@ -108,13 +94,8 @@ export function createEditorRunner(engine: Engine, version: string) {
         }
         dispatch();
       };
-      const source = worker;
-      worker.onerror = worker.onmessageerror = () => {
-        if (worker !== source || disposed) return;
-        if (running !== undefined && running !== pending?.request.id) recoverStaleWorker();
-        else onFailure();
-      };
-    } catch { if (replacement) replacementFailed(); else fallback(); }
+      worker.onerror = worker.onmessageerror = fallback;
+    } catch { fallback(); }
   }
   startWorker();
   return {

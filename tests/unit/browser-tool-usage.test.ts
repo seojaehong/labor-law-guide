@@ -1,22 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Page, Route } from 'playwright';
 import { recordBrowserToolUsage } from '../../src/lib/browser-tool-usage';
-import { interceptColdReview, isColdAsset, onlyFlush, isAnalyticsBatch } from '../../.claude/skills/verify-llg/scripts/analytics-wire.mjs';
+import { interceptColdReview, isAnalyticsBatch } from '../../.claude/skills/verify-llg/scripts/analytics-wire.mjs';
 
 afterEach(() => vi.unstubAllGlobals());
-
-it('B7 cold startup accepts only editor assets and identifies pure flush requests', () => {
-  const base = 'https://example.test/hwp-editor';
-  const worker = base.replace('/hwp-editor', '/toego-editor-worker.0123456789abcdef.js');
-  expect(isColdAsset(worker, 'GET', base)).toBe(true);
-  expect(isColdAsset(worker + '?doc=x', 'GET', base)).toBe(false);
-  expect(isColdAsset(worker, 'POST', base)).toBe(false);
-  expect(isColdAsset(base + '/send.js', 'GET', base)).toBe(false);
-  expect(isColdAsset('https://other.test/_next/static/chunks/123.js', 'GET', base)).toBe(false);
-  const collector = 'https://analytics.google.com/g/collect';
-  expect(onlyFlush(collector, 'en=verify_batch_end_2', 'verify_batch_end_2')).toBe(true);
-  expect(onlyFlush(collector, 'en=tool_usage\nen=verify_batch_end_2', 'verify_batch_end_2')).toBe(false);
-});
 
 describe('local tool usage', () => {
   it('serves the analytics script and intercepts its collector during cold review', async () => {
@@ -30,9 +17,7 @@ describe('local tool usage', () => {
         allHeaders: async () => ({}), postData: () => null, postDataBuffer: () => null };
       const fulfill = vi.fn();
       const chain = [...handlers];
-      const route = { request: () => request, fulfill, fetch: async () => ({
-        text: async () => 'NORMS_CHECK_FAILED PROSE_CHECK_FAILED', dispose: vi.fn(),
-      }), fallback: (): Promise<unknown> => next() };
+      const route = { request: () => request, fulfill, fallback: (): Promise<unknown> => next() };
       function next(): Promise<unknown> {
         const handler = chain.shift();
         if (!handler) throw new Error('Request escaped interception');
@@ -47,20 +32,8 @@ describe('local tool usage', () => {
     vi.stubEnv('LLG_VERIFY_GTAG_JS', '');
     vi.stubGlobal('fetch', async () => new Response('tag fixture'));
     try {
-      let release!: () => void;
-      const selection = new Promise<void>(resolve => { release = resolve; });
-      let started!: () => void;
-      const held = new Promise<void>(resolve => { started = resolve; });
       const finish = await interceptColdReview(page as unknown as Page, 'https://example.test/hwp-editor',
-        ['fixture.hwpx'], Buffer.from('fixture bytes'), selection, started);
-      let engineLoaded = false;
-      const engine = intercept('https://example.test/_next/static/chunks/engine.js', 'script')
-        .then(() => { engineLoaded = true; });
-      await held;
-      expect(engineLoaded).toBe(false);
-      release();
-      await engine;
-      expect(engineLoaded).toBe(true);
+        ['fixture.hwpx'], Buffer.from('fixture bytes'), Promise.resolve());
       const tag = await intercept('https://www.googletagmanager.com/gtag/js?id=G-GKKFCZ235H', 'script');
       expect(tag).toMatchObject({ contentType: 'application/javascript', body: Buffer.from('tag fixture') });
       expect(await intercept(collector + '?en=tool_usage&ep.tool_id=hwp-editor-review', 'ping')).toMatchObject({ status: 204 });

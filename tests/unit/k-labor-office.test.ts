@@ -192,57 +192,31 @@ describe('office 원격판 — base64 입출력', () => {
     expect(ex.rows[0].cells['등급'].raw).toBe('높음 (6)');
   });
 
-  it('B2 masks document keys and names without losing colliding columns or workbook metadata', async () => {
-    const wb = new ExcelJS.Workbook();
-    const secrets = ['900101-' + '1234567', '900101-' + '1234568'];
-    const sheet = wb.addWorksheet('표');
-    sheet.addRow([...secrets, '등급', '******-*******', '__proto__', '123456-1']);
-    sheet.addRow(['left', 'right', 'normal', 'literal', 'special', 'partial']);
-    wb.addWorksheet('123456-1');
-    wb.definedNames.add('표!$A$2', 'N_' + secrets[0].replace('-', ''));
-    const base64 = Buffer.from(await wb.xlsx.writeBuffer()).toString('base64');
-    const extract = await call('extract_xlsx_rows_bytes', { base64 });
-    expect(extract.ok).toBe(true);
-    const cells = extract.rows[0].cells;
-    for (const secret of secrets) expect(JSON.stringify(extract)).not.toContain(secret);
-    expect(Object.values(cells)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ cell: 'A2', raw: 'left' }), expect.objectContaining({ cell: 'B2', raw: 'right' }),
-    ]));
-    expect(extract.headers.map((key: string) => cells[key].raw)).toEqual(['left', 'right', 'normal', 'literal', 'special', 'partial']);
-    expect(JSON.stringify(extract)).not.toContain('123456-1');
-    expect(cells['등급'].raw).toBe('normal');
-    const inspect = await call('inspect_xlsx_bytes', { base64 });
-    expect(inspect.definedNames).toHaveLength(1);
-    expect(inspect.definedNames[0].name).not.toContain(secrets[0].replace('-', ''));
-    const filled = await call('fill_xlsx_template_bytes', { base64, cells: [{ sheet: '표', cell: 'C2', value: 3 }] });
+  it.each([false, true])('keeps preservation metadata addressable by the original sheet name (sensitive sibling: %s)', async sensitive => {
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('평가표');
+    sheet.mergeCells('A1:B1');
+    if (sensitive) book.addWorksheet('900101-' + '1234567');
+    const base64 = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
+    const filled = await call('fill_xlsx_template_bytes', { base64, cells: [{ sheet: '평가표', cell: 'A3', value: 1 }] });
+    expect(filled.ok).toBe(true);
     for (const side of ['before', 'after']) {
-      expect(filled.preserved.merges[side]).toEqual([
-        expect.objectContaining({ sheet: '표' }), expect.objectContaining({ sheet: '******-*******' }),
-      ]);
+      expect(filled.preserved.merges[side]['평가표']).toEqual(['A1:B1']);
     }
-    expect(JSON.stringify(filled.preserved)).not.toContain(secrets[0].replace('-', ''));
   });
 
-  it('masks numeric sheet names in remote preservation metadata and preserves both workbook sheets', async () => {
-    const names = ['900101-' + '1234567', '900101-' + '1234568'];
-    const mk = await call('make_xlsx_from_spec_bytes', { spec: { sheets: ['표1', '표2', '평가표'].map(name => ({ ...SPEC.sheets[0], name })) } });
-    const zip = await JSZip.loadAsync(Buffer.from(mk.base64, 'base64'));
-    const workbook = 'xl/workbook.xml';
-    zip.file(workbook, (await zip.file(workbook)!.async('string')).replaceAll('표1', names[0]).replaceAll('표2', names[1]));
-    const filled = await call('fill_xlsx_template_bytes', {
-      base64: await zip.generateAsync({ type: 'base64' }), cells: [{ sheet: '평가표', cell: 'A3', value: 1 }],
-    });
-    expect(filled.ok).toBe(true);
-    const { base64, ...metadata } = filled;
-    for (const name of names) expect(JSON.stringify(metadata).includes(name)).toBe(false);
-    for (const side of ['before', 'after']) {
-      const entries = metadata.preserved.merges[side] as { sheet: string; value: string[] }[];
-      expect(entries).toHaveLength(3);
-      expect(entries.map(entry => entry.sheet)).toEqual(['******-*******', '******-*******', '평가표']);
-    }
-    const output = await JSZip.loadAsync(Buffer.from(base64, 'base64'));
-    const xml = await output.file(workbook)!.async('string');
-    for (const name of names) expect(xml).toContain(name);
+  it('never exposes the same cell address under two distinct response keys', async () => {
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('표');
+    const header = '900101-' + '1234567';
+    sheet.addRow([header + '#C', header, header]);
+    sheet.addRow(['left', 'middle', 'right']);
+    const base64 = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
+    const result = await call('extract_xlsx_rows_bytes', { base64 });
+    expect(result.ok).toBe(true);
+    const cells = Object.values<{ cell: string }>(result.rows[0].cells);
+    expect(cells.length).toBeGreaterThan(0);
+    expect(new Set(cells.map(entry => entry.cell)).size).toBe(cells.length);
   });
 
   it('디코드 5MB 초과 입력은 구조화 오류', async () => {

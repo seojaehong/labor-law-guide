@@ -15,49 +15,14 @@ export function containsDocument(request: Request, markers: readonly string[], b
     [request.url(), ...Object.values(request.headers()), body?.toString() ?? ''].some(field => hasFixtureMarker(field, markers));
 }
 
-export function isColdAsset(raw: string, method: string, base: string): boolean {
-  const url = new URL(raw);
-  if (url.origin !== new URL(base).origin) return false;
-  if (/^\/hwp-editor\/index\.[a-f0-9]{16}\.html$/.test(url.pathname)) {
-    return (method === 'HEAD' || method === 'GET') && url.search === '?chrome=embed&lang=ko';
-  }
-  if (method !== 'GET' || url.search) return false;
-  return /^\/toego-editor-worker\.[a-f0-9]{16}\.js$/.test(url.pathname)
-    || /^\/_next\/static\/chunks\/[\w./%~-]+\.js$/.test(url.pathname)
-    || /^\/hwp-editor\/(?:theme-init\.js|locale-init\.js|favicon\.ico|assets\/(?:index|rhwp_bg|canvaskit(?:-renderer)?)-[\w-]+\.(?:js|css|wasm)|fonts\/Noto(?:Sans|Serif)KR-(?:Regular|Bold)\.woff2|images\/icon_small_ko(?:_dark)?\.svg|icons\/icon-256\.png)$/.test(url.pathname);
-}
-
-function batchEvents(raw: string, body: string) {
-  return body.split(/\r?\n/).map(line => {
-    const params = new URLSearchParams(new URL(raw).search);
-    for (const [key, value] of new URLSearchParams(line)) params.set(key, value);
-    return params;
-  });
-}
-
-export function onlyFlush(raw: string, body: string, marker: string): boolean {
-  return isAnalyticsBatch(raw) && batchEvents(raw, body).every(event => event.get('en') === marker);
-}
-
-export async function interceptColdReview(page: Page, base: string, markers: readonly string[], bytes: Buffer, selected: Promise<void>, engineHeld: () => void) {
+export async function interceptColdReview(page: Page, base: string, markers: readonly string[], bytes: Buffer, selected: Promise<void>) {
   const origin = new URL(base).origin;
   const finishAnalytics = await interceptAnalytics(page, base, markers);
   await page.context().route('**/*', async route => {
     const request = route.request();
     if (containsDocument(request, markers, bytes)) return route.fulfill({ status: 204 });
     const asset = new URL(request.url());
-    if (asset.origin === origin && request.resourceType() === 'script' && asset.pathname.startsWith('/_next/static/chunks/')) {
-      const response = await route.fetch({ maxRedirects: 0 });
-      try {
-        const code = await response.text();
-        if (code.includes('NORMS_CHECK_FAILED') && code.includes('PROSE_CHECK_FAILED')) {
-          engineHeld();
-          await selected;
-        }
-        await route.fulfill({ response });
-      } finally { await response.dispose(); }
-      return;
-    }
+    if (asset.origin === origin && /\/toego-editor-worker\./.test(asset.pathname)) await selected;
     return route.fallback();
   });
   return finishAnalytics;
@@ -79,8 +44,7 @@ export async function interceptAnalytics(page: Page, base: string, markers: read
   const events: URLSearchParams[] = [];
   let markerRequests = 0;
   let end: (() => void) | undefined;
-  let flushNumber = 0;
-  let barrier = endEvent;
+  const finished = new Promise<void>(resolve => { end = resolve; });
   const context = page.context();
   await context.routeWebSocket('**/*', socket => {
     const url = new URL(socket.url());
@@ -98,9 +62,11 @@ export async function interceptAnalytics(page: Page, base: string, markers: read
       }
     }
     if (isAnalyticsBatch(url.href)) {
-      for (const params of batchEvents(url.href, request.postData() ?? '')) {
+      for (const line of (request.postData() ?? '').split(/\r?\n/)) {
+        const params = new URLSearchParams(url.search);
+        for (const [key, value] of new URLSearchParams(line)) params.set(key, value);
         if (params.get('en') === 'tool_usage') events.push(params);
-        if (params.get('en') === barrier) end?.();
+        if (params.get('en') === endEvent) end?.();
       }
     } else if (url.href === tagScript && request.resourceType() === 'script') {
       return route.fulfill({ contentType: 'application/javascript', body: await tagBytes() });
@@ -115,21 +81,19 @@ export async function interceptAnalytics(page: Page, base: string, markers: read
     return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   return async () => {
-    if (flushNumber++) barrier = endEvent + '_' + flushNumber;
-    const finished = new Promise<void>(resolve => { end = resolve; });
     // A trailing marker in the real GA queue gives the last save time to reach the collector.
     await page.evaluate(name => {
       const ga = (window as Window & { gtag?: (command: string, event: string) => void }).gtag;
       if (!ga) throw new Error('Google tag was not initialized');
       ga('event', name);
-    }, barrier);
+    }, endEvent);
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([finished, new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('Blocked GA collector did not receive the final batch')), 25_000);
       })]);
     } finally { clearTimeout(timer); }
-    return { events, markerRequests, barrier };
+    return { events, markerRequests };
   };
 }
 
