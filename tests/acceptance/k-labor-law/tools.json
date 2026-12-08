@@ -1,0 +1,951 @@
+[
+  {
+    "name": "find_branch",
+    "title": "건강보험 관할 지사 찾기",
+    "description": "사업장 주소나 사업자등록번호로 건강보험 관할 지사와 자격(취득·상실) 담당 전화·팩스를 찾는다. 사업자번호를 주면 그 번호만 일의 무늬 사이트 API 로 보내 주소를 받아 오고, 주소와 지사 데이터의 대조는 이 PC 안에서 한다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "bizNo": {
+          "type": "string"
+        },
+        "pick": {
+          "type": "integer",
+          "description": "사업자번호 결과가 여러 사업장일 때 고를 번호(0부터)"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_laws",
+    "title": "법령 검색(법제처 실시간)",
+    "description": "법령 이름(또는 본문 낱말)으로 현행 법령·시행령·시행규칙을 법제처 국가법령정보 Open API 에서 찾는다(env LAW_OC 필요). 법령ID·판 번호(MST)·공포일·시행일·소관 부처를 준다. 조문 원문은 get_law_articles(여러 조문·한 시점) 또는 get_law_article(work-rules 묶음), 조문 연혁은 get_article_history, 별표·서식은 list_law_forms 로 이어 본다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "법령 이름 낱말(예: 근로기준법, 최저임금, 산업안전보건법 시행규칙)"
+        },
+        "inText": {
+          "type": "boolean",
+          "description": "true 면 법령 본문에서 찾는다(기본 false = 법령 이름)"
+        },
+        "display": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "한 쪽에 실을 수(기본 20, 최대 100)"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "쪽 번호(기본 1)"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "list_law_forms",
+    "title": "법령 별표·서식 목록(법제처 실시간)",
+    "description": "법령 하나에 딸린 별표·별지 서식 목록을 법제처 Open API 에서 받는다(env LAW_OC 필요). 항목마다 「별표 2」「별지 제8호서식」 표기, 제목, 공포일과 내려받을 파일 주소(한글 file·PDF pdf, 법제처 주소)를 준다. 서식은 대개 시행규칙에 있으니 「근로기준법 시행규칙」처럼 넣는다. title 로 제목 낱말을 걸러 볼 수 있다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "law": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "법령 이름(예: 근로기준법 시행규칙, 고용보험법 시행규칙)"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "별표",
+            "서식",
+            "전체"
+          ],
+          "description": "별표만·서식만·전체(기본 전체)"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "제목에 이 낱말이 든 것만(예: 출산, 연장근로)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "실을 수(기본 50)"
+        }
+      },
+      "required": [
+        "law"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_article_history",
+    "title": "조문 개정 연혁(법제처 실시간)",
+    "description": "법령의 조문 하나가 언제 어떤 개정으로 바뀌었는지(제정·조문변경 등) 판마다 공포일·시행일·판 번호를 법제처 Open API 에서 받는다(env LAW_OC 필요). 오래된 판부터 늘어놓는다. 두 판 사이에 글자가 어떻게 바뀌었는지는 compare_law_versions(work-rules 묶음)에 그 시행일을 넣어 본다. 시행 예정 판도 함께 나온다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "law": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "법령 이름(예: 근로기준법)"
+        },
+        "article": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "조문 — 예: 제60조, 제76조의2, 60조"
+        }
+      },
+      "required": [
+        "law",
+        "article"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_precedents",
+    "title": "판례 검색(법제처 실시간)",
+    "description": "낱말·법원·사건번호로 판례를 법제처 국가법령정보 Open API 에서 찾는다(env LAW_OC 필요). 낱말은 기본으로 판례 본문에서 찾는다. 사건번호·사건명·법원·선고일·판례 번호(id)를 준다. 본문은 get_precedent 에 id 를 넣어 본다. 법제처에 실린 판례만 나온다(대법원 판례가 중심이고 하급심 판결은 일부만 실린다. 노동위원회 결정은 이 도구로 찾지 않는다).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "찾을 낱말(예: 통상임금 재직조건, 부당해고 경영상 이유)"
+        },
+        "caseNo": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "사건번호(예: 2023다216777)"
+        },
+        "court": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "법원 이름(예: 대법원)"
+        },
+        "nameOnly": {
+          "type": "boolean",
+          "description": "true 면 사건명에서만 찾는다(기본 false = 본문)"
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "date_desc",
+            "date_asc"
+          ],
+          "description": "선고일 순서(기본 법제처 순서)"
+        },
+        "display": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "한 쪽에 실을 수(기본 20)"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "쪽 번호(기본 1)"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_precedent",
+    "title": "판례 본문(법제처 실시간)",
+    "description": "search_precedents 의 판례 번호(id)로 판시사항·판결요지·참조조문·참조판례·전문을 법제처 Open API 에서 받는다(env LAW_OC 필요). 글자는 법제처 응답 그대로이고 줄바꿈 표시만 바꾼다. 전문이 길면 maxChars 에서 자르고 truncated 로 알린다. 문서에 인용할 때는 link 의 법제처 화면과 대조한다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$",
+          "description": "판례 번호(search_precedents 의 id)"
+        },
+        "fullText": {
+          "type": "boolean",
+          "description": "전문까지 싣기(기본 true)"
+        },
+        "maxChars": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 200000,
+          "description": "전문을 이 글자 수에서 자른다(기본 30000)"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_interpretations",
+    "title": "법령해석 검색 — 고용노동부·법제처(법제처 실시간)",
+    "description": "낱말로 법령해석을 법제처 국가법령정보 Open API 에서 찾는다(env LAW_OC 필요). source = moel 이면 고용노동부가 낸 법령해석(행정해석, 기본), moleg 이면 법제처 법령해석례. 낱말은 기본으로 해석 본문에서 찾는다. 안건번호·안건명·해석 기관·해석일·번호(id)를 준다. 본문은 get_interpretation 에 같은 source 와 id 를 넣어 본다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "찾을 낱말(예: 연차 사용촉진, 휴게시간)"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "moel",
+            "moleg"
+          ],
+          "description": "moel = 고용노동부 법령해석(행정해석, 기본) · moleg = 법제처 법령해석례"
+        },
+        "nameOnly": {
+          "type": "boolean",
+          "description": "true 면 안건명에서만 찾는다(기본 false = 본문)"
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "date_desc",
+            "date_asc"
+          ],
+          "description": "해석일 순서(기본 법제처 순서)"
+        },
+        "display": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "한 쪽에 실을 수(기본 20)"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "쪽 번호(기본 1)"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_interpretation",
+    "title": "법령해석 본문 — 고용노동부·법제처(법제처 실시간)",
+    "description": "search_interpretations 의 번호(id)로 질의요지·회답·이유를 법제처 Open API 에서 받는다(env LAW_OC 필요). source 는 검색할 때와 같게 준다. 글자는 법제처 응답 그대로다. 해석은 그 뒤 법령 개정·판례로 달라질 수 있어 해석일을 함께 본다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$",
+          "description": "해석 번호(search_interpretations 의 id)"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "moel",
+            "moleg"
+          ],
+          "description": "moel = 고용노동부 법령해석(행정해석, 기본) · moleg = 법제처 법령해석례"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_admin_rules",
+    "title": "행정규칙 검색 — 고시·훈령·예규 등(법제처 실시간)",
+    "description": "법제처 국가법령정보 Open API에서 낱말로 행정규칙을 찾습니다(env LAW_OC 필요). 받은 쪽에서 현행 여부와 소관부처를 거릅니다. total은 조건을 적용하기 전 법제처 전체 건수입니다. 본문은 get_admin_rule에 결과의 일련번호(id)를 넣어 확인합니다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "찾을 낱말(예: 최저임금)"
+        },
+        "ministry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "소관부처명에 포함된 낱말(예: 해양수산부)"
+        },
+        "history": {
+          "type": "boolean",
+          "description": "연혁도 포함할지 여부(기본 false = 현행만)"
+        },
+        "display": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "법제처에서 한 쪽에 받을 수(기본 20)"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "쪽 번호(기본 1)"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_admin_rule",
+    "title": "행정규칙 본문 — 고시·훈령·예규 등(법제처 실시간)",
+    "description": "검색 결과의 일련번호(id)로 조문·부칙·제개정이유를 법제처 Open API에서 조회합니다(env LAW_OC 필요). 글자는 법제처 응답 그대로입니다. 별표는 번호와 제목만, 첨부파일은 이름만 표시합니다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^\\d{1,13}$",
+          "description": "행정규칙 일련번호(search_admin_rules의 id)"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "check_citations",
+    "title": "판례 인용 대조(법제처 전문·붙여 넣은 전문)",
+    "description": "문서의 「[관련 판결] 법원 선고일 사건번호 판결」 블록마다 인용 조각이 그 판결 전문에 글자 그대로 있는지 대조한다. 공백·따옴표·문장부호 차이는 무시하고, 「(중략)」·「…」로 끊긴 조각은 따로 본다. 전문은 bodies(사건번호 → 붙여 넣은 전문)를 먼저 쓰고, 없으면 법제처 Open API 에서 받는다(env LAW_OC 필요, 대법원 판결은 대부분 있고 하급심은 대부분 없다). 법제처에는 사건번호만 보낸다. 결과 = 일치 · 근사(유사도 0.85 이상) · 불일치 · 전문 못 찾음 · 같은 사건번호의 다른 법원 판결만 있음 · 요약(대조 제외). 모델을 부르지 않는 글자 대조다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400000,
+          "description": "대조할 문서 글(md 또는 평문). [관련 판결] 머리줄과 그 아래 인용 줄이 있어야 한다"
+        },
+        "bodies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 400000
+          },
+          "propertyNames": {
+            "maxLength": 40
+          },
+          "description": "붙여 넣은 판결 전문 — 사건번호(예: 2023구합12345) → 전문"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_law_articles",
+    "title": "조문 원문 여러 개(법제처 실시간)",
+    "description": "법령 하나의 조문 여러 개를 그날(asOf, 기본 오늘) 시행 중인 판에서 법제처 국가법령정보 Open API 로 받는다(env LAW_OC 필요). 판 본문은 한 번만 받아 조문을 고른다. 법령은 이름·약칭(예: 남녀고용평등법) 또는 법령 ID(6자리)로 찾는다. 조문 글자는 법제처 응답에서 옮기고 항·호의 줄바꿈·들여쓰기만 읽기용으로 정리한다(조문참고자료 제외). 판 목록과 받은 본문의 법령 ID·시행일·공포번호를 대조해 맞을 때만 판 번호·시행일·공포번호·판 화면 주소와 조회 시각을 붙인다. 그 판에 없는 조문은 missing 에 모은다. 조문 하나를 묶은 법령 범위에서 보는 것은 get_law_article, 두 시점 사이 바뀐 글자는 compare_law_versions(둘 다 work-rules 묶음), 조문의 개정 이력은 get_article_history 로 본다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "law": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "법령 이름 또는 약칭(예: 고용보험법 시행령, 남녀고용평등법). lawId 를 주면 비워도 된다"
+        },
+        "lawId": {
+          "type": "string",
+          "pattern": "^\\d{6}$",
+          "description": "법령 ID 6자리(search_laws 의 lawId, 예: 001872)"
+        },
+        "articles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "minItems": 1,
+          "maxItems": 30,
+          "description": "조문 목록 — 예: [\"제19조의2\", \"제73조의2\", \"60조\", \"별표 1\"]"
+        },
+        "asOf": {
+          "type": "string",
+          "description": "이날 시행 중인 판(YYYY-MM-DD). 비우면 오늘(KST). 시행 예정일을 넣으면 시행 예정 판을 본다"
+        }
+      },
+      "required": [
+        "articles"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_upcoming_changes",
+    "title": "시행 예정 개정과 바뀌는 조문(법제처 실시간)",
+    "description": "법령 하나의 공포됐지만 아직 시행되지 않은 개정(시행 예정) 목록과, 그중 한 예정일(effective, 기본 가장 이른 날)에 바뀌는 조문을 법제처 Open API 에서 받는다(env LAW_OC 필요). 그 예정일 전날 시행 중인 판(base)과 예정일 시행 판(target)의 전문을 조문 단위로 비교해 신설·개정·삭제와 개정 전·후 원문을 준다. 같은 날 공포가 둘 이상이면 나중 공포 판이 그날의 전문이다. 시행 예정 개정은 아직 효력이 없다 — 지금 효력이 있는 것은 current 판이다. 두 시점 비교는 compare_law_versions, 그날 조문 원문은 get_law_articles(asOf) 로 본다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "law": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "법령 이름 또는 약칭(예: 근로기준법). lawId 를 주면 비워도 된다"
+        },
+        "lawId": {
+          "type": "string",
+          "pattern": "^\\d{6}$",
+          "description": "법령 ID 6자리(search_laws 의 lawId)"
+        },
+        "effective": {
+          "type": "string",
+          "description": "볼 예정일 YYYY-MM-DD(upcoming 목록의 effective). 비우면 가장 이른 예정일"
+        },
+        "article": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "이 조문만 보기(예: 제60조, 별표 1)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "실을 조문 수(기본 30)"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "verify_law_citations",
+    "title": "문서의 조문 인용 대조(법제처 실시간)",
+    "description": "문서 글에서 조문 인용(「법령명 제N조(의M)(제목) 제N항 제N호(의M) 가목 단서」, 「, 제N조」「및 제N항」「같은 조」 열거, 「같은 법」「동법」「같은 영」「시행령」, 문서 안 「(이하 \"X\")」 약칭)을 뽑아, 그날(asOf, 기본 오늘) 시행 중인 판의 조문 구조(항·호·목 번호)와 대조한다(env LAW_OC 필요). 법령 이름은 엔진에 든 목록(노동·민사·형사·행정·세법 등 주요 법령과 그 시행령·시행규칙, 흔한 약칭)에 있는 것만 법령으로 읽고 법제처에는 그 공식 이름만 보낸다 — 목록 밖 이름(취업규칙·단체협약·사내 규정·행정규칙 등)은 묻지 않고 「대조 대상 아님」. 판정 = 일치(인용 전체를 확인) / 조문 없음 / 삭제된 조문 / 항 없음 / 삭제된 항 / 호 없음 / 삭제된 호 / 목 없음 / 삭제된 목(여기까지 차단 — 완전한 본문의 정형 증거로 확인하고, 목록 이름을 그 조 바로 앞에 쓴 직접 인용만. 같은 법·같은 조·약칭·홀로 쓴 시행령으로 물려받은 인용과 범위 삭제는 확인 못 함) / 제목 다름 · 확인 못 함(조회 실패·응답 불완전·공식 이름 불일치·기준일 뒤 시행 부분·어느 항인지 모름·단서·전단·후단을 그 단위 글에서 확인 못 함·모법을 정할 수 없는 「같은 영」「시행령」 — 보류) / 대조 대상 아님(목록 밖 이름·구법·부칙·인용블록). gate = block(차단 판정 있음) · hold(보류 판정 있음) · pass. 법령 이름 없이 쓴 「제N조」는 대조하지 않고 unbound 로 줄 번호를 센다. 수량(일수·금액) 대조는 하지 않는다. 판결 인용문 대조는 check_citations.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300000,
+          "description": "대조할 문서 글(마크다운·평문)"
+        },
+        "asOf": {
+          "type": "string",
+          "description": "이날 시행 중인 판과 대조(YYYY-MM-DD). 비우면 오늘(KST). 사건 당시 법령이면 그날을 넣는다"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_decisions",
+    "title": "기관 결정례 검색(법제처 실시간)",
+    "description": "기관과 낱말로 결정례를 찾아 번호·제목·날짜를 준다. 결정문은 같은 source 와 검색 결과의 id 로 get_decision 에서 본다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "nlrc",
+            "detc",
+            "decc",
+            "ftc",
+            "ppc",
+            "acr",
+            "tax"
+          ],
+          "description": "결정례 기관 — nlrc(노동위원회), detc(헌법재판소), decc(행정심판), ftc(공정거래위원회), ppc(개인정보보호위원회), acr(국민권익위원회), tax(조세심판원)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "찾을 낱말(예: 부당해고, 근로소득)"
+        },
+        "display": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "한 쪽에 실을 수(기본 20)"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "쪽 번호(기본 1)"
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "date_desc",
+            "date_asc"
+          ],
+          "description": "날짜 순서(기본 법제처 순서)"
+        }
+      },
+      "required": [
+        "source",
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_decision",
+    "title": "기관 결정문 본문(법제처 실시간)",
+    "description": "search_decisions 에서 찾은 결정문을 조회한다. sections 에 기관별 본문 칸 이름과 원문을 싣는다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "nlrc",
+            "detc",
+            "decc",
+            "ftc",
+            "ppc",
+            "acr",
+            "tax"
+          ],
+          "description": "결정례 기관 — nlrc(노동위원회), detc(헌법재판소), decc(행정심판), ftc(공정거래위원회), ppc(개인정보보호위원회), acr(국민권익위원회), tax(조세심판원)"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$",
+          "description": "결정문 일련번호(search_decisions 의 id)"
+        }
+      },
+      "required": [
+        "source",
+        "id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_three_tier_comparison",
+    "title": "법률·시행령·시행규칙 조문 3단 비교(법제처 실시간)",
+    "description": "법률 조문과 그 위임을 받은 시행령·시행규칙 조문을 나란히 본다. 인용 모드는 그 법률 조문을 인용하는 하위 조문을 준다. 법제처 응답의 조내용을 그대로 싣는다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "law": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "법령 이름(예: 근로기준법)"
+        },
+        "lawId": {
+          "type": "string",
+          "pattern": "^\\d{6}$",
+          "description": "법령 ID 6자리(예: 001872)"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "delegation",
+            "citation"
+          ],
+          "description": "비교 기준(기본 delegation = 위임, citation = 인용)"
+        },
+        "articles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "minItems": 1,
+          "description": "찾을 법률 조문 목록(예: 제60조, 제76조의2). 비우면 전체에서 찾는다."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "실을 법률 조문 수(기본 20, 최대 100)"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_law_hierarchy",
+    "title": "법령 체계도(법제처 실시간)",
+    "description": "법령의 판 번호·공포일·시행일과 그 법령에 연결된 규정을 본다. 시행령·시행규칙·행정규칙·자치법규마다 이름과 일련번호를 준다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "law": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "법령 이름(예: 근로기준법)"
+        },
+        "lawId": {
+          "type": "string",
+          "pattern": "^\\d{6}$",
+          "description": "법령 ID 6자리(예: 001872)"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_ordinances",
+    "title": "자치법규 검색(법제처 실시간)",
+    "description": "낱말로 지방자치단체의 조례·규칙을 법제처에서 찾는다(env LAW_OC 필요). 본문은 get_ordinance 에 검색 결과의 일련번호(id)를 넣어 본다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "찾을 낱말(예: 생활임금)"
+        },
+        "display": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "한 쪽에 실을 수(기본 20)"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "쪽 번호(기본 1)"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "get_ordinance",
+    "title": "자치법규 본문(법제처 실시간)",
+    "description": "검색한 조례·규칙의 시행일·공포일·담당부서와 조문·부칙 원문을 법제처에서 받는다(env LAW_OC 필요).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$",
+          "description": "자치법규 일련번호(search_ordinances 의 id)"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "explain_legal_term",
+    "title": "법령용어 뜻(법제처 실시간)",
+    "description": "법제처 사전에서 용어를 찾고 뜻과 한자·출처를 원문 그대로 보여 준다(env LAW_OC 필요). 같은 뜻이 여러 법령에 있으면 각각 싣는다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "뜻을 찾을 용어(예: 통상임금)"
+        },
+        "everyday": {
+          "type": "boolean",
+          "description": "일상용어도 함께 찾을지(기본 끔)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "사전 뜻과 일상용어를 각각 몇 개까지 실을지(기본 10)"
+        }
+      },
+      "required": [
+        "term"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "search_articles_by_situation",
+    "title": "질문으로 조문 찾기(법제처 실시간)",
+    "description": "질문 글을 법제처 지능형 검색에 보내 관련 조문과 시행일·소관 부처를 받는다(env LAW_OC 필요).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "조문을 찾을 상황이나 질문(예: 연차휴가 미사용 수당)"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  }
+]
