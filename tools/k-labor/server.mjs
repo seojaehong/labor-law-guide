@@ -23,7 +23,7 @@ import { registerForms, formsTools } from './groups/forms.mjs';
 import { registerLaw, lawTools } from './groups/law.mjs';
 import { registerOffice, officeTools } from './groups/office.mjs';
 
-const VERSION = '0.3.4';
+const VERSION = '0.3.5';
 
 // 새 도구 묶음은 여기에 한 줄 더한다.
 const GROUPS = {
