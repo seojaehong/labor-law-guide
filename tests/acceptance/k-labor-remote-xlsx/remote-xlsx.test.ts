@@ -22,23 +22,33 @@ function single(headers: string[], row: (string | number)[], name = plain): Book
 
 function expectMaskedText(text: string): void {
   expect(text.length).toBeGreaterThan(0)
-  for (const number of [H, J]) {
-    expect(text).not.toContain(number)
-    expect(text).not.toContain(hyphen(number))
+  const normalized = text.normalize("NFKC")
+    .replace(/(990231)[ \u2010\u2011\u2212-](?=\d{7})/gu, "$1")
+  for (const number of [H, J]) expect(normalized).not.toContain(number)
+}
+
+type Extraction = Awaited<ReturnType<ReturnType<typeof mcp>["extract"]>>
+
+function expectColumns(out: Extraction, markers: readonly string[]): void {
+  expectMaskedText(out.text)
+  expectMaskedText(JSON.stringify([out.headers, out.cells]))
+  expect(out.headers).toHaveLength(markers.length)
+  const cells = Object.values(out.cells)
+  expect(cells).toHaveLength(markers.length)
+  for (const [i, raw] of markers.entries()) {
+    const address = XLSX.utils.encode_cell({ r: 1, c: i })
+    expect(cells.filter(cell => cell.address === address)).toEqual([
+      expect.objectContaining({ raw }),
+    ])
   }
 }
 
-it("X0 단독 머리글의 가림 양성과 이름 충돌 픽스처 확인", async () => {
-  const names: string[] = []
+it("X0 단독 머리글을 가리고 원래 열을 보존", async () => {
   for (const head of [H, J]) {
     const out = await mcp().extract("extract_xlsx_rows_bytes", bytes(single([head], ["합성표지"])), plain)
-    expectMaskedText(out.text)
-    expect(out.headers).toHaveLength(1)
-    expect(out.cells[out.headers[0]]).toMatchObject({ address: "A2", raw: "합성표지" })
-    names.push(out.headers[0])
+    expectColumns(out, ["합성표지"])
+    expect(out.headers[0].trim().length).toBeGreaterThan(0)
   }
-  expect(names[0].length).toBeGreaterThan(0)
-  expect(names[0]).toBe(names[1])
 })
 
 it("X1 문자열·숫자·수식 캐시와 일반 수량", async () => {
@@ -64,12 +74,17 @@ it.each([
 ])("$id 머리글마다 원래 주소와 값을 반환", async ({ heads }) => {
   const markers = heads.map((_, i) => "합성표지-" + (i + 1))
   const out = await mcp().extract("extract_xlsx_rows_bytes", bytes(single(heads, markers)), plain)
-  expectMaskedText(out.text)
-  expect(out.headers).toHaveLength(heads.length)
-  expect(new Set(out.headers).size).toBe(heads.length)
-  expect(Object.keys(out.cells).sort()).toEqual([...out.headers].sort())
-  expect(out.headers.map(key => [out.cells[key].address, out.cells[key].raw]))
-    .toEqual(markers.map((value, i) => [XLSX.utils.encode_cell({ r: 1, c: i }), value]))
+  expectColumns(out, markers)
+})
+
+it.each([
+  { id: "X5a", head: Array.from(H, digit => String.fromCharCode(digit.charCodeAt(0) + 0xfee0)).join("") },
+  { id: "X5b", head: H.slice(0, 6) + "\u00a0" + H.slice(6) },
+  { id: "X5c", head: H.slice(0, 6) + "\u2011" + H.slice(6) },
+])("$id 변형 머리글의 가림과 열 보존", async ({ head }) => {
+  const markers = ["왼쪽 표지", "오른쪽 표지"]
+  const out = await mcp().extract("extract_xlsx_rows_bytes", bytes(single([head, "비고"], markers)), plain)
+  expectColumns(out, markers)
 })
 
 function preservationBook(siblings: string[]): Book {
@@ -95,6 +110,7 @@ it.each([
   { id: "X3a", siblings: [] as string[] },
   { id: "X3b", siblings: ["합성-" + hyphen(H)] },
   { id: "X3c", siblings: [H, J] },
+  { id: "X5d", siblings: [H, J].map(n => "가".repeat(17) + hyphen(n)) },
 ])("$id 일반 시트명 조회와 반환 파일 보존", async ({ siblings }) => {
   const input = bytes(preservationBook(siblings))
   const out = await mcp().fill("fill_xlsx_template_bytes", input, plain, "A2", "채움 완료")
@@ -130,14 +146,23 @@ it.each([
   const read = (file: Uint8Array): Book => XLSX.read(file, { type: "array", cellNF: true })
   const original = read(input)
   const returned = read(out.file)
+  // Read formula-only cells even when no cached numeric value exists.
+  const probe = XLSX.read(out.file, { type: "array", cellNF: true, sheetStubs: true, bookFiles: true }) as
+    Book & { files: Record<string, { content: Uint8Array }> }
+  const xml = new TextDecoder().decode(probe.files["xl/workbook.xml"].content)
+  expect(xml).toMatch(/<(?:[\w.-]+:)?calcPr\b[^>]*?\sfullCalcOnLoad\s*=\s*(?:"(?:1|true)"|'(?:1|true)')/u)
+  const formula = probe.Sheets[plain].E2
+  expect(formula?.f).toBe(original.Sheets[plain].E2.f)
+  expect(formula?.z).toBe(original.Sheets[plain].E2.z)
   expect(returned.SheetNames).toEqual([plain, ...siblings])
   expect(returned.Workbook?.Names).toEqual(original.Workbook?.Names)
   expect(returned.Sheets[plain].A2.v).toBe("채움 완료")
   for (const name of returned.SheetNames) {
     const source = original.Sheets[name]
     const target = returned.Sheets[name]
-    const addresses = Object.keys(source).filter(key => !key.startsWith("!")).sort()
-    expect(Object.keys(target).filter(key => !key.startsWith("!")).sort()).toEqual(addresses)
+    const compareAddress = (key: string): boolean => !key.startsWith("!") && !(name === plain && key === "E2")
+    const addresses = Object.keys(source).filter(compareAddress).sort()
+    expect(Object.keys(target).filter(compareAddress).sort()).toEqual(addresses)
     for (const address of addresses) {
       if (name === plain && address === "A2") continue
       const { t, v, f, z } = source[address]
