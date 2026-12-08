@@ -58,7 +58,7 @@ afterAll(() => {
     expect(n).toBeGreaterThanOrEqual(3)
     expect(n).toBeLessThanOrEqual(5)
   }
-  expect(ids.size).toBe(75)
+  expect(ids.size).toBe(80)
 })
 
 const py = String.raw`
@@ -324,9 +324,10 @@ async function collision(name: string, args: Args, path: string): Promise<void> 
   expect(readFileSync(path)).toEqual(sentinel)
 }
 
-function row(edge: boolean): Row {
+function row(edge: boolean, fromMarkdown = false): Row {
   const title = "합성 문서 제목"
-  const first = edge ? `문단시작 ${long} ${special} 문단종료` : "가상 첫 문장이 열립니다."
+  const marker = fromMarkdown ? `"인용" ${special}` : special
+  const first = edge ? `문단시작 ${long} ${marker} 문단종료` : "가상 첫 문장이 열립니다."
   const last = "가상 마지막 문장이 닫힙니다."
   const cells = [
     ["합성 항목", "합성 내용"],
@@ -337,7 +338,8 @@ function row(edge: boolean): Row {
     `| ${cells[0].join(" | ")} |`, "| --- | --- |",
     `| ${cells[1].join(" | ").replace("\n", "<br>")} |`, "", last,
   ].join("\n")
-  return { title, first, last, cells, markdown }
+  const expected = fromMarkdown ? first.replace(/"([^"]*)"/gu, "“$1”").replace(/"/gu, "“") : first
+  return { title, first: expected, last, cells, markdown }
 }
 
 function verifyRow(v: View, f: Row): void {
@@ -387,7 +389,7 @@ for (const [id, name] of [["W", W], ["D", D], ["DB", DB]] as const) {
   const kind = name === W ? "hwpx" : "docx"
   for (const edge of [false, true]) {
     qa(name, `${id}-${edge ? "B" : "A"}`, async dir => {
-      const f = row(edge)
+      const f = row(edge, true)
       verifyRow(inspect(await makeDoc(name, dir, f.markdown), kind), f)
     })
   }
@@ -450,8 +452,8 @@ for (const mode of ["A", "B", "X", "O"] as const) {
     const outFile = join(dir, "edit.hwpx")
     const value = mode === "B" ? special : "고쳐 쓴 합성 문장"
     const edits = [{ old: f.first, new: value }]
-    if (mode === "X") edits.push({ old: "중복표적", new: "쓰이면 안 되는 문장" })
     const args: Args = { file: src.path, outFile, edits }
+    if (mode === "X") edits.push({ old: "중복표적", new: "쓰이면 안 되는 문장" })
     if (mode === "B") {
       args.fills = [{ table: 0, row: 1, col: 1, text: "바뀐 합성 셀" }]
       f.cells[1][1] = "바뀐 합성 셀"
@@ -486,7 +488,7 @@ async function keep(dir: string, file: string): Promise<string> {
 
 for (const mode of ["A", "B", "X", "O"] as const) {
   qa(HR, `HR-${mode}`, async dir => {
-    const f = row(mode === "B")
+    const f = row(mode === "B", true)
     const src = await hw(dir, f.markdown)
     verifyRow(src.view, f)
     const outFile = join(dir, "read.md")
@@ -621,7 +623,7 @@ const deckIds: ReadonlyArray<readonly [string, Deck]> = [
 ]
 const basisDate = "2026-01-08"
 
-function deckInput(kind: Deck, edge: boolean) {
+function deckInput(kind: Deck, edge: boolean, emptyHazards = false) {
   const site = edge ? `합성 시험장 ${special}` : "합성 바람 시험장"
   const quoted = `확인한 합성 통로를 표시합니다. ${special}`
   const processes = ["합성 작업 가", "합성 작업 나"]
@@ -637,12 +639,20 @@ function deckInput(kind: Deck, edge: boolean) {
     Object.assign(snapshot, {
       workDate: basisDate,
       tasks: processes.map((process, i) => ({
-        id: `qa-task-${i}`, process, hazards: [], questions: [questions[i]],
+        id: `qa-task-${i}`, process, questions: [questions[i]],
+        hazards: emptyHazards && i === 0 ? [] : [{
+          id: `qa-hazard-${i}`, situation: `합성 통로 ${i + 1}의 미끄러짐`,
+          measures: ["통로의 물기를 제거합니다."],
+        }],
       })),
     })
   } else if (kind === "education") {
     Object.assign(snapshot, {
-      educationDate: basisDate, course: edge ? "hire" : "regular", hazards: [],
+      educationDate: basisDate, course: edge ? "hire" : "regular",
+      hazards: emptyHazards ? [] : [{
+        id: "qa-education-hazard", situation: "합성 통로의 미끄러짐",
+        measures: ["통로의 물기를 제거합니다."],
+      }],
     })
   } else {
     Object.assign(snapshot, {
@@ -661,15 +671,23 @@ for (const [family, kind] of deckIds) {
   for (const bytes of [false, true]) {
     const name = `make_${kind}_pptx${bytes ? "_bytes" : ""}`
     const id = `${family}${bytes ? "B" : ""}`
-    for (const mode of ["A", "B", "X", "O"] as const) {
+    for (const mode of ["A", "B", "X", "O", "H"] as const) {
+      if (mode === "H" && kind !== "tbm" && kind !== "education") continue
       if (bytes && mode === "O") continue
       qa(name, `${id}-${mode}`, async dir => {
         const edge = mode === "B"
-        const f = deckInput(kind, edge)
+        const f = deckInput(kind, edge, mode === "H")
         const outFile = join(dir, "deck.pptx")
         if (!bytes) f.args.outFile = outFile
         if (mode === "O") {
           await collision(name, f.args, outFile)
+          return
+        }
+        if (mode === "H") {
+          const r = await tools().call(name, f.args)
+          refused(r)
+          if (bytes) expect(strings(r.data).some(s => s.startsWith("UEsD"))).toBe(false)
+          else expect(existsSync(outFile)).toBe(false)
           return
         }
         if (mode === "X") {
@@ -710,6 +728,14 @@ for (const [family, kind] of deckIds) {
     }
   }
 }
+
+qa("make_education_pptx_bytes", "GB-R", async () => {
+  const f = deckInput("education", false)
+  f.snapshot.hazards = [{ id: "qa-education-hazard", situation: "합성 통로의 미끄러짐" }]
+  const r = await tools().call("make_education_pptx_bytes", f.args)
+  refused(r)
+  expect(strings(r.data).some(s => s.startsWith("UEsD"))).toBe(false)
+})
 
 function compactText(s: string): string {
   return s.replace(/\r\n?/gu, "\n").replace(/[\n\v]+/gu, "\n")
@@ -768,11 +794,12 @@ for (const kind of ["docx", "pptx"] as const) {
           if (!bytes) expect(readFileSync(file)).toEqual(badBytes)
           return
         }
-        const f = row(mode === "B")
+        let f = row(mode === "B", kind === "docx")
         if (kind === "docx") {
           let data = await makeDoc(bytes ? DB : D, dir, f.markdown)
           verifyRow(inspect(data, kind), f)
           if (bytes && data.length > byteLimit) {
+            f = row(mode === "B")
             data = ownWord([f.title, f.first], f.cells, [f.last])
             verifyRow(inspect(data, kind), f)
           }
