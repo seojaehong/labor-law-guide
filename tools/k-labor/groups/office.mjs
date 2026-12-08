@@ -161,6 +161,7 @@ const DOCX_DESC =
   + '**굵게**·판례 번호 자동 굵게, - 글머리표(* 목록·##### 이하 제목·> 인용은 글자 그대로), 표(첫 행 머리행 음영·쪽마다 반복, 열 폭 자동, :---: 가운데·---: 오른쪽, 칸 안 <br> 줄바꿈, 7열 이상 8pt, 63열까지), 끝 날짜 줄부터 서명부 오른쪽 정렬, 아래 가운데 「- N -」 쪽번호. '
   + '줄간격은 고정값(글자 크기 × 160% 또는 200%). preset = internal(내부 문서: 행간 160%, 워드 본문 여백 위·아래 35·좌우 20mm) / tribunal(법원·위원회 제출: 행간 200%, 워드 본문 여백 위 60·아래 45·좌우 20mm — 한글 여백 45·30mm 에 머리말·꼬리말 15mm 를 더한 값), orientation landscape 면 A4 가로. '
   + '그림은 캡션 글자만, HTML 표의 rowspan·colspan 병합 칸은 빈 칸으로 두고 warnings 로 알린다(파이프 표의 < ^ 는 글자 그대로). '
+  + '곧은 따옴표(")는 굽은 따옴표(“ ”)로 바꾼다(짝이 없으면 여는 따옴표). '
   + '기관 양식 docx 를 주면 그 모양(스타일·번호 매기기·테마·용지·여백·머리말·꼬리말)만 가져오고 preset·orientation 은 쓰지 않는다 — 양식의 본문 예시 글·작성자 정보·메모·각주는 옮기지 않는다. '
   + '결과 글(양식에서 옮긴 머리말·꼬리말 포함)에 주민등록번호 모양이 남으면 파일을 만들지 않는다.';
 const EXTRACT_DOCX_DESC =
@@ -216,7 +217,7 @@ const tbmSnapshotSchema = z
     basisDate: z.string().max(40),
     cycle: z.string().max(200).optional(),
     revision: z.string().max(100).optional(),
-    tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(hazardItem).max(200), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
+    tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(hazardItem).min(1).max(200), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
     anchors: items(5000),
     photos: photosOf(tbmPhotoSchema),
   })
@@ -256,7 +257,7 @@ const educationSnapshotSchema = z
     educationDate: z.string().max(40),
     course: z.enum(['regular', 'hire', 'change']),
     cycle: z.string().max(200).optional(),
-    hazards: z.array(hazardItem).max(1000),
+    hazards: z.array(hazardItem).min(1).max(1000),
     cases: z.array(item).max(20).optional(),
     quiz: z.array(item).max(20).optional(),
     photos: photosOf(sitePhotoSchema),
