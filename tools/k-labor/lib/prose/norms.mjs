@@ -6,6 +6,7 @@
 // ★ 시간은 글 길이에 비례해야 한다(261124 G4) — 긴 한 줄·긴 공백 덩어리·닫히지 않는 따옴표·쉼표가 촘촘한 긴 낱말에서
 //   되짚기가 제곱으로 늘지 않게, 파이썬 원본과 같은 판정을 내는 선형 식으로 쓴다(퍼즈로 파이썬 원본과 대조).
 import { execAll, toJsSource } from './check.mjs';
+import { tableRows, integerRangeCommas } from './table-boundaries.mjs';
 
 // 파이썬 str.isspace 와 같은 공백(모두 BMP)
 const WS = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x1c, 0x1d, 0x1e, 0x1f, 0x85, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000].map((c) => String.fromCharCode(c)));
@@ -259,7 +260,7 @@ function nestMatch(line, o, c) {
   }
   return m;
 }
-function blankQuotes(line, pairs) {
+function blankQuotes(line, pairs, contractions) {
   const last = new Map(pairs.map(([o, c]) => [o, { c, at: line.lastIndexOf(c), nest: o !== c && line.includes(o) ? nestMatch(line, o, c) : null }]));
   let out = '';
   let from = 0;
@@ -268,7 +269,9 @@ function blankQuotes(line, pairs) {
     const q = last.get(line[i]);
     if (q && q.at > i) {
       const j = q.nest?.get(i) ?? line.indexOf(q.c, i + 1);
-      out += line.slice(from, i) + ' '.repeat(cpLen(line.slice(i, j + 1)));
+      const length = cpLen(line.slice(i, j + 1));
+      out += line.slice(from, i) + ' '.repeat(length);
+      if (contractions && length !== j + 1 - i) contractions.push({ end: out.length, delta: j + 1 - out.length });
       i = j + 1;
       from = i;
     } else i++;
@@ -368,18 +371,28 @@ function tableMinimums(line) {
 }
 
 function comma(lines, warnOnly) {
+  const rows = tableRows(lines);
   const out = [];
   const r = warnOnly ? COMMA_B : COMMA_A;
   lines.forEach((ln, i) => {
     const s = strip(ln);
     if (!s || COMMA_SKIP.some((p) => s.startsWith(p)) || s.includes('이상과 같이,')) return;
-    const h = blankQuotes(ln, COMMA_QUOTES);
+    const proved = integerRangeCommas(rows[i]);
+    const contractions = [];
+    const h = blankQuotes(ln, COMMA_QUOTES, proved.size ? contractions : undefined);
+    let shift = 0;
+    let next = 0;
     const minimums = tableMinimums(h);
     for (const m of execAll(compiled.commaCand, h)) {
       const w = m[1];
       const end = lastCp(w);
       if (!COMMA_ENDS.some((x) => w.endsWith(x)) || !compiled.hangulEnd.test(end)) continue;
       if (w === '이상' && minimums.has(m.index)) continue;
+      if (proved.size && w.endsWith('이상')) {
+        const commaIndex = m.index + w.length;
+        while (next < contractions.length && contractions[next].end <= commaIndex) shift = contractions[next++].delta;
+        if (proved.has(commaIndex + shift)) continue;
+      }
       if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || compiled.digitEnd.test(end)) continue;
       out.push(raw(i + 1, h, m, r, 12, 10));
     }

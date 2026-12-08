@@ -451,3 +451,70 @@ describe('check_norms — 쉼표: 겹낫표가 겹친 인용(261204 발견 대�
     expect(comma('「근거 「노조법」을 검토하였고, 결론을 냈다.').hits.map((h) => h.word)).toEqual(['검토하였고,']);
   });
 });
+
+describe('bounded table integer ranges', () => {
+  const row = '| 근로자 5인 이상, 10인 미만 |';
+  const head = '| 구분 | 기준 |';
+  const hits = (text: string) => checkNorms(text, { checks: ['comma'] }).comma.hits;
+
+  it.each(['|', '|---|', '|---|---|---|', '|===|===|', '|---|-- --|', '|---||', '|:::|---|'])(
+    'keeps a rejected header and all following pipe rows for %s', separator => {
+      const text = [row.slice(0, -1) + '| 비고 |', separator, '| 가 | 나 |', row].join('\n');
+      expect(hits(text)).toMatchObject([{ line: 1, col: 10 }, { line: 4, col: 10 }]);
+    },
+  );
+
+  it.each(['', '---', '문자 \\| 예시', '`a|b`'])('resumes after a line without a delimiter %j', end => {
+    expect(hits([head, '|===|===|', end, row].join('\n'))).toHaveLength(0);
+  });
+
+  it('resumes at a verified fresh header and excludes overflow cells', () => {
+    expect(hits([head, '|---|', row, head, '|---|---|', '| 가 | 나 ' + row].join('\n')))
+      .toMatchObject([{ line: 3 }, { line: 6 }]);
+  });
+
+  it.each(['```', '~~~~'])('keeps the baseline warning until the matching fence closes %s', fence => {
+    expect(hits([fence, row, fence.slice(1), row, fence, row].join('\n')))
+      .toMatchObject([{ line: 2, col: 10 }, { line: 4, col: 10 }]);
+  });
+
+  it.each(['  ', '    ', '- '])('preserves protected prefixes %j', prefix => {
+    expect(hits(prefix + row)).toMatchObject([{ line: 1, col: 10 + prefix.length }]);
+  });
+
+  it('keeps a quoted block at its baseline', () => {
+    expect(hits('> ' + row)).toHaveLength(0);
+  });
+
+  it('uses the source comma after an astral character in masked quotes', () => {
+    expect(hits('| “🧭|나” ' + row + ' 잔여 인원이 0인 이상, 회의를 연다 |'))
+      .toMatchObject([{ col: 41 }]);
+  });
+
+  it.each(['인 경우에는', '에 해당하면', '일 때', '이면', '사업장은 신고한다.', '이 되면 적용한다'])(
+    'keeps a continued clause before %s', tail => {
+      expect(hits(row + ' ' + tail + ' |')).toMatchObject([{ col: 10 }]);
+    },
+  );
+
+  it.each(['`문자 | 근로자 5인 이상, 10인 미만 |', '``가`| 근로자 5인 이상, 10인 미만 |``', '“문자 | 근로자 5인 이상, 10인 미만 |', '구분\\| 근로자 5인 이상, 10인 미만 |'])(
+    'does not manufacture a cell in %s', text => {
+      expect(hits('| ' + text)).toHaveLength(1);
+    },
+  );
+
+  it('recognizes a real delimiter after an even number of backslashes', () => {
+    expect(hits('| 구분\\\\' + row)).toHaveLength(0);
+  });
+
+  it.each(['10인 미만', '9인 이하', '11명 이하', '11인 이하로 줄이면', '1,000인 미만'])(
+    'keeps unproved bounds with upper endpoint %s', end => {
+      expect(hits('| 직원 10인 이상, ' + end + ' |')).toMatchObject([{ col: 10 }]);
+    },
+  );
+
+  it('accepts equal inclusive endpoints beyond Number precision', () => {
+    expect(hits('| 직원 90071992547409930인 이상, 90071992547409930인 이하 |')).toHaveLength(0);
+    expect(hits('| 직원 90071992547409931인 이상, 90071992547409930인 이하 |')).toHaveLength(1);
+  });
+});
