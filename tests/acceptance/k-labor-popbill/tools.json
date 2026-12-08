@@ -1,0 +1,165 @@
+[
+  {
+    "name": "popbill_status",
+    "title": "팝빌 계정 상태 조회",
+    "description": "내 팝빌 계정의 연결·잔액·팩스/문자 권한·등록된 발신번호를 조회한다(보내지 않는다).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "send_fax",
+    "title": "팩스 보내기(팝빌)",
+    "description": "PDF 를 내 팝빌 계정·내 발신번호로 팩스 전송한다. confirm 이 true 가 아니면 보내지 않고 미리보기만 돌려준다. 받는 번호는 find_branch 의 지사 팩스를 사람이 확인한 값만 쓴다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pdfPath": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "toName": {
+          "type": "string",
+          "description": "받는 곳(예: 국민건강보험공단 청주동부지사 자격부)"
+        },
+        "title": {
+          "type": "string"
+        },
+        "sender": {
+          "type": "string",
+          "description": "발신번호(없으면 POPBILL_FAX_SENDER)"
+        },
+        "confirm": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "pdfPath",
+        "to",
+        "toName"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "fax_result",
+    "title": "팩스 전송 결과 조회",
+    "description": "팩스 접수번호로 전송 결과를 조회한다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "receiptNum": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receiptNum"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "send_sms",
+    "title": "문자 보내기(팝빌)",
+    "description": "문자를 내 팝빌 계정·내 발신번호로 보낸다(90바이트 이하 단문, 넘으면 장문). confirm 이 true 가 아니면 미리보기만. 주민번호 등 개인 식별번호는 넣지 않는다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "sender": {
+          "type": "string",
+          "description": "발신번호(없으면 POPBILL_SMS_SENDER)"
+        },
+        "toName": {
+          "type": "string"
+        },
+        "confirm": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "to",
+        "text"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
+    "name": "sms_result",
+    "title": "문자 전송 결과 조회",
+    "description": "문자 접수번호로 전송 결과를 조회한다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "receiptNum": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receiptNum"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  }
+]

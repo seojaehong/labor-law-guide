@@ -347,7 +347,8 @@ export function registerCalc(server) {
         return text({
           ok: true, headline, ...r, hourly: Math.round(r.hourly * 100) / 100, dailyOrdinary: Math.round(r.dailyOrdinary * 100) / 100,
           ...(notice ? { notice } : {}),
-          basis: ['근로기준법 제26조(해고의 예고)', '근로기준법 시행령 제6조제2항·제3항(통상임금 시간급·1일 통상임금)', '근로기준법 제26조 단서 제1호(계속 근로 3개월 미만)'],
+          basis: ['근로기준법 제26조(해고의 예고)', '근로기준법 시행령 제6조제2항·제3항(통상임금 시간급·1일 통상임금)',
+            ...(r.status === 'under3m' ? ['근로기준법 제26조 단서 제1호(계속 근로 3개월 미만)'] : [])],
           site: `${SITE}/tools/notice-pay`,
         });
       }),

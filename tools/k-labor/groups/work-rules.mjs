@@ -368,7 +368,7 @@ export function registerWorkRules(server) {
         '기간(from~to, 양 끝 포함) 안에 시행되는 노동 관계 법령(법률 38개와 그 시행령·시행규칙 등) 개정을 시행일 순으로 돌려준다(사이트 /laws 개정 알림판과 같은 자료, 국가법령정보센터 원문 기준). ' +
         '기본으로 법제처 Open API 에서 묶은 자료 뒤에 공포된 판까지 다시 확인해 넣는다(live, env LAW_OC 필요 — 없거나 법제처가 막으면 묶은 자료로만 답하고 live.error 에 적는다). law 를 주면 그 법령의 판 목록을, 안 주면 최근 공포분을 본다. ' +
         '오늘보다 뒤면 「시행 예정(D-n)」. 각 개정에 취업규칙에 걸리는 주제(workRules)가 있으면 함께 싣는다(법제처 실시간으로 더한 개정에는 아직 없다). workRulesOnly: true 면 그런 개정만. ' +
-        'detail: true 면 개정 요지(summary)와 바뀐 조문 목록(changes)도 싣는다. 법령명·요지는 원문을 고치지 않고 옮긴다.',
+        'detail: true 면 개정 요지(summary)와 바뀐 조문 목록(changes)도 싣는다. 법령명·요지는 원문을 고치지 않고 옮긴다. 결과 = events(개정 배열, 시행일 순)·count(전체 건수)·truncated(앞 일부만 실었을 때의 안내).',
       inputSchema: {
         from: z.string().describe('시작일 YYYY-MM-DD'),
         to: z.string().optional().describe('끝일 YYYY-MM-DD(기본 오늘)'),
@@ -614,7 +614,7 @@ export function registerWorkRules(server) {
         effectiveDate: z.string().optional().describe('시행 예정일 YYYY-MM-DD(선택)'),
         outDir: z.string().describe('저장할 폴더(없으면 만든다)'),
         fileBase: z.string().optional().describe('파일 이름 앞부분(기본 「취업규칙_신고」 또는 「취업규칙_변경신고」 + 작성일)'),
-        formats: z.array(z.enum(FORM_FORMATS)).optional().describe('만들 형식(기본 pdf·hwpx). docx·xlsx 는 신·구 조문 대비표에만 만든다'),
+        formats: z.array(z.enum(FORM_FORMATS)).optional().describe('만들 형식(기본 pdf·hwpx). docx·xlsx 는 신·구 조문 대비표에만 만든다. PDF 글꼴에 없는 글자(한자·이모지 등)가 있으면 그 PDF 는 만들지 않고 skipped 에 이유를 남긴다(다른 형식은 만든다)'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
