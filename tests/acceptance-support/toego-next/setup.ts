@@ -133,6 +133,6 @@ async function bind(root: string): Promise<PublicQA> {
   }
 }
 
-const baselineRoot = resolve(process.env.QA_BASELINE_ROOT || "C:/Users/iceam/dev/k-labor-release")
+const baselineRoot = resolve(process.env.QA_BASELINE_ROOT || "D:/Users/iceam/dev/_wt/toego-baseline-1bcb6f0f")
 globalThis.qaBaselineMcp = await bind(baselineRoot)
 globalThis.qaSpecMcp = process.env.QA_SPEC_TARGET === "baseline" ? globalThis.qaBaselineMcp : await bind(process.cwd())

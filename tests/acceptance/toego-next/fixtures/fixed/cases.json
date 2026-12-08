@@ -1,0 +1,7250 @@
+[
+  {
+    "id": "R1.1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 500원, 간식비 1000원",
+      "after": "교통비 700원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#1"
+  },
+  {
+    "id": "R1.1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 700원, 간식비 1000원",
+      "after": "식대 1,000원, 교통비 500원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#1"
+  },
+  {
+    "id": "R1.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 500원, 간식비 1000원",
+      "after": "교통비 700원, 간식비 1,000원"
+    },
+    "origin": "revA2/r1.json#2"
+  },
+  {
+    "id": "R1.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 700원, 간식비 1,000원",
+      "after": "식대 1,000원, 교통비 500원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#2"
+  },
+  {
+    "id": "R1.3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 500원, 간식비 1000원",
+      "after": "식대 1,000원, 교통비 700원"
+    },
+    "origin": "revA2/r1.json#3"
+  },
+  {
+    "id": "R1.3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 1,000원, 교통비 700원",
+      "after": "식대 1,000원, 교통비 500원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#3"
+  },
+  {
+    "id": "R1.4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 500원, 숙박비 300원, 간식비 1000원",
+      "after": "교통비 700원, 숙박비 400원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#4"
+  },
+  {
+    "id": "R1.4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 700원, 숙박비 400원, 간식비 1000원",
+      "after": "식대 1,000원, 교통비 500원, 숙박비 300원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#4"
+  },
+  {
+    "id": "R1.5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원, 교통비 1,000 원",
+      "after": "교통비 1,000 원, 식대 1,000원"
+    },
+    "origin": "revA2/r1.json#5"
+  },
+  {
+    "id": "R1.5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1,000 원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1000원, 교통비 1,000 원"
+    },
+    "origin": "revA2/r1.json#5"
+  },
+  {
+    "id": "R1.6:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "식대 2,000원, 간식비 1,000원"
+    },
+    "origin": "revA2/r1.json#6"
+  },
+  {
+    "id": "R1.6:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 2,000원, 간식비 1,000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#6"
+  },
+  {
+    "id": "R1.7:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "1. 식대 1,000원, 간식비 1000원",
+      "after": "1. 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#7"
+  },
+  {
+    "id": "R1.7:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "1. 간식비 1000원",
+      "after": "1. 식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#7"
+  },
+  {
+    "id": "R1.8:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "- 식대 1,000원, 간식비 1000원",
+      "after": "- 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#8"
+  },
+  {
+    "id": "R1.8:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "- 간식비 1000원",
+      "after": "- 식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#8"
+  },
+  {
+    "id": "R1.9:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대: 1,000원, 간식비: 1000원",
+      "after": "간식비: 1000원"
+    },
+    "origin": "revA2/r1.json#9"
+  },
+  {
+    "id": "R1.9:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비: 1000원",
+      "after": "식대: 1,000원, 간식비: 1000원"
+    },
+    "origin": "revA2/r1.json#9"
+  },
+  {
+    "id": "R1.10:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원을 지급하고, 간식비 1000원을 지급한다.",
+      "after": "간식비 1000원을 지급한다."
+    },
+    "origin": "revA2/r1.json#10"
+  },
+  {
+    "id": "R1.10:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원을 지급한다.",
+      "after": "식대 1,000원을 지급하고, 간식비 1000원을 지급한다."
+    },
+    "origin": "revA2/r1.json#10"
+  },
+  {
+    "id": "R1.11:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "회사는 식대 1,000원, 간식비 1000원을 지급한다.",
+      "after": "회사는 간식비 1000원을 지급한다."
+    },
+    "origin": "revA2/r1.json#11"
+  },
+  {
+    "id": "R1.11:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "회사는 간식비 1000원을 지급한다.",
+      "after": "회사는 식대 1,000원, 간식비 1000원을 지급한다."
+    },
+    "origin": "revA2/r1.json#11"
+  },
+  {
+    "id": "R1.12:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "수당은 식대 1,000원, 간식비 1000원",
+      "after": "수당은 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#12"
+  },
+  {
+    "id": "R1.12:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "수당은 간식비 1000원",
+      "after": "수당은 식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#12"
+  },
+  {
+    "id": "R1.13:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "| 식대 | 1,000원 |\n| 간식비 | 1000원 |",
+      "after": "| 간식비 | 1000원 |"
+    },
+    "origin": "revA2/r1.json#13"
+  },
+  {
+    "id": "R1.13:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "| 간식비 | 1000원 |",
+      "after": "| 식대 | 1,000원 |\n| 간식비 | 1000원 |"
+    },
+    "origin": "revA2/r1.json#13"
+  },
+  {
+    "id": "R1.14:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "| 식대 1,000원 | 간식비 1000원 |",
+      "after": "| 간식비 1000원 |"
+    },
+    "origin": "revA2/r1.json#14"
+  },
+  {
+    "id": "R1.14:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "| 간식비 1000원 |",
+      "after": "| 식대 1,000원 | 간식비 1000원 |"
+    },
+    "origin": "revA2/r1.json#14"
+  },
+  {
+    "id": "R1.15:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원\n간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r1.json#15"
+  },
+  {
+    "id": "R1.15:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원\n간식비 1000원"
+    },
+    "origin": "revA2/r1.json#15"
+  },
+  {
+    "id": "R1.16:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "- 식대 1,000원\n- 간식비 1000원",
+      "after": "- 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#16"
+  },
+  {
+    "id": "R1.16:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "- 간식비 1000원",
+      "after": "- 식대 1,000원\n- 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#16"
+  },
+  {
+    "id": "R1.17:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원 및 간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r1.json#17"
+  },
+  {
+    "id": "R1.17:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원 및 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#17"
+  },
+  {
+    "id": "R1.18:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대(중식) 1,000원, 간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r1.json#18"
+  },
+  {
+    "id": "R1.18:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대(중식) 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#18"
+  },
+  {
+    "id": "R1.19:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 월 1,000원, 간식비 월 1000원",
+      "after": "간식비 월 1000원"
+    },
+    "origin": "revA2/r1.json#19"
+  },
+  {
+    "id": "R1.19:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 월 1000원",
+      "after": "식대 월 1,000원, 간식비 월 1000원"
+    },
+    "origin": "revA2/r1.json#19"
+  },
+  {
+    "id": "R1.20:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원/월, 간식비 1000원/월",
+      "after": "간식비 1000원/월"
+    },
+    "origin": "revA2/r1.json#20"
+  },
+  {
+    "id": "R1.20:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원/월",
+      "after": "식대 1,000원/월, 간식비 1000원/월"
+    },
+    "origin": "revA2/r1.json#20"
+  },
+  {
+    "id": "R1.21:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원씩, 간식비 1000원씩",
+      "after": "간식비 1000원씩"
+    },
+    "origin": "revA2/r1.json#21"
+  },
+  {
+    "id": "R1.21:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원씩",
+      "after": "식대 1,000원씩, 간식비 1000원씩"
+    },
+    "origin": "revA2/r1.json#21"
+  },
+  {
+    "id": "R1.22:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 10%, 간식비 10 %",
+      "after": "간식비 10 %"
+    },
+    "origin": "revA2/r1.json#22"
+  },
+  {
+    "id": "R1.22:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 10 %",
+      "after": "식대 10%, 간식비 10 %"
+    },
+    "origin": "revA2/r1.json#22"
+  },
+  {
+    "id": "R1.23:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 식대 2,000원, 간식비 1000원",
+      "after": "식대 2,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#23"
+  },
+  {
+    "id": "R1.23:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 2,000원, 간식비 1000원",
+      "after": "식대 1,000원, 식대 2,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#23"
+  },
+  {
+    "id": "R1.24:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "중식대 1,000원"
+    },
+    "origin": "revA2/r1.json#24"
+  },
+  {
+    "id": "R1.24:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "중식대 1,000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#24"
+  },
+  {
+    "id": "R1.25:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "식비 1,000원, 간식비 1000원, 야식비 1,000 원"
+    },
+    "origin": "revA2/r1.json#25"
+  },
+  {
+    "id": "R1.25:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식비 1,000원, 간식비 1000원, 야식비 1,000 원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#25"
+  },
+  {
+    "id": "R1.26:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 2,000원",
+      "after": "간식비 2,000원, 식대 1,000원"
+    },
+    "origin": "revA2/r1.json#26"
+  },
+  {
+    "id": "R1.26:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 2,000원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 2,000원"
+    },
+    "origin": "revA2/r1.json#26"
+  },
+  {
+    "id": "R1.27:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 2,000원, 교통비 1000원",
+      "after": "교통비 1000원, 간식비 2,000원"
+    },
+    "origin": "revA2/r1.json#27"
+  },
+  {
+    "id": "R1.27:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1000원, 간식비 2,000원",
+      "after": "식대 1,000원, 간식비 2,000원, 교통비 1000원"
+    },
+    "origin": "revA2/r1.json#27"
+  },
+  {
+    "id": "R1.28:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "새마을 1,000원, 새마 1000원",
+      "after": "새마 1000원"
+    },
+    "origin": "revA2/r1.json#28"
+  },
+  {
+    "id": "R1.28:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "새마 1000원",
+      "after": "새마을 1,000원, 새마 1000원"
+    },
+    "origin": "revA2/r1.json#28"
+  },
+  {
+    "id": "R1.29:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "기본급은 1,000원, 수당을 1000원",
+      "after": "수당 1000원"
+    },
+    "origin": "revA2/r1.json#29"
+  },
+  {
+    "id": "R1.29:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "수당 1000원",
+      "after": "기본급은 1,000원, 수당을 1000원"
+    },
+    "origin": "revA2/r1.json#29"
+  },
+  {
+    "id": "R1.30:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "A수당 1,000원, B수당 1000원",
+      "after": "B수당 1000원"
+    },
+    "origin": "revA2/r1.json#30"
+  },
+  {
+    "id": "R1.30:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "B수당 1000원",
+      "after": "A수당 1,000원, B수당 1000원"
+    },
+    "origin": "revA2/r1.json#30"
+  },
+  {
+    "id": "R1.31:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 1000원 이상",
+      "after": "교통비 1000원 이상"
+    },
+    "origin": "revA2/r1.json#31"
+  },
+  {
+    "id": "R1.31:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1000원 이상",
+      "after": "식대 1,000원, 교통비 1000원 이상"
+    },
+    "origin": "revA2/r1.json#31"
+  },
+  {
+    "id": "R1.32:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 $10, 간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r1.json#32"
+  },
+  {
+    "id": "R1.32:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원, 교통비 $10, 간식비 1000원"
+    },
+    "origin": "revA2/r1.json#32"
+  },
+  {
+    "id": "R1.33:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원, 합계 2,000원",
+      "after": "간식비 1000원, 합계 1,000원"
+    },
+    "origin": "revA2/r1.json#33"
+  },
+  {
+    "id": "R1.33:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원, 합계 1,000원",
+      "after": "식대 1,000원, 간식비 1000원, 합계 2,000원"
+    },
+    "origin": "revA2/r1.json#33"
+  },
+  {
+    "id": "R1.34:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원.",
+      "after": "간식비 1000원."
+    },
+    "origin": "revA2/r1.json#34"
+  },
+  {
+    "id": "R1.34:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원.",
+      "after": "식대 1,000원, 간식비 1000원."
+    },
+    "origin": "revA2/r1.json#34"
+  },
+  {
+    "id": "R1.35:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원,\n간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r1.json#35"
+  },
+  {
+    "id": "R1.35:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원,\n간식비 1000원"
+    },
+    "origin": "revA2/r1.json#35"
+  },
+  {
+    "id": "R1.36:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대\t1,000원, 간식비  1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r1.json#36"
+  },
+  {
+    "id": "R1.36:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대\t1,000원, 간식비  1000원"
+    },
+    "origin": "revA2/r1.json#36"
+  },
+  {
+    "id": "R1.37:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "야간 식대 1,000원, 주간 식대 1000원",
+      "after": "주간  식대 1000원"
+    },
+    "origin": "revA2/r1.json#37"
+  },
+  {
+    "id": "R1.37:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "주간  식대 1000원",
+      "after": "야간 식대 1,000원, 주간 식대 1000원"
+    },
+    "origin": "revA2/r1.json#37"
+  },
+  {
+    "id": "R2.1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "① 식대 1,000원, 간식비 1000원",
+      "after": "① 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#1"
+  },
+  {
+    "id": "R2.1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "① 간식비 1000원",
+      "after": "① 식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#1"
+  },
+  {
+    "id": "R2.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대가 1,000원, 간식비가 1000원",
+      "after": "간식비가 1000원"
+    },
+    "origin": "revA2/r2.json#2"
+  },
+  {
+    "id": "R2.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비가 1000원",
+      "after": "식대가 1,000원, 간식비가 1000원"
+    },
+    "origin": "revA2/r2.json#2"
+  },
+  {
+    "id": "R2.3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대가 1,000원, 간식비가 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r2.json#3"
+  },
+  {
+    "id": "R2.3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대가 1,000원, 간식비가 1000원"
+    },
+    "origin": "revA2/r2.json#3"
+  },
+  {
+    "id": "R2.4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원, 교통비 500원",
+      "after": "교통비 700원, 간식비 1,000원"
+    },
+    "origin": "revA2/r2.json#4"
+  },
+  {
+    "id": "R2.4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 700원, 간식비 1,000원",
+      "after": "식대 1,000원, 간식비 1000원, 교통비 500원"
+    },
+    "origin": "revA2/r2.json#4"
+  },
+  {
+    "id": "R2.5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "교통비 500원, 식대 1,000원, 간식비 1000원",
+      "after": "교통비 700원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#5"
+  },
+  {
+    "id": "R2.5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 700원, 간식비 1000원",
+      "after": "교통비 500원, 식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#5"
+  },
+  {
+    "id": "R2.6:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 500원, 간식비 1000원, 주차비 1,000 원",
+      "after": "교통비 700원, 주차비 1,000 원"
+    },
+    "origin": "revA2/r2.json#6"
+  },
+  {
+    "id": "R2.6:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 700원, 주차비 1,000 원",
+      "after": "식대 1,000원, 교통비 500원, 간식비 1000원, 주차비 1,000 원"
+    },
+    "origin": "revA2/r2.json#6"
+  },
+  {
+    "id": "R2.7:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "기본급 2,000,000원, 식대 100,000원, 직책수당 300,000원, 교통비 100000원",
+      "after": "기본급 2,000,000원, 직책수당 350,000원, 교통비 100000원"
+    },
+    "origin": "revA2/r2.json#7"
+  },
+  {
+    "id": "R2.7:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "기본급 2,000,000원, 직책수당 350,000원, 교통비 100000원",
+      "after": "기본급 2,000,000원, 식대 100,000원, 직책수당 300,000원, 교통비 100000원"
+    },
+    "origin": "revA2/r2.json#7"
+  },
+  {
+    "id": "R2.8:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원을 준다. 교통비 500원",
+      "after": "간식비 1000원을 준다. 교통비 500원"
+    },
+    "origin": "revA2/r2.json#8"
+  },
+  {
+    "id": "R2.8:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원을 준다. 교통비 500원",
+      "after": "식대 1,000원, 간식비 1000원을 준다. 교통비 500원"
+    },
+    "origin": "revA2/r2.json#8"
+  },
+  {
+    "id": "R2.9:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원\n교통비 500원",
+      "after": "간식비 1000원\n교통비 700원"
+    },
+    "origin": "revA2/r2.json#9"
+  },
+  {
+    "id": "R2.9:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원\n교통비 700원",
+      "after": "식대 1,000원, 간식비 1000원\n교통비 500원"
+    },
+    "origin": "revA2/r2.json#9"
+  },
+  {
+    "id": "R2.10:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "간식비 1000원, 식대 1,000원, 식대 1,000 원"
+    },
+    "origin": "revA2/r2.json#10"
+  },
+  {
+    "id": "R2.10:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원, 식대 1,000원, 식대 1,000 원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#10"
+  },
+  {
+    "id": "R2.11:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "식대 1,000원, 간식비 1000원, 식대 1,000 원"
+    },
+    "origin": "revA2/r2.json#11"
+  },
+  {
+    "id": "R2.11:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원, 식대 1,000 원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#11"
+  },
+  {
+    "id": "R2.12:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000달러, 간식비 1000달러",
+      "after": "간식비 1000달러"
+    },
+    "origin": "revA2/r2.json#12"
+  },
+  {
+    "id": "R2.12:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000달러",
+      "after": "식대 1,000달러, 간식비 1000달러"
+    },
+    "origin": "revA2/r2.json#12"
+  },
+  {
+    "id": "R2.13:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원, 교통비 1,000 원",
+      "after": "식대 1,000원"
+    },
+    "origin": "revA2/r2.json#13"
+  },
+  {
+    "id": "R2.13:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 1,000원",
+      "after": "식대 1,000원, 간식비 1000원, 교통비 1,000 원"
+    },
+    "origin": "revA2/r2.json#13"
+  },
+  {
+    "id": "R2.14:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원, 교통비 1,000 원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r2.json#14"
+  },
+  {
+    "id": "R2.14:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원, 간식비 1000원, 교통비 1,000 원"
+    },
+    "origin": "revA2/r2.json#14"
+  },
+  {
+    "id": "R2.15:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원, 교통비 1,000 원, 주차비 1 , 000원",
+      "after": "간식비 1000원, 주차비 1,000원"
+    },
+    "origin": "revA2/r2.json#15"
+  },
+  {
+    "id": "R2.15:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원, 주차비 1,000원",
+      "after": "식대 1,000원, 간식비 1000원, 교통비 1,000 원, 주차비 1 , 000원"
+    },
+    "origin": "revA2/r2.json#15"
+  },
+  {
+    "id": "R2.16:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1천원, 간식비 1천 원",
+      "after": "간식비 1천 원"
+    },
+    "origin": "revA2/r2.json#16"
+  },
+  {
+    "id": "R2.16:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1천 원",
+      "after": "식대 1천원, 간식비 1천 원"
+    },
+    "origin": "revA2/r2.json#16"
+  },
+  {
+    "id": "R2.17:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1만원, 간식비 1만 원",
+      "after": "간식비 1만 원"
+    },
+    "origin": "revA2/r2.json#17"
+  },
+  {
+    "id": "R2.17:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1만 원",
+      "after": "식대 1만원, 간식비 1만 원"
+    },
+    "origin": "revA2/r2.json#17"
+  },
+  {
+    "id": "R2.18:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 -1,000원, 간식비 -1000원",
+      "after": "간식비 -1000원"
+    },
+    "origin": "revA2/r2.json#18"
+  },
+  {
+    "id": "R2.18:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 -1000원",
+      "after": "식대 -1,000원, 간식비 -1000원"
+    },
+    "origin": "revA2/r2.json#18"
+  },
+  {
+    "id": "R2.19:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원 이상, 간식비 1000원 이상",
+      "after": "간식비 1000원 이상"
+    },
+    "origin": "revA2/r2.json#19"
+  },
+  {
+    "id": "R2.19:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원 이상",
+      "after": "식대 1,000원 이상, 간식비 1000원 이상"
+    },
+    "origin": "revA2/r2.json#19"
+  },
+  {
+    "id": "R2.20:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "| 구분 | 금액 |\n|---|---|\n| 식대 1,000원 | 간식비 1000원 |",
+      "after": "| 구분 | 금액 |\n|---|---|\n| 간식비 1000원 |"
+    },
+    "origin": "revA2/r2.json#20"
+  },
+  {
+    "id": "R2.20:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "| 구분 | 금액 |\n|---|---|\n| 간식비 1000원 |",
+      "after": "| 구분 | 금액 |\n|---|---|\n| 식대 1,000원 | 간식비 1000원 |"
+    },
+    "origin": "revA2/r2.json#20"
+  },
+  {
+    "id": "R2.21:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원과 간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r2.json#21"
+  },
+  {
+    "id": "R2.21:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원과 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#21"
+  },
+  {
+    "id": "R2.22:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원 와 간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r2.json#22"
+  },
+  {
+    "id": "R2.22:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원 와 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#22"
+  },
+  {
+    "id": "R2.23:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대와 간식비 1,000원, 교통비 1000원",
+      "after": "교통비 1000원"
+    },
+    "origin": "revA2/r2.json#23"
+  },
+  {
+    "id": "R2.23:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1000원",
+      "after": "식대와 간식비 1,000원, 교통비 1000원"
+    },
+    "origin": "revA2/r2.json#23"
+  },
+  {
+    "id": "R2.24:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "과장 수당 1,000원, 부장 수당 1000원",
+      "after": "부장 수당 1000원"
+    },
+    "origin": "revA2/r2.json#24"
+  },
+  {
+    "id": "R2.24:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "부장 수당 1000원",
+      "after": "과장 수당 1,000원, 부장 수당 1000원"
+    },
+    "origin": "revA2/r2.json#24"
+  },
+  {
+    "id": "R2.25:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "과 장려금 1,000원, 부 장려금 1000원",
+      "after": "부 장려금 1000원"
+    },
+    "origin": "revA2/r2.json#25"
+  },
+  {
+    "id": "R2.25:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "부 장려금 1000원",
+      "after": "과 장려금 1,000원, 부 장려금 1000원"
+    },
+    "origin": "revA2/r2.json#25"
+  },
+  {
+    "id": "R2.26:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "와 식대 1,000원, 간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "revA2/r2.json#26"
+  },
+  {
+    "id": "R2.26:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "와 식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#26"
+  },
+  {
+    "id": "R2.27:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "간식비 1,000원"
+    },
+    "origin": "revA2/r2.json#27"
+  },
+  {
+    "id": "R2.27:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1,000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#27"
+  },
+  {
+    "id": "R2.28:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "제1조 식대 1,000원, 간식비 1000원",
+      "after": "제1조 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#28"
+  },
+  {
+    "id": "R2.28:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "제1조 간식비 1000원",
+      "after": "제1조 식대 1,000원, 간식비 1000원"
+    },
+    "origin": "revA2/r2.json#28"
+  },
+  {
+    "id": "R2.29:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원(세전)",
+      "after": "간식비 1000원(세전)"
+    },
+    "origin": "revA2/r2.json#29"
+  },
+  {
+    "id": "R2.29:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원(세전)",
+      "after": "식대 1,000원, 간식비 1000원(세전)"
+    },
+    "origin": "revA2/r2.json#29"
+  },
+  {
+    "id": "R3.1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 500원, 간식비 1,000원",
+      "after": "교통비 700원, 간식비 1,000원"
+    },
+    "origin": "revA2/r3.json#1"
+  },
+  {
+    "id": "R3.1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 700원, 간식비 1,000원",
+      "after": "식대 1,000원, 교통비 500원, 간식비 1,000원"
+    },
+    "origin": "revA2/r3.json#1"
+  },
+  {
+    "id": "R3.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "기본급 2,000,000원, 식대 100,000원, 직책수당 300,000원, 교통비 100,000원",
+      "after": "기본급 2,000,000원, 직책수당 350,000원, 교통비 100,000원"
+    },
+    "origin": "revA2/r3.json#2"
+  },
+  {
+    "id": "R3.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "기본급 2,000,000원, 직책수당 350,000원, 교통비 100,000원",
+      "after": "기본급 2,000,000원, 식대 100,000원, 직책수당 300,000원, 교통비 100,000원"
+    },
+    "origin": "revA2/r3.json#2"
+  },
+  {
+    "id": "S.1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "1. 식대 1,000원\n2. 교통비 1000원",
+      "after": "1. 교통비 1,000원"
+    },
+    "origin": "revB2/spot.mjs#1"
+  },
+  {
+    "id": "S.1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "1. 교통비 1,000원",
+      "after": "1. 식대 1,000원\n2. 교통비 1000원"
+    },
+    "origin": "revB2/spot.mjs#1"
+  },
+  {
+    "id": "S.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "- 식대 1,000원\n- 교통비 1000원",
+      "after": "- 교통비 1,000원"
+    },
+    "origin": "revB2/spot.mjs#2"
+  },
+  {
+    "id": "S.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "- 교통비 1,000원",
+      "after": "- 식대 1,000원\n- 교통비 1000원"
+    },
+    "origin": "revB2/spot.mjs#2"
+  },
+  {
+    "id": "S.3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "가. 식대 1,000원\n나. 교통비 1000원",
+      "after": "가. 교통비 1,000원"
+    },
+    "origin": "revB2/spot.mjs#3"
+  },
+  {
+    "id": "S.3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "가. 교통비 1,000원",
+      "after": "가. 식대 1,000원\n나. 교통비 1000원"
+    },
+    "origin": "revB2/spot.mjs#3"
+  },
+  {
+    "id": "S.4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "| 식대 | 1,000원 |\n| 교통비 | 1000원 |",
+      "after": "| 교통비 | 1,000원 |"
+    },
+    "origin": "revB2/spot.mjs#4"
+  },
+  {
+    "id": "S.4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "| 교통비 | 1,000원 |",
+      "after": "| 식대 | 1,000원 |\n| 교통비 | 1000원 |"
+    },
+    "origin": "revB2/spot.mjs#4"
+  },
+  {
+    "id": "S.5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 1000원, 식대 2000원",
+      "after": "교통비 1,000원, 식대 2000원"
+    },
+    "origin": "revB2/spot.mjs#5"
+  },
+  {
+    "id": "S.5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1,000원, 식대 2000원",
+      "after": "식대 1,000원, 교통비 1000원, 식대 2000원"
+    },
+    "origin": "revB2/spot.mjs#5"
+  },
+  {
+    "id": "S.6:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대(중식) 1,000원, 교통비 1000원",
+      "after": "교통비 1,000원"
+    },
+    "origin": "revB2/spot.mjs#6"
+  },
+  {
+    "id": "S.6:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1,000원",
+      "after": "식대(중식) 1,000원, 교통비 1000원"
+    },
+    "origin": "revB2/spot.mjs#6"
+  },
+  {
+    "id": "S.7:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대가 1,000원, 교통비가 1000원",
+      "after": "교통비가 1,000원"
+    },
+    "origin": "revB2/spot.mjs#7"
+  },
+  {
+    "id": "S.7:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비가 1,000원",
+      "after": "식대가 1,000원, 교통비가 1000원"
+    },
+    "origin": "revB2/spot.mjs#7"
+  },
+  {
+    "id": "S.8:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 1000원, 간식비 500원",
+      "after": "교통비 1,000원, 간식비 700원"
+    },
+    "origin": "revB2/spot.mjs#8"
+  },
+  {
+    "id": "S.8:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1,000원, 간식비 700원",
+      "after": "식대 1,000원, 교통비 1000원, 간식비 500원"
+    },
+    "origin": "revB2/spot.mjs#8"
+  },
+  {
+    "id": "S.9:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "수당 10%, 상여 10%",
+      "after": "상여 10%"
+    },
+    "origin": "revB2/spot.mjs#9"
+  },
+  {
+    "id": "S.9:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "상여 10%",
+      "after": "수당 10%, 상여 10%"
+    },
+    "origin": "revB2/spot.mjs#9"
+  },
+  {
+    "id": "S.10:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 1000원",
+      "after": "교통비 1000원, 식대 1,000원"
+    },
+    "origin": "revB2/spot.mjs#10"
+  },
+  {
+    "id": "S.10:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1000원, 식대 1,000원",
+      "after": "식대 1,000원, 교통비 1000원"
+    },
+    "origin": "revB2/spot.mjs#10"
+  },
+  {
+    "id": "P.1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "회사는 식대 1,000원, 간식비 1000원을 지급한다.",
+      "after": "회사는 간식비 1000원을 지급한다."
+    },
+    "origin": "revB2/probe2.mjs#1"
+  },
+  {
+    "id": "P.1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "회사는 간식비 1000원을 지급한다.",
+      "after": "회사는 식대 1,000원, 간식비 1000원을 지급한다."
+    },
+    "origin": "revB2/probe2.mjs#1"
+  },
+  {
+    "id": "P.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원을 지급한다.",
+      "after": "간식비 1,000원을 지급한다."
+    },
+    "origin": "revB2/probe2.mjs#2"
+  },
+  {
+    "id": "P.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1,000원을 지급한다.",
+      "after": "식대 1,000원, 간식비 1000원을 지급한다."
+    },
+    "origin": "revB2/probe2.mjs#2"
+  },
+  {
+    "id": "P.3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대: 1,000원, 교통비: 1000원",
+      "after": "교통비: 1,000원"
+    },
+    "origin": "revB2/probe2.mjs#3"
+  },
+  {
+    "id": "P.3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비: 1,000원",
+      "after": "식대: 1,000원, 교통비: 1000원"
+    },
+    "origin": "revB2/probe2.mjs#3"
+  },
+  {
+    "id": "P.4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 1000원",
+      "after": "교통비가 1,000원"
+    },
+    "origin": "revB2/probe2.mjs#4"
+  },
+  {
+    "id": "P.4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비가 1,000원",
+      "after": "식대 1,000원, 교통비 1000원"
+    },
+    "origin": "revB2/probe2.mjs#4"
+  },
+  {
+    "id": "P.5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "지급액 1,000원, 지급액 1000원",
+      "after": "지급액 1000원"
+    },
+    "origin": "revB2/probe2.mjs#5"
+  },
+  {
+    "id": "P.5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "지급액 1000원",
+      "after": "지급액 1,000원, 지급액 1000원"
+    },
+    "origin": "revB2/probe2.mjs#5"
+  },
+  {
+    "id": "Q.1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "숙박비 1,000원\n야간 식대 1000원\n운송비 1,000 원\n야간 식대 1000 원",
+      "after": "야간 식대 1000 원\n운송비 1,000 원\n숙박비 1,000원"
+    },
+    "origin": "revB2/probe3.mjs#1"
+  },
+  {
+    "id": "Q.1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "야간 식대 1000 원\n운송비 1,000 원\n숙박비 1,000원",
+      "after": "숙박비 1,000원\n야간 식대 1000원\n운송비 1,000 원\n야간 식대 1000 원"
+    },
+    "origin": "revB2/probe3.mjs#1"
+  },
+  {
+    "id": "Q.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "숙박비 1,000원\n야간 식대 1,000원\n운송비 500원\n야간 식대 1,000원",
+      "after": "야간 식대 1,000원\n운송비 500원\n숙박비 1,000원"
+    },
+    "origin": "revB2/probe3.mjs#2"
+  },
+  {
+    "id": "Q.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "야간 식대 1,000원\n운송비 500원\n숙박비 1,000원",
+      "after": "숙박비 1,000원\n야간 식대 1,000원\n운송비 500원\n야간 식대 1,000원"
+    },
+    "origin": "revB2/probe3.mjs#2"
+  },
+  {
+    "id": "Q.3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "숙박비 1,000원.\n야간 식대 1,000원.\n운송비 500원.\n야간 식대 1,000원.",
+      "after": "야간 식대 1,000원.\n운송비 500원.\n숙박비 1,000원."
+    },
+    "origin": "revB2/probe3.mjs#3"
+  },
+  {
+    "id": "Q.3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "야간 식대 1,000원.\n운송비 500원.\n숙박비 1,000원.",
+      "after": "숙박비 1,000원.\n야간 식대 1,000원.\n운송비 500원.\n야간 식대 1,000원."
+    },
+    "origin": "revB2/probe3.mjs#3"
+  },
+  {
+    "id": "Q.4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "숙박비 1,000원\n식대 1,000원\n운송비 500원\n식대 1,000원",
+      "after": "식대 1,000원\n운송비 500원\n숙박비 1,000원"
+    },
+    "origin": "revB2/probe3.mjs#4"
+  },
+  {
+    "id": "Q.4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 1,000원\n운송비 500원\n숙박비 1,000원",
+      "after": "숙박비 1,000원\n식대 1,000원\n운송비 500원\n식대 1,000원"
+    },
+    "origin": "revB2/probe3.mjs#4"
+  },
+  {
+    "id": "Q.5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "숙박비 1,000원\n식대 1,000원\n운송비 500원\n식대 1,000원",
+      "after": "식대 1,000원\n운송비 500원\n숙박비 1,000원\n식대 1,000원"
+    },
+    "origin": "revB2/probe3.mjs#5"
+  },
+  {
+    "id": "Q.5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 1,000원\n운송비 500원\n숙박비 1,000원\n식대 1,000원",
+      "after": "숙박비 1,000원\n식대 1,000원\n운송비 500원\n식대 1,000원"
+    },
+    "origin": "revB2/probe3.mjs#5"
+  },
+  {
+    "id": "N1.1",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "구분 | 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#1"
+  },
+  {
+    "id": "N1.2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "소규모 | 5인 이상, 10인 미만 | 적용",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#2"
+  },
+  {
+    "id": "N1.3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "구분 | 기준\n--- | ---\n소규모 | 5인 이상, 10인 미만\n중규모 | 10인 이상, 30인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#3"
+  },
+  {
+    "id": "N1.4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#4"
+  },
+  {
+    "id": "N1.5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 30분 이상, 1시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#5"
+  },
+  {
+    "id": "N1.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1시간 이상, 1시간 30분 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#6"
+  },
+  {
+    "id": "N1.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 4시간 이상, 8시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#7"
+  },
+  {
+    "id": "N1.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 500만원 이상, 1천만원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#8"
+  },
+  {
+    "id": "N1.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 100만원 이상, 1천만원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#9"
+  },
+  {
+    "id": "N1.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1억 원 이상, 1억 5천만 원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#10"
+  },
+  {
+    "id": "N1.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5 이상, 10명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#11"
+  },
+  {
+    "id": "N1.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5명 이상, 10 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#12"
+  },
+  {
+    "id": "N1.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 약 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#13"
+  },
+  {
+    "id": "N1.14",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 최대 10인 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#14"
+  },
+  {
+    "id": "N1.15",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1일 이상, 1주일 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#15"
+  },
+  {
+    "id": "N1.16",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 15시간 이상, 주 40시간 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#16"
+  },
+  {
+    "id": "N1.17",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1회 이상, 연 3회 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#17"
+  },
+  {
+    "id": "N1.18",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 이상, 만 3년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#18"
+  },
+  {
+    "id": "N1.19",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 만 18세 이상, 만 60세 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#19"
+  },
+  {
+    "id": "N1.20",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 18세 이상, 만 60세 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#20"
+  },
+  {
+    "id": "N1.21",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3개월 이상, 1년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#21"
+  },
+  {
+    "id": "N1.22",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3일 이상, 1주 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#22"
+  },
+  {
+    "id": "N1.23",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10일 이상, 1개월 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#23"
+  },
+  {
+    "id": "N1.24",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 80% 이상, 100% 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#24"
+  },
+  {
+    "id": "N1.25",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 80% 이상, 90점 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#25"
+  },
+  {
+    "id": "N1.26",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이사 이상, 상무 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#26"
+  },
+  {
+    "id": "N1.27",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| “참고” 7명 이상, 18명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#27"
+  },
+  {
+    "id": "N1.28",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| “가, 나” 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#28"
+  },
+  {
+    "id": "N1.29",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 구분\\| 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#29"
+  },
+  {
+    "id": "N1.30",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 | 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#30"
+  },
+  {
+    "id": "N1.31",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 / 30인 이상, 50인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#31"
+  },
+  {
+    "id": "N1.32",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만, 10인 이상, 30인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#32"
+  },
+  {
+    "id": "N1.33",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이 0인 이상, 5인 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#33"
+  },
+  {
+    "id": "N1.34",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 근로자가 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#34"
+  },
+  {
+    "id": "N1.35",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 지각 3회 이상, 결근 2일 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#35"
+  },
+  {
+    "id": "N1.36",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 위반이 3회 이상, 5회 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#36"
+  },
+  {
+    "id": "N1.37",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 등급 3 이상, 5 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#37"
+  },
+  {
+    "id": "N1.38",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 두 명 이상, 세 명 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#38"
+  },
+  {
+    "id": "N1.39",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#39"
+  },
+  {
+    "id": "N1.40",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|5인 이상, 10인 미만|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#40"
+  },
+  {
+    "id": "N1.41",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "  | 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#41"
+  },
+  {
+    "id": "N1.42",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상,  10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#42"
+  },
+  {
+    "id": "N1.43",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인  미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#43"
+  },
+  {
+    "id": "N1.44",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#44"
+  },
+  {
+    "id": "N1.45",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인  이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#45"
+  },
+  {
+    "id": "N1.46",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자  5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#46"
+  },
+  {
+    "id": "N1.47",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자\t5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#47"
+  },
+  {
+    "id": "N1.48",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| **5인 이상, 10인 미만** |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#48"
+  },
+  {
+    "id": "N1.49",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 (상시) |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#49"
+  },
+  {
+    "id": "N1.50",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000원 이상, 5,000원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#50"
+  },
+  {
+    "id": "N1.51",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000,000원 이상, 5,000,000원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#51"
+  },
+  {
+    "id": "N1.52",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10,000원 이상, 20,000 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#52"
+  },
+  {
+    "id": "N1.53",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5 이상, 10 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#53"
+  },
+  {
+    "id": "N1.54",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5.5점 이상, 7.0점 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#54"
+  },
+  {
+    "id": "N1.55",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3,5명 이상, 10명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#55"
+  },
+  {
+    "id": "N1.56",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 2주 이상, 4주 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#56"
+  },
+  {
+    "id": "N1.57",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1주 이상, 12일 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#57"
+  },
+  {
+    "id": "N1.58",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 2시간 이상, 3시간 이하 근무 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#58"
+  },
+  {
+    "id": "N1.59",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 50인 이상, 300인 미만 사업장 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#59"
+  },
+  {
+    "id": "N1.60",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 50인 이상, 300인 미만 사업장 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#60"
+  },
+  {
+    "id": "N1.61",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|| 5인 이상, 10인 미만 ||",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#61"
+  },
+  {
+    "id": "N1.62",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 |\t",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#62"
+  },
+  {
+    "id": "N1.63",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 | ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#63"
+  },
+  {
+    "id": "N1.64",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 이하 | 근로자 5인 이상, 회의를 연다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#64"
+  },
+  {
+    "id": "N1.65",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 잔여 인원이 0인 이상, 회의를 열 수 없다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#65"
+  },
+  {
+    "id": "N1.66",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| a | 5人 이상, 10人 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#66"
+  },
+  {
+    "id": "N1.67",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| ５인 이상, １０인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#67"
+  },
+  {
+    "id": "N1.68",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 ５인 이상, １０인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#68"
+  },
+  {
+    "id": "N1.69",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 \\|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#69"
+  },
+  {
+    "id": "N1.70",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 \\|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#70"
+  },
+  {
+    "id": "N1.71",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "\\| 근로자 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#71"
+  },
+  {
+    "id": "N1.72",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 \\\\|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#72"
+  },
+  {
+    "id": "N1.73",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| `a|b` 근로자 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n1.json#73"
+  },
+  {
+    "id": "N2.1",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "5인 이상, 10인 미만 | 적용",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#1"
+  },
+  {
+    "id": "N2.2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "　| 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#2"
+  },
+  {
+    "id": "N2.3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": " | 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#3"
+  },
+  {
+    "id": "N2.4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10분 이상, 1시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#4"
+  },
+  {
+    "id": "N2.5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5,000만원 이상, 1억원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#5"
+  },
+  {
+    "id": "N2.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1억원 이상, 1억 5천만원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#6"
+  },
+  {
+    "id": "N2.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 8,800만원 이상, 1억5천만원 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#7"
+  },
+  {
+    "id": "N2.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 50 이상, 100명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#8"
+  },
+  {
+    "id": "N2.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 이상, 2년 6월 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#9"
+  },
+  {
+    "id": "N2.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 70점 이상, 3회 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#10"
+  },
+  {
+    "id": "N2.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 이상, 5인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#11"
+  },
+  {
+    "id": "N2.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만임 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#12"
+  },
+  {
+    "id": "N2.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만임 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#13"
+  },
+  {
+    "id": "N2.14",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자(파견 포함) 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#14"
+  },
+  {
+    "id": "N2.15",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| A등급 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#15"
+  },
+  {
+    "id": "N2.16",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 수: 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#16"
+  },
+  {
+    "id": "N2.17",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "A안 | 5인 이상, 회의를 연다",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#17"
+  },
+  {
+    "id": "N2.18",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 |\r\n| 근로자 10인 이상, 30인 미만 |\r\n",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#18"
+  },
+  {
+    "id": "N2.19",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3급 이상, 5급 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#19"
+  },
+  {
+    "id": "N2.20",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 2배 이상, 3배 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#20"
+  },
+  {
+    "id": "N2.21",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근속 2배 이상, 3배 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#21"
+  },
+  {
+    "id": "N2.22",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 100평 이상, 200평 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#22"
+  },
+  {
+    "id": "N2.23",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3호봉 이상, 5호봉 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#23"
+  },
+  {
+    "id": "N2.24",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5개소 이상, 10개소 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#24"
+  },
+  {
+    "id": "N2.25",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10대 이상, 20대 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#25"
+  },
+  {
+    "id": "N2.26",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 20대 이상, 30대 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#26"
+  },
+  {
+    "id": "N2.27",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1일 이상, 3일 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#27"
+  },
+  {
+    "id": "N2.28",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 결근 1일 이상, 3일 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#28"
+  },
+  {
+    "id": "N2.29",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 월 60시간 이상, 80시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#29"
+  },
+  {
+    "id": "N2.30",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 주 15시간 이상, 주 40시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#30"
+  },
+  {
+    "id": "N2.31",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 통상임금의 50% 이상, 100% 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#31"
+  },
+  {
+    "id": "N2.32",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 평균임금 70% 이상, 100% 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#32"
+  },
+  {
+    "id": "N2.33",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3년 이상, 5년 미만 근속자 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#33"
+  },
+  {
+    "id": "N2.34",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근속 3년 이상, 5년 미만 근속자 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#34"
+  },
+  {
+    "id": "N2.35",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 | 근속 3년 이상, 5년 미만 | 월 10시간 이상, 20시간 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#35"
+  },
+  {
+    "id": "N2.36",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 구분 | 5인 이상, 10인 미만 |\n|---|---|\n| 가 | 근로자 10인 이상, 30인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#36"
+  },
+  {
+    "id": "N2.37",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만 |  ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#37"
+  },
+  {
+    "id": "N2.38",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#38"
+  },
+  {
+    "id": "N2.39",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#39"
+  },
+  {
+    "id": "N2.40",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|상시 5명 이상, 30명 미만|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#40"
+  },
+  {
+    "id": "N2.41",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상,\t30명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#41"
+  },
+  {
+    "id": "N2.42",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만\t|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#42"
+  },
+  {
+    "id": "N2.43",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만 　|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#43"
+  },
+  {
+    "id": "N2.44",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#44"
+  },
+  {
+    "id": "N2.45",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시　5명 이상, 30명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#45"
+  },
+  {
+    "id": "N2.46",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5 명 이상, 30 명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#46"
+  },
+  {
+    "id": "N2.47",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명  미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#47"
+  },
+  {
+    "id": "N2.48",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 이 하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#48"
+  },
+  {
+    "id": "N2.49",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#49"
+  },
+  {
+    "id": "N2.50",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 일 5명 이상, 30명 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#50"
+  },
+  {
+    "id": "N2.51",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이 이상, 삼 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#51"
+  },
+  {
+    "id": "N2.52",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 조사 이상, 5 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#52"
+  },
+  {
+    "id": "N2.53",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 공사 금액 1억원 이상, 3억원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#53"
+  },
+  {
+    "id": "N2.54",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 공사 이상, 30 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#54"
+  },
+  {
+    "id": "N2.55",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n2.json#55"
+  },
+  {
+    "id": "N3.1",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로시간 | 휴게시간 |\n|---|---|\n| 4시간 이상, 8시간 미만 | 30분 이상, 1시간 미만 |\n| 8시간 이상, 12시간 미만 | 1시간 이상, 1시간 30분 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#1"
+  },
+  {
+    "id": "N3.2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "과세표준 | 세율\n--- | ---\n1,400만원 이상, 5,000만원 미만 | 15%\n5,000만원 이상, 8,800만원 미만 | 24%",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#2"
+  },
+  {
+    "id": "N3.3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 과세표준 | 세율 |\n|---|---|\n| 5,000만원 이상, 1억원 미만 | 24% |\n| 1억원 이상, 1억 5천만원 미만 | 35% |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#3"
+  },
+  {
+    "id": "N3.4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1주 15시간 이상, 40시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#4"
+  },
+  {
+    "id": "N3.5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 주 15시간 이상, 40시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#5"
+  },
+  {
+    "id": "N3.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 30명 이상, 300명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#6"
+  },
+  {
+    "id": "N3.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 지각 10분 이상, 30분 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#7"
+  },
+  {
+    "id": "N3.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 지각 30분 이상, 1시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#8"
+  },
+  {
+    "id": "N3.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근속 1개월 이상, 1년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#9"
+  },
+  {
+    "id": "N3.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근속 1년 이상, 3년 미만. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#10"
+  },
+  {
+    "id": "N3.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 비고 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#11"
+  },
+  {
+    "id": "N3.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#12"
+  },
+  {
+    "id": "N3.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 구분 | 근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/n3.json#13"
+  },
+  {
+    "id": "O1.1",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#1"
+  },
+  {
+    "id": "O1.2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시근로자 5인 이상, 30인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#2"
+  },
+  {
+    "id": "O1.3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 수 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#3"
+  },
+  {
+    "id": "O1.4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3년 이상, 5년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#4"
+  },
+  {
+    "id": "O1.5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근속 3년 이상, 5년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#5"
+  },
+  {
+    "id": "O1.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근속기간 3년 이상, 5년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#6"
+  },
+  {
+    "id": "O1.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 월 10시간 이상, 20시간 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#7"
+  },
+  {
+    "id": "O1.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10시간 이상, 20시간 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#8"
+  },
+  {
+    "id": "O1.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000명 이상, 2,000명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#9"
+  },
+  {
+    "id": "O1.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000제곱미터 이상, 2,000제곱미터 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#10"
+  },
+  {
+    "id": "O1.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 100㎡ 이상, 200㎡ 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#11"
+  },
+  {
+    "id": "O1.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 55세 이상, 60세 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#12"
+  },
+  {
+    "id": "O1.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 6개월 15일 이상, 2년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#13"
+  },
+  {
+    "id": "O1.14",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 이상, 1년 6개월 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#14"
+  },
+  {
+    "id": "O1.15",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만인 사업장 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#15"
+  },
+  {
+    "id": "O1.16",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인이상, 10인미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#16"
+  },
+  {
+    "id": "O1.17",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| **5인 이상, 10인 미만** |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#17"
+  },
+  {
+    "id": "O1.18",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 / 10인 이상, 20인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#18"
+  },
+  {
+    "id": "O1.19",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만, 10인 이상, 20인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#19"
+  },
+  {
+    "id": "O1.20",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상,<br>10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#20"
+  },
+  {
+    "id": "O1.21",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#21"
+  },
+  {
+    "id": "O1.22",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 사업장 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#22"
+  },
+  {
+    "id": "O1.23",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 100만원 이상, 200만원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#23"
+  },
+  {
+    "id": "O1.24",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 연 100만원 이상, 200만원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#24"
+  },
+  {
+    "id": "O1.25",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10% 이상, 20% 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#25"
+  },
+  {
+    "id": "O1.26",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 초과 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#26"
+  },
+  {
+    "id": "O1.27",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5 인 이상, 10 인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#27"
+  },
+  {
+    "id": "O1.28",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "근로자 5인 이상, 10인 미만 | 비고",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#28"
+  },
+  {
+    "id": "O1.29",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "비고 |근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#29"
+  },
+  {
+    "id": "O1.30",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 \\| 비고 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#30"
+  },
+  {
+    "id": "O1.31",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 구분 | 근로자 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#31"
+  },
+  {
+    "id": "O1.32",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|---|---|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#32"
+  },
+  {
+    "id": "O1.33",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이 0인 이상, 회의를 열 수 없다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#33"
+  },
+  {
+    "id": "O1.34",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 0인 이상, 회의를 열 수 없다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#34"
+  },
+  {
+    "id": "O1.35",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 0인 이상, 3인 이하로 줄이면 위반이다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#35"
+  },
+  {
+    "id": "O1.36",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이 0인 이상, 3인 이상, 5인 미만인 팀을 꾸릴 수 없다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#36"
+  },
+  {
+    "id": "O1.37",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 직원 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#37"
+  },
+  {
+    "id": "O1.38",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#38"
+  },
+  {
+    "id": "O1.39",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상,　 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#39"
+  },
+  {
+    "id": "O1.40",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상,  10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#40"
+  },
+  {
+    "id": "O1.41",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#41"
+  },
+  {
+    "id": "O1.42",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만이다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB_toego/n1.mjs#42"
+  },
+  {
+    "id": "O2.1",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 30분 이상, 1시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#1"
+  },
+  {
+    "id": "O2.2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 4시간 이상, 1일 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#2"
+  },
+  {
+    "id": "O2.3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 30초 이상, 1분 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#3"
+  },
+  {
+    "id": "O2.4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 6개월 이상, 3세 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#4"
+  },
+  {
+    "id": "O2.5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5% 이상, 10퍼센트 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#5"
+  },
+  {
+    "id": "O2.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 이상, 연 15일 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#6"
+  },
+  {
+    "id": "O2.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 최대 10인 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#7"
+  },
+  {
+    "id": "O2.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 15시간 이상, 주 40시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#8"
+  },
+  {
+    "id": "O2.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 월 10시간 이상, 월 20시간 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#9"
+  },
+  {
+    "id": "O2.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 주 15시간 이상, 주 40시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#10"
+  },
+  {
+    "id": "O2.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "가 | 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#11"
+  },
+  {
+    "id": "O2.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "5인 이상, 10인 미만 | 비고",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#12"
+  },
+  {
+    "id": "O2.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "구분 | 5인 이상, 10인 미만 | 비고",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#13"
+  },
+  {
+    "id": "O2.14",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| “정규직” 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#14"
+  },
+  {
+    "id": "O2.15",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| “가, 나” 5인 이상, 기타 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#15"
+  },
+  {
+    "id": "O2.16",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| “a|b” 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#16"
+  },
+  {
+    "id": "O2.17",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| \"참고\" 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#17"
+  },
+  {
+    "id": "O2.18",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 7 이상, 18kg 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#18"
+  },
+  {
+    "id": "O2.19",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 17명 이상, 75㎡ 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#19"
+  },
+  {
+    "id": "O2.20",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3개 이상, 5건 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#20"
+  },
+  {
+    "id": "O2.21",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 50m² 이상, 100m² 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#21"
+  },
+  {
+    "id": "O2.22",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 2 이상, 5명 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#22"
+  },
+  {
+    "id": "O2.23",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#23"
+  },
+  {
+    "id": "O2.24",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3년 이상, 5년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#24"
+  },
+  {
+    "id": "O2.25",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 월 10시간 이상, 20시간 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#25"
+  },
+  {
+    "id": "O2.26",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 만 18세 이상, 65세 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#26"
+  },
+  {
+    "id": "O2.27",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 공사금액 50억 원 이상, 800억 원 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#27"
+  },
+  {
+    "id": "O2.28",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000㎡ 이상, 5,000㎡ 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#28"
+  },
+  {
+    "id": "O2.29",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이 0인 이상, 추가 배정하지 않는다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#29"
+  },
+  {
+    "id": "O2.30",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 동의를 한 이상, 3 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#30"
+  },
+  {
+    "id": "O2.31",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 결원이 0인 이상, 10인 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#31"
+  },
+  {
+    "id": "O2.32",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이 0인 이상, 10인 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#32"
+  },
+  {
+    "id": "O2.33",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자가 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#33"
+  },
+  {
+    "id": "O2.34",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만, 10인 이상, 30인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#34"
+  },
+  {
+    "id": "O2.35",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 / 근로자 10인 이상, 30인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#35"
+  },
+  {
+    "id": "O2.36",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만<br>10인 이상, 30인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#36"
+  },
+  {
+    "id": "O2.37",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#37"
+  },
+  {
+    "id": "O2.38",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "잔여 인원이 0인 이상, 추가 배정하지 않는다.",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#38"
+  },
+  {
+    "id": "O2.39",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "5인 이상, 10인 미만인 사업장",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#39"
+  },
+  {
+    "id": "O2.40",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/norms_cmp.mjs#40"
+  },
+  {
+    "id": "OS.1",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 만 18세 이상, 만 65세 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#1"
+  },
+  {
+    "id": "OS.2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1천 명 이상, 5천 명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#2"
+  },
+  {
+    "id": "OS.3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 2층 이상, 5층 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#3"
+  },
+  {
+    "id": "OS.4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3대 이상, 5대 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#4"
+  },
+  {
+    "id": "OS.5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10세대 이상, 30세대 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#5"
+  },
+  {
+    "id": "OS.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 50평 이상, 100평 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#6"
+  },
+  {
+    "id": "OS.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 10분 이상, 30분 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#7"
+  },
+  {
+    "id": "OS.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 지각 | 10분 이상, 1시간 미만 | 반차 차감 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#8"
+  },
+  {
+    "id": "OS.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 반차 | 4시간 이상, 1일 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#9"
+  },
+  {
+    "id": "OS.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 인원 12,34명 이상, 9,999명 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#10"
+  },
+  {
+    "id": "OS.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 12,34명 이상, 9,999명 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#11"
+  },
+  {
+    "id": "OS.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5명 이상, 10명 이하. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#12"
+  },
+  {
+    "id": "OS.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5명 이상, 10명 미만 |\n| 30분 이상, 1시간 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revB2/spot.mjs#13"
+  },
+  {
+    "id": "QA.R1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 교통비 20원, 간식비 1000원",
+      "after": "교통비 20원, 간식비 1000원"
+    },
+    "origin": "rewrite.test.ts#R1"
+  },
+  {
+    "id": "QA.R1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 20원, 간식비 1000원",
+      "after": "식대 1,000원, 교통비 20원, 간식비 1000원"
+    },
+    "origin": "rewrite.test.ts#R1"
+  },
+  {
+    "id": "QA.R2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "간식비 1000원"
+    },
+    "origin": "rewrite.test.ts#R2"
+  },
+  {
+    "id": "QA.R2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "rewrite.test.ts#R2"
+  },
+  {
+    "id": "QA.R3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 20원, 간식비 1,000원, 교통비 1000원",
+      "after": "간식비 1,000원"
+    },
+    "origin": "rewrite.test.ts#R3"
+  },
+  {
+    "id": "QA.R3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1,000원",
+      "after": "식대 20원, 간식비 1,000원, 교통비 1000원"
+    },
+    "origin": "rewrite.test.ts#R3"
+  },
+  {
+    "id": "QA.R4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 지급액 1,000원, 간식비 지급액 1000원",
+      "after": "간식비 지급액 1,000원"
+    },
+    "origin": "rewrite.test.ts#R4"
+  },
+  {
+    "id": "QA.R4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 지급액 1,000원",
+      "after": "식대 지급액 1,000원, 간식비 지급액 1000원"
+    },
+    "origin": "rewrite.test.ts#R4"
+  },
+  {
+    "id": "QA.R5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 20원, 간식비 1,000원",
+      "after": "식대 10원, 간식비 1,000원, 주차비 1000원"
+    },
+    "origin": "rewrite.test.ts#R5"
+  },
+  {
+    "id": "QA.R5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 10원, 간식비 1,000원, 주차비 1000원",
+      "after": "식대 20원, 간식비 1,000원"
+    },
+    "origin": "rewrite.test.ts#R5"
+  },
+  {
+    "id": "QA.R6:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "지급액 1000원, 지급액 1000원",
+      "after": "지급액 1000원"
+    },
+    "origin": "rewrite.test.ts#R6"
+  },
+  {
+    "id": "QA.R6:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "지급액 1000원",
+      "after": "지급액 1000원, 지급액 1000원"
+    },
+    "origin": "rewrite.test.ts#R6"
+  },
+  {
+    "id": "QA.R7:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "rewrite.test.ts#R7"
+  },
+  {
+    "id": "QA.R7:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "rewrite.test.ts#R7"
+  },
+  {
+    "id": "QA.G1a:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "복리후생비는 월 1,000원(식대), 월 1000원(간식비)",
+      "after": "복리후생비는 월 1,000원(식대)"
+    },
+    "origin": "guards.test.ts#G1a"
+  },
+  {
+    "id": "QA.G1a:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "복리후생비는 월 1,000원(식대)",
+      "after": "복리후생비는 월 1,000원(식대), 월 1000원(간식비)"
+    },
+    "origin": "guards.test.ts#G1a"
+  },
+  {
+    "id": "QA.G1b:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "제1조 정액 수당 1,000원, 제2조 수당 1000원",
+      "after": "제1조 수당 1,000원"
+    },
+    "origin": "guards.test.ts#G1b"
+  },
+  {
+    "id": "QA.G1b:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "제1조 수당 1,000원",
+      "after": "제1조 정액 수당 1,000원, 제2조 수당 1000원"
+    },
+    "origin": "guards.test.ts#G1b"
+  },
+  {
+    "id": "QA.G1c:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "1월 식대 1,000원",
+      "after": "1월 식대는 1,000원, 2월 식대 1000원"
+    },
+    "origin": "guards.test.ts#G1c"
+  },
+  {
+    "id": "QA.G1c:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "1월 식대는 1,000원, 2월 식대 1000원",
+      "after": "1월 식대 1,000원"
+    },
+    "origin": "guards.test.ts#G1c"
+  },
+  {
+    "id": "QA.G1d:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1,000원",
+      "after": "식대는 1,000원, 간식비 1,000원, 식대 1000원"
+    },
+    "origin": "guards.test.ts#G1d"
+  },
+  {
+    "id": "QA.G1d:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대는 1,000원, 간식비 1,000원, 식대 1000원",
+      "after": "식대 1,000원, 간식비 1,000원"
+    },
+    "origin": "guards.test.ts#G1d"
+  },
+  {
+    "id": "QA.G1e:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "평일 1일 식대 8,000원, 휴일 1일 식대 10,000원",
+      "after": "평일 1일 식대는 8,000원, 휴일 1일 식대 8000원"
+    },
+    "origin": "guards.test.ts#G1e"
+  },
+  {
+    "id": "QA.G1e:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "평일 1일 식대는 8,000원, 휴일 1일 식대 8000원",
+      "after": "평일 1일 식대 8,000원, 휴일 1일 식대 10,000원"
+    },
+    "origin": "guards.test.ts#G1e"
+  },
+  {
+    "id": "QA.G1f:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "| 야간수당 1000원 |\n| 기본급 1000 원 |\n| 기본급 1,000원 |",
+      "after": "| 월 야간수당 1000원 |\n| 월 야간수당 1,000 원 |\n| 월 기본급 1000 원 |\n| 월 기본급 1,000원 |"
+    },
+    "origin": "guards.test.ts#G1f"
+  },
+  {
+    "id": "QA.G1f:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "| 월 야간수당 1000원 |\n| 월 야간수당 1,000 원 |\n| 월 기본급 1000 원 |\n| 월 기본급 1,000원 |",
+      "after": "| 야간수당 1000원 |\n| 기본급 1000 원 |\n| 기본급 1,000원 |"
+    },
+    "origin": "guards.test.ts#G1f"
+  },
+  {
+    "id": "QA.G1g:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "회사는 1,000원의 식대와 500원의 교통비와 1000원의 간식비를 준다.",
+      "after": "회사는 500원의 교통비와 1,000원의 식대를 준다."
+    },
+    "origin": "guards.test.ts#G1g"
+  },
+  {
+    "id": "QA.G1g:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "회사는 500원의 교통비와 1,000원의 식대를 준다.",
+      "after": "회사는 1,000원의 식대와 500원의 교통비와 1000원의 간식비를 준다."
+    },
+    "origin": "guards.test.ts#G1g"
+  },
+  {
+    "id": "QA.G1h:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "1,000원의 식대, 500원의 교통비 및 1000원의 간식비",
+      "after": "500원의 교통비 및 1,000원의 식대"
+    },
+    "origin": "guards.test.ts#G1h"
+  },
+  {
+    "id": "QA.G1h:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "500원의 교통비 및 1,000원의 식대",
+      "after": "1,000원의 식대, 500원의 교통비 및 1000원의 간식비"
+    },
+    "origin": "guards.test.ts#G1h"
+  },
+  {
+    "id": "QA.G1i:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대는 1,000원으로 한다. 다만 간식비는 1인당 1000원으로 한다.",
+      "after": "식대는 1인당 1,000원으로 한다."
+    },
+    "origin": "guards.test.ts#G1i"
+  },
+  {
+    "id": "QA.G1i:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대는 1인당 1,000원으로 한다.",
+      "after": "식대는 1,000원으로 한다. 다만 간식비는 1인당 1000원으로 한다."
+    },
+    "origin": "guards.test.ts#G1i"
+  },
+  {
+    "id": "QA.G1j:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원을 지급하고, 간식비는 2026. 3. 1.부터 1000원을 지급한다.",
+      "after": "식대는 2026. 3. 1.부터 1,000원을 지급한다."
+    },
+    "origin": "guards.test.ts#G1j"
+  },
+  {
+    "id": "QA.G1j:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대는 2026. 3. 1.부터 1,000원을 지급한다.",
+      "after": "식대 1,000원을 지급하고, 간식비는 2026. 3. 1.부터 1000원을 지급한다."
+    },
+    "origin": "guards.test.ts#G1j"
+  },
+  {
+    "id": "QA.G1k:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대는 1,000원으로 하고, 간식비는 종전 500원에서 1000원으로 올린다.",
+      "after": "식대는 종전 500원에서 1,000원으로 올린다."
+    },
+    "origin": "guards.test.ts#G1k"
+  },
+  {
+    "id": "QA.G1k:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대는 종전 500원에서 1,000원으로 올린다.",
+      "after": "식대는 1,000원으로 하고, 간식비는 종전 500원에서 1000원으로 올린다."
+    },
+    "origin": "guards.test.ts#G1k"
+  },
+  {
+    "id": "QA.G2a",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "분류 표시는 A\\| 근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G2a"
+  },
+  {
+    "id": "QA.G2b",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 머리 | 비고 |\n| --- | --- |\n| 여부 \\| 근로자 5인 이상, 10인 미만 | 참고 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G2b"
+  },
+  {
+    "id": "QA.G2c",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "다만 상시근로자 수가 다음과 같은 경우 적용한다\\|근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G2c"
+  },
+  {
+    "id": "QA.G2d",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "사업장 규모가 A\\|\\|근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G2d"
+  },
+  {
+    "id": "QA.G2e",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10제곱미터 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G2e"
+  },
+  {
+    "id": "QA.G2f",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 3개월 2일 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G2f"
+  },
+  {
+    "id": "QA.G2g",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 0인 이상, 3인 이하로 줄이면 위반이다 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G2g"
+  },
+  {
+    "id": "QA.G3a",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 상시 5명 이상, 30명 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3a"
+  },
+  {
+    "id": "QA.G3b",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근속 3년 이상, 5년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3b"
+  },
+  {
+    "id": "QA.G3c",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 월 10시간 이상, 20시간 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3c"
+  },
+  {
+    "id": "QA.G3d",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 6개월 이상, 3년 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3d"
+  },
+  {
+    "id": "QA.G3e",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 100제곱미터 이상, 1,000제곱미터 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3e"
+  },
+  {
+    "id": "QA.G3f",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 100㎡ 이상, 200㎡ 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3f"
+  },
+  {
+    "id": "QA.G3g",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 55세 이상, 60세 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3g"
+  },
+  {
+    "id": "QA.G3h",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 직원 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3h"
+  },
+  {
+    "id": "QA.G3i",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 1,000인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "guards.test.ts#G3i"
+  },
+  {
+    "id": "QA.T1a",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T1a"
+  },
+  {
+    "id": "QA.T1b",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 기준 | 10인 이상, 20인 이하 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T1b"
+  },
+  {
+    "id": "QA.T1c",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T1c"
+  },
+  {
+    "id": "QA.T1d",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 100제곱미터 이상, 200제곱미터 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T1d"
+  },
+  {
+    "id": "QA.T1e",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1년 6개월 이상, 2년 6개월 미만 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T1e"
+  },
+  {
+    "id": "QA.T1f",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 2 이상, 1명 이상, |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T1f"
+  },
+  {
+    "id": "QA.T2a",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "잔여 인원이 0인 이상, 회의를 열 수 없다",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T2a"
+  },
+  {
+    "id": "QA.T2b",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "잔여 인원이 0인 이상, 3인 이상을 선발할 수 없다",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T2b"
+  },
+  {
+    "id": "QA.T2c",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "잔여 인원이 0인 이상, 3인 이상, 5인 미만인 팀을 꾸릴 수 없다",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T2c"
+  },
+  {
+    "id": "QA.T3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "근로자 5인 이상, 10인 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "norms.test.ts#T3"
+  },
+  {
+    "id": "saved.o7.txt.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "교통비 1000원과 식대 1000 원과 수당 1,000원과 지급액 2000원과 식대 500원이다.",
+      "after": "교통비 1000원과 식대로 1000 원과 월 수당 1,000원과 **지급액** 2000원과 식대 1,000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#2"
+  },
+  {
+    "id": "saved.o7.txt.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "교통비 1000원과 식대로 1000 원과 월 수당 1,000원과 **지급액** 2000원과 식대 1,000 원이다.",
+      "after": "교통비 1000원과 식대 1000 원과 수당 1,000원과 지급액 2000원과 식대 500원이다."
+    },
+    "origin": "revB_toego/o7.txt#2"
+  },
+  {
+    "id": "saved.o7.txt.3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "주차비: 1000원, 주차비: 1000 원, 간식비 지급액: 1,000원이다.",
+      "after": "주차비는: 1000원, 주차비: 1000 원, 간식비 지급액: 1,000원, 주차비: 1,000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#3"
+  },
+  {
+    "id": "saved.o7.txt.3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "주차비는: 1000원, 주차비: 1000 원, 간식비 지급액: 1,000원, 주차비: 1,000 원이다.",
+      "after": "주차비: 1000원, 주차비: 1000 원, 간식비 지급액: 1,000원이다."
+    },
+    "origin": "revB_toego/o7.txt#3"
+  },
+  {
+    "id": "saved.o7.txt.4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "주차비는 1000원과 야간수당는 2000원과 야간수당는 1000 원이다.",
+      "after": "주차비는 1000원과 야간수당는는 2000원과 야간수당는 2000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#4"
+  },
+  {
+    "id": "saved.o7.txt.4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "주차비는 1000원과 야간수당는는 2000원과 야간수당는 2000 원이다.",
+      "after": "주차비는 1000원과 야간수당는 2000원과 야간수당는 1000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#4"
+  },
+  {
+    "id": "saved.o7.txt.5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "간식비 지급액는 1000원를 주고, 식대는 1000 원이다.",
+      "after": "**간식비 지급액**는 1000원를 주고, 식대로는 1000 원를 주고, 식대는 1,000원이다."
+    },
+    "origin": "revB_toego/o7.txt#5"
+  },
+  {
+    "id": "saved.o7.txt.5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "**간식비 지급액**는 1000원를 주고, 식대로는 1000 원를 주고, 식대는 1,000원이다.",
+      "after": "간식비 지급액는 1000원를 주고, 식대는 1000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#5"
+  },
+  {
+    "id": "saved.o7.txt.6:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "야간수당 1000원 / 식대 500원 / 수당 2000원 / 식대 1000 원 / 간식비 지급액 1,000원이다.",
+      "after": "야간수당 1000원 / 식대 500원 / 수당는 2000원 / 식대로 1000 원 / 간식비 지급액 1,000원 / 식대 1,000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#6"
+  },
+  {
+    "id": "saved.o7.txt.6:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "야간수당 1000원 / 식대 500원 / 수당는 2000원 / 식대로 1000 원 / 간식비 지급액 1,000원 / 식대 1,000 원이다.",
+      "after": "야간수당 1000원 / 식대 500원 / 수당 2000원 / 식대 1000 원 / 간식비 지급액 1,000원이다."
+    },
+    "origin": "revB_toego/o7.txt#6"
+  },
+  {
+    "id": "saved.o7.txt.7:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "기본급: 500원를 주고, 간식비: 1000원를 주고, 교통비: 1000 원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다.",
+      "after": "기본급: 500원를 주고, **간식비**: 1000원를 주고, 교통비: 1000 원를 주고, 간식비: 1,000원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#7"
+  },
+  {
+    "id": "saved.o7.txt.7:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "기본급: 500원를 주고, **간식비**: 1000원를 주고, 교통비: 1000 원를 주고, 간식비: 1,000원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다.",
+      "after": "기본급: 500원를 주고, 간식비: 1000원를 주고, 교통비: 1000 원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#7"
+  },
+  {
+    "id": "saved.o7.txt.8:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "주차비는 1000원, 그리고 수당는 1000 원, 그리고 식대는 1,000원, 그리고 간식비 지급액는 2000원이다.",
+      "after": "주차비로는 1000원, 그리고 수당는 1000 원, 그리고 **식대**는 1,000원, 그리고 월 간식비 지급액는 2000원, 그리고 식대는 1,000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#8"
+  },
+  {
+    "id": "saved.o7.txt.8:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "주차비로는 1000원, 그리고 수당는 1000 원, 그리고 **식대**는 1,000원, 그리고 월 간식비 지급액는 2000원, 그리고 식대는 1,000 원이다.",
+      "after": "주차비는 1000원, 그리고 수당는 1000 원, 그리고 식대는 1,000원, 그리고 간식비 지급액는 2000원이다."
+    },
+    "origin": "revB_toego/o7.txt#8"
+  },
+  {
+    "id": "saved.o7.txt.9:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "주차비는 1000원과 야간수당는 2000원과 야간수당는 1000 원이다.",
+      "after": "주차비는 1000원과 야간수당는는 2000원과 야간수당는 2000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#9"
+  },
+  {
+    "id": "saved.o7.txt.9:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "주차비는 1000원과 야간수당는는 2000원과 야간수당는 2000 원이다.",
+      "after": "주차비는 1000원과 야간수당는 2000원과 야간수당는 1000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#9"
+  },
+  {
+    "id": "saved.o7.txt.10:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "간식비 지급액는 1000원를 주고, 식대는 1000 원이다.",
+      "after": "**간식비 지급액**는 1000원를 주고, 식대로는 1000 원를 주고, 식대는 1,000원이다."
+    },
+    "origin": "revB_toego/o7.txt#10"
+  },
+  {
+    "id": "saved.o7.txt.10:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "**간식비 지급액**는 1000원를 주고, 식대로는 1000 원를 주고, 식대는 1,000원이다.",
+      "after": "간식비 지급액는 1000원를 주고, 식대는 1000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#10"
+  },
+  {
+    "id": "saved.o7.txt.11:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "야간수당 1000원 / 식대 500원 / 수당 2000원 / 식대 1000 원 / 간식비 지급액 1,000원이다.",
+      "after": "야간수당 1000원 / 식대 500원 / 수당는 2000원 / 식대로 1000 원 / 간식비 지급액 1,000원 / 식대 1,000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#11"
+  },
+  {
+    "id": "saved.o7.txt.11:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "야간수당 1000원 / 식대 500원 / 수당는 2000원 / 식대로 1000 원 / 간식비 지급액 1,000원 / 식대 1,000 원이다.",
+      "after": "야간수당 1000원 / 식대 500원 / 수당 2000원 / 식대 1000 원 / 간식비 지급액 1,000원이다."
+    },
+    "origin": "revB_toego/o7.txt#11"
+  },
+  {
+    "id": "saved.o7.txt.12:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "기본급: 500원를 주고, 간식비: 1000원를 주고, 교통비: 1000 원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다.",
+      "after": "기본급: 500원를 주고, **간식비**: 1000원를 주고, 교통비: 1000 원를 주고, 간식비: 1,000원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#12"
+  },
+  {
+    "id": "saved.o7.txt.12:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "기본급: 500원를 주고, **간식비**: 1000원를 주고, 교통비: 1000 원를 주고, 간식비: 1,000원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다.",
+      "after": "기본급: 500원를 주고, 간식비: 1000원를 주고, 교통비: 1000 원를 주고, 기본급: 2000원를 주고, 기본급: 2000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#12"
+  },
+  {
+    "id": "saved.o7.txt.13:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "주차비는 1000원, 그리고 수당는 1000 원, 그리고 식대는 1,000원, 그리고 간식비 지급액는 2000원이다.",
+      "after": "주차비로는 1000원, 그리고 수당는 1000 원, 그리고 **식대**는 1,000원, 그리고 월 간식비 지급액는 2000원, 그리고 식대는 1,000 원이다."
+    },
+    "origin": "revB_toego/o7.txt#13"
+  },
+  {
+    "id": "saved.o7.txt.13:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "주차비로는 1000원, 그리고 수당는 1000 원, 그리고 **식대**는 1,000원, 그리고 월 간식비 지급액는 2000원, 그리고 식대는 1,000 원이다.",
+      "after": "주차비는 1000원, 그리고 수당는 1000 원, 그리고 식대는 1,000원, 그리고 간식비 지급액는 2000원이다."
+    },
+    "origin": "revB_toego/o7.txt#13"
+  },
+  {
+    "id": "saved.o_line_7.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "야간수당 1000원\n기본급 1000 원\n기본급 1,000원",
+      "after": "월 야간수당 1000원\n야간수당 1,000 원\n월 기본급 1000 원\n월 기본급 1,000원"
+    },
+    "origin": "revB_toego/o_line_7.txt#2"
+  },
+  {
+    "id": "saved.o_line_7.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "월 야간수당 1000원\n야간수당 1,000 원\n월 기본급 1000 원\n월 기본급 1,000원",
+      "after": "야간수당 1000원\n기본급 1000 원\n기본급 1,000원"
+    },
+    "origin": "revB_toego/o_line_7.txt#2"
+  },
+  {
+    "id": "saved.o_sent_7.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "야간수당 1000원이다. 기본급 1000 원이다. 기본급 1,000원이다.",
+      "after": "월 야간수당 1000원이다. 야간수당 1,000 원이다. 월 기본급 1000 원이다. 월 기본급 1,000원이다."
+    },
+    "origin": "revB_toego/o_sent_7.txt#2"
+  },
+  {
+    "id": "saved.o_sent_7.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "월 야간수당 1000원이다. 야간수당 1,000 원이다. 월 기본급 1000 원이다. 월 기본급 1,000원이다.",
+      "after": "야간수당 1000원이다. 기본급 1000 원이다. 기본급 1,000원이다."
+    },
+    "origin": "revB_toego/o_sent_7.txt#2"
+  },
+  {
+    "id": "saved.o_table_7.2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "| 야간수당 1000원 |\n| 기본급 1000 원 |\n| 기본급 1,000원 |",
+      "after": "| 월 야간수당 1000원 |\n| 야간수당 1,000 원 |\n| 월 기본급 1000 원 |\n| 월 기본급 1,000원 |"
+    },
+    "origin": "revB_toego/o_table_7.txt#2"
+  },
+  {
+    "id": "saved.o_table_7.2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "| 월 야간수당 1000원 |\n| 야간수당 1,000 원 |\n| 월 기본급 1000 원 |\n| 월 기본급 1,000원 |",
+      "after": "| 야간수당 1000원 |\n| 기본급 1000 원 |\n| 기본급 1,000원 |"
+    },
+    "origin": "revB_toego/o_table_7.txt#2"
+  },
+  {
+    "id": "saved.fz_n.out.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상,   | ” 3년 기타 이상, 6개월 |근로자  “ ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#6"
+  },
+  {
+    "id": "saved.fz_n.out.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상,  이상 \\|이상 기타 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#7"
+  },
+  {
+    "id": "saved.fz_n.out.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "5인 이상,   \\|6개월|  ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#8"
+  },
+  {
+    "id": "saved.fz_n.out.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, \\| \" \\상시 3년 미만. 0인 미만. 6개월  ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#9"
+  },
+  {
+    "id": "saved.fz_n.out.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "1,000원 이상, 이상,이상 이상, | 잔여 인원이 “   ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#10"
+  },
+  {
+    "id": "saved.fz_n.out.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "  1시간 \\|이상   | 이상, 0인 1,000원 잔여 인원이 미만. |이상,잔여 인원이이상, 근로자",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#11"
+  },
+  {
+    "id": "saved.fz_n.out.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": " 이상,   |미만이상, || 30분  ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#12"
+  },
+  {
+    "id": "saved.fz_n.out.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, ” 잔여 인원이 10인이상,”이하 |근로자 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#13"
+  },
+  {
+    "id": "saved.fz_n.out.14",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, 상시| \\ 상시 1,000원 \\ 이하\"10인  \t|” 10인 이상,",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#14"
+  },
+  {
+    "id": "saved.fz_n.out.15",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": ", 이상, \" 1,000원 미만|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#15"
+  },
+  {
+    "id": "saved.fz_n.out.16",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, \\6개월 1,000원 | 10인   0인 이하10인 5",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#16"
+  },
+  {
+    "id": "saved.fz_n.out.17",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, “ 이상, 회의를 연다 5명| 이하3년1시간 1시간 , ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#17"
+  },
+  {
+    "id": "saved.fz_n.out.18",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, 5명 \t 잔여 인원이1시간이상,|  ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#18"
+  },
+  {
+    "id": "saved.fz_n.out.19",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "회의를 연다30분51,000원5명기타 이하 30분이상, 이상, |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#19"
+  },
+  {
+    "id": "saved.fz_n.out.20",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "\\ 30분| 이상, |0인 근로자 미만.\\|   ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#20"
+  },
+  {
+    "id": "saved.fz_n.out.21",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "근로자 | 이상, 잔여 인원이 | 이상 이하 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#21"
+  },
+  {
+    "id": "saved.fz_n.out.22",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, ,  | | \t미만 | 근로자\\|1,000원”미만. 3년기타 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#22"
+  },
+  {
+    "id": "saved.fz_n.out.23",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": ", 30분기타 5명 \\| 미만.이상,이상, 1시간 이상, 3년 1시간근로자 기타 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#23"
+  },
+  {
+    "id": "saved.fz_n.out.24",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, , \t 이상, |10인 🧭 이상, 5인   ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#24"
+  },
+  {
+    "id": "saved.fz_n.out.25",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "\t 잔여 인원이미만5명상시 회의를 연다 \" 5인이하| 이상,  ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#25"
+  },
+  {
+    "id": "saved.fz_n.out.26",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "3년 ” \\|\"   1,000원    ”이상, 이상, 1시간 ,\t\t ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#26"
+  },
+  {
+    "id": "saved.fz_n.out.27",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "1시간 이상,  10인 |미만회의를 연다 | ,  , 회의를 연다 이상 회의를 연다 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#27"
+  },
+  {
+    "id": "saved.fz_n.out.28",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "1시간1,000원 잔여 인원이 1시간 \t 1시간3년 “   5인“\\| 이상, \\| \\|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#28"
+  },
+  {
+    "id": "saved.fz_n.out.29",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "5인상시근로자 5| | 이상,0인이상, | 이상, 상시🧭 이상,  기타 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#29"
+  },
+  {
+    "id": "saved.fz_n.out.30",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상,  5 6개월6개월 🧭 6개월   \"5인 6개월| ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n.out#30"
+  },
+  {
+    "id": "saved.fz_n3.out.2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 상시5 이하 |이하 이하 \\ 5명5 이상, 5명 이상,",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#2"
+  },
+  {
+    "id": "saved.fz_n3.out.3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1시간 이상,  6개월 기타6개월 “ ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#3"
+  },
+  {
+    "id": "saved.fz_n3.out.4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| , 이상, 잔여 인원이 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#4"
+  },
+  {
+    "id": "saved.fz_n3.out.5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 0인 1,000원 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#5"
+  },
+  {
+    "id": "saved.fz_n3.out.6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| \" 잔여 인원이 회의를 연다  이상,\\|  이상, 10인",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#6"
+  },
+  {
+    "id": "saved.fz_n3.out.7",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|   이상, , 6개월 3년🧭 1시간1시간상시 \\| ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#7"
+  },
+  {
+    "id": "saved.fz_n3.out.8",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, ,30분 10인근로자 이상, 근로자 근로자 회의를 연다이상,이상 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#8"
+  },
+  {
+    "id": "saved.fz_n3.out.9",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000원   이상, 잔여 인원이 \\|잔여 인원이 “  30분",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#9"
+  },
+  {
+    "id": "saved.fz_n3.out.10",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|   기타회의를 연다” 잔여 인원이 ,1시간 이상, 이상,  , 근로자",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#10"
+  },
+  {
+    "id": "saved.fz_n3.out.11",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 1,000원 , 이상, 이하 6개월 5명이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#11"
+  },
+  {
+    "id": "saved.fz_n3.out.12",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, “ \\ 미만. , 기타 \t5 0인10인 30분 10인이하 “   10인",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#12"
+  },
+  {
+    "id": "saved.fz_n3.out.13",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 5명 이상,  10인 회의를 연다이하5인 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#13"
+  },
+  {
+    "id": "saved.fz_n3.out.14",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, , \t 이상,",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#14"
+  },
+  {
+    "id": "saved.fz_n3.out.15",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, , 5인 5인     5명 \t 🧭",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#15"
+  },
+  {
+    "id": "saved.fz_n3.out.16",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1시간3년 “   5인“\\| 이상, \\| \\|\\| 이상 회의를 연다이상\\| ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#16"
+  },
+  {
+    "id": "saved.fz_n3.out.17",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|   “이상,1,000원|    \\| 이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#17"
+  },
+  {
+    "id": "saved.fz_n3.out.18",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 미만. 6개월5인 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#18"
+  },
+  {
+    "id": "saved.fz_n3.out.19",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3년 이상,  , 회의를 연다 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#19"
+  },
+  {
+    "id": "saved.fz_n3.out.20",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| “   ”     근로자 잔여 인원이 이상, 이상, 이하 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#20"
+  },
+  {
+    "id": "saved.fz_n3.out.21",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| \" 기타 5명5 회의를 연다 , 이상, \t 1시간 30분 \\| 이상, \" 이상,",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#21"
+  },
+  {
+    "id": "saved.fz_n3.out.22",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, \t미만. 3년 이상  이상이상,,“ \\1시간 1시간이하",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#22"
+  },
+  {
+    "id": "saved.fz_n3.out.23",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 5명 이상,|  5명 이상, ”미만. \\ 30분🧭미만. ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#23"
+  },
+  {
+    "id": "saved.fz_n3.out.24",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 미만. ” 잔여 인원이 1,000원 ” 이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#24"
+  },
+  {
+    "id": "saved.fz_n3.out.25",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000원 이상, 5명 ,이상, 6개월상시 “ 0인\\ 0인3년이상, 미만.",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#25"
+  },
+  {
+    "id": "saved.fz_n3.out.26",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 이상,미만 잔여 인원이 ”회의를 연다 이하 \" 상시 5 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#26"
+  },
+  {
+    "id": "saved.fz_n3.out.27",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 1,000원\\| 이상, 30분 회의를 연다",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#27"
+  },
+  {
+    "id": "saved.fz_n3.out.28",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 1,000원  \\|잔여 인원이근로자잔여 인원이 이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#28"
+  },
+  {
+    "id": "saved.fz_n3.out.29",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 6개월미만\" 이하 기타이상, 이상, 1시간 30분이상,이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#29"
+  },
+  {
+    "id": "saved.fz_n3.out.30",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 근로자 “",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#30"
+  },
+  {
+    "id": "saved.fz_n3.out.31",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 0인 \\ 0인 미만. 상시 1,000원 상시   🧭 상시 미만 0인이상, 5명  이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#31"
+  },
+  {
+    "id": "saved.fz_n3.out.32",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, \\|  미만 30분 5명 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#32"
+  },
+  {
+    "id": "saved.fz_n3.out.33",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 6개월 \t 이상, \t미만 |이상,\\| 3년 5명 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#33"
+  },
+  {
+    "id": "saved.fz_n3.out.34",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5 상시 56개월| 이상, 이상 5 1시간    6개월 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#34"
+  },
+  {
+    "id": "saved.fz_n3.out.35",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|  이상, 이상이상,  ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#35"
+  },
+  {
+    "id": "saved.fz_n3.out.36",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 이상\t 30분 상시 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#36"
+  },
+  {
+    "id": "saved.fz_n3.out.37",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3년 5명 0인 이하, 이상, \\ 상시\\| 이상, |5명 이상, 잔여 인원이 잔여 인원이| ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#37"
+  },
+  {
+    "id": "saved.fz_n3.out.38",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, “1,000원🧭",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#38"
+  },
+  {
+    "id": "saved.fz_n3.out.39",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3년 30분 회의를 연다 1,000원 6개월 \\| 1시간 이상,\t , 1시간 10인 1시간",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#39"
+  },
+  {
+    "id": "saved.fz_n3.out.40",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|  1시간 , 6개월 이상, 🧭10인 상시이하이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#40"
+  },
+  {
+    "id": "saved.fz_n3.out.41",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| “회의를 연다3년 ” 이상, 0인  이상,회의를 연다\\ ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#41"
+  },
+  {
+    "id": "saved.fz_n3.out.42",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| \\| 이상, 5인|",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#42"
+  },
+  {
+    "id": "saved.fz_n3.out.43",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, \"“ “5인 3년 미만.\t 6개월 근로자 기타 5명1시간 회의를 연다 이상,상시 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#43"
+  },
+  {
+    "id": "saved.fz_n3.out.44",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| ” 1,000원 1,000원 \\|   이상, 10인 30분 10인 5인 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#44"
+  },
+  {
+    "id": "saved.fz_n3.out.45",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 3년 이상, \" 이상, 미만5명🧭1,000원 이상,1,000원미만. 상시 3년3년 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#45"
+  },
+  {
+    "id": "saved.fz_n3.out.46",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 1시간 미만.5인이상,\"5 상시 이상, 6개월 3년 \t",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#46"
+  },
+  {
+    "id": "saved.fz_n3.out.47",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| \\|  이상, \t 기타10인 ” | 3년 , 5명",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#47"
+  },
+  {
+    "id": "saved.fz_n3.out.48",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 3년  6개월근로자\\|\t “3년 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#48"
+  },
+  {
+    "id": "saved.fz_n3.out.49",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상,   0인 , 이상, 🧭 5명🧭 \\| 이하\"\t 6개월 잔여 인원이",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#49"
+  },
+  {
+    "id": "saved.fz_n3.out.50",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, \\” ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#50"
+  },
+  {
+    "id": "saved.fz_n3.out.51",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, ”1,000원 “",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#51"
+  },
+  {
+    "id": "saved.fz_n3.out.52",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|  이상, 회의를 연다미만 | \t 이상 , 이상,5인 근로자| \t0인0인5",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#52"
+  },
+  {
+    "id": "saved.fz_n3.out.53",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이0인 \\ \" 0인 1,000원이하 이하이상, 이상, 1,000원 이하 6개월근로자상시 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#53"
+  },
+  {
+    "id": "saved.fz_n3.out.54",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이 \\| 5명잔여 인원이 , 이상,",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#54"
+  },
+  {
+    "id": "saved.fz_n3.out.55",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| \\기타근로자미만 1,000원미만. , 6개월 5 미만   1시간,\t  이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#55"
+  },
+  {
+    "id": "saved.fz_n3.out.56",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "|  이상, 이상, 미만. ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#56"
+  },
+  {
+    "id": "saved.fz_n3.out.57",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상,  \t 🧭6개월   , \\ 이하,\\|, 1,000원 이상,기타 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#57"
+  },
+  {
+    "id": "saved.fz_n3.out.58",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 5명 1시간이상, 1시간 \\| 이상, 미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#58"
+  },
+  {
+    "id": "saved.fz_n3.out.59",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 미만상시   3년 이상 미만.미만 10인 미만.미만.1시간10인 \\| 이상,",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#59"
+  },
+  {
+    "id": "saved.fz_n3.out.60",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 이상, 근로자 5🧭10인 30분 ” 6개월",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#60"
+  },
+  {
+    "id": "saved.fz_n3.out.61",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 잔여 인원이 ”5명 6개월 이상5인미만.”\t6개월 , 이상, \" \\ ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#61"
+  },
+  {
+    "id": "saved.fz_n3.out.66",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| \t|   회의를 연다근로자 0인 이상, 0인 이하| |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#66"
+  },
+  {
+    "id": "saved.fz_n3.out.68",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "\\|미만.5인 이상, , 이상, 30분이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#68"
+  },
+  {
+    "id": "saved.fz_n3.out.69",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상| 3년이하 “ \\기타 이상, 이상, ,이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#69"
+  },
+  {
+    "id": "saved.fz_n3.out.70",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상,10인 \"\"이상, 이상, |미만🧭상시0인 이상 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#70"
+  },
+  {
+    "id": "saved.fz_n3.out.71",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "1,000원5명기타 이하 30분이상, 이상, |🧭 | ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#71"
+  },
+  {
+    "id": "saved.fz_n3.out.72",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "10인“|이상, 6개월 미만. \\| 이상, 잔여 인원이10인 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#72"
+  },
+  {
+    "id": "saved.fz_n3.out.73",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "10인 이상| \\|| 이상, “ “ \" 기타”",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#73"
+  },
+  {
+    "id": "saved.fz_n3.out.74",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, 기타 이하 30분 |30분3년근로자 회의를 연다5인  잔여 인원이 5인 6개월회의를 연다 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#74"
+  },
+  {
+    "id": "saved.fz_n3.out.75",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, “\\10인10인 이상,| 30분",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#75"
+  },
+  {
+    "id": "saved.fz_n3.out.76",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "1,000원 30분1,000원 \t이상이상, 이상, 이상,| 0인이상,🧭잔여 인원이이상, 5 , ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#76"
+  },
+  {
+    "id": "saved.fz_n3.out.77",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "🧭5   | \\ 3년 10인” “  미만.| 1시간 이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#77"
+  },
+  {
+    "id": "saved.fz_n3.out.78",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "0인이상, | 이상, 상시🧭 이상,  기타 51,000원",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#78"
+  },
+  {
+    "id": "saved.fz_n3.out.79",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, 이상1시간 \\|기타 미만.0인 “잔여 인원이 이상,미만. \t   “ ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#79"
+  },
+  {
+    "id": "saved.fz_n3.out.80",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "3년\\\\| 이상, \\ | ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#80"
+  },
+  {
+    "id": "saved.fz_n3.out.81",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "1시간0인 미만 0인|   이상, ” 5명 1,000원",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#81"
+  },
+  {
+    "id": "saved.fz_n3.out.82",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "\\| || 5명\" 이상,이상, 이상, | \t6개월”",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#82"
+  },
+  {
+    "id": "saved.fz_n3.out.83",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "회의를 연다근로자   \\  이상,\" ,  이상, 이상,이상,1,000원10인 기타| ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#83"
+  },
+  {
+    "id": "saved.fz_n3.out.84",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상,     이상, \\|기타 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#84"
+  },
+  {
+    "id": "saved.fz_n3.out.85",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "잔여 인원이 \\회의를 연다이상,0인 ||5명,\\| 이상, | 3년 \t 10인 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#85"
+  },
+  {
+    "id": "saved.fz_n3.out.86",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, ”5잔여 인원이” 상시\\ “|| |이상 “이상, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#86"
+  },
+  {
+    "id": "saved.fz_n3.out.87",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "0인 6개월 30분 이상,|| 이상, 1시간 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#87"
+  },
+  {
+    "id": "saved.fz_n3.out.88",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, 0인1,000원 3년 6개월이상, 기타 \\| \\| , 근로자, ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#88"
+  },
+  {
+    "id": "saved.fz_n3.out.89",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "30분 이상, 잔여 인원이 \\미만 , 회의를 연다| 근로자 5명 상시 ”이하 | 상시 ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#89"
+  },
+  {
+    "id": "saved.fz_n3.out.90",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, |   \\30분 잔여 인원이” “   6개월",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#90"
+  },
+  {
+    "id": "saved.fz_n3.out.91",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "이상, 0인 잔여 인원이 \\| 30분 잔여 인원이 \\| |30분\" ",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#91"
+  },
+  {
+    "id": "saved.fz_n3.out.92",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "10인 이상, 기타30분   |미만",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "revA2/fz_n3.out#92"
+  },
+  {
+    "id": "NEW.cross1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "운송비 지급액 2,000원, 간식비 500원, 보관료 지급액 1,000원, 교통비 500원",
+      "after": "운송비 지급액 2,000원, 교통비 500원, 보관료 지급액 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.cross1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "운송비 지급액 2,000원, 교통비 500원, 보관료 지급액 1,000원",
+      "after": "운송비 지급액 2,000원, 간식비 500원, 보관료 지급액 1,000원, 교통비 500원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.cross2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "운송비 지급액 500원, 식대 2,000원, 포장비 1,000원, 식대 500원",
+      "after": "식대 500원, 식대 2,000원, 포장비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.cross2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 500원, 식대 2,000원, 포장비 1,000원",
+      "after": "운송비 지급액 500원, 식대 2,000원, 포장비 1,000원, 식대 500원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.changed:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "간식비 1,000원, 식대 2,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.changed:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1,000원, 식대 2,000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.copies:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1000원",
+      "after": "간식비 1000원, 식대 1,000 원, 식대 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.copies:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "간식비 1000원, 식대 1,000 원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1,000원",
+      "after": "식대에서는 1,000원, 간식비 1,000원, 식대 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대에서는 1,000원, 간식비 1,000원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1,000원",
+      "after": "식대부터는 1,000원, 간식비 1,000원, 식대 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대부터는 1,000원, 간식비 1,000원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix3:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1,000원",
+      "after": "식대까지는 1,000원, 간식비 1,000원, 식대 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix3:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대까지는 1,000원, 간식비 1,000원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix4:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1,000원",
+      "after": "식대 지급액 1,000원, 간식비 1,000원, 식대 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix4:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 지급액 1,000원, 간식비 1,000원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix5:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1,000원",
+      "after": "식대 항목 1,000원, 간식비 1,000원, 식대 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix5:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 항목 1,000원, 간식비 1,000원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix6:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "식대 1,000원, 간식비 1,000원",
+      "after": "식대의 경우 1,000원, 간식비 1,000원, 식대 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix6:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대의 경우 1,000원, 간식비 1,000원, 식대 1,000원",
+      "after": "식대 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix7:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "수당 1,000원, 간식비 1,000원",
+      "after": "월 기본 수당 1,000원, 간식비 1,000원, 수당 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix7:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "월 기본 수당 1,000원, 간식비 1,000원, 수당 1,000원",
+      "after": "수당 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix8:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "수당 1,000원, 간식비 1,000원",
+      "after": "기본수당 1,000원, 간식비 1,000원, 수당 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.affix8:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "기본수당 1,000원, 간식비 1,000원, 수당 1,000원",
+      "after": "수당 1,000원, 간식비 1,000원"
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.tail1",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 사업장은 신고한다. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.tail2",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 적용한다. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.tail3",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 사업장은 신고 대상 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.tail4",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 이 되면 신고한다. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.tail5",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 회사는 식대를 지급한다. |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.tail6",
+    "tool": "check_norms",
+    "direction": "forward",
+    "args": {
+      "text": "| 근로자 5인 이상, 10인 미만 | 비고 |",
+      "checks": [
+        "comma"
+      ]
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.limit1:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "주차비 1,000원, 식대 1,000원",
+      "after": "식대 1,000원"
+    },
+    "origin": "critA3/p_t1.mjs#A.1"
+  },
+  {
+    "id": "NEW.limit1:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "식대 1,000원",
+      "after": "주차비 1,000원, 식대 1,000원"
+    },
+    "origin": "critA3/p_t1.mjs#A.1"
+  },
+  {
+    "id": "NEW.limit2:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "현장수당 8,400원, 통합수당 8,400원",
+      "after": "통합수당 8,400원\n※ 종전 수당의 이름만 바꾼 것이다."
+    },
+    "origin": "design31/result.md#5.3"
+  },
+  {
+    "id": "NEW.limit2:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "통합수당 8,400원\n※ 종전 수당의 이름만 바꾼 것이다.",
+      "after": "현장수당 8,400원, 통합수당 8,400원"
+    },
+    "origin": "design31/result.md#5.3"
+  }
+]

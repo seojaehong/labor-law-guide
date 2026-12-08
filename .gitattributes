@@ -5,3 +5,8 @@ data/tax/*.sha256 text eol=lf
 src/lib/exit-check/** text eol=lf
 src/lib/exit-check-demo/** text eol=lf
 tests/fixtures/exit-check/** text eol=lf
+
+# Preserve the original bytes used by the Toego gate SHA-256 commitments.
+tests/acceptance/toego-next/gate/generated*.mjs -text
+tests/acceptance/toego-next/gate/history.mjs -text
+evaluation/toego-t1-t2/gate-0*/rows.jsonl -text

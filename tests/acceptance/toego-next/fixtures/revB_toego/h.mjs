@@ -1,0 +1,13 @@
+import { createRequire } from 'node:module';
+const req = createRequire('D:/Users/iceam/dev/_wt/toego-next/package.json');
+const { createJiti } = req('jiti');
+const NEWR = 'D:/Users/iceam/dev/_wt/toego-next/';
+const OLDR = 'C:/Users/iceam/dev/k-labor-release/';
+const jn = createJiti(NEWR + 'package.json', { fsCache: false, moduleCache: false });
+const jo = createJiti(OLDR + 'package.json', { fsCache: false, moduleCache: false });
+export const nN = await jn.import(NEWR + 'tools/k-labor/lib/prose/norms.mjs');
+export const oN = await jo.import(OLDR + 'tools/k-labor/lib/prose/norms.mjs');
+export const nP = await jn.import(NEWR + 'tools/k-labor/lib/prose/preserve.mjs');
+export const oP = await jo.import(OLDR + 'tools/k-labor/lib/prose/preserve.mjs');
+export const comma = (m, t) => m.checkNorms(t, { checks: ['comma'] }).comma;
+export const nums = (m, b, a) => m.checkRewrite(b, a).items.numbers;
