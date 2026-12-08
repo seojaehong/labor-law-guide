@@ -210,11 +210,12 @@ export const isBytesField = (k, v) => k === 'base64' && typeof v === 'string' &&
 // Keep the structured failure flag available to the remote dispatcher. Symbols
 // never enter the JSON-RPC payload and require no second pass over the text.
 export const toolFailure = Symbol('tool failure code');
-export const text = (obj, failureCode = 'internal_error') => ({
+const maskJsonValue = (k, v) => typeof v === 'string' && !isBytesField(k, v) ? mask(v) : v;
+export const text = (obj, failureCode = 'internal_error', replacer = maskJsonValue) => ({
   ...(obj?.ok === false ? { [toolFailure]: failureCode } : {}),
   content: [{
     type: 'text',
-    text: typeof obj === 'string' ? mask(obj) : JSON.stringify(obj, (k, v) => (typeof v === 'string' && !isBytesField(k, v) ? mask(v) : v), 2),
+    text: typeof obj === 'string' ? mask(obj) : JSON.stringify(obj, replacer, 2),
   }],
 });
 export const digits = (s) => String(s ?? '').replace(/\D/g, '');

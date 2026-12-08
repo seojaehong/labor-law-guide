@@ -1,6 +1,7 @@
 // Match on folded text, but always report positions in the original string.
 const invisible = /[\p{Cf}\p{Mn}\p{Me}\p{Cn}\p{Co}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u115F\u1160\u3164\uFFA0\u2800\uFFFC]/u;
 const dash = /[\p{Pd}\u2212\u02D7\u2796\u3161\u1173\u30FC\u2500\u2501\u4E00]/u;
+const wholeHex64 = /^[0-9a-f]{64}$/i;
 const hex64 = /\b[0-9a-f]{64}\b/gi;
 const alnum = /[0-9a-z]/i;
 
@@ -55,6 +56,7 @@ const partial = six + gap + '-' + gap + '[1-8]' + `(?:${gap}${d}){0,6}`;
 // Use month/day and first-tail-digit rules for input. No checksum is required.
 // The output and log policies retain their historically wider masking rules.
 const policies = {
+  xlsx: new RegExp(complete(birth, '[1-8]'), 'gu'),
   document: bounded(complete(birth, '[1-8]')),
   prose: bounded(complete(birth, '[1-8]', gap)),
   partial: bounded(partial),
@@ -85,7 +87,7 @@ function* rawMatches(source, pattern) {
 function* foldedMatches(source, policy, documentView = false) {
   const { folded, original } = fold(source, documentView);
   // A non-separator sentinel prevents a digest from joining surrounding digits.
-  const t = folded.replace(hex64, h => (documentView ? ' ' : '#').repeat(h.length));
+  const t = policy === 'xlsx' ? folded : folded.replace(hex64, h => (documentView ? ' ' : '#').repeat(h.length));
   let wordEnd = 0;
   let firstLetter = -1;
   let lastLetter = -1;
@@ -164,9 +166,15 @@ function* maskRanges(source, legacy) {
 }
 
 export function maskRrn(source, policy = 'mask', marker = '******-*******') {
-  if (policy === 'mask' && /^[0-9a-f]{64}$/i.test(source)) return source;
+  if (policy === 'mask' && wholeHex64.test(source)) return source;
   let ranges;
-  if (policy === 'mask' || policy === 'excerpt') {
+  if (policy === 'xlsx') {
+    // Workbook text can contain an ID inside a longer token, even a hex digest.
+    ranges = foldedMatches(source, 'xlsx');
+    if (!wholeHex64.test(source)) {
+      ranges = ordered(ranges, ordered(maskRanges(source, true), maskRanges(source, false)));
+    }
+  } else if (policy === 'mask' || policy === 'excerpt') {
     ranges = ordered(maskRanges(source, true), maskRanges(source, false));
     if (policy === 'excerpt') {
       // Excerpts can end inside a number; the original guard also hid digit runs.
