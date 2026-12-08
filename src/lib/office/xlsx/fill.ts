@@ -95,7 +95,9 @@ function fail(reason: string, extra: Partial<FillXlsxResult> = {}): FillXlsxResu
 
 /** 시트별 값 표 하나를 만든다 */
 function perSheet<T>(r: InspectXlsxResult, pick: (s: InspectXlsxResult['sheets'][number]) => T): Record<string, T> {
-  return Object.fromEntries(r.sheets.map((s) => [s.name, pick(s)]));
+  const out: Record<string, T> = {};
+  for (const s of r.sheets) out[s.name] = pick(s);
+  return out;
 }
 
 function item<T>(

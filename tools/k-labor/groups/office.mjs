@@ -4,7 +4,6 @@
 // ★ stdio 판(server.mjs)은 파일 경로로 받는다. 결과 파일은 writeNew(덮어쓰지 않음).
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 묶음의 글(설명·결과)에 쓰지 않는다.
 import { z } from 'zod';
-import { maskRrn, rrnMatches } from '../lib/rrn.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 // 엔진은 라이브러리 입구(k-labor/office) 하나로만 부른다 — SafeClaw·작업자와 같은 함수·같은 Result
@@ -322,58 +321,6 @@ function save(out, bytes) {
   return writeNew(out, bytes);
 }
 
-// Reserve literal names before allocating aliases for colliding masked labels.
-function xlsxLabels(names) {
-  const used = new Set(names);
-  const aliases = new Map();
-  const next = new Map();
-  for (const name of names) {
-    const masked = maskRrn(name, 'xlsx');
-    if (masked === name) continue;
-    let label = masked;
-    let suffix = next.get(masked) ?? 2;
-    while (used.has(label)) label = `${masked}#${suffix++}`;
-    next.set(masked, suffix);
-    used.add(label);
-    aliases.set(name, label);
-  }
-  return aliases;
-}
-
-function xlsxText(result) {
-  const columns = xlsxLabels(result.headers ?? []);
-  const sheets = xlsxLabels(result.sheets?.map(s => s.name) ?? Object.keys(result.preserved?.merges.before ?? {}));
-  const keyed = new WeakMap();
-  if (columns.size) {
-    for (const row of result.rows) keyed.set(row.cells, columns);
-  }
-  if (sheets.size && result.preserved) {
-    for (const item of Object.values(result.preserved)) {
-      if (item.before && item.after) {
-        keyed.set(item.before, sheets);
-        keyed.set(item.after, sheets);
-      }
-    }
-  }
-  return text(result, 'internal_error', function (key, value) {
-    // Only the file envelope owns opaque bytes and a computed checksum.
-    if ((this === result && (key === 'base64' || key === 'sha256')) ||
-        (this === result.file && key === 'sha256')) return value;
-    const aliases = keyed.get(value);
-    if (aliases) return Object.fromEntries(Object.entries(value).map(([k, v]) => [aliases.get(k) ?? k, v]));
-    if (typeof value === 'string') {
-      if (this === result.headers && columns.has(value)) return columns.get(value);
-      if ((key === 'sheet' || key === 'name') && sheets.has(value)) return sheets.get(value);
-      return maskRrn(value, 'xlsx');
-    }
-    if (typeof value === 'number' && (key === 'raw' || key === 'cachedValue')) {
-      const literal = String(value);
-      if (!rrnMatches(literal, 'xlsx').next().done) return maskRrn(literal, 'xlsx');
-    }
-    return value;
-  });
-}
-
 export function registerOffice(server) {
   server.registerTool(
     'inspect_xlsx',
@@ -387,8 +334,8 @@ export function registerOffice(server) {
     },
     async (a) => {
       const f = readInput(a.file);
-      if (typeof f === 'string') return xlsxText({ ok: false, error: f });
-      return xlsxText({ file: f.path, ...toTool(await inspectXlsx(f.bytes, LOCAL)) });
+      if (typeof f === 'string') return fail(f);
+      return text({ file: f.path, ...toTool(await inspectXlsx(f.bytes, LOCAL)) });
     },
   );
 
@@ -409,9 +356,9 @@ export function registerOffice(server) {
     },
     async (a) => {
       const f = readInput(a.file);
-      if (typeof f === 'string') return xlsxText({ ok: false, error: f });
+      if (typeof f === 'string') return fail(f);
       const r = await extractXlsxRows(f.bytes, { ...LOCAL, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows });
-      return xlsxText({ file: f.path, ...toTool(r) });
+      return text({ file: f.path, ...toTool(r) });
     },
   );
 
@@ -435,14 +382,14 @@ export function registerOffice(server) {
       if (argsLookLikeRrn({ cells: a.cells, rows: a.rows })) return fail(RRN_STOP);
       if (!a.cells?.length && !a.rows) return fail('cells 나 rows 중 하나를 주세요.');
       const f = readInput(a.file);
-      if (typeof f === 'string') return xlsxText({ ok: false, error: f });
+      if (typeof f === 'string') return fail(f);
       const o = checkOut(a.outFile, f.path);
-      if (typeof o === 'string') return xlsxText({ ok: false, error: o, ...(o === EXISTS ? { exists: String(a.outFile).trim() } : {}) });
+      if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
       const r = await fillXlsxTemplate(f.bytes, { ...LOCAL, cells: a.cells, rows: a.rows });
-      if (!r.ok) return xlsxText(toTool(r));
+      if (!r.ok) return text(toTool(r));
       const out = r.files[0];
-      if (!save(o.out, out.bytes)) return xlsxText({ ok: false, error: EXISTS, exists: o.out });
-      return xlsxText({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
+      if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
+      return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
     },
   );
 
@@ -713,7 +660,7 @@ function registerOfficeRemote(server) {
     async (a) => {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
-      return xlsxText(toTool(await inspectXlsx(d.bytes, REMOTE)));
+      return text(toTool(await inspectXlsx(d.bytes, REMOTE)));
     },
   );
 
@@ -735,7 +682,7 @@ function registerOfficeRemote(server) {
     async (a) => {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
-      return xlsxText(toTool(await extractXlsxRows(d.bytes, { ...REMOTE, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows })));
+      return text(toTool(await extractXlsxRows(d.bytes, { ...REMOTE, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows })));
     },
   );
 
@@ -760,7 +707,7 @@ function registerOfficeRemote(server) {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
       const r = await fillXlsxTemplate(d.bytes, { ...REMOTE, cells: a.cells, rows: a.rows });
-      return xlsxText(remoteOut(r));
+      return text(remoteOut(r));
     },
   );
 

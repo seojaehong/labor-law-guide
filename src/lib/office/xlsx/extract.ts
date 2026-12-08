@@ -105,11 +105,8 @@ export async function extractXlsxRows(bytes: Uint8Array, opts: ExtractXlsxOption
     let name = cell.isMerged && cell.master.address !== cell.address ? '' : val(cell) === null ? '' : String(val(cell)).trim();
     if (!name) name = letter;
     if (seen.has(name)) {
-      const original = name;
-      const base = `${name}#${letter}`;
-      name = base;
-      for (let suffix = 2; seen.has(name); suffix++) name = `${base}#${suffix}`;
-      warnings.push(`머리 「${original}」 가 겹쳐 ${cell.address} 를 「${name}」 로 씁니다.`);
+      warnings.push(`머리 「${name}」 가 겹쳐 ${cell.address} 를 「${name}#${letter}」 로 씁니다.`);
+      name = `${name}#${letter}`;
     }
     seen.add(name);
     headers.push(name);
@@ -120,7 +117,7 @@ export async function extractXlsxRows(bytes: Uint8Array, opts: ExtractXlsxOption
   const lastRow = ws.rowCount;
   for (let r = headerRow + 1; r <= lastRow; r++) {
     const row = ws.getRow(r);
-    const cells: Record<string, ExtractedCell> = Object.create(null);
+    const cells: Record<string, ExtractedCell> = {};
     let hasOwnValue = false;
     const rowWarnings: string[] = [];
     for (let c = 1; c <= colCount; c++) {
