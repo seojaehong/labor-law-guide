@@ -518,3 +518,80 @@ describe('bounded table integer ranges', () => {
     expect(hits('| 직원 90071992547409931인 이상, 90071992547409930인 이하 |')).toHaveLength(1);
   });
 });
+describe('fix1a baseline warnings', () => {
+  const range = '근로자 5인 이상, 10인 미만';
+  const row = `| ${range} |`;
+  const head = '| 구분 | 기준 |';
+  const sep = '|---|---|';
+  const overflow = '| 가 | 나 ' + row;
+  const tight = `|${range}|비고|`;
+
+  // Every range in these fixtures has one baseline warning at the original word.
+  function keep(...lines: string[]) {
+    const result = checkNorms(lines.join('\n'), { checks: ['comma'] }).comma;
+    const expected = lines.flatMap((line, i) => line.includes(range)
+      ? [{ word: '이상,', grade: 'A', line: i + 1, col: line.indexOf('이상,') + 1 }]
+      : []);
+    expect(result.counts).toEqual({ A: expected.length, B: 0 });
+    expect(result.hits).toMatchObject(expected);
+  }
+
+  it.each(['`a|b', '“a|b', '「a|b', "don't use a|b", "it's a|b"])(
+    '01 rejected table survives unfinished span %s', broken => {
+      keep(head, '|===|===|', broken, row);
+    });
+  it.each(['| “미종결 | x |', '| `코드 | x |', '“가|나', "| O'Brien |", "| it's | x |"])(
+    '01 unfinished row cannot widen the table %s', broken => {
+      keep(head, sep, broken, overflow);
+    });
+  it('01 uncertain pipe row protects its range and following row', () => {
+    keep(row + " don't |", row);
+  });
+  it.each([[head, '---|---'], ['가 | 나', sep], ['가 | 나', '---|---']])(
+    '02 omitted edges preserve width %s / %s', (header, delimiter) => {
+      keep(header, delimiter, overflow);
+      keep(header, delimiter, tight);
+    });
+  it.each(['`', '``'])('03 multiline inline code %s', ticks => {
+    keep('앞 ' + ticks + '예시', row, '끝' + ticks + ' 뒷말');
+  });
+  it.each(['> 인용', '- 항목', '1) 항목'])('03 lazy paragraph %s', start => {
+    keep(start, '설명이 이어진다', row, row);
+  });
+  it('03 lazy quotation retains first capped warning', () => {
+    expect(checkNorms(['> 인용', row, '검토하였고, 결정했다.'].join('\n'), { checks: ['comma'], cap: 1 }).comma)
+      .toMatchObject({ counts: { A: 2, B: 0 }, hits: [{ line: 2, col: 10, word: '이상,' }], truncated: true });
+  });
+  it.each(['```a```', '```bash``` 형식으로 적는다.', '``` bad`x'])(
+    '04 invalid backtick info before real fence %s', fake => {
+      keep(fake, '', '```', row, '```');
+    });
+  it('04 fullwidth space cannot close a fence', () => keep('```', '```　', row, '```'));
+  it('04 tilde info with U+2028', () => {
+    keep('~~~설명\u2028추가', row, '~~~');
+    keep('~~~설명\u2028<pre>', '</pre>', row, '~~~');
+  });
+  it.each([
+    ['1. 단계', '', '    ```', '    code', '   ```'],
+    ['- 항목', '  ```', '  코드'],
+  ])('04 list fence before a new top-level fence %s', (...prefix) => {
+    keep(...prefix, '', '본문', '', '```', row, '```');
+  });
+  it.each(['`x`', '끝\\`'])('05 escaped first backtick in a run %s', ending => {
+    keep('| \\``앞 ' + row + ' ' + ending + ' |');
+  });
+  it('06 heading with pipe ends table width', () => keep(head, sep, '# 제목 | 부제', tight));
+  it.each(['|', '　|', '|   ||'])('07 empty cells before continuation %s', gap => {
+    keep(row + gap + ' 인 경우 |');
+  });
+  it.each([[head, sep], ['| 제목 |', '|---|']])('07 formal row with continuation %s', (header, delimiter) => {
+    keep(header, delimiter, row + ' 인 경우 |');
+  });
+  it.each([['<!--', '-->'], ['<pre>', '</pre>'], ['<PRE class="example">', '</PRE>']])(
+    '08 HTML block %s', (open, close) => keep(open, '', head, sep, row, close));
+  it.each(['일 경우', '인 때', '일 경우에는', '의 경우', '에 해당하는 경우', '이라면'])(
+    '09 continued clause %s', tail => keep(row + ' ' + tail + ' |'));
+  it.each(['－', '─', '—'])('10 reject non-hyphen separator %s', dash => {
+    keep(row + ' 머리 |', `|${dash}|${dash}|`, '| 가 | 나 |', row);
+  });
+});
