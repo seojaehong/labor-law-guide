@@ -340,18 +340,40 @@ function xlsxLabels(names) {
   return aliases;
 }
 
+function sheetLabel(name, names) {
+  return xlsxLabels(names).get(name) ?? name;
+}
+
+// Replace whole sheet qualifiers in Excel range lists, including name=range summaries.
+function xlsxRange(value, sheets) {
+  return value.replace(/(^|&&|[,=:])(?:'((?:''|[^'])*?)'|([^!,=:'&]+))!/gu, (ref, prefix, quoted, bare) => {
+    const name = quoted?.replaceAll("''", "'") ?? bare;
+    const alias = sheets.get(name);
+    return alias === undefined ? ref : `${prefix}'${alias.replaceAll("'", "''")}'!`;
+  });
+}
+
 function xlsxText(result) {
   const columns = xlsxLabels(result.headers ?? []);
   const sheets = xlsxLabels(result.sheets?.map(s => s.name) ?? Object.keys(result.preserved?.merges.before ?? {}));
   const keyed = new WeakMap();
+  const ranges = new WeakSet((result.definedNames ?? []).map(d => d.ranges));
   if (columns.size) {
     for (const row of result.rows) keyed.set(row.cells, columns);
   }
   if (sheets.size && result.preserved) {
-    for (const item of Object.values(result.preserved)) {
+    for (const [field, item] of Object.entries(result.preserved)) {
       if (item.before && item.after) {
         keyed.set(item.before, sheets);
         keyed.set(item.after, sheets);
+        if (field === 'definedNames') {
+          ranges.add(item.before['']);
+          ranges.add(item.after['']);
+        }
+        if (field === 'printArea' || field === 'printTitles') {
+          ranges.add(item.before);
+          ranges.add(item.after);
+        }
       }
     }
   }
@@ -360,13 +382,29 @@ function xlsxText(result) {
     if ((this === result && (key === 'base64' || key === 'sha256')) ||
         (this === result.file && key === 'sha256')) return value;
     const aliases = keyed.get(value);
-    if (aliases) return Object.fromEntries(Object.entries(value).map(([k, v]) => [aliases.get(k) ?? k, v]));
+    if (aliases) {
+      const labeled = Object.fromEntries(Object.entries(value).map(([k, v]) => [aliases.get(k) ?? k, v]));
+      if (ranges.has(value)) ranges.add(labeled);
+      return labeled;
+    }
     if (typeof value === 'string') {
+      if ((this === result && (key === 'file' || key === 'exists')) ||
+          (this === result.file && key === 'path')) return maskRrn(value);
       if (this === result.headers && columns.has(value)) return columns.get(value);
-      if ((key === 'sheet' || key === 'name') && sheets.has(value)) return sheets.get(value);
+      if ((key === 'sheet' || (key === 'name' && result.sheets?.includes(this))) && sheets.has(value)) return sheets.get(value);
+      if (sheets.size && (ranges.has(this) || key === 'printArea' || key === 'printTitles')) {
+        return maskRrn(xlsxRange(value, sheets), 'xlsx');
+      }
+      if (sheets.size && (key === 'at' || key === 'message')) {
+        for (const [name, alias] of sheets) {
+          if (value.startsWith(name + '!') || value.startsWith(name + ':')) {
+            return alias + maskRrn(value.slice(name.length), 'xlsx');
+          }
+        }
+      }
       return maskRrn(value, 'xlsx');
     }
-    if (typeof value === 'number' && (key === 'raw' || key === 'cachedValue')) {
+    if ((key === 'raw' || key === 'cachedValue') && Number.isInteger(value) && value >= 1e12 && value < 1e13) {
       const literal = String(value);
       if (!rrnMatches(literal, 'xlsx').next().done) return maskRrn(literal, 'xlsx');
     }
@@ -410,7 +448,7 @@ export function registerOffice(server) {
     async (a) => {
       const f = readInput(a.file);
       if (typeof f === 'string') return xlsxText({ ok: false, error: f });
-      const r = await extractXlsxRows(f.bytes, { ...LOCAL, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows });
+      const r = await extractXlsxRows(f.bytes, { ...LOCAL, sheetLabel, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows });
       return xlsxText({ file: f.path, ...toTool(r) });
     },
   );
@@ -735,7 +773,7 @@ function registerOfficeRemote(server) {
     async (a) => {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
-      return xlsxText(toTool(await extractXlsxRows(d.bytes, { ...REMOTE, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows })));
+      return xlsxText(toTool(await extractXlsxRows(d.bytes, { ...REMOTE, sheetLabel, sheet: a.sheet, headerRow: a.headerRow, maxRows: a.maxRows })));
     },
   );
 

@@ -56,7 +56,7 @@ const partial = six + gap + '-' + gap + '[1-8]' + `(?:${gap}${d}){0,6}`;
 // Use month/day and first-tail-digit rules for input. No checksum is required.
 // The output and log policies retain their historically wider masking rules.
 const policies = {
-  xlsx: new RegExp(complete(birth, '[1-8]'), 'gu'),
+  xlsx: bounded(complete(birth, '[1-8]')),
   document: bounded(complete(birth, '[1-8]')),
   prose: bounded(complete(birth, '[1-8]', gap)),
   partial: bounded(partial),
@@ -84,16 +84,18 @@ function* rawMatches(source, pattern) {
   }
 }
 
-function* foldedMatches(source, policy, documentView = false) {
+function* foldedMatches(source, policy, documentView = false, workbook = policy === 'xlsx') {
   const { folded, original } = fold(source, documentView);
   // A non-separator sentinel prevents a digest from joining surrounding digits.
-  const t = policy === 'xlsx' ? folded : folded.replace(hex64, h => (documentView ? ' ' : '#').repeat(h.length));
+  const t = workbook ? folded : folded.replace(hex64, h => (documentView ? ' ' : '#').repeat(h.length));
   let wordEnd = 0;
   let firstLetter = -1;
   let lastLetter = -1;
   for (const match of t.matchAll(documentView ? legacyDocument : policies[policy])) {
     const at = match.index;
     const end = at + match[0].length;
+    if (workbook && (/\p{Nd}$/u.test(t.slice(Math.max(0, at - 2), at)) ||
+        /^\p{Nd}/u.test(t.slice(end, end + 2)))) continue;
     if ((policy === 'document' || policy === 'prose') && /^\d{13}$/.test(match[0])) {
       if (at >= wordEnd) {
         let start = at;
@@ -148,8 +150,8 @@ export function* rrnMatches(value, policy = 'document') {
 
 // Both the old and extended mask consume complete IDs before partial ones.
 // Scan partials only in the remaining gaps so they cannot truncate a full ID.
-function* maskRanges(source, legacy) {
-  const scan = (s, policy) => legacy ? rawMatches(s, legacyMask[policy]) : foldedMatches(s, policy);
+function* maskRanges(source, legacy, workbook = false) {
+  const scan = (s, policy) => legacy ? rawMatches(s, legacyMask[policy]) : foldedMatches(s, policy, false, workbook);
   let at = 0;
   function* partials(end) {
     if (at === end) return;
@@ -172,7 +174,8 @@ export function maskRrn(source, policy = 'mask', marker = '******-*******') {
     // Workbook text can contain an ID inside a longer token, even a hex digest.
     ranges = foldedMatches(source, 'xlsx');
     if (!wholeHex64.test(source)) {
-      ranges = ordered(ranges, ordered(maskRanges(source, true), maskRanges(source, false)));
+      // Full and partial masks must see the same folded digit boundaries.
+      ranges = ordered(ranges, maskRanges(source, false, true));
     }
   } else if (policy === 'mask' || policy === 'excerpt') {
     ranges = ordered(maskRanges(source, true), maskRanges(source, false));
