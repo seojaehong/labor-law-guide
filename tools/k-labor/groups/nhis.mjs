@@ -61,13 +61,15 @@ export function registerNhis(server) {
         kind: z.enum(['loss', 'acq']),
         biz: bizSchema,
         peopleFile: z.string().describe('사람 명단 JSON 배열 파일 경로'),
-        reason: z.string().max(300).describe('늦어진 이유(300자 이내)'),
+        reason: z.string().describe('늦어진 이유(300자 이내, 넘으면 problems 로 거절)'),
         branchName: z.string().optional().describe('받을 지사 이름(예: 청주동부지사)'),
         stampPath: z.string().optional().describe('사업장 도장 PNG(투명 배경) 경로'),
         outPath: z.string().describe('저장할 PDF 경로(이미 있으면 쓰지 않는다)'),
       },
     },
     async ({ kind, biz, peopleFile, reason, branchName, stampPath, outPath }) => {
+      // 사이트 입력칸(maxLength 300, reason.length)과 같은 셈 — 다른 거절과 같은 problems 모양으로 돌려준다
+      if (reason.length > 300) return text({ ok: false, problems: [`늦어진 이유는 300자 이내로 씁니다(지금 ${reason.length}자)`] });
       if (fs.existsSync(outPath)) return text({ ok: false, reason: '이미 있는 파일은 덮어쓰지 않습니다', exists: [outPath] });
       let list;
       try {

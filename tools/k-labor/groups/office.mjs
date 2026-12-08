@@ -81,7 +81,7 @@ const residualScore = (key, what) => {
     .describe(`대책 뒤 ${what}(1~5 정수, 선택) — residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다. design 이 editorial·consulting 일 때 회의 전 검토안·전파본에만 「대책 전 → 대책 뒤」 점수를 싣는다 — 대책 전 빈도·강도가 양의 정수이고 대책 뒤 빈도·강도가 축마다 대책 전보다 크지 않을 때만, 척도 상한(scale)은 보지 않는다. 못 실으면 빼고 warnings. 확정본·TBM·교안은 값 검사만 하고 싣지 않는다`);
 };
 // TBM·교안 엔진(hazardErrors)이 검사하는 위험요인 필수·선택 칸 — 공개 스키마 설명으로 알린다
-const HAZARD_DESC = '위험요인 — 필수: id(글자)·situation(글자)·measures(글자 배열). 선택: cause·consequence·grade(글자), frequency·severity(숫자), acceptability(unacceptable·conditional·acceptable), kind(new·changed·unchanged), seriousConcern(참·거짓), anchors(글자 배열), residualFrequency·residualSeverity';
+const HAZARD_DESC = '위험요인 1개 이상(TBM 은 작업마다), 없으면 INVALID_ARGS 로 거절. 각 위험요인 필수: id(글자)·situation(글자)·measures(글자 배열). 선택: cause·consequence·grade(글자), frequency·severity(숫자), acceptability(unacceptable·conditional·acceptable), kind(new·changed·unchanged), seriousConcern(참·거짓), anchors(글자 배열), residualFrequency·residualSeverity';
 const hazardItem = item
   .and(z.object({ residualFrequency: residualScore('residualFrequency', '빈도'), residualSeverity: residualScore('residualSeverity', '강도') }))
   .refine((h) => (h.residualFrequency == null) === (h.residualSeverity == null), { message: 'residualFrequency·residualSeverity 는 둘 다 주거나 둘 다 비운다' });
@@ -163,7 +163,7 @@ const DOCX_DESC =
   + '**굵게**·판례 번호 자동 굵게, - 글머리표(* 목록·##### 이하 제목·> 인용은 글자 그대로), 표(첫 행 머리행 음영·쪽마다 반복, 열 폭 자동, :---: 가운데·---: 오른쪽, 칸 안 <br> 줄바꿈, 7열 이상 8pt, 63열까지), 끝 날짜 줄부터 서명부 오른쪽 정렬, 아래 가운데 「- N -」 쪽번호. '
   + '줄간격은 고정값(글자 크기 × 160% 또는 200%). preset = internal(내부 문서: 행간 160%, 워드 본문 여백 위·아래 35·좌우 20mm) / tribunal(법원·위원회 제출: 행간 200%, 워드 본문 여백 위 60·아래 45·좌우 20mm — 한글 여백 45·30mm 에 머리말·꼬리말 15mm 를 더한 값), orientation landscape 면 A4 가로. '
   + '그림은 캡션 글자만, HTML 표의 rowspan·colspan 병합 칸은 빈 칸으로 두고 warnings 로 알린다(파이프 표의 < ^ 는 글자 그대로). '
-  + '곧은 따옴표(")는 굽은 따옴표(“ ”)로 바꾼다(짝이 없으면 여는 따옴표). '
+  + '곧은 큰따옴표(")는 원고 전체에서 앞에서부터 여는 따옴표(“)와 닫는 따옴표(”)로 번갈아 바꾼다(문단을 넘어 이어 센다. 짝이 안 맞으면 뒤 인용의 방향이 뒤집힌다). '
   + '기관 양식 docx 를 주면 그 모양(스타일·번호 매기기·테마·용지·여백·머리말·꼬리말)만 가져오고 preset·orientation 은 쓰지 않는다 — 양식의 본문 예시 글·작성자 정보·메모·각주는 옮기지 않는다. '
   + '결과 글(양식에서 옮긴 머리말·꼬리말 포함)에 주민등록번호 모양이 남으면 파일을 만들지 않는다.';
 const EXTRACT_DOCX_DESC =
@@ -219,7 +219,7 @@ const tbmSnapshotSchema = z
     basisDate: z.string().max(40),
     cycle: z.string().max(200).optional(),
     revision: z.string().max(100).optional(),
-    tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(hazardItem).min(1).max(200).describe(HAZARD_DESC), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
+    tasks: z.array(z.object({ id: z.string().max(100), process: z.string().max(300), place: z.string().max(300).optional(), hazards: z.array(hazardItem).max(200).describe(HAZARD_DESC), questions: z.array(z.string().max(300)).max(10).optional() }).passthrough()).max(100),
     anchors: items(5000),
     photos: photosOf(tbmPhotoSchema),
   })
@@ -259,7 +259,7 @@ const educationSnapshotSchema = z
     educationDate: z.string().max(40),
     course: z.enum(['regular', 'hire', 'change']),
     cycle: z.string().max(200).optional(),
-    hazards: z.array(hazardItem).min(1).max(1000).describe(HAZARD_DESC),
+    hazards: z.array(hazardItem).max(1000).describe(HAZARD_DESC),
     cases: z.array(item).max(20).optional(),
     quiz: z.array(item).max(20).optional(),
     photos: photosOf(sitePhotoSchema),
