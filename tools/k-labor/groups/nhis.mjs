@@ -61,7 +61,7 @@ export function registerNhis(server) {
         kind: z.enum(['loss', 'acq']),
         biz: bizSchema,
         peopleFile: z.string().describe('사람 명단 JSON 배열 파일 경로'),
-        reason: z.string().describe('늦어진 이유(300자 이내)'),
+        reason: z.string().max(300).describe('늦어진 이유(300자 이내)'),
         branchName: z.string().optional().describe('받을 지사 이름(예: 청주동부지사)'),
         stampPath: z.string().optional().describe('사업장 도장 PNG(투명 배경) 경로'),
         outPath: z.string().describe('저장할 PDF 경로(이미 있으면 쓰지 않는다)'),
