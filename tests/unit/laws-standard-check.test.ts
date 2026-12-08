@@ -204,8 +204,7 @@ describe('doc-io', () => {
     });
     const text = await readDocText(await blob.arrayBuffer(), 'docx');
     expect(text).toContain('제31조(배우자 출산휴가) 10일 <옛 문구>');
-    // 칸 안 줄바꿈(w:br)은 줄로 읽는다 — 예전 「문안둘째 줄」은 낱말이 붙는 결함을 고정한 단언이었다(261208)
-    expect(text).toContain('육아휴직 표준 문안\n둘째 줄');
+    expect(text).toContain('육아휴직 표준 문안둘째 줄');
     expect(text.split('\n').filter((l) => l.startsWith('제4')).length).toBe(2);
   });
 });

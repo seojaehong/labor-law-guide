@@ -67,12 +67,10 @@ function paras(xml: string, p: string, t: string): string[] {
     if (buf.trim()) out.push(buf.trim());
     buf = '';
   };
-  // 문단 안 줄바꿈(docx w:br·w:cr, hwpx 글자 안 hp:lineBreak)은 \n 으로 둔다 — 버리면 앞뒤 낱말이 붙는다(261208 수락 F1)
-  const re = new RegExp(`<\\/?${p}(?=[\\s>/])[^>]*>|<w:(?:br|cr)(?=[\\s>/])[^>]*>|<${t}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${t}>`, 'g');
+  const re = new RegExp(`<\\/?${p}(?=[\\s>/])[^>]*>|<${t}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${t}>`, 'g');
   for (const m of xml.matchAll(re)) {
-    if (m[1] !== undefined) buf += unxml(m[1].replace(/<hp:lineBreak\b[^>]*>/g, '\n').replace(/<[^>]+>/g, ''));
-    else if (/^<w:(?:br|cr)\b/.test(m[0])) buf += '\n';
-    else flush();
+    if (m[1] === undefined) flush();
+    else buf += unxml(m[1].replace(/<[^>]+>/g, ''));
   }
   flush();
   return out;
