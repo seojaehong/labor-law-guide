@@ -1,0 +1,9 @@
+files=64 originalCLI=52216FB41D22AF81F4C4B353C5234B250B70A2011FD2EB885FB47FD4F69BA6BC
+candidateCLI=A192279C752072C16DD66CC88B3D5D3AC39E328F7313194E8FA585D5E52A03D6
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+Estimating resolution as 224
+Estimating resolution as 224
+JSON report written to D:/Users/iceam/dev/_wt/toego-next/evaluation/fix1a_r2_unit.json
+restoredCLI=52216FB41D22AF81F4C4B353C5234B250B70A2011FD2EB885FB47FD4F69BA6BC

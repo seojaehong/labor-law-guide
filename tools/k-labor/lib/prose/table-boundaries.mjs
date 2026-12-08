@@ -50,7 +50,7 @@ function readRow(line) {
 
 // A width from a header without outer pipes only limits the old standalone rule.
 // Only a fully bounded header and separator can admit tightly packed cells.
-function tableLimits(rows) {
+function tableLimits(rows, isolated) {
   let rejected = false;
   let width = 0;
   let formal = false;
@@ -66,6 +66,7 @@ function tableLimits(rows) {
       return 0;
     }
     if (row.separator) {
+      if (isolated && width && !rejected) return 0;
       if (!row.valid || !rows[i - 1]?.cells || rows[i - 1].separator || rows[i - 1].cells.length !== row.cells.length) {
         rejected = true;
         width = 0;
@@ -74,12 +75,13 @@ function tableLimits(rows) {
       return 0;
     }
     const next = rows[i + 1];
-    if (next?.separator) {
+    if (next?.separator && (!isolated || !width || rejected)) {
       rejected = !next.valid || next.cells.length !== row.cells.length;
       width = rejected ? 0 : row.cells.length;
       formal = !rejected && row.bounded && next.bounded;
     }
-    return !rejected && row.bounded && (formal || row.padded) ? width || row.cells.length : 0;
+    if (rejected || !row.bounded || !(formal || row.padded)) return 0;
+    return width || (!isolated || isolated[i] ? row.cells.length : 0);
   });
 }
 
@@ -88,10 +90,10 @@ function tableLimits(rows) {
 function previousLimits(lines, rows) {
   let fence = '';
   return tableLimits(lines.map((line, i) => {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
+    const marker = !/[\r\n\u2028\u2029]/u.test(line) && fencePrefix.exec(line);
     if (fence || marker) {
       if (!fence) fence = marker[1];
-      else if (marker && marker[1].startsWith(fence) && horizontal.test(marker[2])) fence = '';
+      else if (marker && marker[1].startsWith(fence) && horizontal.test(line.slice(marker[0].length))) fence = '';
       return line.includes('|') ? protectedRow : null;
     }
     if (rows[i] === unfinishedWithoutPipe) return null;
@@ -135,17 +137,51 @@ function htmlBlockEnd(line, end) {
   return end;
 }
 
-function blockRows(lines, rows) {
+const fencePrefix = /^ {0,3}(`{3,}|~{3,})/u;
+const untilBlank = Symbol('HTML block ending at a blank line');
+const rawHtml = Symbol('raw HTML block');
+const blockTags = new Set(('address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead title tr track ul').split(' '));
+const completeTag = /^ {0,3}(?:<[a-z][a-z0-9-]*(?:[ \t]+[a-z_:][\w.:-]*(?:[ \t]*=[ \t]*(?:"[^"]*"|'[^']*'|[^ \t"'=<>`]+))?)*[ \t]*\/?>|<\/[a-z][a-z0-9-]*[ \t]*>)[ \t]*$/iu;
+
+function htmlTerminator(line, inParagraph) {
+  const start = line.replace(/^ {0,3}/u, '');
+  if (!start.startsWith('<')) return '';
+  if (start.startsWith('<!--')) return '-->';
+  if (start.startsWith('<?')) return '?>';
+  if (start.startsWith('<![CDATA[')) return ']]>';
+  if (/^<![A-Za-z]/u.test(start)) return '>';
+  if (/^<(?:pre|script|style|textarea)(?=[ \t>]|$)/iu.test(start)) return rawHtml;
+  const tag = /^<(\/?)([a-z][a-z0-9-]*)(?=[ \t>]|\/>|$)/iu.exec(start);
+  if (!tag) return '';
+  const name = tag[2].toLowerCase();
+  return blockTags.has(name) || (!inParagraph && completeTag.test(line)) ? untilBlank : '';
+}
+
+function endsHtml(line, end) {
+  if (end === rawHtml) return /<\/(?:pre|script|style|textarea)>/iu.test(line);
+  return end !== untilBlank && line.includes(end);
+}
+
+function blockRows(lines, rows, strict = false) {
   let fence = '';
   let fenceIndent = 0;
   let listIndent = 0;
   let lazy = false;
   let htmlEnd = '';
+  let terminator = '';
+  let paragraph = false;
   let ticks = 0;
   return lines.map((source, i) => {
     const line = source.endsWith('\r') ? source.slice(0, -1) : source;
     const blank = /^[ \t]*$/u.test(line);
     const indent = line.match(/^ */u)[0].length;
+    const inParagraph = paragraph;
+    paragraph = false;
+    if (terminator === untilBlank && blank) terminator = '';
+    if (terminator) {
+      if (endsHtml(line, terminator)) terminator = '';
+      return protectedRow;
+    }
     if (fence && fenceIndent && !blank && indent < fenceIndent) fence = '';
     if (fence) {
       const marker = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(line.slice(fenceIndent));
@@ -165,15 +201,23 @@ function blockRows(lines, rows) {
     if (list) listIndent = list[1].length;
     else if (indent < listIndent) listIndent = 0;
     const body = line.slice(listIndent);
-    const marker = /^ {0,3}(`{3,}|~{3,})([\s\S]*)$/u.exec(body);
-    if (marker && !(marker[1][0] === '`' && marker[2].includes('`'))) {
+    const marker = fencePrefix.exec(body);
+    if (marker && !(marker[1][0] === '`' && body.includes('`', marker[0].length))) {
       fence = marker[1];
       fenceIndent = listIndent;
       ticks = 0;
       lazy = false;
       return protectedRow;
     }
-    if (/<!--|<pre(?=[\s/>]|$)/iu.test(line)) {
+    if (strict) {
+      const end = htmlTerminator(body, inParagraph);
+      if (end) {
+        if (!endsHtml(body, end)) terminator = end;
+        ticks = 0;
+        return protectedRow;
+      }
+    }
+    if (!strict && /<!--|<pre(?=[\s/>]|$)/iu.test(line)) {
       htmlEnd = htmlBlockEnd(line, '');
       ticks = 0;
       return protectedRow;
@@ -183,7 +227,8 @@ function blockRows(lines, rows) {
       lazy = false;
       return protectedRow;
     }
-    if (list || /^ *>/.test(line)) lazy = true;
+    if (list || (strict && listIndent) || /^ *>/.test(line)) lazy = true;
+    paragraph = true;
     const code = inlineCode(line, ticks);
     ticks = code.ticks;
     if (lazy || listIndent || code.uncertain) return line.includes('|') ? unfinished : protectedRow;
@@ -191,12 +236,47 @@ function blockRows(lines, rows) {
   });
 }
 
+// A standalone delimiter must separate complete inline fragments. Brackets or
+// a code span spanning two apparent cells cannot prove that boundary.
+const brackets = new Map([['(', ')'], ['[', ']'], ['<', '>']]);
+function completeCell({ text }) {
+  if (inlineCode(text, 0).uncertain) return false;
+  const stack = [];
+  for (const match of text.matchAll(/\\[\s\S]|[()[\]<>]/gu)) {
+    const ch = match[0];
+    if (brackets.has(ch)) stack.push(brackets.get(ch));
+    else if (ch.length === 1 && stack.pop() !== ch) return false;
+  }
+  return stack.length === 0;
+}
+
+function isolatedRows(lines, rows) {
+  const isolated = new Uint8Array(lines.length);
+  const blank = line => line === undefined || /^[ \t]*$/u.test(line);
+  for (let i = 0; i < lines.length;) {
+    if (!lines[i].includes('|')) { i++; continue; }
+    const start = i;
+    let eligible = blank(lines[start - 1]);
+    do {
+      const row = rows[i++];
+      eligible &&= row?.bounded && row.padded && !row.separator && row.cells.every(completeCell);
+    } while (i < lines.length && lines[i].includes('|'));
+    if (eligible && blank(lines[i])) isolated.fill(1, start, i);
+  }
+  return isolated;
+}
+
 export function tableRows(lines) {
+  if (!lines.some(line => line.includes('|'))) return lines.map(() => []);
   const rows = lines.map(readRow);
+  // The two historical passes only cap eligibility. New HTML/fence boundaries
+  // and the original header width can otherwise expose previously skipped cells.
   const ceiling = previousLimits(lines, rows);
-  const limits = tableLimits(blockRows(lines, rows));
+  const previous = tableLimits(blockRows(lines, rows));
+  const blocks = blockRows(lines, rows, true);
+  const limits = tableLimits(blocks, isolatedRows(lines, blocks));
   return rows.map((row, i) => {
-    const limit = Math.min(limits[i], ceiling[i]);
+    const limit = Math.min(limits[i], previous[i], ceiling[i]);
     if (!limit) return [];
     // Inspect the next nonempty cell even if it overflows the header. A reverse
     // pass handles long runs of empty cells without repeatedly scanning ahead.

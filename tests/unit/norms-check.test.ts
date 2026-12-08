@@ -464,8 +464,9 @@ describe('bounded table integer ranges', () => {
     },
   );
 
-  it.each(['', '---', '문자 \\| 예시', '`a|b`'])('resumes after a line without a delimiter %j', end => {
-    expect(hits([head, '|===|===|', end, row].join('\n'))).toHaveLength(0);
+  it.each(['', '---', '문자 \\| 예시', '`a|b`'])('resumes at an isolated row after %j', end => {
+    expect(hits([head, '|===|===|', end, row].join('\n'))).toHaveLength(end ? 1 : 0);
+    expect(hits([head, '|===|===|', end, '', row].join('\n'))).toHaveLength(0);
   });
 
   it('resumes at a verified fresh header and excludes overflow cells', () => {
@@ -474,8 +475,8 @@ describe('bounded table integer ranges', () => {
   });
 
   it.each(['```', '~~~~'])('keeps the baseline warning until the matching fence closes %s', fence => {
-    expect(hits([fence, row, fence.slice(1), row, fence, row].join('\n')))
-      .toMatchObject([{ line: 2, col: 10 }, { line: 4, col: 10 }]);
+    expect(hits([fence, row, fence.slice(1), row, fence, row, '', row].join('\n')))
+      .toMatchObject([{ line: 2, col: 10 }, { line: 4, col: 10 }, { line: 6, col: 10 }]);
   });
 
   it.each(['  ', '    ', '- '])('preserves protected prefixes %j', prefix => {
@@ -593,5 +594,94 @@ describe('fix1a baseline warnings', () => {
     '09 continued clause %s', tail => keep(row + ' ' + tail + ' |'));
   it.each(['－', '─', '—'])('10 reject non-hyphen separator %s', dash => {
     keep(row + ' 머리 |', `|${dash}|${dash}|`, '| 가 | 나 |', row);
+  });
+});
+describe('fix1a r2 baseline warnings', () => {
+  const range = '근로자 5인 이상, 10인 미만';
+  const row = '| ' + range + ' |';
+  const head = '| 구분 | 기준 |';
+  const sep = '|---|---|';
+  const overflow = '| 가 | 나 ' + row;
+  function keep(...lines: string[]) {
+    const result = checkNorms(lines.join('\n'), { checks: ['comma'] }).comma;
+    const expected = lines.flatMap((line, i) => line.includes(range)
+      ? [{ line: i + 1, col: line.indexOf('이상,') + 1, len: 3, grade: 'A', word: '이상,' }]
+      : []);
+    expect(result.counts).toEqual({ A: expected.length, B: 0 });
+    expect(result.hits).toMatchObject(expected);
+  }
+
+  it.each([
+    ['- 항목', '', '  이어지는 문단'], ['1. 항목', '', '   이어지는 문단'],
+    ['- 항목', '', '\t이어지는 문단'], ['- 가', '  - 나', '', '  바깥 항목 문단'],
+    ['-', '    이어짐'], ['1.', '   항목'], ['[^1]: 각주 설명'],
+    ['-', '   ```', '```'], ['<div>', '```', '', '```'],
+    ['<div align="center">요약</div>'], ['<script>a()</script>'], ['<br>'],
+  ])('requires isolation after %j', (...prefix) => keep(...prefix, row));
+  it.each(['===', '---', '본문'])('requires isolation before %s', next => keep(row, next));
+  it.each(['–', '−', '―', '‐', '‑', '‒', '━', 'ㅡ', 'ー', '~', '·', '.'])(
+    'rejects the entire run with unpadded cells %s', mark =>
+      keep(row + ' 머리 |', '|' + (mark.repeat(3) + '|').repeat(2), '| 가 | 나 |', row));
+  it.each([' ' + row, 'a|b', '|a|b|', '|`a|b', '    | 가 |'])(
+    'requires every row in the run to qualify %j', other => keep(row, other, row));
+  it('accepts consecutive isolated rows with a whitespace-only boundary', () => {
+    expect(checkNorms(['본문', ' \t', row, row, '', '끝'].join('\n'), { checks: ['comma'] }).comma.hits).toEqual([]);
+  });
+  it('keeps pipes inside a link destination', () => keep('| [문서](<예시' + row + '끝>) |'));
+  it('keeps a CRLF reference title', () => keep('[문서]: /x "설명\r', row + '\r', '끝"'));
+  it('keeps a multiline quotation', () => keep('「다음 예문을 인용한다.', row, '여기까지다.」'));
+  it.each([
+    [head, sep, overflow, '| - | - | - |'], [head, sep, overflow, '|---|---|---|'],
+    ['| 구분 |', '|---|', '| 가 ' + row, '| - | - |'],
+    ['구분 | 기준', '---|---', '|' + range + '|비고|', '|-|-|'],
+    [head, sep, '|가|나|' + range + '|', '|-|-|-|'],
+    [head, sep, '| 가 | 나 | 다 |', '|:-:|:-:|:-:|', overflow],
+    ['| 구분 |', '|---|', '| 가 | 나 |', '|---|---|', '| 다 ' + row],
+    [head, sep, '| 가 <!-- 메모 --> | 나 |', overflow],
+    [head, sep, '| 가 <pre>x</pre> | 나 |', overflow],
+  ])('retains the original header width %j', (...lines) => keep(...lines));
+  it.each([
+    ['<script>', '</script>'], ['  <STYLE media="all">', '</style>'], ['<textarea>', '</textarea>'],
+    ['<!-- 설명', '-->'], ['<?php', '?>'], ['<!DOCTYPE html', '>'], ['<![CDATA[', ']]>'],
+  ])('keeps an isolated run in a multiline HTML block %s', (open, close) => {
+    keep(open, '', row, '', close);
+    keep(open, '', head, sep, '| 가 ' + row, '', close);
+    expect(checkNorms([open, '', close, '', row].join('\n'), { checks: ['comma'] }).comma.hits).toEqual([]);
+  });
+  it.each(['div', 'details', 'table', 'span'])('keeps HTML content before a blank line %s', tag => {
+    keep('<' + tag + '>', row, '</' + tag + '>');
+    keep('<' + tag + '>', head, sep, '| 가 ' + row, '</' + tag + '>');
+  });
+  it('keeps the capped textarea warning', () => {
+    expect(checkNorms(['<textarea>', row, '</textarea>', '검토하였고, 결정했다.'].join('\n'),
+      { checks: ['comma'], cap: 1 }).comma).toMatchObject({
+      counts: { A: 2, B: 0 }, hits: [{ line: 2, col: 10, word: '이상,' }], truncated: true,
+    });
+  });
+  it('keeps the baseline response within the long fence scan budget', () => {
+    const input = '~'.repeat(16_000) + '\u2028x';
+    const start = performance.now();
+    expect(checkNorms(input, { checks: ['comma'] }).comma).toEqual({ counts: { A: 0, B: 0 }, hits: [] });
+    expect(performance.now() - start).toBeLessThan(150);
+  });
+});
+describe('fix1a r2 additional baseline warnings', () => {
+  const row = '| 근로자 5인 이상, 10인 미만 |';
+  it.each([['"', '"'], ['“', '”'], ['「', '」']])('requires self-contained code spans in each cell %s', (open, close) => {
+    const tick = open + '`' + close;
+    expect(checkNorms('| ' + tick + ' ' + row + ' ' + tick + ' |', { checks: ['comma'] }).comma.hits)
+      .toMatchObject([{ line: 1, col: 16, word: '이상,' }]);
+  });
+  it('keeps a formal-looking table in the second paragraph of a list item', () => {
+    const text = ['1. 적용 대상', '', '   아래 표와 같다.', '| 구분 | 기준 |', '|---|---|', '| 소규모 ' + row].join('\n');
+    expect(checkNorms(text, { checks: ['comma'] }).comma.hits).toMatchObject([{ line: 6, word: '이상,' }]);
+  });
+});
+describe('fix1a r2 block precedence baseline warnings', () => {
+  it('recognizes a real fence after an inline tag mention', () => {
+    const row = '| 근로자 5인 이상, 10인 미만 |';
+    const text = ['본문에서 `<pre>`를 설명한다.', '', '~~~설명\u2028', '</pre>', '', row, '', '~~~'].join('\n');
+    expect(checkNorms(text, { checks: ['comma'] }).comma.hits)
+      .toMatchObject([{ line: 6, col: 10, word: '이상,' }]);
   });
 });

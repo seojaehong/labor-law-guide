@@ -1,0 +1,1674 @@
+{
+  "schema": 1,
+  "mode": "quick",
+  "shardAction": "verify",
+  "inventory": {
+    "files": 114,
+    "manifestSha256": "1c5395629139f46151e87d0f8ddf2f142e7c996741658f23eaa7b0777e2fd97b"
+  },
+  "selfComparison": false,
+  "baseline": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f",
+  "candidate": "D:\\Users\\iceam\\dev\\_wt\\toego-next",
+  "shards": {
+    "fixed": {
+      "planned": 649,
+      "executed": 649,
+      "failed": 0,
+      "directions": {
+        "forward": 135,
+        "reverse": 135,
+        "text": 379
+      },
+      "elapsedSeconds": 1.5176946000000024,
+      "inputHash": "7475e63b28e6cf56c24b73cd4a7b106e7cbb740df8d9e92f62d79e9a0013dee1",
+      "resultHash": "ae2ed0483b7c58019057929c8edc966d25b18927ae52ae339b2a43df318cf779",
+      "baselineHash": "a8e67313f8e9fe1424dea7011916e8d5e32314ef9db2650bd310865040e690de"
+    },
+    "extension:comma:mixed:7": {
+      "planned": 24,
+      "executed": 24,
+      "failed": 0,
+      "directions": {
+        "forward": 12,
+        "reverse": 12
+      },
+      "elapsedSeconds": 0.08795499999999447,
+      "inputHash": "63d7c4e96071185d391b7b716bbc23d77645a0336d50e6810ca79f5cf91893b4",
+      "resultHash": "1962290f59eb5b38f111187ca251b5eb6cc9e7fdf4df2b7252f5145b052f2439",
+      "baselineHash": "246f1598fb3ed0992d126ecc225294f3fe3a21627e2a327b9579aa9296654d93"
+    },
+    "extension:colon:mixed:7": {
+      "planned": 24,
+      "executed": 24,
+      "failed": 0,
+      "directions": {
+        "forward": 12,
+        "reverse": 12
+      },
+      "elapsedSeconds": 0.09744109999999637,
+      "inputHash": "efb209dbdb9cb065a443623ed330cc274537374d6376dce27496d515f5d4ff17",
+      "resultHash": "a53f727b8b1a91807ea90c3eccc78baacbcabc66f2b8a443609ea6823e48ef2a",
+      "baselineHash": "960d027da2b558fe0dee444b1f4296104cccb1308d763ca04ac6c3dbe5167bf4"
+    },
+    "extension:lines:mixed:7": {
+      "planned": 24,
+      "executed": 24,
+      "failed": 0,
+      "directions": {
+        "forward": 12,
+        "reverse": 12
+      },
+      "elapsedSeconds": 0.061218300000000454,
+      "inputHash": "9de56025b5b26aa0f80232692497228fa7bc4bc546d20e0ba4eb26b04e968805",
+      "resultHash": "8409ce218356d6caeaa6f7266c22133f16b71460bfd24822457bbbbbd856d4b3",
+      "baselineHash": "0f2a3664d6415b890df10d7bd042cbeb5b973b14d1ee3184b47dab7fadeacbc6"
+    },
+    "extension:numbered:mixed:7": {
+      "planned": 24,
+      "executed": 24,
+      "failed": 0,
+      "directions": {
+        "forward": 12,
+        "reverse": 12
+      },
+      "elapsedSeconds": 0.0831160000000018,
+      "inputHash": "22e171e706eb9a0c40e24c94172d4f3e0e30434e914f3e67b78452041b3bea1b",
+      "resultHash": "7de061d5f34081a95682f6f980336e4532cb31e89a01a208adcecc6171aa140b",
+      "baselineHash": "0e291725ac5b0fa1f8e3f5634832e8ae232fa5de56e2eaed150e9903461262f6"
+    },
+    "extension:sentences:mixed:7": {
+      "planned": 24,
+      "executed": 24,
+      "failed": 0,
+      "directions": {
+        "forward": 12,
+        "reverse": 12
+      },
+      "elapsedSeconds": 0.04958860000000277,
+      "inputHash": "049a755bd4ad3f3604f6d430aff0f96e6f15603fa7f7891ce8fd69e983d381e2",
+      "resultHash": "4d5b68efeb16c56aafe7dbcf4191fce74544c9d452989f3a85415ce43758331b",
+      "baselineHash": "8ccc5437c7046d7904b6b77d6ecaa8dc81f1b4bcbad4ff7ad569ca991d696d41"
+    },
+    "extension:table:mixed:7": {
+      "planned": 24,
+      "executed": 24,
+      "failed": 0,
+      "directions": {
+        "forward": 12,
+        "reverse": 12
+      },
+      "elapsedSeconds": 0.048478199999997744,
+      "inputHash": "0825ec2d11704a5c532f611e8d30a8c75ef01e589953c50e7b8cb3ac662d1414",
+      "resultHash": "a7b2f5c36061529b73dbd44450ebfd78fd4188db6edc31b803562eeae56ca697",
+      "baselineHash": "9706a9186d8d7f053be8d48db7cea95f49aea1a128911117f3f622c0fad4cc7a"
+    },
+    "rw_fuzz.mjs:comma:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.019662199999998846,
+      "inputHash": "ad2d5c90ecb2bc5360234a3667d033a92b00742f583d7f70cd4f0469675c7e2a",
+      "resultHash": "d6c60d475267acd8380e6c3fccde01246ce430374a25d1177cdce5025177d447",
+      "baselineHash": "afabe1eb35769caf219d3c39344d611d38ffd47cc725eed78e32c0a1b6ca03bf"
+    },
+    "rw_fuzz.mjs:and:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.01803229999999894,
+      "inputHash": "95d91a322f0a43c8f329354397d9ed8d45374b0177314ae6ade386698d5fd69c",
+      "resultHash": "0fa17ff6d3e8c1829ff41b2224f3ba92f047ed62b811368201a23a6b95f6a2db",
+      "baselineHash": "bb9c0252527d67cde5e2d91f45d75dae62c6ff12c30edbcde6da4477ddcbd934"
+    },
+    "rw_fuzz.mjs:lines:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.021593300000000454,
+      "inputHash": "141a65d41b1cc1025c7f009f8283038044e1a0cf3e072aab7cf762bb2ca55935",
+      "resultHash": "d3964f58a7ec392ed12a349d7ff438a4f768a0bd7063fc2345c85792eaee44bb",
+      "baselineHash": "e2a1b985eb048b4b87f465a5fc202c8b84517e4dac64c97e773454fa091bbc78"
+    },
+    "rw_fuzz.mjs:bullets:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.02127019999999902,
+      "inputHash": "a86ea5b084e0e586be4ce8d529677e04db0aa6146e5df55593da731a4096290a",
+      "resultHash": "b4ea9b3434059386df4efb932f238e8f89717d2a465be6074811ab0dd6cbce38",
+      "baselineHash": "7ef7830703a6a91dd5f14e665d0d214e6ea2b562ebba445c71fdfbd30c64f6df"
+    },
+    "rw_fuzz.mjs:sentences:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.03661130000000412,
+      "inputHash": "e0dcc2b333b6ac2c7dea708b52bb73b0a7bbb93a26f509bcb2ee9211b75f4993",
+      "resultHash": "66cfdf21be5fd25e484049b53a509b58ae8a546dabc3d4fc9c51bff5e2d0845e",
+      "baselineHash": "1bc6e96ce5c9faa5d3a4ee11c01354d990ca683b3299ff7699a256f5381962cd"
+    },
+    "rw_fuzz.mjs:table:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.022840500000005703,
+      "inputHash": "eba2d7a99aca30bf46ceca00bfbac48b507dc01a4221b9032ccf125b3d3d1fcf",
+      "resultHash": "52625f21577eda3c6c8ac3dba57a244a82b309e57dad4793254be660f44697d3",
+      "baselineHash": "4e0ab0addac74d374dc073b33b1a86e07dc26b7f53adf5a055a916c649afb208"
+    },
+    "rw_fuzz2.mjs:comma:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.018931500000006055,
+      "inputHash": "ff8e9a0e461987232e63cf8d73b5c4795c08f4e7b00acfa60379e42dea7c849a",
+      "resultHash": "ea470283e2bfe1da304faf3e1a3224cf1cbfae8d2964b1a9b74468b2a5f6b6b5",
+      "baselineHash": "10ee50ddef99c89b55edfaa80a4690a37f88b950abcfb7d9def75e483ef39a84"
+    },
+    "rw_fuzz2.mjs:and:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.019716200000002574,
+      "inputHash": "b953e5e4a21c786a7bc2bc8371787dbc164e35f05eb942bd6b30abc4fdcdf169",
+      "resultHash": "8f1e899e02c93e521991b4dadd068ef5ee0d154ce598d8cb80409d8da47b501f",
+      "baselineHash": "1032754e1e2505c49d0da1df735bcbd8f567dbf168c1cbbe7eec329985dca908"
+    },
+    "rw_fuzz2.mjs:lines:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.023952799999999115,
+      "inputHash": "d7a2379c1ea02254efcaa34fe4cf808a66f09a357cf86836d5722ab201d5bce4",
+      "resultHash": "e7f0b60e82baf2a1d01ea9bfd83e6420703aee4e45dce56852f731d383b27efd",
+      "baselineHash": "3eb51ca5bd422adc74cf0dd6efabfc10faf287b9a5d7ae3cd78100b26c3e977f"
+    },
+    "rw_fuzz2.mjs:bullets:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.02226289999999426,
+      "inputHash": "11aa412cf7263bb33afd5eb97edf173e747b1854f480d32abf491208334b685d",
+      "resultHash": "ea773e86fe023579a544ad8987eac496adb09b64553d058cf0fb60e5a2696b12",
+      "baselineHash": "dc044926f76df2b0812731e5073a050f9d7a54534a87b886e874d4cd932e87ac"
+    },
+    "rw_fuzz2.mjs:sentences:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.019773599999993167,
+      "inputHash": "97e30fe688a0edf938962e1a754632309efb84fd2708f65657ec089f1da3af13",
+      "resultHash": "0c40a71c280abe9df642295aa130703e4dc8f03e9022f17615e22392b37fc26a",
+      "baselineHash": "61202b3241250d6080aea962ce57e846c1589def19b0b2c27f523bedef51e157"
+    },
+    "rw_fuzz2.mjs:table:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.02246429999999964,
+      "inputHash": "82c5efeee8a955ebae487051deeb132b41902f5aed6b06fabdb155bd6ba2141f",
+      "resultHash": "7bc9464e7f501c00ae6026b25a9635b7ebeda4bd1d5dfc45cf71d6f20fe78409",
+      "baselineHash": "1a51998318988134b05a877f0a63a35777168bc8b9bc6f258d875e8d3e7243ac"
+    },
+    "rw_fuzz3.mjs:comma:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.018876900000002934,
+      "inputHash": "513b32b22ef5b161c46b634b697bfa0ec08f73e235c9b9ce164d5e96d017650d",
+      "resultHash": "6a9acaf9ee468c3a12c9cfc61ba47c01f7494bdc75a2495e63ed12ad9f28cdff",
+      "baselineHash": "668fc5437b9e104e0521f8200b9859849d749090b344268f7586452f79948b4b"
+    },
+    "rw_fuzz3.mjs:and:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.018417099999998753,
+      "inputHash": "71f553681c245fdba6d5967fd4f99485bf2fb4f72a4ea5335193543c53488bd9",
+      "resultHash": "5a998ce80229a49ee0ff387918f02879a4b30d4d29e9246082b2e40884937bff",
+      "baselineHash": "e34fa1d01f43e1a81326930e18f6875303df17d620482d8f8c0ba284ec72b99c"
+    },
+    "rw_fuzz3.mjs:lines:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.045633499999996274,
+      "inputHash": "2e1b4e8211d1e7716188a4d884c1c285122f57a2a43de8eb8c868b88f7614c05",
+      "resultHash": "75cd2bd20e4c08bd346a259ecffea9f47e01ac306a1f0d4f4e26f4a6852fb8b3",
+      "baselineHash": "5a036f7db013d2ef8a8cbc4c2fc8e8c7e37956af3e9fa9f2d260c78ca92c9c6b"
+    },
+    "rw_fuzz3.mjs:bullets:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.01904149999999936,
+      "inputHash": "60e5564bcf2d5199cfe4f12e2049281692ee482a16bd288f90b0b3c58fedb033",
+      "resultHash": "2feab142c89a0a1929342b8f9c287108c4cccc1abf1e447e04442b36b0aef716",
+      "baselineHash": "58a1d02523320daf997189830414e1007e77b1627af6adf2d71daf5372a1871c"
+    },
+    "rw_fuzz3.mjs:sentences:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.01916370000000461,
+      "inputHash": "ff77a199fa14ff068b9cda10215787728f90d17f11ecabe90f0e26bfe4a7d0fc",
+      "resultHash": "b20f4f0a43d9b8b59e046ef39c72c46750eec3678d3ed80b2108467ddabe41bb",
+      "baselineHash": "9b0c0778b10fcc727339490de3bf0ab0eb77608fb90622879a273e4c3d4646de"
+    },
+    "rw_fuzz3.mjs:table:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.019365600000004632,
+      "inputHash": "1d3b8fd752385debbed211b6152a722627bdee8e14059ffc2e87bc35ef58b766",
+      "resultHash": "2fe896b1665cbe8704069467f7f19e2af10ed4a4382a5987895ac2109959ca7c",
+      "baselineHash": "45ca710245dd2e5b653000d28da6f3635d78f0d0b34296535bfae63a987ff574"
+    },
+    "rw_fuzz4.mjs:comma:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.0255596000000005,
+      "inputHash": "14eaf236bb0809c5c540a83b6d83e9cbc4886f91a4a36c44a48f50d982710011",
+      "resultHash": "a2dbb095569e9801aff233c2a986446566d661d11cdab6417a2ab8e84fac7888",
+      "baselineHash": "8cecdd1278f3706d22cdf764bda2b2c5a34ebb54767bd650ada8ab48ba9382b2"
+    },
+    "rw_fuzz4.mjs:comma:uni:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.01942639999999665,
+      "inputHash": "af8c522229aed0efeda42c908733121f3d391f81e4e57f1aceb12fa248a73f20",
+      "resultHash": "f9aa20e0b0d598862f217548b6e4e9b9c9d7b18f6f0a7fde98df33ffffcb3f65",
+      "baselineHash": "1fd7e10084bd097616d96082568ce916d08e96d15b1043b86bcc31070e42799d"
+    },
+    "rw_fuzz4.mjs:and:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.01883060000000114,
+      "inputHash": "453dbc3a2ded009fa58bdae9a86d25ef751f902e1864a62e4c47efe6d18903d4",
+      "resultHash": "847e15dbe08b52e296a087952d073ffd8a94e8757c3d459a38e5b3c8e94c61da",
+      "baselineHash": "3c731c23239d98aa9c545edbea5af8aac7725c09ccb225ec34bb66bba00b0aa5"
+    },
+    "rw_fuzz4.mjs:and:uni:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.018939699999995355,
+      "inputHash": "cc76306c5483fdd467d7973dc2b00ad1c49c504a8a1dfb212df8fb16ede8f10e",
+      "resultHash": "98a1514ff239d3b55041c3f414ee04c74fefa91f626e4b432636ea3315779787",
+      "baselineHash": "17f7908f20597d2137249547221395b7603f6612d6c342039968adc26b049e0e"
+    },
+    "rw_fuzz4.mjs:lines:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.0313975999999966,
+      "inputHash": "42149a89784692494f39560e9171d8de5b0cfc1257fe459c3177997cbec64640",
+      "resultHash": "ea372986d69758bcc2979e4718a20068da12e3014132d72f08b19355e9966b4d",
+      "baselineHash": "9c64fbebbd65eda071d937a4dc3544babe6e912a216c3485c989439c96015769"
+    },
+    "rw_fuzz4.mjs:lines:uni:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.035193299999999,
+      "inputHash": "9d1c7ccfbc027451c39e82b5d9cc9c4761268c8d6965aa8b1d2cbfa7dbd54d07",
+      "resultHash": "94bde6f7ee8c1b33976d61bdd3c95f01c8f97e7ead2934f239dd597e09d76b8f",
+      "baselineHash": "45c9ea456da96035c8045cb86e6809d2235e7e44d8a9afa5cfb5191ecc4bef63"
+    },
+    "rw_fuzz4.mjs:bullets:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.023404799999996614,
+      "inputHash": "861b3ec745f62564bc981746dba05730b50c3d81be02b8b841ef506367962dcb",
+      "resultHash": "e92292810334a5f26d82f317d337d147e1232d620b4147682e16b8ed03e44031",
+      "baselineHash": "053f35071cc69bfc24ecbc3e73da37b1386c5144e6bbea2054b8f8c14852b459"
+    },
+    "rw_fuzz4.mjs:bullets:uni:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.026988499999999475,
+      "inputHash": "a1f3f2351b3b4d37aa6b8976ad4c9b59b8641fc52026a3318634abb8c5e8055e",
+      "resultHash": "795fc7e501e451237613c6042f2739375e52477e60f0e4b2f93a91d6e874d606",
+      "baselineHash": "6d41733a02c23a306f17ebf99af4de8fce26fcc56a1eeff1048487ae5dec35f6"
+    },
+    "rw_fuzz4.mjs:sentences:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.02698649999999907,
+      "inputHash": "300b88325ad315496239cc7fd45d2fe264732cb7623b767a45bded639042a00a",
+      "resultHash": "f7e9ed9b278463b0bf01ccef42e75a548ceee73aa0fbdb8a7ddeec9a9f658ed6",
+      "baselineHash": "a8ead5589b25944cec44c0e5bd41bbd30f5b5bd94f1df1f320fd21e5a5b297ba"
+    },
+    "rw_fuzz4.mjs:sentences:uni:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.03800140000000101,
+      "inputHash": "65f97e56dbc49cd5668e33531e7daa980260e0f85e6f843cffd09be33ef2218b",
+      "resultHash": "d6dc8bff64c7c0fa367533efc1531a80cfaf3e4aae5d1dbdb2bdc6b22dc61a1c",
+      "baselineHash": "75c8a57e77879c6354d5c626cf93108b0064b4e34dda14fd081ac17cf302eb33"
+    },
+    "rw_fuzz4.mjs:table:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.02252190000000701,
+      "inputHash": "4024806ce7071b4b85782d1ba4fcec6564969ded4226e4073983ebdc500a2cc5",
+      "resultHash": "5bc17aeb2fa474c8c8c066a83f43da997b680fd8d38d6273747c64a6513182df",
+      "baselineHash": "a3cc3cbda56ffc788509b92ed2396b1ee665dbf34d0ace6f681c0002dca9250a"
+    },
+    "rw_fuzz4.mjs:table:uni:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.05117150000000402,
+      "inputHash": "46c5e7299274c284436bf673c861c1e5c2faede1c4cc94909cbb6e1f4eeb86c4",
+      "resultHash": "ab2df24e5e9cee6ba5d45b2d01614883785aa1e5beae9ac0ade7a766d156eb53",
+      "baselineHash": "f3d9e833732e98df8e24d1c87db108de752fe0704cc4f5e15480ed1e1451ad65"
+    },
+    "historic:comma:mixed:7": {
+      "planned": 192,
+      "executed": 192,
+      "failed": 0,
+      "directions": {
+        "forward": 96,
+        "reverse": 96
+      },
+      "elapsedSeconds": 0.5382216999999946,
+      "inputHash": "99f4e7a60b561a538af8e8f39f090b3159865375a3dc22e33c730ba367c54834",
+      "resultHash": "776636a920c9fa3c6f5e6674916dd021c26dd8773057d891d8a8bc8e7fe8dca7",
+      "baselineHash": "46dcd639fb1e63354c3d621a79ccb2f9f5295bd9f040653cc6d1f5fc4c55e52b"
+    },
+    "historic:comma:mixed:40": {
+      "planned": 192,
+      "executed": 192,
+      "failed": 0,
+      "directions": {
+        "forward": 96,
+        "reverse": 96
+      },
+      "elapsedSeconds": 0.4423009999999995,
+      "inputHash": "f4bc809984cd1b20465b84f5b183383dc187cad44bc219cd5f0d0e65c31e2341",
+      "resultHash": "d0efa8ece1397fa2157c05ddb2b14cc0ca2ca0abb6ee67856a38e60959d14892",
+      "baselineHash": "a5bab724ea3ce0cd2dd9b348d1c2d832c44694f238267432e6da66fbc71e5d63"
+    },
+    "historic:comma:mixed:69": {
+      "planned": 192,
+      "executed": 192,
+      "failed": 0,
+      "directions": {
+        "forward": 96,
+        "reverse": 96
+      },
+      "elapsedSeconds": 0.507024599999997,
+      "inputHash": "be7a553a064a31a628d8873d76ef2a29e768eec99c8778738fdedc95ec352986",
+      "resultHash": "2a20000927ebbba83730f6cc195231b12afabaef1e9e6de4512d822dec492608",
+      "baselineHash": "bf881cf1672445878acc6b8cd2565e90753eb92f07a034c4e93dfd7d6f2cfdb8"
+    },
+    "fz:all:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.022863400000002,
+      "inputHash": "5f5c2e5043857e5f466454323f6c586f7575203da70c0b130d4e676a5d933471",
+      "resultHash": "38573861d8e8b6416c4264941a5d2e83a4fc777c66a58883743c9cc7dc72b84d",
+      "baselineHash": "5d17cffc6cbac9a75c67b10de15448586ae54e780cac6fa4a31ce75bbbdce263"
+    },
+    "fz2:line:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.021037600000003296,
+      "inputHash": "6e7fd707b32b94874d425f8d051f9567592b4abf29f90148b6729da69268a183",
+      "resultHash": "146ce031b830622863616ada27a2bc2ac67a4e0c7db5cac2976440ff39af6c6b",
+      "baselineHash": "fd40f7ae5ff1a9150f7f43ac0768ecd16e4fd2bef7803ffaf632d14c764429be"
+    },
+    "fz2:sent:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.02058520000000135,
+      "inputHash": "84cfd1c129def496060cf19732024c4082fe53aeef48097bb810b9240c82949a",
+      "resultHash": "611077c20db92d0309dbb84496e268ad2e76ab32a205c4392518ac82e6a2ee15",
+      "baselineHash": "0974be7140515fcaabbcb64a5d592b48d4f2d8fb6656212e38a5e8f3d2306923"
+    },
+    "fz2:table:mixed:7": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.021214899999999034,
+      "inputHash": "29c7c18229c9b25450763d5a4926f7f0cd9fe07aa9d55cbf2b56db314308b883",
+      "resultHash": "50a02dae6cdc458457f39521cad33c9d6cb09d28bfbab69259e70033e2db2d4f",
+      "baselineHash": "ca5a276e4a12b2ac2dfc263e4ea4ad6b97baf456f7caa19408f7d8db84327dba"
+    },
+    "fz2:line:mixed:42": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.021725699999995414,
+      "inputHash": "bdf314b4f49bbae5cc200b0ae2640a3e1d7b1e71645e42c1e68f7e069830a17c",
+      "resultHash": "05801fdc8a1d283ceab4b7e1910ca32e6908403972af778095911e6a3fb7fb54",
+      "baselineHash": "6e0633262bd35d397be138c19a7b57bdcb5c5caeb33dd6309da997c8c352fe1f"
+    },
+    "fz2:sent:mixed:42": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.020335999999995694,
+      "inputHash": "5b57e56cc7d8dfd11f05ca04f856fe2e28cf0438385f5122e9ad8cb830eebde3",
+      "resultHash": "b63e04ef718e96f69675c92f175da72c6ac8bc6298f03879ca3e60961d024ff5",
+      "baselineHash": "9e63107d6d6e0aff94f4f1da4d97e1d37414e852d930be68cf2abab02e693783"
+    },
+    "fz2:table:mixed:42": {
+      "planned": 12,
+      "executed": 12,
+      "failed": 0,
+      "directions": {
+        "forward": 12
+      },
+      "elapsedSeconds": 0.02094690000000264,
+      "inputHash": "084846ca51ccaee7318480c5b860caa94d8ebe73ed80c918dfbb1afa4689c2df",
+      "resultHash": "4fb5fb3ac0daa6846591bff58ca743642c945e5821e6ec5cd6e53299328ae1d1",
+      "baselineHash": "4c9992bf4547eeff7c4fe3c44f8787fcbd00192047698d9246db5bf3b84252ac"
+    },
+    "fuzz:amount:mixed:11": {
+      "planned": 62,
+      "executed": 62,
+      "failed": 0,
+      "directions": {
+        "forward": 31,
+        "reverse": 31
+      },
+      "elapsedSeconds": 0.14311720000000058,
+      "inputHash": "5310c7b62a9d6e7ebc6db32a3ebb449b09f414066373997385c87481eb935608",
+      "resultHash": "659b0e90e488ea84d93e4d7c6e8d73f949d552005fe47a098640a7268fd7993b",
+      "baselineHash": "4f5d9c632390372306a5ac77bf4b8f5e05f1d7f6d402b35838a9c8f60cbb6993"
+    },
+    "fuzz:norms:23": {
+      "planned": 96,
+      "executed": 96,
+      "failed": 0,
+      "directions": {
+        "text": 96
+      },
+      "elapsedSeconds": 0.044086999999999536,
+      "inputHash": "d08461a4d3806fe5197f9b50683b7fa6743d31691f98f5adb4983d2931c08ccb",
+      "resultHash": "f3360a046bf9009d0167d6325047a8adaa3ba26332c6c5bf52b9087144b75896",
+      "baselineHash": "4cb3cb322d8085a233395853f1e4dc7e3214413e98f422f77b102e4512ec92dc"
+    }
+  },
+  "planned": 1971,
+  "executed": 1971,
+  "missing": 0,
+  "extra": 0,
+  "directions": {
+    "forward": 970,
+    "reverse": 526,
+    "text": 475
+  },
+  "distinctPairs": 1206,
+  "unreadable": 0,
+  "conflicts": 0,
+  "regressions": 0,
+  "byteDifferences": 68,
+  "improvements": 68,
+  "ambiguous": 156,
+  "knownLimits": 16,
+  "mutations": [
+    {
+      "name": "changed-pair",
+      "row": "R1.3:forward",
+      "detected": true,
+      "reason": "R1.3:forward: candidate bytes differ from the allowed public response",
+      "controlHash": "48a29fadeceb4d0a2ac09f2e843308981b9bafd5158bf267baad3815cc79bedf",
+      "replacementHash": "7751f5ca9bf25e379864d3b946a45810558a4a5e12c9a4d8896578a8e09e2b4a",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.2653,
+          "percent": 26.5
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 3,
+              "after": 2
+            },
+            "changes": [
+              {
+                "kind": "changed",
+                "line": {
+                  "before": 1,
+                  "after": 1
+                },
+                "before": "식대 1,000원, 교통비 500원, 간식비 1000원",
+                "after": "식대 1,000원, 교통비 700원",
+                "value": {
+                  "before": "500원",
+                  "after": "1,000원"
+                }
+              },
+              {
+                "kind": "removed",
+                "line": {
+                  "before": 1,
+                  "after": null
+                },
+                "before": "…0원, 교통비 500원, 간식비 1000원",
+                "value": {
+                  "before": "1000원"
+                }
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "erase-protected-33",
+      "row": "N1.65",
+      "detected": true,
+      "reason": "N1.65: candidate bytes differ from the allowed public response",
+      "controlHash": "7aa1d96cff0d67a46765b4234b51096eab8120c9e86dece3d10002a2df7cd197",
+      "replacementHash": "d3e23fad021e4453f600ff44d4c52042943ebfcdebda0b56640a09aa9400667b",
+      "candidateReplacement": {
+        "ok": true,
+        "comma": {
+          "counts": {
+            "A": 0,
+            "B": 0
+          },
+          "hits": []
+        }
+      }
+    },
+    {
+      "name": "wrong-line",
+      "row": "QA.G1f:forward",
+      "detected": true,
+      "reason": "QA.G1f:forward: candidate bytes differ from the allowed public response",
+      "controlHash": "128a80189bd66e3773d31f13e3a14d390b9042cf835e34ba80bef0920d34d52a",
+      "replacementHash": "e9fd98b454dd7141ec6ffd3e466aaa1f256af86366b00374e2a2a47590ca1597",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.2222,
+          "percent": 22.2
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 3,
+              "after": 4
+            },
+            "changes": [
+              {
+                "kind": "added",
+                "line": {
+                  "before": null,
+                  "after": 1
+                },
+                "after": "| 월 야간수당 1,000 원 |",
+                "value": {
+                  "after": "1,000 원"
+                }
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-candidate",
+      "row": "QA.R4:forward",
+      "detected": true,
+      "reason": "QA.R4:forward: candidate bytes differ from the allowed public response",
+      "controlHash": "4a8a4efa410feafb3418a169508e326bbbfa79d30f01ade038d0eef774aedbfc",
+      "replacementHash": "0535e400c8730135f716bde6ad449e99d2e8bd8f249dc3d3c92212932163699c",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.3809,
+          "percent": 38,
+          "level": "경고"
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 2,
+              "after": 1
+            },
+            "changes": [
+              {
+                "kind": "removed",
+                "line": {
+                  "before": 1,
+                  "after": null
+                },
+                "before": "…액 1,000원, 간식비 지급액 1000원",
+                "value": {
+                  "before": "1000원"
+                },
+                "ambiguous": true,
+                "candidates": [
+                  {
+                    "side": "before",
+                    "line": 1,
+                    "start": 7,
+                    "end": 13,
+                    "value": "1,000원",
+                    "excerpt": "식대 지급액 1,000원, 간식비 지급액 1000원"
+                  }
+                ]
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "extended-excerpt",
+      "row": "QA.R4:forward",
+      "detected": true,
+      "reason": "QA.R4:forward: candidate bytes differ from the allowed public response",
+      "controlHash": "4a8a4efa410feafb3418a169508e326bbbfa79d30f01ade038d0eef774aedbfc",
+      "replacementHash": "07100606423f30d09392f927e39dc96d995345fbbbc96890c313954447117341",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.3809,
+          "percent": 38,
+          "level": "경고"
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 2,
+              "after": 1
+            },
+            "changes": [
+              {
+                "kind": "removed",
+                "line": {
+                  "before": 1,
+                  "after": null
+                },
+                "before": "식대 지급액 1,000원, 간식비 지급액 1000원",
+                "value": {
+                  "before": "1000원"
+                },
+                "ambiguous": true,
+                "candidates": [
+                  {
+                    "side": "before",
+                    "line": 1,
+                    "start": 7,
+                    "end": 13,
+                    "value": "1,000원",
+                    "excerpt": "식대 지급액 1,000원, 간식비 지급액 1000원"
+                  },
+                  {
+                    "side": "before",
+                    "line": 1,
+                    "start": 23,
+                    "end": 28,
+                    "value": "1000원",
+                    "excerpt": "…액 1,000원, 간식비 지급액 1000원"
+                  }
+                ]
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "wrong-companion",
+      "row": "R2.4:forward",
+      "detected": true,
+      "reason": "R2.4:forward: candidate bytes differ from the allowed public response",
+      "controlHash": "5bcc150fa811aa0cd5da00b05c52e5b66a739ad5612a6e40a420eb1afd180df7",
+      "replacementHash": "a865b00a83f173d87d590cc098d3a7afad9270b4fbe495e5a61e8947ce8ecb6d",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.4,
+          "percent": 40,
+          "level": "경고"
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 3,
+              "after": 2
+            },
+            "changes": [
+              {
+                "kind": "changed",
+                "line": {
+                  "before": 1,
+                  "after": 1
+                },
+                "before": "식대 1,000원, 간식비 1000원, 교통비 500원",
+                "after": "교통비 700원, 간식비 1,000원",
+                "value": {
+                  "before": "1000원",
+                  "after": "700원"
+                }
+              },
+              {
+                "kind": "removed",
+                "line": {
+                  "before": 1,
+                  "after": null
+                },
+                "before": "…원, 간식비 1000원, 교통비 500원",
+                "value": {
+                  "before": "500원"
+                },
+                "ambiguous": true,
+                "candidates": [
+                  {
+                    "side": "before",
+                    "line": 1,
+                    "start": 3,
+                    "end": 9,
+                    "value": "1,000원",
+                    "excerpt": "식대 1,000원, 간식비 1000원, 교통비 5…",
+                    "companionChanges": [
+                      {
+                        "before": {
+                          "side": "before",
+                          "line": 1,
+                          "start": 26,
+                          "end": 30,
+                          "value": "500원",
+                          "excerpt": "…원, 간식비 1000원, 교통비 500원"
+                        },
+                        "after": {
+                          "side": "after",
+                          "line": 1,
+                          "start": 14,
+                          "end": 20,
+                          "value": "1,000원",
+                          "excerpt": "교통비 700원, 간식비 1,000원"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "side": "before",
+                    "line": 1,
+                    "start": 15,
+                    "end": 20,
+                    "value": "1000원",
+                    "excerpt": "식대 1,000원, 간식비 1000원, 교통비 500원",
+                    "companionChanges": [
+                      {
+                        "before": {
+                          "side": "before",
+                          "line": 1,
+                          "start": 26,
+                          "end": 30,
+                          "value": "500원",
+                          "excerpt": "…원, 간식비 1000원, 교통비 500원"
+                        },
+                        "after": {
+                          "side": "after",
+                          "line": 1,
+                          "start": 4,
+                          "end": 8,
+                          "value": "700원",
+                          "excerpt": "교통비 700원, 간식비 1,000원"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "crossing-correction",
+      "row": "NEW.cross1:forward",
+      "detected": true,
+      "reason": "NEW.cross1:forward: candidate bytes differ from the allowed public response",
+      "controlHash": "ed93647752aec30ead4d1d9fc307de3dcdc6e5379a37e3970f0369ce588155b3",
+      "replacementHash": "83c5328ab85e4fe134c4678f08560a0d11a8b2b8f9df52e69904f5d4365c63e2",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.1555,
+          "percent": 15.5
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 4,
+              "after": 3
+            },
+            "changes": [
+              {
+                "kind": "removed",
+                "line": {
+                  "before": 1,
+                  "after": null
+                },
+                "before": "…비 지급액 2,000원, 간식비 500원, 보관료 지급액 1,000원, …",
+                "value": {
+                  "before": "500원"
+                }
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "ambiguous-single",
+      "row": "extension:comma:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:0:forward",
+      "detected": true,
+      "reason": "public response does not describe the complete minimum history",
+      "controlHash": "0162f508cc9f962c990881cf2016fa0d94a0ac6a7a4ec6d013f1ebfb81809c93",
+      "replacementHash": "e78dcd2fa5795941317b75dc18df712f41c76b9d0ec20d0acac1ddf3c16bf259",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.3714,
+          "percent": 37.1,
+          "level": "경고"
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 2,
+              "after": 1
+            },
+            "changes": [
+              {
+                "kind": "removed",
+                "line": {
+                  "before": 1,
+                  "after": null
+                },
+                "before": "포장비 1,000원, 야간 식대 1000원",
+                "value": {
+                  "before": "1,000원"
+                }
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "known-limit-correction",
+      "row": "extension:lines:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:2:forward",
+      "detected": true,
+      "reason": "knownLimit requires exact baseline",
+      "controlHash": "70adad48921db2db039dd4d4f0c84565374137e2d9924ffa44b25133e0ee7ed9",
+      "replacementHash": "6900b3421f137de9a54808945468431a4273f344222d4ffcbf219ec90ee9785f",
+      "candidateReplacement": {
+        "ok": true,
+        "status": "훼손",
+        "genre": "legal",
+        "changeRate": {
+          "rate": 0.2941,
+          "percent": 29.4
+        },
+        "damaged": [
+          "numbers"
+        ],
+        "items": {
+          "numbers": {
+            "label": "수치",
+            "status": "훼손",
+            "count": {
+              "before": 2,
+              "after": 1
+            },
+            "changes": [
+              {
+                "kind": "removed",
+                "line": {
+                  "before": 2,
+                  "after": null
+                },
+                "before": "야간 식대 1,000원",
+                "value": {
+                  "before": "1,000원"
+                }
+              }
+            ]
+          },
+          "quotes": {
+            "label": "인용",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "blocks": {
+            "label": "판례 블록",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          },
+          "terms": {
+            "label": "법령 용어",
+            "status": "보존됨",
+            "count": {},
+            "changes": []
+          },
+          "modality": {
+            "label": "당위·추측 표현",
+            "status": "보존됨",
+            "count": {
+              "당위": {
+                "before": 0,
+                "after": 0
+              },
+              "추측": {
+                "before": 0,
+                "after": 0
+              },
+              "권고": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "polarity": {
+            "label": "부정 표현",
+            "status": "보존됨",
+            "count": {
+              "부정": {
+                "before": 0,
+                "after": 0
+              }
+            },
+            "changes": []
+          },
+          "antithesis": {
+            "label": "대구",
+            "status": "보존됨",
+            "count": {
+              "before": 0,
+              "after": 0
+            },
+            "changes": []
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-round",
+      "row": "extension:comma:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:1:forward",
+      "actual": "extension:comma:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:2:forward",
+      "detected": true,
+      "reason": "회차 누락 또는 순서 오류: extension:comma:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:1:forward (실제 extension:comma:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:2:forward)"
+    }
+  ],
+  "errors": [],
+  "baselineProvenance": {
+    "commit": "1bcb6f0fa0d87aca59a3f3ee2080c18d74132f5e",
+    "installLogs": {
+      "ci.err": "0956b2ebf9fb7e89313d0bee22224c91d59b468f2bcc4e77c54861fe714ca327"
+    },
+    "mode": "detached-source-clean",
+    "root": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f",
+    "pid": 45896,
+    "node": "v24.20.0",
+    "modules": {
+      "registry": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\tools\\k-labor\\groups\\docs.mjs",
+      "rewrite": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\tools\\k-labor\\lib\\prose\\preserve.mjs",
+      "norms": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\tools\\k-labor\\lib\\prose\\toego.mjs",
+      "comma": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\tools\\k-labor\\lib\\prose\\norms.mjs",
+      "check": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\tools\\k-labor\\lib\\prose\\check.mjs",
+      "generic": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\tools\\k-labor\\lib\\prose\\generic-pack.json",
+      "mdHwpx": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\src\\lib\\md-hwpx\\index.ts"
+    },
+    "loader": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\node_modules\\jiti\\lib\\jiti.cjs",
+    "zod": "D:\\Users\\iceam\\dev\\_wt\\toego-baseline-1bcb6f0f\\node_modules\\zod\\index.cjs",
+    "transport": "MCP InMemoryTransport",
+    "fsCache": false,
+    "tryNative": false
+  },
+  "candidateProvenance": {
+    "commit": "be904aa74a3ca6a109f5933b3c9665218f4e916b",
+    "mode": "candidate",
+    "root": "D:\\Users\\iceam\\dev\\_wt\\toego-next",
+    "pid": 30420,
+    "node": "v24.20.0",
+    "modules": {
+      "registry": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\tools\\k-labor\\groups\\docs.mjs",
+      "rewrite": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\tools\\k-labor\\lib\\prose\\preserve.mjs",
+      "norms": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\tools\\k-labor\\lib\\prose\\toego.mjs",
+      "comma": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\tools\\k-labor\\lib\\prose\\norms.mjs",
+      "check": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\tools\\k-labor\\lib\\prose\\check.mjs",
+      "generic": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\tools\\k-labor\\lib\\prose\\generic-pack.json",
+      "mdHwpx": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\src\\lib\\md-hwpx\\index.ts"
+    },
+    "loader": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\node_modules\\jiti\\lib\\jiti.cjs",
+    "zod": "D:\\Users\\iceam\\dev\\_wt\\toego-next\\tools\\k-labor\\node_modules\\zod\\index.cjs",
+    "transport": "MCP InMemoryTransport",
+    "fsCache": false,
+    "tryNative": false
+  },
+  "rowsSha256": "85d76c6ff33d8252d3bdb31cd31c1b314a0aa5d6877ec0fdfd63b3cf02e57c53",
+  "elapsedSeconds": 36.475,
+  "passed": true
+}
