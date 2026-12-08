@@ -25,6 +25,9 @@ function active(href: string, pathname: string) {
 // 모바일 「추가 메뉴」 — 탭 줄(위 NAV_ITEMS 5칸)에 없는 갈래만 둔다(261124).
 // 종전 10줄 중 5줄이 늘 보이는 탭 줄과 겹쳤다. 햄버거는 768px 미만에서만 보인다.
 const DRAWER_ITEMS = [
+  // 261209 — 뉴스레터를 맨 위에 둔다. 종전에는 상시 입구가 아예 없어서
+  // 화면을 끝까지 내린 사람만 신청 상자를 봤다(입구 셋 다 하단이었다).
+  { href:'/subscribe', label:'뉴스레터 신청' },
   { href:'/laws', label:'법령 개정' },
   { href:'/exit', label:'퇴사 점검표' },
   { href:'/exit-employer', label:'직원 퇴사 처리' },

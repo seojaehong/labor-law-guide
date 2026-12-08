@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { formatPublicationDate } from '@/lib/publication-date';
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight, Mail, Search } from 'lucide-react';
 import SubscribeForm from '@/components/SubscribeForm';
 import { HOME_PICKS, TOOL_GROUPS, TOOL_INDEX } from '@/content/tools-groups';
 import '@/components/editorial-home.css';
@@ -56,6 +56,25 @@ export default function HomeClient({ totalCases, totalAdmin, latestBlogArticles,
         <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed" style={sub}>
           자주 세는 금액과 퇴사 기한을 바로 확인합니다. 결과에는 근거 조문을 함께 적습니다.
         </p>
+
+        {/* 🔴 261209 — 뉴스레터 입구를 위로 하나 올린다. 재홍님 「조금더 가시성 있고 쉽게」(12/08).
+            종전 입구는 셋 다 화면 맨 아래였다(홈 하단·글 하단·판례 상세 하단). 홈 하단 상자는
+            그대로 두고(구독자 25명 중 11명이 거기서 왔다) 여기엔 **폼이 아니라 띠**를 둔다 —
+            첫 화면에 입력칸을 두 개 만들면 도구가 밀리고, 같은 폼이 한 페이지에 둘이면
+            어느 쪽에서 눌렀는지 source 로 가릴 수 없다. 누르면 /subscribe 로 보낸다. */}
+        <Link
+          href="/subscribe"
+          className="mt-4 flex min-h-[44px] items-center justify-between gap-3 rounded-lg border px-4 py-2.5 transition-colors hover:bg-[var(--color-bg-surface)]"
+          style={{ borderColor: 'var(--color-accent)', backgroundColor: 'var(--color-accent-soft, #fff8e6)' }}
+        >
+          <span className="flex items-center gap-2 text-[14px] leading-snug sm:text-[15px]" style={ink}>
+            <Mail size={16} aria-hidden="true" style={{ color: 'var(--color-accent)' }} className="shrink-0" />
+            <span><b className="font-bold">평일 아침 9시</b> 어제의 노동 이슈를 메일로 — 무료</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-[14px] font-semibold" style={{ color: 'var(--color-accent-ink)' }}>
+            신청 <ArrowRight size={14} aria-hidden="true" />
+          </span>
+        </Link>
         <ul className="mt-5 grid grid-cols-2 border-t lg:grid-cols-4" style={{ borderColor: 'var(--color-text-primary)' }}>
           {FIRST_TOOLS.map((t, i) => {
             const body = (

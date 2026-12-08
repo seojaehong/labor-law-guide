@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Mail, Check, AlertCircle } from 'lucide-react';
 import { captureFirstTouch, readFirstTouch } from '@/lib/first-touch';
 import type { SubscribeSource } from '@/lib/subscribe-sources';
@@ -11,10 +11,24 @@ interface SubscribeFormProps {
   variant?: 'compact' | 'full';
 }
 
+// 🔴 2026-12-09. 재홍님 「조금더 가시성 있고 쉽게」(12/08).
+//   종전 동의 문구는 11px 한 덩이에 동의 + 해지 안내가 같이 들어 있었다 — 상자 안에서
+//   **가장 작은 글씨가 유일한 필수 행동**이었다. 체크를 안 하면 버튼을 눌러도 거절되는데
+//   거절 이유도 같은 크기로 그 아래 붙었다. 동의는 한 줄로 끊어 크기를 올리고
+//   해지 안내는 보조줄로 내린다. **동의 자체는 그대로 받는다** — 수신 동의를 없애는 것은
+//   법률 판단(광고성 정보 여부)이 필요해 재홍님 몫으로 올렸다.
+// 🔴 DB `subscribers.consent_text` 에 이 문자열이 그대로 쌓인다. 바꾸면 그 뒤 가입분만
+//   새 문구로 남는다 — **과거분은 고치지 않는다.** 받은 문구를 사후에 바꾸면 증거가 아니다.
+// 🔴 「한 번 누르면 즉시」라고 쓰지 않는다. 메일 클라이언트의 해지 버튼은
+//   List-Unsubscribe-Post 로 한 번에 끊기지만 **본문 링크는 확인 페이지를 한 번 거친다**
+//   (GET 은 /newsletter/unsubscribe 로 보내고 POST 에서만 해지한다 — 보안 스캐너가
+//   링크를 미리 열어 해지시키는 것을 막는 설계다). 둘 다 맞는 문장으로 적는다.
 const CONSENT_TEXT =
-  '일의 무늬가 보내는 「오늘의 일」(매일 아침 9시 발송) 수신에 동의합니다. 메일 하단의 해지 버튼을 한 번만 눌러도 즉시 해지돼요.';
+  '일의 무늬가 보내는 「오늘의 일」(평일 아침 9시) 수신에 동의합니다.';
+const CONSENT_NOTE = '메일 맨 아래 해지 버튼으로 언제든 끊을 수 있습니다.';
 
 export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: SubscribeFormProps) {
+  const consentRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -33,7 +47,8 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
     setError('');
 
     if (!consent) {
-      setError('수신 동의에 체크해야 신청할 수 있습니다.');
+      setError('아래 수신 동의에 체크하면 바로 신청됩니다.');
+      consentRef.current?.focus();   // 거절만 하고 어디를 고쳐야 하는지 안 보여주면 사람이 떠난다
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -139,19 +154,27 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
         </button>
       </div>
 
-      <label className="mt-3 flex min-h-[44px] items-center gap-2 text-[11px] cursor-pointer" style={{ color: 'var(--color-text-secondary)' }}>
+      <label className="mt-3 flex min-h-[44px] cursor-pointer items-start gap-2.5">
         <input
+          ref={consentRef}
           type="checkbox"
           checked={consent}
           onChange={(e) => setConsent(e.target.checked)}
-          className="mt-0.5 cursor-pointer"
+          className="mt-[3px] h-[18px] w-[18px] shrink-0 cursor-pointer accent-[var(--color-accent-ink)]"
         />
-        <span>{CONSENT_TEXT}</span>
+        <span className="leading-snug">
+          <span className="block text-[13px] font-medium" style={{ color: 'var(--color-text-primary)' }}>
+            {CONSENT_TEXT}
+          </span>
+          <span className="mt-0.5 block text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
+            {CONSENT_NOTE}
+          </span>
+        </span>
       </label>
 
       {error && (
-        <div className="mt-2 flex items-start gap-1.5 text-[11px]" style={{ color: '#dc2626' }}>
-          <AlertCircle size={12} style={{ marginTop: 2 }} />
+        <div className="mt-2 flex items-start gap-1.5 text-[13px] font-medium" role="alert" style={{ color: '#dc2626' }}>
+          <AlertCircle size={14} style={{ marginTop: 2 }} aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
