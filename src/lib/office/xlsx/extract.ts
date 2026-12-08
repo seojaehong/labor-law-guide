@@ -22,8 +22,6 @@ export interface ExtractedRow {
 }
 
 export interface ExtractXlsxOptions {
-  /** Optional response label derived from the original workbook order. */
-  sheetLabel?: (name: string, sheetNames: string[]) => string;
   /** 시트 이름. 없으면 첫 시트 */
   sheet?: string;
   /** 머리행 번호(1부터). 기본 1 */
@@ -157,6 +155,5 @@ export async function extractXlsxRows(bytes: Uint8Array, opts: ExtractXlsxOption
   }
   if (truncated > 0) warnings.push(`maxRows ${maxRows} 를 넘어 ${truncated}행을 잘랐습니다.`);
 
-  const sheet = opts.sheetLabel?.(ws.name, wb.worksheets.map((s) => s.name)) ?? ws.name;
-  return { ok: true, sheet, headers, rows, warnings };
+  return { ok: true, sheet: ws.name, headers, rows, warnings };
 }

@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { checkLimits, DEFAULT_LIMITS, type Limits } from './limits';
 import type { Warning } from './types';
 import { inspectXlsx as engineInspect, type InspectXlsxResult } from './xlsx/inspect';
-import { extractXlsxRows as engineExtract, type ExtractXlsxOptions as EngineExtractOptions, type ExtractXlsxResult } from './xlsx/extract';
+import { extractXlsxRows as engineExtract, type ExtractXlsxResult } from './xlsx/extract';
 import { fillXlsxTemplate as engineFill, type FillCell, type FillHiddenColumns, type FillRows, type PreservedReport } from './xlsx/fill';
 import { makeXlsxFromSpec as engineMake, type XlsxSpec } from './xlsx/make';
 import { makeBroadcastPptx as engineBroadcast, type BroadcastOptions, type BroadcastSlideInfo, type OpinionResult } from './pptx/broadcast';
@@ -209,13 +209,17 @@ export function inspectXlsx(bytes: Uint8Array, ctx: OfficeContext): Promise<Resu
   });
 }
 
-export type ExtractXlsxOptions = OfficeContext & EngineExtractOptions;
+export interface ExtractXlsxOptions extends OfficeContext {
+  sheet?: string;
+  headerRow?: number;
+  maxRows?: number;
+}
 export type ExtractXlsxData = Pick<ExtractXlsxResult, 'headers' | 'rows'> & { sheet: string };
 
 /** 머리행 아래 행을 칸 주소·원문 값·수식·캐시값·병합 출처와 함께 읽는다 */
 export function extractXlsxRows(bytes: Uint8Array, opts: ExtractXlsxOptions): Promise<Result<ExtractXlsxData>> {
   return run('xlsx.extract', opts, bytes, async (limits) => {
-    const r = await engineExtract(bytes, opts, limits);
+    const r = await engineExtract(bytes, { sheet: opts.sheet, headerRow: opts.headerRow, maxRows: opts.maxRows }, limits);
     if (!r.ok) return openFail('xlsx.extract', r);
     return { ok: true, data: { sheet: r.sheet!, headers: r.headers, rows: r.rows }, warnings: notices(r.warnings), meta: meta('xlsx.extract') };
   });
