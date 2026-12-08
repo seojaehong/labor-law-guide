@@ -9,12 +9,12 @@
     "subfolder": "tools/k-labor"
   },
   "websiteUrl": "https://yellowenvelope.kr/ai-tools",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "k-labor",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }],
       "environmentVariables": [
