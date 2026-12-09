@@ -567,7 +567,7 @@ function seqDiff(groups, tokB, tokA, order = true, refineSingle = null) {
       else out.push({ kind: 'added', a: added[k] });
     }
     if (order && !removed.length && !added.length && sb.some((t, k) => t.key !== sa[k].key)) out.push({ kind: 'reordered', g, sb, sa });
-    if (refineSingle && removed.length + added.length === 1) {
+    if (refineSingle && out.length <= CHANGE_CAP && removed.length + added.length === 1) {
       refineSingle(out[out.length - 1], kept, g);
     }
   }
@@ -1071,15 +1071,16 @@ function blocksItem(B, A) {
 
 const place = (tok) => tok.map((list, u) => list?.map((t) => Object.assign(t, { u })) ?? null);
 
-// Only closed, plain noun-phrase amount slots provide positive evidence.
-// Commas inside a numeric token are never consulted as separators.
+const AMOUNT_HISTORY_LIMIT = 12;
+const AMOUNT_NAME_LIMIT = 256;
+
+// Only a closed amount slot can hide its primary name from the mention scan.
 function amountNames(doc, tokens) {
   const names = new Map();
   const counts = new Map();
-  const unbound = [];
+  const prose = [];
   for (const [i, unit] of doc.units.entries()) {
     let end = 0;
-    let rest = '';
     let copied = 0;
     for (const t of tokens[i] ?? []) {
       const gap = unit.raw.slice(end, t.start);
@@ -1089,35 +1090,124 @@ function amountNames(doc, tokens) {
       if (!hasStart || !/(?:원|달러|유로|엔)$/u.test(t.key)) continue;
       const prefix = gap.slice(comma + 1);
       const label = prefix.trim();
-      // Decorated primary names are masked for the veto only. The contents
-      // of a parenthesis can independently mention a former name.
       const primary = label.replace(/(?:[:：]|\([^()]*\))$/u, '').trimEnd();
       if (!/^[가-힣A-Za-z0-9]+(?:[ \t]+[가-힣A-Za-z0-9]+)*$/u.test(primary)) continue;
-      const start = t.start - prefix.length + prefix.indexOf(primary);
-      rest += unit.raw.slice(copied, start) + ' ';
-      copied = start + primary.length;
       const name = primary.replace(/[ \t]+/gu, ' ');
       const id = name + '\0' + t.key;
       counts.set(id, (counts.get(id) ?? 0) + 1);
-      if (primary !== label || !/[ \t]$/u.test(prefix) || / (?:및|과|와) /u.test(name)
+      if (name.length > AMOUNT_NAME_LIMIT || !/[ \t]$/u.test(prefix) || / (?:및|과|와) /u.test(name)
         || !/^[ \t]*(?:,|\.[ \t]*$|$)/u.test(unit.raw.slice(end))) continue;
+      const start = t.start - prefix.length + prefix.indexOf(primary);
+      if (copied < start) prose.push({ text: unit.raw.slice(copied, start) });
+      // A sequence of words before an amount may contain an entire clause.
+      // Only the complete primary name is bound; its internal mentions still count.
+      if (name.includes(' ')) prose.push({ text: name, primary: name });
+      copied = start + primary.length;
+      if (primary !== label) continue;
       const role = name.split(' ').filter(word => /^(?:월|연|평일|휴일)$/u.test(word)).join(' ');
-      names.set(t, { name, id, role, literal: unit.raw.slice(t.start, end) });
+      names.set(t, { name, id, role, start, key: t.key, literal: unit.raw.slice(t.start, end) });
     }
-    unbound.push(rest + unit.raw.slice(copied));
+    if (copied < unit.raw.length) prose.push({ text: unit.raw.slice(copied) });
   }
-  return { names, counts, unbound: unbound.join('\n').replace(/[ \t]+/gu, ' '), mentions: new Map() };
+  return { names, counts, prose };
 }
 
-function independentMention(index, name) {
-  if (!index.mentions.has(name)) {
-    // Names contain only letters, digits and normalized spaces.
-    const particle = '(?:(?:에게서|으로부터|으로서|으로써|한테|에게|에서|으로|까지|부터|처럼|보다|조차|마저|이나|과|와|에|로|의|은|는|이|가|을|를|도|만)(?:부터|까지)?(?:은|는|도|만)?)?';
-    const word = '[\\p{L}\\p{N}_]';
-    const mention = new RegExp('(?<!' + word + ')' + name + particle + '(?!' + word + ')', 'u');
-    index.mentions.set(name, mention.test(index.unbound));
+// Match the pending names together at word starts, including multi-word names.
+function independentMentions(prose, pending) {
+  const root = new Map();
+  for (const name of new Set(pending.map(p => p.lostName))) {
+    let node = root;
+    for (const ch of name) {
+      if (!node.has(ch)) node.set(ch, new Map());
+      node = node.get(ch);
+    }
+    node.set(null, name);
   }
-  return index.mentions.get(name);
+  const found = new Set();
+  for (const part of prose) {
+    const text = part.text.replace(/[ \t]+/gu, ' ');
+    for (const word of text.matchAll(/[\p{L}\p{N}_]+/gu)) {
+      let node = root;
+      for (let i = word.index; node.has(text[i]); ) {
+        node = node.get(text[i++]);
+        const name = node.get(null);
+        if (!name || (name === part.primary && word.index === 0)) continue;
+        // '액' is a nominal suffix ('현장수당액을'), not an inflection of the name.
+        if (text[i] === '액' && /^액(?:[은는이가을를의도만과와])?(?![\p{L}\p{N}_])/u.test(text.slice(i))) continue;
+        if (!text[i] || /[가-힣]/u.test(text[i]) || !/^[\p{L}\p{N}_]/u.test(text.slice(i))) found.add(name);
+      }
+    }
+  }
+  return found;
+}
+
+// Enumerate each distinct survivor alignment after one omission and at most one
+// move. The two ways to swap adjacent survivors are the same alignment.
+function uniqueAmountLoss(old, next, target) {
+  let minimum = Infinity;
+  let unique = false;
+  for (let omit = 0; omit < old.length; omit++) {
+    const remaining = old.filter((_, i) => i !== omit);
+    const consider = (order, moveCost) => {
+      let cost = 1 + moveCost;
+      let changedKey = false;
+      for (let j = 0; j < next.length; j++) {
+        const x = order[j], y = next[j];
+        cost += Number(x.name !== y.name) + Number(x.literal !== y.literal || x.key !== y.key);
+        changedKey ||= x.key !== y.key;
+        if (cost > minimum) return;
+      }
+      if (cost === minimum) unique = false;
+      else {
+        minimum = cost;
+        unique = old[omit] === target && !changedKey;
+      }
+    };
+    consider(remaining, 0);
+    for (let from = 0; from < remaining.length; from++) {
+      for (let to = 0; to < remaining.length; to++) {
+        if (to === from || to === from - 1) continue;
+        const order = remaining.slice();
+        order.splice(to, 0, order.splice(from, 1)[0]);
+        consider(order, 1);
+      }
+    }
+  }
+  return unique;
+}
+
+// A free-text partition inside a list can itself be an anchor. The leading and
+// trailing explanations must also agree before any amount identity is inferred.
+function listContext(unit, tokens, index) {
+  let end = 0;
+  let head = '';
+  for (const [i, t] of tokens.entries()) {
+    const entry = index.names.get(t);
+    if (!entry) return null;
+    const gap = unit.raw.slice(end, entry.start);
+    if (i === 0) head = norm(gap);
+    else if (!/^[ \t]*,[ \t]*$/u.test(gap)) return null;
+    end = t.start + t.len;
+  }
+  return JSON.stringify([head, norm(unit.raw.slice(end))]);
+}
+
+function changedExplanations(hunks, B, A, numB, numA) {
+  // Keep the position of each explanation among the amount rows. An
+  // explanation that crossed a list is not shared evidence for that list.
+  const context = (doc, tokens, i) => tokens[i]?.length ? null : doc.units[i].key;
+  const blocked = new Set();
+  for (const h of hunks) {
+    const length = h.b1 - h.b0;
+    let same = length === h.a1 - h.a0;
+    for (let k = 0; same && k < length; k++) {
+      same = context(B, numB, h.b0 + k) === context(A, numA, h.a0 + k);
+    }
+    if (!same) {
+      for (let i = h.b0; i < h.b1; i++) blocked.add(i);
+    }
+  }
+  return blocked;
 }
 
 const tokenPrecedes = (x, y) => x.u < y.u || (x.u === y.u && x.start < y.start);
@@ -1132,14 +1222,23 @@ function sameListContext(group, B, A, numB, numA) {
     && JSON.stringify(context(group.b, B, numB)) === JSON.stringify(context(group.a, A, numA));
 }
 
-function amountDiff(groups, B, A, numB, numA) {
+function amountDiff(groups, hunks, B, A, numB, numA) {
   let indexes;
-  return seqDiff(groups, numB, numA, true, (slot, kept, group) => {
+  let blocked;
+  const pending = [[], []];
+  const changes = seqDiff(groups, numB, numA, true, (slot, kept, group) => {
+    if (group.moved || kept.length + 1 > AMOUNT_HISTORY_LIMIT) return;
     const removed = slot.kind === 'removed';
     const side = removed ? 'b' : 'a';
     const spare = slot[side];
     if (!kept.some(([b]) => b.key === spare.key) || !sameListContext(group, B, A, numB, numA)) return;
+    blocked ??= changedExplanations(hunks, B, A, numB, numA);
+    if (group.b.some(i => blocked.has(i))) return;
     indexes ??= [amountNames(B, numB), amountNames(A, numA)];
+    const [bi, ai] = [kept[0][0].u, kept[0][1].u];
+    const before = numB[bi], after = numA[ai];
+    const context = listContext(B.units[bi], before, indexes[0]);
+    if (context === null || context !== listContext(A.units[ai], after, indexes[1])) return;
     const [many, few] = removed ? indexes : [indexes[1], indexes[0]];
     const pairs = removed ? kept : kept.map(([b, a]) => [a, b]);
     const equalKey = pairs.filter(([t]) => t.key === spare.key);
@@ -1158,7 +1257,7 @@ function amountDiff(groups, B, A, numB, numA) {
       proposals.push({ old, peer, to, target: available.get(to.name) });
     }
     const [lostName, lost] = leftovers.entries().next().value;
-    if (lost === spare || few.counts.has(many.names.get(lost).id) || independentMention(few, lostName)) return;
+    if (lost === spare || few.counts.has(many.names.get(lost).id)) return;
 
     let previousTarget;
     let sameKeyReordered = false;
@@ -1180,8 +1279,20 @@ function amountDiff(groups, B, A, numB, numA) {
     // With indistinguishable spellings a newly inverted same-key sequence can
     // trade a move for a rename at the same cost.
     if (sameKeyReordered && indistinguishable) return;
-    slot[side] = lost;
+    const longer = (removed ? before : after).map(t => many.names.get(t));
+    const shorter = (removed ? after : before).map(t => few.names.get(t));
+    if (uniqueAmountLoss(longer, shorter, many.names.get(lost))) {
+      pending[removed ? 1 : 0].push({ slot, side, lost, lostName });
+    }
   });
+  for (const [i, candidates] of pending.entries()) {
+    if (!candidates.length) continue;
+    const mentioned = independentMentions(indexes[i].prose, candidates);
+    for (const { slot, side, lostName, lost } of candidates) {
+      if (!mentioned.has(lostName)) slot[side] = lost;
+    }
+  }
+  return changes;
 }
 
 /**
@@ -1204,7 +1315,7 @@ export function checkRewrite(before, after, o = {}) {
   const numA = place(numbersOf(A.units));
   const flatCount = (tok) => tok.reduce((s, l) => s + (l?.length ?? 0), 0);
   const dispOf = (P, t) => norm(safeOf(P.units[t.u]).slice(t.start, t.start + t.len));
-  const numbers = itemOf('numbers', amountDiff(groups, B, A, numB, numA), { before: flatCount(numB), after: flatCount(numA) },
+  const numbers = itemOf('numbers', amountDiff(groups, hunks, B, A, numB, numA), { before: flatCount(numB), after: flatCount(numA) },
     tokenShow(B, A, (c) => (c.kind === 'reordered'
       ? { value: { before: c.sb.map((t) => dispOf(B, t)).join(', '), after: c.sa.map((t) => dispOf(A, t)).join(', ') } }
       : { value: { ...(c.b ? { before: dispOf(B, c.b) } : {}), ...(c.a ? { after: dispOf(A, c.a) } : {}) } })));

@@ -1,0 +1,33 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ❯ tests/unit/prose-rewrite.test.ts (109 tests | 1 failed | 108 skipped) 73ms
+     × preserves both baseline outputs for list crosses an anchor 70ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for list crosses an anchor
+AssertionError: expected 'c972312d013ab58daf7e73af5427de5a4d183…' to be 'cb868a28eb70946d2fe78edfc412b15fe9e1a…' // Object.is equality
+
+Expected: "cb868a28eb70946d2fe78edfc412b15fe9e1ae22d840eb0a08f666b419fbe98e"
+Received: "c972312d013ab58daf7e73af5427de5a4d183128cba5b56532b8c1c2f68c5366"
+
+ ❯ tests/unit/prose-rewrite.test.ts:102:62
+    100|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+    101|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    102|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    103|   });
+    104| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 108 skipped (109)
+   Start at  13:09:12
+   Duration  3.36s (transform 1.29s, setup 0ms, import 2.63s, tests 73ms, environment 1ms)
+

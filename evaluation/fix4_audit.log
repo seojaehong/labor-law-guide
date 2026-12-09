@@ -1,0 +1,26 @@
+{
+  "count": 294,
+  "groups": {
+    "T1/fixed-E": 40,
+    "T2/fixed-E": 89,
+    "T1/minimum-history": 165
+  },
+  "removed": [
+    "rw_fuzz4.mjs:comma:mixed:7:6d29a13676a0c1c70a3b877bf34bb836c3a94ec1b2264f2f7775b9b550d1b258:3:forward",
+    "rw_fuzz4.mjs:comma:mixed:7:6d29a13676a0c1c70a3b877bf34bb836c3a94ec1b2264f2f7775b9b550d1b258:4:forward",
+    "rw_fuzz4.mjs:comma:mixed:7:6d29a13676a0c1c70a3b877bf34bb836c3a94ec1b2264f2f7775b9b550d1b258:7:forward",
+    "rw_fuzz4.mjs:comma:mixed:7:6d29a13676a0c1c70a3b877bf34bb836c3a94ec1b2264f2f7775b9b550d1b258:10:forward",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:44:forward",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:44:reverse",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:50:forward",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:50:reverse",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:60:forward",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:60:reverse",
+    "historic:comma:mixed:40:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:1:forward",
+    "historic:comma:mixed:40:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:1:reverse",
+    "historic:comma:mixed:40:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:16:forward",
+    "historic:comma:mixed:40:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:16:reverse"
+  ],
+  "added": [],
+  "drift": []
+}

@@ -1,6 +1,7 @@
 // 퇴고 check_rewrite — 윤문 뒤 보존 대조(수치·인용·[관련 …] 블록·법령 용어·당위/추측·대구 + 글자 변경률).
 // 자기시험은 양쪽이다: 손대지 않은 윤문(어순·조사만 다듬음)은 보존됨, 일부러 망친 윤문은 그 항목만 훼손.
 // 합성 문장만 쓴다(실제 의견서·고객명 없음).
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { checkRewrite, rateLevel, rewriteResult, rewriteRrnStop } from '../../tools/k-labor/lib/prose/preserve.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
@@ -16,6 +17,91 @@ type Result = {
 };
 const run = (b: string, a: string, genre?: string) => checkRewrite(b, a, genre ? { genre } : {}) as unknown as Result;
 const ITEMS = ['numbers', 'quotes', 'blocks', 'terms', 'modality', 'polarity', 'antithesis'] as const;
+
+describe('closed amount history', () => {
+  const long = '예산 20원, 현장수당 8,400원, 통합수당 8,400원';
+  const short = '예산 20원, 통합수당 8,400원';
+  const anchor = '\n별도 항목을 설명하는 공통 제목이다.\n';
+  const large = Array.from('가나다라마바사아자차카타파', name => name + '비 1원');
+  const cases = [
+    ['stable equal amount', 'A수당 1,000원, B수당 1000원, C수당 1000원', 'A수당 1000원, C수당 1000원'],
+    ['stable prefix', 'C수당 1000원, A수당 1,000원, B수당 1000원, D수당 1000원', 'C수당 1000원, A수당 1000원, D수당 1000원'],
+    ['stable suffix', '예산 20원, 식대 1000원, 급식비 1,000원, 운송비 1,000원', '예산 20원, 식대 1,000원, 운송비 1,000원'],
+    ['move and respell', '식대 지급액 1,000원, 간식비 지급액 1000원, 교통비 1000원', '교통비 1000원, 간식비 지급액 1,000원'],
+    ['move or rename', '교통비 1,000원, 연구비 30원, 식대 1,000원, 현장수당 1,000원', '연구비 30원, 교통비 1,000원, 현장수당 1,000원'],
+    ['move mixed spellings', '수당 1000원, 교통비 1,000원, 간식비 1000원, 야간 식대 1,000원', '교통비 1,000원, 수당 1000원, 야간 식대 1,000원'],
+    ['rename other key', '통신비 1000원, 직책수당 500원, 현장수당 1000원, 가족수당 1000원', '숙박비 500원, 통신비 1000원, 가족수당 1000원'],
+    ['unique but different occurrence', '연구비 1000원, 숙박비 2000원, 가족수당 1,000원, 식대 1,000원', '숙박비 2000원, 연구비 1,000원, 식대 1,000원'],
+    ['text partition', 'A수당 100원, 기타는 별도, B수당 100원', 'B수당 100원, 기타는 별도'],
+    ['nonmoney partition', 'A수당 100원, 3명 기준, B수당 100원', 'B수당 100원, 3명 기준'],
+    ['unnamed explanation', long, short + ', 앞 수당의 이름을 바꾸고 뒤 수당은 폐지한다.'],
+    ['changed explanation', long + '\n※ 종전 수당의 이름은 그대로 둔 것이다.', short + '\n※ 종전 수당의 이름만 바꾼 것이다.'],
+    ['explanation before an amount', long + ', 총액 20원', short + ', 현장수당을 통합수당으로 개칭한 뒤 지급할 총액 20원'],
+    ['explanation moved past another list', long + '\n다른 목록의 연구수당은 300원이다.\n※ 종전 수당의 이름만 바꾼 것이다.', short + '\n※ 종전 수당의 이름만 바꾼 것이다.\n다른 목록의 연구수당은 300원이다.'],
+    ['explanation moved before the list', '※ 종전 수당의 이름만 바꾼 것이다.\n다른 목록의 연구수당은 300원이다.\n' + long, '다른 목록의 연구수당은 300원이다.\n' + short + '\n※ 종전 수당의 이름만 바꾼 것이다.'],
+    ['list crosses an anchor', '예산 20원, 현장수당 8,400원, 통합수당 8400원\n두 목록을 나누는 고정 제목이다.\n운영비 7유로', '운영비 8유로\n두 목록을 나누는 고정 제목이다.\n예산 20원, 통합수당 8400원'],
+    ['large group', large.join(', '), large.slice(1).join(', ')],
+    ['long name', '가'.repeat(40000) + ' 1,000원, 급식비 1000원', '급식비 1000원'],
+    ['primary in table', long + anchor + '| 이름 | 금액 |\n| --- | --- |\n| 현장수당 | 9,000원 |', short + anchor + '| 이름 | 금액 |\n| --- | --- |\n| 현장수당 | 9,000원 |'],
+    ...['이라는', '이란', '이었던', '이던', '에서의', '으로의', '만을', '과의', '임', '이며', '이고', '께서는', '뿐', '마다', '라는', '만큼', '인', '이라고', '등의'].map(ending =>
+      [ending, long + anchor, short + anchor + '현장수당' + ending + ' 명칭 변경.']),
+    ...['현장수당을 통합수당으로 개칭하고 30원을 가산한다.', '현장수당에서는 30원을 공제한다.',
+      '현장수당 대신 통합수당 9,000원을 신설한다.', '종전 현장수당 9,000원은 명칭만 통합수당으로 바꾼다.',
+      '현장수당 및 식대 9,000원', '현장수당을 통합수당으로 개칭하고 30원'].map(note =>
+      [note, long + anchor + note, short + anchor + note]),
+  ];
+  // SHA-256 of the forward and reverse public results from baseline 1bcb6f0f.
+  const baseline: Record<string, string> = {
+    'list crosses an anchor': 'cb868a28eb70946d2fe78edfc412b15fe9e1ae22d840eb0a08f666b419fbe98e',
+    'explanation moved past another list': '3c6b4a35009c482dbab9cfeb391f8ae2ac7380b1d6fe7704c826417168bf875e',
+    'explanation moved before the list': 'f1945e874bb79e23d0adc5c1e16ffa38a4cd3116fdab133e17f23199cafd0004',
+    'stable equal amount': 'bea83b09441f754c22a5795f7b31f9a454eed96356c68d69f12347a931c49b6a',
+    'stable prefix': '29b8b63161aabef9cc61bdf02003d3ea524b9c70135a2bcdcbf679995d98b775',
+    'stable suffix': 'dc11344768f5b4417e49fe217d779df9ecc15b8032753b70ea4c557b2309d1b6',
+    'move and respell': '29ce90b86a0ab34952ad89179d18a4ba0688cd41cee4b9f1be72e30ceb434957',
+    'move or rename': 'df3f591d19144f86c4edbb77ca1fed1a8737c683cd0d635dd47716e61b0f742e',
+    'move mixed spellings': '477a9b050023b60f11a488ed1f9b200ee4e4de6b95940e505cda41fe9df9cdd0',
+    'rename other key': '3784f968fdbadf6a7b6772ea43c78d92e3a93fffdeabcee7edf29ccf89c25687',
+    'unique but different occurrence': '25faefe3079e00e50629ad06b02165efa56ef589f7fe7455f252f55ff93b6da9',
+    'text partition': '22fa311da73b5ecd31f483548dbf85c53155026b0c2066f1970f2dccfebf78bb',
+    'nonmoney partition': '37579829eb0eaf3fc445aeb893b9ad7f48bf0b1c844c5c53cb5ffdc3de433cdf',
+    'unnamed explanation': '7b18e35617434faa92f8a4bbd151f333721d89990ad34393e4a557aed9628af6',
+    'changed explanation': '44ed0d2b8b70a42db98e38f71d1ea242b143dfa76e3c15203923ff026c3fddda',
+    'explanation before an amount': 'f38b6ba0216d29df60dc560b9fdaf3b4961f33469db3c50a75e1f2f143353832',
+    'large group': '64d9dbc3019b17f593f5d5321e51ad368dc7391f7aab09e12e218d5ad106b86e',
+    'long name': '46ae2f6ee4be03355387927a532e047d155febb255df2aa7d2036f9e9579d03c',
+    'primary in table': 'c1f1d7e36e7fefffdea200d8bdff0f72bbe5fa555ace4533353fa3e35e981b2c',
+    '이라는': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '이란': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '이었던': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '이던': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '에서의': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '으로의': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '만을': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '과의': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '임': '57857a0d0861126d221415127cc1afb54e4c181383ba6ecd65aa185d566ac0c6',
+    '이며': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '이고': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '께서는': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '뿐': '57857a0d0861126d221415127cc1afb54e4c181383ba6ecd65aa185d566ac0c6',
+    '마다': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '라는': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '만큼': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '인': '57857a0d0861126d221415127cc1afb54e4c181383ba6ecd65aa185d566ac0c6',
+    '이라고': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '등의': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '현장수당을 통합수당으로 개칭하고 30원을 가산한다.': '86d3de43adfdc9bae2b48d3f6d7b06cb21f25c2048734ef21f25bfd673cce388',
+    '현장수당에서는 30원을 공제한다.': 'e631c9f60a986a671ce1f0c5d4b4df96ed462cb1a265e1538add225ac799c55d',
+    '현장수당 대신 통합수당 9,000원을 신설한다.': '05ed08e62125a8339a46c6ba3aac8405fd70861bf5cd409b02ce423d7e64f632',
+    '종전 현장수당 9,000원은 명칭만 통합수당으로 바꾼다.': 'ffe59d504890f8695b7f34c78ddc88358d77adab2c90a647c31d3a908e3cb107',
+    '현장수당 및 식대 9,000원': 'fd9a05d98320cba49848b2f34388190462602bf3f823579e4fbff2de3ae384cd',
+    '현장수당을 통합수당으로 개칭하고 30원': 'dfe89d53487c46b2dd703d04655e518f19b8bcb9557a2790398bca8f103af987',
+  };
+  it.each(cases)('preserves both baseline outputs for %s', (label, many, few) => {
+    const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(baseline[label]);
+  });
+});
 
 describe('minimal amount lists', () => {
   const cases = [
