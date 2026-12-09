@@ -335,29 +335,61 @@ export function tableRows(lines) {
   });
 }
 
-// Parse entire endpoints; a suffix of a condition or of a grouped number cannot qualify.
-// Area, age, currency scales and composite durations have separate grammars.
-const endpoint = /(?:(?<subject>상시[ \t　]*근로자|근로자(?:[ \t　]+수:?|\(파견[ \t　]+포함\))?|직원|근속기간|근속|지각|결근|평균임금|공사[ \t　]*금액|위원[ \t　]+정수|징계|휴게|[A-Za-z]?등급)[ \t　]+)?(?:(?<modifier>상시|월|주|연|일|만|약|최대)[ \t　]+)?(?<number>[0-9０-９]+)(?:[ \t　]*(?<unit>시간|개월|호봉|개소|세대|명|인|人|초|분|년|주|일|원|점|회|급|배|평|대|층|개|건|kg|%|％))?/u;
-const lower = new RegExp('^[ \\t　]*' + endpoint.source + '[ \\t　]*이상$', 'u');
-const upper = new RegExp('^[ \\t　]*' + endpoint.source + '[ \\t　]*(?<bound>미만|이하)\\.?[ \\t　]*$', 'u');
-
+// Keep offsets in the original cell. Normalize only digits, after validating grouping.
+const endpointPrefix = /^[ \t　]*(?:(?<subject>상시[ \t　]*근로자|근로자(?:[ \t　]+수:?|\(파견[ \t　]+포함\))?|직원|근속기간|근속|지각|결근|평균임금|공사[ \t　]*금액|위원[ \t　]+정수|징계|휴게|[A-Za-z]?등급)[ \t　]+)?(?:(?<modifier>상시|월|주|연|일|만|약|최대)[ \t　]+)?/u;
+const quantity = /(?<number>[0-9０-９]{1,3}(?:,[0-9０-９]{3})+|[0-9０-９]+)[ \t　]*(?<unit>제곱미터|㎡|m²|퍼센트|만원|억원|시간|개월|호봉|개소|세대|명|인|人|초|분|년|주|일|원|점|회|급|배|평|대|층|개|건|kg|%|％|세)?[ \t　]*/uy;
+const upperBound = /(미만|이하)\.?[ \t　]*$/u;
 const period = new Set(['월', '주', '연', '일']);
+const calendarUnits = ['년', '개월', '주', '일'];
+const conversions = new Map([
+  ['인', ['명', 1n]], ['人', ['명', 1n]],
+  ['분', ['초', 60n]], ['시간', ['초', 3600n]],
+  ['제곱미터', ['㎡', 1n]], ['m²', ['㎡', 1n]],
+  ['％', ['%', 1n]], ['퍼센트', ['%', 1n]],
+  ['만원', ['원', 10000n]], ['억원', ['원', 100000000n]],
+]);
+
+function readEndpoint(text) {
+  const prefix = endpointPrefix.exec(text);
+  quantity.lastIndex = prefix[0].length;
+  let previousRank = -1;
+  let months = 0n;
+  let days = 0n;
+  do {
+    const part = quantity.exec(text);
+    if (!part) return null;
+    const { number, unit } = part.groups;
+    const value = BigInt(number.normalize('NFKC').replaceAll(',', ''));
+    const rank = calendarUnits.indexOf(unit);
+    if (rank < 0) {
+      if (previousRank >= 0 || quantity.lastIndex !== text.length) return null;
+      const [family, scale] = conversions.get(unit) ?? [unit, 1n];
+      return { ...prefix.groups, family, months: 0n, value: value * scale };
+    }
+    if (rank <= previousRank) return null;
+    previousRank = rank;
+    if (unit === '년' || unit === '개월') months += value * (unit === '년' ? 12n : 1n);
+    else days += value * (unit === '주' ? 7n : 1n);
+  } while (quantity.lastIndex < text.length);
+  return { ...prefix.groups, family: '기간', months, value: days };
+}
 
 export function integerRangeCommas(cells) {
   const positions = new Set();
   for (const { start, text } of cells) {
-    const comma = text.indexOf(',');
-    if (comma < 0) continue;
-    const low = lower.exec(text.slice(0, comma))?.groups;
-    const high = upper.exec(text.slice(comma + 1))?.groups;
-    if (!low || !high || low.unit !== high.unit) continue;
+    const separator = text.indexOf('이상,');
+    if (separator < 0) continue;
+    const end = upperBound.exec(text);
+    if (!end) continue;
+    const low = readEndpoint(text.slice(0, separator));
+    const high = readEndpoint(text.slice(separator + '이상,'.length, end.index));
+    if (!low || !high || low.family !== high.family) continue;
     if (low.subject && high.subject && low.subject.replace(/[ \t　]/gu, '') !== high.subject.replace(/[ \t　]/gu, '')) continue;
     if (period.has(low.modifier) && period.has(high.modifier) && low.modifier !== high.modifier) continue;
-    const a = low.number.normalize('NFKC').replace(/^0+(?=\d)/u, '');
-    const b = high.number.normalize('NFKC').replace(/^0+(?=\d)/u, '');
-    if (a.length < b.length || (a.length === b.length && (a < b || (a === b && high.bound === '이하')))) {
-      positions.add(start + comma);
-    }
+    // Cancel shared months before taking the smallest possible upper-minus-lower difference.
+    const months = high.months - low.months;
+    const gap = months * (months < 0n ? 31n : 28n) + high.value - low.value;
+    if (gap > 0n || (gap === 0n && end[1] === '이하')) positions.add(start + separator + '이상'.length);
   }
   return positions;
 }

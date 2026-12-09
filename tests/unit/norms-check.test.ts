@@ -2,9 +2,48 @@
 // 합성 문장만 쓴다. 기대값은 옮기기 전 파이썬 검사기(spacing_check·punct_check·comma_check)가 같은 글에 낸 값이다.
 import { describe, expect, it } from 'vitest';
 import { checkNorms } from '../../tools/k-labor/lib/prose/norms.mjs';
+import { integerRangeCommas } from '../../tools/k-labor/lib/prose/table-boundaries.mjs';
 import { toJsSource } from '../../tools/k-labor/lib/prose/check.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
 import isolatedRowReview from '../fixtures/prose/isolated-row-review.json';
+
+describe('T2 basic quantity ranges', () => {
+  it.each([
+    '1년 이상, 5명 미만', '60세 이상, 55세 이하', '55세 이상, 60년 이하',
+    '3년 이상, 1년 6개월 이하', '1개월 이상, 30일 미만', '30일 이상, 1개월 미만',
+    '1개월 이상, 28일 이하', '31일 이상, 1개월 이하', '1개월 이상, 31일 미만',
+    '1년 이상, 12개월 미만', '12개월 1년 이상, 3년 미만', '1년 2년 이상, 4년 미만',
+    '2평 이상, 30㎡ 이하', '5㎡ 이상, 10 이하', '선정된 55세 이상, 60세 미만',
+    '55세 이상, 60세 미만인 경우', '근로자 5.5인 이상, 10인 미만',
+    '100㎡ 이상, 200.5㎡ 미만', '12,34㎡ 이상, 2,000㎡ 미만',
+    '1,000㎡ 이상, 20,00㎡ 미만', '1,000㎡ 이상, 2,000㎡ 미만, 기타',
+    '1,000㎡ 이상, 1,000제곱미터 미만', '2시간 이상, 119분 이하',
+  ])('retains the baseline for %s', text => {
+    expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([]);
+  });
+
+  it.each([
+    '1년 6개월 이상, 3년 미만', '1년 6개월 이상, 2년 6개월 미만',
+    '18개월 이상, 1년 6개월 이하', '1년 6개월 15일 이상, 2년 미만',
+    '1년 1개월 이상, 12개월 32일 미만', '28일 이상, 1개월 이하',
+    '1개월 이상, 31일 이하', '1주 2일 이상, 10일 미만',
+    '100㎡ 이상, 200m² 미만', '100제곱미터 이상, 200㎡ 미만',
+    '만 55세 이상, 60세 미만', '근로자 5인 이상, 1,000명 미만',
+    '１,０００㎡ 이상, ２,０００제곱미터 미만', '45분 이상, 1시간 이하',
+    '60초 이상, 1분 이하', '10％ 이상, 20퍼센트 미만', '1억원 이상, 10,000만원 이하',
+    '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+  ])('proves both complete endpoints in %s', text => {
+    expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 + text.indexOf('이상,') + 2]);
+  });
+
+  it('exempts only the range comma between two grouped areas', () => {
+    const text = '1,000제곱미터 이상, 2,000제곱미터 미만';
+    const check = (line: string) => checkNorms(line, { checks: ['comma'] }).comma.hits;
+    expect(check(text)).toMatchObject([{ col: text.indexOf('이상,') + 1, word: '이상,' }]);
+    expect(check('| ' + text + ' |')).toEqual([]);
+    expect([...integerRangeCommas([{ start: 2, text }])]).toEqual([2 + text.indexOf('이상,') + 2]);
+  });
+});
 
 const SPACING = [
   '# 합성 시험 원고 — 띄어쓰기',
@@ -519,11 +558,15 @@ describe('bounded table integer ranges', () => {
     expect(hits('| 구분\\\\' + row)).toHaveLength(0);
   });
 
-  it.each(['10인 미만', '9인 이하', '11명 이하', '11인 이하로 줄이면', '1,000인 미만'])(
+  it.each(['10인 미만', '9인 이하', '11세 이하', '11인 이하로 줄이면', '1,00인 미만'])(
     'keeps unproved bounds with upper endpoint %s', end => {
       expect(hits('| 직원 10인 이상, ' + end + ' |')).toMatchObject([{ col: 10 }]);
     },
   );
+
+  it.each(['11명 이하', '1,000인 미만'])('accepts a converted or grouped headcount %s', end => {
+    expect(hits('| 직원 10인 이상, ' + end + ' |')).toEqual([]);
+  });
 
   it('accepts equal inclusive endpoints beyond Number precision', () => {
     expect(hits('| 직원 90071992547409930인 이상, 90071992547409930인 이하 |')).toHaveLength(0);
