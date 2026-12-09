@@ -14,9 +14,16 @@ function readRow(line) {
   const closing = [];
   let ticks = 0;
   let slashes = 0;
+  const slashRun = /\\+/y;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
-    if (ch === '\\') { slashes++; continue; }
+    if (ch === '\\') {
+      slashRun.lastIndex = i;
+      slashRun.test(line);
+      slashes = slashRun.lastIndex - i;
+      i = slashRun.lastIndex - 1;
+      continue;
+    }
     const escaped = slashes % 2 === 1;
     slashes = 0;
     if (ch === '`' && !closing.length) {
@@ -104,6 +111,7 @@ function previousLimits(lines, rows) {
 // Inside code a backslash is literal. Outside, it escapes only the first tick.
 // A run whose interpretation differs from the old scanner cannot prove a cell.
 function inlineCode(line, ticks) {
+  if (!line.includes('`')) return { ticks, uncertain: ticks > 0 };
   let uncertain = ticks > 0;
   let escapedAt = -1;
   for (const match of line.matchAll(/\\+|`+/gu)) {
@@ -239,6 +247,7 @@ function blockRows(lines, rows, strict = false) {
 // a code span spanning two apparent cells cannot prove that boundary.
 const brackets = new Map([['(', ')'], ['[', ']'], ['<', '>']]);
 function completeCell({ text }) {
+  if (!/[`()[\]<>]/u.test(text)) return true;
   if (inlineCode(text, 0).uncertain) return false;
   const stack = [];
   for (const match of text.matchAll(/\\[\s\S]|[()[\]<>]/gu)) {
@@ -301,7 +310,10 @@ function guardedRuns(lines, rows) {
     let eligible = blank(lines[start - 1]) && curly === 0 && straight % 2 === 0 && single % 2 === 0;
     for (; i < lines.length && lines[i].includes('|'); i++) {
       const row = rows[i];
-      if (row?.cells && !row.valid && row.cells.every(cell => !/[\p{L}\p{N}]/u.test(cell.text))) eligible = false;
+      // Delimiters and outer padding contain no letters or digits. First use
+      // the cheap common alphabet scan, even when a long symbol cell precedes it.
+      if (eligible && row?.cells && !row.valid && !/[가-힣A-Za-z0-9]/u.test(lines[i])
+        && !/[\p{L}\p{N}]/u.test(lines[i])) eligible = false;
       for (const [mark] of lines[i].matchAll(/[「『“‘」』”’]/gu)) curly = Math.max(0, curly + ('「『“‘'.includes(mark) ? 1 : -1));
       straight += (lines[i].match(/"/gu) || []).length;
       single += (lines[i].match(/'/gu) || []).length;
@@ -358,8 +370,43 @@ function openHeaderLimits(lines, blocks, previousBlocks, guard) {
   return limits;
 }
 
+// Plain, padded, bounded rows have no inline or block delimiters. When the
+// entire document has this shape, every row has its own width. A single
+// exceptional row sends the whole document through the contextual parser.
+function plainTable(lines) {
+  const cache = new Map();
+  const rows = [];
+  const delimiter = lines.length > 1 && /^\|(?:-+\|)+$/u.test(lines[1]);
+  const width = delimiter ? lines[1].split('|').length - 2 : 0;
+  for (const [i, line] of lines.entries()) {
+    if (delimiter && i === 1) { rows.push([]); continue; }
+    let cells = cache.get(line);
+    if (!cells) {
+      if (!/^\|(?: [가-힣a-zA-Z0-9 ,.㎡%]+ \|)+$/u.test(line) || !/[가-힣a-zA-Z0-9]/u.test(line)) return null;
+      // Other widths need the full header/overflow and continuation rules.
+      if (delimiter && line.split('|').length - 2 !== width) return null;
+      cells = [];
+      let continues = false;
+      for (let end = line.length - 1; end > 0;) {
+        const start = line.lastIndexOf('|', end - 1) + 1;
+        const text = line.slice(start, end);
+        if (!continues) cells.push({ start, text });
+        const trimmed = text.trim();
+        if (trimmed) continues = continuation.test(trimmed.replace(/ {2,}/gu, ' '));
+        end = start - 1;
+      }
+      cells.reverse();
+      if (cache.size < 256) cache.set(line, cells);
+    }
+    rows.push(cells);
+  }
+  return rows;
+}
+
 export function tableRows(lines) {
   if (!lines.some(line => line.includes('|'))) return lines.map(() => []);
+  const plain = plainTable(lines);
+  if (plain) return plain;
   const rows = lines.map(readRow);
   const guard = guardedRuns(lines, rows);
   // The two historical passes only cap eligibility. New HTML/fence boundaries
@@ -436,6 +483,13 @@ export function integerRangeCommas(cells) {
   for (const { start, text } of cells) {
     const separator = text.indexOf('이상,');
     if (separator < 0) continue;
+    // Same-unit short integer ranges need neither normalization nor conversion.
+    const simple = /^ *(?:근로자 |직원 )?([0-9]{1,9})(인|명|원|개|시간) 이상, *([0-9]{1,9})\2 (미만|이하) *$/u.exec(text);
+    if (simple) {
+      const low = Number(simple[1]), high = Number(simple[3]);
+      if (low < high || (low === high && simple[4] === '이하')) positions.add(start + separator + 2);
+      continue;
+    }
     const end = upperBound.exec(text);
     if (!end) continue;
     const low = readEndpoint(text.slice(0, separator));

@@ -64,11 +64,13 @@ const prep = (s) => String(s ?? '').replace(/\r\n?/g, '\n').normalize('NFC').rep
 const LONG_DIGITS = /\p{Nd}(?:[\s.\-‐-―−﹘﹣－]?\p{Nd}){11,}/gu;
 const hide = (s) => s.replace(LONG_DIGITS, (m) => m.replace(/\p{Nd}/gu, (d) => '*'.repeat(d.length)));
 function clip(s, max = SHOW_MAX) {
+  if (s.length <= max) return s;
   const c = Array.from(s.length > max * 2 + 2 ? s.slice(0, max * 2 + 2) : s);
   return c.length > max ? `${c.slice(0, max).join('')}…` : c.join('');
 }
 /** safe(가린 글)의 [start, start+len) 둘레 짧은 글(앞뒤 SNIP 글자, 줄인 쪽은 …) */
 function around(safe, start, len) {
+  if (start <= SNIP && len <= SHOW_MAX && safe.length - start - len <= SNIP) return norm(safe);
   const pre = Array.from(safe.slice(Math.max(0, start - 2 * SNIP), start)).slice(-SNIP).join('');
   const post = Array.from(safe.slice(start + len, start + len + 2 * SNIP)).slice(0, SNIP).join('');
   const head = start - pre.length > 0 ? '…' : '';
@@ -548,7 +550,8 @@ function seqDiff(groups, tokB, tokA, order = true, refineSingle = null, refineGr
       else q.set(key, [k]);
     }
     const usedB = new Uint8Array(sb.length);
-    const kept = refineSingle || refineGroup ? [] : null;
+    // The amount history checks only consume pairs inside their token budget.
+    const kept = (refineSingle || refineGroup || inspectLoss) && Math.max(sb.length, sa.length) <= AMOUNT_HISTORY_LIMIT ? [] : null;
     const added = [];
     for (const t of sa) {
       const l = q.get(t.key);
@@ -568,14 +571,12 @@ function seqDiff(groups, tokB, tokA, order = true, refineSingle = null, refineGr
       else out.push({ kind: 'added', a: added[k] });
     }
     if (order && !removed.length && !added.length && sb.some((t, k) => t.key !== sa[k].key)) out.push({ kind: 'reordered', g, sb, sa });
-    if (inspectLoss && !g.moved && out.length <= CHANGE_CAP && Math.abs(removed.length - added.length) === 1
-      && kept.length && Math.max(sb.length, sa.length) <= AMOUNT_HISTORY_LIMIT) {
+    if (inspectLoss && !g.moved && out.length <= CHANGE_CAP && Math.abs(removed.length - added.length) === 1 && kept?.length) {
       inspectLoss(out.slice(first), g, sb, sa);
     }
-    if (refineSingle && out.length <= CHANGE_CAP && removed.length + added.length === 1) {
+    if (refineSingle && kept && out.length <= CHANGE_CAP && removed.length + added.length === 1) {
       refineSingle(out[out.length - 1], kept, g);
-    } else if (refineGroup && n && out.length <= CHANGE_CAP && kept.length
-      && Math.max(sb.length, sa.length) <= AMOUNT_HISTORY_LIMIT) {
+    } else if (refineGroup && n && out.length <= CHANGE_CAP && kept?.length) {
       refineGroup(out.slice(first), kept, g, sb, sa);
     }
   }
@@ -657,7 +658,8 @@ function numbersOf(units) {
     if (u.block) return null;
     const out = [];
     const head = ENUM_HEAD.exec(u.raw)?.[0].length ?? 0;
-    for (const m of u.raw.matchAll(NUM_RX)) {
+    NUM_RX.lastIndex = 0;
+    for (let m; (m = NUM_RX.exec(u.raw));) {
       const len = m[0].trimEnd().length;
       if (len && m.index + len > head) out.push({ key: numKey(m.groups), u: -1, start: m.index, len });
     }
@@ -802,7 +804,8 @@ function termsOf(units, list) {
     if (u.block) return null;
     const out = [];
     for (const [key, rx] of list) {
-      for (const m of u.raw.matchAll(rx)) {
+      rx.lastIndex = 0;
+      for (let m; (m = rx.exec(u.raw));) {
         const t = { key, u: -1, start: m.index, len: m[0].length };
         if (PARTY.has(key)) {
           const suf = /^[가-힣]*/.exec(u.raw.slice(m.index + m[0].length, m.index + m[0].length + 8))[0];
@@ -2059,12 +2062,15 @@ export function checkRewrite(before, after, o = {}) {
   const termList = LAW_FORM_GENRES.has(genre) ? [...LAW_FORM_TERMS, ...LABOR_TERMS] : LABOR_TERMS;
   const tB = place(termsOf(B.units, termList));
   const tA = place(termsOf(A.units, termList));
+  function totals(tokens) {
+    const counts = new Map();
+    for (const list of tokens) for (const t of list ?? []) counts.set(t.key, (counts.get(t.key) ?? 0) + 1);
+    return counts;
+  }
+  const beforeCounts = totals(tB), afterCounts = totals(tA);
   const termCount = {};
   for (const [key] of termList) {
-    let b = 0;
-    let a = 0;
-    for (const l of tB) for (const t of l ?? []) if (t.key === key) b++;
-    for (const l of tA) for (const t of l ?? []) if (t.key === key) a++;
+    const b = beforeCounts.get(key) ?? 0, a = afterCounts.get(key) ?? 0;
     if (a || b) termCount[key] = { before: b, after: a };
   }
   // 용어는 차례를 보지 않는다(어순 바꿈은 윤문) — 당사자 용어의 자리 맞바꿈만 따로 본다
