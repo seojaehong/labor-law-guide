@@ -3,6 +3,7 @@
 // 합성 문장만 쓴다(실제 의견서·고객명 없음).
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import slice5Review from '../fixtures/prose/slice5-review-baseline.json';
 import slice4Qualified from '../fixtures/prose/slice4-qualified-baseline.json';
 import slice4Baseline from '../fixtures/prose/slice4-final-baseline.json';
 import { checkRewrite, rateLevel, rewriteResult, rewriteRrnStop } from '../../tools/k-labor/lib/prose/preserve.mjs';
@@ -676,5 +677,15 @@ describe('slice 5 — changed amount pairs', () => {
     const after = '식대 1,500원(종전 1,000원)';
     expect(changes(before, after)).toMatchObject([{ kind: 'added', value: { after: '1,500원' } }]);
     expect(changes(after, before)).toMatchObject([{ kind: 'removed', value: { before: '1,500원' } }]);
+  });
+});
+
+// 조각 5 검수(아스트라): 묶어 쓴 개칭·인상 부칙과 영문 대소문자 차이도 언급으로 보고 기준본을 유지한다.
+// 기대값 = 기준본 1bcb6f0f 공개 출력(정·역), tests/fixtures/prose/slice5-review-baseline.json.
+describe('slice 5 review — joint notices and letter case keep the baseline', () => {
+  it.each(slice5Review.map((c: { i: number }) => [c.i, c]))('case %i', (_i, c) => {
+    const k = c as { a: string; b: string; forward: string; reverse: string };
+    expect(JSON.stringify(checkRewrite(k.a, k.b))).toBe(k.forward);
+    expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
   });
 });

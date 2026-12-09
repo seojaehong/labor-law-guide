@@ -1180,7 +1180,8 @@ function independentMentions({ raw, primaryRanges }, pending) {
   // 조각 4 최종 검수: 띄어쓰기·가운뎃점·지급 주기 표기가 달라도 같은 이름이면 언급으로 본다.
   // 목록의 주항목 자리는 경계 문자로 바꿔 두고, 양쪽에서 한글·영숫자 밖 글자를 지운 사본으로 찾는다.
   // 보류(기준본)만 늘리는 방향이다.
-  const compact = s => s.normalize('NFC').replace(/[^가-힣A-Za-z0-9|]/gu, '');
+  // 영문은 대소문자를 구별하지 않는다(조각 5 검수: `qa수당`·`QA수당`).
+  const compact = s => s.normalize('NFC').toLowerCase().replace(/[^가-힣a-z0-9|]/gu, '');
   const masked = [];
   cursor = 0;
   for (const { start, end } of primaryRanges) {
@@ -1587,14 +1588,16 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
   });
   for (const [i, candidates] of pending.entries()) {
     if (!candidates.length && !confirmed.length) continue;
-    const names = confirmed.flatMap(plan => Array.from(plan.mentions[i], lostName => ({ lostName })));
+    // 조각 5 검수: 짝에 걸린 이름은 양쪽 문서 모두에서 언급을 찾는다(묶어 쓴 개칭·인상 부칙).
+    const involved = plan => new Set([...plan.mentions[0], ...plan.mentions[1]]);
+    const names = confirmed.flatMap(plan => Array.from(involved(plan), lostName => ({ lostName })));
     const index = indexes[i];
     const onlyWon = !candidates.length && index.rows.has(0) && !/[\r\n]/u.test(index.raw)
       && names.every(({ lostName }) => /^[가-힣]{2,}$/u.test(lostName))
       && [...index.names.values()].every(t => /^[가-힣]+$/u.test(t.name) && /^[0-9,]+[ \t]?원$/u.test(t.literal));
     const mentioned = onlyWon ? new Set() : independentMentions(index, [...candidates, ...names]);
     for (const plan of confirmed) {
-      if ([...plan.mentions[i]].some(name => mentioned.has(name))) plan.blocked = true;
+      if ([...involved(plan)].some(name => mentioned.has(name))) plan.blocked = true;
     }
     for (const { slot, side, lostName, lost } of candidates) {
       if (!mentioned.has(lostName)) slot[side] = lost;
