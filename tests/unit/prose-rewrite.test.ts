@@ -16,6 +16,64 @@ type Result = {
 };
 const run = (b: string, a: string, genre?: string) => checkRewrite(b, a, genre ? { genre } : {}) as unknown as Result;
 const ITEMS = ['numbers', 'quotes', 'blocks', 'terms', 'modality', 'polarity', 'antithesis'] as const;
+
+describe('minimal amount lists', () => {
+  const cases = [
+    ['R1', '식대 1,000원, 교통비 20원, 간식비 1000원', '교통비 20원, 간식비 1000원', '식대', '1,000원'],
+    ['R2', '식대 1,000원, 간식비 1000원', '간식비 1000원', '식대', '1,000원'],
+    ['same spelling', '현장수당 8,400원, 통합수당 8,400원', '통합수당 8,400원', '현장수당', '8,400원'],
+    ['explicit rename', '현장수당 8,400원, 통합수당 8,400원', '통합수당 8,400원, 현장수당을 통합수당으로 개칭하고 지급한다.', '통합수당', '8,400원'],
+    ['observable same spelling', '예산 20원, 현장수당 8,400원, 통합수당 8,400원', '예산 20원, 통합수당 8,400원', '현장수당', '8,400원'],
+    ['observable rename', '예산 20원, 현장수당 8,400원, 통합수당 8,400원', '예산 20원, 통합수당 8,400원, 현장수당을 통합수당으로 개칭한다.', '통합수당', '8,400원'],
+    ['unnamed explanation', '예산 20원, 현장수당 8,400원, 통합수당 8,400원', '예산 20원, 통합수당 8,400원\n※ 종전 수당의 이름만 바꾼 것이다.', '통합수당', '8,400원'],
+    ['decision 4', '식대 지급액 1,000원, 간식비 지급액 1000원', '간식비 지급액 1,000원', '간식비 지급액', '1000원'],
+    ['new crossing', '운송비 지급액 2,000원, 간식비 500원, 보관료 지급액 1,000원, 교통비 500원', '운송비 지급액 2,000원, 교통비 500원, 보관료 지급액 1,000원', '교통비', '500원'],
+    ['new crossing with another amount', '운송비 지급액 500원, 식대 2,000원, 포장비 1,000원, 식대 500원', '식대 500원, 식대 2,000원, 포장비 1,000원', '식대', '500원'],
+    ['tied move and rename', '재료비 지급액 500원, 비품비 지급액 500원, 운송비 지급액 500원', '운송비 지급액 500원, 비품비 지급액 500원', '운송비 지급액', '500원'],
+    ['different periods', '식대 월 1,000원, 간식비 연 1000원', '간식비 연 1000원', '간식비 연', '1000원'],
+    ['crossing with spelling evidence', '식대 1,000원, 간식비 2,000원, 교통비 1000원', '교통비 1000원, 간식비 2,000원', '식대', '1,000원'],
+    ...[['식대', '식대도'], ['식대', '식대에서는'], ['수당', '기본 수당']].map(([name, extended]) =>
+      [extended, `${extended} 1,000원, 간식비 1,000원, ${name} 1,000원`, `${name} 1,000원, 간식비 1,000원`, name, '1,000원']),
+  ];
+  it.each(cases)('%s in both directions', (_title, many, few, label, literal) => {
+    const start = many.lastIndexOf(label + ' ' + literal) + label.length + 1;
+    expect(start).toBeGreaterThan(label.length);
+    const end = start + literal.length;
+    const excerpt = (start > 18 ? '…' : '') + many.slice(Math.max(0, start - 18), end + 18)
+      + (end + 18 < many.length ? '…' : '');
+    for (const side of ['before', 'after'] as const) {
+      const removed = side === 'before';
+      const result = removed ? run(many, few) : run(few, many);
+      expect(result.items.numbers.changes).toEqual([{
+        kind: removed ? 'removed' : 'added', line: { before: removed ? 1 : null, after: removed ? null : 1 },
+        [side]: excerpt.trim(), value: { [side]: literal },
+      }]);
+    }
+  });
+  const list = '예산 20원, 현장수당 8,400원, 통합수당 8400원';
+  const survivor = '예산 20원, 통합수당 8400원';
+  it.each([
+    ['※ (구 현장수당)의 명칭도 변경한다.', '8400원'],
+    ['비고: 현장수당에서는 별도로 정한다.', '8400원'],
+    ['통합수당(구 현장수당) 9,000원', '8400원'],
+    ['현장수당: 9,000원', '8,400원'],
+    ['현장수당(중식) 9,000원', '8,400원'],
+    ['종전현장수당과 현장수당액을 검토한다.', '8,400원'],
+  ])('checks primary name boundaries across anchors: %s', (note, literal) => {
+    const anchor = '\n별도 항목을 설명하는 공통 제목이다.\n';
+    const many = list + anchor + note;
+    const few = survivor + anchor + note;
+    expect(run(many, few).items.numbers.changes.map(c => c.value)).toEqual([{ before: literal }]);
+    expect(run(few, many).items.numbers.changes.map(c => c.value)).toEqual([{ after: literal }]);
+  });
+  it.each([
+    ['\n※ 종전 수당의 이름만 바꾼 것이다.', '\n※ 종전 수당의 이름만 바꾼 것이다.'],
+    ['\n독립된 다른 목록의 설명이다.\n다음 단락이다.', '\n독립된 다른 목록의 설명이다.\n다음 단락이다.\n※ 종전 수당의 이름만 바꾼 것이다.'],
+  ])('allows a shared explanation or a change beyond an anchor', (b, a) => {
+    expect(run(list + b, survivor + a).items.numbers.changes.map(c => c.value)).toEqual([{ before: '8,400원' }]);
+    expect(run(survivor + a, list + b).items.numbers.changes.map(c => c.value)).toEqual([{ after: '8,400원' }]);
+  });
+});
 /** 그 항목만 훼손이고 나머지는 보존됨인지 */
 const onlyDamaged = (r: Result, ...keys: string[]) => {
   for (const k of ITEMS) expect(r.items[k].status, k).toBe(keys.includes(k) ? '훼손' : '보존됨');

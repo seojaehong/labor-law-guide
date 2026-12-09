@@ -1,0 +1,273 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ✓ tests/unit/prose-rewrite.test.ts > minimal amount lists > R1 in both directions 24ms
+ ✓ tests/unit/prose-rewrite.test.ts > minimal amount lists > R2 in both directions 2ms
+ ✓ tests/unit/prose-rewrite.test.ts > minimal amount lists > same spelling in both directions 2ms
+ ✓ tests/unit/prose-rewrite.test.ts > minimal amount lists > explicit rename in both directions 1ms
+ ✓ tests/unit/prose-rewrite.test.ts > minimal amount lists > observable same spelling in both directions 1ms
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > observable rename in both directions 11ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > unnamed explanation in both directions 2ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > decision 4 in both directions 2ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > new crossing in both directions 1ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > new crossing with another amount in both directions 8ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ ✓ tests/unit/prose-rewrite.test.ts > minimal amount lists > crossing with spelling evidence in both directions 1ms
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > 식대도 in both directions 1ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > 식대에서는 in both directions 1ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ × tests/unit/prose-rewrite.test.ts > minimal amount lists > 기본 수당 in both directions 1ms
+   → expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 손대지 않은 윤문은 보존됨 > 어순·조사만 다듬은 윤문 → 모든 항목 보존됨, 변경률 30% 미만
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 손대지 않은 윤문은 보존됨 > 같은 글이면 변경률 0·보존됨
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 손대지 않은 윤문은 보존됨 > 줄바꿈(CRLF)·공백 폭만 바뀐 글도 보존됨
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 수치를 바꿈(제23조 → 제24조) → 수치 훼손, 줄과 전후 글
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 수치를 지움·더함 → 빠짐·더해짐
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 같은 값이 두 번 나오던 것 하나를 바꿔도 잡는다(개수까지 센다)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 교차하는 반복 수치에서 마지막 원문 표기 1000원을 삭제로 보고한다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 표기만 바꾼 수치(천 단위 쉼표·날짜 점·앞자리 0)는 같은 값, 만·억 환산은 하지 않는다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 인용 “ ” 안을 고침 → 인용 훼손(바뀜)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 인용 「 」 안을 고침 → 인용 훼손, 수치는 그대로라 보존됨
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 인용 부호만 걷어냄 → 인용 훼손(부호 빠짐)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 판례 블록(> 꼴) 한 글자 고침 → 블록 훼손, 블록 안 글은 다른 항목에서 세지 않는다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 판례 블록 머리줄의 수치 하나를 고쳐도 블록 훼손(수치 항목은 블록 밖만 본다)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 판례 블록 — 풍산식(머리줄 아래 원문 줄)·> **[관련 판결]** 꼴·판례·결정 머리줄도 같다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 블록 표시(** · > 앞 공백)만 바뀌면 보존됨
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 「하여야 한다」→「하면 좋다」 → 당위 사라짐(legal 은 법령 용어 「하여야」도 훼손)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 「제출해야 한다 → 제출하면 좋다」 → 당위 사라짐(legal 은 해야 = 하여야 용어도 훼손)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 추측 → 단정(있는 것으로 보인다 → 있다) → 추측 사라짐
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 추측 「듯하」는 활용형(듯합니다·듯한)도 본다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 금지(넘지 못한다 → 넘지 않는다)도 당위로 본다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 당위가 든 문장을 통째로 지움 → 당위 사라짐(짝 없음)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 당위를 옆 문장으로 옮기며 문장을 나눈 것은 사라짐이 아니다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 당위·추측이 든 문장을 다른 문단으로 옮기기만 한 것은 사라짐이 아니다(옮긴 뒤 조금 고쳐도)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 법령 용어를 바꿈(근로자 → 직원) → 용어 훼손
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 「아니하」는 활용형(아니한다·아니함·아니합니다)까지 「않」과 한 용어 — 「아니한다 → 않는다」는 보존됨, 부정을 지우면 용어 훼손(legal)
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 징계 「정직」은 형용사 정직하다의 활용형(정직한·정직할·정직함)을 세지 않는다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 용어는 어간으로 센다 — 「하여야 한다 → 하여야 하며」는 보존됨
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 자기시험: 일부러 망친 윤문은 그 항목만 훼손 > 대구 전멸(5개 이상 → 0) → 대구 훼손, 줄이기만 했거나 원래 5개 미만이면 보존됨
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 변경률 > 30% 이상 → 변경률 초과·경고, 50% 이상 → 변경률 초과·중단
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 변경률 > 경계는 이상(≥) — 30% 는 경고, 50% 는 중단
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 변경률 > 상태 순서 = 중단 > 훼손 > 경고 > 보존됨
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 주민번호·오류·속도 > 주민번호 모양이 있으면 대조하지 않고 어느 쪽 몇 줄인지 알린다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 주민번호·오류·속도 > rewriteResult 는 ok 와 함께 낸다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 주민번호·오류·속도 > 바뀐 곳이 많으면 항목마다 100건까지 + truncated
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 주민번호·오류·속도 > 반복 수치 256개의 인덱스 접근량은 입력 크기에 비례한다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 주민번호·오류·속도 > 반복 수치 2048개의 인덱스 접근량은 입력 크기에 비례한다
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 주민번호·오류·속도 > rejects a slow maximum input even when the growth ratio passes
+ ↓ tests/unit/prose-rewrite.test.ts > check_rewrite — 주민번호·오류·속도 > 40만 자 × 2(문장 일부만 바꿈·통째로 다름·긴 한 줄·닫히지 않는 따옴표)도 빨리 끝난다
+ ↓ tests/unit/prose-rewrite.test.ts > docs 묶음 — check_rewrite 도구 > 읽기 전용으로 등록되고, 대조 결과와 ok 를 낸다
+ ↓ tests/unit/prose-rewrite.test.ts > docs 묶음 — check_rewrite 도구 > 주민번호 모양이면 멈춘다(숫자는 응답에 없다)
+ ↓ tests/unit/prose-rewrite.test.ts > retains rewrite detection after compatibility digits are folded
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > observable rename in both directions
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > unnamed explanation in both directions
+AssertionError: expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  [
+    {
+-     "before": "…현장수당 8,400원, 통합수당 8,400원",
++     "before": "예산 20원, 현장수당 8,400원, 통합수당 8,400원",
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+
+ ❯ tests/unit/prose-rewrite.test.ts:44:44
+     42|       const removed = side === 'before';
+     43|       const result = removed ? run(many, few) : run(few, many);
+     44|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+     45|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+     46|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > decision 4 in both directions
+AssertionError: expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+  [
+    {
+-     "before": "…액 1,000원, 간식비 지급액 1000원",
++     "before": "식대 지급액 1,000원, 간식비 지급액 1000원",
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+      "value": {
+-       "before": "1000원",
++       "before": "1,000원",
+      },
+    },
+  ]
+
+ ❯ tests/unit/prose-rewrite.test.ts:44:44
+     42|       const removed = side === 'before';
+     43|       const result = removed ? run(many, few) : run(few, many);
+     44|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+     45|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+     46|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > new crossing in both directions
+AssertionError: expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  [
+    {
+-     "before": "…료 지급액 1,000원, 교통비 500원",
++     "before": "…비 지급액 2,000원, 간식비 500원, 보관료 지급액 1,000원, …",
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+
+ ❯ tests/unit/prose-rewrite.test.ts:44:44
+     42|       const removed = side === 'before';
+     43|       const result = removed ? run(many, few) : run(few, many);
+     44|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+     45|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+     46|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > new crossing with another amount in both directions
+AssertionError: expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  [
+    {
+-     "before": "…원, 포장비 1,000원, 식대 500원",
++     "before": "운송비 지급액 500원, 식대 2,000원, 포장비 1…",
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+
+ ❯ tests/unit/prose-rewrite.test.ts:44:44
+     42|       const removed = side === 'before';
+     43|       const result = removed ? run(many, few) : run(few, many);
+     44|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+     45|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+     46|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > 식대도 in both directions
+AssertionError: expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  [
+    {
+-     "before": "…원, 간식비 1,000원, 식대 1,000원",
++     "before": "식대도 1,000원, 간식비 1,000원, 식대 1…",
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+
+ ❯ tests/unit/prose-rewrite.test.ts:44:44
+     42|       const removed = side === 'before';
+     43|       const result = removed ? run(many, few) : run(few, many);
+     44|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+     45|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+     46|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > 식대에서는 in both directions
+AssertionError: expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  [
+    {
+-     "before": "…원, 간식비 1,000원, 식대 1,000원",
++     "before": "식대에서는 1,000원, 간식비 1,000원, 식대 1…",
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+
+ ❯ tests/unit/prose-rewrite.test.ts:44:44
+     42|       const removed = side === 'before';
+     43|       const result = removed ? run(many, few) : run(few, many);
+     44|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+     45|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+     46|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > 기본 수당 in both directions
+AssertionError: expected [ { kind: 'removed', …(3) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,8 @@
+  [
+    {
+-     "before": "…원, 간식비 1,000원, 수당 1,000원",
++     "before": "기본 수당 1,000원, 간식비 1,000원, 수당 1…",
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+
+ ❯ tests/unit/prose-rewrite.test.ts:44:44
+     42|       const removed = side === 'before';
+
+     43|       const result = removed ? run(many, few) : run(few, many);
+     44|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+     45|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+     46|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 6 passed | 41 skipped (55)
+   Start at  11:57:48
+   Duration  2.08s (transform 742ms, setup 0ms, import 1.59s, tests 61ms, environment 0ms)
+
