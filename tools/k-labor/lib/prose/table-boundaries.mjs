@@ -283,8 +283,8 @@ function isolatedRows(lines, rows) {
 function guardedRuns(lines, rows) {
   const ok = new Uint8Array(lines.length);
   // 조각 2 검수: BOM 이 붙은 YAML 머리말, `1)` 번호 목록 뒤 HTML 시작 줄도 보호한다.
-  if (/^﻿?-{3,}[ \t]*$/u.test(lines[0] ?? '')) return ok;
-  if (lines.some(line => /```|~~~|^﻿?[ \t>*+.)\d-]*</u.test(line))) return ok;
+  if (/^\uFEFF?-{3,}[ \t]*$/u.test(lines[0] ?? '')) return ok;
+  if (lines.some(line => /```|~~~|^\uFEFF?[ \t>*+.)\d-]*</u.test(line))) return ok;
   const blank = line => line === undefined || /^[ \t]*$/u.test(line);
   let curly = 0;
   let straight = 0;

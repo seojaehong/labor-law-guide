@@ -809,7 +809,7 @@ describe('1b review — keeps the baseline comma warning', () => {
 describe('slice 2 review — document guard keeps the baseline warning', () => {
   const warns = (text: string) => checkNorms(text, { checks: ['comma'] }).comma.hits.length;
   it.each([
-    ['﻿---\n문서: 급여규정\n---\n\n구분 | 적용 기준\n--- | ---\n직원 | 근로자 5인 이상, 10인 미만'],
+    ['\uFEFF---\n문서: 급여규정\n---\n\n구분 | 적용 기준\n--- | ---\n직원 | 근로자 5인 이상, 10인 미만'],
     ['1) <div>수당 산정</div>\n\n구분 | 적용 기준\n--- | ---\n직원 | 근로자 5인 이상, 10인 미만'],
   ])('%#', (text) => {
     expect(warns(text)).toBe(1);
