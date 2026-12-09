@@ -48,8 +48,7 @@ function readRow(line) {
 }
 
 
-// A width from a header without outer pipes only limits the old standalone rule.
-// Only a fully bounded header and separator can admit tightly packed cells.
+// Historical limits for the bounded and standalone paths.
 function tableLimits(rows, isolated) {
   let rejected = false;
   let width = 0;
@@ -311,6 +310,53 @@ function guardedRuns(lines, rows) {
   return ok;
 }
 
+// A new proof starts at a block boundary, or at a fresh header after a rejected
+// delimiter. Never infer a second width from the body of an accepted table.
+function openHeaderLimits(lines, blocks, previousBlocks, guard) {
+  const limits = new Uint32Array(lines.length);
+  let width = 0;
+  let rejected = false;
+  for (let i = 0; i < lines.length; i++) {
+    const row = blocks[i];
+    const line = lines[i];
+    if (!guard[i] || !row?.cells || row !== previousBlocks[i] || row.separator) {
+      width = 0;
+      rejected = false;
+      continue;
+    }
+    const next = blocks[i + 1];
+    if (!width && (!next?.separator || (!rejected && i && !/^[ \t]*$/u.test(lines[i - 1])))) continue;
+    // An indented block or inline markup can disguise a header. A literal pipe
+    // inside a cell can also give GFM a different width from our quote scanner.
+    if (/^[ \t　]|[<>`\[\]\u2028\u2029]/u.test(line)
+        || !row.cells.every(cell => completeCell(cell) && !/(?:^|[^\\])(?:\\\\)*\|/u.test(cell.text))) {
+      width = 0;
+      rejected = false;
+      continue;
+    }
+    if (!width) {
+      rejected = !next.valid || next.cells.length !== row.cells.length;
+      if (!rejected && !row.bounded && next === previousBlocks[i + 1] && !/^[ \t]|　/u.test(lines[i + 1])) {
+        width = row.cells.length;
+        limits[i] = width;
+      }
+      i++;
+      continue;
+    }
+    if (next?.separator) {
+      width = 0;
+      continue;
+    }
+    // Bounded body rows keep their original limits. On open-ended body rows
+    // every internal delimiter must have horizontal space on at least one side.
+    if (!row.bounded && row.cells.length <= width && row.cells.every((cell, j) =>
+      j === 0 || /[ \t　]$/u.test(row.cells[j - 1].text) || /^[ \t　]/u.test(cell.text))) {
+      limits[i] = row.cells.length;
+    }
+  }
+  return limits;
+}
+
 export function tableRows(lines) {
   if (!lines.some(line => line.includes('|'))) return lines.map(() => []);
   const rows = lines.map(readRow);
@@ -318,11 +364,13 @@ export function tableRows(lines) {
   // The two historical passes only cap eligibility. New HTML/fence boundaries
   // and the original header width can otherwise expose previously skipped cells.
   const ceiling = previousLimits(lines, rows);
-  const previous = tableLimits(blockRows(lines, rows));
+  const previousBlocks = blockRows(lines, rows);
+  const previous = tableLimits(previousBlocks);
   const blocks = blockRows(lines, rows, true);
   const limits = tableLimits(blocks, isolatedRows(lines, blocks));
+  const open = openHeaderLimits(lines, blocks, previousBlocks, guard);
   return rows.map((row, i) => {
-    const limit = guard[i] ? Math.min(limits[i], previous[i], ceiling[i]) : 0;
+    const limit = guard[i] ? Math.max(open[i], Math.min(limits[i], previous[i], ceiling[i])) : 0;
     if (!limit) return [];
     // Inspect the next nonempty cell even if it overflows the header. A reverse
     // pass handles long runs of empty cells without repeatedly scanning ahead.
