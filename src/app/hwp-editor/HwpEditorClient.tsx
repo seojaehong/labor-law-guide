@@ -3,7 +3,7 @@
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Download, FileUp, MonitorSmartphone } from 'lucide-react';
+import { Download, FilePlus2, FileUp, MonitorSmartphone } from 'lucide-react';
 import type { RhwpEditor } from '@rhwp/editor';
 import { EDITOR_REVIEW, type ToegoGenre } from '../tools/toego/copy';
 import studioVersion from '@/lib/toego/studio-version.json';
@@ -16,6 +16,7 @@ import type { HwpKind } from '@/lib/hwp/hwp-doc';
 /** public/hwp-editor/ 의 편집기(rhwp-studio). 같은 출처라 next.config 의 SAMEORIGIN 헤더로 iframe 에 뜬다 */
 const STUDIO_URL = `/hwp-editor/index.${studioVersion}.html?chrome=embed&lang=ko`;
 const LEGACY_URL = '/hwp-editor/index.html?chrome=embed&lang=ko';
+const NEW_DOCUMENT_NAME = '새 문서.hwpx';
 const HWP_WARNING = 'hwp 저장본은 한글에서 열리지 않을 수 있고, 바탕쪽(둘째 이후)·메모·수식 캡션이 빠질 수 있습니다(rhwp 0.8.7 알려진 한계). 제출본은 hwpx 를 권합니다';
 
 type Msg = { kind: 'info' | 'error'; text: string };
@@ -46,6 +47,7 @@ export default function HwpEditorClient() {
   const editorRef = useRef<Promise<RhwpEditor> | null>(null);
   const startup = useRef<AbortController | null>(null);
   const [name, setName] = useState('');
+  const [isNewDocument, setIsNewDocument] = useState(false);
   const [kind, setKind] = useState<HwpKind | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [blocked, setBlocked] = useState(false);
@@ -90,34 +92,41 @@ export default function HwpEditorClient() {
     return editorRef.current;
   };
 
-  const onFile = async (f: File | undefined) => {
-    if (fileRef.current) fileRef.current.value = '';
-    if (!f) return;
+  const openDocument = async (file: File | 'blank') => {
     setMsg(null);
+    setBusy(editorRef.current ? 'open' : 'engine');
     try {
       const { sniffKind, hasViewText, MAX_EDIT_BYTES } = await import('@/lib/hwp/hwp-doc');
-      if (f.size > MAX_EDIT_BYTES) throw new Error('파일은 20MB 이하만 엽니다');
-      const bytes = new Uint8Array(await f.arrayBuffer());
+      let bytes: Uint8Array;
+      const fileName = file === 'blank' ? NEW_DOCUMENT_NAME : file.name;
+      if (file === 'blank') {
+        const template = await fetch('/hwp-editor/blank.hwpx');
+        if (!template.ok) throw new Error('새 문서를 열지 못했습니다. 다시 시도해 주세요.');
+        bytes = new Uint8Array(await template.arrayBuffer());
+      } else {
+        if (file.size > MAX_EDIT_BYTES) throw new Error('파일은 20MB 이하만 엽니다');
+        bytes = new Uint8Array(await file.arrayBuffer());
+      }
       const k = sniffKind(bytes);
       if (!k) throw new Error('한글(hwp·hwpx) 파일 형식이 아닙니다');
       const viewText = hasViewText(bytes);
 
-      if (!editorRef.current) setBusy('engine');
       const editor = await getEditor();
       if (kind) {
-        const ctx = await editor.commands.context().catch(() => ({} as Record<string, unknown>));
-        if (ctx.isDirty && !window.confirm('지금 문서에 저장하지 않은 수정이 있습니다. 버리고 새 파일을 열까요?')) return;
+        const ctx = await editor.commands.context();
+        if (ctx.isDirty && !window.confirm('지금 문서에 저장하지 않은 수정이 있습니다. 버리고 다른 문서를 열까요?')) return;
       }
       setBusy('open');
       // 원본 바이트는 넘기지 않고 사본을 넘긴다 — 원본 파일은 그대로다
-      const r = await editor.loadFile(bytes.slice(), f.name, { skipUnsavedGuard: true });
+      const r = await editor.loadFile(bytes.slice(), fileName, { skipUnsavedGuard: true });
       recordBrowserToolUsage('hwp-editor', 'ok');
       setDocumentVersion(n => n + 1);
       setGenre('general');
-      setName(f.name); setKind(k); setPageCount(r.pageCount); setBlocked(viewText);
+      setIsNewDocument(file === 'blank');
+      setName(fileName); setKind(k); setPageCount(r.pageCount); setBlocked(viewText);
       setMsg(viewText
-        ? { kind: 'error', text: `${f.name} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 이 형식의 기록을 다시 쓰지 못해 한글이 저장본을 거부하기 때문입니다. 보기와 글자 복사만 됩니다` }
-        : { kind: 'info', text: `${f.name} — ${r.pageCount}쪽을 열었습니다. 편집기 안을 눌러 고치세요` });
+        ? { kind: 'error', text: `${fileName} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 이 형식의 기록을 다시 쓰지 못해 한글이 저장본을 거부하기 때문입니다. 보기와 글자 복사만 됩니다` }
+        : { kind: 'info', text: file === 'blank' ? '새 문서를 열었습니다. 본문을 누르고 글을 붙여 넣으세요.' : `${fileName} — ${r.pageCount}쪽을 열었습니다. 편집기 안을 눌러 고치세요` });
       const frame = editor.element.contentWindow as (Window & { llgReviewV2?: ReviewBridge; llgReview?: LegacyReviewBridge }) | null;
       const modern = frame?.llgReviewV2;
       if (modern && modern.protocolVersion === REVIEW_PROTOCOL_VERSION) {
@@ -154,7 +163,7 @@ export default function HwpEditorClient() {
         return;
       }
       const { editedName } = await import('@/lib/hwp/hwp-doc');
-      const fileName = editedName(name, target);
+      const fileName = isNewDocument && target === 'hwpx' ? NEW_DOCUMENT_NAME : editedName(name, target);
       if (target === 'hwp') {
         const v = await editor.exportHwpVerify();
         if (!v.recovered) throw new Error('hwp 로 저장한 결과를 다시 열지 못했습니다. hwpx 로 저장하세요');
@@ -175,6 +184,7 @@ export default function HwpEditorClient() {
   };
 
   const label = busy === 'engine' ? '처음 한 번 편집기(약 5MB)를 받는 중…' : busy === 'open' ? '여는 중…' : name ? '다른 파일 열기' : 'hwp·hwpx 파일 열기';
+  const newDocumentButton = <button type="button" className="he-btn" onClick={() => openDocument('blank')} disabled={!!busy}><FilePlus2 size={16} aria-hidden /> 새 문서로 시작</button>;
 
   return (
     <main className="he">
@@ -193,13 +203,18 @@ export default function HwpEditorClient() {
         </header>
 
         <section className="he-bar">
-          <input ref={fileRef} type="file" accept=".hwp,.hwpx" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept=".hwp,.hwpx" hidden onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void openDocument(file);
+          }} />
           <button className="he-btn he-btn-primary" onClick={() => fileRef.current?.click()} disabled={!!busy}><FileUp size={16} /> {label}</button>
+          {newDocumentButton}
           {kind && <>
             <span className="he-file">{name} · {pageCount}쪽</span>
             <span className="sp" />
             <button className="he-btn he-btn-primary" onClick={() => onSave('hwpx')} disabled={!!busy || blocked}><Download size={15} /> hwpx 로 저장</button>
-            <button className="he-btn" onClick={() => onSave('hwp')} disabled={!!busy || blocked} title={HWP_WARNING}><Download size={15} /> hwp 로 저장</button>
+            {!isNewDocument && <button className="he-btn" onClick={() => onSave('hwp')} disabled={!!busy || blocked} title={HWP_WARNING}><Download size={15} /> hwp 로 저장</button>}
           </>}
           {!panelOpen && <button className="he-btn" onClick={() => setPanelOpen(true)}>{EDITOR_REVIEW.open}</button>}
         </section>
@@ -210,7 +225,8 @@ export default function HwpEditorClient() {
             <div ref={hostRef} className="he-host" />
             {!kind && (
               <div className="he-empty">
-                <p>{busy === 'engine' ? '편집기를 준비하고 있습니다…' : '위의 「hwp·hwpx 파일 열기」로 문서를 고르세요.'}</p>
+                {newDocumentButton}
+                <p role="status">{busy ? '편집기를 준비하고 있습니다…' : '다른 곳의 글을 붙여 넣어 퇴고할 수 있습니다.'}</p>
               </div>
             )}
           </section>

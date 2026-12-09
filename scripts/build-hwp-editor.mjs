@@ -21,6 +21,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rhwpPatches } from './hwp-editor/rhwp-patches.mjs';
+import { createBlankHwpx } from './hwp-editor/blank-document.mjs';
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SCRIPTS, '..');
@@ -53,7 +54,9 @@ const SPARSE_PATTERNS = [
   ...FONTS.map((f) => `/assets/fonts/${f}`),
 ];
 
-const CACHE = join(ROOT, 'node_modules', '.cache', 'rhwp-studio', TAG);
+// An existing pinned checkout can supply the studio for an offline build.
+const offlineSource = process.env.HWP_EDITOR_SOURCE_DIR;
+const CACHE = offlineSource ? resolve(offlineSource) : join(ROOT, 'node_modules', '.cache', 'rhwp-studio', TAG);
 const OUT = join(ROOT, 'public', 'hwp-editor');
 const STAMP = join(OUT, '.stamp');
 const OFL = join(ROOT, 'third_party', 'noto-fonts');
@@ -77,6 +80,12 @@ function stampValue() {
 function fetchSource() {
   const pinned = PINNED_COMMITS[TAG];
   if (!pinned) throw new Error(`hwp-editor: ${TAG} 의 고정 커밋이 없습니다. 릴리스를 검토한 뒤 PINNED_COMMITS 에 넣으세요`);
+  if (offlineSource) {
+    if (git(['rev-parse', 'HEAD'], CACHE) !== pinned) {
+      throw new Error(`hwp-editor: offline source must be checked out at ${pinned}`);
+    }
+    return;
+  }
   if (existsSync(join(CACHE, '.git')) && git(['rev-parse', 'HEAD'], CACHE) === pinned) {
     git(['sparse-checkout', 'set', '--no-cone', ...SPARSE_PATTERNS], CACHE);
     return;
@@ -164,6 +173,7 @@ if (!force && existsSync(join(OUT, 'index.html')) && existsSync(STAMP) && readFi
 // Vite's HTML references content-hashed chunks. Keep the fixed entry on the original host contract.
 let version = stamp;
 if (existsSync(join(OUT, 'index.html'))) {
+  writeFileSync(join(OUT, 'blank.hwpx'), createBlankHwpx());
   const html = readFileSync(join(OUT, 'index.html'), 'utf8');
   version = createHash('sha256').update(html).digest('hex').slice(0, 16);
   const tag = `<meta name="llg-studio-version" content="${version}">`;

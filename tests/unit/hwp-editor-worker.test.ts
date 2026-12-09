@@ -7,6 +7,7 @@ import { Worker } from 'node:worker_threads';
 import { HwpDocument, initSync } from '@rhwp/core';
 import { expect, it, vi } from 'vitest';
 import { buildToegoBrowser } from '../../scripts/build-toego-browser.mjs';
+import { createBlankHwpx } from '../../scripts/hwp-editor/blank-document.mjs';
 import { reviewPrivacyText } from '../../scripts/hwp-editor/review-text';
 import { indexParagraphs } from '../../src/lib/hwp/para-index';
 import { joinParagraphs, makeReview } from '../../src/lib/toego/editor-review';
@@ -23,6 +24,23 @@ const input: CheckInput = { text: joinParagraphs(rows), privacyText: '', genre: 
 const version = '0123456789abcdef';
 const workerUrl = `/toego-editor-worker.${version}.js`;
 const stop = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 가린 뒤 다시 점검해 주세요.';
+
+it('opens the blank HWPX, reviews inserted text and preserves it when saved', () => {
+  const doc = new HwpDocument(createBlankHwpx());
+  let saved: Uint8Array;
+  try {
+    expect(joinParagraphs(indexParagraphs(doc))).toBe('');
+    doc.insertText(0, 0, 0, '문장이다 .');
+    const paragraphs = indexParagraphs(doc);
+    const review = makeReview(paragraphs, engine.runToegoBrowser({ text: joinParagraphs(paragraphs), genre: 'general' }));
+    expect(review.cards).toContainEqual(expect.objectContaining({ piece: '다 .', replacement: '다.' }));
+    saved = doc.exportHwpx();
+  } finally { doc.free(); }
+  const reopened = new HwpDocument(saved);
+  try {
+    expect(joinParagraphs(indexParagraphs(reopened))).toBe('문장이다 .');
+  } finally { reopened.free(); }
+});
 
 async function reopenedTextboxInput(): Promise<CheckInput> {
   const require = createRequire(import.meta.url);

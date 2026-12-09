@@ -1064,9 +1064,9 @@ const wireChecks: Record<string, {
   counts: Record<string, number>; mobileCounts?: Record<string, number>; markers: readonly string[];
 }> = {
   'hwp-editor-toego': {
-    counts: { 'hwp-editor.ok': 11, 'hwp-editor-review.ok': 9, 'hwp-editor-review.error': 2 },
+    counts: { 'hwp-editor.ok': 13, 'hwp-editor-review.ok': 10, 'hwp-editor-review.error': 2 },
     // Reopening the panel at 861px reruns the review on the document opened at 860px.
-    mobileCounts: { 'hwp-editor.ok': 15, 'hwp-editor-review.ok': 14, 'hwp-editor-review.error': 2 },
+    mobileCounts: { 'hwp-editor.ok': 17, 'hwp-editor-review.ok': 15, 'hwp-editor-review.error': 2 },
     markers: editorMarkers,
   },
   toego: { counts: { 'toego.ok': 2, 'toego.error': 2 }, markers: ['합성표지글'] },

@@ -72,7 +72,7 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
           const checked = await source.read(genre);
           if (!checked || !live || revision !== version) return;
           setReview(checked);
-          report(checked.ok ? 'ok' : 'error');
+          if (checked.ok || checked.message !== '빈 글') report(checked.ok ? 'ok' : 'error');
         } catch {
           if (live && revision === version) {
             setError(copy.failed);
@@ -99,7 +99,8 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
     } catch { setError(copy.stale); setSelected(undefined); }
   }
 
-  const status = error || (engine === 'error' ? copy.failed : !loaded ? copy.waiting : !bridge ? copy.failed : !review ? copy.checking : !review.ok ? review.message ?? copy.failed : undefined);
+  const message = review?.message === '빈 글' ? copy.empty : review?.message;
+  const status = error || (engine === 'error' ? copy.failed : !loaded ? copy.waiting : !bridge ? copy.failed : !review ? copy.checking : !review.ok ? message ?? copy.failed : undefined);
   const notes = review?.notes ?? [];
   return (
     <aside className="he-review" data-engine-ready={engine === 'ready'} aria-label={copy.title}>

@@ -28,6 +28,7 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   const change = panel.locator('.he-replace');
   const open = p.locator('.he-btn-primary').first();
   await open.waitFor();
+  step('첫 화면 새 문서 단추', /^true$/, String(await p.locator('.he-empty').getByRole('button', { name: '새 문서로 시작' }).isVisible()));
   await p.locator('.he-review[data-engine-ready="true"]').waitFor();
   const ready = await panel.getAttribute('data-engine-ready');
   step('파일 선택 전 퇴고 준비', /^true$/, String(ready));
@@ -140,6 +141,35 @@ export async function hwpReviewJourney(p: Page, step: Step, out: string) {
   step('보호 셀 바꾸기 단추', /^0$/, String(await change.count()));
   if (p.viewportSize()?.width === 390) await verifyMobileLayout(p, step, out);
   await verifyReviewEditing(p, step);
+  const newDocument = p.locator('.he-bar').getByRole('button', { name: '새 문서로 시작' });
+  await newDocument.click();
+  await panel.getByText('본문에 글을 쓰거나 붙여 넣으면 퇴고를 시작합니다.').waitFor();
+  const input = p.frameLocator('.he-host iframe').getByLabel('문서 편집 입력');
+  await input.focus();
+  await input.evaluate(el => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '문장이다 .');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await punctuation.waitFor();
+  p.off('dialog', accept);
+  const dismissed = p.waitForEvent('dialog').then(async dialog => {
+    await dialog.dismiss();
+    return dialog.message();
+  });
+  await newDocument.click();
+  step('새 문서로 교체 전 확인', /저장하지 않은/, await dismissed);
+  step('취소 후 마침표 카드 유지', /^1$/, String(await punctuation.count()));
+  const [download] = await Promise.all([
+    p.waitForEvent('download'), p.getByRole('button', { name: 'hwpx 로 저장', exact: true }).click(),
+  ]);
+  step('새 문서 저장 이름', /^새 문서\.hwpx$/, download.suggestedFilename());
+  const path = await download.path();
+  if (!path) throw new Error('새 문서 저장본을 읽지 못했습니다');
+  const saved = new HwpDocument(readFileSync(path));
+  try {
+    step('새 문서 저장본 본문', /^문장이다 \.$/, saved.getTextRange(0, 0, 0, saved.getParagraphLength(0, 0)));
+  } finally { saved.free(); }
 }
 
 async function verifyMobileLayout(p: Page, step: Step, out: string) {

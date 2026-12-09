@@ -47,6 +47,7 @@
 .he-host { position: absolute; inset: 0; }
 .he-host iframe { display: block; width: 100%; height: 100%; border: 0; }
 .he-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; background: var(--he-canvas); color: var(--he-body); font-size: 15px; }
+.he-empty { flex-direction: column; gap: 10px; }
 .he-empty p { margin: 0; }
 @media (max-width: 600px) { .he-frame { min-height: 420px; } }
 
