@@ -533,7 +533,7 @@ function changeRate(bu, au, pairs, hunks, entries) {
 // ── 낱말 단위 항목(수치·인용·용어) — 무리 안 순서열을 견준다. tok = { key, u, start, len, disp?, quote? }
 // 같은 값끼리 앞에서부터 맞추고, 남은 before = 빠짐, 남은 after = 더해짐, 같은 무리의 빠짐·더해짐은 차례로 짝지어 바뀜.
 // 다 맞았는데 차례가 다르면 자리 바뀜(reordered) 하나
-function seqDiff(groups, tokB, tokA, order = true, refineSingle = null, refineGroup = null) {
+function seqDiff(groups, tokB, tokA, order = true, refineSingle = null, refineGroup = null, inspectLoss = null) {
   const out = [];
   for (const g of groups) {
     const sb = g.b.flatMap((i) => tokB[i] ?? []);
@@ -568,6 +568,10 @@ function seqDiff(groups, tokB, tokA, order = true, refineSingle = null, refineGr
       else out.push({ kind: 'added', a: added[k] });
     }
     if (order && !removed.length && !added.length && sb.some((t, k) => t.key !== sa[k].key)) out.push({ kind: 'reordered', g, sb, sa });
+    if (inspectLoss && !g.moved && out.length <= CHANGE_CAP && Math.abs(removed.length - added.length) === 1
+      && kept.length && Math.max(sb.length, sa.length) <= AMOUNT_HISTORY_LIMIT) {
+      inspectLoss(out.slice(first), g, sb, sa);
+    }
     if (refineSingle && out.length <= CHANGE_CAP && removed.length + added.length === 1) {
       refineSingle(out[out.length - 1], kept, g);
     } else if (refineGroup && n && out.length <= CHANGE_CAP && kept.length
@@ -1228,7 +1232,7 @@ function amountNames(doc, tokens, input, anchors, side) {
       else if (!heading || text.slice(heading[0].length).trim()) article = undefined;
     }
   }
-  return { names, counts, blockCounts, plainCounts, rows, shapes, articles, sections, mixedRows, opaque, raw, lines, primaryRanges };
+  return { names, counts, blockCounts, plainCounts, rows, shapes, articles, sections, mixedRows, opaque, raw, lines, starts, primaryRanges };
 }
 
 // Search the same whitespace-normalized document for every pending name.
@@ -1661,15 +1665,146 @@ function wholePairLoss(slot, group, B, A, numB, numA, original, revised) {
   return true;
 }
 
+// List markers can occupy their own sentence unit. Parse the full physical
+// row, while retaining only the original tokens assigned to this group.
+function candidateRows(tokens, doc, index) {
+  const byLine = new Map();
+  for (const t of tokens) {
+    const u = doc.units[t.u];
+    if (u.block) return null;
+    if (!byLine.has(u.line)) byLine.set(u.line, []);
+    byLine.get(u.line).push({ ...t, start: u.start + t.start, original: t });
+  }
+  const amounts = [];
+  let first, end, head, tail, table, article;
+  for (const [line, onLine] of byLine) {
+    const i = line - 1;
+    const raw = doc.lines[i];
+    if (index.lines[i].replace(/[\r\n]+$/u, '') !== raw) return null;
+    const row = structuredAmountRow(raw, onLine);
+    if (!row) return null;
+    const heading = row.head.replace(/^(?:\d+\.|[①-⑳-]|[가-힣]\.)\s*/u, '');
+    const section = index.sections[i];
+    if (end !== undefined && (end !== i || heading || row.table !== table || row.tail !== tail || section !== article)) return null;
+    first ??= i;
+    head ??= heading;
+    end = line;
+    table = row.table;
+    tail = row.tail;
+    article = section;
+    for (const e of row.entries) amounts.push({ ...e, token: e.token.original });
+  }
+  return { amounts, first, end, head, tail, table, article };
+}
+
+function candidateOccurrence(side, t, doc, index) {
+  const u = doc.units[t.u], safe = safeOf(u);
+  const start = index.starts[u.line - 1] + u.start + t.start;
+  return { side, line: u.line, start, end: start + t.len,
+    value: norm(safe.slice(t.start, t.start + t.len)), excerpt: around(safe, t.start, t.len) };
+}
+
+// Compare deletion histories in source order, including an optional move or
+// reversal. Histories with the same omitted occurrence count only once.
+function tiedAmountLoss(many, few, x, y, peer) {
+  let minimum = Infinity;
+  const winners = new Set();
+  function consider(order, movement) {
+    for (const lost of many) {
+      let cost = movement, j = 0, survivor;
+      for (const item of many) {
+        if (item === lost) continue;
+        const next = order[j++];
+        if (next === peer) survivor = item;
+        cost += Number(item.name !== next.name) + Number(item.literal !== next.literal || item.key !== next.key);
+        if (cost > minimum) break;
+      }
+      if (cost > minimum) continue;
+      if (cost < minimum) { minimum = cost; winners.clear(); }
+      winners.add((lost === x && survivor === y) || (lost === y && survivor === x) ? lost : null);
+    }
+  }
+  consider(few, 0);
+  if (few.length > 2) consider([...few].reverse(), 1);
+  for (let from = 0; from < few.length; from++) for (let to = 0; to < few.length; to++) {
+    if (from === to || to === from - 1) continue;
+    const order = few.slice();
+    order.splice(to, 0, order.splice(from, 1)[0]);
+    consider(order, 1);
+  }
+  return winners.size === 2 && winners.has(x) && winners.has(y);
+}
+
+function ambiguousLoss(slots, before, after, indexes, B, A) {
+  const slot = slots.at(-1);
+  const removed = slot.kind === 'removed';
+  const [many, few] = removed ? [before, after] : [after, before];
+  if (many.length !== few.length + 1) return null;
+  const remaining = new Set(many), peers = new Set(few);
+  const companions = new Map();
+  // An unchanged unique occurrence is independent. Leave unequal copy
+  // counts intact: literal agreement alone cannot select one of the copies.
+  for (const y of few) {
+    const matches = many.filter(x => x.id === y.id);
+    if (matches.length !== 1 || few.filter(p => p.id === y.id).length !== 1) continue;
+    const [x] = matches;
+    if (x.literal !== y.literal || x.form !== y.form) continue;
+    remaining.delete(x);
+    peers.delete(y);
+  }
+  for (const change of slots.slice(0, -1)) {
+    const y = few.find(p => p.token === (removed ? change.a : change.b));
+    if (!peers.has(y)) return null;
+    const matches = [...remaining].filter(x => x.name === y.name && x.form === y.form && x.key !== y.key);
+    if (matches.length !== 1 || [...peers].some(p => p !== y && p.name === y.name)) return null;
+    const [x] = matches;
+    remaining.delete(x);
+    peers.delete(y);
+    companions.set(change, removed ? [x.token, y.token] : [y.token, x.token]);
+  }
+  if (remaining.size !== 2 || peers.size !== 1) return null;
+  const [x, y] = remaining, [peer] = peers;
+  if (x.key !== peer.key || y.key !== peer.key || x.literal === y.literal
+    || x.role !== peer.role || y.role !== peer.role || x.form !== peer.form || y.form !== peer.form) return null;
+  const spare = removed ? slot.b : slot.a;
+  if (x.name === y.name) {
+    // For two copies and one survivor M falls from one to zero precisely
+    // when the baseline omits the sole copy matching the survivor's spelling.
+    if (x.name !== peer.name || ![x, y].some(e => e.token === spare && e.literal === peer.literal)) return null;
+  } else {
+    const sameName = x.name === peer.name ? x : y.name === peer.name ? y : null;
+    const other = sameName === x ? y : x;
+    if (!sameName || extendsName(other.name, peer.name) || sameName.literal === peer.literal
+      || other.literal !== peer.literal) return null;
+    const independent = new Set([...companions.values()].flat());
+    if (!tiedAmountLoss(many.filter(e => !independent.has(e.token)), few.filter(e => !independent.has(e.token)), x, y, peer)) return null;
+  }
+  for (const [entries, index] of [[before, indexes[0]], [after, indexes[1]]]) {
+    for (const e of [x, y, peer]) {
+      if ((index.counts.get(e.id) ?? 0) > entries.filter(p => p.id === e.id).length) return null;
+    }
+  }
+  const side = removed ? 'before' : 'after';
+  const changes = [...companions.values()].map(([b, a]) => ({
+    before: candidateOccurrence('before', b, B, indexes[0]), after: candidateOccurrence('after', a, A, indexes[1]),
+  }));
+  const candidates = [...remaining].map(e => ({
+    ...candidateOccurrence(side, e.token, removed ? B : A, indexes[removed ? 0 : 1]),
+    ...(changes.length ? { companionChanges: changes } : {}),
+  })).sort((a, b) => a.start - b.start);
+  const names = new Set([x.name, y.name]);
+  return { slots: [slot], result: [{ ambiguity: { ambiguous: true, candidates } }], mentions: [names, names] };
+}
+
 function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
   let indexes;
   let blocked, mixedBlocked;
   const confirmed = [];
+  const unresolved = [];
   const pending = [[], []];
   const surroundings = new Map();
-  function closedSides(group) {
-    const left = closedGroupSide(group.b, B, indexes[0], numB);
-    const right = closedGroupSide(group.a, A, indexes[1], numA);
+  function closedSides(group, left = closedGroupSide(group.b, B, indexes[0], numB),
+    right = closedGroupSide(group.a, A, indexes[1], numA)) {
     if (!left || !right || left.table !== right.table || left.head !== right.head || left.tail !== right.tail
       || left.article?.name !== right.article?.name) return null;
     const [b, a] = indexes.map(index => index.lines);
@@ -1813,6 +1948,24 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
     if (tail(B.units[b], before.at(-1)) !== tail(A.units[a], after.at(-1))) return;
     const plan = confirmedAmountGroup(slots, kept, group, before, after, indexes);
     if (plan) confirmed.push(plan);
+  }, (slots, group, before, after) => {
+    const [many, few, doc] = before.length > after.length ? [before, after, B] : [after, before, A];
+    if (!few.some(p => /(?:원|달러|유로|엔)$/u.test(p.key) && new Set(many.filter(t => t.key === p.key)
+      .map(t => doc.units[t.u].raw.slice(t.start, t.start + t.len))).size > 1)) return;
+    indexes ??= [amountNames(B, numB, original, anchors, 0), amountNames(A, numA, revised, anchors, 1)];
+    const l = candidateRows(before, B, indexes[0]), r = candidateRows(after, A, indexes[1]);
+    if (!l || !r) return;
+    if (indexes[0].rows.has(l.first) && indexes[1].rows.has(r.first)
+      && l.end === l.first + 1 && r.end === r.first + 1 && !l.article && !r.article) {
+      blocked ??= changedExplanations(anchors, B, A, indexes);
+      if (blocked.has(l.first) || l.tail !== r.tail) return;
+    } else if (!closedSides(group, l, r)) return;
+    const plan = ambiguousLoss(slots, l.amounts, r.amounts, indexes, B, A);
+    if (plan) {
+      plan.table = l.table;
+      plan.baseline = slots.map(s => [s, s.b, s.a]);
+      unresolved.push(plan);
+    }
   });
   for (const [i, candidates] of pending.entries()) {
     if (!candidates.length && !confirmed.length) continue;
@@ -1841,6 +1994,20 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
   for (const plan of confirmed) {
     if (!plan.blocked) plan.slots.forEach((slot, i) => Object.assign(slot, plan.result[i]));
   }
+  // Confirmed edits and their mention-scan budget are independent of publication.
+  const unchanged = unresolved.filter(plan => plan.baseline.every(([s, b, a]) => s.b === b && s.a === a));
+  if (unchanged.length) {
+    for (const index of indexes) {
+      const names = unchanged.flatMap(plan => [...plan.mentions[0]].map(lostName => ({ lostName })));
+      const mentioned = independentMentions(index, names);
+      const outside = index.primaryRanges.some(r => r.table) && unchanged.some(plan => !plan.table)
+        ? independentMentions({ ...index, primaryRanges: index.primaryRanges.filter(r => !r.table) }, names) : mentioned;
+      for (const plan of unchanged) {
+        if ([...plan.mentions[0]].some(name => (plan.table ? mentioned : outside).has(name))) plan.blocked = true;
+      }
+    }
+    for (const plan of unchanged) if (!plan.blocked) Object.assign(plan.slots[0], plan.result[0]);
+  }
   return changes;
 }
 
@@ -1867,7 +2034,7 @@ export function checkRewrite(before, after, o = {}) {
   const numbers = itemOf('numbers', amountDiff(groups, anchors, B, A, numB, numA, before, after), { before: flatCount(numB), after: flatCount(numA) },
     tokenShow(B, A, (c) => (c.kind === 'reordered'
       ? { value: { before: c.sb.map((t) => dispOf(B, t)).join(', '), after: c.sa.map((t) => dispOf(A, t)).join(', ') } }
-      : { value: { ...(c.b ? { before: dispOf(B, c.b) } : {}), ...(c.a ? { after: dispOf(A, c.a) } : {}) } })));
+      : { value: { ...(c.b ? { before: dispOf(B, c.b) } : {}), ...(c.a ? { after: dispOf(A, c.a) } : {}) }, ...c.ambiguity })));
 
   const qB = quotesOf(B);
   const qA = quotesOf(A);

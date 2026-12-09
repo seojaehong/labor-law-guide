@@ -10,7 +10,7 @@ import slice4Baseline from '../fixtures/prose/slice4-final-baseline.json';
 import { checkRewrite, rateLevel, rewriteResult, rewriteRrnStop } from '../../tools/k-labor/lib/prose/preserve.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
 
-type Change = { kind: string; line: { before: number | null; after: number | null }; before?: string; after?: string; value?: { before?: string; after?: string }; term?: string; modality?: string };
+type Change = { kind: string; line: { before: number | null; after: number | null }; before?: string; after?: string; value?: { before?: string; after?: string }; term?: string; modality?: string; ambiguous?: true; candidates?: unknown[] };
 type Item = { label: string; status: string; changes: Change[]; count: unknown; truncated?: boolean };
 type Result = {
   status: string;
@@ -21,6 +21,23 @@ type Result = {
 };
 const run = (b: string, a: string, genre?: string) => checkRewrite(b, a, genre ? { genre } : {}) as unknown as Result;
 const ITEMS = ['numbers', 'quotes', 'blocks', 'terms', 'modality', 'polarity', 'antithesis'] as const;
+
+function verifyCandidatePair(result: Result, many: string, side: 'before' | 'after', fields: string[]) {
+  const slots = result.items.numbers.changes.filter(c => c.ambiguous);
+  expect(slots).toHaveLength(1);
+  const [slot] = slots;
+  expect(slot.ambiguous).toBe(true);
+  expect(slot.candidates).toEqual(fields.map(field => {
+    const value = field.slice(field.lastIndexOf(' ') + 1);
+    const start = many.indexOf(field) + field.length - value.length;
+    const end = start + value.length;
+    const excerpt = (start > 18 ? '…' : '') + many.slice(Math.max(0, start - 18), end + 18)
+      + (end + 18 < many.length ? '…' : '');
+    return { side, line: 1, start, end, value, excerpt: excerpt.trim() };
+  }));
+  delete slot.ambiguous;
+  delete slot.candidates;
+}
 
 describe('closed amount history', () => {
   const long = '예산 20원, 현장수당 8,400원, 통합수당 8,400원';
@@ -101,8 +118,19 @@ describe('closed amount history', () => {
     '현장수당 및 식대 9,000원': 'fd9a05d98320cba49848b2f34388190462602bf3f823579e4fbff2de3ae384cd',
     '현장수당을 통합수당으로 개칭하고 30원': 'dfe89d53487c46b2dd703d04655e518f19b8bcb9557a2790398bca8f103af987',
   };
+  const ties: Record<string, string[]> = {
+    'stable equal amount': ['A수당 1,000원', 'B수당 1000원'],
+    'stable prefix': ['A수당 1,000원', 'B수당 1000원'],
+    'stable suffix': ['식대 1000원', '급식비 1,000원'],
+    'move and respell': ['식대 지급액 1,000원', '간식비 지급액 1000원'],
+  };
   it.each(cases)('preserves both baseline outputs for %s', (label, many, few) => {
-    const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    const outputs = [run(many, few), run(few, many)];
+    if (ties[label]) {
+      verifyCandidatePair(outputs[0], many, 'before', ties[label]);
+      verifyCandidatePair(outputs[1], many, 'after', ties[label]);
+    }
+    const bytes = JSON.stringify(outputs);
     expect(createHash('sha256').update(bytes).digest('hex')).toBe(baseline[label]);
   });
 });
@@ -134,6 +162,7 @@ describe('minimal amount lists', () => {
     for (const side of ['before', 'after'] as const) {
       const removed = side === 'before';
       const result = removed ? run(many, few) : run(few, many);
+      if (_title === 'decision 4') verifyCandidatePair(result, many, side, ['식대 지급액 1,000원', '간식비 지급액 1000원']);
       expect(result.items.numbers.changes).toEqual([{
         kind: removed ? 'removed' : 'added', line: { before: removed ? 1 : null, after: removed ? null : 1 },
         [side]: excerpt.trim(), value: { [side]: literal },
