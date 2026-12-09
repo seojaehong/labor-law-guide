@@ -689,3 +689,44 @@ describe('slice 5 review — joint notices and letter case keep the baseline', (
     expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
   });
 });
+
+describe('slice 6 — closed amount names', () => {
+  const table = '| 식대 | 1,000원 |\n| 간식비 | 1000원 |';
+  it.each([
+    ['colon', '식대: 1,000원, 간식비: 1000원', '간식비: 1000원', '1,000원'],
+    ['colon tie', '식대: 1,000원, 간식비: 1000원', '간식비: 1,000원', '1000원'],
+    ['changed separator', '식대: 1,000원, 간식비: 1000원', '간식비 1000원', '1000원'],
+    ['article', '제1조 식대 1,000원, 간식비 1000원', '제1조 간식비 1000원', '1,000원'],
+    ['article mention', '제1조 식대 1,000원, 간식비 1000원\n종전 식·대 적용', '제1조 간식비 1000원\n종전 식·대 적용', '1000원'],
+    ['inherited article on next row', '제1조 식대 1,000원\n간식비 1000원', '제1조 간식비 1000원', '1,000원'],
+    ['table cells', table, '|간식비|1000원|', '1,000원'],
+    ['table columns', '| 식대 1,000원 | 간식비 1000원 |', '| 간식비 1000원 |', '1000원'],
+    ['qualifier', '식대(중식) 1,000원, 식대(석식) 1000원', '식대(석식) 1000원', '1,000원'],
+    ['different day roles', '식대(평일) 1,000원, 식대(휴일) 1000원', '식대(휴일) 1000원', '1000원'],
+    ['qualifier mention', '현장수당 1,000원, 통합수당(구 현장수당) 1000원', '통합수당(구 현장수당) 1000원', '1000원'],
+    ['mention in deleted qualifier', '식대(구 간식비) 1,000원, 간식비 1000원', '간식비 1000원', '1000원'],
+    ['replaced word', '야간 식대 1,000원, 주간 식대 1000원', '주간  식대 1000원', '1,000원'],
+  ])('%s', (_name, before, after, value) => {
+    expect(run(before, after).items.numbers.changes).toMatchObject([{ kind: 'removed', value: { before: value } }]);
+    expect(run(after, before).items.numbers.changes).toMatchObject([{ kind: 'added', value: { after: value } }]);
+  });
+
+  it('keeps both the article and its amount on the second line across a section change', () => {
+    const before = '제1조 식대 1,000원\n제2조 간식비 1000원', after = '제1조 간식비 1000원';
+    expect(run(before, after).items.numbers.changes.map(c => [c.line.before, c.value?.before]))
+      .toEqual([[2, '제2조'], [2, '1000원']]);
+    expect(run(after, before).items.numbers.changes.map(c => [c.line.after, c.value?.after]))
+      .toEqual([[2, '제2조'], [2, '1000원']]);
+  });
+
+  it('holds a uniformly spelled colon pair even when the two names differ', () => {
+    const before = '포장비: 1,000원, 야간 식대: 1,000원', after = '야간 식대: 1,000원';
+    const excerpt = '…비: 1,000원, 야간 식대: 1,000원';
+    expect(run(before, after).items.numbers.changes).toEqual([
+      { kind: 'removed', line: { before: 1, after: null }, before: excerpt, value: { before: '1,000원' } },
+    ]);
+    expect(run(after, before).items.numbers.changes).toEqual([
+      { kind: 'added', line: { before: null, after: 1 }, after: excerpt, value: { after: '1,000원' } },
+    ]);
+  });
+});
