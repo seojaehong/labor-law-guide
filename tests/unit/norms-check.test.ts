@@ -776,3 +776,31 @@ describe('isolated rows — round 3 baseline responses', () => {
     expect(check('---', 'title: 예시', '', '| 근로자 5인 이상, 10인 미만 |', '', '---').hits).toHaveLength(1);
   });
 });
+
+// 1b 3각 검수(페이블·오푸스·아스트라): 입증되지 않은 칸은 기준본 경고를 남긴다.
+describe('1b review — keeps the baseline comma warning', () => {
+  const warns = (text: string) => checkNorms(text, { checks: ['comma'] }).comma.hits.length;
+  it.each([
+    ['| 월 8일 이상, 3개월 미만 |'],
+    ['| 주 5일 이상, 3개월 미만 |'],
+    ['| 연 15일 이상, 1개월 미만 |'],
+    ['| 근속 1개월 이상, 월 60일 미만 |'],
+    ['| 월 60시간 이상, 4000분 미만 |'],
+    ['| 평균임금 만 5,000원 이상, 1만원 미만 |'],
+    ['| 만 2,000명 이상, 15,000명 미만 |'],
+    ['| 근로자 0,500명 이상, 1,000명 미만 |'],
+    ['| 1㎡ 이상, 0,500㎡ 미만 |'],
+    ['| 00,100㎡ 이상, 1,000㎡ 미만 |'],
+    ['| ０,５００㎡ 이상, １,０００㎡ 미만 |'],
+    ["'예시를 든다.\n\n| 1,000㎡ 이상, 2,000㎡ 미만 |\n\n끝.'"],
+  ])('%s', (text) => {
+    expect(warns(text)).toBe(1);
+  });
+  it.each([
+    ['| 만 18세 이상, 만 60세 미만 |'],
+    ['| 주 2일 이상, 5일 미만 |'],
+    ['| 1,000㎡ 이상, 2,000㎡ 미만 |'],
+  ])('still exempts %s', (text) => {
+    expect(warns(text)).toBe(0);
+  });
+});

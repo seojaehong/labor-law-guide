@@ -288,20 +288,23 @@ function guardedRuns(lines, rows) {
   const blank = line => line === undefined || /^[ \t]*$/u.test(line);
   let curly = 0;
   let straight = 0;
+  let single = 0; // 1b 검수: 여러 줄에 걸친 ASCII 작은따옴표 인용 안은 제외하지 않는다.
   for (let i = 0; i < lines.length;) {
     if (!lines[i].includes('|')) {
       for (const [mark] of lines[i].matchAll(/[「『“‘」』”’]/gu)) curly = Math.max(0, curly + ('「『“‘'.includes(mark) ? 1 : -1));
       straight += (lines[i].match(/"/gu) || []).length;
+      single += (lines[i].match(/'/gu) || []).length;
       i++;
       continue;
     }
     const start = i;
-    let eligible = blank(lines[start - 1]) && curly === 0 && straight % 2 === 0;
+    let eligible = blank(lines[start - 1]) && curly === 0 && straight % 2 === 0 && single % 2 === 0;
     for (; i < lines.length && lines[i].includes('|'); i++) {
       const row = rows[i];
       if (row?.cells && !row.valid && row.cells.every(cell => !/[\p{L}\p{N}]/u.test(cell.text))) eligible = false;
       for (const [mark] of lines[i].matchAll(/[「『“‘」』”’]/gu)) curly = Math.max(0, curly + ('「『“‘'.includes(mark) ? 1 : -1));
       straight += (lines[i].match(/"/gu) || []).length;
+      single += (lines[i].match(/'/gu) || []).length;
     }
     if (eligible) ok.fill(1, start, i);
   }
@@ -337,7 +340,7 @@ export function tableRows(lines) {
 
 // Keep offsets in the original cell. Normalize only digits, after validating grouping.
 const endpointPrefix = /^[ \t　]*(?:(?<subject>상시[ \t　]*근로자|근로자(?:[ \t　]+수:?|\(파견[ \t　]+포함\))?|직원|근속기간|근속|지각|결근|평균임금|공사[ \t　]*금액|위원[ \t　]+정수|징계|휴게|[A-Za-z]?등급)[ \t　]+)?(?:(?<modifier>상시|월|주|연|일|만|약|최대)[ \t　]+)?/u;
-const quantity = /(?<number>[0-9０-９]{1,3}(?:,[0-9０-９]{3})+|[0-9０-９]+)[ \t　]*(?<unit>제곱미터|㎡|m²|퍼센트|만원|억원|시간|개월|호봉|개소|세대|명|인|人|초|분|년|주|일|원|점|회|급|배|평|대|층|개|건|kg|%|％|세)?[ \t　]*/uy;
+const quantity = /(?<number>[1-9１-９][0-9０-９]{0,2}(?:,[0-9０-９]{3})+|[0-9０-９]+)[ \t　]*(?<unit>제곱미터|㎡|m²|퍼센트|만원|억원|시간|개월|호봉|개소|세대|명|인|人|초|분|년|주|일|원|점|회|급|배|평|대|층|개|건|kg|%|％|세)?[ \t　]*/uy;
 const upperBound = /(미만|이하)\.?[ \t　]*$/u;
 const period = new Set(['월', '주', '연', '일']);
 const calendarUnits = ['년', '개월', '주', '일'];
@@ -355,23 +358,28 @@ function readEndpoint(text) {
   let previousRank = -1;
   let months = 0n;
   let days = 0n;
+  let units = '';
   do {
     const part = quantity.exec(text);
     if (!part) return null;
     const { number, unit } = part.groups;
     const value = BigInt(number.normalize('NFKC').replaceAll(',', ''));
     const rank = calendarUnits.indexOf(unit);
+    units += (unit ?? '') + '/';
     if (rank < 0) {
       if (previousRank >= 0 || quantity.lastIndex !== text.length) return null;
+      // 1b 검수: 「만」은 만 나이(세)일 때만 수식으로 읽는다(「만 5,000원」 등은 보류).
+      if (prefix.groups.modifier === '만' && unit !== '세') return null;
       const [family, scale] = conversions.get(unit) ?? [unit, 1n];
-      return { ...prefix.groups, family, months: 0n, value: value * scale };
+      return { ...prefix.groups, family, units, months: 0n, value: value * scale };
     }
+    if (prefix.groups.modifier === '만' && unit !== '년' && unit !== '개월') return null;
     if (rank <= previousRank) return null;
     previousRank = rank;
     if (unit === '년' || unit === '개월') months += value * (unit === '년' ? 12n : 1n);
     else days += value * (unit === '주' ? 7n : 1n);
   } while (quantity.lastIndex < text.length);
-  return { ...prefix.groups, family: '기간', months, value: days };
+  return { ...prefix.groups, family: '기간', units, months, value: days };
 }
 
 export function integerRangeCommas(cells) {
@@ -386,6 +394,8 @@ export function integerRangeCommas(cells) {
     if (!low || !high || low.family !== high.family) continue;
     if (low.subject && high.subject && low.subject.replace(/[ \t　]/gu, '') !== high.subject.replace(/[ \t　]/gu, '')) continue;
     if (period.has(low.modifier) && period.has(high.modifier) && low.modifier !== high.modifier) continue;
+    // 1b 검수: 주기 수식이 한쪽에만 있으면(빈도 대 기간) 단위 표기가 같을 때만 범위로 본다.
+    if (period.has(low.modifier) !== period.has(high.modifier) && low.units !== high.units) continue;
     // Cancel shared months before taking the smallest possible upper-minus-lower difference.
     const months = high.months - low.months;
     const gap = months * (months < 0n ? 31n : 28n) + high.value - low.value;
