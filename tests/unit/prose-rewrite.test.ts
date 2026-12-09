@@ -622,3 +622,59 @@ describe('slice 4 final review — qualified names keep the baseline slot', () =
     expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
   });
 });
+
+describe('slice 5 — changed amount pairs', () => {
+  const changes = (before: string, after: string) => run(before, after).items.numbers.changes;
+  const rows = [
+    ['출장비 5,400원, 식비 5400원, 식비 60원', '출장비 6,400원, 식비 5400원, 식비 60원', '5,400원', '6,400원'],
+    ['식대 1,000원, 간식비 1000원', '식대 2,000원, 간식비 1,000원', '1,000원', '2,000원'],
+    ['식대 1,000원, 간식비 1000원', '식대 1,500원, 간식비 1000원', '1,000원', '1,500원'],
+    ['식대 1,000원, 간식비 1000원', '간식비 1,000원, 식대 2,000원', '1000원', '2,000원'],
+    ['평일 1,000원, 휴일 1000원', '평일 2,000원, 휴일 1000원', '1000원', '2,000원'],
+  ];
+  it.each(rows)('%s → %s', (before, after, oldValue, newValue) => {
+    expect(changes(before, after)).toMatchObject([{ kind: 'changed', value: { before: oldValue, after: newValue } }]);
+    expect(changes(after, before)).toMatchObject([{ kind: 'changed', value: { before: newValue, after: oldValue } }]);
+  });
+
+  it('keeps the residual $10 in its first slot in both directions', () => {
+    const b = '식대 1,000원, 교통비 $10, 간식비 1000원', a = '간식비 1000원';
+    expect(changes(b, a).map(c => [c.kind, c.value?.before])).toEqual([['removed', '10'], ['removed', '1,000원']]);
+    expect(changes(a, b).map(c => [c.kind, c.value?.after])).toEqual([['added', '10'], ['added', '1,000원']]);
+  });
+
+  it('fixes unchanged slots before filling holes of their kind', () => {
+    const b = '식대 1,000원, 교통비 500원, 간식비 1000원, 주차비 1,000 원', a = '교통비 700원, 주차비 1,000 원';
+    expect(changes(b, a).map(c => [c.kind, c.value])).toEqual([
+      ['changed', { before: '500원', after: '700원' }], ['removed', { before: '1000원' }], ['removed', { before: '1,000원' }],
+    ]);
+    expect(changes(a, b).map(c => [c.kind, c.value])).toEqual([
+      ['changed', { before: '700원', after: '500원' }], ['added', { after: '1000원' }], ['added', { after: '1,000원' }],
+    ]);
+  });
+
+  it.each([
+    ['\n출장·비 적용', '\n출장·비 적용'],
+    ['\n변경 전 안내', '\n변경 후 안내'],
+    [', ' + Array(11).fill('교재비 300원').join(', '), ', ' + Array(11).fill('교재비 300원').join(', ')],
+  ])('keeps the original changed pair under a veto', (oldTail, newTail) => {
+    const b = '출장비 5,400원, 식비 5400원' + oldTail, a = '출장비 6,400원, 식비 5400원' + newTail;
+    expect(changes(b, a)).toMatchObject([{ kind: 'changed', value: { before: '5400원', after: '6,400원' } }]);
+    expect(changes(a, b)).toMatchObject([{ kind: 'changed', value: { before: '6,400원', after: '5400원' } }]);
+  });
+
+  it('also checks the name of the second lost amount for an independent mention', () => {
+    const note = '\n공통 경과조치를 적용한다.\n종전 간식·비를 폐지한다.';
+    const b = '식대 1,000원, 교통비 500원, 간식비 1000원, 주차비 1,000 원' + note;
+    const a = '교통비 700원, 주차비 1,000 원' + note;
+    expect(changes(b, a).map(c => c.value?.before)).toEqual(['500원', '1000원', '1,000 원']);
+    expect(changes(a, b).map(c => c.value?.after)).toEqual(['500원', '1000원', '1,000 원']);
+  });
+
+  it('consumes the old amount inside the parenthesis first', () => {
+    const before = '식대 1,000원';
+    const after = '식대 1,500원(종전 1,000원)';
+    expect(changes(before, after)).toMatchObject([{ kind: 'added', value: { after: '1,500원' } }]);
+    expect(changes(after, before)).toMatchObject([{ kind: 'removed', value: { before: '1,500원' } }]);
+  });
+});

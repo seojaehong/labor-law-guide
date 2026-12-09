@@ -1,0 +1,40 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ❯ tests/unit/prose-rewrite.test.ts (134 tests | 1 failed | 133 skipped) 33ms
+     × also checks the name of the second lost amount for an independent mention 31ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > slice 5 — changed amount pairs > also checks the name of the second lost amount for an independent mention
+AssertionError: expected [ '500원', '1000원', '1,000원' ] to deeply equal [ '500원', '1000원', '1,000 원' ]
+
+- Expected
++ Received
+
+  [
+    "500원",
+    "1000원",
+-   "1,000 원",
++   "1,000원",
+  ]
+
+ ❯ tests/unit/prose-rewrite.test.ts:670:53
+    668|     const b = '식대 1,000원, 교통비 500원, 간식비 1000원, 주차비 1,000 원' + note;
+    669|     const a = '교통비 700원, 주차비 1,000 원' + note;
+    670|     expect(changes(b, a).map(c => c.value?.before)).toEqual(['500원', '…
+       |                                                     ^
+    671|     expect(changes(a, b).map(c => c.value?.after)).toEqual(['500원', '1…
+    672|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 133 skipped (134)
+   Start at  17:35:37
+   Duration  2.00s (transform 856ms, setup 0ms, import 1.66s, tests 33ms, environment 0ms)
+
