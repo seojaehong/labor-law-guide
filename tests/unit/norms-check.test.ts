@@ -500,6 +500,66 @@ function rangeHit(line: number, col = 10, ctx = '| 근로자 5인 이상, 10인 
   };
 }
 
+describe('T2 cell endings and packed baseline output', () => {
+  const mixedRow = '| 근로자 5인 이상, 10인 미만 | 잔여 인원이 0인 이상, 회의를 열 수 없다 |';
+  const survivingHit = (line: number) => rangeHit(line, 33, '| 잔여 인원이 0인 이상, 회의를 열 수 없');
+
+  it('N1.65 keeps only the second baseline hit', () => {
+    expect(checkNorms(mixedRow, { checks: ['comma'] })).toEqual({
+      comma: { counts: { A: 1, B: 0 }, hits: [survivingHit(1)] },
+    });
+  });
+
+  it('keeps the baseline hit for a conditional 한 without a unit', () => {
+    const text = '| 당직 한 이상, 5인 이하 |';
+    expect(checkNorms(text, { checks: ['comma'] })).toEqual({
+      comma: { counts: { A: 1, B: 0 }, hits: [rangeHit(1, 8, text)] },
+    });
+  });
+
+  it.each([
+    [' / ', 31, '| 근로자 5인 이상, 10인 미만 /', '만 / 근로자 11인 이상, 20인 미만임 |'],
+    [', ', 30, '| 근로자 5인 이상, 10인 미만, 근', '미만, 근로자 11인 이상, 20인 미만임 |'],
+    ['<br>', 32, '| 근로자 5인 이상, 10인 미만<br', '<br>근로자 11인 이상, 20인 미만임 |'],
+  ] as const)('keeps both baseline hits when the last range ends mid-clause (%s)', (joiner, col, first, last) => {
+    const text = `| 근로자 5인 이상, 10인 미만${joiner}근로자 11인 이상, 20인 미만임 |`;
+    expect(checkNorms(text, { checks: ['comma'] })).toEqual({
+      comma: { counts: { A: 2, B: 0 }, hits: [rangeHit(1, 10, first), rangeHit(1, col, last)] },
+    });
+  });
+
+  it.each([
+    { quote: false, warnOnly: false }, { quote: true, warnOnly: false },
+    { quote: false, warnOnly: true }, { quote: true, warnOnly: true },
+  ])('preserves masked text and code-point columns with %j', ({ quote, warnOnly }) => {
+    const text = [
+      '> 검토하였고, 결정했다.', '', '| 🧭 | 근로자 5인 이상, 10인 미만 | 잔여 인원이 0인 이상, 회의를 연다 |',
+    ].join('\r') + '\r\n\r\n🧭 “검토하였고, 알렸다.” 검토하였고, 결정했다.';
+    const grade = warnOnly ? 'B' : 'A';
+    expect(checkNorms(text, { checks: ['comma'], quote, warnOnly })).toEqual({
+      comma: {
+        counts: warnOnly ? { A: 0, B: 2 } : { A: 2, B: 0 },
+        hits: [
+          { ...rangeHit(3, 37, '| 잔여 인원이 0인 이상, 회의를 연다 |'), grade },
+          { ...rangeHit(5, 17, '검토하였고, 결정했다.'), word: '검토하였고,', len: 6, grade },
+        ],
+      },
+    });
+  });
+
+  it.each([499, 500, 501])('applies the default cap after range exclusions with %i surviving hits', count => {
+    // Each baseline row has two hits. Only its second hit survives.
+    const text = Array.from({ length: count }, () => mixedRow).join('\n');
+    expect(checkNorms(text, { checks: ['comma'] })).toEqual({
+      comma: {
+        counts: { A: count, B: 0 },
+        hits: Array.from({ length: Math.min(count, 500) }, (_, i) => survivingHit(i + 1)),
+        ...(count > 500 && { truncated: true }),
+      },
+    });
+  });
+});
+
 describe('bounded table integer ranges', () => {
   const row = '| 근로자 5인 이상, 10인 미만 |';
   const head = '| 구분 | 기준 |';
