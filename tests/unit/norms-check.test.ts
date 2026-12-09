@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { checkNorms } from '../../tools/k-labor/lib/prose/norms.mjs';
 import { toJsSource } from '../../tools/k-labor/lib/prose/check.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
+import isolatedRowReview from '../fixtures/prose/isolated-row-review.json';
 
 const SPACING = [
   '# 합성 시험 원고 — 띄어쓰기',
@@ -452,6 +453,14 @@ describe('check_norms — 쉼표: 겹낫표가 겹친 인용(261204 발견 대�
   });
 });
 
+// The complete hit returned by the baseline for the synthetic range fixtures.
+function rangeHit(line: number, col = 10, ctx = '| 근로자 5인 이상, 10인 미만 |') {
+  return {
+    line, col, ctx, word: '이상,', len: 3, grade: 'A',
+    reason: '연결어미 뒤 쉼표는 뺀다(쉼표가 꼭 필요한 곳이 아니면)', basis: '연결어미 뒤 쉼표',
+  };
+}
+
 describe('bounded table integer ranges', () => {
   const row = '| 근로자 5인 이상, 10인 미만 |';
   const head = '| 구분 | 기준 |';
@@ -474,9 +483,11 @@ describe('bounded table integer ranges', () => {
       .toMatchObject([{ line: 3 }, { line: 6 }]);
   });
 
-  it.each(['```', '~~~~'])('keeps the baseline warning until the matching fence closes %s', fence => {
-    expect(hits([fence, row, fence.slice(1), row, fence, row, '', row].join('\n')))
-      .toMatchObject([{ line: 2, col: 10 }, { line: 4, col: 10 }, { line: 6, col: 10 }]);
+  it.each(['```', '~~~~'])('a fence anywhere keeps standalone warnings even after it closes %s', fence => {
+    const text = [fence, row, fence.slice(1), row, fence, row, '', row].join('\n');
+    expect(checkNorms(text, { checks: ['comma'] })).toEqual({
+      comma: { counts: { A: 4, B: 0 }, hits: [2, 4, 6, 8].map(line => rangeHit(line)) },
+    });
   });
 
   it.each(['  ', '    ', '- '])('preserves protected prefixes %j', prefix => {
@@ -643,10 +654,12 @@ describe('fix1a r2 baseline warnings', () => {
   it.each([
     ['<script>', '</script>'], ['  <STYLE media="all">', '</style>'], ['<textarea>', '</textarea>'],
     ['<!-- 설명', '-->'], ['<?php', '?>'], ['<!DOCTYPE html', '>'], ['<![CDATA[', ']]>'],
-  ])('keeps an isolated run in a multiline HTML block %s', (open, close) => {
+  ])('a line-leading HTML marker keeps standalone warnings even after the block closes %s', (open, close) => {
     keep(open, '', row, '', close);
     keep(open, '', head, sep, '| 가 ' + row, '', close);
-    expect(checkNorms([open, '', close, '', row].join('\n'), { checks: ['comma'] }).comma.hits).toEqual([]);
+    expect(checkNorms([open, '', close, '', row].join('\n'), { checks: ['comma'] })).toEqual({
+      comma: { counts: { A: 1, B: 0 }, hits: [rangeHit(5)] },
+    });
   });
   it.each(['div', 'details', 'table', 'span'])('keeps HTML content before a blank line %s', tag => {
     keep('<' + tag + '>', row, '</' + tag + '>');
@@ -683,5 +696,40 @@ describe('fix1a r2 block precedence baseline warnings', () => {
     const text = ['본문에서 `<pre>`를 설명한다.', '', '~~~설명\u2028', '</pre>', '', row, '', '~~~'].join('\n');
     expect(checkNorms(text, { checks: ['comma'] }).comma.hits)
       .toMatchObject([{ line: 6, col: 10, word: '이상,' }]);
+  });
+});
+
+describe('isolated rows — round 3 baseline responses', () => {
+  it.each(isolatedRowReview)('$name', ({ lines, line, col, ctx, cap, total }) => {
+    expect(checkNorms(lines.join('\n'), { checks: ['comma'], cap })).toEqual({
+      comma: {
+        counts: { A: total ?? 1, B: 0 }, hits: [rangeHit(line, col, ctx ?? lines[line - 1])],
+        ...(cap !== undefined && (total ?? 1) > cap && { truncated: true }),
+      },
+    });
+  });
+
+  const row = '| 근로자 5인 이상, 10인 미만 |';
+  const check = (...lines: string[]) => checkNorms(lines.join('\n'), { checks: ['comma'] }).comma;
+  it.each(['<code>', '`a`', '[x]', ']'])('one inline marker rejects the entire adjacent run %s', marker => {
+    expect(check(row, '| ' + marker + ' |', row)).toEqual({
+      counts: { A: 2, B: 0 }, hits: [rangeHit(1), rangeHit(3)],
+    });
+    expect(check(row, '', '| ' + marker + ' |').hits).toEqual([]);
+  });
+  it.each(['text ~~~', 'text ```', '> 1.\t+ * - <tag>'])('a later document marker also protects earlier rows %s', marker => {
+    expect(check(row, '', marker)).toEqual({ counts: { A: 1, B: 0 }, hits: [rangeHit(1)] });
+  });
+  it('counts nested quotation marks across runs and resumes after the last closer', () => {
+    expect(check('「『“‘', '', row, '', '’”』', '', row, '', '」', '', row)).toEqual({
+      counts: { A: 2, B: 0 }, hits: [rangeHit(3), rangeHit(7)],
+    });
+  });
+  // 4바퀴 닫힌 보호 조건: HTML 시작 줄이 있는 문서는 정식 표도 제외하지 않는다(기준본 경고 유지).
+  it('keeps the baseline warning for a table in a document containing HTML lines', () => {
+    expect(check('<div>', '</div>', '', '| 구분 | 기준 |', '|---|---|', '| 가 ' + row).hits).toHaveLength(1);
+  });
+  it('keeps the baseline warning inside YAML front matter', () => {
+    expect(check('---', 'title: 예시', '', '| 근로자 5인 이상, 10인 미만 |', '', '---').hits).toHaveLength(1);
   });
 });

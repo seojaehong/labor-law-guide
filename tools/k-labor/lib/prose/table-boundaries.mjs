@@ -252,23 +252,66 @@ function completeCell({ text }) {
 
 function isolatedRows(lines, rows) {
   const isolated = new Uint8Array(lines.length);
+  if (lines.some(line => /```|~~~|^[ \t>*+.\d-]*</u.test(line))) return isolated;
+
   const blank = line => line === undefined || /^[ \t]*$/u.test(line);
-  for (let i = 0; i < lines.length;) {
-    if (!lines[i].includes('|')) { i++; continue; }
-    const start = i;
-    let eligible = blank(lines[start - 1]);
-    do {
-      const row = rows[i++];
-      eligible &&= row?.bounded && row.padded && !row.separator && row.cells.every(completeCell);
-    } while (i < lines.length && lines[i].includes('|'));
-    if (eligible && blank(lines[i])) isolated.fill(1, start, i);
+  let quoteBalance = 0;
+  let start = 0;
+  let eligible = true;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.includes('|')) {
+      const row = rows[i];
+      eligible &&= quoteBalance <= 0 && !/[<`\[\]]/u.test(line)
+        && row?.bounded && row.padded && !row.separator && row.cells.every(completeCell);
+    } else {
+      if (eligible && blank(line)) isolated.fill(1, start, i);
+      start = i + 1;
+      eligible = blank(line);
+    }
+    for (const [mark] of line.matchAll(/[「『“‘」』”’]/gu)) {
+      quoteBalance += '「『“‘'.includes(mark) ? 1 : -1;
+    }
   }
+  if (eligible) isolated.fill(1, start);
   return isolated;
+}
+
+// Closed outer guard for every exemption, formal tables included (review round 3):
+// a document with fences or HTML-start lines gets no exemptions, and a pipe run is
+// eligible only when it starts after a blank line or the document start, contains no
+// separator look-alike made of symbols only, and does not sit inside an open quotation.
+function guardedRuns(lines, rows) {
+  const ok = new Uint8Array(lines.length);
+  if (/^-{3,}[ \t]*$/u.test(lines[0] ?? '')) return ok;
+  if (lines.some(line => /```|~~~|^[ \t>*+.\d-]*</u.test(line))) return ok;
+  const blank = line => line === undefined || /^[ \t]*$/u.test(line);
+  let curly = 0;
+  let straight = 0;
+  for (let i = 0; i < lines.length;) {
+    if (!lines[i].includes('|')) {
+      for (const [mark] of lines[i].matchAll(/[「『“‘」』”’]/gu)) curly = Math.max(0, curly + ('「『“‘'.includes(mark) ? 1 : -1));
+      straight += (lines[i].match(/"/gu) || []).length;
+      i++;
+      continue;
+    }
+    const start = i;
+    let eligible = blank(lines[start - 1]) && curly === 0 && straight % 2 === 0;
+    for (; i < lines.length && lines[i].includes('|'); i++) {
+      const row = rows[i];
+      if (row?.cells && !row.valid && row.cells.every(cell => !/[\p{L}\p{N}]/u.test(cell.text))) eligible = false;
+      for (const [mark] of lines[i].matchAll(/[「『“‘」』”’]/gu)) curly = Math.max(0, curly + ('「『“‘'.includes(mark) ? 1 : -1));
+      straight += (lines[i].match(/"/gu) || []).length;
+    }
+    if (eligible) ok.fill(1, start, i);
+  }
+  return ok;
 }
 
 export function tableRows(lines) {
   if (!lines.some(line => line.includes('|'))) return lines.map(() => []);
   const rows = lines.map(readRow);
+  const guard = guardedRuns(lines, rows);
   // The two historical passes only cap eligibility. New HTML/fence boundaries
   // and the original header width can otherwise expose previously skipped cells.
   const ceiling = previousLimits(lines, rows);
@@ -276,7 +319,7 @@ export function tableRows(lines) {
   const blocks = blockRows(lines, rows, true);
   const limits = tableLimits(blocks, isolatedRows(lines, blocks));
   return rows.map((row, i) => {
-    const limit = Math.min(limits[i], previous[i], ceiling[i]);
+    const limit = guard[i] ? Math.min(limits[i], previous[i], ceiling[i]) : 0;
     if (!limit) return [];
     // Inspect the next nonempty cell even if it overflows the header. A reverse
     // pass handles long runs of empty cells without repeatedly scanning ahead.
