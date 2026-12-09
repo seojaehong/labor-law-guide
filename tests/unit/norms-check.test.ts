@@ -804,3 +804,17 @@ describe('1b review — keeps the baseline comma warning', () => {
     expect(warns(text)).toBe(0);
   });
 });
+
+// 조각 2 검수(아스트라): 문서 보호 조건이 BOM 머리말·`1)` 목록 뒤 HTML 에도 걸려 기준본 경고를 유지한다.
+describe('slice 2 review — document guard keeps the baseline warning', () => {
+  const warns = (text: string) => checkNorms(text, { checks: ['comma'] }).comma.hits.length;
+  it.each([
+    ['﻿---\n문서: 급여규정\n---\n\n구분 | 적용 기준\n--- | ---\n직원 | 근로자 5인 이상, 10인 미만'],
+    ['1) <div>수당 산정</div>\n\n구분 | 적용 기준\n--- | ---\n직원 | 근로자 5인 이상, 10인 미만'],
+  ])('%#', (text) => {
+    expect(warns(text)).toBe(1);
+  });
+  it('still exempts the plain outer-pipe-less table', () => {
+    expect(warns('구분 | 적용 기준\n--- | ---\n직원 | 근로자 5인 이상, 10인 미만')).toBe(0);
+  });
+});
