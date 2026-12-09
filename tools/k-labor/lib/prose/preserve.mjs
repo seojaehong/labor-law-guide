@@ -1159,6 +1159,23 @@ function independentMentions({ raw, primaryRanges }, pending) {
       if (!/[A-Za-z0-9]/u.test(next)) { found.add(name); break; }
     }
   }
+  // 조각 4 최종 검수: 띄어쓰기·가운뎃점·지급 주기 표기가 달라도 같은 이름이면 언급으로 본다.
+  // 목록의 주항목 자리는 경계 문자로 바꿔 두고, 양쪽에서 한글·영숫자 밖 글자를 지운 사본으로 찾는다.
+  // 보류(기준본)만 늘리는 방향이다.
+  const compact = s => s.normalize('NFC').replace(/[^가-힣A-Za-z0-9|]/gu, '');
+  const masked = [];
+  cursor = 0;
+  for (const { start, end } of primaryRanges) {
+    masked.push(raw.slice(cursor, start), '|');
+    cursor = end;
+  }
+  masked.push(raw.slice(cursor));
+  const compactText = compact(masked.join(''));
+  for (const name of new Set(pending.map(p => p.lostName))) {
+    if (found.has(name)) continue;
+    const core = compact(name.split(' ').filter(w => !/^(?:월|연|매월|매년|평일|휴일)$/u.test(w)).join(''));
+    if (core.length >= 2 && compactText.includes(core)) found.add(name);
+  }
   return found;
 }
 

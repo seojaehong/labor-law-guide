@@ -3,6 +3,7 @@
 // 합성 문장만 쓴다(실제 의견서·고객명 없음).
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import slice4Baseline from '../fixtures/prose/slice4-final-baseline.json';
 import { checkRewrite, rateLevel, rewriteResult, rewriteRrnStop } from '../../tools/k-labor/lib/prose/preserve.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
 
@@ -144,7 +145,8 @@ describe('minimal amount lists', () => {
     ['통합수당(구 현장수당) 9,000원', '8400원'],
     ['현장수당: 9,000원', '8,400원'],
     ['현장수당(중식) 9,000원', '8,400원'],
-    ['종전현장수당과 현장수당액을 검토한다.', '8,400원'],
+    // 조각 4 최종 검수: 붙여 쓴 「종전현장수당」·「현장수당액」도 언급으로 보아 기준본 지목을 유지한다.
+    ['종전현장수당과 현장수당액을 검토한다.', '8400원'],
   ])('checks primary name boundaries across anchors: %s', (note, literal) => {
     const anchor = '\n별도 항목을 설명하는 공통 제목이다.\n';
     const many = list + anchor + note;
@@ -591,4 +593,21 @@ describe('docs 묶음 — check_rewrite 도구', () => {
 });
 it('retains rewrite detection after compatibility digits are folded', () => {
   expect(rewriteRrnStop('①00231\n8000000', '')).toMatchObject({ rrnLines: { before: [1], after: [] } });
+});
+
+// 조각 4 최종 검수(아스트라·오푸스): 표기가 다른 개칭 공지도 금5 언급으로 보고 기준본 지목을 유지한다.
+// 기대값 = 기준본 1bcb6f0f 의 공개 출력(정·역), tests/fixtures/prose/slice4-final-baseline.json.
+describe('slice 4 final review — mention spelling variants keep the baseline slot', () => {
+  const notice = [
+    ['식비 5,000원, 현장수당 월 80,000원, 통합수당 월 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n',
+     '식비 5,000원, 통합수당 월 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n현장수당을 통합수당으로 개칭하고 종전 통합수당은 폐지한다.\n'],
+    ['식비 5,000원, 연구개발수당 80,000원, 통합수당 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n',
+     '식비 5,000원, 통합수당 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n연구·개발수당을 통합수당으로 개칭하고 종전 통합수당은 폐지한다.\n'],
+    ['제5조(수당) 회사는 다음 각 수당을 지급한다.\n기본급 2,000,000원, 현장수당 84,000원, 통합수당 84,000원\n제6조(지급일) 임금은 매월 25일에 지급한다.\n',
+     '제5조(수당) 회사는 다음 각 수당을 지급한다.\n기본급 2,000,000원, 통합수당 84,000원\n제6조(지급일) 임금은 매월 25일에 지급한다.\n부칙(경과조치) 종전의 현장 수당은 통합수당으로 명칭을 변경한다.\n'],
+  ];
+  it.each(notice.map((pair, i) => [i, ...pair]))('case %i forward and reverse', (i, a, b) => {
+    expect(JSON.stringify(checkRewrite(a as string, b as string))).toBe(slice4Baseline[(i as number) * 2]);
+    expect(JSON.stringify(checkRewrite(b as string, a as string))).toBe(slice4Baseline[(i as number) * 2 + 1]);
+  });
 });
