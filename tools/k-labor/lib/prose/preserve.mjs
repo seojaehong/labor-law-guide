@@ -1173,8 +1173,11 @@ function independentMentions({ raw, primaryRanges }, pending) {
   const compactText = compact(masked.join(''));
   for (const name of new Set(pending.map(p => p.lostName))) {
     if (found.has(name)) continue;
-    const core = compact(name.split(' ').filter(w => !/^(?:월|연|매월|매년|평일|휴일)$/u.test(w)).join(''));
-    if (core.length >= 2 && compactText.includes(core)) found.add(name);
+    // 낱말 목록 대신 닫힌 규칙: 잃은 이름의 낱말(끝 조사 뗀 것) 중 두 글자 이상 하나라도 나오면 언급.
+    const words = name.split(' ').map(w => compact(w).replace(/(?:은|는|이|가|을|를|의|에|도|만)$/u, ''));
+    const core = compact(name);
+    if ((core.length >= 2 && compactText.includes(core))
+      || words.some(w => w.length >= 2 && compactText.includes(w))) found.add(name);
   }
   return found;
 }

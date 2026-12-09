@@ -3,6 +3,7 @@
 // 합성 문장만 쓴다(실제 의견서·고객명 없음).
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import slice4Qualified from '../fixtures/prose/slice4-qualified-baseline.json';
 import slice4Baseline from '../fixtures/prose/slice4-final-baseline.json';
 import { checkRewrite, rateLevel, rewriteResult, rewriteRrnStop } from '../../tools/k-labor/lib/prose/preserve.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
@@ -609,5 +610,15 @@ describe('slice 4 final review — mention spelling variants keep the baseline s
   it.each(notice.map((pair, i) => [i, ...pair]))('case %i forward and reverse', (i, a, b) => {
     expect(JSON.stringify(checkRewrite(a as string, b as string))).toBe(slice4Baseline[(i as number) * 2]);
     expect(JSON.stringify(checkRewrite(b as string, a as string))).toBe(slice4Baseline[(i as number) * 2 + 1]);
+  });
+});
+
+// 조각 4 최종 검수(페이블): 이름에 덧말(지급 주기·직급 등)이 붙어도 개칭 공지가 있으면 교정하지 않는다.
+// 기대값 = 기준본 1bcb6f0f 공개 출력(정·역), tests/fixtures/prose/slice4-qualified-baseline.json.
+describe('slice 4 final review — qualified names keep the baseline slot', () => {
+  it.each(slice4Qualified.map((c: { w: string }) => [c.w, c]))('%s', (_w, c) => {
+    const k = c as { a: string; b: string; forward: string; reverse: string };
+    expect(JSON.stringify(checkRewrite(k.a, k.b))).toBe(k.forward);
+    expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
   });
 });
