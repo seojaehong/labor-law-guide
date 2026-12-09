@@ -1,0 +1,67 @@
+PASS F reverse
+PASS R reverse
+PASS F 1건
+PASS R 1건
+PASS F clause before retained name
+PASS R clause before retained name
+PASS F Korean continuation
+PASS R Korean continuation
+PASS F literal spacing
+PASS R literal spacing
+PASS F blank line
+PASS R blank line
+PASS F non-list first item
+PASS R non-list first item
+PASS F 2026. 1. 1.
+PASS R 2026. 1. 1.
+PASS F 제5조
+PASS R 제5조
+PASS F 2종
+PASS R 2종
+PASS F 3%
+PASS R 3%
+PASS F 10원이다.
+PASS R 10원이다.
+PASS F 식대ㆍ현장수당을
+PASS R 식대ㆍ현장수당을
+PASS F 현장수당ㆍ식대를
+PASS R 현장수당ㆍ식대를
+PASS F 식대①현장수당을
+PASS R 식대①현장수당을
+PASS F 현장수당①식대를
+PASS R 현장수당①식대를
+PASS F 식대_현장수당을
+PASS R 식대_현장수당을
+PASS F 현장수당_식대를
+PASS R 현장수당_식대를
+PASS F 식대⑴현장수당을
+PASS R 식대⑴현장수당을
+PASS F 현장수당⑴식대를
+PASS R 현장수당⑴식대를
+PASS F 식대Ⅱ현장수당을
+PASS R 식대Ⅱ현장수당을
+PASS F 현장수당Ⅱ식대를
+PASS R 현장수당Ⅱ식대를
+PASS F 식대㉮현장수당을
+PASS R 식대㉮현장수당을
+PASS F 현장수당㉮식대를
+PASS R 현장수당㉮식대를
+PASS F 식대外현장수당을
+PASS R 식대外현장수당을
+PASS F 현장수당外식대를
+PASS R 현장수당外식대를
+PASS F 식대ㄱ현장수당을
+PASS R 식대ㄱ현장수당을
+PASS F 현장수당ㄱ식대를
+PASS R 현장수당ㄱ식대를
+PASS F " "
+PASS R " "
+PASS F " "
+PASS R " "
+PASS F "　"
+PASS R "　"
+PASS F "\n"
+PASS R "\n"
+PASS F "\r\n"
+PASS R "\r\n"
+comparisons 66 failures 0

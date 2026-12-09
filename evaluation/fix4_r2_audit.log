@@ -1,0 +1,20 @@
+{
+  "previous": 1971,
+  "final": 1971,
+  "passed": true,
+  "regressions": 0,
+  "byteDifferences": 290,
+  "kept": {
+    "fixed": 40,
+    "generated": 161,
+    "T2": 89
+  },
+  "restored": [
+    "rw_fuzz.mjs:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:0:forward",
+    "rw_fuzz2.mjs:comma:mixed:7:c45a37e1a4602a4e9c68eed93ffac19ae039e5cd18482c56864365440a583144:0:forward",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:0:forward",
+    "historic:comma:mixed:7:401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f:0:reverse"
+  ],
+  "unexpected": [],
+  "missing": []
+}
