@@ -1119,9 +1119,17 @@ function structuredAmountRow(raw, tokens) {
 }
 
 // Only a closed amount slot can hide its primary name from the mention scan.
-function amountNames(doc, tokens, input) {
+function amountNames(doc, tokens, input, anchors, side) {
   const names = new Map();
-  const counts = new Map();
+  const counts = new Map(), blockCounts = new Map(), plainCounts = new Map();
+  let block = new Map(), anchor = 0;
+  // Retain pre-existing vetoes for ordinary slots and unheaded colon labels.
+  // Newly recognized copies only compete for identity inside their anchor region.
+  function record(id, plain) {
+    if (plain) plainCounts.set(id, (plainCounts.get(id) ?? 0) + 1);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+    block.set(id, (block.get(id) ?? 0) + 1);
+  }
   const raw = String(input ?? '');
   const lines = raw.match(/[^\r\n]*(?:\r\n?|\n|$)/gu);
   const starts = [];
@@ -1137,6 +1145,14 @@ function amountNames(doc, tokens, input) {
   const opaque = new Map();
   const originalLine = doc.lines.map((line, i) => line === lines[i].replace(/[\r\n]+$/u, ''));
   for (const [i, unit] of doc.units.entries()) {
+    // An unchanged anchor belongs to neither adjacent change region.
+    if (anchors[anchor]?.[side] === i) {
+      anchor++;
+      block = new Map();
+    } else if (anchor && anchors[anchor - 1][side] === i - 1) {
+      block = new Map();
+    }
+    if (tokens[i]?.length) blockCounts.set(i, block);
     let end = 0;
     const entries = [];
     let mixed = false;
@@ -1147,9 +1163,9 @@ function amountNames(doc, tokens, input) {
         shapes.set(i, shape);
         for (const e of shape.entries) {
           names.set(e.token, e);
-          counts.set(e.id, (counts.get(e.id) ?? 0) + 1);
+          record(e.id, !shape.table && !shape.head && e.name === norm(e.primary));
           const start = starts[unit.line - 1] + unit.start + e.start;
-          primaryRanges.push({ start, end: start + e.primary.length, name: norm(e.primary), full: e.name, table: shape.table });
+          primaryRanges.push({ start, end: start + e.primary.length, name: norm(e.primary), full: e.name, table: shape.table, headed: !!shape.head });
         }
         continue;
       }
@@ -1177,7 +1193,7 @@ function amountNames(doc, tokens, input) {
       if (!/^[가-힣A-Za-z0-9]+(?:[ \t]+[가-힣A-Za-z0-9]+)*$/u.test(primary)) continue;
       const name = primary.replace(/[ \t]+/gu, ' ');
       const id = name + '\0' + t.key;
-      counts.set(id, (counts.get(id) ?? 0) + 1);
+      record(id, true);
       if (name.length > AMOUNT_NAME_LIMIT || !/[ \t]$/u.test(prefix) || / (?:및|과|와) /u.test(name)
         || !/^[ \t]*(?:,|\.[ \t]*$|$)/u.test(unit.raw.slice(end))) continue;
       const start = t.start - prefix.length + prefix.indexOf(primary);
@@ -1195,18 +1211,24 @@ function amountNames(doc, tokens, input) {
     if (closed && entries.length && entries.length === tokens[i].length
       && /^[ \t]*\.?[ \t]*$/u.test(unit.raw.slice(end))) (mixed ? mixedRows : rows).set(unit.line - 1, entries);
   }
-  const articles = new Map();
+  const articles = new Map(), sections = [];
   if (/제\d+조/u.test(raw)) {
-    let article;
+    let article, section;
     for (const [line, text] of doc.lines.entries()) {
       const heading = /^[ \t]*(?:(?:\d+\.|[①-⑳-]|[가-힣]\.)[ \t]+)?(제\d+조)(?=[ \t]|$)/u.exec(text);
-      if (heading) article = { line, name: heading[1] };
+      const boundary = heading ?? /^[ \t]*(?:(?:\d+\.|[①-⑳-]|[가-힣]\.)[ \t]+)?(제\d+조)(?=\()/u.exec(text);
+      if (boundary) {
+        if (section) section.end = line;
+        section = { line, name: boundary[1], end: lines.length, ordinal: (section?.ordinal ?? 0) + 1 };
+      }
+      sections[line] = section;
+      if (heading) article = section;
       const u = doc.lineUnits[line][0];
       if (article && (rows.has(line) || shapes.has(u)) && !shapes.get(u)?.table) articles.set(u, article);
       else if (!heading || text.slice(heading[0].length).trim()) article = undefined;
     }
   }
-  return { names, counts, rows, shapes, articles, mixedRows, opaque, raw, lines, primaryRanges };
+  return { names, counts, blockCounts, plainCounts, rows, shapes, articles, sections, mixedRows, opaque, raw, lines, primaryRanges };
 }
 
 // Search the same whitespace-normalized document for every pending name.
@@ -1228,9 +1250,17 @@ function independentMentions({ raw, primaryRanges }, pending) {
   const text = chunks.join('');
   const word = /[가-힣A-Za-z0-9]/u;
   const found = new Set();
+  const primaries = new Map(), variants = new Set(pending.map(p => p.lostName));
+  for (const name of variants) {
+    const open = name.indexOf('(');
+    if (open > 0) {
+      primaries.set(name, name.slice(0, open));
+      variants.add(name.slice(0, open));
+    }
+  }
   // Charge a full scan per name and bound overlapping rejected matches.
   let budget = 128 * text.length + 100_000;
-  for (const name of new Set(pending.map(p => p.lostName))) {
+  for (const name of variants) {
     budget -= text.length;
     if (budget < 0) { found.add(name); continue; }
     for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
@@ -1257,7 +1287,7 @@ function independentMentions({ raw, primaryRanges }, pending) {
   }
   masked.push(raw.slice(cursor));
   const compactText = compact(masked.join(''));
-  for (const name of new Set(pending.map(p => p.lostName))) {
+  for (const name of variants) {
     if (found.has(name)) continue;
     // 낱말 목록 대신 닫힌 규칙: 잃은 이름의 낱말(끝 조사 뗀 것) 중 두 글자 이상 하나라도 나오면 언급.
     const words = name.split(' ').map(w => compact(w).replace(/(?:은|는|이|가|을|를|의|에|도|만)$/u, ''));
@@ -1265,6 +1295,7 @@ function independentMentions({ raw, primaryRanges }, pending) {
     if ((core.length >= 2 && compactText.includes(core))
       || words.some(w => w.length >= 2 && compactText.includes(w))) found.add(name);
   }
+  for (const [full, primary] of primaries) if (found.has(primary)) found.add(full);
   return found;
 }
 
@@ -1635,26 +1666,32 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
   let blocked, mixedBlocked;
   const confirmed = [];
   const pending = [[], []];
-  let commonStart, commonEnd;
+  const surroundings = new Map();
   function closedSides(group) {
     const left = closedGroupSide(group.b, B, indexes[0], numB);
     const right = closedGroupSide(group.a, A, indexes[1], numA);
     if (!left || !right || left.table !== right.table || left.head !== right.head || left.tail !== right.tail
-      || left.article?.line !== right.article?.line || left.article?.name !== right.article?.name) return null;
+      || left.article?.name !== right.article?.name) return null;
     const [b, a] = indexes.map(index => index.lines);
-    if (commonStart === undefined) {
-      const n = Math.min(b.length, a.length);
-      commonStart = 0;
-      commonEnd = 0;
-      while (commonStart < n && b[commonStart] === a[commonStart]) commonStart++;
-      while (commonEnd < n && b[b.length - 1 - commonEnd] === a[a.length - 1 - commonEnd]) commonEnd++;
+    const bs = indexes[0].sections[left.first], as = indexes[1].sections[right.first];
+    if (bs?.name !== as?.name || bs?.ordinal !== as?.ordinal
+      || indexes[0].sections[left.end - 1] !== bs || indexes[1].sections[right.end - 1] !== as) return null;
+    const b0 = bs?.line ?? 0, a0 = as?.line ?? 0;
+    const b1 = bs?.end ?? b.length, a1 = as?.end ?? a.length;
+    if (!surroundings.has(bs)) {
+      const n = Math.min(b1 - b0, a1 - a0);
+      let prefix = 0, suffix = 0;
+      while (prefix < n && b[b0 + prefix] === a[a0 + prefix]) prefix++;
+      while (suffix < n && b[b1 - 1 - suffix] === a[a1 - 1 - suffix]) suffix++;
+      surroundings.set(bs, { prefix, suffix });
     }
-    if (left.first !== right.first || left.first > commonStart || b.length - left.end !== a.length - right.end
-      || b.length - left.end > commonEnd) return null;
+    const { prefix, suffix } = surroundings.get(bs);
+    if (left.first - b0 !== right.first - a0 || left.first - b0 > prefix
+      || b1 - left.end !== a1 - right.end || b1 - left.end > suffix) return null;
     return [left.amounts, right.amounts];
   }
-  const hasShape = (units, index) => (index.shapes.size || index.articles.size)
-    && units.some(u => index.shapes.has(u) || index.articles.has(u));
+  const hasShape = (units, index) => units.some(u => index.shapes.has(u))
+    || (units.length > 1 && units.filter(u => index.articles.has(u)).length > 1);
   const structured = group => hasShape(group.b, indexes[0]) || hasShape(group.a, indexes[1]);
   const changes = seqDiff(groups, numB, numA, true, (slot, kept, group) => {
     if (group.moved || kept.length + 1 > AMOUNT_HISTORY_LIMIT) return;
@@ -1663,7 +1700,7 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
     const spare = slot[side];
     if (!kept.some(([b]) => b.key === spare.key)) return;
     if (kept.length <= 2 && wholePairLoss(slot, group, B, A, numB, numA, original, revised)) return;
-    indexes ??= [amountNames(B, numB, original), amountNames(A, numA, revised)];
+    indexes ??= [amountNames(B, numB, original, anchors, 0), amountNames(A, numA, revised, anchors, 1)];
     let before, after;
     const expanded = structured(group);
     if (expanded) {
@@ -1691,24 +1728,27 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
     const pairs = removed ? kept : kept.map(([b, a]) => [a, b]);
     const equalKey = pairs.filter(([t]) => t.key === spare.key);
     const otherKeys = pairs.filter(([t]) => t.key !== spare.key);
+    const manyCounts = expanded ? many.counts : many.blockCounts.get(spare.u);
+    const fewCounts = expanded ? few.counts : few.blockCounts.get(equalKey[0][1].u);
     const available = new Map();
     for (const t of [spare, ...equalKey.map(([old]) => old)]) {
       const entry = many.names.get(t);
-      if (!entry || many.counts.get(entry.id) !== 1) return;
+      if (!entry || manyCounts.get(entry.id) !== 1 || many.plainCounts.get(entry.id) > 1) return;
       available.set(entry.name, t);
     }
     const leftovers = new Map(available);
     const proposals = [];
     for (const [old, peer] of equalKey) {
       const to = few.names.get(peer);
-      if (!to || few.counts.get(to.id) !== 1 || !leftovers.delete(to.name)) return;
+      if (!to || fewCounts.get(to.id) !== 1 || few.plainCounts.get(to.id) > 1 || !leftovers.delete(to.name)) return;
       const target = available.get(to.name);
       if (expanded && (many.names.get(target).form ?? '') !== (to.form ?? '')) return;
       proposals.push({ old, peer, to, target });
     }
     if (expanded && otherKeys.some(([x, y]) => (many.names.get(x).form ?? '') !== (few.names.get(y).form ?? ''))) return;
     const [lostName, lost] = leftovers.entries().next().value;
-    if (lost === spare || few.counts.has(many.names.get(lost).id)) return;
+    const lostId = many.names.get(lost).id;
+    if (lost === spare || fewCounts.has(lostId) || few.plainCounts.has(lostId)) return;
 
     let previousTarget;
     let sameKeyReordered = false;
@@ -1750,7 +1790,7 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
       && group.b.every((i, k) => i === b ? group.a[k] === a : B.units[i].raw === A.units[group.a[k]].raw);
     if (oneRow && slots.length === 1 && B.units[b].raw === original && A.units[a].raw === revised
       && singleAmountEdit(slots[0], kept, before, after, original, revised)) return;
-    indexes ??= [amountNames(B, numB, original), amountNames(A, numA, revised)];
+    indexes ??= [amountNames(B, numB, original, anchors, 0), amountNames(A, numA, revised, anchors, 1)];
     if (structured(group)) {
       const sides = closedSides(group);
       if (!sides || !slots.some(s => s.kind === 'changed')
@@ -1791,8 +1831,11 @@ function amountDiff(groups, anchors, B, A, numB, numA, original, revised) {
     for (const plan of confirmed) {
       if ([...involved(plan)].some(name => (plan.table ? mentioned : outsideTable).has(name))) plan.blocked = true;
     }
+    const listMentions = candidates.length && index.primaryRanges.some(r => r.headed)
+      ? independentMentions({ raw: index.raw, primaryRanges: index.primaryRanges.filter(r => !r.table && !r.headed) }, candidates)
+      : outsideTable;
     for (const { slot, side, lostName, lost } of candidates) {
-      if (!outsideTable.has(lostName)) slot[side] = lost;
+      if (!listMentions.has(lostName)) slot[side] = lost;
     }
   }
   for (const plan of confirmed) {

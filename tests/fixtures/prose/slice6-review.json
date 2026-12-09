@@ -1,0 +1,1668 @@
+[
+  {
+    "label": "t7 R1 bare article, 3 items uniform",
+    "before": "제5조\n기본급 2,000,000원, 식대 100,000원, 교통비 100,000원",
+    "after": "제5조\n기본급 2,000,000원, 교통비 100,000원",
+    "source": "slice5",
+    "hash": "66204fb014ff20de8494923de3089a7b7bcfbb2035901576dbb636be55d27178"
+  },
+  {
+    "label": "t7 R2 bare article, month role",
+    "before": "제5조\n월 식대 100,000원, 월 교통비 100,000원",
+    "after": "제5조\n월 교통비 100,000원",
+    "source": "slice5",
+    "hash": "70253a5d18877f4fbad78ec4b785b77a41c490b7ef07a387ccef30d82e777ea1"
+  },
+  {
+    "label": "t7 R3 article row then list",
+    "before": "제5조 기본급 2,000,000원\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "제5조 기본급 2,000,000원\n교통비 100,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "db1dd9d320ee38428c53d3ca1077431925062bb0a1ff6c5b5103a3c1b4b940bd"
+  },
+  {
+    "label": "t7 R4 bare article, uniform no comma",
+    "before": "제5조\n현장수당 100000원, 자격수당 200000원, 교육지원비 100000원",
+    "after": "제5조\n자격수당 200000원, 교육지원비 100000원",
+    "source": "slice5",
+    "hash": "07719fc6e2db0f279e7973c8eadd3c69cf740664b808007c1a9f749507250049"
+  },
+  {
+    "label": "t7 R5 bare article + note",
+    "before": "제5조\n기본급 2,000,000원, 식대 200,000원, 교통비 200,000원\n※ 2027년 1월부터 적용한다.",
+    "after": "제5조\n기본급 2,000,000원, 교통비 200,000원\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "24145070cf52baf5e14a32cc86235fcd1e2126bbb886ac94d4f473fff0c21d2a"
+  },
+  {
+    "label": "t7 R6 control no article",
+    "before": "기본급 2,000,000원, 식대 100,000원, 교통비 100,000원",
+    "after": "기본급 2,000,000원, 교통비 100,000원",
+    "source": "slice5",
+    "hash": "edd6c1dd448ade242dd7b0c7c21e8769ffbf549f369af4d2def40dbc0690b57e"
+  },
+  {
+    "label": "t7 R7 control blank line",
+    "before": "제5조\n\n기본급 2,000,000원, 식대 100,000원, 교통비 100,000원",
+    "after": "제5조\n\n기본급 2,000,000원, 교통비 100,000원",
+    "source": "slice5",
+    "hash": "dbae031ac1a131df543bb442653a9052dbd6383026d70a3d712f15ba18ff1bff"
+  },
+  {
+    "label": "t7 R8 control paren title",
+    "before": "제5조(수당)\n기본급 2,000,000원, 식대 100,000원, 교통비 100,000원",
+    "after": "제5조(수당)\n기본급 2,000,000원, 교통비 100,000원",
+    "source": "slice5",
+    "hash": "bfb6d1ad6373980a053b55c975690148ffefdc47d9e98fbf7abd9b52385c8cfb"
+  },
+  {
+    "label": "t9 [reg] R5 note survivor",
+    "before": "제5조\n식대 100,000원, 교통비 100000원\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n교통비 100000원\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "c5d4df2e68118432102407f682c1a994e349081ddfd2ab0a4853d8d50e0abd69"
+  },
+  {
+    "label": "t10 uniform + tableSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n[별표 1]\n| 교통비 | 100,000원 |",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n[별표 1]\n| 교통비 | 100,000원 |",
+    "source": "slice5",
+    "hash": "28f214fecc517fa02dc41a42351f1fbc209fcb0c5ab8994811f69f2e091c0754"
+  },
+  {
+    "label": "t10 uniform + tableSurv (before)",
+    "before": "[별표 1]\n| 교통비 | 100,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "[별표 1]\n| 교통비 | 100,000원 |\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "47802b6c813edce2713a0edf25d97380419e0eef6a8506de29271b00bd7a5690"
+  },
+  {
+    "label": "t10 uniform + numSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n1. 교통비 100,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n1. 교통비 100,000원",
+    "source": "slice5",
+    "hash": "bfa9602627e284d2899c5c4d268aa64ae13f5884b88150eb51c7c02dd5da1311"
+  },
+  {
+    "label": "t10 uniform + numSurv (before)",
+    "before": "1. 교통비 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "1. 교통비 100,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "440a60ebe384fc70512299e46ee20976542041d2ef6ce8be7289794944b89c6f"
+  },
+  {
+    "label": "t10 uniform + dashSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n- 교통비 100,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n- 교통비 100,000원",
+    "source": "slice5",
+    "hash": "16e3a291a1bbb1e8514f835aeef655afd0815cb3fbe88acf0636048f140515f3"
+  },
+  {
+    "label": "t10 uniform + dashSurv (before)",
+    "before": "- 교통비 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "- 교통비 100,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "5c1021b92e235c54648c6a4ba59bb42cc1aefc24adef7baec139b7105dfe81cd"
+  },
+  {
+    "label": "t10 uniform + artSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n제7조 교통비 100,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n제7조 교통비 100,000원",
+    "source": "slice5",
+    "hash": "de4eebfac9fae32088122a1e4eedcf25e3ad532da4d5b75ec245b1bdd2b68507"
+  },
+  {
+    "label": "t10 uniform + artSurv (before)",
+    "before": "제7조 교통비 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "제7조 교통비 100,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "29482f6c78b9d3fbaf3ddebcee3426bdb7ab8709a0e3fedc6330c3982389a26f"
+  },
+  {
+    "label": "t10 uniform + colonSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n교통비: 100,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n교통비: 100,000원",
+    "source": "baseline",
+    "hash": "00ce6615a0d25497677330325956749f51336925081f0e0481dce793d3007cf7"
+  },
+  {
+    "label": "t10 uniform + colonSurv (before)",
+    "before": "교통비: 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "교통비: 100,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "719833398965d52456e5adc1df8799bb430704dfde15b1aa6e9cbe4323b94902"
+  },
+  {
+    "label": "t10 uniform + tableLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n[별표 1]\n| 식대 | 100,000원 |",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n[별표 1]\n| 식대 | 100,000원 |",
+    "source": "baseline",
+    "hash": "e3824b319470d27b50256f549ca66a5cc9ec9edd97a5a204227572ae5bcee305"
+  },
+  {
+    "label": "t10 uniform + tableLost (before)",
+    "before": "[별표 1]\n| 식대 | 100,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "[별표 1]\n| 식대 | 100,000원 |\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "d5fa591ae927f46e4895c4470ebdab697b530467897eae1479c690332f44c20b"
+  },
+  {
+    "label": "t10 uniform + numLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n1. 식대 100,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n1. 식대 100,000원",
+    "source": "baseline",
+    "hash": "eb426ad49b67834272f168dd41d3b5894e60f171fdbd2bd669a6598a84a1a722"
+  },
+  {
+    "label": "t10 uniform + numLost (before)",
+    "before": "1. 식대 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "1. 식대 100,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "39e0041a0946157f54623c488553729db703b9ab7c9e1d7d65cdba9df76d9a89"
+  },
+  {
+    "label": "t10 uniform + artLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n제7조 식대 100,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n제7조 식대 100,000원",
+    "source": "baseline",
+    "hash": "8c8be4ae90c671c03916585ff63db1f4eb98827624c7172b7deddbdf3f26c0d9"
+  },
+  {
+    "label": "t10 uniform + artLost (before)",
+    "before": "제7조 식대 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "제7조 식대 100,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "12d3adc77fc960cc073b1008ad1be743065ed3ef5f3a9b60cbf5ae37926bad41"
+  },
+  {
+    "label": "t10 uniform + colonLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n식대: 100,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n식대: 100,000원",
+    "source": "baseline",
+    "hash": "0a232b8f044115ce7d8c8bdac700603f506ffb5830928adbfc7aff67f1e82edc"
+  },
+  {
+    "label": "t10 uniform + colonLost (before)",
+    "before": "식대: 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "식대: 100,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "f5da9b580b788992b9f40805def0df47bef3f96f6c6a756b7fb279b2af23071d"
+  },
+  {
+    "label": "t10 uniform + tableLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n[별표 1]\n| 식대 | 200,000원 |",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n[별표 1]\n| 식대 | 200,000원 |",
+    "source": "baseline",
+    "hash": "e3824b319470d27b50256f549ca66a5cc9ec9edd97a5a204227572ae5bcee305"
+  },
+  {
+    "label": "t10 uniform + tableLost2 (before)",
+    "before": "[별표 1]\n| 식대 | 200,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "[별표 1]\n| 식대 | 200,000원 |\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "d5fa591ae927f46e4895c4470ebdab697b530467897eae1479c690332f44c20b"
+  },
+  {
+    "label": "t10 uniform + numLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n1. 식대 200,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n1. 식대 200,000원",
+    "source": "baseline",
+    "hash": "eb426ad49b67834272f168dd41d3b5894e60f171fdbd2bd669a6598a84a1a722"
+  },
+  {
+    "label": "t10 uniform + numLost2 (before)",
+    "before": "1. 식대 200,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "1. 식대 200,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "39e0041a0946157f54623c488553729db703b9ab7c9e1d7d65cdba9df76d9a89"
+  },
+  {
+    "label": "t10 uniform + artLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n제7조 식대 200,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n제7조 식대 200,000원",
+    "source": "baseline",
+    "hash": "8c8be4ae90c671c03916585ff63db1f4eb98827624c7172b7deddbdf3f26c0d9"
+  },
+  {
+    "label": "t10 uniform + artLost2 (before)",
+    "before": "제7조 식대 200,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "제7조 식대 200,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "baseline",
+    "hash": "12d3adc77fc960cc073b1008ad1be743065ed3ef5f3a9b60cbf5ae37926bad41"
+  },
+  {
+    "label": "t10 uniform + colonLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n식대: 200,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n식대: 200,000원",
+    "source": "slice5",
+    "hash": "4ee7125ea2a538eb16955fb69b65b7e309426c6e93864166e587fb9dcebc8f28"
+  },
+  {
+    "label": "t10 uniform + colonLost2 (before)",
+    "before": "식대: 200,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "식대: 200,000원\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "59540dd116d1b041c2604622c71405d31806edc6c06eb7f01160c05815184dae"
+  },
+  {
+    "label": "t10 uniform + unrelated (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n| 상여금 | 300,000원 |",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n| 상여금 | 300,000원 |",
+    "source": "slice5",
+    "hash": "9293dfc1908e8e9745e8e7ddc6998a1297deb60f4af4ea0a93c68cd2770a510a"
+  },
+  {
+    "label": "t10 uniform + unrelated (before)",
+    "before": "| 상여금 | 300,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "| 상여금 | 300,000원 |\n\n교통비 100,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "6e6a48435406eb3d312c3949c39fbdf40985a83e6a5d17f5f46f8b2945a8ec93"
+  },
+  {
+    "label": "t10 mixed + tableSurv (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n[별표 1]\n| 교통비 | 100,000원 |",
+    "after": "교통비 100000원, 통신비 100000원\n\n[별표 1]\n| 교통비 | 100,000원 |",
+    "source": "slice5",
+    "hash": "79c659bbdebddad0db201765c2f4a114afb80623189f6422c928ab5d2783502a"
+  },
+  {
+    "label": "t10 mixed + tableSurv (before)",
+    "before": "[별표 1]\n| 교통비 | 100,000원 |\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "[별표 1]\n| 교통비 | 100,000원 |\n\n교통비 100000원, 통신비 100000원",
+    "source": "slice5",
+    "hash": "b6fbb5548381a888cbc9a1022e0b25632d120295a08bec3c8be2f4c50d00a64e"
+  },
+  {
+    "label": "t10 mixed + numSurv (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n1. 교통비 100,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n1. 교통비 100,000원",
+    "source": "slice5",
+    "hash": "a622a64fdf7eb36e5cd92c5cbdd0e2651615a1ff646b1706c12e9fad76020341"
+  },
+  {
+    "label": "t10 mixed + numSurv (before)",
+    "before": "1. 교통비 100,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "1. 교통비 100,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "slice5",
+    "hash": "148354d07fcb047ea32f3f3791721a2ec25053bd5780caf79da5decf4fae2413"
+  },
+  {
+    "label": "t10 mixed + dashSurv (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n- 교통비 100,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n- 교통비 100,000원",
+    "source": "slice5",
+    "hash": "78b844d565957f1de9e0cf5bc5e8cc2802d0a30ba4fad925a4065b246be22868"
+  },
+  {
+    "label": "t10 mixed + dashSurv (before)",
+    "before": "- 교통비 100,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "- 교통비 100,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "slice5",
+    "hash": "20f7859b48d93e42ddcf65f11443a6b464df89d5d27bbc526f163226a91903ca"
+  },
+  {
+    "label": "t10 mixed + artSurv (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n제7조 교통비 100,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n제7조 교통비 100,000원",
+    "source": "slice5",
+    "hash": "3b09e7b0068a9beac87f72e30d904a3abaf6734a1c71d84d42542c79bfb899e4"
+  },
+  {
+    "label": "t10 mixed + artSurv (before)",
+    "before": "제7조 교통비 100,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "제7조 교통비 100,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "slice5",
+    "hash": "0c73d4f5e8f5ebb1129cd5fbd4c40a6cc98b1f6a1e6c450edc762cc980bf8a65"
+  },
+  {
+    "label": "t10 mixed + colonSurv (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n교통비: 100,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n교통비: 100,000원",
+    "source": "baseline",
+    "hash": "c21c6115263f934a4335cd8cd0d3e2b7e7a41c5ae268c777ee02d3addbc72ec3"
+  },
+  {
+    "label": "t10 mixed + colonSurv (before)",
+    "before": "교통비: 100,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "교통비: 100,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "a26b9bfb3f7f07aab848f7d1678aa04a61672ab454e1d6ef8cdfbbc1d2b6926a"
+  },
+  {
+    "label": "t10 mixed + tableLost (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n[별표 1]\n| 식대 | 100,000원 |",
+    "after": "교통비 100000원, 통신비 100000원\n\n[별표 1]\n| 식대 | 100,000원 |",
+    "source": "baseline",
+    "hash": "5d6ba55e5f93f385e446f97742273cb626ede2330a3bd52c209805f729339205"
+  },
+  {
+    "label": "t10 mixed + tableLost (before)",
+    "before": "[별표 1]\n| 식대 | 100,000원 |\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "[별표 1]\n| 식대 | 100,000원 |\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "7933441f771037e217b055eca0ee8415ca10924d103d719495426098361f5d80"
+  },
+  {
+    "label": "t10 mixed + numLost (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n1. 식대 100,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n1. 식대 100,000원",
+    "source": "baseline",
+    "hash": "d00a17a416f04dca37400d3711f8edac0ed5fd510a6c1f75ba710019fd09d1be"
+  },
+  {
+    "label": "t10 mixed + numLost (before)",
+    "before": "1. 식대 100,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "1. 식대 100,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "5f8cc49229be6e380668b1e54f0664c26a9bf0efedd42ac1fcbc08131c460f99"
+  },
+  {
+    "label": "t10 mixed + artLost (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n제7조 식대 100,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n제7조 식대 100,000원",
+    "source": "baseline",
+    "hash": "294e8c1c807454d6527ac9bd90cb01748835a721367408fea14ba24181ea6f02"
+  },
+  {
+    "label": "t10 mixed + artLost (before)",
+    "before": "제7조 식대 100,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "제7조 식대 100,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "e5e83ca17e205439648a988116e3c9cce6fbced1d45a237bf5d2ec08385fc8f2"
+  },
+  {
+    "label": "t10 mixed + colonLost (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n식대: 100,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n식대: 100,000원",
+    "source": "baseline",
+    "hash": "d9cadddd7f800f721217b731fd44bfa6a28ff2c30fa3781e2ce29cc974efec84"
+  },
+  {
+    "label": "t10 mixed + colonLost (before)",
+    "before": "식대: 100,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "식대: 100,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "29817b2e62d1ed535359b154e7f160e8ccffba81b5752223a7f5ed828dc7e943"
+  },
+  {
+    "label": "t10 mixed + tableLost2 (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n[별표 1]\n| 식대 | 200,000원 |",
+    "after": "교통비 100000원, 통신비 100000원\n\n[별표 1]\n| 식대 | 200,000원 |",
+    "source": "baseline",
+    "hash": "5d6ba55e5f93f385e446f97742273cb626ede2330a3bd52c209805f729339205"
+  },
+  {
+    "label": "t10 mixed + tableLost2 (before)",
+    "before": "[별표 1]\n| 식대 | 200,000원 |\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "[별표 1]\n| 식대 | 200,000원 |\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "7933441f771037e217b055eca0ee8415ca10924d103d719495426098361f5d80"
+  },
+  {
+    "label": "t10 mixed + numLost2 (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n1. 식대 200,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n1. 식대 200,000원",
+    "source": "baseline",
+    "hash": "d00a17a416f04dca37400d3711f8edac0ed5fd510a6c1f75ba710019fd09d1be"
+  },
+  {
+    "label": "t10 mixed + numLost2 (before)",
+    "before": "1. 식대 200,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "1. 식대 200,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "5f8cc49229be6e380668b1e54f0664c26a9bf0efedd42ac1fcbc08131c460f99"
+  },
+  {
+    "label": "t10 mixed + artLost2 (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n제7조 식대 200,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n제7조 식대 200,000원",
+    "source": "baseline",
+    "hash": "294e8c1c807454d6527ac9bd90cb01748835a721367408fea14ba24181ea6f02"
+  },
+  {
+    "label": "t10 mixed + artLost2 (before)",
+    "before": "제7조 식대 200,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "제7조 식대 200,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "baseline",
+    "hash": "e5e83ca17e205439648a988116e3c9cce6fbced1d45a237bf5d2ec08385fc8f2"
+  },
+  {
+    "label": "t10 mixed + colonLost2 (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n식대: 200,000원",
+    "after": "교통비 100000원, 통신비 100000원\n\n식대: 200,000원",
+    "source": "slice5",
+    "hash": "b28997e437c91b412fed23466f982233733ca4b90a8a183675076c78a502a85a"
+  },
+  {
+    "label": "t10 mixed + colonLost2 (before)",
+    "before": "식대: 200,000원\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "식대: 200,000원\n\n교통비 100000원, 통신비 100000원",
+    "source": "slice5",
+    "hash": "5e0bf37154dda0feddc5bbda710ca5395898a7079516dbb97d5ef1c8b15c0b62"
+  },
+  {
+    "label": "t10 mixed + unrelated (after)",
+    "before": "식대 100,000원, 교통비 100000원, 통신비 100000원\n\n| 상여금 | 300,000원 |",
+    "after": "교통비 100000원, 통신비 100000원\n\n| 상여금 | 300,000원 |",
+    "source": "slice5",
+    "hash": "8f138c477837445828beb5fcbabb493d3d4ac684b339d25ee7f7fc288f0af296"
+  },
+  {
+    "label": "t10 mixed + unrelated (before)",
+    "before": "| 상여금 | 300,000원 |\n\n식대 100,000원, 교통비 100000원, 통신비 100000원",
+    "after": "| 상여금 | 300,000원 |\n\n교통비 100000원, 통신비 100000원",
+    "source": "slice5",
+    "hash": "0eb1d5661420eae8e94c4a234979af674c48a5af1aab188596edb1c964552e7c"
+  },
+  {
+    "label": "t10 raise + tableSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n[별표 1]\n| 교통비 | 100,000원 |",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n[별표 1]\n| 교통비 | 100,000원 |",
+    "source": "baseline",
+    "hash": "c6f89a861885254835198980c539675fc3566fd94aa89c5ec798266e3f60ba17"
+  },
+  {
+    "label": "t10 raise + tableSurv (before)",
+    "before": "[별표 1]\n| 교통비 | 100,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "[별표 1]\n| 교통비 | 100,000원 |\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "fc4e00750b21c4b90d0fce520a3858077c067969b9428ab88ce6cf5c1e1a68f7"
+  },
+  {
+    "label": "t10 raise + numSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n1. 교통비 100,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n1. 교통비 100,000원",
+    "source": "baseline",
+    "hash": "2c07e8bacec1e9eb8b80a46bdc9df094a0b2fba4b110fe7ab76c91b19c9b25c5"
+  },
+  {
+    "label": "t10 raise + numSurv (before)",
+    "before": "1. 교통비 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "1. 교통비 100,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "1684ee4d8148863983eebd285409ab1539c5124a33e0adb60cccecc17aedff61"
+  },
+  {
+    "label": "t10 raise + dashSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n- 교통비 100,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n- 교통비 100,000원",
+    "source": "baseline",
+    "hash": "4a51fddeb78cd8fb81ea1edde26057553c1b809aeadaa5e4587ccc6d2d509111"
+  },
+  {
+    "label": "t10 raise + dashSurv (before)",
+    "before": "- 교통비 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "- 교통비 100,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "24fbe0abfcfa4fb499def09e3e8633b3308ea8b0b30a2e341f293f4c2917de8e"
+  },
+  {
+    "label": "t10 raise + artSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n제7조 교통비 100,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n제7조 교통비 100,000원",
+    "source": "baseline",
+    "hash": "ebd93777ed202eac228f8d0402fce0c2943690e9a6a9d86a3bd8d64319dbe006"
+  },
+  {
+    "label": "t10 raise + artSurv (before)",
+    "before": "제7조 교통비 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "제7조 교통비 100,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "3a4929b8d3c5bf9c44dba0beb4813619cce75448ec460caa0ec2487a5271a6bf"
+  },
+  {
+    "label": "t10 raise + colonSurv (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n교통비: 100,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n교통비: 100,000원",
+    "source": "baseline",
+    "hash": "428172ce6bdbf7ae7fb23d757b435b0d23602b8567ad7fd11c1f7a9ccf0a6180"
+  },
+  {
+    "label": "t10 raise + colonSurv (before)",
+    "before": "교통비: 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "교통비: 100,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "913542a2fd74826bc106349a1c00584d4d8b8c190d4e653cf1e45a16e243b5d4"
+  },
+  {
+    "label": "t10 raise + tableLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n[별표 1]\n| 식대 | 100,000원 |",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n[별표 1]\n| 식대 | 100,000원 |",
+    "source": "baseline",
+    "hash": "cd21b0d2270041dff4866f57afe92d29d9275e8e9cd0f2d7c907ca52d12db0d6"
+  },
+  {
+    "label": "t10 raise + tableLost (before)",
+    "before": "[별표 1]\n| 식대 | 100,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "[별표 1]\n| 식대 | 100,000원 |\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "57503f399901ee5558948089288a8b7bb491711c7be13154204031b4b06ecb80"
+  },
+  {
+    "label": "t10 raise + numLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n1. 식대 100,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n1. 식대 100,000원",
+    "source": "baseline",
+    "hash": "4a51fddeb78cd8fb81ea1edde26057553c1b809aeadaa5e4587ccc6d2d509111"
+  },
+  {
+    "label": "t10 raise + numLost (before)",
+    "before": "1. 식대 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "1. 식대 100,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "24fbe0abfcfa4fb499def09e3e8633b3308ea8b0b30a2e341f293f4c2917de8e"
+  },
+  {
+    "label": "t10 raise + artLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n제7조 식대 100,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n제7조 식대 100,000원",
+    "source": "baseline",
+    "hash": "68d5beeb5e54310922ce44c819fdc598839a9b35a0aabbbccedf6546e0b88907"
+  },
+  {
+    "label": "t10 raise + artLost (before)",
+    "before": "제7조 식대 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "제7조 식대 100,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "a8b2ca570e924a7b43b8ab52cd88fd30b1d14a964f83edb803970cd5eb10585a"
+  },
+  {
+    "label": "t10 raise + colonLost (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n식대: 100,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n식대: 100,000원",
+    "source": "baseline",
+    "hash": "67be9ee8609038216325ff8cab41611c085c7a14fe389cd3253b4b9c4446de2d"
+  },
+  {
+    "label": "t10 raise + colonLost (before)",
+    "before": "식대: 100,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "식대: 100,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "3eaddfb7c94be58b16019fcce8749b25133279ad6d017022dfcc9cbc81596177"
+  },
+  {
+    "label": "t10 raise + tableLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n[별표 1]\n| 식대 | 200,000원 |",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n[별표 1]\n| 식대 | 200,000원 |",
+    "source": "baseline",
+    "hash": "cd21b0d2270041dff4866f57afe92d29d9275e8e9cd0f2d7c907ca52d12db0d6"
+  },
+  {
+    "label": "t10 raise + tableLost2 (before)",
+    "before": "[별표 1]\n| 식대 | 200,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "[별표 1]\n| 식대 | 200,000원 |\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "57503f399901ee5558948089288a8b7bb491711c7be13154204031b4b06ecb80"
+  },
+  {
+    "label": "t10 raise + numLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n1. 식대 200,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n1. 식대 200,000원",
+    "source": "baseline",
+    "hash": "4a51fddeb78cd8fb81ea1edde26057553c1b809aeadaa5e4587ccc6d2d509111"
+  },
+  {
+    "label": "t10 raise + numLost2 (before)",
+    "before": "1. 식대 200,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "1. 식대 200,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "24fbe0abfcfa4fb499def09e3e8633b3308ea8b0b30a2e341f293f4c2917de8e"
+  },
+  {
+    "label": "t10 raise + artLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n제7조 식대 200,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n제7조 식대 200,000원",
+    "source": "baseline",
+    "hash": "68d5beeb5e54310922ce44c819fdc598839a9b35a0aabbbccedf6546e0b88907"
+  },
+  {
+    "label": "t10 raise + artLost2 (before)",
+    "before": "제7조 식대 200,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "제7조 식대 200,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "a8b2ca570e924a7b43b8ab52cd88fd30b1d14a964f83edb803970cd5eb10585a"
+  },
+  {
+    "label": "t10 raise + colonLost2 (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n식대: 200,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n식대: 200,000원",
+    "source": "baseline",
+    "hash": "67be9ee8609038216325ff8cab41611c085c7a14fe389cd3253b4b9c4446de2d"
+  },
+  {
+    "label": "t10 raise + colonLost2 (before)",
+    "before": "식대: 200,000원\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "식대: 200,000원\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "baseline",
+    "hash": "3eaddfb7c94be58b16019fcce8749b25133279ad6d017022dfcc9cbc81596177"
+  },
+  {
+    "label": "t10 raise + unrelated (after)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n| 상여금 | 300,000원 |",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n| 상여금 | 300,000원 |",
+    "source": "slice5",
+    "hash": "b38aaeb5d6d927ecc5ecf7e9027c5882466d0a517462086df37887409715992d"
+  },
+  {
+    "label": "t10 raise + unrelated (before)",
+    "before": "| 상여금 | 300,000원 |\n\n식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "| 상여금 | 300,000원 |\n\n식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "slice5",
+    "hash": "735a118ab190569aa020ec88e5b575916f6daf77ff9d6af2976cfbe22ffd8afe"
+  },
+  {
+    "label": "t10 tbl del+chg A",
+    "before": "| 식대 | 100,000원 |\n| 교통비 | 100000원 |\n| 통신비 | 50,000원 |",
+    "after": "|교통비|100000원|\n|통신비|60,000원|",
+    "source": "baseline",
+    "hash": "bf59b0dd588ef4f8e605fe301d26872b2f30f0f77f4652eafd3e3d16fb37dc6c"
+  },
+  {
+    "label": "t10 tbl del+chg B",
+    "before": "| 통신비 | 50,000원 |\n| 식대 | 100,000원 |\n| 교통비 | 100000원 |",
+    "after": "|통신비|60,000원|\n|교통비|100000원|",
+    "source": "baseline",
+    "hash": "60bee97a9231b3455287a2056044a34f56e02a212d2f1f20be920328f974dcc7"
+  },
+  {
+    "label": "t10 tbl del+chg same key",
+    "before": "| 식대 | 100,000원 |\n| 교통비 | 100000원 |\n| 통신비 | 100,000원 |",
+    "after": "|교통비|100000원|\n|통신비|200,000원|",
+    "source": "baseline",
+    "hash": "267ef0fe7a5e855d4e885a8be12f0bf83ba5dd637907cba10228203c72391266"
+  },
+  {
+    "label": "t10 tbl chg dup",
+    "before": "| 식대 | 100,000원 |\n| 교통비 | 100000원 |\n| 통신비 | 100,000원 |",
+    "after": "|식대|200,000원|\n|교통비|100000원|\n|통신비|100,000원|",
+    "source": "baseline",
+    "hash": "22001b32fe6fef8b20eca3329a79dc38d5e455853666b62beafefac782c2e8ad"
+  },
+  {
+    "label": "t10 tbl chg 2nd dup",
+    "before": "| 식대 | 100,000원 |\n| 교통비 | 100000원 |\n| 통신비 | 100,000원 |",
+    "after": "|식대|100,000원|\n|교통비|200000원|\n|통신비|100,000원|",
+    "source": "baseline",
+    "hash": "1b5b8bd2e0dae3c4b009467bf7cd5a78aadda8c8bd1ce6d24a8ab3fcf26a1a5d"
+  },
+  {
+    "label": "t10 tbl del+chg to dup",
+    "before": "| 식대 | 100,000원 |\n| 교통비 | 100000원 |\n| 통신비 | 50,000원 |",
+    "after": "|교통비|100000원|\n|통신비|100,000원|",
+    "source": "baseline",
+    "hash": "dec4bd6c976cbe5eff6839da6bea8fb9063eacdfd41ac3c4068d2afc734cef70"
+  },
+  {
+    "label": "t10 tbl 2row chg",
+    "before": "| 식대 | 100,000원 |\n| 교통비 | 100000원 |",
+    "after": "|식대|200,000원|\n|교통비|100000원|",
+    "source": "baseline",
+    "hash": "8d575b966487a63a00fa2af7e6204587971547697fc4a97b4b7ecb0bfe9db665"
+  },
+  {
+    "label": "t10 tbl 2row chg2",
+    "before": "| 식대 | 100,000원 |\n| 교통비 | 100000원 |",
+    "after": "|식대|100,000원|\n|교통비|200000원|",
+    "source": "baseline",
+    "hash": "e46ab2727a6aba288e6219f0a8e95e8f2ceb229bf19b5f46500dfa2722e14540"
+  },
+  {
+    "label": "t10 art del+chg",
+    "before": "제1조 식대 100,000원\n교통비 100000원\n통신비 50,000원",
+    "after": "제1조 교통비  100000원\n통신비  60,000원",
+    "source": "baseline",
+    "hash": "d7b9b6b1c25e5a13fd5bafcbd5a3123d4469b2c5274f8a6747caaedb5dea2e4e"
+  },
+  {
+    "label": "t10 art del+chg same key",
+    "before": "제1조 식대 100,000원\n교통비 100000원\n통신비 100,000원",
+    "after": "제1조 교통비  100000원\n통신비  200,000원",
+    "source": "baseline",
+    "hash": "992c3b4ee8084b7a4541a979d76ac2ee8df63de679b161a5be5fe8f6aedfff83"
+  },
+  {
+    "label": "t10 art chg dup",
+    "before": "제1조 식대 100,000원\n교통비 100000원\n통신비 100,000원",
+    "after": "제1조 식대  200,000원\n교통비  100000원\n통신비  100,000원",
+    "source": "baseline",
+    "hash": "9f4784978bd56867b8129e4cd77f4130ef6f8469c2b111000f1bcac784541770"
+  },
+  {
+    "label": "t10 art chg mid dup",
+    "before": "제1조 식대 100,000원\n교통비 100000원\n통신비 100,000원",
+    "after": "제1조 식대  100,000원\n교통비  200000원\n통신비  100,000원",
+    "source": "baseline",
+    "hash": "ab833112de68a875a2a79f7db843ddfbfe7fbe25d10b7333bd7c2ad17e07a4c4"
+  },
+  {
+    "label": "t10 art del first chg last",
+    "before": "제1조 식대 100,000원\n교통비 100,000원\n통신비 100000원",
+    "after": "제1조 교통비  100,000원\n통신비  150000원",
+    "source": "baseline",
+    "hash": "042845b783c26344ed72806bf95744c8ec0c7e6eab37b4493ebf7fdd119f14b8"
+  },
+  {
+    "label": "t11 raise alone",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원",
+    "source": "slice5",
+    "hash": "92643fa673c121a456ff8354ae52561ec1e5a764b4144f1fbacd8bc75c99a041"
+  },
+  {
+    "label": "t11 raise + plainSurv",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 50,000원\n\n교통비 100,000원, 상여금 300,000원",
+    "after": "식대 200,000원, 교통비 100,000원, 통신비 50,000원\n\n교통비 100,000원, 상여금 300,000원",
+    "source": "baseline",
+    "hash": "a14d5faf7e62bfef14ea2d40b41135d6fd5dac28918238440a38b4a12ab33e0e"
+  },
+  {
+    "label": "t11 del + plainSurv (S also held?)",
+    "before": "식대 100,000원, 교통비 100,000원, 통신비 100,000원\n\n교통비 100,000원, 상여금 300,000원",
+    "after": "교통비 100,000원, 통신비 100,000원\n\n교통비 100,000원, 상여금 300,000원",
+    "source": "baseline",
+    "hash": "c7577dff4eed05f3e46530f21c2708d0e8b43e31df78dadc363c2c291b766f19"
+  },
+  {
+    "label": "t11 del + realistic appendix",
+    "before": "제5조(수당) 회사는 다음 수당을 매월 지급한다.\n기본급 2,000,000원, 식대 200,000원, 교통비 200,000원, 통신비 100,000원\n\n[별표 1] 수당 지급 기준\n| 수당 | 월 지급액 |\n|---|---|\n| 식대 | 200,000원 |\n| 교통비 | 200,000원 |",
+    "after": "제5조(수당) 회사는 다음 수당을 매월 지급한다.\n기본급 2,000,000원, 교통비 200,000원, 통신비 100,000원\n\n[별표 1] 수당 지급 기준\n| 수당 | 월 지급액 |\n|---|---|\n| 식대 | 200,000원 |\n| 교통비 | 200,000원 |",
+    "source": "baseline",
+    "hash": "a1e3fb5413be1c5898554d856bdb5798c80b5366e1ea023a1be27f635e817f23"
+  },
+  {
+    "label": "t11 del + realistic appendix (no table)",
+    "before": "제5조(수당) 회사는 다음 수당을 매월 지급한다.\n기본급 2,000,000원, 식대 200,000원, 교통비 200,000원, 통신비 100,000원",
+    "after": "제5조(수당) 회사는 다음 수당을 매월 지급한다.\n기본급 2,000,000원, 교통비 200,000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "c6333fac9f579f3be30f06765c73b30282a4ba298cbcd05e683a21f2b0b8633a"
+  },
+  {
+    "label": "t11 del + appendix w/o lost row",
+    "before": "제5조(수당) 회사는 다음 수당을 매월 지급한다.\n기본급 2,000,000원, 식대 200,000원, 교통비 200,000원, 통신비 100,000원\n\n[별표 1] 수당 지급 기준\n| 수당 | 월 지급액 |\n|---|---|\n| 교통비 | 200,000원 |\n| 통신비 | 100,000원 |",
+    "after": "제5조(수당) 회사는 다음 수당을 매월 지급한다.\n기본급 2,000,000원, 교통비 200,000원, 통신비 100,000원\n\n[별표 1] 수당 지급 기준\n| 수당 | 월 지급액 |\n|---|---|\n| 교통비 | 200,000원 |\n| 통신비 | 100,000원 |",
+    "source": "slice5",
+    "hash": "bfd2a199f31600684ef54465412cc19f32abcc50c4b90ffd84f07161e5b6e74e"
+  },
+  {
+    "label": "t11 del + numbered summary",
+    "before": "기본급 2,000,000원, 식대 200,000원, 교통비 200,000원\n\n<요약>\n1. 교통비 200,000원\n2. 통신비 50,000원",
+    "after": "기본급 2,000,000원, 교통비 200,000원\n\n<요약>\n1. 교통비 200,000원\n2. 통신비 50,000원",
+    "source": "slice5",
+    "hash": "5a63b71dba2c86402bbfb104440b617f77a905bae0ef4306df8312b93050193f"
+  },
+  {
+    "label": "gen3 31 line 1",
+    "before": "제5조\n식대 2,000,000원, 자격수당 200,000원, 출장비 100000원, 가족수당 200,000원.\n※ 2027년 1월부터 적용한다.",
+    "after": "제5조\n식대 2,000,000원, 출장비 100000원, 가족수당 200,000원.\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "21009670bc35a326ef0cfc1a3d8d3fb53161f19bf51883abde5bdb2442f52513"
+  },
+  {
+    "label": "gen3 31 line 29",
+    "before": "제5조\n통신비 100,000원, 위험수당 100,000원, 차량유지비 200000원, 교육지원비 200,000원, 자격수당 100000원",
+    "after": "제5조\n위험수당 100,000원, 차량유지비 200000원, 교육지원비 200,000원, 자격수당 100000원",
+    "source": "slice5",
+    "hash": "e4324c11d5b04df2f51a5b4b5f6ac2a9f3f884b908a486335fc7a7a99301b16e"
+  },
+  {
+    "label": "gen3 31 line 43",
+    "before": "제4조(수당)\n제5조\n현장수당 50,000원, 야간 식대 2,000,000원, 교통비 100,000원, 식대 100,000원, 가족수당 100,000원",
+    "after": "제4조(수당)\n제5조\n현장수당 50,000원, 야간 식대 2,000,000원, 식대 100,000원, 가족수당 100,000원",
+    "source": "slice5",
+    "hash": "fc3f8f2e44d02b91cfd9a995ab68acf67d9fe4cce8e1dbf0ee45ad0f1073c41a"
+  },
+  {
+    "label": "gen3 31 line 57",
+    "before": "제5조\n출장비 2,000,000원, 위험수당 200,000원, 교육지원비 2,000,000원",
+    "after": "제5조\n위험수당 200,000원, 교육지원비 2,000,000원",
+    "source": "slice5",
+    "hash": "25da2c69ffa1d7fb7999309d5989305be626974d8440047a5830aa7151d4e583"
+  },
+  {
+    "label": "gen3 31 line 71",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n가족수당 300,000원, 현장수당 300,000원",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n현장수당 300,000원",
+    "source": "slice5",
+    "hash": "144450ab5514091e1c84dc2d43cf2546c46bf2d1784d171c9c0880c8b010227b"
+  },
+  {
+    "label": "gen3 31 line 85",
+    "before": "제5조\n출장비 2000000원, 연구수당 200,000원, 식대 200,000원.\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n출장비 2000000원, 식대 200,000원.\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "91fb9ab73dc9eddd8a35272caf0b35c7fea387ea4835eff308568c1718b8279d"
+  },
+  {
+    "label": "gen3 31 line 99",
+    "before": "제5조\n통신비 200,000원, 가족수당 100,000원, 식대 100000원, 야간 식대 2,000,000원\n※ 2027년 1월부터 적용한다.",
+    "after": "제5조\n통신비 200,000원, 식대 100000원, 야간 식대 2,000,000원\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "0e6b2c6e05ff37ffbacb835edef1004fa1a64b11a9bc22d220336f1f913e1c54"
+  },
+  {
+    "label": "gen3 31 line 113",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n직책수당 100,000원, 야간 식대 50000원, 교육지원비 200,000원, 가족수당 200,000원",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n직책수당 100,000원, 야간 식대 50000원, 가족수당 200,000원",
+    "source": "slice5",
+    "hash": "ad932368f3d95a5ee6817153376c9c51c4d308a99fa10ad037ad2aaa20a4a6ab"
+  },
+  {
+    "label": "gen3 31 line 127",
+    "before": "제5조\n직책수당 2000000원, 교육지원비 200000원, 교통비 2000000원, 야간 식대 200,000원",
+    "after": "제5조\n교육지원비 200000원, 교통비 2000000원, 야간 식대 200,000원",
+    "source": "slice5",
+    "hash": "07f6be299015bb67008e0be8afb516efbab9b2556a2897b53eb73612b1ecda94"
+  },
+  {
+    "label": "gen3 31 line 141",
+    "before": "제5조\n직책수당 100,000원, 출장비 100,000원, 연 상여금 300,000원, 차량유지비 100,000원, 야간 식대 200,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n출장비 100,000원, 연 상여금 300,000원, 차량유지비 100,000원, 야간 식대 200,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "1a340005901ca4430809cee4811314e498b6a5bf7249ca09c8446bef1a7e11e5"
+  },
+  {
+    "label": "gen3 31 line 155",
+    "before": "제4조(수당)\n제5조\n주간 식대 50,000원, 교통비 2,000,000원, 출장비 100,000원, 차량유지비 200,000원, 교육지원비 100,000원.\n※ 2027년 1월부터 적용한다.",
+    "after": "제4조(수당)\n제5조\n주간 식대 50,000원, 교통비 2,000,000원, 차량유지비 200,000원, 교육지원비 100,000원.\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "e04671db68c5ae5f0dc30b1bea7af9c6dbceb7110bde92262235ad69ce494fa0"
+  },
+  {
+    "label": "gen3 31 line 169",
+    "before": "제4조(수당)\n제5조\n야간 식대 2,000,000원, 연구수당 2,000,000원",
+    "after": "제4조(수당)\n제5조\n연구수당 2,000,000원",
+    "source": "slice5",
+    "hash": "6bdcd61d670881bb9cc92cac7a88b6da143848ab278b1f890401ee2e1a58e993"
+  },
+  {
+    "label": "gen3 31 line 183",
+    "before": "다음과 같이 지급한다.\n제5조\n근속수당 2,000,000원, 월 식대 2,000,000원, 자격수당 50,000원, 식대 100,000원",
+    "after": "다음과 같이 지급한다.\n제5조\n근속수당 2,000,000원, 월 식대 2,000,000원, 자격수당 50,000원, 교육지원비 100000원, 식대 100,000원",
+    "source": "slice5",
+    "hash": "c1b2c1aad6c59110929b231fd0efe1de1d15d8abcc7b9a1ef1f8939b7c0d92ac"
+  },
+  {
+    "label": "gen3 31 line 197",
+    "before": "제4조(수당)\n제5조\n교통비 200000원, 식대 200,000원, 직책수당 2,000,000원\n※ 식대는 비과세로 한다.",
+    "after": "제4조(수당)\n제5조\n식대 200,000원, 직책수당 2,000,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "417f784de2f3687e234f8e72ceda96b4c84aa189e125a3ccb514a64f7c2baf39"
+  },
+  {
+    "label": "gen3 31 line 211",
+    "before": "제5조\n식대 300000원, 근속수당 100,000원, 자격수당 50,000원, 현장수당 100,000원, 위험수당 50,000원",
+    "after": "제5조\n식대 300000원, 자격수당 50,000원, 현장수당 100,000원, 위험수당 50,000원",
+    "source": "slice5",
+    "hash": "7a9e1bbc407c04b7a9de53e84a9cbdcaf7eb2e9885775aed097c89d583253f9d"
+  },
+  {
+    "label": "gen3 31 line 225",
+    "before": "제4조(수당)\n제5조\n출장비 100000원, 야간 식대 300,000원, 주간 식대 50000원",
+    "after": "제4조(수당)\n제5조\n출장비 100000원, 교육지원비 50000원, 야간 식대 300,000원, 주간 식대 50000원",
+    "source": "slice5",
+    "hash": "5c2e661b7cdcbdaaa458ca861494c967d455995efa447d7203002fd62084185f"
+  },
+  {
+    "label": "gen3 31 line 239",
+    "before": "제5조\n교육지원비 100,000원, 현장수당 100,000원, 가족수당 100,000원, 위험수당 300,000원",
+    "after": "제5조\n교육지원비 100,000원, 직책수당 100,000원, 현장수당 100,000원, 가족수당 100,000원, 위험수당 300,000원",
+    "source": "slice5",
+    "hash": "b16826082a2e976e9cdf13e9de196410b71cd006fb4ed0ce58918e87a35924eb"
+  },
+  {
+    "label": "gen3 31 line 253",
+    "before": "제5조\n식대 300,000원, 근속수당 200,000원, 가족수당 100,000원, 교육지원비 100,000원.",
+    "after": "제5조\n식대 300,000원, 근속수당 200,000원, 교육지원비 100,000원.",
+    "source": "slice5",
+    "hash": "20581ca7e5ec8ff386f9d4e3a5c839f529a29b3f08d584debd68df8a7fa0f9e9"
+  },
+  {
+    "label": "gen3 31 line 267",
+    "before": "제5조\n출장비 100,000원, 위험수당 2000000원",
+    "after": "제5조\n현장수당 100,000원, 출장비 100,000원, 위험수당 2000000원",
+    "source": "slice5",
+    "hash": "f44360cd72434953985ea96cd7caedc5de7c27432213d5ce9aa3eab1c8bf35dd"
+  },
+  {
+    "label": "gen3 31 line 281",
+    "before": "제4조(수당)\n제5조\n현장수당 100000원, 가족수당 100,000원, 교통비 100,000원.\n※ 교통비는 실비로 정산한다.",
+    "after": "제4조(수당)\n제5조\n현장수당 100000원, 교통비 100,000원.\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "0d12c52ca6fbf3f3816481ed4a3848c90779100fac40da453e2362ef6261b743"
+  },
+  {
+    "label": "gen3 31 line 295",
+    "before": "제4조(수당)\n제5조\n연구수당 100,000원, 차량유지비 100,000원, 야간 식대 100,000원, 위험수당 2,000,000원\n※ 식대는 비과세로 한다.",
+    "after": "제4조(수당)\n제5조\n차량유지비 100,000원, 야간 식대 100,000원, 위험수당 2,000,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "f307b8823e7f34967849252fdbf27f9d976460ce2eb7f598685a0d0e6336484a"
+  },
+  {
+    "label": "gen3 31 line 309",
+    "before": "제5조\n교육지원비 100,000원, 직책수당 2,000,000원, 교통비 100,000원, 현장수당 50,000원",
+    "after": "제5조\n위험수당 50,000원, 교육지원비 100,000원, 직책수당 2,000,000원, 교통비 100,000원, 현장수당 50,000원",
+    "source": "slice5",
+    "hash": "8a2890f38c25fd248927426ad080fc8157add7b92387d47338211b9fa2647c37"
+  },
+  {
+    "label": "gen3 31 line 323",
+    "before": "제5조\n차량유지비 100,000원, 출장비 200,000원, 위험수당 2,000,000원",
+    "after": "제5조\n식대 2,000,000원, 차량유지비 100,000원, 출장비 200,000원, 위험수당 2,000,000원",
+    "source": "slice5",
+    "hash": "44dd2e75acca91414f4ea8e5e0be8daeaffffeed35b61268e0fdc0738f8a2a7f"
+  },
+  {
+    "label": "gen3 31 line 337",
+    "before": "제5조\n자격수당 100,000원, 식대 200,000원, 출장비 200,000원, 교통비 200,000원.",
+    "after": "제5조\n자격수당 100,000원, 출장비 200,000원, 교통비 200,000원.",
+    "source": "slice5",
+    "hash": "04decbed38d35209ddd59c16cd69f57c204c4c1264e00bcb4e930c8cb047d990"
+  },
+  {
+    "label": "gen3 31 line 351",
+    "before": "제5조\n교육지원비 200000원, 연구수당 300,000원, 주간 식대 200000원, 현장수당 100,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n연구수당 300,000원, 주간 식대 200000원, 현장수당 100,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "950475d5449d2cd696fc1d592ff71f91fef3ba75fb5b81d04f81c3c0979e4705"
+  },
+  {
+    "label": "gen3 31 line 365",
+    "before": "제5조\n근속수당 100,000원, 통신비 100,000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "제5조\n통신비 100,000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "a90f6d7e399568d7cf33b481c37b7b90f7f8caba5f6808b781e54d4640f37cbb"
+  },
+  {
+    "label": "gen3 31 line 379",
+    "before": "제5조\n근속수당 100,000원, 자격수당 200,000원, 연구수당 200,000원, 직책수당 200000원.",
+    "after": "제5조\n근속수당 100,000원, 연구수당 200,000원, 직책수당 200000원.",
+    "source": "slice5",
+    "hash": "850d35616ed285bba073723464a48fb47db35c81e107218d629d162c260e26d2"
+  },
+  {
+    "label": "gen3 31 line 393",
+    "before": "제5조\n기본급 300,000원, 교육지원비 50,000원, 연구수당 300,000원\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n교육지원비 50,000원, 연구수당 300,000원\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "c36bf80563ef195f87cc1d527ae9f80ffe33a933419ecc15ae9819ee087411f1"
+  },
+  {
+    "label": "gen3 31 line 407",
+    "before": "제5조\n차량유지비 50,000원, 기본급 100,000원, 현장수당 100,000원, 교통비 100000원, 주간 식대 100,000원\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n차량유지비 50,000원, 기본급 100,000원, 자격수당 100,000원, 현장수당 100,000원, 교통비 100000원, 주간 식대 100,000원\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "fdae33b0e79ac11bfe5abb26c080349b07ccc4de3bc230dcb80f2250b1bc8b0c"
+  },
+  {
+    "label": "gen3 31 line 421",
+    "before": "제5조\n출장비 200,000원, 야간 식대 200000원, 차량유지비 200,000원, 현장수당 200,000원.",
+    "after": "제5조\n야간 식대 200000원, 차량유지비 200,000원, 현장수당 200,000원.",
+    "source": "slice5",
+    "hash": "c0dfc718fe8a55d3b920b4a55356a66c607fc6745d533284e3203aaa7659240e"
+  },
+  {
+    "label": "gen3 31 line 435",
+    "before": "제5조\n기본급 2000000원, 자격수당 100,000원, 출장비 2000000원, 식대 2,000,000원",
+    "after": "제5조\n기본급 2000000원, 자격수당 100,000원, 출장비 2000000원, 현장수당 2,000,000원, 식대 2,000,000원",
+    "source": "slice5",
+    "hash": "01747dafb317cd690fea5819efc8f10f7e3060f203a2c802147df38ddbac7217"
+  },
+  {
+    "label": "gen3 31 line 449",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n야간 식대 100,000원, 교통비 50000원, 주간 식대 50000원, 자격수당 2000000원, 기본급 200,000원",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n야간 식대 100,000원, 주간 식대 50000원, 자격수당 2000000원, 기본급 200,000원",
+    "source": "slice5",
+    "hash": "86d17486229f65ee340feff46e32aa3c628dd54ba987d9416de0dbd19e03784c"
+  },
+  {
+    "label": "gen3 32 line 1",
+    "before": "제5조\n기본급 2,000,000원, 가족수당 100,000원",
+    "after": "제5조\n기본급 2,000,000원, 교통비 100,000원, 가족수당 100,000원",
+    "source": "slice5",
+    "hash": "a509779bd6759edde105997c4dc760f3642d5395c1e78bf5552ab560d09c1d21"
+  },
+  {
+    "label": "gen3 32 line 15",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n교육지원비 100000원, 주간 식대 2,000,000원, 자격수당 50,000원, 교통비 50,000원, 출장비 50000원.",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n교육지원비 100000원, 주간 식대 2000000원, 교통비 50,000원, 출장비 50000원.",
+    "source": "slice5",
+    "hash": "e29b85b4dea8fe01234db033d49ae1724003d43685a00db21bb661e0771b669c"
+  },
+  {
+    "label": "gen3 32 line 29",
+    "before": "제5조\n근속수당 100,000원, 주간 식대 100,000원, 직책수당 200,000원, 차량유지비 2,000,000원",
+    "after": "제5조\n주간 식대 100,000원, 직책수당 200,000원, 차량유지비 2,000,000원",
+    "source": "slice5",
+    "hash": "5334049941366465241d4625949690aedf85d857147032b428a07290e3a64788"
+  },
+  {
+    "label": "gen3 32 line 43",
+    "before": "제5조\n연구수당 200,000원, 교육지원비 100,000원, 차량유지비 50,000원\n※ 2027년 1월부터 적용한다.",
+    "after": "제5조\n연구수당 200,000원, 위험수당 50,000원, 교육지원비 100,000원, 차량유지비 50,000원\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "bcbcca926174694def55a93feefb97e151af62c10343cbe6f3096878de99a88a"
+  },
+  {
+    "label": "gen3 32 line 57",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n차량유지비 300,000원, 근속수당 300,000원.",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n차량유지비 300,000원, 야간 식대 300,000원, 근속수당 300,000원.",
+    "source": "slice5",
+    "hash": "6e5177ee7e5fc5f6dbe8620d1f201a03b0fa2256cb6e9b2936abf170bcc4920a"
+  },
+  {
+    "label": "gen3 32 line 71",
+    "before": "제5조\n출장비 2000000원, 가족수당 50,000원, 기본급 50,000원",
+    "after": "제5조\n출장비 2000000원, 기본급 50,000원",
+    "source": "slice5",
+    "hash": "8f24c0dc73b4495e2b66416584199a40902f38ba77737f92d7cbe705265967e4"
+  },
+  {
+    "label": "gen3 32 line 85",
+    "before": "제5조\n출장비 2,000,000원, 차량유지비 100,000원, 자격수당 200000원.\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n출장비 2,000,000원, 차량유지비 100000원, 통신비 200000원, 자격수당 200000원.\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "0647e19e7eb347ce5045f24543151783447686c3651d4563cda808a3606edd37"
+  },
+  {
+    "label": "gen3 32 line 99",
+    "before": "제5조\n야간 식대 300,000원, 기본급 100,000원\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n자격수당 100,000원, 야간 식대 300,000원, 기본급 100,000원\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "a25326ad55e908869a7f8e8b716a9323112363e4d70af48deefb84fcdb11ae2a"
+  },
+  {
+    "label": "gen3 32 line 113",
+    "before": "제5조\n현장수당 100,000원, 자격수당 200000원, 직책수당 2,000,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n현장수당 100,000원, 출장비 200000원, 자격수당 200000원, 직책수당 2,000,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "06af9a7f7eb61077d72160202de2d4998e8899cf4ae65b8200b216d54da9cff8"
+  },
+  {
+    "label": "gen3 32 line 127",
+    "before": "제5조\n직책수당 200000원, 자격수당 2,000,000원, 식대 200000원, 현장수당 50,000원.",
+    "after": "제5조\n교통비 200,000원, 직책수당 200000원, 자격수당 2,000,000원, 식대 200000원, 현장수당 50,000원.",
+    "source": "slice5",
+    "hash": "2ca29f489accf8b6468a688d84700b1b4164807627bc3c638770153f589d2a03"
+  },
+  {
+    "label": "gen3 32 line 141",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n교육지원비 50000원, 가족수당 200,000원, 근속수당 50,000원",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n연구수당 50000원, 교육지원비 50000원, 가족수당 200,000원, 근속수당 50,000원",
+    "source": "slice5",
+    "hash": "77560a8ba3f968b1d162e34d59dfec6600aa99ed78dcf588da7d119b93a53136"
+  },
+  {
+    "label": "gen3 32 line 155",
+    "before": "제5조\n기본급 100000원, 차량유지비 300000원, 교통비 300000원",
+    "after": "제5조\n기본급 100000원, 교통비 300000원",
+    "source": "slice5",
+    "hash": "3162af7731f24aee59fa8daf09d99c29cdced5a7476dbafb775316dae652e04d"
+  },
+  {
+    "label": "gen3 32 line 169",
+    "before": "제5조\n가족수당 200,000원, 출장비 200,000원, 기본급 300,000원\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n출장비 200,000원, 기본급 300000원\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "7d0d8f48f2c5c2df1712b971f73950dde1fa3445a30cf75f0b5e48f4072df9f9"
+  },
+  {
+    "label": "gen3 32 line 183",
+    "before": "제5조\n통신비 50000원, 자격수당 200000원, 야간 식대 50000원",
+    "after": "제5조\n자격수당 200000원, 야간 식대 50000원",
+    "source": "slice5",
+    "hash": "23ca81e2a1bc10701ae4531d7dfdd378a4e87deb2b6b47a72a9ab0ad2c11614e"
+  },
+  {
+    "label": "gen3 32 line 197",
+    "before": "제5조\n월 식대 50,000원, 기본급 2000000원, 주간 식대 200,000원, 직책수당 200,000원.",
+    "after": "제5조\n월 식대 50,000원, 기본급 2000000원, 직책수당 200,000원.",
+    "source": "slice5",
+    "hash": "6c7dfe4b487a2d704cd0450eb01f428728b4349c70ba38407a5a68b2a783708a"
+  },
+  {
+    "label": "gen3 32 line 211",
+    "before": "제5조\n교통비 2,000,000원, 가족수당 200,000원, 교육지원비 300000원, 위험수당 2,000,000원",
+    "after": "제5조\n가족수당 200,000원, 교육지원비 300000원, 위험수당 2,000,000원",
+    "source": "slice5",
+    "hash": "faff99a5050f41833e67691c6b3958334e9c184305b39165f7179b3ba271106b"
+  },
+  {
+    "label": "gen3 32 line 225",
+    "before": "제5조\n연구수당 200,000원, 교통비 2000000원, 직책수당 200,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n교통비 2000000원, 직책수당 200,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "9289f74866a9508f8548421a98a4632e85ecd419a94aa1df7b2224d9ceabc313"
+  },
+  {
+    "label": "gen3 32 line 239",
+    "before": "제5조\n위험수당 100,000원, 출장비 50,000원, 차량유지비 200,000원, 현장수당 50,000원",
+    "after": "제5조\n위험수당 100,000원, 차량유지비 200,000원, 현장수당 50,000원",
+    "source": "slice5",
+    "hash": "9a4c4089601436fef86e3da4c82c141d4d2dfe5c24fb77027ba83bfb8608d8f2"
+  },
+  {
+    "label": "gen3 32 line 253",
+    "before": "제5조\n연 상여금 200,000원, 근속수당 300,000원, 가족수당 300,000원",
+    "after": "제5조\n식대 200,000원, 가족수당 300,000원",
+    "source": "slice5",
+    "hash": "12ff02c6e34be50ea2f9f792797e77bd98546ee537f619f2f678bb7d27020dee"
+  },
+  {
+    "label": "gen3 32 line 267",
+    "before": "제5조\n근속수당 2,000,000원, 현장수당 2,000,000원",
+    "after": "제5조\n현장수당 2,000,000원",
+    "source": "slice5",
+    "hash": "668caff6a44882da6f61834cba27fcbd1b103c2e80c331ac45e0d3b1a86d9229"
+  },
+  {
+    "label": "gen3 32 line 281",
+    "before": "제4조(수당)\n제5조\n가족수당 200000원, 교육지원비 100000원, 출장비 100000원",
+    "after": "제4조(수당)\n제5조\n가족수당 200000원, 출장비 100000원",
+    "source": "slice5",
+    "hash": "1ed5e28dcaf4795b899c173377f7cb8b308e7b9b3ec432ce9bf77e6a95d59013"
+  },
+  {
+    "label": "gen3 32 line 295",
+    "before": "제5조\n통신비 200,000원, 위험수당 200,000원, 출장비 200,000원, 가족수당 200,000원\n※ 2027년 1월부터 적용한다.",
+    "after": "제5조\n위험수당 200,000원, 출장비 200,000원, 가족수당 200,000원\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "ce1f7c5e5e95bcb4f92aa8966f311406efa6ccb1cc775f03b7470713e0b22947"
+  },
+  {
+    "label": "gen3 32 line 309",
+    "before": "제5조\n야간 식대 100,000원, 통신비 100,000원",
+    "after": "제5조\n통신비 100,000원",
+    "source": "slice5",
+    "hash": "f434df74900db5cc103ab28be03a97a02f10d08f77df4f96b495a1445f180519"
+  },
+  {
+    "label": "gen3 32 line 323",
+    "before": "제5조\n직책수당 100,000원, 야간 식대 200,000원, 차량유지비 300000원, 교통비 200,000원, 기본급 200,000원",
+    "after": "제5조\n직책수당 100,000원, 야간 식대 200,000원, 차량유지비 300000원, 기본급 200,000원",
+    "source": "slice5",
+    "hash": "c0075e7c86fe292e006f0e96e7f930950aa0492b6e5b3810709357bc328e6fa8"
+  },
+  {
+    "label": "gen3 32 line 337",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n주간 식대 50,000원, 식대 50000원, 연 상여금 100,000원, 연구수당 200000원, 출장비 200000원\n※ 식대는 비과세로 한다.",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n주간 식대 50,000원, 식대 50000원, 연 상여금 100,000원, 출장비 200000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "97cbc11004bf461ffdb3ec05c4a897fbe13d225939383668e599792edc23bee6"
+  },
+  {
+    "label": "gen3 32 line 351",
+    "before": "제5조\n차량유지비 200,000원, 위험수당 100,000원, 교육지원비 50,000원, 현장수당 200,000원, 기본급 200,000원",
+    "after": "제5조\n차량유지비 200,000원, 위험수당 100,000원, 교육지원비 50,000원, 기본급 200,000원",
+    "source": "slice5",
+    "hash": "b9609bcac48204c715f82ad41f421f72975a342396c346ad114e9ab12da9d8bf"
+  },
+  {
+    "label": "gen3 32 line 365",
+    "before": "제5조\n위험수당 300,000원, 기본급 200000원, 현장수당 300000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "제5조\n기본급 200000원, 현장수당 300000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "986327f0ccbb8e04f77bbb27b37b722fc0e627237e7100c9009d028fdf90b3d1"
+  },
+  {
+    "label": "gen3 32 line 379",
+    "before": "제4조(수당)\n제5조\n가족수당 200,000원, 교육지원비 2,000,000원, 주간 식대 300,000원.",
+    "after": "제4조(수당)\n제5조\n자격수당 200,000원, 가족수당 200,000원, 교육지원비 2,000,000원, 주간 식대 300,000원.",
+    "source": "slice5",
+    "hash": "d29b635af0a41beb73f2f563c7f647d0b3f36428d420417ce3c1949f377b127b"
+  },
+  {
+    "label": "gen3 32 line 393",
+    "before": "제5조\n자격수당 100,000원, 가족수당 100,000원, 통신비 50,000원, 월 식대 100,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "제5조\n위험수당 50,000원, 자격수당 100,000원, 가족수당 100,000원, 통신비 50,000원, 월 식대 100,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "e1c312d4f3034c797fd7c2683c22e9a8a02d939fa25974cc80b84d8c7c206159"
+  },
+  {
+    "label": "gen3 32 line 407",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n연 상여금 50000원, 월 식대 2,000,000원, 현장수당 100,000원, 출장비 100,000원",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n연 상여금 50000원, 월 식대 2,000,000원, 출장비 100,000원",
+    "source": "slice5",
+    "hash": "cee5c4dd395b18ca71706258695072e240964756f86a44bb59a24100e67e16e1"
+  },
+  {
+    "label": "gen3 32 line 421",
+    "before": "제5조\n기본급 200,000원, 출장비 200000원, 자격수당 200000원",
+    "after": "제5조\n기본급 200,000원, 가족수당 200,000원, 출장비 200000원, 자격수당 200000원",
+    "source": "slice5",
+    "hash": "d5b3e54f766ac4f651c8c1b37e057e55b794af362669671064c37144034e7091"
+  },
+  {
+    "label": "gen3 32 line 435",
+    "before": "다음과 같이 지급한다.\n제5조\n월 식대 100,000원, 기본급 100,000원",
+    "after": "다음과 같이 지급한다.\n제5조\n월 식대 100,000원, 교통비 100,000원, 기본급 100,000원",
+    "source": "slice5",
+    "hash": "bd9ecf40820824d3f6fabab5385d776b48ca39e8e796f4aac4a3a035d574a7e8"
+  },
+  {
+    "label": "gen3 32 line 449",
+    "before": "제5조\n연구수당 100000원, 자격수당 200,000원, 주간 식대 200,000원\n※ 2027년 1월부터 적용한다.",
+    "after": "제5조\n연구수당 100000원, 자격수당 200,000원, 출장비 200,000원, 주간 식대 200,000원\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "b648289b85ff4c0649c98886141915152b0e986534e3aee9df23f4584c6cd692"
+  },
+  {
+    "label": "gen3 32 line 463",
+    "before": "제5조\n현장수당 100,000원, 통신비 100,000원.\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n통신비 100,000원.\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "a7c8f3bd006f2656e72c21deaa9fd467a06ffb9d529fdf8a47a5bab82e1a6186"
+  },
+  {
+    "label": "gen3 32 line 477",
+    "before": "제5조\n위험수당 200000원, 가족수당 50,000원, 교육지원비 100,000원, 연구수당 2,000,000원",
+    "after": "제5조\n위험수당 200000원, 가족수당 50,000원, 현장수당 100,000원, 교육지원비 100,000원, 연구수당 2,000,000원",
+    "source": "slice5",
+    "hash": "59daf47fff7c5941a306a06d8cad927d376b11bfe34197fd058ab0cc8fb7ba37"
+  },
+  {
+    "label": "gen3 32 line 491",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n연 상여금 300,000원, 가족수당 50,000원, 차량유지비 100,000원, 통신비 50000원, 위험수당 50000원",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n연 상여금 300,000원, 차량유지비 100,000원, 통신비 50000원, 위험수당 50000원",
+    "source": "slice5",
+    "hash": "860de9eeaf77adf5823324545cd6aea1d0e8f4fc7f3b309979701d2b41225bc3"
+  },
+  {
+    "label": "gen3 32 line 505",
+    "before": "제5조\n출장비 300,000원, 연구수당 100,000원, 기본급 200,000원, 교육지원비 100000원, 차량유지비 200,000원.",
+    "after": "제5조\n출장비 300,000원, 연구수당 100,000원, 교육지원비 100000원, 차량유지비 200,000원.",
+    "source": "slice5",
+    "hash": "cb4ff0123e7125de3146b359fae6182abd30c625ad87fbaac40123615bfac7f7"
+  },
+  {
+    "label": "gen3 32 line 519",
+    "before": "제5조\n연구수당 100,000원, 차량유지비 100,000원, 근속수당 100,000원, 자격수당 100,000원, 출장비 100000원.\n※ 2027년 1월부터 적용한다.",
+    "after": "제5조\n연구수당 100,000원, 근속수당 100,000원, 자격수당 100,000원, 출장비 100000원.\n※ 2027년 1월부터 적용한다.",
+    "source": "slice5",
+    "hash": "b851dd62bf39b8d1afde82e3ed9165e7b4353727b550796262f16db3d34c14c6"
+  },
+  {
+    "label": "gen3 32 line 533",
+    "before": "제5조\n식대 300,000원, 출장비 50,000원, 자격수당 2,000,000원, 주간 식대 2,000,000원, 통신비 100,000원.",
+    "after": "제5조\n식대 300,000원, 출장비 50,000원, 주간 식대 2,000,000원, 통신비 100,000원.",
+    "source": "slice5",
+    "hash": "fc119342fe661436db32a102706a9b323ced55276da84908bdc45dba3116344c"
+  },
+  {
+    "label": "gen3 32 line 547",
+    "before": "제5조\n현장수당 200000원, 연구수당 200000원, 가족수당 100000원.\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n연구수당 200000원, 가족수당 100000원.\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "8d42cf645d98876518f57f0e6cc5ad31320df4c0f254a5546ebd59efb6440fd1"
+  },
+  {
+    "label": "gen3 32 line 561",
+    "before": "제5조\n기본급 100000원, 통신비 100000원, 야간 식대 200000원, 식대 100,000원, 직책수당 200000원",
+    "after": "제5조\n통신비 100000원, 야간 식대 200000원, 식대 100,000원, 직책수당 200000원",
+    "source": "slice5",
+    "hash": "a709be55c08ffe57fdbb85ec1e56d78eba2f0ccf7d76e84e6d7f89aa0d4683d9"
+  },
+  {
+    "label": "gen3 32 line 575",
+    "before": "제5조\n자격수당 2,000,000원, 근속수당 50,000원, 출장비 2,000,000원, 가족수당 200,000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "제5조\n자격수당 2,000,000원, 근속수당 50,000원, 통신비 200,000원, 출장비 2,000,000원, 가족수당 200,000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "6d224d043c1720f0480d167788c3dba90baa3a61449819e77527174071f3eb88"
+  },
+  {
+    "label": "gen3 32 line 589",
+    "before": "제5조\n근속수당 200,000원, 위험수당 100,000원, 차량유지비 200,000원, 교통비 100,000원",
+    "after": "제5조\n근속수당 200,000원, 차량유지비 200,000원, 교통비 100,000원",
+    "source": "slice5",
+    "hash": "161aaafba93ea83e0df0a20a80f92a0b49aab0cdaa08f19e493878dccb48bfb2"
+  },
+  {
+    "label": "gen3 32 line 603",
+    "before": "제5조\n현장수당 200,000원, 통신비 200,000원, 월 식대 200,000원, 차량유지비 200,000원, 기본급 50,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n현장수당 200,000원, 통신비 200,000원, 월 식대 200,000원, 가족수당 50,000원, 차량유지비 200,000원, 기본급 50,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "bc24cfb17b47281fb177b6990114f34020a3244404f7744e598b07980269c104"
+  },
+  {
+    "label": "gen3 33 line 1",
+    "before": "제5조\n위험수당 200,000원, 차량유지비 200,000원, 연구수당 200,000원, 야간 식대 2,000,000원",
+    "after": "제5조\n차량유지비 200,000원, 연구수당 200,000원, 야간 식대 2,000,000원",
+    "source": "slice5",
+    "hash": "88064206b5721cd4c0f887a95f8f23400f7cdba5d2a4f71e81a0908b504ed45c"
+  },
+  {
+    "label": "gen3 33 line 15",
+    "before": "제5조\n연구수당 200,000원, 월 식대 50000원, 출장비 200,000원, 식대 200000원",
+    "after": "제5조\n연구수당 200,000원, 월 식대 50000원, 식대 200000원",
+    "source": "slice5",
+    "hash": "56d18365b0c6c4182ab1df604dd3dbfae3c332ce16f84a4cce871a105547ef31"
+  },
+  {
+    "label": "gen3 33 line 29",
+    "before": "제4조(수당)\n제5조\n자격수당 200000원, 기본급 200000원, 교통비 100000원, 교육지원비 200,000원, 출장비 200,000원",
+    "after": "제4조(수당)\n제5조\n자격수당 200000원, 기본급 200000원, 교통비 100000원, 교육지원비 200,000원, 근속수당 200,000원, 출장비 200,000원",
+    "source": "slice5",
+    "hash": "53f0bf8932c56d9ec1c6eb49cf6b05cff3605cbe750415a2bd20b2e3ec2267e3"
+  },
+  {
+    "label": "gen3 33 line 43",
+    "before": "제5조\n근속수당 100000원, 기본급 2,000,000원, 현장수당 300000원",
+    "after": "제5조\n주간 식대 100000원, 근속수당 100000원, 기본급 2,000,000원, 현장수당 300000원",
+    "source": "slice5",
+    "hash": "6ab7d19bda9813098a3ceaa90cdf27e2d9fcffd0a67339ae02dea4c95c150db4"
+  },
+  {
+    "label": "gen3 33 line 57",
+    "before": "제4조(수당)\n제5조\n통신비 50,000원, 연 상여금 100,000원, 주간 식대 200,000원, 야간 식대 200,000원, 기본급 100,000원",
+    "after": "제4조(수당)\n제5조\n통신비 50,000원, 연 상여금 100,000원, 야간 식대 200,000원, 기본급 100,000원",
+    "source": "slice5",
+    "hash": "e120dd42332ce801985a96ed67de48c4fff000eb6dae8adc83747a18cd0157b0"
+  },
+  {
+    "label": "gen3 33 line 71",
+    "before": "제5조\n자격수당 100,000원, 연구수당 100,000원",
+    "after": "제5조\n연구수당 100,000원",
+    "source": "slice5",
+    "hash": "2b5ae3e86dfc4d6917c0d7515c367a15307ad365b4e4f61d602850ce2421738e"
+  },
+  {
+    "label": "gen3 33 line 85",
+    "before": "다음과 같이 지급한다.\n제5조\n식대 2,000,000원, 통신비 100,000원\n※ 식대는 비과세로 한다.",
+    "after": "다음과 같이 지급한다.\n제5조\n가족수당 100,000원, 식대 2,000,000원, 통신비 100,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "f923b3804228eeaae403584714b36e6e1bd7673ca366386545c0132e1776935e"
+  },
+  {
+    "label": "gen3 33 line 99",
+    "before": "다음과 같이 지급한다.\n제5조\n현장수당 100,000원, 교통비 300000원, 차량유지비 100,000원",
+    "after": "다음과 같이 지급한다.\n제5조\n교통비 300000원, 차량유지비 100,000원",
+    "source": "slice5",
+    "hash": "2e07b0f855e15f633e03a32c68c3fc71c54cec230d235c21d3ea64192732adf1"
+  },
+  {
+    "label": "gen3 33 line 113",
+    "before": "제5조\n위험수당 50000원, 통신비 300,000원, 직책수당 200,000원, 교통비 2,000,000원, 근속수당 200000원",
+    "after": "제5조\n위험수당 50000원, 주간 식대 200,000원, 통신비 300,000원, 직책수당 200,000원, 교통비 2,000,000원, 근속수당 200000원",
+    "source": "slice5",
+    "hash": "c939aba6fea26830c1366d278caf151f54908bb8f45023abdffb22e04c841adb"
+  },
+  {
+    "label": "gen3 33 line 127",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n가족수당 100,000원, 통신비 200,000원, 자격수당 100,000원, 교육지원비 100,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n가족수당 100,000원, 통신비 200,000원, 교육지원비 100,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "6bb4a52c3044e79e6e3aaf9722ff37d01b6775cd1aa5a57e79844d70c4a727e7"
+  },
+  {
+    "label": "gen3 33 line 141",
+    "before": "다음과 같이 지급한다.\n제5조\n근속수당 2,000,000원, 위험수당 200,000원, 월 식대 50,000원, 교통비 100,000원, 통신비 200,000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "다음과 같이 지급한다.\n제5조\n근속수당 2,000,000원, 위험수당 200,000원, 월 식대 50,000원, 주간 식대 100,000원, 교통비 100,000원, 통신비 200,000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "0aa6b1f5211dafa278d02bfa1797b37bce8a93e82423489acd95d762786a15f2"
+  },
+  {
+    "label": "gen3 33 line 155",
+    "before": "제5조\n식대 200,000원, 통신비 300,000원, 출장비 200,000원, 현장수당 200,000원",
+    "after": "제5조\n통신비 300,000원, 출장비 200,000원, 현장수당 200,000원",
+    "source": "slice5",
+    "hash": "f499bcc21e1192ea404899f887faef3a78fc829bdf359ab67528e257f3c6feb1"
+  },
+  {
+    "label": "gen3 33 line 169",
+    "before": "제5조\n교통비 200,000원, 출장비 300000원, 교육지원비 200,000원, 근속수당 100,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n출장비 300000원, 교육지원비 200,000원, 근속수당 100,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "332a0d0c01c00db3fa9e62932f40bd5e27a5d5a3515867aedbe6a9759156aa47"
+  },
+  {
+    "label": "gen3 33 line 183",
+    "before": "제5조\n위험수당 300000원, 교통비 100,000원, 통신비 100,000원",
+    "after": "제5조\n위험수당 300000원, 통신비 100,000원",
+    "source": "slice5",
+    "hash": "0f9d3b36ae37fb101881311c3a6adcb92eed35f0461bdd824ab2f97457849c81"
+  },
+  {
+    "label": "gen3 33 line 197",
+    "before": "제5조\n출장비 100000원, 주간 식대 200000원, 야간 식대 300000원",
+    "after": "제5조\n출장비 100000원, 자격수당 300000원, 주간 식대 200000원, 야간 식대 300000원",
+    "source": "slice5",
+    "hash": "05fb736f9179a27ffd7cda85078d17c761da26fa42df4b9c964685b9d7f7608f"
+  },
+  {
+    "label": "gen3 33 line 211",
+    "before": "제5조\n교통비 200,000원, 위험수당 300000원, 야간 식대 200,000원, 현장수당 200,000원, 자격수당 200000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "제5조\n교통비 200,000원, 위험수당 300000원, 현장수당 200,000원, 자격수당 200000원.\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "a5a85a46bf2f305a0e9716e914cb43d98da7f63522319ad77a0b7211c4e49229"
+  },
+  {
+    "label": "gen3 33 line 225",
+    "before": "제4조(수당)\n제5조\n연구수당 2,000,000원, 출장비 200000원, 가족수당 100,000원.",
+    "after": "제4조(수당)\n제5조\n연구수당 2,000,000원, 출장비 200000원, 식대 100,000원, 가족수당 100,000원.",
+    "source": "slice5",
+    "hash": "df2f16690fbffbb94a1317a85d8d2e7d697fd409e0a9b735d3eb6cad749bb8e3"
+  },
+  {
+    "label": "gen3 33 line 239",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n근속수당 2,000,000원, 연 상여금 200000원, 자격수당 100,000원, 현장수당 100,000원.",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n근속수당 2,000,000원, 연 상여금 200000원, 현장수당 100,000원.",
+    "source": "slice5",
+    "hash": "3bc02e866230f871780da8a27dff111574ee4f410e8cec1143069e6bd0e769d6"
+  },
+  {
+    "label": "gen3 33 line 253",
+    "before": "제5조\n출장비 100000원, 주간 식대 2,000,000원, 현장수당 2,000,000원, 통신비 100,000원.",
+    "after": "제5조\n근속수당 100000원, 현장수당 2,000,000원, 통신비 100,000원.",
+    "source": "slice5",
+    "hash": "b046a3c13005256f9d23901a63b096bbd42f981ccee52487a4b1614ee7b87516"
+  },
+  {
+    "label": "gen3 33 line 267",
+    "before": "제5조\n연 상여금 100000원, 현장수당 100,000원",
+    "after": "제5조\n연 상여금 100000원, 식대 100,000원, 현장수당 100,000원",
+    "source": "slice5",
+    "hash": "93b3112d05c5b239c49551ebb9397a32d44d3081169bceec756cc79fefe08662"
+  },
+  {
+    "label": "gen3 33 line 281",
+    "before": "제5조\n연구수당 300,000원, 교육지원비 200,000원, 월 식대 50,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n연구수당 300,000원, 출장비 200,000원, 교육지원비 200,000원, 월 식대 50,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "f5cfbf12461fab5fb5986b23caccc16d5382745cfc43558ad5bc672363118fed"
+  },
+  {
+    "label": "gen3 33 line 295",
+    "before": "제5조\n차량유지비 200,000원, 출장비 200,000원, 직책수당 50,000원, 식대 2,000,000원, 통신비 100000원",
+    "after": "제5조\n출장비 200,000원, 차량유지비 50,000원, 식대 2,000,000원, 통신비 100000원",
+    "source": "slice5",
+    "hash": "7488a11b05486b1fda4e3673987a0a45fa316bf39fe202d5ef7f92c280ee807a"
+  },
+  {
+    "label": "gen3 33 line 309",
+    "before": "제5조\n차량유지비 100,000원, 자격수당 300,000원, 기본급 300,000원",
+    "after": "제5조\n차량유지비 100,000원, 기본급 300,000원",
+    "source": "slice5",
+    "hash": "45d56597ba2fa2d3a94e51b620374b9267e1074484ab8605abd785ee1ea10e5c"
+  },
+  {
+    "label": "gen3 33 line 323",
+    "before": "제5조\n가족수당 100,000원, 연구수당 200,000원, 출장비 100,000원, 근속수당 100,000원.\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n가족수당 100,000원, 연구수당 200,000원, 근속수당 100,000원.\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "a4b9dbda65dbbf3671ff49dea231de83cc3ec297993659f285f13abb873b9a65"
+  },
+  {
+    "label": "gen3 33 line 337",
+    "before": "다음과 같이 지급한다.\n제5조\n주간 식대 100,000원, 연구수당 100,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "다음과 같이 지급한다.\n제5조\n연구수당 100,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "afa7e66f4f8a4f0c4e21a52068ec9f311263ba54e0eb4af118f4421db10b0a4c"
+  },
+  {
+    "label": "gen3 33 line 351",
+    "before": "제5조\n차량유지비 200,000원, 식대 200,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "after": "제5조\n식대 200,000원\n※ 현장수당은 통합수당으로 바꾼다.",
+    "source": "slice5",
+    "hash": "137a2bdbe5f52f39583752c221e2765422f7db7b9a5660d81ed1b36f1a758513"
+  },
+  {
+    "label": "gen3 33 line 365",
+    "before": "다음과 같이 지급한다.\n제5조\n교육지원비 100,000원, 주간 식대 50,000원, 통신비 200,000원, 식대 200000원, 자격수당 50000원",
+    "after": "다음과 같이 지급한다.\n제5조\n교육지원비 100,000원, 주간 식대 50,000원, 식대 200000원, 자격수당 50000원",
+    "source": "slice5",
+    "hash": "670319bce96a697e4e42123341e4fc8aaf3a06997f6ea9450155337cf6c3c7a8"
+  },
+  {
+    "label": "gen3 33 line 379",
+    "before": "제5조\n야간 식대 100,000원, 직책수당 2000000원, 위험수당 2,000,000원, 현장수당 2,000,000원, 연 상여금 100,000원",
+    "after": "제5조\n야간 식대 100,000원, 직책수당 2000000원, 현장수당 2,000,000원, 연 상여금 100,000원",
+    "source": "slice5",
+    "hash": "99d2d60d51b862186185a5add537271bdf5df499e88fdc1a4c63040c582dd09f"
+  },
+  {
+    "label": "gen3 33 line 393",
+    "before": "제5조\n위험수당 200,000원, 주간 식대 2,000,000원, 직책수당 2,000,000원, 가족수당 50,000원",
+    "after": "제5조\n기본급 50,000원, 위험수당 200,000원, 주간 식대 2000000원, 직책수당 2,000,000원, 가족수당 50,000원",
+    "source": "slice5",
+    "hash": "f0cea9f3b03c9d8cd5c3977d04e69cfb641bb6614d4d465110184ee3fc383bdc"
+  },
+  {
+    "label": "gen3 33 line 407",
+    "before": "제5조\n차량유지비 200000원, 식대 200,000원, 통신비 200,000원, 출장비 50000원, 위험수당 200,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n차량유지비 200000원, 현장수당 200,000원, 식대 200,000원, 통신비 200,000원, 출장비 50000원, 위험수당 200,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "5cc644c0a6f0df5b4624bf6b7f5b53e54fa6340f5d2c26e8cca954e1d777af89"
+  },
+  {
+    "label": "gen3 33 line 421",
+    "before": "제5조\n출장비 2000000원, 자격수당 200,000원, 직책수당 200,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n출장비 2000000원, 직책수당 200,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "fab5508ee823f33ad323aed27734b2e064e5e894ad80224fc41e2472d8720caa"
+  },
+  {
+    "label": "gen3 33 line 435",
+    "before": "제5조\n교육지원비 2,000,000원, 연 상여금 300000원, 기본급 2,000,000원",
+    "after": "제5조\n연 상여금 300,000원, 기본급 2,000,000원",
+    "source": "slice5",
+    "hash": "ebca6b81122bd6c74f01c3d84f3d36b95df9aa8c8ebcd4a0d3657d8682a517bf"
+  },
+  {
+    "label": "gen3 33 line 449",
+    "before": "제5조\n가족수당 100,000원, 교통비 100,000원",
+    "after": "제5조\n위험수당 100000원, 가족수당 100,000원, 교통비 100,000원",
+    "source": "slice5",
+    "hash": "89dbda8dee34edb46f39abc835634c735fd8ac24b2d2cdf372f340e65c80452f"
+  },
+  {
+    "label": "gen3 33 line 463",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n통신비 100,000원, 출장비 200,000원, 연구수당 200,000원, 자격수당 200,000원.",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n통신비 100,000원, 출장비 200,000원, 자격수당 200,000원.",
+    "source": "slice5",
+    "hash": "6425285f17215ccaef36e668e9916b3a04adddf7a570ec5074a2dae91c509f42"
+  },
+  {
+    "label": "gen3 33 line 477",
+    "before": "제5조\n연 상여금 50,000원, 근속수당 200000원, 차량유지비 100000원, 야간 식대 200,000원, 교통비 200,000원",
+    "after": "제5조\n연 상여금 50,000원, 근속수당 200000원, 차량유지비 100000원, 교통비 200,000원",
+    "source": "slice5",
+    "hash": "81ac57a32e354cb333e0c10d661b94587b3c84202a33e13feab9c9978c825397"
+  },
+  {
+    "label": "gen3 33 line 491",
+    "before": "다음과 같이 지급한다.\n제5조\n출장비 50,000원, 연구수당 100,000원, 식대 300000원, 교통비 100,000원, 차량유지비 100,000원.",
+    "after": "다음과 같이 지급한다.\n제5조\n출장비 50,000원, 연구수당 100,000원, 식대 300000원, 차량유지비 100,000원.",
+    "source": "slice5",
+    "hash": "7da1ca82ea94257460283337df4c35dd55160a7cbef4d9b8655c329670ced467"
+  },
+  {
+    "label": "gen3 33 line 505",
+    "before": "제5조\n차량유지비 200,000원, 출장비 200,000원, 주간 식대 200,000원",
+    "after": "제5조\n출장비 200,000원, 주간 식대 200,000원",
+    "source": "slice5",
+    "hash": "414f8ada8dcc92c107b690e360be891ff2e3fdc326039e8e7ae8a83c44f26996"
+  },
+  {
+    "label": "gen3 33 line 519",
+    "before": "제5조\n현장수당 200,000원, 차량유지비 300,000원, 연 상여금 2,000,000원, 직책수당 200,000원",
+    "after": "제5조\n자격수당 200,000원, 현장수당 200,000원, 차량유지비 300,000원, 연 상여금 2,000,000원, 직책수당 200,000원",
+    "source": "slice5",
+    "hash": "222c1eb3e2bd0451496700c0e9bbf12a9d8bf54e8cda768932ff101311069bfc"
+  },
+  {
+    "label": "gen3 33 line 533",
+    "before": "제5조\n통신비 100,000원, 주간 식대 200,000원, 연구수당 300000원, 교통비 200,000원, 차량유지비 50,000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n기본급 50,000원, 통신비 100,000원, 주간 식대 200,000원, 연구수당 300000원, 교통비 200,000원, 차량유지비 50,000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "42b7129060d427c67ff94c00ae497526632c7980fa637da4dc0326ce0fedc583"
+  },
+  {
+    "label": "gen3 33 line 547",
+    "before": "제5조\n야간 식대 2000000원, 통신비 200,000원\n※ 교통비는 실비로 정산한다.",
+    "after": "제5조\n현장수당 200,000원, 야간 식대 2000000원, 통신비 200,000원\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "eb8b832d107ace2bfc2f9fc961ee546abbb137ae7748df8331ff7e093d226183"
+  },
+  {
+    "label": "gen3 33 line 561",
+    "before": "제5조\n야간 식대 2000000원, 교육지원비 100,000원, 차량유지비 100,000원",
+    "after": "제5조\n야간 식대 2000000원, 차량유지비 100,000원",
+    "source": "slice5",
+    "hash": "f65ca82a15363abdfcc0e0d0c68b6a75502af686efc218d7a6f4a462ed6d6b44"
+  },
+  {
+    "label": "gen3 33 line 575",
+    "before": "제5조\n가족수당 2,000,000원, 근속수당 300,000원, 교통비 2,000,000원, 자격수당 200,000원",
+    "after": "제5조\n근속수당 300,000원, 교통비 2,000,000원, 자격수당 200,000원",
+    "source": "slice5",
+    "hash": "b73b6303faf88f60ea01804682cf950c48dfe2f286badb3ee60b533d6e2fed92"
+  },
+  {
+    "label": "gen3 33 line 589",
+    "before": "제5조\n연구수당 200,000원, 통신비 50,000원, 식대 200,000원",
+    "after": "제5조\n통신비 50,000원, 식대 200,000원",
+    "source": "slice5",
+    "hash": "18a94b6376d0b007eca05460f1c20a85bb00b6cc17dbe7e7aa7e5784697cec4f"
+  },
+  {
+    "label": "gen3 33 line 603",
+    "before": "[별표 1] 수당 지급 기준\n제5조\n자격수당 50,000원, 직책수당 50,000원\n※ 교통비는 실비로 정산한다.",
+    "after": "[별표 1] 수당 지급 기준\n제5조\n직책수당 50,000원\n※ 교통비는 실비로 정산한다.",
+    "source": "slice5",
+    "hash": "f97d002dcc276ca80f3dad3e9485af519501ab275d026503da32178fc41b9941"
+  },
+  {
+    "label": "gen3 33 line 617",
+    "before": "제5조\n주간 식대 50000원, 근속수당 200,000원, 교통비 200,000원, 교육지원비 200,000원, 야간 식대 300,000원",
+    "after": "제5조\n주간 식대 50000원, 차량유지비 300,000원, 근속수당 200,000원, 교통비 200,000원, 교육지원비 200,000원, 야간 식대 300,000원",
+    "source": "slice5",
+    "hash": "579f1e6becd20e116ac4084bf29cbfc273705c119729d89d137e4983882cef7c"
+  },
+  {
+    "label": "gen3 33 line 631",
+    "before": "제5조\n연구수당 200,000원, 자격수당 2,000,000원, 차량유지비 100,000원, 현장수당 200,000원, 월 식대 100000원\n※ 식대는 비과세로 한다.",
+    "after": "제5조\n자격수당 2,000,000원, 차량유지비 100,000원, 현장수당 200,000원, 월 식대 100000원\n※ 식대는 비과세로 한다.",
+    "source": "slice5",
+    "hash": "741e9a1a41221d1834d5eff62a04a41f9e4a215e6116d6dfa00d422d09fed8e4"
+  },
+  {
+    "label": "astra 1",
+    "before": "현장수당(정액): 8,400원, 통합수당(정액): 8400원\n※ 현장수당을 통합수당으로 개칭하고 종전 통합수당은 폐지한다.",
+    "after": "통합수당(정액): 8400원\n※ 현장수당을 통합수당으로 개칭하고 종전 통합수당은 폐지한다.",
+    "source": "baseline",
+    "hash": "539b9fb116b284bbdef06bee73adcb39c8c7029bc8bfceb609ec32751b65b92c"
+  },
+  {
+    "label": "astra 2",
+    "before": "제1조\n식대 1,000원, 간식비 1000원\n제2조\n지급일은 계약에 따른다.\n세부 절차는 별도로 정한다.",
+    "after": "제1조\n간식비 1000원\n제2조\n지급일은 계약에 따른다.\n세부 절차는 따로 정한다.",
+    "source": "slice5",
+    "hash": "3abfa0858bf446d98f27b399ddcefb273166048dd2c4a8cc6022e2f7a42a9390"
+  },
+  {
+    "label": "astra 3",
+    "before": "제1조\n야간 식대 1,000원, 주간 식대 1,000원",
+    "after": "제1조\n주간 식대 1,000원",
+    "source": "slice5",
+    "hash": "8a9914922e0bb41a6b7b7523efffc5b18cc8aa07482b3d0dfc8e335cacae1d1e"
+  }
+]

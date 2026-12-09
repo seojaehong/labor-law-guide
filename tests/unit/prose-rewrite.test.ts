@@ -3,6 +3,7 @@
 // 합성 문장만 쓴다(실제 의견서·고객명 없음).
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import slice6Review from '../fixtures/prose/slice6-review.json';
 import slice5Review from '../fixtures/prose/slice5-review-baseline.json';
 import slice4Qualified from '../fixtures/prose/slice4-qualified-baseline.json';
 import slice4Baseline from '../fixtures/prose/slice4-final-baseline.json';
@@ -728,5 +729,22 @@ describe('slice 6 — closed amount names', () => {
     expect(run(after, before).items.numbers.changes).toEqual([
       { kind: 'added', line: { before: null, after: 1 }, after: excerpt, value: { after: '1,000원' } },
     ]);
+  });
+});
+
+describe('slice 6 review', () => {
+  it.each(slice6Review)('$label ($source)', ({ before, after, hash }) => {
+    const results = [checkRewrite(before, after), checkRewrite(after, before)];
+    expect(createHash('sha256').update(JSON.stringify(results)).digest('hex')).toBe(hash);
+  });
+
+  it.each([
+    ['outside', '제2조\n지급일은 별도로 정한다.', '제2조\n지급일은 따로 정한다.', '1,000원'],
+    ['inside', '지급일은 별도로 정한다.\n제2조', '지급일은 따로 정한다.\n제2조', '1000원'],
+  ])('edits %s the structured article', (_scope, left, right, amount) => {
+    const before = '제1조 식대: 1,000원, 간식비: 1000원\n' + left;
+    const after = '제1조 간식비: 1000원\n' + right;
+    expect(run(before, after).items.numbers.changes[0].value).toEqual({ before: amount });
+    expect(run(after, before).items.numbers.changes[0].value).toEqual({ after: amount });
   });
 });
