@@ -3,14 +3,27 @@ export interface Finding {
   line: number
   column: number
 }
+export interface Occurrence {
+  side: "before" | "after"
+  line: number
+  start: number
+  end: number
+  value: string
+  excerpt: string
+}
+export interface Candidate extends Occurrence {
+  companionChanges?: Array<{ before: Occurrence, after: Occurrence }>
+}
 export interface AmountChange {
   literal: string
   // Zero-based offset of the reported amount on its own side, or null if unresolved.
   offset: number | null
+  ambiguous?: true
+  candidates?: Candidate[]
 }
 export interface PublicQA {
   check(tool: "check_norms", prose: string): Promise<{ comma: Finding[] }>
-  compare(tool: "check_rewrite", before: string, after: string): Promise<{
+  compare(tool: "check_rewrite", before: string, after: string, observeChange?: (change: Record<string, unknown>) => void): Promise<{
     added: AmountChange[]
     removed: AmountChange[]
   }>

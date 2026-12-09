@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { afterAll } from "vitest"
-import type { AmountChange, PublicQA } from "../../acceptance/toego-next/public-mcp"
+import type { AmountChange, Candidate, Occurrence, PublicQA } from "../../acceptance/toego-next/public-mcp"
 
 type Fields = Record<string, unknown>
 
@@ -28,10 +28,49 @@ function coordinate(value: unknown, field: string): number {
   return value
 }
 
+function occurrence(entry: Fields, side: Occurrence["side"], field: string): Occurrence {
+  if (entry.side !== side) throw new Error(`Expected ${side} at ${field}.side`)
+  const line = coordinate(entry.line, `${field}.line`)
+  const start = coordinate(entry.start, `${field}.start`)
+  const end = coordinate(entry.end, `${field}.end`)
+  if (line < 1 || start < 0 || end <= start) throw new Error(`Invalid occurrence range at ${field}`)
+  return {
+    side, line, start, end,
+    value: string(entry.value, `${field}.value`),
+    excerpt: string(entry.excerpt, `${field}.excerpt`),
+  }
+}
+
+function candidate(value: unknown, side: Occurrence["side"], index: number): Candidate {
+  const field = `candidates[${index}]`
+  const entry = object(value, field)
+  const position = occurrence(entry, side, field)
+  if (!Object.hasOwn(entry, "companionChanges")) return position
+  const pairs = array(entry.companionChanges, `${field}.companionChanges`)
+  if (pairs.length === 0) throw new Error(`Expected companion changes at ${field}.companionChanges`)
+  const companionChanges = pairs.map((value, index) => {
+    const path = `${field}.companionChanges[${index}]`
+    const pair = object(value, path)
+    return {
+      before: occurrence(object(pair.before, `${path}.before`), "before", `${path}.before`),
+      after: occurrence(object(pair.after, `${path}.after`), "after", `${path}.after`),
+    }
+  })
+  return { ...position, companionChanges }
+}
+
 // Restrict the search to the reported line and the exact visible excerpt.
 // A repeated literal inside that excerpt does not identify an occurrence.
 function amount(change: Fields, side: "before" | "after", source: string): AmountChange {
   const literal = string(object(change.value, "value")[side], `value.${side}`)
+  if (Object.hasOwn(change, "ambiguous") || Object.hasOwn(change, "candidates")) {
+    if (change.ambiguous !== true || change.kind !== (side === "before" ? "removed" : "added")) {
+      throw new Error(`Invalid ambiguous ${side} amount slot`)
+    }
+    const candidates = array(change.candidates, "candidates").map((value, index) => candidate(value, side, index))
+    if (candidates.length < 2) throw new Error(`Expected multiple candidates for ${side} amount`)
+    return { literal, offset: null, ambiguous: true, candidates }
+  }
   const context = string(change[side], side).replace(/^…|…$/gu, "")
   const line = coordinate(object(change.line, "line")[side], `line.${side}`)
   const lines = Array.from(source.matchAll(/[^\r\n]*(?:\r\n|\r|\n|$)/gu))
@@ -88,13 +127,14 @@ async function bind(root: string): Promise<PublicQA> {
         return { line: coordinate(h.line, "line"), column: coordinate(h.col, "col") }
       }) }
     },
-    async compare(tool, before, after) {
+    async compare(tool, before, after, observeChange) {
       const { data } = await local(tool, { before, after })
       const numbers = object(object(data.items, "items").numbers, "items.numbers")
       const added: AmountChange[] = []
       const removed: AmountChange[] = []
       for (const entry of array(numbers.changes, "items.numbers.changes")) {
         const change = object(entry, "numbers.changes[]")
+        observeChange?.(change)
         switch (change.kind) {
           case "added": added.push(amount(change, "after", after)); break
           case "removed": removed.push(amount(change, "before", before)); break
