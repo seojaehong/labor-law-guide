@@ -1503,6 +1503,12 @@
       "lines": 504
     },
     {
+      "path": "generated/shards.json",
+      "sha256": "e04a3ee8c4c79454bb6bd7927ecb99402495b3e85a63de3fa2b1495afaaeae92",
+      "bytes": 183357,
+      "lines": 3771
+    },
+    {
       "path": "generators/index.json",
       "sha256": "9bf2a70c4c05f9f1e47be33ca47ce9cbedd22e1212d0a657ae83986f96c2c2ab",
       "bytes": 1511,
@@ -1541,6 +1547,10 @@
     "quick": {
       "shards": 49,
       "rows": 1973
+    },
+    "full": {
+      "shards": 346,
+      "rows": 2276125
     }
   }
 }

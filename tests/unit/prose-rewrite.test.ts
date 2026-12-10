@@ -648,7 +648,7 @@ describe('slice 4 final review — mention spelling variants keep the baseline s
 // 기대값 = 기준본 1bcb6f0f 공개 출력(정·역), tests/fixtures/prose/slice4-qualified-baseline.json.
 describe('slice 4 final review — qualified names keep the baseline slot', () => {
   it.each(slice4Qualified.map((c: { w: string }) => [c.w, c]))('%s', (_w, c) => {
-    const k = c as { a: string; b: string; forward: string; reverse: string };
+    const k = c as unknown as { a: string; b: string; forward: string; reverse: string };
     expect(JSON.stringify(checkRewrite(k.a, k.b))).toBe(k.forward);
     expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
   });
@@ -714,7 +714,7 @@ describe('slice 5 — changed amount pairs', () => {
 // 기대값 = 기준본 1bcb6f0f 공개 출력(정·역), tests/fixtures/prose/slice5-review-baseline.json.
 describe('slice 5 review — joint notices and letter case keep the baseline', () => {
   it.each(slice5Review.map((c: { i: number }) => [c.i, c]))('case %i', (_i, c) => {
-    const k = c as { a: string; b: string; forward: string; reverse: string };
+    const k = c as unknown as { a: string; b: string; forward: string; reverse: string };
     expect(JSON.stringify(checkRewrite(k.a, k.b))).toBe(k.forward);
     expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
   });

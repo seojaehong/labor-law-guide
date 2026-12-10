@@ -40,16 +40,14 @@ export interface PublicQA {
     merges: { before: Record<string, unknown>, after: Record<string, unknown> }
   }>
 }
-declare global {
-  var qaSpecMcp: PublicQA | undefined
-  var qaBaselineMcp: PublicQA | undefined
-}
+// 전역 이름(qaSpecMcp·qaBaselineMcp)은 다른 수락 묶음(k-labor-remote-xlsx)도 다른 타입으로 선언한다 — 여기서는 지역 타입으로 읽는다
+const qaGlobals = globalThis as unknown as { qaSpecMcp?: PublicQA, qaBaselineMcp?: PublicQA }
 export function mcp(): PublicQA {
-  if (!globalThis.qaSpecMcp) throw new Error("Missing public MCP transport in Vitest setup")
-  return globalThis.qaSpecMcp
+  if (!qaGlobals.qaSpecMcp) throw new Error("Missing public MCP transport in Vitest setup")
+  return qaGlobals.qaSpecMcp
 }
 
 export function baselineMcp(): PublicQA {
-  if (!globalThis.qaBaselineMcp) throw new Error("Missing 43b51d78 public MCP transport")
-  return globalThis.qaBaselineMcp
+  if (!qaGlobals.qaBaselineMcp) throw new Error("Missing 43b51d78 public MCP transport")
+  return qaGlobals.qaBaselineMcp
 }
