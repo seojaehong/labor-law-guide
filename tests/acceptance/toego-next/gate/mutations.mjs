@@ -1,7 +1,7 @@
 import { makeProjector } from './generated-judge.mjs'
 import { checkRound, digest } from './evidence.mjs'
 import { expectedFixed, checkFixed } from './fixed.mjs'
-import { checkGenerated } from './generated.mjs'
+import { checkGenerated, generatedShards } from './generated.mjs'
 
 const changes = body => body.items.numbers.changes
 function retarget(body,row,side,index,kind) {
@@ -65,6 +65,54 @@ export function inspectMutations(map,row,B,C,isFixed,shard) {
     record(map,'ambiguous-single',row,B,B,(v,r)=>retarget(v,r,'before',0,'removed'),checkGenerated)
   }
 }
+// Use archived full-mode draws which are beyond the quick prefixes, including in self-comparison.
+export async function inspectDecisionMutations(map,baseline) {
+  const targets=new Map([
+    ['extension:comma:mixed:7',[50,'forward']],
+    ['extension:colon:mixed:7',[2,'forward']],
+    ['extension:numbered:mixed:7',[2,'forward']],
+    ['fuzz:amount:mixed:11',[1005,'forward']],
+    ['fuzz:norms:23',[63615,'text']],
+  ]);
+  for(const shard of generatedShards(false)) {
+    const target=targets.get(shard.id);
+    if(!target) continue;
+    for(const row of shard.rows()) {
+      if(row.round!==target[0] || row.direction!==target[1]) continue;
+      const B=await baseline.invoke(row.tool,row.args);
+      const good=structuredClone(B);
+      if(row.tool==='check_norms') {
+        const hits=B.comma.hits;
+        if(hits.length!==1 || hits[0].word!=='|5인이상,' || hits[0].col!==9) throw Error('Missing attached comma witness');
+        good.comma.hits=[];
+        good.comma.counts[hits[0].grade]--;
+        record(map,'attached-unrelated-warning',row,B,good,v=>{
+          v.comma.hits=[{...hits[0],col:3,word:'상시이하,',len:5}];
+          v.comma.counts[hits[0].grade]++;
+        },checkGenerated);
+      } else if(shard.id.startsWith('fuzz:amount')) {
+        const slots=changes(good);
+        if(slots.length!==1 || slots[0].kind!=='removed') throw Error('Missing amount tie witness');
+        const project=makeProjector(row.args.before,row.args.after);
+        slots[0].ambiguous=true;
+        slots[0].candidates=project.occurrences('before');
+        if(slots[0].candidates.length!==2) throw Error('Expected two amount occurrences');
+        record(map,'amount-tie-one-candidate',row,B,good,v=>changes(v)[0].candidates.pop(),checkGenerated);
+      } else {
+        if(row.history.mode!=='hidden-rename' || row.history.tag!=='history') throw Error('Missing minimum deletion witness');
+        const first=row.history.before[0];
+        const slots=changes(good);
+        if(slots.length!==1 || slots[0].kind!=='removed') throw Error('Expected one removal slot');
+        slots[0]=makeProjector(row.args.before,row.args.after).slot('removed',first,null);
+        if(JSON.stringify(good)===JSON.stringify(B)) throw Error('First target must differ from baseline');
+        const name=shard.format==='comma' ? 'uniform-third-target' : shard.format+'-uniform-third-target';
+        record(map,name,row,B,good,v=>{ changes(v)[0].line.before=3; },checkGenerated);
+      }
+      break;
+    }
+  }
+}
+
 export function finishMutations(map,shards) {
   const shard=shards.find(s=>s.id==='extension:comma:mixed:7')
   if(!shard || shard.count<5) throw new Error('Missing omission control')
@@ -75,6 +123,6 @@ export function finishMutations(map,shards) {
   let reason=null
   try{incomplete.forEach((row,i)=>checkRound(shard,i,row.id))}catch(err){reason=err.message}
   map.set('missing-round',{name:'missing-round',row:omitted.id,actual:incomplete[2]?.id,detected:Boolean(reason?.includes(omitted.id)),reason})
-  const expected=[...definitions.map(d=>d[0]),'ambiguous-single','known-limit-correction','missing-round']
+  const expected=[...definitions.map(d=>d[0]),'ambiguous-single','known-limit-correction','missing-round','amount-tie-one-candidate','uniform-third-target','colon-uniform-third-target','numbered-uniform-third-target','attached-unrelated-warning']
   return expected.map(name=>map.get(name) ?? {name,detected:false,reason:'Mutation row was never executed'})
 }

@@ -34,7 +34,7 @@ function* extension(seed,format,N) {
     const cases=[
       ['delete+respell',[A,B],[uniform]],
       ['delete+rename',[A,B],[{...A,label:y}]],
-      ['hidden-rename',[A,uniform],[{...A,label:y}],'uniform surviving amount renamed to the deleted name'],
+      ['hidden-rename',[A,uniform],[{...A,label:y}],['comma','colon','numbered'].includes(format) ? undefined : 'uniform surviving amount renamed to the deleted name'],
       ['delete-only',[A,B],[B]],
       ['delete-uniform',[A,uniform],[uniform]],
       ['delete+respell+change',[A,B,Z],[uniform,changed]],
@@ -117,7 +117,7 @@ export function* generatedShards(quick = false) {
   const ordinals = quick ? Array.from(amountReplay(amountSeed,amountRounds),r=>r.round) : (acceptedRounds ??= Array.from(amountReplay(amountSeed,amountRounds),r=>r.round));
   if (!quick && ordinals.length*2!==72166) throw Error('archived amount draw sequence differs');
   yield makeShard({id:'fuzz:amount:mixed:'+amountSeed,source,format:'mixed',seed:amountSeed,rounds:amountRounds,ordinals,
-    produce:()=>amountReplay(amountSeed,amountRounds),directions:both,order:'reverse',respell:true});
+    produce:()=>amountReplay(amountSeed,amountRounds),directions:both,order:'reverse',rename:true,respell:true});
   // Section 5.4 names fz_n2.out for the 300,000-line run. fz_n/fz_n3 witnesses are fixed rows.
   yield makeShard({id:'fuzz:norms:23',source,format:'norms',seed:23,rounds:normRounds,
     produce:()=>commaReplay(23,normRounds),directions:['text']});

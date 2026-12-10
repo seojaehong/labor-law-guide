@@ -9,7 +9,8 @@ import { frame, digest, checkRound, PairCount } from './evidence.mjs'
 import { openRuntime } from './runtime.mjs'
 import { fixedRows, checkFixed, expectedFixed } from './fixed.mjs'
 import * as generated from './generated.mjs'
-import { inspectMutations, finishMutations } from './mutations.mjs'
+import { fixedContract, generatedContract } from './generated-judge.mjs'
+import { inspectMutations, finishMutations, inspectDecisionMutations } from './mutations.mjs'
 
 const {values} = parseArgs({options:{
   baseline:{type:'string',default:process.env.QA_BASELINE_ROOT || 'D:/Users/iceam/dev/_wt/toego-baseline-1bcb6f0f'},
@@ -36,7 +37,7 @@ const report={schema:1, mode:quick?'quick':'full', shardAction:record?'record':'
   missing:0,extra:0, directions:{}, distinctPairs:0, unreadable:0,conflicts:0,regressions:0,
   byteDifferences:0, improvements:0, ambiguous:0,knownLimits:0, mutations:[], errors:[]}
 const pairs=new PairCount()
-const fixedContracts=new Map()
+const contracts=new Map()
 const mutations=new Map()
 const fileHash=createHash('sha256')
 const note = message => { if(report.errors.length<100) report.errors.push(message) }
@@ -44,15 +45,15 @@ let base, cand
 function ledgerKey(row) {
   return frame(row.tool, row.tool === 'check_norms' ? 'text' : row.direction, row.args).toString('base64')
 }
-function identifyContract(row,B,E) {
+function identifyContract(row,contract) {
   const key=ledgerKey(row)
-  const contract=JSON.stringify(E), prior=fixedContracts.get(key)
-  // This gate accepts B on all rows. At activation an identical input must have one E.
+  const prior=contracts.get(key)
+  // Every row accepts B. Compare the additional public answers even when C equals B.
   if(prior && prior.contract!==contract) {
     report.conflicts++
-    return 'Incompatible fixed expectations with '+prior.id
+    return 'Incompatible public expectations with '+prior.id
   }
-  fixedContracts.set(key,{id:row.id,contract})
+  if(!prior) contracts.set(key,{id:row.id,contract})
   return null
 }
 function writeRecords(records) {
@@ -81,12 +82,9 @@ const inputs=createHash('sha256'), outputs=createHash('sha256'), baselineBytes=c
       try {
         if(isFixed) {
           const E=expectedFixed(row,B)
-          reason=identifyContract(row,B,E) || checkFixed(row,B,C)
+          reason=identifyContract(row,fixedContract(row,B,E)) || checkFixed(row,B,C)
         } else {
-          reason=generated.checkGenerated(row,B,C)
-          if(isLimit && fixedContracts.size && b!==fixedContracts.get(ledgerKey(row))?.contract && fixedContracts.has(ledgerKey(row))) {
-            report.conflicts++; reason='Known-limit and fixed E conflict'
-          }
+          reason=identifyContract(row,generatedContract(row,B)) || generated.checkGenerated(row,B,C)
         }
         inspectMutations(mutations,row,B,C,isFixed,shard)
       } catch(err) { report.unreadable++; reason=String(err.stack ?? err) }
@@ -144,6 +142,7 @@ try{
   report.candidateProvenance=cand.provenance
   if(generated.initGenerated) await generated.initGenerated(baseline)
   for(const shard of specs) await replay(shard,shard.id==='fixed')
+  await inspectDecisionMutations(mutations,base)
   report.mutations=finishMutations(mutations,specs)
   if(report.mutations.some(m=>!m.detected)) throw new Error('Mutation escaped')
   if(record && !report.regressions && !report.conflicts){

@@ -17593,9 +17593,22 @@
     "keptPositions": []
   },
   "NEW.limit1:forward": {
-    "mark": "knownLimit",
-    "witness": "delete second occurrence and rename first to 식대 with identical formatting",
+    "mark": "history",
+    "witness": "simple deletion costs one; renaming the survivor costs two",
     "baselineChanges": [
+      {
+        "kind": "removed",
+        "line": {
+          "before": 1,
+          "after": null
+        },
+        "before": "주차비 1,000원, 식대 1,000원",
+        "value": {
+          "before": "1,000원"
+        }
+      }
+    ],
+    "expectedChanges": [
       {
         "kind": "removed",
         "line": {
@@ -17610,7 +17623,7 @@
     ],
     "ordinals": {
       "baseline": "-2",
-      "expected": "-2"
+      "expected": "-1"
     },
     "occurrences": {
       "before": [
@@ -17632,9 +17645,22 @@
     }
   },
   "NEW.limit1:reverse": {
-    "mark": "knownLimit",
-    "witness": "delete second occurrence and rename first to 식대 with identical formatting",
+    "mark": "history",
+    "witness": "simple deletion costs one; renaming the survivor costs two",
     "baselineChanges": [
+      {
+        "kind": "added",
+        "line": {
+          "before": null,
+          "after": 1
+        },
+        "after": "주차비 1,000원, 식대 1,000원",
+        "value": {
+          "after": "1,000원"
+        }
+      }
+    ],
+    "expectedChanges": [
       {
         "kind": "added",
         "line": {
@@ -17649,7 +17675,7 @@
     ],
     "ordinals": {
       "baseline": "+2",
-      "expected": "+2"
+      "expected": "+1"
     },
     "occurrences": {
       "before": [
@@ -17666,6 +17692,108 @@
         [
           15,
           21
+        ]
+      ]
+    }
+  },
+  "NEW.limit1.long:forward": {
+    "mark": "history",
+    "baselineChanges": [
+      {
+        "kind": "removed",
+        "line": {
+          "before": 1,
+          "after": null
+        },
+        "before": "…대 1,000원, 보관료 지급액 1,000원",
+        "value": {
+          "before": "1,000원"
+        }
+      }
+    ],
+    "expectedChanges": [
+      {
+        "kind": "removed",
+        "line": {
+          "before": 1,
+          "after": null
+        },
+        "before": "야간 식대 1,000원, 보관료 지급액 1,000원",
+        "value": {
+          "before": "1,000원"
+        }
+      }
+    ],
+    "ordinals": {
+      "baseline": "-2",
+      "expected": "-1"
+    },
+    "occurrences": {
+      "before": [
+        [
+          6,
+          12
+        ],
+        [
+          22,
+          28
+        ]
+      ],
+      "after": [
+        [
+          8,
+          14
+        ]
+      ]
+    }
+  },
+  "NEW.limit1.long:reverse": {
+    "mark": "history",
+    "baselineChanges": [
+      {
+        "kind": "added",
+        "line": {
+          "before": null,
+          "after": 1
+        },
+        "after": "…대 1,000원, 보관료 지급액 1,000원",
+        "value": {
+          "after": "1,000원"
+        }
+      }
+    ],
+    "expectedChanges": [
+      {
+        "kind": "added",
+        "line": {
+          "before": null,
+          "after": 1
+        },
+        "after": "야간 식대 1,000원, 보관료 지급액 1,000원",
+        "value": {
+          "after": "1,000원"
+        }
+      }
+    ],
+    "ordinals": {
+      "baseline": "+2",
+      "expected": "+1"
+    },
+    "occurrences": {
+      "before": [
+        [
+          8,
+          14
+        ]
+      ],
+      "after": [
+        [
+          6,
+          12
+        ],
+        [
+          22,
+          28
         ]
       ]
     }

@@ -92,7 +92,7 @@ export function commaHistory(text) {
   for (let k=0; k<pipe.length; k++) {
     const from = pipe[k]+1;
     const cell = text.slice(from,pipe[k+1] ?? text.length);
-    const m = /^\s*(?:(?:상시\s+)?근로자\s+)?(\d+(?:,\d{3})*)\s*(인|명|년|개월|분|시간|원)\s+(이상,)\s*(\d+(?:,\d{3})*)\s*(인|명|년|개월|분|시간|원)\s+(미만|이하)\.?\s*$/.exec(cell);
+    const m = /^\s*(?:(?:상시\s+)?근로자\s+)?(\d+(?:,\d{3})*)\s*(인|명|년|개월|분|시간|원)\s*(이상,)\s*(\d+(?:,\d{3})*)\s*(인|명|년|개월|분|시간|원)\s+(미만|이하)\.?\s*$/.exec(cell);
     if (!m || unit[m[2]][0] !== unit[m[5]][0]) continue;
     const lower = Number(m[1].replaceAll(',','')) * unit[m[2]][1];
     const upper = Number(m[4].replaceAll(',','')) * unit[m[5]][1];

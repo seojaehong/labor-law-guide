@@ -163,7 +163,8 @@ function revisionCases() {
   }
   const tails=['사업장은 신고한다.','적용한다.','사업장은 신고 대상','이 되면 신고한다.','회사는 식대를 지급한다.','비고'];
   for(const [i,tail] of tails.entries()) comma('NEW.tail'+(i+1),'| 근로자 5인 이상, 10인 미만 | '+tail+' |',[['1/10'],i===0||i===3?['1/10']:[]],source);
-  amount('NEW.limit1','주차비 1,000원, 식대 1,000원','식대 1,000원',['-2','-2'],'critA3/p_t1.mjs#A.1',{mark:'knownLimit',witness:'delete second occurrence and rename first to 식대 with identical formatting'});
+  amount('NEW.limit1','주차비 1,000원, 식대 1,000원','식대 1,000원',['-2','-1'],'critA3/p_t1.mjs#A.1',{witness:'simple deletion costs one; renaming the survivor costs two'});
+  amount('NEW.limit1.long','야간 식대 1,000원, 보관료 지급액 1,000원','보관료 지급액 1,000원',['-2','-1'],'261210 decision B; extension:comma round 50');
   amount('NEW.limit2','현장수당 8,400원, 통합수당 8,400원','통합수당 8,400원\n※ 종전 수당의 이름만 바꾼 것이다.',['-2','-2'],source,{mark:'knownLimit',witness:'rename first to 통합수당 and remove second; unnamed explanatory sentence'});
 }
 export function freezeInputs() {

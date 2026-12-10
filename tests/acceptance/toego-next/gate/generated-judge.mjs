@@ -62,19 +62,24 @@ export function makeProjector(before,after) {
   return {slot,occurrence,occurrences};
 }
 
+function canRemove(hit, annotations) {
+  const commaCol=hit.col+[...hit.word].length-1;
+  return hit.word.endsWith('이상,') && annotations.some(p=>p.line===hit.line && p.col+2===commaCol);
+}
+
 function judgeComma(row,B,C) {
   const group=B.comma;
   if (!group || !C.comma || !Array.isArray(C.comma.hits)) return 'comma output missing';
   // At most sixteen drawn vocabulary tokens per line: public hits cover the entire pre-cap population.
   if (group.truncated || group.hits.length!==group.counts.A+group.counts.B) return 'incomplete pre-cap baseline';
-  const permitted=new Set(row.history.removable.map(h=>h.line+':'+h.col));
+
   const expected=structuredClone(B);
   const retained=[];
   let j=0;
   for (const h of group.hits) {
     if (j<C.comma.hits.length && bytes(C.comma.hits[j])===bytes(h)) { retained.push(h); j++; }
     else {
-      if (!permitted.has(h.line+':'+h.col) || h.word!=='이상,') return 'removed protected comma';
+      if (!canRemove(h,row.history.removable)) return 'removed protected comma';
       if (!(h.grade in expected.comma.counts)) return 'unknown comma grade';
       expected.comma.counts[h.grade]--;
     }
@@ -121,6 +126,13 @@ export function checkGenerated(row,B,C) {
   if (!h.alternatives?.length || !Number.isInteger(h.cost)) return 'missing minimum history';
   if (bytes(B)===bytes(C)) return null;
   if (h.tag==='knownLimit') return 'knownLimit requires exact baseline';
+  const expected=projectAmount(row,B);
+  if (typeof expected==='string') return expected;
+  return bytes(expected)===bytes(C)?null:'public response does not describe the complete minimum history';
+}
+
+function projectAmount(row,B) {
+  const h=row.history;
   try {
     const project=makeProjector(row.args.before,row.args.after);
     const options=decisionTwo(h,project,B) ?? h.alternatives;
@@ -159,8 +171,40 @@ export function checkGenerated(row,B,C) {
         first.changed.forEach(([i,j],k)=>{slots[changes[k]]=project.slot('changed',h.before[i],h.after[j]);});
       }
     }
-    return bytes(expected)===bytes(C)?null:'public response does not describe the complete minimum history';
+    return expected;
   } catch (err) {
     return 'could not project generator occurrence: '+err.message;
   }
+}
+
+export function generatedContract(row,B) {
+  if (row.tool==='check_norms') {
+    const group=B.comma;
+    if (group.truncated || group.hits.length!==group.counts.A+group.counts.B) return '';
+    const indices=group.hits.flatMap((hit,i)=>canRemove(hit,row.history.removable)?[i]:[]);
+    return commaContract(indices,true);
+  }
+  if (row.history.tag==='knownLimit') return '';
+  const E=projectAmount(row,B);
+  // With no representable correction, only the baseline can pass checkGenerated.
+  if (typeof E==='string') return '';
+  return amountContract(B,E);
+}
+
+function amountContract(B,E) {
+  const answer=bytes(E.items.numbers.changes);
+  return answer===bytes(B.items.numbers.changes)?'':answer;
+}
+
+function commaContract(indices,subsets) {
+  if (!indices.length) return '';
+  return bytes([subsets && indices.length>1?'subsets':'exact',indices]);
+}
+
+export function fixedContract(row,B,E) {
+  if (row.mark==='knownLimit') return '';
+  if (row.tool==='check_rewrite') return amountContract(B,E);
+  if (B===E) return '';
+  const kept=new Set(row.keptPositions);
+  return commaContract(B.comma.hits.flatMap((hit,i)=>kept.has(hit.line+'/'+hit.col)?[]:[i]),false);
 }

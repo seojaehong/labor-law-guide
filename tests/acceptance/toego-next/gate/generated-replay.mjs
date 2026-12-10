@@ -192,7 +192,7 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
     // 같은 금액이 여럿일 때만 본다
     if (items.filter((it) => it.a === dropped.a).length < 2) continue;
 
- const convert = x => ({id:x.id,label:x.label,part:x.josa,v:x.a,lit:x.disp});
+ const convert = x => ({id:x.id,label:x.label+x.josa,v:x.a,lit:x.disp});
  yield {round:i,mode:['delete','format','reverse'][variant],b:before,a:after,bItems:items.map(convert),aItems:rest.map(convert)};
 }
 }

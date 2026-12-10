@@ -7228,6 +7228,26 @@
     "origin": "critA3/p_t1.mjs#A.1"
   },
   {
+    "id": "NEW.limit1.long:forward",
+    "tool": "check_rewrite",
+    "direction": "forward",
+    "args": {
+      "before": "야간 식대 1,000원, 보관료 지급액 1,000원",
+      "after": "보관료 지급액 1,000원"
+    },
+    "origin": "261210 decision B; extension:comma round 50"
+  },
+  {
+    "id": "NEW.limit1.long:reverse",
+    "tool": "check_rewrite",
+    "direction": "reverse",
+    "args": {
+      "before": "보관료 지급액 1,000원",
+      "after": "야간 식대 1,000원, 보관료 지급액 1,000원"
+    },
+    "origin": "261210 decision B; extension:comma round 50"
+  },
+  {
     "id": "NEW.limit2:forward",
     "tool": "check_rewrite",
     "direction": "forward",
