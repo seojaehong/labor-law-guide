@@ -1902,9 +1902,22 @@
         }
       }
     ],
+    "expectedChanges": [
+      {
+        "kind": "removed",
+        "line": {
+          "before": 1,
+          "after": null
+        },
+        "before": "식대 1,000원 및 간식비 1000원",
+        "value": {
+          "before": "1,000원"
+        }
+      }
+    ],
     "ordinals": {
       "baseline": "-2",
-      "expected": "-2"
+      "expected": "-1"
     },
     "occurrences": {
       "before": [
@@ -1940,9 +1953,22 @@
         }
       }
     ],
+    "expectedChanges": [
+      {
+        "kind": "added",
+        "line": {
+          "before": null,
+          "after": 1
+        },
+        "after": "식대 1,000원 및 간식비 1000원",
+        "value": {
+          "after": "1,000원"
+        }
+      }
+    ],
     "ordinals": {
       "baseline": "+2",
-      "expected": "+2"
+      "expected": "+1"
     },
     "occurrences": {
       "before": [
@@ -6450,9 +6476,22 @@
         }
       }
     ],
+    "expectedChanges": [
+      {
+        "kind": "removed",
+        "line": {
+          "before": 1,
+          "after": null
+        },
+        "before": "식대 1,000원과 간식비 1000원",
+        "value": {
+          "before": "1,000원"
+        }
+      }
+    ],
     "ordinals": {
       "baseline": "-2",
-      "expected": "-2"
+      "expected": "-1"
     },
     "occurrences": {
       "before": [
@@ -6488,9 +6527,22 @@
         }
       }
     ],
+    "expectedChanges": [
+      {
+        "kind": "added",
+        "line": {
+          "before": null,
+          "after": 1
+        },
+        "after": "식대 1,000원과 간식비 1000원",
+        "value": {
+          "after": "1,000원"
+        }
+      }
+    ],
     "ordinals": {
       "baseline": "+2",
-      "expected": "+2"
+      "expected": "+1"
     },
     "occurrences": {
       "before": [

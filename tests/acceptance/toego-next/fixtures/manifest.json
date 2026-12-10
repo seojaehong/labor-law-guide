@@ -1510,14 +1510,14 @@
     },
     {
       "path": "oracle/fixed-cases.json",
-      "sha256": "731cef90e5d3e27d0475c65a60cf2a2c12e609497613e05c0f592263d3762cc3",
-      "bytes": 310661,
-      "lines": 17879
+      "sha256": "7c721533bb6acca4455093e5409bd7b9edf626c71fafe48c2dbb8d35d1e03ccf",
+      "bytes": 311731,
+      "lines": 17931
     },
     {
       "path": "oracle/fixed-ledger.json",
-      "sha256": "e4c7d6ccf78eead6384be4759715da17ba75cea05a450f43276e7d3b83590db3",
-      "bytes": 28651,
+      "sha256": "de7e26a50d8249ccf2c891ab6a2e97947afb96102291cd16a02d0b170c181da9",
+      "bytes": 26700,
       "lines": 1951
     },
     {

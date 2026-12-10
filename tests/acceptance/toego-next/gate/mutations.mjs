@@ -78,10 +78,26 @@ export async function inspectDecisionMutations(map,baseline) {
     const target=targets.get(shard.id);
     if(!target) continue;
     for(const row of shard.rows()) {
-      if(row.round!==target[0] || row.direction!==target[1]) continue;
+      const amountShard=shard.id==='fuzz:amount:mixed:11';
+      const uniqueRemoval=amountShard && row.round===5596 && row.direction==='forward';
+      if (!uniqueRemoval && (row.round!==target[0] || row.direction!==target[1])) continue;
       const B=await baseline.invoke(row.tool,row.args);
       const good=structuredClone(B);
-      if(row.tool==='check_norms') {
+      if (uniqueRemoval) {
+        const h=row.history;
+        const [option]=h.alternatives;
+        if (h.tag!=='history' || h.cost!==1 || h.alternatives.length!==1 ||
+            option.side!=='before' || option.index!==0) throw Error('Missing unique first removal witness');
+        const project=makeProjector(row.args.before,row.args.after);
+        changes(good)[0]=project.slot('removed',h.before[0],null);
+        record(map,'unique-amount-two-candidates',row,B,good,v=>{
+          const slot=structuredClone(changes(B)[0]);
+          slot.ambiguous=true;
+          slot.candidates=project.occurrences('before');
+          if (slot.candidates.length!==2) throw Error('Expected two source amounts');
+          changes(v)[0]=slot;
+        },checkGenerated);
+      } else if(row.tool==='check_norms') {
         const hits=B.comma.hits;
         if(hits.length!==1 || hits[0].word!=='|5인이상,' || hits[0].col!==9) throw Error('Missing attached comma witness');
         good.comma.hits=[];
@@ -108,7 +124,7 @@ export async function inspectDecisionMutations(map,baseline) {
         const name=shard.format==='comma' ? 'uniform-third-target' : shard.format+'-uniform-third-target';
         record(map,name,row,B,good,v=>{ changes(v)[0].line.before=3; },checkGenerated);
       }
-      break;
+      if (!amountShard || uniqueRemoval) break;
     }
   }
 }
@@ -123,6 +139,6 @@ export function finishMutations(map,shards) {
   let reason=null
   try{incomplete.forEach((row,i)=>checkRound(shard,i,row.id))}catch(err){reason=err.message}
   map.set('missing-round',{name:'missing-round',row:omitted.id,actual:incomplete[2]?.id,detected:Boolean(reason?.includes(omitted.id)),reason})
-  const expected=[...definitions.map(d=>d[0]),'ambiguous-single','known-limit-correction','missing-round','amount-tie-one-candidate','uniform-third-target','colon-uniform-third-target','numbered-uniform-third-target','attached-unrelated-warning']
+  const expected=[...definitions.map(d=>d[0]),'ambiguous-single','known-limit-correction','missing-round','amount-tie-one-candidate','unique-amount-two-candidates','uniform-third-target','colon-uniform-third-target','numbered-uniform-third-target','attached-unrelated-warning']
   return expected.map(name=>map.get(name) ?? {name,detected:false,reason:'Mutation row was never executed'})
 }
