@@ -1,11 +1,16 @@
 // 퇴고 check_rewrite — 윤문 뒤 보존 대조(수치·인용·[관련 …] 블록·법령 용어·당위/추측·대구 + 글자 변경률).
 // 자기시험은 양쪽이다: 손대지 않은 윤문(어순·조사만 다듬음)은 보존됨, 일부러 망친 윤문은 그 항목만 훼손.
 // 합성 문장만 쓴다(실제 의견서·고객명 없음).
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import slice6Review from '../fixtures/prose/slice6-review.json';
+import slice5Review from '../fixtures/prose/slice5-review-baseline.json';
+import slice4Qualified from '../fixtures/prose/slice4-qualified-baseline.json';
+import slice4Baseline from '../fixtures/prose/slice4-final-baseline.json';
 import { checkRewrite, rateLevel, rewriteResult, rewriteRrnStop } from '../../tools/k-labor/lib/prose/preserve.mjs';
 import { registerDocs } from '../../tools/k-labor/groups/docs.mjs';
 
-type Change = { kind: string; line: { before: number | null; after: number | null }; before?: string; after?: string; value?: { before?: string; after?: string }; term?: string; modality?: string };
+type Change = { kind: string; line: { before: number | null; after: number | null }; before?: string; after?: string; value?: { before?: string; after?: string }; term?: string; modality?: string; ambiguous?: true; candidates?: unknown[] };
 type Item = { label: string; status: string; changes: Change[]; count: unknown; truncated?: boolean };
 type Result = {
   status: string;
@@ -16,6 +21,179 @@ type Result = {
 };
 const run = (b: string, a: string, genre?: string) => checkRewrite(b, a, genre ? { genre } : {}) as unknown as Result;
 const ITEMS = ['numbers', 'quotes', 'blocks', 'terms', 'modality', 'polarity', 'antithesis'] as const;
+
+function verifyCandidatePair(result: Result, many: string, side: 'before' | 'after', fields: string[]) {
+  const slots = result.items.numbers.changes.filter(c => c.ambiguous);
+  expect(slots).toHaveLength(1);
+  const [slot] = slots;
+  expect(slot.ambiguous).toBe(true);
+  expect(slot.candidates).toEqual(fields.map(field => {
+    const value = field.slice(field.lastIndexOf(' ') + 1);
+    const start = many.indexOf(field) + field.length - value.length;
+    const end = start + value.length;
+    const excerpt = (start > 18 ? '…' : '') + many.slice(Math.max(0, start - 18), end + 18)
+      + (end + 18 < many.length ? '…' : '');
+    return { side, line: 1, start, end, value, excerpt: excerpt.trim() };
+  }));
+  delete slot.ambiguous;
+  delete slot.candidates;
+}
+
+describe('closed amount history', () => {
+  const long = '예산 20원, 현장수당 8,400원, 통합수당 8,400원';
+  const short = '예산 20원, 통합수당 8,400원';
+  const anchor = '\n별도 항목을 설명하는 공통 제목이다.\n';
+  const large = Array.from('가나다라마바사아자차카타파', name => name + '비 1원');
+  const cases = [
+    ['stable equal amount', 'A수당 1,000원, B수당 1000원, C수당 1000원', 'A수당 1000원, C수당 1000원'],
+    ['stable prefix', 'C수당 1000원, A수당 1,000원, B수당 1000원, D수당 1000원', 'C수당 1000원, A수당 1000원, D수당 1000원'],
+    ['stable suffix', '예산 20원, 식대 1000원, 급식비 1,000원, 운송비 1,000원', '예산 20원, 식대 1,000원, 운송비 1,000원'],
+    ['move and respell', '식대 지급액 1,000원, 간식비 지급액 1000원, 교통비 1000원', '교통비 1000원, 간식비 지급액 1,000원'],
+    ['move or rename', '교통비 1,000원, 연구비 30원, 식대 1,000원, 현장수당 1,000원', '연구비 30원, 교통비 1,000원, 현장수당 1,000원'],
+    ['move mixed spellings', '수당 1000원, 교통비 1,000원, 간식비 1000원, 야간 식대 1,000원', '교통비 1,000원, 수당 1000원, 야간 식대 1,000원'],
+    ['rename other key', '통신비 1000원, 직책수당 500원, 현장수당 1000원, 가족수당 1000원', '숙박비 500원, 통신비 1000원, 가족수당 1000원'],
+    ['unique but different occurrence', '연구비 1000원, 숙박비 2000원, 가족수당 1,000원, 식대 1,000원', '숙박비 2000원, 연구비 1,000원, 식대 1,000원'],
+    ['text partition', 'A수당 100원, 기타는 별도, B수당 100원', 'B수당 100원, 기타는 별도'],
+    ['nonmoney partition', 'A수당 100원, 3명 기준, B수당 100원', 'B수당 100원, 3명 기준'],
+    ['unnamed explanation', long, short + ', 앞 수당의 이름을 바꾸고 뒤 수당은 폐지한다.'],
+    ['changed explanation', long + '\n※ 종전 수당의 이름은 그대로 둔 것이다.', short + '\n※ 종전 수당의 이름만 바꾼 것이다.'],
+    ['explanation before an amount', long + ', 총액 20원', short + ', 현장수당을 통합수당으로 개칭한 뒤 지급할 총액 20원'],
+    ['explanation moved past another list', long + '\n다른 목록의 연구수당은 300원이다.\n※ 종전 수당의 이름만 바꾼 것이다.', short + '\n※ 종전 수당의 이름만 바꾼 것이다.\n다른 목록의 연구수당은 300원이다.'],
+    ['explanation moved before the list', '※ 종전 수당의 이름만 바꾼 것이다.\n다른 목록의 연구수당은 300원이다.\n' + long, '다른 목록의 연구수당은 300원이다.\n' + short + '\n※ 종전 수당의 이름만 바꾼 것이다.'],
+    ['list crosses an anchor', '예산 20원, 현장수당 8,400원, 통합수당 8400원\n두 목록을 나누는 고정 제목이다.\n운영비 7유로', '운영비 8유로\n두 목록을 나누는 고정 제목이다.\n예산 20원, 통합수당 8400원'],
+    ['large group', large.join(', '), large.slice(1).join(', ')],
+    ['long name', '가'.repeat(40000) + ' 1,000원, 급식비 1000원', '급식비 1000원'],
+    ['primary in table', long + anchor + '| 이름 | 금액 |\n| --- | --- |\n| 현장수당 | 9,000원 |', short + anchor + '| 이름 | 금액 |\n| --- | --- |\n| 현장수당 | 9,000원 |'],
+    ...['이라는', '이란', '이었던', '이던', '에서의', '으로의', '만을', '과의', '임', '이며', '이고', '께서는', '뿐', '마다', '라는', '만큼', '인', '이라고', '등의'].map(ending =>
+      [ending, long + anchor, short + anchor + '현장수당' + ending + ' 명칭 변경.']),
+    ...['현장수당을 통합수당으로 개칭하고 30원을 가산한다.', '현장수당에서는 30원을 공제한다.',
+      '현장수당 대신 통합수당 9,000원을 신설한다.', '종전 현장수당 9,000원은 명칭만 통합수당으로 바꾼다.',
+      '현장수당 및 식대 9,000원', '현장수당을 통합수당으로 개칭하고 30원'].map(note =>
+      [note, long + anchor + note, short + anchor + note]),
+  ];
+  // SHA-256 of the forward and reverse public results from baseline 1bcb6f0f.
+  const baseline: Record<string, string> = {
+    'list crosses an anchor': 'cb868a28eb70946d2fe78edfc412b15fe9e1ae22d840eb0a08f666b419fbe98e',
+    'explanation moved past another list': '3c6b4a35009c482dbab9cfeb391f8ae2ac7380b1d6fe7704c826417168bf875e',
+    'explanation moved before the list': 'f1945e874bb79e23d0adc5c1e16ffa38a4cd3116fdab133e17f23199cafd0004',
+    'stable equal amount': 'bea83b09441f754c22a5795f7b31f9a454eed96356c68d69f12347a931c49b6a',
+    'stable prefix': '29b8b63161aabef9cc61bdf02003d3ea524b9c70135a2bcdcbf679995d98b775',
+    'stable suffix': 'dc11344768f5b4417e49fe217d779df9ecc15b8032753b70ea4c557b2309d1b6',
+    'move and respell': '29ce90b86a0ab34952ad89179d18a4ba0688cd41cee4b9f1be72e30ceb434957',
+    'move or rename': 'df3f591d19144f86c4edbb77ca1fed1a8737c683cd0d635dd47716e61b0f742e',
+    'move mixed spellings': '477a9b050023b60f11a488ed1f9b200ee4e4de6b95940e505cda41fe9df9cdd0',
+    'rename other key': '3784f968fdbadf6a7b6772ea43c78d92e3a93fffdeabcee7edf29ccf89c25687',
+    'unique but different occurrence': '25faefe3079e00e50629ad06b02165efa56ef589f7fe7455f252f55ff93b6da9',
+    'text partition': '22fa311da73b5ecd31f483548dbf85c53155026b0c2066f1970f2dccfebf78bb',
+    'nonmoney partition': '37579829eb0eaf3fc445aeb893b9ad7f48bf0b1c844c5c53cb5ffdc3de433cdf',
+    'unnamed explanation': '7b18e35617434faa92f8a4bbd151f333721d89990ad34393e4a557aed9628af6',
+    'changed explanation': '44ed0d2b8b70a42db98e38f71d1ea242b143dfa76e3c15203923ff026c3fddda',
+    'explanation before an amount': 'f38b6ba0216d29df60dc560b9fdaf3b4961f33469db3c50a75e1f2f143353832',
+    'large group': '64d9dbc3019b17f593f5d5321e51ad368dc7391f7aab09e12e218d5ad106b86e',
+    'long name': '46ae2f6ee4be03355387927a532e047d155febb255df2aa7d2036f9e9579d03c',
+    'primary in table': 'c1f1d7e36e7fefffdea200d8bdff0f72bbe5fa555ace4533353fa3e35e981b2c',
+    '이라는': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '이란': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '이었던': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '이던': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '에서의': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '으로의': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '만을': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '과의': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '임': '57857a0d0861126d221415127cc1afb54e4c181383ba6ecd65aa185d566ac0c6',
+    '이며': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '이고': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '께서는': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '뿐': '57857a0d0861126d221415127cc1afb54e4c181383ba6ecd65aa185d566ac0c6',
+    '마다': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '라는': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '만큼': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '인': '57857a0d0861126d221415127cc1afb54e4c181383ba6ecd65aa185d566ac0c6',
+    '이라고': '91fb4d06895849ad1c3f932ae405fcf8d9d398dac76a9c76b9a15d256c12101b',
+    '등의': '3d8532847347e09ad2e1b9270324dfd9d2cdc2098d56557c9439a2ac2d09f8f8',
+    '현장수당을 통합수당으로 개칭하고 30원을 가산한다.': '86d3de43adfdc9bae2b48d3f6d7b06cb21f25c2048734ef21f25bfd673cce388',
+    '현장수당에서는 30원을 공제한다.': 'e631c9f60a986a671ce1f0c5d4b4df96ed462cb1a265e1538add225ac799c55d',
+    '현장수당 대신 통합수당 9,000원을 신설한다.': '05ed08e62125a8339a46c6ba3aac8405fd70861bf5cd409b02ce423d7e64f632',
+    '종전 현장수당 9,000원은 명칭만 통합수당으로 바꾼다.': 'ffe59d504890f8695b7f34c78ddc88358d77adab2c90a647c31d3a908e3cb107',
+    '현장수당 및 식대 9,000원': 'fd9a05d98320cba49848b2f34388190462602bf3f823579e4fbff2de3ae384cd',
+    '현장수당을 통합수당으로 개칭하고 30원': 'dfe89d53487c46b2dd703d04655e518f19b8bcb9557a2790398bca8f103af987',
+  };
+  const ties: Record<string, string[]> = {
+    'stable equal amount': ['A수당 1,000원', 'B수당 1000원'],
+    'stable prefix': ['A수당 1,000원', 'B수당 1000원'],
+    'stable suffix': ['식대 1000원', '급식비 1,000원'],
+    'move and respell': ['식대 지급액 1,000원', '간식비 지급액 1000원'],
+  };
+  it.each(cases)('preserves both baseline outputs for %s', (label, many, few) => {
+    const outputs = [run(many, few), run(few, many)];
+    if (ties[label]) {
+      verifyCandidatePair(outputs[0], many, 'before', ties[label]);
+      verifyCandidatePair(outputs[1], many, 'after', ties[label]);
+    }
+    const bytes = JSON.stringify(outputs);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(baseline[label]);
+  });
+});
+
+describe('minimal amount lists', () => {
+  const cases = [
+    ['R1', '식대 1,000원, 교통비 20원, 간식비 1000원', '교통비 20원, 간식비 1000원', '식대', '1,000원'],
+    ['R2', '식대 1,000원, 간식비 1000원', '간식비 1000원', '식대', '1,000원'],
+    ['same spelling', '현장수당 8,400원, 통합수당 8,400원', '통합수당 8,400원', '현장수당', '8,400원'],
+    ['explicit rename', '현장수당 8,400원, 통합수당 8,400원', '통합수당 8,400원, 현장수당을 통합수당으로 개칭하고 지급한다.', '통합수당', '8,400원'],
+    ['observable same spelling', '예산 20원, 현장수당 8,400원, 통합수당 8,400원', '예산 20원, 통합수당 8,400원', '현장수당', '8,400원'],
+    ['observable rename', '예산 20원, 현장수당 8,400원, 통합수당 8,400원', '예산 20원, 통합수당 8,400원, 현장수당을 통합수당으로 개칭한다.', '통합수당', '8,400원'],
+    ['unnamed explanation', '예산 20원, 현장수당 8,400원, 통합수당 8,400원', '예산 20원, 통합수당 8,400원\n※ 종전 수당의 이름만 바꾼 것이다.', '통합수당', '8,400원'],
+    ['decision 4', '식대 지급액 1,000원, 간식비 지급액 1000원', '간식비 지급액 1,000원', '간식비 지급액', '1000원'],
+    ['new crossing', '운송비 지급액 2,000원, 간식비 500원, 보관료 지급액 1,000원, 교통비 500원', '운송비 지급액 2,000원, 교통비 500원, 보관료 지급액 1,000원', '교통비', '500원'],
+    ['new crossing with another amount', '운송비 지급액 500원, 식대 2,000원, 포장비 1,000원, 식대 500원', '식대 500원, 식대 2,000원, 포장비 1,000원', '식대', '500원'],
+    ['tied move and rename', '재료비 지급액 500원, 비품비 지급액 500원, 운송비 지급액 500원', '운송비 지급액 500원, 비품비 지급액 500원', '운송비 지급액', '500원'],
+    ['different periods', '식대 월 1,000원, 간식비 연 1000원', '간식비 연 1000원', '간식비 연', '1000원'],
+    ['crossing with spelling evidence', '식대 1,000원, 간식비 2,000원, 교통비 1000원', '교통비 1000원, 간식비 2,000원', '식대', '1,000원'],
+    ...[['식대', '식대도'], ['식대', '식대에서는'], ['수당', '기본 수당']].map(([name, extended]) =>
+      [extended, `${extended} 1,000원, 간식비 1,000원, ${name} 1,000원`, `${name} 1,000원, 간식비 1,000원`, name, '1,000원']),
+  ];
+  it.each(cases)('%s in both directions', (_title, many, few, label, literal) => {
+    const start = many.lastIndexOf(label + ' ' + literal) + label.length + 1;
+    expect(start).toBeGreaterThan(label.length);
+    const end = start + literal.length;
+    const excerpt = (start > 18 ? '…' : '') + many.slice(Math.max(0, start - 18), end + 18)
+      + (end + 18 < many.length ? '…' : '');
+    for (const side of ['before', 'after'] as const) {
+      const removed = side === 'before';
+      const result = removed ? run(many, few) : run(few, many);
+      if (_title === 'decision 4') verifyCandidatePair(result, many, side, ['식대 지급액 1,000원', '간식비 지급액 1000원']);
+      expect(result.items.numbers.changes).toEqual([{
+        kind: removed ? 'removed' : 'added', line: { before: removed ? 1 : null, after: removed ? null : 1 },
+        [side]: excerpt.trim(), value: { [side]: literal },
+      }]);
+    }
+  });
+  const list = '예산 20원, 현장수당 8,400원, 통합수당 8400원';
+  const survivor = '예산 20원, 통합수당 8400원';
+  it.each([
+    ['※ (구 현장수당)의 명칭도 변경한다.', '8400원'],
+    ['비고: 현장수당에서는 별도로 정한다.', '8400원'],
+    ['통합수당(구 현장수당) 9,000원', '8400원'],
+    ['현장수당: 9,000원', '8,400원'],
+    ['현장수당(중식) 9,000원', '8,400원'],
+    // 조각 4 최종 검수: 붙여 쓴 「종전현장수당」·「현장수당액」도 언급으로 보아 기준본 지목을 유지한다.
+    ['종전현장수당과 현장수당액을 검토한다.', '8400원'],
+  ])('checks primary name boundaries across anchors: %s', (note, literal) => {
+    const anchor = '\n별도 항목을 설명하는 공통 제목이다.\n';
+    const many = list + anchor + note;
+    const few = survivor + anchor + note;
+    expect(run(many, few).items.numbers.changes.map(c => c.value)).toEqual([{ before: literal }]);
+    expect(run(few, many).items.numbers.changes.map(c => c.value)).toEqual([{ after: literal }]);
+  });
+  it.each([
+    ['\n※ 종전 수당의 이름만 바꾼 것이다.', '\n※ 종전 수당의 이름만 바꾼 것이다.'],
+    ['\n독립된 다른 목록의 설명이다.\n다음 단락이다.', '\n독립된 다른 목록의 설명이다.\n다음 단락이다.\n※ 종전 수당의 이름만 바꾼 것이다.'],
+  ])('allows a shared explanation or a change beyond an anchor', (b, a) => {
+    expect(run(list + b, survivor + a).items.numbers.changes.map(c => c.value)).toEqual([{ before: '8,400원' }]);
+    expect(run(survivor + a, list + b).items.numbers.changes.map(c => c.value)).toEqual([{ after: '8,400원' }]);
+  });
+});
 /** 그 항목만 훼손이고 나머지는 보존됨인지 */
 const onlyDamaged = (r: Result, ...keys: string[]) => {
   for (const k of ITEMS) expect(r.items[k].status, k).toBe(keys.includes(k) ? '훼손' : '보존됨');
@@ -447,4 +625,155 @@ describe('docs 묶음 — check_rewrite 도구', () => {
 });
 it('retains rewrite detection after compatibility digits are folded', () => {
   expect(rewriteRrnStop('①00231\n8000000', '')).toMatchObject({ rrnLines: { before: [1], after: [] } });
+});
+
+// 조각 4 최종 검수(아스트라·오푸스): 표기가 다른 개칭 공지도 금5 언급으로 보고 기준본 지목을 유지한다.
+// 기대값 = 기준본 1bcb6f0f 의 공개 출력(정·역), tests/fixtures/prose/slice4-final-baseline.json.
+describe('slice 4 final review — mention spelling variants keep the baseline slot', () => {
+  const notice = [
+    ['식비 5,000원, 현장수당 월 80,000원, 통합수당 월 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n',
+     '식비 5,000원, 통합수당 월 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n현장수당을 통합수당으로 개칭하고 종전 통합수당은 폐지한다.\n'],
+    ['식비 5,000원, 연구개발수당 80,000원, 통합수당 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n',
+     '식비 5,000원, 통합수당 80,000원\n부칙 적용에 관한 경과조치\n시행일 전까지는 종전 기준을 적용한다.\n연구·개발수당을 통합수당으로 개칭하고 종전 통합수당은 폐지한다.\n'],
+    ['제5조(수당) 회사는 다음 각 수당을 지급한다.\n기본급 2,000,000원, 현장수당 84,000원, 통합수당 84,000원\n제6조(지급일) 임금은 매월 25일에 지급한다.\n',
+     '제5조(수당) 회사는 다음 각 수당을 지급한다.\n기본급 2,000,000원, 통합수당 84,000원\n제6조(지급일) 임금은 매월 25일에 지급한다.\n부칙(경과조치) 종전의 현장 수당은 통합수당으로 명칭을 변경한다.\n'],
+  ];
+  it.each(notice.map((pair, i) => [i, ...pair]))('case %i forward and reverse', (i, a, b) => {
+    expect(JSON.stringify(checkRewrite(a as string, b as string))).toBe(slice4Baseline[(i as number) * 2]);
+    expect(JSON.stringify(checkRewrite(b as string, a as string))).toBe(slice4Baseline[(i as number) * 2 + 1]);
+  });
+});
+
+// 조각 4 최종 검수(페이블): 이름에 덧말(지급 주기·직급 등)이 붙어도 개칭 공지가 있으면 교정하지 않는다.
+// 기대값 = 기준본 1bcb6f0f 공개 출력(정·역), tests/fixtures/prose/slice4-qualified-baseline.json.
+describe('slice 4 final review — qualified names keep the baseline slot', () => {
+  it.each(slice4Qualified.map((c: { w: string }) => [c.w, c]))('%s', (_w, c) => {
+    const k = c as unknown as { a: string; b: string; forward: string; reverse: string };
+    expect(JSON.stringify(checkRewrite(k.a, k.b))).toBe(k.forward);
+    expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
+  });
+});
+
+describe('slice 5 — changed amount pairs', () => {
+  const changes = (before: string, after: string) => run(before, after).items.numbers.changes;
+  const rows = [
+    ['출장비 5,400원, 식비 5400원, 식비 60원', '출장비 6,400원, 식비 5400원, 식비 60원', '5,400원', '6,400원'],
+    ['식대 1,000원, 간식비 1000원', '식대 2,000원, 간식비 1,000원', '1,000원', '2,000원'],
+    ['식대 1,000원, 간식비 1000원', '식대 1,500원, 간식비 1000원', '1,000원', '1,500원'],
+    ['식대 1,000원, 간식비 1000원', '간식비 1,000원, 식대 2,000원', '1000원', '2,000원'],
+    ['평일 1,000원, 휴일 1000원', '평일 2,000원, 휴일 1000원', '1000원', '2,000원'],
+  ];
+  it.each(rows)('%s → %s', (before, after, oldValue, newValue) => {
+    expect(changes(before, after)).toMatchObject([{ kind: 'changed', value: { before: oldValue, after: newValue } }]);
+    expect(changes(after, before)).toMatchObject([{ kind: 'changed', value: { before: newValue, after: oldValue } }]);
+  });
+
+  it('keeps the residual $10 in its first slot in both directions', () => {
+    const b = '식대 1,000원, 교통비 $10, 간식비 1000원', a = '간식비 1000원';
+    expect(changes(b, a).map(c => [c.kind, c.value?.before])).toEqual([['removed', '10'], ['removed', '1,000원']]);
+    expect(changes(a, b).map(c => [c.kind, c.value?.after])).toEqual([['added', '10'], ['added', '1,000원']]);
+  });
+
+  it('fixes unchanged slots before filling holes of their kind', () => {
+    const b = '식대 1,000원, 교통비 500원, 간식비 1000원, 주차비 1,000 원', a = '교통비 700원, 주차비 1,000 원';
+    expect(changes(b, a).map(c => [c.kind, c.value])).toEqual([
+      ['changed', { before: '500원', after: '700원' }], ['removed', { before: '1000원' }], ['removed', { before: '1,000원' }],
+    ]);
+    expect(changes(a, b).map(c => [c.kind, c.value])).toEqual([
+      ['changed', { before: '700원', after: '500원' }], ['added', { after: '1000원' }], ['added', { after: '1,000원' }],
+    ]);
+  });
+
+  it.each([
+    ['\n출장·비 적용', '\n출장·비 적용'],
+    ['\n변경 전 안내', '\n변경 후 안내'],
+    [', ' + Array(11).fill('교재비 300원').join(', '), ', ' + Array(11).fill('교재비 300원').join(', ')],
+  ])('keeps the original changed pair under a veto', (oldTail, newTail) => {
+    const b = '출장비 5,400원, 식비 5400원' + oldTail, a = '출장비 6,400원, 식비 5400원' + newTail;
+    expect(changes(b, a)).toMatchObject([{ kind: 'changed', value: { before: '5400원', after: '6,400원' } }]);
+    expect(changes(a, b)).toMatchObject([{ kind: 'changed', value: { before: '6,400원', after: '5400원' } }]);
+  });
+
+  it('also checks the name of the second lost amount for an independent mention', () => {
+    const note = '\n공통 경과조치를 적용한다.\n종전 간식·비를 폐지한다.';
+    const b = '식대 1,000원, 교통비 500원, 간식비 1000원, 주차비 1,000 원' + note;
+    const a = '교통비 700원, 주차비 1,000 원' + note;
+    expect(changes(b, a).map(c => c.value?.before)).toEqual(['500원', '1000원', '1,000 원']);
+    expect(changes(a, b).map(c => c.value?.after)).toEqual(['500원', '1000원', '1,000 원']);
+  });
+
+  it('consumes the old amount inside the parenthesis first', () => {
+    const before = '식대 1,000원';
+    const after = '식대 1,500원(종전 1,000원)';
+    expect(changes(before, after)).toMatchObject([{ kind: 'added', value: { after: '1,500원' } }]);
+    expect(changes(after, before)).toMatchObject([{ kind: 'removed', value: { before: '1,500원' } }]);
+  });
+});
+
+// 조각 5 검수(아스트라): 묶어 쓴 개칭·인상 부칙과 영문 대소문자 차이도 언급으로 보고 기준본을 유지한다.
+// 기대값 = 기준본 1bcb6f0f 공개 출력(정·역), tests/fixtures/prose/slice5-review-baseline.json.
+describe('slice 5 review — joint notices and letter case keep the baseline', () => {
+  it.each(slice5Review.map((c: { i: number }) => [c.i, c]))('case %i', (_i, c) => {
+    const k = c as unknown as { a: string; b: string; forward: string; reverse: string };
+    expect(JSON.stringify(checkRewrite(k.a, k.b))).toBe(k.forward);
+    expect(JSON.stringify(checkRewrite(k.b, k.a))).toBe(k.reverse);
+  });
+});
+
+describe('slice 6 — closed amount names', () => {
+  const table = '| 식대 | 1,000원 |\n| 간식비 | 1000원 |';
+  it.each([
+    ['colon', '식대: 1,000원, 간식비: 1000원', '간식비: 1000원', '1,000원'],
+    ['colon tie', '식대: 1,000원, 간식비: 1000원', '간식비: 1,000원', '1000원'],
+    ['changed separator', '식대: 1,000원, 간식비: 1000원', '간식비 1000원', '1000원'],
+    ['article', '제1조 식대 1,000원, 간식비 1000원', '제1조 간식비 1000원', '1,000원'],
+    ['article mention', '제1조 식대 1,000원, 간식비 1000원\n종전 식·대 적용', '제1조 간식비 1000원\n종전 식·대 적용', '1000원'],
+    ['inherited article on next row', '제1조 식대 1,000원\n간식비 1000원', '제1조 간식비 1000원', '1,000원'],
+    ['table cells', table, '|간식비|1000원|', '1,000원'],
+    ['table columns', '| 식대 1,000원 | 간식비 1000원 |', '| 간식비 1000원 |', '1000원'],
+    ['qualifier', '식대(중식) 1,000원, 식대(석식) 1000원', '식대(석식) 1000원', '1,000원'],
+    ['different day roles', '식대(평일) 1,000원, 식대(휴일) 1000원', '식대(휴일) 1000원', '1000원'],
+    ['qualifier mention', '현장수당 1,000원, 통합수당(구 현장수당) 1000원', '통합수당(구 현장수당) 1000원', '1000원'],
+    ['mention in deleted qualifier', '식대(구 간식비) 1,000원, 간식비 1000원', '간식비 1000원', '1000원'],
+    ['replaced word', '야간 식대 1,000원, 주간 식대 1000원', '주간  식대 1000원', '1,000원'],
+  ])('%s', (_name, before, after, value) => {
+    expect(run(before, after).items.numbers.changes).toMatchObject([{ kind: 'removed', value: { before: value } }]);
+    expect(run(after, before).items.numbers.changes).toMatchObject([{ kind: 'added', value: { after: value } }]);
+  });
+
+  it('keeps both the article and its amount on the second line across a section change', () => {
+    const before = '제1조 식대 1,000원\n제2조 간식비 1000원', after = '제1조 간식비 1000원';
+    expect(run(before, after).items.numbers.changes.map(c => [c.line.before, c.value?.before]))
+      .toEqual([[2, '제2조'], [2, '1000원']]);
+    expect(run(after, before).items.numbers.changes.map(c => [c.line.after, c.value?.after]))
+      .toEqual([[2, '제2조'], [2, '1000원']]);
+  });
+
+  it('holds a uniformly spelled colon pair even when the two names differ', () => {
+    const before = '포장비: 1,000원, 야간 식대: 1,000원', after = '야간 식대: 1,000원';
+    const excerpt = '…비: 1,000원, 야간 식대: 1,000원';
+    expect(run(before, after).items.numbers.changes).toEqual([
+      { kind: 'removed', line: { before: 1, after: null }, before: excerpt, value: { before: '1,000원' } },
+    ]);
+    expect(run(after, before).items.numbers.changes).toEqual([
+      { kind: 'added', line: { before: null, after: 1 }, after: excerpt, value: { after: '1,000원' } },
+    ]);
+  });
+});
+
+describe('slice 6 review', () => {
+  it.each(slice6Review)('$label ($source)', ({ before, after, hash }) => {
+    const results = [checkRewrite(before, after), checkRewrite(after, before)];
+    expect(createHash('sha256').update(JSON.stringify(results)).digest('hex')).toBe(hash);
+  });
+
+  it.each([
+    ['outside', '제2조\n지급일은 별도로 정한다.', '제2조\n지급일은 따로 정한다.', '1,000원'],
+    ['inside', '지급일은 별도로 정한다.\n제2조', '지급일은 따로 정한다.\n제2조', '1000원'],
+  ])('edits %s the structured article', (_scope, left, right, amount) => {
+    const before = '제1조 식대: 1,000원, 간식비: 1000원\n' + left;
+    const after = '제1조 간식비: 1000원\n' + right;
+    expect(run(before, after).items.numbers.changes[0].value).toEqual({ before: amount });
+    expect(run(after, before).items.numbers.changes[0].value).toEqual({ after: amount });
+  });
 });

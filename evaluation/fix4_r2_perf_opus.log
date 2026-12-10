@@ -1,0 +1,12 @@
+base words=127 nameLen=254 big=390000 lists=1 before=390283 after=390020 CPU=531ms changes=1 total=- first={"before":"1000원"}
+base words=127 nameLen=254 big=390000 lists=2 before=390303 after=390303 CPU=578ms changes=0 total=- first=undefined
+cand words=127 nameLen=254 big=390000 lists=1 before=390283 after=390020 CPU=547ms changes=1 total=- first={"before":"1,000원"}
+cand words=127 nameLen=254 big=390000 lists=2 before=390303 after=390303 CPU=485ms changes=0 total=- first=undefined
+cand words=127 nameLen=254 big=390000 lists=1 before=390283 after=390020 CPU=532ms changes=1 total=- first={"before":"1,000원"}
+cand words=127 nameLen=254 big=390000 lists=2 before=390303 after=390303 CPU=578ms changes=0 total=- first=undefined
+base words=127 nameLen=254 big=390000 lists=1 before=390283 after=390020 CPU=501ms changes=1 total=- first={"before":"1000원"}
+base words=127 nameLen=254 big=390000 lists=2 before=390303 after=390303 CPU=516ms changes=0 total=- first=undefined
+base words=127 nameLen=254 big=390000 lists=1 before=390283 after=390020 CPU=593ms changes=1 total=- first={"before":"1000원"}
+base words=127 nameLen=254 big=390000 lists=2 before=390303 after=390303 CPU=517ms changes=0 total=- first=undefined
+cand words=127 nameLen=254 big=390000 lists=1 before=390283 after=390020 CPU=546ms changes=1 total=- first={"before":"1,000원"}
+cand words=127 nameLen=254 big=390000 lists=2 before=390303 after=390303 CPU=656ms changes=0 total=- first=undefined

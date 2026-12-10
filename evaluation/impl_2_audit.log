@@ -1,0 +1,14 @@
+{
+  "rows": 1971,
+  "previous": 290,
+  "priorT1": 201,
+  "priorT2": 89,
+  "newRows": [],
+  "acceptance": 61,
+  "passed": 59,
+  "failed": [
+    "'R4 같은 꼬리말과 살아남은 값의 표기 변경' forward",
+    "'R4 같은 꼬리말과 살아남은 값의 표기 변경' reverse"
+  ],
+  "guardSHA256": "b8c8930fead9fdda40619d2bc9a747f836e1b98b574dd1b1b740b1016dd87d8e"
+}

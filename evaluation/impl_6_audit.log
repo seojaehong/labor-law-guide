@@ -1,0 +1,66 @@
+preserved 308 additional 14 out of 1971
+changed R1.7:forward
+changed R1.7:reverse
+changed R1.8:forward
+changed R1.8:reverse
+changed R1.9:forward
+changed R1.9:reverse
+changed R1.18:forward
+changed R1.18:reverse
+changed R2.1:forward
+changed R2.1:reverse
+changed R2.28:forward
+changed R2.28:reverse
+changed extension:colon:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:3:forward
+changed extension:colon:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:3:reverse
+verified R1.28:forward -2
+verified R1.28:reverse +2
+verified R1.37:forward -1
+verified R1.37:reverse +1
+verified R2.28:forward -2
+verified R2.28:reverse +2
+verified Q.1:forward -2
+verified Q.1:reverse +2
+verified Q.2:forward -1
+verified Q.2:reverse +2
+verified Q.3:forward -1
+verified Q.3:reverse +2
+verified Q.4:forward -1
+verified Q.4:reverse +2
+verified Q.5:forward ∅
+verified Q.5:reverse ∅
+verified QA.G1f:forward +2
+verified QA.G1f:reverse -2
+verified NEW.affix1:forward +3
+verified NEW.affix1:reverse -3
+verified NEW.affix2:forward +3
+verified NEW.affix2:reverse -3
+verified NEW.affix3:forward +3
+verified NEW.affix3:reverse -3
+verified NEW.affix4:forward +3
+verified NEW.affix4:reverse -3
+verified NEW.affix5:forward +3
+verified NEW.affix5:reverse -3
+verified NEW.affix6:forward +3
+verified NEW.affix6:reverse -3
+verified NEW.affix7:forward +3
+verified NEW.affix7:reverse -3
+verified NEW.affix8:forward +3
+verified NEW.affix8:reverse -3
+verified R1.7:forward -1
+verified R1.7:reverse +1
+verified R1.8:forward -1
+verified R1.8:reverse +1
+verified R1.9:forward -1
+verified R1.9:reverse +1
+verified R1.18:forward -1
+verified R1.18:reverse +1
+verified R2.1:forward -1
+verified R2.1:reverse +1
+acceptance unchanged 59 [
+  'R4 같은 꼬리말과 살아남은 값의 표기 변경 forward',
+  'R4 같은 꼬리말과 살아남은 값의 표기 변경 reverse'
+]
+Final quick gate rows SHA-256 327f3a716d50c7d52ba04d498c2d46260277ec446e4db3596cf6df0889718339 matches the audited 1971 rows.
+Final acceptance verified 59 2
+Final acceptance 59/61, quick 1971 identical hashes after qualifier optimization.

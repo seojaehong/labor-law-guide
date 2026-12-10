@@ -1,0 +1,33 @@
+PASS {"id":"fake header","lines":["근로자 5인 이상, 10인 미만","---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[1,8],[3,13]],"after":[[1,8],[3,13]]}
+PASS {"id":"prose after","lines":["구분 | 대상","--- | ---","직원 | 적용","근로자 5인 이상, 10인 미만"],"before":[[4,8]],"after":[[4,8]]}
+PASS {"id":"rejected then blank","lines":["구분 | 대상","--- | --- | ---","직원 | 근로자 5인 이상, 10인 미만","","구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13],[7,13]],"after":[[3,13]]}
+PASS {"id":"rejected until boundary","lines":["구분 | 대상","--- | --- | ---","직원 | 근로자 5인 이상, 10인 미만","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13],[4,13]],"after":[[3,13],[4,13]]}
+PASS {"id":"overflow","lines":["구분 | 대상","--- | ---","근로자 5인 이상, 10인 미만 | 비고 | 초과"],"before":[[3,8]],"after":[[3,8]]}
+PASS {"id":"footnote","lines":["[^1]: 각주","","  구분 | 대상","  --- | ---","  직원 | 근로자 5인 이상, 10인 미만"],"before":[[5,15]],"after":[[5,15]]}
+PASS {"id":"list continuation","lines":["- 항목","","  구분 | 대상","  --- | ---","  직원 | 근로자 5인 이상, 10인 미만"],"before":[[5,15]],"after":[[5,15]]}
+PASS {"id":"lazy footnote","lines":["[^1]: 각주","구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[4,13]],"after":[[4,13]]}
+PASS {"id":"glued prose","lines":["구분 | 대상","--- | ---","적용한다|근로자 5인 이상, 10인 미만"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"lookalike","lines":["구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만","~~~ | ~~~"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"unclosed quotation","lines":["“인용","","구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[5,13]],"after":[[5,13]]}
+PASS {"id":"document fence","lines":["구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만","","```"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"positive header","lines":["근로자 5인 이상, 10인 미만 | 대상","--- | ---","자료 | 값"],"before":[[1,8]],"after":[]}
+PASS {"id":"positive body","lines":["구분 | 대상",":--- | ---:","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13]],"after":[]}
+PASS {"id":"outside table","lines":["직원 | 근로자 5인 이상, 10인 미만"],"before":[[1,13]],"after":[[1,13]]}
+PASS {"id":"immediate proved restart","lines":["구분 | 대상","--- | --- | ---","직원 | 근로자 5인 이상, 10인 미만","구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13],[6,13]],"after":[[3,13]]}
+PASS {"id":"standalone after reject","lines":["구분 | 대상","--- | --- | ---","직원 | 근로자 5인 이상, 10인 미만","","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13],[5,13]],"after":[[3,13],[5,13]]}
+PASS {"id":"short row","lines":["항목 | 기준 | 비고","---|---|---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13]],"after":[]}
+PASS {"id":"internal glue in wider table","lines":["하나 | 둘 | 셋","---|---|---","근로자 5인 이상, 10인 미만 | 둘|셋"],"before":[[3,8]],"after":[[3,8]]}
+PASS {"id":"hidden quoted pipe","lines":["“가|나” | 기준","--- | ---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"quoted pipe fake separator","lines":["구분 | 대상","“---|---”","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"second separator","lines":["구분 | 대상","--- | ---","--- | ---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[4,13]],"after":[[4,13]]}
+PASS {"id":"false align","lines":["구분 | 대상","--- | =--","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"YAML","lines":["---","title: 예시","","구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만","---"],"before":[[6,13]],"after":[[6,13]]}
+PASS {"id":"HTML at end","lines":["구분 | 대상","--- | ---","직원 | 근로자 5인 이상, 10인 미만","","<div>"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"backtick code","lines":["`하나|둘`","--- | ---","직원 | 근로자 5인 이상, 10인 미만"],"before":[[3,13]],"after":[[3,13]]}
+PASS {"id":"mixed body (already exempt)","lines":["구분 | 대상","--- | ---","| 직원 | 근로자 5인 이상, 10인 미만 |"],"before":[],"after":[]}
+PASS {"id":"bounded tight body","lines":["구분 | 대상","--- | ---","|근로자 5인 이상, 10인 미만|비고|"],"before":[[3,9]],"after":[[3,9]]}
+PASS {"id":"mixed delimiter, bounded tight body","lines":["구분 | 대상","|---|---|","|근로자 5인 이상, 10인 미만|비고|"],"before":[[3,9]],"after":[[3,9]]}
+PASS {"id":"bounded regression","lines":["구분 | 대상","--- | ---","|근로자 5인 이상, 10인 미만|비고|","|-|-|"],"before":[[3,9]],"after":[[3,9]]}
+PASS {"id":"following clause","lines":["구분 | 대상","--- | ---","근로자 5인 이상, 10인 미만 | 인 경우"],"before":[[3,8]],"after":[[3,8]]}
+PASS {"id":"positive tight header","lines":["근로자 5인 이상, 10인 미만|비고","---|---"],"before":[[1,8]],"after":[]}
+{"cases":32,"failed":0,"improved":["rejected then blank","positive header","positive body","immediate proved restart","short row","positive tight header"]}

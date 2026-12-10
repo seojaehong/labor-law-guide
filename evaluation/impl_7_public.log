@@ -1,0 +1,40 @@
+PASS R1.2:forward 1
+PASS R1.2:reverse 1
+PASS R2.4:forward 1
+PASS R2.4:reverse 1
+PASS R2.27:forward 1
+PASS R2.27:reverse 1
+PASS S.1:forward 1
+PASS S.1:reverse 1
+PASS S.2:forward 1
+PASS S.2:reverse 1
+PASS S.3:forward 1
+PASS S.3:reverse 1
+PASS S.4:forward 1
+PASS S.4:reverse 1
+PASS S.5:forward 1
+PASS S.5:reverse 1
+PASS S.6:forward 1
+PASS S.6:reverse 1
+PASS S.7:forward 1
+PASS S.7:reverse 1
+PASS S.8:forward 1
+PASS S.8:reverse 1
+PASS P.3:forward 1
+PASS P.3:reverse 1
+PASS P.5:forward 1
+PASS P.5:reverse 1
+PASS QA.R4:forward 1
+PASS QA.R4:reverse 1
+PASS copy:forward 1
+PASS copy:reverse 1
+PASS multiline:forward 1
+PASS multiline:reverse 1
+PASS masked:forward 1
+PASS masked:reverse 1
+PASS bounded:forward 100
+PASS bounded:reverse 100
+PASS changedOnly:forward baseline bytes
+PASS changedOnly:reverse baseline bytes
+PASS twoSlots:forward baseline bytes
+PASS twoSlots:reverse baseline bytes

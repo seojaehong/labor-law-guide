@@ -1,0 +1,10 @@
+{"kind":"original","n":1000,"baselineMs":0.0404640624999999,"candidateMs":0.04171875000000025,"ratio":1.031007452600696}
+{"kind":"original","n":2000,"baselineMs":0.08029375000000005,"candidateMs":0.07753906250000053,"ratio":0.9656923795438684}
+{"kind":"original","n":4000,"baselineMs":0.18484687500000074,"candidateMs":0.18947656250000033,"ratio":1.0250460685364553}
+{"kind":"original","n":8000,"baselineMs":0.3464375000000004,"candidateMs":0.32935468749999863,"ratio":0.950690059534543}
+{"kind":"original","n":16000,"baselineMs":0.5217484375000012,"candidateMs":0.5174140625000021,"ratio":0.9916925961086388}
+{"kind":"withPipeLine","n":1000,"baselineMs":0.04330937499999976,"candidateMs":0.055156250000003126,"ratio":1.2735406594993215}
+{"kind":"withPipeLine","n":2000,"baselineMs":0.07980156250000192,"candidateMs":0.10474843749999962,"ratio":1.3126113602098592}
+{"kind":"withPipeLine","n":4000,"baselineMs":0.21612499999999812,"candidateMs":0.23553593750000346,"ratio":1.089813475997712}
+{"kind":"withPipeLine","n":8000,"baselineMs":0.2981984374999982,"candidateMs":0.3077578125000002,"ratio":1.0320570928544925}
+{"kind":"withPipeLine","n":16000,"baselineMs":0.5761078124999983,"candidateMs":0.6613218750000058,"ratio":1.1479133951164875}

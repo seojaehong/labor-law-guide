@@ -1,0 +1,8 @@
+quick {"planned":1971,"executed":1971,"regressions":0,"missing":0,"conflicts":0,"baselineDifferences":322,"changedSinceSlice6":0,"retainedSlice6Rows":["R1.18:forward","R1.18:reverse","R1.7:forward","R1.7:reverse","R1.8:forward","R1.8:reverse","R1.9:forward","R1.9:reverse","R2.1:forward","R2.1:reverse","R2.28:forward","R2.28:reverse","extension:colon:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:3:forward","extension:colon:mixed:7:62990b199bb006d783b6547415b6437b34f51a23c53c1a105899da8832c3bb3b:3:reverse"]}
+red {"files":1,"passed":20,"failed":158,"skipped":152,"todo":0}
+controls_red {"files":1,"passed":235,"failed":5,"skipped":152,"todo":0}
+focus {"files":2,"passed":401,"failed":0,"skipped":0,"todo":0}
+acceptance {"files":3,"passed":59,"failed":2,"skipped":0,"todo":0}
+unit {"files":412,"passed":8515,"failed":0,"skipped":22,"todo":2}
+fixed review pairs 238 gen3 regression directions covered 246
+product SHA256 4695cd45b276e31c6e58a4cc8cb8eb0dcc7b665e83fd8db96d63cbd217056986

@@ -1,0 +1,40 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.acceptance.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ❯ tests/acceptance/toego-next/rewrite.test.ts (13 tests | 2 failed) 84ms
+   × R4 같은 꼬리말과 살아남은 값의 표기 변경 forward 24ms
+   × R4 같은 꼬리말과 살아남은 값의 표기 변경 reverse 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/acceptance/toego-next/rewrite.test.ts > R4 같은 꼬리말과 살아남은 값의 표기 변경 forward
+ FAIL  tests/acceptance/toego-next/rewrite.test.ts > R4 같은 꼬리말과 살아남은 값의 표기 변경 reverse
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ tests/acceptance/toego-next/rewrite.test.ts:95:23
+     93|   const delta = await mcp().compare("check_rewrite", before, after, sl…
+     94|     const { ambiguous, candidates: published, ...legacy } = slot
+     95|     expect(ambiguous).toBe(true)
+       |                       ^
+     96|     expect(published).toStrictEqual(candidates)
+     97|     legacySlots.push(legacy)
+ ❯ Object.compare tests/acceptance-support/toego-next/setup.ts:137:9
+ ❯ tests/acceptance/toego-next/rewrite.test.ts:93:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  2 failed | 59 passed (61)
+   Start at  21:36:40
+   Duration  25.40s (transform 245ms, setup 74.24s, import 107ms, tests 265ms, environment 1ms)
+

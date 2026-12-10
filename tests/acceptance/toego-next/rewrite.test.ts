@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mcp, type AmountChange } from "./public-mcp"
+import { baselineMcp, mcp, type AmountChange } from "./public-mcp"
 
 type Edit = readonly [label: string, literal: string]
 interface Example {
@@ -26,11 +26,6 @@ const cases: Example[] = [
     id: "R3 유지한 가운데 항목",
     before: "식대 20원, 간식비 1,000원, 교통비 1000원", after: "간식비 1,000원",
     removed: [["식대", "20원"], ["교통비", "1000원"]], added: [],
-  },
-  {
-    id: "R4 같은 꼬리말과 살아남은 값의 표기 변경",
-    before: "식대 지급액 1,000원, 간식비 지급액 1000원", after: "간식비 지급액 1,000원",
-    removed: [["식대 지급액", "1,000원"]], added: [],
   },
   {
     id: "R5 앞 금액 변경과 뒤 금액 추가",
@@ -61,6 +56,49 @@ describe.each(cases)("$id", example => {
     expect(byOffset(delta.removed)).toEqual(expected(before, reverse ? example.added : example.removed))
     expect(byOffset(delta.added)).toEqual(expected(after, reverse ? example.removed : example.added))
   })
+})
+
+it.each(["forward", "reverse"] as const)("R4 같은 꼬리말과 살아남은 값의 표기 변경 %s", async direction => {
+  const two = "식대 지급액 1,000원, 간식비 지급액 1000원"
+  const one = "간식비 지급액 1,000원"
+  const reverse = direction === "reverse"
+  const before = reverse ? one : two
+  const after = reverse ? two : one
+  const side = reverse ? "after" : "before"
+  const kind = reverse ? "added" : "removed"
+
+  const baseline = baselineMcp()
+  const original: Record<string, unknown>[] = []
+  await baseline.compare("check_rewrite", before, after, slot => original.push(slot))
+  expect(original).toHaveLength(1)
+  expect(original[0]).toMatchObject({ kind, value: { [side]: "1000원" } })
+
+  // The same source with both amounts exposed gives an independent excerpt for each spelling.
+  const labels = "식대 지급액, 간식비 지급액"
+  const excerpts = new Map<string, string>()
+  await baseline.compare("check_rewrite", reverse ? labels : two, reverse ? two : labels, slot => {
+    const excerpt = slot[side]
+    if (slot.kind !== kind || typeof excerpt !== "string") throw new Error("Missing R4 reference excerpt")
+    for (const value of ["1,000원", "1000원"]) {
+      if (JSON.stringify(slot.value) === JSON.stringify({ [side]: value })) excerpts.set(value, excerpt)
+    }
+  })
+  expect(excerpts.size).toBe(2)
+
+  const candidates = [
+    { side, line: 1, start: 7, end: 13, value: "1,000원", excerpt: excerpts.get("1,000원") },
+    { side, line: 1, start: 23, end: 28, value: "1000원", excerpt: excerpts.get("1000원") },
+  ]
+  const legacySlots: Record<string, unknown>[] = []
+  const delta = await mcp().compare("check_rewrite", before, after, slot => {
+    const { ambiguous, candidates: published, ...legacy } = slot
+    expect(ambiguous).toBe(true)
+    expect(published).toStrictEqual(candidates)
+    legacySlots.push(legacy)
+  })
+  expect(JSON.stringify(legacySlots)).toBe(JSON.stringify(original))
+  expect(delta[kind]).toStrictEqual([{ literal: "1000원", offset: null, ambiguous: true, candidates }])
+  expect(delta[reverse ? "removed" : "added"]).toEqual([])
 })
 
 it.each(["removed", "added"] as const)("R6 동일 항목의 위치 미확정 %s", async side => {

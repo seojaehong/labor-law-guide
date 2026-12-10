@@ -1,0 +1,74 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ❯ tests/unit/prose-rewrite.test.ts (126 tests | 2 failed | 122 skipped) 61ms
+     × 출장비 5,400원, 식비 5400원, 식비 60원 → 출장비 6,400원, 식비 5400원, 식비 60원 47ms
+     × 식대 1,000원, 간식비 1000원 → 식대 1,500원, 간식비 1000원 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > slice 5 — changed amount pairs > 출장비 5,400원, 식비 5400원, 식비 60원 → 출장비 6,400원, 식비 5400원, 식비 60원
+AssertionError: expected [ { kind: 'changed', …(4) } ] to match object [ Array(1) ]
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  [
+    {
+      "kind": "changed",
+      "value": {
+        "after": "6,400원",
+-       "before": "5,400원",
++       "before": "5400원",
+      },
+    },
+  ]
+
+ ❯ tests/unit/prose-rewrite.test.ts:634:36
+
+    632|   ];
+    633|   it.each(rows)('%s → %s', (before, after, oldValue, newValue) => {
+    634|     expect(changes(before, after)).toMatchObject([{ kind: 'changed', v…
+       |                                    ^
+    635|     expect(changes(after, before)).toMatchObject([{ kind: 'changed', v…
+    636|   });
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed | 122 skipped (126)
+   Start at  17:16:06
+   Duration  4.08s (transform 1.30s, setup 0ms, import 3.26s, tests 61ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > slice 5 — changed amount pairs > 식대 1,000원, 간식비 1000원 → 식대 1,500원, 간식비 1000원
+AssertionError: expected [ { kind: 'changed', …(4) } ] to match object [ Array(1) ]
+(5 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  [
+    {
+      "kind": "changed",
+      "value": {
+        "after": "1,500원",
+-       "before": "1,000원",
++       "before": "1000원",
+      },
+    },
+  ]
+
+ ❯ tests/unit/prose-rewrite.test.ts:634:36
+    632|   ];
+    633|   it.each(rows)('%s → %s', (before, after, oldValue, newValue) => {
+    634|     expect(changes(before, after)).toMatchObject([{ kind: 'changed', v…
+       |                                    ^
+    635|     expect(changes(after, before)).toMatchObject([{ kind: 'changed', v…
+    636|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

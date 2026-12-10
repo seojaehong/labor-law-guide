@@ -10,6 +10,7 @@ import { checkProse, foldGenre, GENERIC_PACK } from '../../../tools/k-labor/lib/
 import { PUBLIC_PACK_SET, semanticFromSet, rhetoricFromSet } from '../../../tools/k-labor/lib/prose/section-results.mjs';
 import { checkNorms } from '../../../tools/k-labor/lib/prose/norms.mjs';
 import { rrnLines } from '../../../tools/k-labor/lib/common.mjs';
+import { checkRewrite as compare } from '../../../tools/k-labor/lib/prose/preserve.mjs';
 
 /** @import { ToegoResult } from "./engine.bundle.mjs" */
 export const TOEGO_GENRES = ['legal', 'consulting', 'lecture', 'general', 'official'];
@@ -33,6 +34,17 @@ const textFits = (s) => s.length <= 400_000 || (s.length <= 800_000 && [...s].le
 export function reviewPrivacyStop(text) {
   const lines = rrnLines(text);
   if (lines.length) return { ok: false, error: RRN_STOP, rrnLines: lines.slice(0, RRN_LINES_MAX) };
+}
+
+/** @param {string} before @param {string} after @param {{ genre?: string }} options
+ * @returns {Pick<ToegoResult, 'ok' | 'error' | 'rrnLines' | 'comparison'>} */
+export function checkRewrite(before, after, options = {}) {
+  const stop = reviewPrivacyStop(before) ?? reviewPrivacyStop(after);
+  if (stop) return stop;
+  if (!textFits(before) || !textFits(after)) return { ok: true, comparison: { skipped: true } };
+  if (before === after) return { ok: true };
+  const { changes, total = changes.length } = compare(before, after, options).items.numbers;
+  return changes.length ? { ok: true, comparison: { skipped: false, changes, total } } : { ok: true };
 }
 
 /**

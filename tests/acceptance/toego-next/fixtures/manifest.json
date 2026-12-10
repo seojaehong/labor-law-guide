@@ -1,0 +1,1556 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "1bcb6f0fa0d87aca59a3f3ee2080c18d74132f5e",
+  "roots": {
+    "scratchpad": "C:/Users/iceam/AppData/Local/Temp/claude/12076c8e1ed6099f/40ad53ce-c43e-49b8-bc0f-f1c4f3559048/scratchpad",
+    "goals": "D:/Users/iceam/dev/_goals/toego_next_spec"
+  },
+  "files": [
+    {
+      "path": "revA2/empty.json",
+      "source": {
+        "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "bytes": 3,
+        "lines": 1
+      },
+      "copy": {
+        "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+        "bytes": 3,
+        "lines": 1
+      }
+    },
+    {
+      "path": "revA2/fuzz.mjs",
+      "source": {
+        "sha256": "c7ee776dafe879f7cfadf8976d98922713d9bd9b2317e02d092c68226193fc7f",
+        "bytes": 6324,
+        "lines": 118
+      },
+      "copy": {
+        "sha256": "c7ee776dafe879f7cfadf8976d98922713d9bd9b2317e02d092c68226193fc7f",
+        "bytes": 6324,
+        "lines": 118
+      }
+    },
+    {
+      "path": "revA2/fz_n.out",
+      "source": {
+        "sha256": "c2e96a323cf4637d289066aa270b2282c20dd6647e9094991d06ac822490020f",
+        "bytes": 2611,
+        "lines": 31
+      },
+      "copy": {
+        "sha256": "c2e96a323cf4637d289066aa270b2282c20dd6647e9094991d06ac822490020f",
+        "bytes": 2611,
+        "lines": 31
+      }
+    },
+    {
+      "path": "revA2/fz_n2.out",
+      "source": {
+        "sha256": "9ecf790423d9cc9be94824289fbe1f6adf62829847cfc51d598e5eb201cdf8ad",
+        "bytes": 232,
+        "lines": 6
+      },
+      "copy": {
+        "sha256": "9ecf790423d9cc9be94824289fbe1f6adf62829847cfc51d598e5eb201cdf8ad",
+        "bytes": 232,
+        "lines": 6
+      }
+    },
+    {
+      "path": "revA2/fz_n3.out",
+      "source": {
+        "sha256": "b5c978b606aaebe7bbd8a8ab4a52b98cbd934b93ea2cd6dd768b2402a9268426",
+        "bytes": 8282,
+        "lines": 92
+      },
+      "copy": {
+        "sha256": "b5c978b606aaebe7bbd8a8ab4a52b98cbd934b93ea2cd6dd768b2402a9268426",
+        "bytes": 8282,
+        "lines": 92
+      }
+    },
+    {
+      "path": "revA2/fz_r.out",
+      "source": {
+        "sha256": "56938c2208b639003df135f381b01a6b7b4be5352c7e10f7088204fe486678f6",
+        "bytes": 189,
+        "lines": 4
+      },
+      "copy": {
+        "sha256": "56938c2208b639003df135f381b01a6b7b4be5352c7e10f7088204fe486678f6",
+        "bytes": 189,
+        "lines": 4
+      }
+    },
+    {
+      "path": "revA2/h.mjs",
+      "source": {
+        "sha256": "a0b0f48da0956683c25d18bafbc027ffe43b4c4569fae270ceb8956e2b43040b",
+        "bytes": 2889,
+        "lines": 59
+      },
+      "copy": {
+        "sha256": "a0b0f48da0956683c25d18bafbc027ffe43b4c4569fae270ceb8956e2b43040b",
+        "bytes": 2889,
+        "lines": 59
+      }
+    },
+    {
+      "path": "revA2/n1.json",
+      "source": {
+        "sha256": "83cc601d2686495906352258c3c201366ea7fb6da59702e5ad140c38c39cacf2",
+        "bytes": 3106,
+        "lines": 75
+      },
+      "copy": {
+        "sha256": "83cc601d2686495906352258c3c201366ea7fb6da59702e5ad140c38c39cacf2",
+        "bytes": 3106,
+        "lines": 75
+      }
+    },
+    {
+      "path": "revA2/n1.out",
+      "source": {
+        "sha256": "aec3cdf718c060e56498998189005b4ef5dc2db90166e8e93fc573e9c83d2824",
+        "bytes": 5447,
+        "lines": 73
+      },
+      "copy": {
+        "sha256": "aec3cdf718c060e56498998189005b4ef5dc2db90166e8e93fc573e9c83d2824",
+        "bytes": 5447,
+        "lines": 73
+      }
+    },
+    {
+      "path": "revA2/n1b.out",
+      "source": {
+        "sha256": "aec3cdf718c060e56498998189005b4ef5dc2db90166e8e93fc573e9c83d2824",
+        "bytes": 5447,
+        "lines": 73
+      },
+      "copy": {
+        "sha256": "aec3cdf718c060e56498998189005b4ef5dc2db90166e8e93fc573e9c83d2824",
+        "bytes": 5447,
+        "lines": 73
+      }
+    },
+    {
+      "path": "revA2/n2.json",
+      "source": {
+        "sha256": "5847ac26eb5441f0f98e5530251c5a389ee13a63c2b80566c1d421950ddc0e71",
+        "bytes": 2358,
+        "lines": 57
+      },
+      "copy": {
+        "sha256": "5847ac26eb5441f0f98e5530251c5a389ee13a63c2b80566c1d421950ddc0e71",
+        "bytes": 2358,
+        "lines": 57
+      }
+    },
+    {
+      "path": "revA2/n2.out",
+      "source": {
+        "sha256": "e9200adddb72a25961b184ceebb71d7d8f7e8e6e2baedc332f3a76f4d3f00767",
+        "bytes": 4068,
+        "lines": 55
+      },
+      "copy": {
+        "sha256": "e9200adddb72a25961b184ceebb71d7d8f7e8e6e2baedc332f3a76f4d3f00767",
+        "bytes": 4068,
+        "lines": 55
+      }
+    },
+    {
+      "path": "revA2/n2b.out",
+      "source": {
+        "sha256": "e9200adddb72a25961b184ceebb71d7d8f7e8e6e2baedc332f3a76f4d3f00767",
+        "bytes": 4068,
+        "lines": 55
+      },
+      "copy": {
+        "sha256": "e9200adddb72a25961b184ceebb71d7d8f7e8e6e2baedc332f3a76f4d3f00767",
+        "bytes": 4068,
+        "lines": 55
+      }
+    },
+    {
+      "path": "revA2/n3.json",
+      "source": {
+        "sha256": "617183a2ad8882144fad0ec4a4940806bda421b29007868492aa072b9a9e0be5",
+        "bytes": 889,
+        "lines": 15
+      },
+      "copy": {
+        "sha256": "617183a2ad8882144fad0ec4a4940806bda421b29007868492aa072b9a9e0be5",
+        "bytes": 889,
+        "lines": 15
+      }
+    },
+    {
+      "path": "revA2/perf.mjs",
+      "source": {
+        "sha256": "98fdcda454ee97949ca9014b6d706773f80f0646271eaaecb00d030f788c307e",
+        "bytes": 4085,
+        "lines": 62
+      },
+      "copy": {
+        "sha256": "98fdcda454ee97949ca9014b6d706773f80f0646271eaaecb00d030f788c307e",
+        "bytes": 4085,
+        "lines": 62
+      }
+    },
+    {
+      "path": "revA2/perf.out",
+      "source": {
+        "sha256": "62bc9b3e81b66888d7162060732e8e552c875a8c901a680dd0a485e33b9ab989",
+        "bytes": 1626,
+        "lines": 20
+      },
+      "copy": {
+        "sha256": "62bc9b3e81b66888d7162060732e8e552c875a8c901a680dd0a485e33b9ab989",
+        "bytes": 1626,
+        "lines": 20
+      }
+    },
+    {
+      "path": "revA2/r1.json",
+      "source": {
+        "sha256": "8abc09983566c0574561c8fcf2463751e6c4759575eb2fdcef4d831dfd622c68",
+        "bytes": 2913,
+        "lines": 39
+      },
+      "copy": {
+        "sha256": "8abc09983566c0574561c8fcf2463751e6c4759575eb2fdcef4d831dfd622c68",
+        "bytes": 2913,
+        "lines": 39
+      }
+    },
+    {
+      "path": "revA2/r1.out",
+      "source": {
+        "sha256": "b018ccc42ff47062190f55f3666225d89b7ec982ad350a5d3a138b59f69f3099",
+        "bytes": 21384,
+        "lines": 370
+      },
+      "copy": {
+        "sha256": "b018ccc42ff47062190f55f3666225d89b7ec982ad350a5d3a138b59f69f3099",
+        "bytes": 21384,
+        "lines": 370
+      }
+    },
+    {
+      "path": "revA2/r1b.out",
+      "source": {
+        "sha256": "b018ccc42ff47062190f55f3666225d89b7ec982ad350a5d3a138b59f69f3099",
+        "bytes": 21384,
+        "lines": 370
+      },
+      "copy": {
+        "sha256": "b018ccc42ff47062190f55f3666225d89b7ec982ad350a5d3a138b59f69f3099",
+        "bytes": 21384,
+        "lines": 370
+      }
+    },
+    {
+      "path": "revA2/r2.json",
+      "source": {
+        "sha256": "54c807645cad94d78a83c526d0c69e8cdcf810adf9d00964e3ec0a4eb891fe12",
+        "bytes": 2489,
+        "lines": 31
+      },
+      "copy": {
+        "sha256": "54c807645cad94d78a83c526d0c69e8cdcf810adf9d00964e3ec0a4eb891fe12",
+        "bytes": 2489,
+        "lines": 31
+      }
+    },
+    {
+      "path": "revA2/r2.out",
+      "source": {
+        "sha256": "0bcfad3d6eb8d344feb7b3e060694c6219da6fedcf26290f89e42d74b7f21143",
+        "bytes": 19226,
+        "lines": 290
+      },
+      "copy": {
+        "sha256": "0bcfad3d6eb8d344feb7b3e060694c6219da6fedcf26290f89e42d74b7f21143",
+        "bytes": 19226,
+        "lines": 290
+      }
+    },
+    {
+      "path": "revA2/r2b.out",
+      "source": {
+        "sha256": "0bcfad3d6eb8d344feb7b3e060694c6219da6fedcf26290f89e42d74b7f21143",
+        "bytes": 19226,
+        "lines": 290
+      },
+      "copy": {
+        "sha256": "0bcfad3d6eb8d344feb7b3e060694c6219da6fedcf26290f89e42d74b7f21143",
+        "bytes": 19226,
+        "lines": 290
+      }
+    },
+    {
+      "path": "revA2/r3.json",
+      "source": {
+        "sha256": "0eb2fd7dfa1084a85e8c46e1c7044a8d472fbca6d4da27b0d715de16b29b8066",
+        "bytes": 269,
+        "lines": 4
+      },
+      "copy": {
+        "sha256": "0eb2fd7dfa1084a85e8c46e1c7044a8d472fbca6d4da27b0d715de16b29b8066",
+        "bytes": 269,
+        "lines": 4
+      }
+    },
+    {
+      "path": "revB2/hooks.mjs",
+      "source": {
+        "sha256": "526905bd1174aadae2d1e6d78b5028cd30cdf0aa95deb91cd46ff77ae98dc4bb",
+        "bytes": 220,
+        "lines": 4
+      },
+      "copy": {
+        "sha256": "526905bd1174aadae2d1e6d78b5028cd30cdf0aa95deb91cd46ff77ae98dc4bb",
+        "bytes": 220,
+        "lines": 4
+      }
+    },
+    {
+      "path": "revB2/norms_cmp.mjs",
+      "source": {
+        "sha256": "37bcd45fa4093665a54411b405974a0b17390e0734a8b13fcc65b865c0ea2ca8",
+        "bytes": 3272,
+        "lines": 82
+      },
+      "copy": {
+        "sha256": "37bcd45fa4093665a54411b405974a0b17390e0734a8b13fcc65b865c0ea2ca8",
+        "bytes": 3272,
+        "lines": 82
+      }
+    },
+    {
+      "path": "revB2/perf.mjs",
+      "source": {
+        "sha256": "1531f1451b92dd831c975f8be3aaf6faa5520a3d163178167991e224e801785d",
+        "bytes": 2979,
+        "lines": 48
+      },
+      "copy": {
+        "sha256": "1531f1451b92dd831c975f8be3aaf6faa5520a3d163178167991e224e801785d",
+        "bytes": 2979,
+        "lines": 48
+      }
+    },
+    {
+      "path": "revB2/probe2.mjs",
+      "source": {
+        "sha256": "9a620540137e61770cd2405266620cab332ecf04371821bf04e9bded11109a14",
+        "bytes": 1398,
+        "lines": 18
+      },
+      "copy": {
+        "sha256": "9a620540137e61770cd2405266620cab332ecf04371821bf04e9bded11109a14",
+        "bytes": 1398,
+        "lines": 18
+      }
+    },
+    {
+      "path": "revB2/probe3.mjs",
+      "source": {
+        "sha256": "eca30e9cf4b2fa107571dc45c2119c13403c844b629afdbfd2b268901c256b6c",
+        "bytes": 1574,
+        "lines": 18
+      },
+      "copy": {
+        "sha256": "eca30e9cf4b2fa107571dc45c2119c13403c844b629afdbfd2b268901c256b6c",
+        "bytes": 1574,
+        "lines": 18
+      }
+    },
+    {
+      "path": "revB2/reg.mjs",
+      "source": {
+        "sha256": "194296220a566d1db5f7e734aa25e7133092dd7befb71ea405f1279e13e87820",
+        "bytes": 128,
+        "lines": 3
+      },
+      "copy": {
+        "sha256": "194296220a566d1db5f7e734aa25e7133092dd7befb71ea405f1279e13e87820",
+        "bytes": 128,
+        "lines": 3
+      }
+    },
+    {
+      "path": "revB2/rw_fuzz.mjs",
+      "source": {
+        "sha256": "401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f",
+        "bytes": 4484,
+        "lines": 96
+      },
+      "copy": {
+        "sha256": "401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f",
+        "bytes": 4484,
+        "lines": 96
+      }
+    },
+    {
+      "path": "revB2/rw_fuzz2.mjs",
+      "source": {
+        "sha256": "c45a37e1a4602a4e9c68eed93ffac19ae039e5cd18482c56864365440a583144",
+        "bytes": 4772,
+        "lines": 97
+      },
+      "copy": {
+        "sha256": "c45a37e1a4602a4e9c68eed93ffac19ae039e5cd18482c56864365440a583144",
+        "bytes": 4772,
+        "lines": 97
+      }
+    },
+    {
+      "path": "revB2/rw_fuzz3.mjs",
+      "source": {
+        "sha256": "5f01a3048eb02da1f5ead1bd8ddd8370b636ce4736ba5a47bed7997c7f1b0ab7",
+        "bytes": 4679,
+        "lines": 96
+      },
+      "copy": {
+        "sha256": "5f01a3048eb02da1f5ead1bd8ddd8370b636ce4736ba5a47bed7997c7f1b0ab7",
+        "bytes": 4679,
+        "lines": 96
+      }
+    },
+    {
+      "path": "revB2/rw_fuzz4.mjs",
+      "source": {
+        "sha256": "6d29a13676a0c1c70a3b877bf34bb836c3a94ec1b2264f2f7775b9b550d1b258",
+        "bytes": 4827,
+        "lines": 97
+      },
+      "copy": {
+        "sha256": "6d29a13676a0c1c70a3b877bf34bb836c3a94ec1b2264f2f7775b9b550d1b258",
+        "bytes": 4827,
+        "lines": 97
+      }
+    },
+    {
+      "path": "revB2/spot.mjs",
+      "source": {
+        "sha256": "39436c7b120885c1cbab12926655a702e7ff13de82910c6824beb59fc8cdf95e",
+        "bytes": 2787,
+        "lines": 43
+      },
+      "copy": {
+        "sha256": "39436c7b120885c1cbab12926655a702e7ff13de82910c6824beb59fc8cdf95e",
+        "bytes": 2787,
+        "lines": 43
+      }
+    },
+    {
+      "path": "revB_toego/ad.mjs",
+      "source": {
+        "sha256": "86b20856f72b63b5b5a1f9784ee27d832f22116fdbd6d4c4ad936a9d14934f5b",
+        "bytes": 1507,
+        "lines": 29
+      },
+      "copy": {
+        "sha256": "86b20856f72b63b5b5a1f9784ee27d832f22116fdbd6d4c4ad936a9d14934f5b",
+        "bytes": 1507,
+        "lines": 29
+      }
+    },
+    {
+      "path": "revB_toego/fz.mjs",
+      "source": {
+        "sha256": "aaf4e48137fa499e0817fa6c66d92c547a125d6dc68298ae49c4c496050e1818",
+        "bytes": 5629,
+        "lines": 118
+      },
+      "copy": {
+        "sha256": "aaf4e48137fa499e0817fa6c66d92c547a125d6dc68298ae49c4c496050e1818",
+        "bytes": 5629,
+        "lines": 118
+      }
+    },
+    {
+      "path": "revB_toego/fz2.mjs",
+      "source": {
+        "sha256": "2963cddf029d9388f8ca85e633837e84d5494fa8ef66bd5471a7394e5d7d5d76",
+        "bytes": 5965,
+        "lines": 119
+      },
+      "copy": {
+        "sha256": "2963cddf029d9388f8ca85e633837e84d5494fa8ef66bd5471a7394e5d7d5d76",
+        "bytes": 5965,
+        "lines": 119
+      }
+    },
+    {
+      "path": "revB_toego/h.mjs",
+      "source": {
+        "sha256": "e32f5bcdc9b28bb93053d4f0be7331e1cbbc0e6fd6290f904faeef1ace44654b",
+        "bytes": 901,
+        "lines": 13
+      },
+      "copy": {
+        "sha256": "e32f5bcdc9b28bb93053d4f0be7331e1cbbc0e6fd6290f904faeef1ace44654b",
+        "bytes": 901,
+        "lines": 13
+      }
+    },
+    {
+      "path": "revB_toego/n1.mjs",
+      "source": {
+        "sha256": "0c27e937e9aded6ea440a9a8a0490644fed059cbeb753c4cdbaa8233a787d947",
+        "bytes": 2341,
+        "lines": 50
+      },
+      "copy": {
+        "sha256": "0c27e937e9aded6ea440a9a8a0490644fed059cbeb753c4cdbaa8233a787d947",
+        "bytes": 2341,
+        "lines": 50
+      }
+    },
+    {
+      "path": "revB_toego/o_line_42.txt",
+      "source": {
+        "sha256": "e7580d2f96a4d188be844596c16ccbca24325cfac24ed390859ac4cfdaec69f2",
+        "bytes": 70,
+        "lines": 1
+      },
+      "copy": {
+        "sha256": "e7580d2f96a4d188be844596c16ccbca24325cfac24ed390859ac4cfdaec69f2",
+        "bytes": 70,
+        "lines": 1
+      }
+    },
+    {
+      "path": "revB_toego/o_line_7.txt",
+      "source": {
+        "sha256": "bdc91be0770774689c8638bc73575649fd41953c445bddce48d801a29a4792b7",
+        "bytes": 379,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "bdc91be0770774689c8638bc73575649fd41953c445bddce48d801a29a4792b7",
+        "bytes": 379,
+        "lines": 2
+      }
+    },
+    {
+      "path": "revB_toego/o_sent_42.txt",
+      "source": {
+        "sha256": "e7580d2f96a4d188be844596c16ccbca24325cfac24ed390859ac4cfdaec69f2",
+        "bytes": 70,
+        "lines": 1
+      },
+      "copy": {
+        "sha256": "e7580d2f96a4d188be844596c16ccbca24325cfac24ed390859ac4cfdaec69f2",
+        "bytes": 70,
+        "lines": 1
+      }
+    },
+    {
+      "path": "revB_toego/o_sent_7.txt",
+      "source": {
+        "sha256": "4bc0338ea04bc558aa342cb92a3d148eee45994b7b5d0f4082df4106d49b713b",
+        "bytes": 423,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "4bc0338ea04bc558aa342cb92a3d148eee45994b7b5d0f4082df4106d49b713b",
+        "bytes": 423,
+        "lines": 2
+      }
+    },
+    {
+      "path": "revB_toego/o_table_42.txt",
+      "source": {
+        "sha256": "e7580d2f96a4d188be844596c16ccbca24325cfac24ed390859ac4cfdaec69f2",
+        "bytes": 70,
+        "lines": 1
+      },
+      "copy": {
+        "sha256": "e7580d2f96a4d188be844596c16ccbca24325cfac24ed390859ac4cfdaec69f2",
+        "bytes": 70,
+        "lines": 1
+      }
+    },
+    {
+      "path": "revB_toego/o_table_7.txt",
+      "source": {
+        "sha256": "f2d4e901da688a6ed1643360657071fa6647ab6ce3b2c86939f060c5752af848",
+        "bytes": 407,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "f2d4e901da688a6ed1643360657071fa6647ab6ce3b2c86939f060c5752af848",
+        "bytes": 407,
+        "lines": 2
+      }
+    },
+    {
+      "path": "revB_toego/o7.txt",
+      "source": {
+        "sha256": "b6066afda283f4c2f5981e4cfe6dcbcc0fc738170c4ce1f1e75ec1046f9479f4",
+        "bytes": 4850,
+        "lines": 13
+      },
+      "copy": {
+        "sha256": "b6066afda283f4c2f5981e4cfe6dcbcc0fc738170c4ce1f1e75ec1046f9479f4",
+        "bytes": 4850,
+        "lines": 13
+      }
+    },
+    {
+      "path": "revB_toego/perf.mjs",
+      "source": {
+        "sha256": "48e5ebafcad0af997d0b9fa5ead0f6cf35b327de180c861a687e1fa6f1b8c85f",
+        "bytes": 1983,
+        "lines": 20
+      },
+      "copy": {
+        "sha256": "48e5ebafcad0af997d0b9fa5ead0f6cf35b327de180c861a687e1fa6f1b8c85f",
+        "bytes": 1983,
+        "lines": 20
+      }
+    },
+    {
+      "path": "revB_toego/r1.mjs",
+      "source": {
+        "sha256": "8326ec662c2fc665fe616047968beb9eb8b3b10cf1f157c45f7c65ae0252212d",
+        "bytes": 544,
+        "lines": 8
+      },
+      "copy": {
+        "sha256": "8326ec662c2fc665fe616047968beb9eb8b3b10cf1f157c45f7c65ae0252212d",
+        "bytes": 544,
+        "lines": 8
+      }
+    },
+    {
+      "path": "critA/amount_all.txt",
+      "source": {
+        "sha256": "d82b0daa23c7fe196acab3a3e146e5c3125b454e1698ca1e3827580249cb7502",
+        "bytes": 19783,
+        "lines": 358
+      },
+      "copy": {
+        "sha256": "d82b0daa23c7fe196acab3a3e146e5c3125b454e1698ca1e3827580249cb7502",
+        "bytes": 19783,
+        "lines": 358
+      }
+    },
+    {
+      "path": "critA/base.mjs",
+      "source": {
+        "sha256": "c84eab3061aec36cc3b6982e23a967e823e1923a1c8814a506e1b97a529cc01d",
+        "bytes": 1699,
+        "lines": 38
+      },
+      "copy": {
+        "sha256": "c84eab3061aec36cc3b6982e23a967e823e1923a1c8814a506e1b97a529cc01d",
+        "bytes": 1699,
+        "lines": 38
+      }
+    },
+    {
+      "path": "critA/comma_all.txt",
+      "source": {
+        "sha256": "70f9045d661c32ff22c377c8a809ae38fbf5ccf608f43ade9d71b917f4240e0a",
+        "bytes": 8386,
+        "lines": 144
+      },
+      "copy": {
+        "sha256": "70f9045d661c32ff22c377c8a809ae38fbf5ccf608f43ade9d71b917f4240e0a",
+        "bytes": 8386,
+        "lines": 144
+      }
+    },
+    {
+      "path": "critA/gfm_perf.mjs",
+      "source": {
+        "sha256": "93d11717a6b2dad201de4d4fbe2147896c35e29ffefd1562d0c20eed59f68fe2",
+        "bytes": 1442,
+        "lines": 22
+      },
+      "copy": {
+        "sha256": "93d11717a6b2dad201de4d4fbe2147896c35e29ffefd1562d0c20eed59f68fe2",
+        "bytes": 1442,
+        "lines": 22
+      }
+    },
+    {
+      "path": "critA/gfm.mjs",
+      "source": {
+        "sha256": "de6043152db4680b384778efe7387ab748e124f981985ee8d6a9de364d3ae4bf",
+        "bytes": 2409,
+        "lines": 40
+      },
+      "copy": {
+        "sha256": "de6043152db4680b384778efe7387ab748e124f981985ee8d6a9de364d3ae4bf",
+        "bytes": 2409,
+        "lines": 40
+      }
+    },
+    {
+      "path": "critA/gfm.txt",
+      "source": {
+        "sha256": "e493bf6a95a3d9460ec151749e18d4de48b90a1487857767c0b5f4dc57b75aef",
+        "bytes": 3067,
+        "lines": 52
+      },
+      "copy": {
+        "sha256": "e493bf6a95a3d9460ec151749e18d4de48b90a1487857767c0b5f4dc57b75aef",
+        "bytes": 3067,
+        "lines": 52
+      }
+    },
+    {
+      "path": "critA/ledger_amount.mjs",
+      "source": {
+        "sha256": "b86386fbf939679955f0d67aa8f07be8d4fc354e2dd7059aeb9bc94b977ef05a",
+        "bytes": 3043,
+        "lines": 62
+      },
+      "copy": {
+        "sha256": "b86386fbf939679955f0d67aa8f07be8d4fc354e2dd7059aeb9bc94b977ef05a",
+        "bytes": 3043,
+        "lines": 62
+      }
+    },
+    {
+      "path": "critA/ledger_check.mjs",
+      "source": {
+        "sha256": "eb0720111189e71b112e273add7f315540c8b7acca438827e118eaa68c0dcc4d",
+        "bytes": 2528,
+        "lines": 50
+      },
+      "copy": {
+        "sha256": "eb0720111189e71b112e273add7f315540c8b7acca438827e118eaa68c0dcc4d",
+        "bytes": 2528,
+        "lines": 50
+      }
+    },
+    {
+      "path": "critA/ledger_check.txt",
+      "source": {
+        "sha256": "b9191e20f3e1d57a222b6f723fb4df462926769fa6117af63dbbdb1a8c0c7778",
+        "bytes": 19023,
+        "lines": 243
+      },
+      "copy": {
+        "sha256": "b9191e20f3e1d57a222b6f723fb4df462926769fa6117af63dbbdb1a8c0c7778",
+        "bytes": 19023,
+        "lines": 243
+      }
+    },
+    {
+      "path": "critA/ledger_comma.mjs",
+      "source": {
+        "sha256": "6913a83837336581cd5b89315b9462c541972361eb0ec3079632954a9563327c",
+        "bytes": 1172,
+        "lines": 28
+      },
+      "copy": {
+        "sha256": "6913a83837336581cd5b89315b9462c541972361eb0ec3079632954a9563327c",
+        "bytes": 1172,
+        "lines": 28
+      }
+    },
+    {
+      "path": "critA/mkprobe.mjs",
+      "source": {
+        "sha256": "b4370e4a64e831275a24d44337db642de9697337757c1d4bef25520ca3f38610",
+        "bytes": 1761,
+        "lines": 31
+      },
+      "copy": {
+        "sha256": "b4370e4a64e831275a24d44337db642de9697337757c1d4bef25520ca3f38610",
+        "bytes": 1761,
+        "lines": 31
+      }
+    },
+    {
+      "path": "critA/preserve_probe.mjs",
+      "source": {
+        "sha256": "8a762de0536fa3e5a998395c9643d2ba524316dd6b9bb4af4ef3d3971b5c6428",
+        "bytes": 60025,
+        "lines": 1186
+      },
+      "copy": {
+        "sha256": "8a762de0536fa3e5a998395c9643d2ba524316dd6b9bb4af4ef3d3971b5c6428",
+        "bytes": 60025,
+        "lines": 1186
+      }
+    },
+    {
+      "path": "critA/t1probe.mjs",
+      "source": {
+        "sha256": "15c6354b7a705949910698be3a88d7cd5c1a6596e335997a2c9fd0c6f262aaf9",
+        "bytes": 5119,
+        "lines": 72
+      },
+      "copy": {
+        "sha256": "15c6354b7a705949910698be3a88d7cd5c1a6596e335997a2c9fd0c6f262aaf9",
+        "bytes": 5119,
+        "lines": 72
+      }
+    },
+    {
+      "path": "critA/t1probe.txt",
+      "source": {
+        "sha256": "f1f3997643d8edff3f760fa445dbeb389f95f9a2a9b2f71a9e8e3b637769cab9",
+        "bytes": 10070,
+        "lines": 140
+      },
+      "copy": {
+        "sha256": "f1f3997643d8edff3f760fa445dbeb389f95f9a2a9b2f71a9e8e3b637769cab9",
+        "bytes": 10070,
+        "lines": 140
+      }
+    },
+    {
+      "path": "critA/t1probe2.mjs",
+      "source": {
+        "sha256": "f56796da227dc78cf64c0a6774f07f813228ed3238445491ea5868aa36ede294",
+        "bytes": 2103,
+        "lines": 19
+      },
+      "copy": {
+        "sha256": "f56796da227dc78cf64c0a6774f07f813228ed3238445491ea5868aa36ede294",
+        "bytes": 2103,
+        "lines": 19
+      }
+    },
+    {
+      "path": "critA/t1probe2.txt",
+      "source": {
+        "sha256": "7e18768e07517a9a96d50a2063beccdc7de4f72513d07d59062f491fa77ca3ae",
+        "bytes": 2662,
+        "lines": 30
+      },
+      "copy": {
+        "sha256": "7e18768e07517a9a96d50a2063beccdc7de4f72513d07d59062f491fa77ca3ae",
+        "bytes": 2662,
+        "lines": 30
+      }
+    },
+    {
+      "path": "critA/t2probe.mjs",
+      "source": {
+        "sha256": "9ed0e60132cc6c22d32c246b8110e931537f5ebcf3e4c74ea96cf9e6ad96745d",
+        "bytes": 2959,
+        "lines": 68
+      },
+      "copy": {
+        "sha256": "9ed0e60132cc6c22d32c246b8110e931537f5ebcf3e4c74ea96cf9e6ad96745d",
+        "bytes": 2959,
+        "lines": 68
+      }
+    },
+    {
+      "path": "critA/t2probe.txt",
+      "source": {
+        "sha256": "ced74f5223de48d51c2d32d18d3e65e064d1ede5f0b313cf2f05f0e7c6de2eb0",
+        "bytes": 3007,
+        "lines": 53
+      },
+      "copy": {
+        "sha256": "ced74f5223de48d51c2d32d18d3e65e064d1ede5f0b313cf2f05f0e7c6de2eb0",
+        "bytes": 3007,
+        "lines": 53
+      }
+    },
+    {
+      "path": "critA/verify2.mjs",
+      "source": {
+        "sha256": "f62bd696d3bd01b1caaacd565ba44c67bcdb349bb966817d47a3bbdf58f89f05",
+        "bytes": 3990,
+        "lines": 60
+      },
+      "copy": {
+        "sha256": "f62bd696d3bd01b1caaacd565ba44c67bcdb349bb966817d47a3bbdf58f89f05",
+        "bytes": 3990,
+        "lines": 60
+      }
+    },
+    {
+      "path": "critA/verify2.txt",
+      "source": {
+        "sha256": "afe5172042c5fe44af35546e8bb330068a71837b4312776bcaf23af0896586aa",
+        "bytes": 1539,
+        "lines": 19
+      },
+      "copy": {
+        "sha256": "afe5172042c5fe44af35546e8bb330068a71837b4312776bcaf23af0896586aa",
+        "bytes": 1539,
+        "lines": 19
+      }
+    },
+    {
+      "path": "critA2/p1.mjs",
+      "source": {
+        "sha256": "25e1a45fd260fcbd3f949625ebf07be92f591866c100201b6e8d83865627bb24",
+        "bytes": 6759,
+        "lines": 73
+      },
+      "copy": {
+        "sha256": "25e1a45fd260fcbd3f949625ebf07be92f591866c100201b6e8d83865627bb24",
+        "bytes": 6759,
+        "lines": 73
+      }
+    },
+    {
+      "path": "critA2/p1.out",
+      "source": {
+        "sha256": "be312c67eeb8f9585d469dd3936db8f7818806ec0708b25a7cb953eab0b542e6",
+        "bytes": 10850,
+        "lines": 165
+      },
+      "copy": {
+        "sha256": "be312c67eeb8f9585d469dd3936db8f7818806ec0708b25a7cb953eab0b542e6",
+        "bytes": 10850,
+        "lines": 165
+      }
+    },
+    {
+      "path": "critA2/p2.mjs",
+      "source": {
+        "sha256": "c211b6aa6d34bf8b55f16003f04f68dfa676f8d8f5e8e45d047f4f7e95627f43",
+        "bytes": 4930,
+        "lines": 77
+      },
+      "copy": {
+        "sha256": "c211b6aa6d34bf8b55f16003f04f68dfa676f8d8f5e8e45d047f4f7e95627f43",
+        "bytes": 4930,
+        "lines": 77
+      }
+    },
+    {
+      "path": "critA2/p2.out",
+      "source": {
+        "sha256": "c19e94876f454c907a149fbc92a31654a376e82341ca19e07c1b92d5111e3ab6",
+        "bytes": 6360,
+        "lines": 132
+      },
+      "copy": {
+        "sha256": "c19e94876f454c907a149fbc92a31654a376e82341ca19e07c1b92d5111e3ab6",
+        "bytes": 6360,
+        "lines": 132
+      }
+    },
+    {
+      "path": "critA2/p3.mjs",
+      "source": {
+        "sha256": "a3842a67cbc799bce26116ee8c2eb8c89e2ea28ac0fd697c67f291714ee4e234",
+        "bytes": 5354,
+        "lines": 103
+      },
+      "copy": {
+        "sha256": "a3842a67cbc799bce26116ee8c2eb8c89e2ea28ac0fd697c67f291714ee4e234",
+        "bytes": 5354,
+        "lines": 103
+      }
+    },
+    {
+      "path": "critA2/p3a.out",
+      "source": {
+        "sha256": "19dbfbb7e0288f8f35ee94c01a3254c94831e00d035e1d630f4c1320a06d036f",
+        "bytes": 242,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "19dbfbb7e0288f8f35ee94c01a3254c94831e00d035e1d630f4c1320a06d036f",
+        "bytes": 242,
+        "lines": 2
+      }
+    },
+    {
+      "path": "critA2/p3b.out",
+      "source": {
+        "sha256": "cdf0f922df413fee4204824827e8ec9957b0260894da736d5524bd2248ee3eea",
+        "bytes": 702,
+        "lines": 4
+      },
+      "copy": {
+        "sha256": "cdf0f922df413fee4204824827e8ec9957b0260894da736d5524bd2248ee3eea",
+        "bytes": 702,
+        "lines": 4
+      }
+    },
+    {
+      "path": "critA2/p4.mjs",
+      "source": {
+        "sha256": "6d5e1d7d8a17bcd346671f9802ec0032bbf9a04c61a1f30472123e5b071424b1",
+        "bytes": 4928,
+        "lines": 104
+      },
+      "copy": {
+        "sha256": "6d5e1d7d8a17bcd346671f9802ec0032bbf9a04c61a1f30472123e5b071424b1",
+        "bytes": 4928,
+        "lines": 104
+      }
+    },
+    {
+      "path": "critA2/p4.out",
+      "source": {
+        "sha256": "ad7d837543d95323c106e0f9c25d06688ddef8b60f1d4bec36a1e6b42d09d9ea",
+        "bytes": 2088,
+        "lines": 21
+      },
+      "copy": {
+        "sha256": "ad7d837543d95323c106e0f9c25d06688ddef8b60f1d4bec36a1e6b42d09d9ea",
+        "bytes": 2088,
+        "lines": 21
+      }
+    },
+    {
+      "path": "critA2/p5.mjs",
+      "source": {
+        "sha256": "ab5d6671c13c1419879faea063918add8a03c3c242146b477f4bec5dfffd0f46",
+        "bytes": 5137,
+        "lines": 82
+      },
+      "copy": {
+        "sha256": "ab5d6671c13c1419879faea063918add8a03c3c242146b477f4bec5dfffd0f46",
+        "bytes": 5137,
+        "lines": 82
+      }
+    },
+    {
+      "path": "critA2/p5.out",
+      "source": {
+        "sha256": "e6bc09d37f6dcec87e12cecba9cdf7c3514e47207824b4af6fb74a3d37f16683",
+        "bytes": 1362,
+        "lines": 8
+      },
+      "copy": {
+        "sha256": "e6bc09d37f6dcec87e12cecba9cdf7c3514e47207824b4af6fb74a3d37f16683",
+        "bytes": 1362,
+        "lines": 8
+      }
+    },
+    {
+      "path": "critB2/f1_out.txt",
+      "source": {
+        "sha256": "b9fe582caa7e9c600238addbedb4cdcb3183d5c3cd9c6eb2a0203946c88fd159",
+        "bytes": 1413,
+        "lines": 15
+      },
+      "copy": {
+        "sha256": "b9fe582caa7e9c600238addbedb4cdcb3183d5c3cd9c6eb2a0203946c88fd159",
+        "bytes": 1413,
+        "lines": 15
+      }
+    },
+    {
+      "path": "critB2/f1_scan.txt",
+      "source": {
+        "sha256": "f8c7e534d4474a4a55b2710e6c62614a724632d0a8846a3bf491991087447acd",
+        "bytes": 56833,
+        "lines": 735
+      },
+      "copy": {
+        "sha256": "f8c7e534d4474a4a55b2710e6c62614a724632d0a8846a3bf491991087447acd",
+        "bytes": 56833,
+        "lines": 735
+      }
+    },
+    {
+      "path": "critB2/f1.mjs",
+      "source": {
+        "sha256": "3ec5adb9b43b71f03428932ce91e9f39d547f70fa35071920e1e1bfe6ef81cc3",
+        "bytes": 5779,
+        "lines": 113
+      },
+      "copy": {
+        "sha256": "3ec5adb9b43b71f03428932ce91e9f39d547f70fa35071920e1e1bfe6ef81cc3",
+        "bytes": 5779,
+        "lines": 113
+      }
+    },
+    {
+      "path": "critB2/p1.mjs",
+      "source": {
+        "sha256": "4d6ed1774176260a4654026c7a725cb76d39a48caf87b070d4de017439cdf8e3",
+        "bytes": 3252,
+        "lines": 44
+      },
+      "copy": {
+        "sha256": "4d6ed1774176260a4654026c7a725cb76d39a48caf87b070d4de017439cdf8e3",
+        "bytes": 3252,
+        "lines": 44
+      }
+    },
+    {
+      "path": "critB2/p1.out",
+      "source": {
+        "sha256": "c22602df01d52bd9a76e8586c3ff91d8a352a4a7fb4f2655c72556ab7d4c0ef1",
+        "bytes": 3371,
+        "lines": 43
+      },
+      "copy": {
+        "sha256": "c22602df01d52bd9a76e8586c3ff91d8a352a4a7fb4f2655c72556ab7d4c0ef1",
+        "bytes": 3371,
+        "lines": 43
+      }
+    },
+    {
+      "path": "critB3/p1.mjs",
+      "source": {
+        "sha256": "74a83d6cd588f349e0d022d220b42b7110997fadffaca5a14f15f64e3d4c8c11",
+        "bytes": 1848,
+        "lines": 26
+      },
+      "copy": {
+        "sha256": "74a83d6cd588f349e0d022d220b42b7110997fadffaca5a14f15f64e3d4c8c11",
+        "bytes": 1848,
+        "lines": 26
+      }
+    },
+    {
+      "path": "critB3/p1.out",
+      "source": {
+        "sha256": "2483b634f1743d63f5b2e278108d358d894b368bb02e8db924dfa098e0d53749",
+        "bytes": 1773,
+        "lines": 26
+      },
+      "copy": {
+        "sha256": "2483b634f1743d63f5b2e278108d358d894b368bb02e8db924dfa098e0d53749",
+        "bytes": 1773,
+        "lines": 26
+      }
+    },
+    {
+      "path": "critB3/p2.mjs",
+      "source": {
+        "sha256": "b1a93f8752387110697f5d26193cde2b4d1c45a9bc171c202608cea23be32500",
+        "bytes": 3419,
+        "lines": 68
+      },
+      "copy": {
+        "sha256": "b1a93f8752387110697f5d26193cde2b4d1c45a9bc171c202608cea23be32500",
+        "bytes": 3419,
+        "lines": 68
+      }
+    },
+    {
+      "path": "critB3/p2.out",
+      "source": {
+        "sha256": "0e0fcd51705419127ea4404539d25c73296fa1a100cd5ececa8f7f3879e67f9c",
+        "bytes": 502,
+        "lines": 10
+      },
+      "copy": {
+        "sha256": "0e0fcd51705419127ea4404539d25c73296fa1a100cd5ececa8f7f3879e67f9c",
+        "bytes": 502,
+        "lines": 10
+      }
+    },
+    {
+      "path": "critB3/p3.mjs",
+      "source": {
+        "sha256": "b04335d93d01764b0215adcf90922ce7d651478086e38ec5c3219351d4fbdd2f",
+        "bytes": 4838,
+        "lines": 92
+      },
+      "copy": {
+        "sha256": "b04335d93d01764b0215adcf90922ce7d651478086e38ec5c3219351d4fbdd2f",
+        "bytes": 4838,
+        "lines": 92
+      }
+    },
+    {
+      "path": "critB3/p3.out",
+      "source": {
+        "sha256": "266aaecc17aa16a20b937feb57addf911f035f125ec0d37d64a5eb99454d9b16",
+        "bytes": 5774,
+        "lines": 63
+      },
+      "copy": {
+        "sha256": "266aaecc17aa16a20b937feb57addf911f035f125ec0d37d64a5eb99454d9b16",
+        "bytes": 5774,
+        "lines": 63
+      }
+    },
+    {
+      "path": "critB3/p4.mjs",
+      "source": {
+        "sha256": "f5d14e71c471c7f18cec004aa48f826a4c60cafc6e73b67028b4c4d798f0d7a5",
+        "bytes": 1508,
+        "lines": 14
+      },
+      "copy": {
+        "sha256": "f5d14e71c471c7f18cec004aa48f826a4c60cafc6e73b67028b4c4d798f0d7a5",
+        "bytes": 1508,
+        "lines": 14
+      }
+    },
+    {
+      "path": "critB3/p4.out",
+      "source": {
+        "sha256": "bd306e4e180bec8dcf16fac694cc9032f98ae2fec0a591a30b7d5ad09d6741d5",
+        "bytes": 1102,
+        "lines": 15
+      },
+      "copy": {
+        "sha256": "bd306e4e180bec8dcf16fac694cc9032f98ae2fec0a591a30b7d5ad09d6741d5",
+        "bytes": 1102,
+        "lines": 15
+      }
+    },
+    {
+      "path": "critB3/p5.mjs",
+      "source": {
+        "sha256": "2294ba1de78bba8ef2da9ce2c2a21327ee15ea659d5c3d7a0d7a55b2f9ea8762",
+        "bytes": 2790,
+        "lines": 36
+      },
+      "copy": {
+        "sha256": "2294ba1de78bba8ef2da9ce2c2a21327ee15ea659d5c3d7a0d7a55b2f9ea8762",
+        "bytes": 2790,
+        "lines": 36
+      }
+    },
+    {
+      "path": "critB3/p5.out",
+      "source": {
+        "sha256": "c18b06e73c7c6508c24536c625ae02a1569f18c5b5d5cdcdece7051281177e5a",
+        "bytes": 232,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "c18b06e73c7c6508c24536c625ae02a1569f18c5b5d5cdcdece7051281177e5a",
+        "bytes": 232,
+        "lines": 2
+      }
+    },
+    {
+      "path": "critA3/gen_col_mixed.txt",
+      "source": {
+        "sha256": "f43af7ed0398ceed244aa300bc155e20befb33390cdaf50bbce72ca7c44a1a78",
+        "bytes": 212,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "f43af7ed0398ceed244aa300bc155e20befb33390cdaf50bbce72ca7c44a1a78",
+        "bytes": 212,
+        "lines": 2
+      }
+    },
+    {
+      "path": "critA3/gen_col_mixed300.txt",
+      "source": {
+        "sha256": "2f5c43f74b33fda7f3148c532a86205f8dc04f498f2e7a7e0d2783527e171058",
+        "bytes": 215,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "2f5c43f74b33fda7f3148c532a86205f8dc04f498f2e7a7e0d2783527e171058",
+        "bytes": 215,
+        "lines": 2
+      }
+    },
+    {
+      "path": "critA3/gen_col_uni.txt",
+      "source": {
+        "sha256": "a735f95f8338c408627c58a22e6c0097019cda6e456371bcbb2dca503fc2eb3d",
+        "bytes": 849,
+        "lines": 14
+      },
+      "copy": {
+        "sha256": "a735f95f8338c408627c58a22e6c0097019cda6e456371bcbb2dca503fc2eb3d",
+        "bytes": 849,
+        "lines": 14
+      }
+    },
+    {
+      "path": "critA3/gen_col_uni300.txt",
+      "source": {
+        "sha256": "1f058bd14c8820a791a633b9e49b24b8040cbffb4348bc730287b65eb4bd39d6",
+        "bytes": 1648,
+        "lines": 26
+      },
+      "copy": {
+        "sha256": "1f058bd14c8820a791a633b9e49b24b8040cbffb4348bc730287b65eb4bd39d6",
+        "bytes": 1648,
+        "lines": 26
+      }
+    },
+    {
+      "path": "critA3/gen_find.txt",
+      "source": {
+        "sha256": "d895e2546baf84cc43aa792135d653a8e55187ba59e76c332f8495bcd9c805cf",
+        "bytes": 1817,
+        "lines": 27
+      },
+      "copy": {
+        "sha256": "d895e2546baf84cc43aa792135d653a8e55187ba59e76c332f8495bcd9c805cf",
+        "bytes": 1817,
+        "lines": 27
+      }
+    },
+    {
+      "path": "critA3/gen_size.txt",
+      "source": {
+        "sha256": "d0834b41449799861006c79ae3288e1d754591cf2249f6e0271bb4dd5e5c3a19",
+        "bytes": 292,
+        "lines": 3
+      },
+      "copy": {
+        "sha256": "d0834b41449799861006c79ae3288e1d754591cf2249f6e0271bb4dd5e5c3a19",
+        "bytes": 292,
+        "lines": 3
+      }
+    },
+    {
+      "path": "critA3/gen.mjs",
+      "source": {
+        "sha256": "7abb305070447e7be3b358e5111538f1b771aa6d7b7baacae1ac1aab9e3f58ac",
+        "bytes": 6856,
+        "lines": 122
+      },
+      "copy": {
+        "sha256": "7abb305070447e7be3b358e5111538f1b771aa6d7b7baacae1ac1aab9e3f58ac",
+        "bytes": 6856,
+        "lines": 122
+      }
+    },
+    {
+      "path": "critA3/gen2_cycle.txt",
+      "source": {
+        "sha256": "5aafb1848e67469ea123f68999965d02575b30d76296887e53200d226cbf31d0",
+        "bytes": 443,
+        "lines": 5
+      },
+      "copy": {
+        "sha256": "5aafb1848e67469ea123f68999965d02575b30d76296887e53200d226cbf31d0",
+        "bytes": 443,
+        "lines": 5
+      }
+    },
+    {
+      "path": "critA3/gen2_sets.txt",
+      "source": {
+        "sha256": "657a4638cc34e0cc29495ed58949e5464c7ec249b90b01a071a303f1c7eed657",
+        "bytes": 503,
+        "lines": 8
+      },
+      "copy": {
+        "sha256": "657a4638cc34e0cc29495ed58949e5464c7ec249b90b01a071a303f1c7eed657",
+        "bytes": 503,
+        "lines": 8
+      }
+    },
+    {
+      "path": "critA3/gen2.mjs",
+      "source": {
+        "sha256": "776ac26af127dd5794baffdaa4058caa354e0f7ae209c26b1f3a034b922fd47d",
+        "bytes": 1938,
+        "lines": 36
+      },
+      "copy": {
+        "sha256": "776ac26af127dd5794baffdaa4058caa354e0f7ae209c26b1f3a034b922fd47d",
+        "bytes": 1938,
+        "lines": 36
+      }
+    },
+    {
+      "path": "critA3/ledger3.mjs",
+      "source": {
+        "sha256": "c974c447219f0793cc0196a22d0c391becaee8cca639e3b1d006eb352bb542c9",
+        "bytes": 4726,
+        "lines": 85
+      },
+      "copy": {
+        "sha256": "c974c447219f0793cc0196a22d0c391becaee8cca639e3b1d006eb352bb542c9",
+        "bytes": 4726,
+        "lines": 85
+      }
+    },
+    {
+      "path": "critA3/ledger3.txt",
+      "source": {
+        "sha256": "ee2b30099146b67fefe0a0cfed77ee6427446b5cd52b68ea387efc1cdf963ced",
+        "bytes": 218,
+        "lines": 2
+      },
+      "copy": {
+        "sha256": "ee2b30099146b67fefe0a0cfed77ee6427446b5cd52b68ea387efc1cdf963ced",
+        "bytes": 218,
+        "lines": 2
+      }
+    },
+    {
+      "path": "critA3/o_dump.mjs",
+      "source": {
+        "sha256": "07a7dc91f0723095d9e0df2e2f3b3f41e975a0991fbbabd5b68673c2fb6c6bb5",
+        "bytes": 1266,
+        "lines": 27
+      },
+      "copy": {
+        "sha256": "07a7dc91f0723095d9e0df2e2f3b3f41e975a0991fbbabd5b68673c2fb6c6bb5",
+        "bytes": 1266,
+        "lines": 27
+      }
+    },
+    {
+      "path": "critA3/o_dump.txt",
+      "source": {
+        "sha256": "6ca6f96d90b94eebbce3daa4c59302d27ebad1aabe84e1b51ba33ef327c2e826",
+        "bytes": 5548,
+        "lines": 98
+      },
+      "copy": {
+        "sha256": "6ca6f96d90b94eebbce3daa4c59302d27ebad1aabe84e1b51ba33ef327c2e826",
+        "bytes": 5548,
+        "lines": 98
+      }
+    },
+    {
+      "path": "critA3/p_t1.mjs",
+      "source": {
+        "sha256": "69516ec1d9b33b4b4c9100b903f1fd64924e58cb3d2c0b5247b6f2c267e4359c",
+        "bytes": 5009,
+        "lines": 61
+      },
+      "copy": {
+        "sha256": "69516ec1d9b33b4b4c9100b903f1fd64924e58cb3d2c0b5247b6f2c267e4359c",
+        "bytes": 5009,
+        "lines": 61
+      }
+    },
+    {
+      "path": "critA3/p_t1.out",
+      "source": {
+        "sha256": "96c8c82ee69990ade66f0a73a41ec0833e421825281196d1077201a73bd9a488",
+        "bytes": 6903,
+        "lines": 114
+      },
+      "copy": {
+        "sha256": "96c8c82ee69990ade66f0a73a41ec0833e421825281196d1077201a73bd9a488",
+        "bytes": 6903,
+        "lines": 114
+      }
+    },
+    {
+      "path": "critA3/p_t2.mjs",
+      "source": {
+        "sha256": "519ce7ce80f5d621d21a393f2e6c744a72efb1cc856ae233933c4613ae6035d3",
+        "bytes": 2075,
+        "lines": 33
+      },
+      "copy": {
+        "sha256": "519ce7ce80f5d621d21a393f2e6c744a72efb1cc856ae233933c4613ae6035d3",
+        "bytes": 2075,
+        "lines": 33
+      }
+    },
+    {
+      "path": "critA3/p_t2.out",
+      "source": {
+        "sha256": "3ff7c870a428a86c320b6573202e798b4bcde1889eb80feeeaaa8586689ac43c",
+        "bytes": 1724,
+        "lines": 22
+      },
+      "copy": {
+        "sha256": "3ff7c870a428a86c320b6573202e798b4bcde1889eb80feeeaaa8586689ac43c",
+        "bytes": 1724,
+        "lines": 22
+      }
+    },
+    {
+      "path": "rev_astra/result.md",
+      "source": {
+        "sha256": "2520199dbbe0e089f0bb8bfdb547e467e9a818b0b3a3e51ff11836e575cf0896",
+        "bytes": 7325,
+        "lines": 58
+      },
+      "copy": {
+        "sha256": "2520199dbbe0e089f0bb8bfdb547e467e9a818b0b3a3e51ff11836e575cf0896",
+        "bytes": 7325,
+        "lines": 58
+      }
+    },
+    {
+      "path": "rev2_astra/result.md",
+      "source": {
+        "sha256": "22d345acc0b068490c30e88c622f48ba6b0f161ee15d4e61a8ebbaaec193e210",
+        "bytes": 6748,
+        "lines": 32
+      },
+      "copy": {
+        "sha256": "22d345acc0b068490c30e88c622f48ba6b0f161ee15d4e61a8ebbaaec193e210",
+        "bytes": 6748,
+        "lines": 32
+      }
+    }
+  ],
+  "contracts": [
+    {
+      "path": "fixed/cases.json",
+      "sha256": "84392591652f6e30e95b21fce8c22196fc4e85f4d62a386c9ef5e4599fea1cab",
+      "bytes": 172396,
+      "lines": 7270
+    },
+    {
+      "path": "generated/shards-quick.json",
+      "sha256": "acb8843b1f58e478cebf01c1bba09febab4291847de5360d33f6b89696473ebf",
+      "bytes": 24780,
+      "lines": 504
+    },
+    {
+      "path": "generated/shards.json",
+      "sha256": "e04a3ee8c4c79454bb6bd7927ecb99402495b3e85a63de3fa2b1495afaaeae92",
+      "bytes": 183357,
+      "lines": 3771
+    },
+    {
+      "path": "generators/index.json",
+      "sha256": "9bf2a70c4c05f9f1e47be33ca47ce9cbedd22e1212d0a657ae83986f96c2c2ab",
+      "bytes": 1511,
+      "lines": 50
+    },
+    {
+      "path": "oracle/fixed-cases.json",
+      "sha256": "7c721533bb6acca4455093e5409bd7b9edf626c71fafe48c2dbb8d35d1e03ccf",
+      "bytes": 311731,
+      "lines": 17931
+    },
+    {
+      "path": "oracle/fixed-ledger.json",
+      "sha256": "de7e26a50d8249ccf2c891ab6a2e97947afb96102291cd16a02d0b170c181da9",
+      "bytes": 26700,
+      "lines": 1951
+    },
+    {
+      "path": "../gate/generated-judge.mjs",
+      "sha256": "931eb62a8ca26793c9ecdecb49cbed328f952ace0a64ede74d4baa0dec33db5c"
+    },
+    {
+      "path": "../gate/generated-replay.mjs",
+      "sha256": "4fb669c73be00ef5a492edaf30aeb5d3475346b80ef13cef1ccfbe5eae0f42e9"
+    },
+    {
+      "path": "../gate/generated.mjs",
+      "sha256": "c9e2c30d7b978756451f9773d5ae3fffb80dd09be3f3757a7938444958e0fd44"
+    },
+    {
+      "path": "../gate/history.mjs",
+      "sha256": "dc1d3ba3d710503fb21fee4a58950650500fefeff012d3d93035804d60a8ebaf"
+    }
+  ],
+  "planned": {
+    "quick": {
+      "shards": 49,
+      "rows": 1973
+    },
+    "full": {
+      "shards": 346,
+      "rows": 2276125
+    }
+  }
+}

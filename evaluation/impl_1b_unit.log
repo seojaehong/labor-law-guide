@@ -1,0 +1,1279 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+stderr | tests/unit/case-annotation-rendering.test.ts > case detail path > handles incomplete encoding in a route parameter before the database lookup
+Invalid case path { stage: 'decode', pathBytes: 439 }
+
+stderr | tests/unit/case-annotation-rendering.test.ts > case detail path > handles incomplete encoding in a route parameter before the database lookup
+Invalid case path { stage: 'decode', pathBytes: 439 }
+
+ ✓ tests/unit/leave-excel-timezones.test.ts (3 tests) 9129ms
+     ✓ preserves date-only cells in UTC  2210ms
+     ✓ preserves date-only cells in Asia/Seoul  2582ms
+     ✓ preserves date-only cells in America/Los_Angeles  4334ms
+ ✓ tests/unit/nhis-forms.test.ts (33 tests) 10085ms
+     ✓ 상실 신고서 + 확인서 = 2쪽, 값이 글자로 들어 있다, 1MB 이하  2286ms
+     ✓ 취득 신고서 + 확인서 = 2쪽  2432ms
+     ✓ 확인서 칸을 넘는 사유는 잘라 내지 않고 거부한다  719ms
+     ✓ 조합형(NFD)으로 들어온 이름도 완성형으로 싣는다  1939ms
+     ✓ 원본 크기 도장 그림을 그대로 넣으면 한도 초과로 알린다  1203ms
+     ✓ 줄인 도장(300px)이면 한도 안이다  632ms
+     ✓ 출력 PDF 에 실린 글꼴 — 쓴 글자의 윤곽이 비어 있지 않다  681ms
+ ✓ tests/unit/nosa-council-forms.test.ts (32 tests) 9910ms
+     ✓ PDF 로 그려진다(글꼴에 없는 글자 없음)  9622ms
+ ✓ tests/unit/office-pptx-design-p2.test.ts (104 tests) 9583ms
+     ✓ 글꼴 기본은 맑은 고딕  332ms
+     ✓ 모든 덱 결론 제목 — 숫자는 입력에서 센 수·입력 글의 수뿐, 백분율·평가어 없음  743ms
+ ✓ tests/unit/severance-validation.test.ts (31 tests) 13923ms
+     ✓ accepts a normal input (commas allowed)  304ms
+     ✓ impossible end date → message on the offending field  410ms
+     ✓ impossible start date → message on the offending field  304ms
+     ✓ last working day before start → message on the offending field  329ms
+     ✓ wage abc → message on the offending field  377ms
+     ✓ all wages zero → message on the offending field  320ms
+     ✓ ignores the hidden 4th period when the retirement date is the 1st (3 periods)  763ms
+     ✓ accepts a last working day equal to the hire date (one day of work, as /exit does)  380ms
+     ✓ checks the manual retirement tax only when 자동 is off  822ms
+     ✓ has no forced average/ordinary choice  886ms
+     ✓ stops when a 중간정산 amount is entered and points to the day after settlement as the start date  1336ms
+     ✓ leaves non-numeric money text as typed instead of turning it into 0 on blur  907ms
+     ✓ does not restore or migrate unmarked v3·v4 values and removes them on load  414ms
+     ✓ validates the new fields  3117ms
+     ✓ subtracts the excluded days: 6,200,000 ÷ (92 − 30) × 30 = 3,000,000 (2,021,739 without)  1082ms
+     ✓ says 지급 대상 아님 under 15 hours and 판정하지 않음 when blank  893ms
+ ✓ tests/unit/nosa-council-rules-template.test.ts (31 tests) 11498ms
+     ✓ PDF(①②③ 원문자 포함)·한글로 그려진다  11411ms
+ ✓ tests/unit/office-pptx-design-decks.test.ts (56 tests) 11269ms
+     ✓ education · quiet  316ms
+     ✓ pre · quiet  337ms
+     ✓ pre · field  338ms
+     ✓ 긴 글 — 말줄임 없이 원문 전부, 장을 나누거나 칸을 늘린다  2167ms
+     ✓ 라이브러리 입구에서 DESIGN_DECK_KINDS · DesignDeckKind 로 이름이 겹치지 않게 내보낸다  3075ms
+ ✓ tests/unit/office-pptx-design-overflow.test.ts (134 tests) 11845ms
+     ✓ consulting A4 — 대책 80자 20건  327ms
+ ❯ tests/unit/laws-matcher-parity.test.ts (9 tests | 7 failed) 1951ms
+     × general leave alone cannot satisfy an anchored rule 979ms
+     × reference to a different article cannot supply evidence 191ms
+     × reference-only body has no independent scheme evidence 171ms
+     × bracket title and spacing preserve the same article 149ms
+     × square title preserves the same article 153ms
+     × 부정문 시나리오 — 리뷰어 재현 문장 전부 TS·파이썬 같은 판정 141ms
+     × normalizes middle-dot variants identically without adding legal synonyms 158ms
+     ✓ period UI does not pass an unrelated whole-document keyword fallback 6ms
+     ✓ period UI and direct/Python check agree on cross-reference false pass 1ms
+ ✓ tests/unit/exit-check-demo-only.test.ts (46 tests) 8043ms
+     ✓ run 모듈의 내보내기는 정확히 runScenario 와 SCENARIO_IDS 다(바이트·파일·문자열을 받는 내보내기가 없다)  4038ms
+     ✓ src/ 에서 입구 폴더로 들어가는 가져오기는 types(누구나)·run(src/app/exit-employer/check 만)·samples·allowlist(run.ts 만)뿐이다 — 선행 조건: 법률·개인정보 검토(계획 【C】), 조각 5, 결정 B5~B8  2901ms
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: annual-leave-edges.test
+annual-leave-edges: 4건 통과
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: annual-leave.crosscheck
+annual-leave.crosscheck: 8건 TS=PY 일치
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-advanced.test
+leave-advanced: 9건 통과 (출근율 4 · 비례부여 3 · 시효가드 2)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-adversarial.test
+leave-adversarial: 15건 통과 (검수 지적 + 자체 발견 + 경계값)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-guardrails.test
+leave-guardrails: 10건 통과 (제우스 출시 게이트)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-ledger.crosscheck
+leave-ledger.crosscheck: 7건 통과 (근로기준과-5802 실사례 79일·62일·26일 포함)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-settlement-textbook.test
+  ✅ 교재 (가) · 2024-07-01 입사 → 2025-07-31 퇴사 → 입사일 기준 26일
+  ✅ 교재 ② · 2024-07-01 입사 → 2025-06-30 퇴사 → 입사일 기준 11일
+  ✅ 교재 ③ · 2024-07-01 입사 → 2025-01-31 퇴사 → 입사일 기준 6일
+  ✅ 교재 ③ · 재산정 규정이 있으면 6일로 내려간다
+  ✅ 교재 ③ · 재산정 규정이 없으면 13.5일을 그대로 준다
+  ✅ 미입력을 0 으로 읽지 않는다 — 입사일·퇴사일만 넣으면 확정하지 않는다
+  ✅ 0 을 직접 넣은 것은 미입력과 다르게 계산한다
+  ✅ 1년 이상 근속 · 신법 시기 → 첫해 11일을 날짜로 포함한다(묻지 않는다)
+  ✅ 1년 미만 근속은 묻지 않고 항상 월차를 포함한다
+leave-settlement-textbook: 10건 통과 (최영우 산정 예 (가)·②·③ + 미입력/월차 경계)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-usage.test
+leave-usage: 8건 통과
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-workspaces.test
+  ✅ 사업장이 없으면 빈 목록이고 활성도 없다
+  ✅ 만들면 그것이 활성이 된다
+  ✅ 이름이 빈 사업장은 만들지 않는다
+  ✅ 자문사 여러 개를 오갈 수 있다
+  ✅ 없는 사업장으로는 전환되지 않는다
+  ✅ 이름을 바꿀 수 있고 빈 이름으로는 안 바뀐다
+  ✅ 기본은 기억하지 않는다 — 명부가 sessionStorage 에만 있다
+  ✅ 기억하기를 켜면 명부가 localStorage 로 옮겨지고 세션에서 지워진다
+  ✅ 기억하기를 끄면 다시 세션으로 돌아오고 브라우저에서 지워진다
+  ✅ 사업장 목록·역할에는 사람 정보가 없다
+  ✅ 쓰기는 덮어쓰기다 — 앞의 목록이 남지 않는다
+  ✅ 타이핑 중간 상태가 쌓이지 않는다 (홍 → 홍길 → 홍길동)
+  ✅ 같은 사람이 두 줄이면 하나로, 동명이인은 입사일로 갈린다
+  ✅ 형식이 깨진 것은 버린다
+  ✅ 허용한 칸만 저장 — 주민번호·생년월일·주소·연락처는 버린다
+  ✅ 계약 조건이 없는 사람은 terms 칸 자체가 없다 (옛 형식 그대로)
+  ✅ 저장된 계약 조건이 손상돼 있으면 그 칸만 버린다
+  ✅ 연차 화면이 명부를 통째로 덮어써도 계약서에서 넣은 조건은 남는다
+  ✅ 이름이나 입사일이 바뀐 사람은 새 사람이다 — 이전 조건을 물려받지 않는다
+  ✅ setMembers 가 돌려준 값과 저장소에서 다시 읽은 값이 같다 (연차 화면 「저장됨」 표시)
+  ✅ upsertMember — 같은 사람이면 조건을 새 값으로 바꾸고, 없으면 더한다
+  ✅ upsertMember — 형식이 깨진 사람은 넣지 않는다
+  ✅ upsertMember 도 기본은 sessionStorage 에만 쓴다
+  ✅ 기억하기를 켜고 꺼도 계약 조건이 따라간다
+  ✅ updateWorkspace — 대표자·5명 이상 여부를 넣고, 대표자를 비우면 그 칸을 지운다
+  ✅ 기억하기 꺼진 사업장의 대표자명은 localStorage 원문 어디에도 없다
+  ✅ 대표자명도 기억하기를 켜면 localStorage 로, 끄면 sessionStorage 로 옮겨진다
+  ✅ 사업장을 지우거나 전부 지우면 두 저장소에 details 가 없다
+  ✅ 사업장 선택 칸 — 없어도 읽고, 모르는 값이면 그 칸만 버리고 사업장은 지킨다
+  ✅ 목록에 남은 옛 ownerName 칸은 읽지 않는다(이 브랜치에서만 생긴 값)
+  ✅ 이미 기억된 명부(옛 형식)가 키 그대로 읽힌다
+  ✅ 저장된 값이 손상돼 있어도 터지지 않는다
+  ✅ 사업장마다 명부가 따로다
+  ✅ 사업장을 지우면 명부도 양쪽 저장소에서 사라진다
+  ✅ 활성 사업장을 지우면 남은 것으로 넘어간다
+  ✅ 전부 지우기 — 목록·역할·명부가 모두 사라진다 (공용 PC 비상 버튼)
+  ✅ 역할은 두 값만 받는다
+  ✅ 바뀔 때 같은 탭에 알린다
+  ✅ 서버 전송 코드가 없다
+  ✅ 명부를 localStorage 에 쓰는 것은 remember 를 거쳐야만 가능하다
+leave-workspaces: 40건 통과 (사업장 분리·저장소 전환·덮어쓰기·개인정보 최소화·사업장 카드 계약 조건)
+
+ ✓ tests/unit/contract-write-check.test.ts (43 tests) 5738ms
+     ✓ 주 6·7일 × 종료시각 × 휴게 × 공휴일 일수 × 월급·시급 — 작성기가 만든 계약서에 OT-COVER 위반이 없다  5638ms
+ ✓ tests/unit/nosa-council-meeting-docs.test.ts (20 tests) 4076ms
+     ✓ PDF·한글로 그려진다  4045ms
+ ✓ tests/unit/contract-minwage-boundary-261122.test.ts (37 tests) 6018ms
+     ✓ 주 20H — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  703ms
+     ✓ 주 22.5H — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  682ms
+     ✓ 주 21H 3일 — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  875ms
+     ✓ 주 40H 6일(점검 경계 202.78H) — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  1041ms
+     ✓ 주 40H 6일(작성 경계 209H) — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  906ms
+     ✓ 주 40H 5일 — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  744ms
+     ✓ 주 20H 100원 올림 — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  745ms
+ ✓ tests/unit/case-annotation-rendering.test.ts (17 tests) 14554ms
+     ✓ classifies wrong status as a lookup failure and logs only its context  14094ms
+ ✓ tests/unit/severance-g4-261126.test.ts (17 tests) 4697ms
+     ✓ 웹: 임금 칸 기본값은 빈칸이고, 일수만 넣으면 그 칸에서 멈춘다 · 0 을 넣으면 통과  1178ms
+     ✓ 웹: 검증을 거치지 않고 계산해도 엔진이 멈춘다(빈칸을 0 으로 넘기지 않는다)  305ms
+     ✓ 웹: 그 기간 임금이 월급여 합계와 같으면 멈춘다  581ms
+     ✓ 1년 미만: 산정서에 「1년 미만이라 지급 대상이 아닙니다」  373ms
+     ✓ 시간을 비우면 산정서를 만들지 않는다 — 계산이 질문으로 멈춘다  305ms
+     ✓ 주 15시간·1년 이상이면 산정서는 종전 그대로(실수령 퇴직금, 알림 없음)  568ms
+     ✓ 상태줄(aria-live)도 같은 말을 한다 — 「계산했습니다」로 시작  789ms
+Estimating resolution as 224
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 서식이 실제 xlsx 로 만들어지고 다시 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식을 그대로 올리면 예시 3명이 잡힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식을 받자마자 그대로 올려도 읽지 못한 줄이 0건
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 안내는 둘째 시트에 있고 첫 시트에 섞이지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식의 제목·안내 줄이 직원으로 잡히지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 대장값은 null 로 남는다 (0 이 되지 않는다)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식으로 계산한 값이 근로기준법 제60조와 맞는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 중간 열이 비어도 열 위치가 밀리지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 열 이름이 달라도 매핑으로 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 엑셀 날짜 셀(Date)이 UTC 날짜로 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 제목줄이 없는 파일도 첫 사람을 잃지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 첫 직원의 날짜 오타가 그 사람만 문제로 남고 제목 오판을 만들지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 줄과 완전히 빈 시트를 구분한다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 수식 셀은 계산값으로 읽는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ '미확인' 같은 글자는 0 이 아니라 원문으로 남는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+leave-xlsx-roundtrip: 16건 통과 (실제 xlsx 바이트 왕복 — 서식·열밀림·날짜셀·빈칸)
+
+ ✓ tests/unit/leave-source.test.ts (10 tests) 4790ms
+   ✓ SafeClaw original assertions: leave-xlsx-roundtrip.test  4169ms
+ ✓ tests/unit/nosa-council-election-docs.test.ts (22 tests) 20594ms
+     ✓ 전부 PDF·한글로 그려지고 금지어·주민등록번호가 없다  20530ms
+ ✓ tests/unit/office-pptx-design-options.test.ts (18 tests) 4287ms
+     ✓ 전파·회의 덱 도구의 의견(opinions) 설명에 「낸 사람은 역할만 적고 실명은 적지 않는다」  1419ms
+     ✓ 루트 zod 4·루트 SDK 에서도 tools/list 가 되고 enum 은 보이는 둘 — catch 함수는 ctx 없이 불려도 던지지 않는다  1958ms
+     ✓ 실제 서버로 부르면 숨김 이름은 그대로 만들고 · 없는 이름·문자열 아닌 값은 입력 오류(보이는 둘만 안내)  571ms
+ ✓ tests/unit/office-pptx-g4.test.ts (92 tests) 5664ms
+     ✓ 개수 상한을 넘으면 INVALID_ARGS — TBM 작업 100·작업당 위험 200·질문 10·근거 5000  473ms
+     ✓ 나눌 행이 200행을 넘으면 WORKLOAD_TOO_LARGE(파일 없음)  490ms
+     ✓ 교안 E2 재해 유형(입력 글이 id)이 길어도 경고는 입력만큼 길어지지 않는다  609ms
+ ✓ tests/unit/office-pptx-site-photos.test.ts (43 tests) 6087ms
+     ✓ 기본 — 신규·변경 위험요인 사진만, 두 장씩, 대체 텍스트 「현장 사진 — 〈위험〉」  337ms
+     ✓ TBM·교안·회의 사전 — 덱 안 모든 항목에 마커 글이 없다  775ms
+     ✓ 사진 아래 굵은 줄의 위 끝 ≥ 그림 아래 끝(기본·quiet, TBM·교안·회의 사전)  596ms
+     ✓ 기본 2판 + 프리셋 5종 × 2판형 — 작업 이름·장소 40·300자  958ms
+ ✓ tests/unit/contract-write-offline.test.ts (18 tests) 4371ms
+ ✓ tests/unit/office-pptx-design-special.test.ts (85 tests) 21620ms
+     ✓ designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과 의견 장 생략도 본다 · 빈 기한만으로는 떨어뜨리지 않는다  12555ms
+     ✓ editorial 4건 = 3A · 5건 = 3C(한 장) · 8건 한 장 · 9건 두 장, 위험 글은 전 장 합쳐 한 번  445ms
+     ✓ editorial 16:9 위험 글 300자 · 등급 글 긴 것 — 3A·3C 장 안·바닥줄 위  386ms
+     ✓ editorial A4 위험 글 300자 · 등급 글 긴 것 — 3A·3C 장 안·바닥줄 위  314ms
+     ✓ consulting 4건 = 3A · 5건 = 3C(한 장) · 8건 한 장 · 9건 두 장, 위험 글은 전 장 합쳐 한 번  425ms
+     ✓ consulting 16:9 위험 글 300자 · 등급 글 긴 것 — 3A·3C 장 안·바닥줄 위  514ms
+stderr | tests/unit/severance-r2-261127.test.ts > R11 — excluded_wage: null 은 빈칸이다(0 이 아니다) > API: 400 과 같은 안내, 숫자 0 을 넣으면 200·16,898,116원
+[tool-usage] write unavailable
+
+ ✓ tests/unit/office-pptx-photos-deck.test.ts (20 tests) 3059ms
+     ✓ 원본 비율 그대로(기본 판·프리셋 판) — 세로 1:3 JPEG·가로 3:1 PNG  773ms
+Estimating resolution as 224
+ ✓ tests/unit/nosa-council-tool.test.ts (34 tests) 24806ms
+     ✓ 서류를 PDF·한글로 만들고, 만들지 않은 서류와 날인할 곳을 알린다  15995ms
+     ✓ 정족수 미달이면 알린다  360ms
+     ✓ 회의록 — 별지 제3호서식·상세 회의록을 PDF·한글로, 같은 이름의 .json(구조화 원본)을 옆에 둔다  1624ms
+     ✓ 일곱 서류를 PDF·한글로 — 날짜는 일정역산, 후보 3·정원 3 이면 찬반형 투표용지  5809ms
+ ✓ tests/unit/office-pptx-residual.test.ts (41 tests) 3235ms
+     ✓ pre — A4·16:9·design: undefined  643ms
+     ✓ meeting-pre: 1~5 정수 둘 다 주면 받고, 덱 출력은 칸 없는 입력과 같다(아직 그리지 않는다)  429ms
+ ✓ tests/unit/hwp-editor-worker.test.ts (8 tests) 3136ms
+   ✓ issues identical cards, cell locations and privacy stops across the actual bundled worker boundary  3033ms
+ ✓ tests/unit/prose-rewrite.test.ts (41 tests) 22931ms
+     ✓ 40만 자 × 2(문장 일부만 바꿈·통째로 다름·긴 한 줄·닫히지 않는 따옴표)도 빨리 끝난다  22456ms
+ ✓ tests/unit/office-pptx-photo.test.ts (33 tests) 3714ms
+     ✓ 통과한 사진은 디코더가 연다 — 무작위 변형(시드 고정) 각 300개, 통과 ⇒ sharp(failOn none) 가 연다  1229ms
+     ✓ JPEG ICC APP2 — 조각 번호·총수 확인, 선언 크기 뒤 자름, 큰 프로필은 다시 나눠 싣는다. 틀리면 ICC 를 버린다  1087ms
+     ✓ 작은 조각이 많은 사진(빈 DQT 150만 개, 약 8M자) — 이어지는 남길 구간을 한 조각으로 모아 힙이 크게 늘지 않는다  387ms
+ ✓ tests/unit/prose-generic-lexicon.test.ts (136 tests) 3763ms
+     ✓ 앞에 경계를 붙인 식(L-04·L-17·L-24·L-51)은 상류 식과 같은 자리를 잡는다  1875ms
+     ✓ 뒤 경계를 앞보기로 바꾼 식(AST-44·L-32·L-78·L-79·L-87·INJ-08)은 경계를 먹던 상류 식과 같은 칸에서 걸린다  1158ms
+ ✓ tests/unit/severance-r2-261127.test.ts (36 tests) 4213ms
+     ✓ ?start=2024-01-01&end=2026-01-01&w1=3000000&run=1 → 링크 입력 true  549ms
+     ✓ ?weeklyHours=40 → 링크 입력 true  352ms
+     ✓ ?last=2025-12-31 → 링크 입력 true  355ms
+     ✓  → 링크 입력 false  344ms
+     ✓ ?utm_source=chat → 링크 입력 false  392ms
+     ✓ 형식 표시가 없는 저장본(빼는 기간 임금 기본값이 0 이던 때) → 빈칸, 그래서 계산 전에 멈춘다  706ms
+     ✓ 지금 형식으로 저장한 0 은 0 그대로(직접 넣은 0)  900ms
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 0 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 1 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_RE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 2 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_GRADE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 3 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_ONCE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 4 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 5 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULES_NOT_ARRAY)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 6 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(PACK_NOT_OBJECT)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 7 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(CHECK_UTTER)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 8 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_GENRES)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 9 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_ID_DUP)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 10 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_FIX)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 11 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(TABLE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 12 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_EMPTY)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 13 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_FLAGS)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 점검 중 멈춘 팩은 그 팩만 빼고 PACK_RUNTIME — 다른 팩 결과는 남는다
+[check_prose] 2번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 같은 이름의 팩은 뒤의 것을 뺀다
+[check_prose] 2번째 팩 건너뜀: 같은 이름의 팩이 앞에 있습니다
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > PROSE_PACK_DIR — 절대 경로만, BOM 은 벗기고, 깨진 JSON 은 건너뛰고, 없는 폴더는 PACK_DIR_MISSING
+[check_prose] 팩 파일 2번째를 읽지 못했습니다(JSON)
+[check_prose] PROSE_PACK_DIR 는 절대 경로여야 합니다 — 범용 팩만 씁니다
+[check_prose] PROSE_PACK_DIR 폴더가 없습니다 — 범용 팩만 씁니다
+
+ ✓ tests/unit/calc-leave-pay.test.ts (73 tests) 4145ms
+     ✓ 월급 100만~120만(천원 단위) × 주 5일 1일 4~8시간 × 1~30일 — 정수 올림 나눗셈과 전부 같다  3876ms
+ ✓ tests/unit/k-labor-rrn-siblings.test.ts (23 tests) 3333ms
+     ✓ 원본에 있던 번호는 막지 않는다 — hwpx·hwp 출력 모두 파일을 만든다  1102ms
+     ✓ 원본 형식과 결과 형식이 달라도(hwp → hwpx), 미리보기 글에 번호가 있어도 원래 있던 번호는 막지 않는다  359ms
+     ✓ patch_hwp_from_markdown: hwp 원본에 기울임·밑줄·취소선·위첨자로 감싼 새 번호는 되쓰지 않는다  389ms
+ ✓ tests/unit/nosa-council-ocr.test.ts (1 test) 21336ms
+     ✓ 글자층 없는 pdf·사진은 문자 인식으로 읽고(인식한 쪽을 알린다), 글자층 있는 pdf 는 예전대로 — 네트워크 호출 0  21333ms
+ ✓ tests/unit/office-pptx-design-sign.test.ts (70 tests) 3143ms
+ ✓ tests/unit/prose-rewrite-g4.test.ts (62 tests) 2784ms
+     ✓ 문장마다 절 넷의 차례를 뒤집음(20·40·60·120문장) → 보존됨이 아니고 변경률 30% 이상  590ms
+     ✓ 같은 문장이 두 번씩 엮인 글(k=8,000)도 CPU 시간 8초 안에 끝난다  1974ms
+ ✓ tests/unit/toego-browser.test.ts (11 tests) 3386ms
+     ✓ 합성 글 × 장르 다섯 — 응답이 글자까지 같다  311ms
+     ✓ 빈 글 · 40만 자 초과 — 엔진과 같은 거절(코드포인트로 센다)  2620ms
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > 점검 중 멈춘 팩이 상한을 먼저 채워도 살아남은 팩의 걸림은 실린다
+[check_prose] 1번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > PROSE_PACK_DIR 에서 팩을 하나도 못 읽으면(빈 폴더) PACK_DIR_EMPTY
+[check_prose] PROSE_PACK_DIR 에서 읽은 팩이 없습니다 — 범용 팩만 씁니다
+[check_prose] PROSE_PACK_DIR 에서 읽은 팩이 없습니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > withheld 는 끝까지 살아남은 팩으로 정한다
+[check_prose] 2번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+ ✓ tests/unit/prose-check.test.ts (85 tests) 2852ms
+     ✓ 짧은 줄이 아주 많음  889ms
+ ✓ tests/unit/date-basis-261125.test.ts (65 tests) 3294ms
+     ✓ 2026-03-31 연차 판정의 2월 달도 같은 구간·같은 결론 → 연차 해당 안 함(종전 1-31~2-27, 13일/28일로 해당)  578ms
+     ✓ 타임라인도 같은 달 구간으로 판단한다 — 날짜마다 annualLeaveCoverage 와 같다  497ms
+     ✓ 6월 계약을 11월에 작성해도 6월 요율(연금 상한 637만)로 역산하고 기준일을 밝힌다  467ms
+ ✓ tests/unit/contract-write-document.test.ts (12 tests | 1 skipped) 3317ms
+     ✓ 엑셀  420ms
+     ✓ PDF: 나눔고딕 전체 내장, 1쪽 이상  1511ms
+     ✓ 본문 글자는 모두 글꼴에 있다  1164ms
+ ✓ tests/unit/office-pptx-design-rest.test.ts (46 tests) 2738ms
+     ✓ 프리셋 판에서 한 행만으로도 본문 높이를 넘으면 낱말 경계에서 이어지는 장으로 나눠 싣고(이으면 원문) warnings 에 남긴다  770ms
+ ✓ tests/unit/headcount-plan.test.ts (15 tests) 2750ms
+     ✓ 5명이 원래부터면 내내 5인 이상, 연차도 적용된다  304ms
+     ✓ 4명 + 12-01부터 계속 1명이면 연차는 2027-11-17부터 적용된다  356ms
+     ✓ 10명을 넘는 기간이 있으면 ten 에 담긴다  338ms
+     ✓ 어떤 답에도 금지어가 없다  1359ms
+ ✓ tests/unit/k-labor-office.test.ts (69 tests) 4449ms
+     ✓ 사양으로 만든 파일을 검사·채우기·추출한다  551ms
+     ✓ stdio make_meeting_pptx → extract_pptx, 같은 이름은 덮어쓰지 않는다  373ms
+     ✓ 원격 회의·TBM·교안 bytes 도구 — design 을 넘기면 프리셋 머리(field 왼쪽 띠)·16:9, 없는 이름은 입력 오류  422ms
+ ✓ tests/unit/office-pptx-design-conclusion.test.ts (47 tests) 2030ms
+ ✓ tests/unit/toego-bundle.test.ts (5 tests) 2561ms
+     ✓ 브라우저에 없는 전역(process·Buffer·require)을 지워도 같은 응답 — 엔진의 process.env 기본값 자리를 지나가지 않는다  386ms
+ ✓ tests/unit/k-labor-hangul.test.ts (11 tests) 3584ms
+     ✓ hwp·hwpx → md 파일, 가로·세로 병합(colspan·rowspan)이 남는다  435ms
+     ✓ hwp 서식 → .hwp 출력은 CFB 이고 다시 읽으면 값이 있다 / .hwpx 출력은 zip  463ms
+     ✓ 고치지 않은 원고 = applied 0·skipped 0, 같은 형식으로 나온다  301ms
+     ✓ 빈칸 괄호 하나만 고치면 다른 괄호의 공백은 원본 그대로(hwp·hwpx)  420ms
+ ✓ tests/unit/exhibit-stamp.test.ts (19 tests) 2718ms
+     ✓ 첫 장에만 그리고, 쪽 수·2쪽 내용은 그대로, 글꼴을 넣지 않아 작다, 덮어쓰지 않는다  331ms
+     ✓ ③ 확대 배율(UserUnit)·도장이 안 들어가는 작은 쪽은 멈추고, 뒤집힌 상자·쪽보다 큰 CropBox 는 바로잡아 찍는다  515ms
+     ✓ ⑤ 객체 압축을 쓴 300쪽 PDF 도 거의 커지지 않는다(다시 풀어 쓰지 않는다)  981ms
+stderr | tests/unit/severance-d2d3-261126.test.ts > D2 — 챗봇·API calc_severance 지급 대상 > 제외 일수만 넣으면 오류를 돌려준다(챗봇 executeTool)
+[tool-usage] write unavailable
+
+ ✓ tests/unit/tool-banned-words.test.ts (14 tests) 3157ms
+     ✓ 주석을 뺀 글자에 금지어가 없다  1265ms
+     ✓ make_labor_council_forms 결과 글자  636ms
+     ✓ make_council_election_docs 결과 글자  484ms
+     ✓ check_council_rules · make_council_rules_comparison 결과 글자(줄표 없음)  479ms
+ ✓ tests/unit/office-xlsx-fill-patch.test.ts (15 tests | 1 todo) 1889ms
+ ✓ tests/unit/exit-check-boundary.test.ts (23 tests) 2126ms
+     ✓ src/ 에서 src/lib/exit-check/** 를 가져오는 파일은 사본 자신과 src/lib/exit-check-demo/run.ts·types.ts 뿐이다  2107ms
+ ✓ tests/unit/k-labor-hangul-g4.test.ts (22 tests) 2757ms
+ ✓ tests/unit/laws-precise.test.ts (48 tests) 2250ms
+     ✓ 혼잡(529)이면 한 번 쉬었다 다시 묻는다  2066ms
+ ✓ tests/unit/k-labor-remote-route.test.ts (45 tests) 2993ms
+     ✓ 같은 IP 가 분당 한도를 넘으면 429, 다른 IP 는 영향이 없다  1725ms
+       ✓ 작은 합성 xlsx 는 라우트를 지나 inspect·extract 된다  333ms
+ ✓ tests/unit/severance-d2d3-261126.test.ts (14 tests) 1660ms
+     ✓ 웹: 체크 칸이 있고 기본은 꺼짐, 켜면 그 칸에서 멈춘다  917ms
+     ✓ 웹: 검증을 거치지 않고 계산해도 엔진이 멈춘다 · 켜고 끄면 입력이 바뀐 것으로 본다 · 링크 ?hoursChanged=1  643ms
+ ✓ tests/unit/k-labor-law.test.ts (79 tests) 2860ms
+ ✓ tests/unit/contract-check-offline.test.ts (47 tests) 2126ms
+     ✓ buildInfo() — KST 날짜·짧은 SHA·카탈로그 버전  734ms
+ ✓ tests/unit/k-labor-law-cite.test.ts (60 tests) 2477ms
+     ✓ 긴 글·병적 입력도 빠르다(30만 자)  867ms
+     ✓ 같은 약칭 정의 수만 번에도 30만 자 1초 안  678ms
+ ✓ tests/unit/nosa-council-records-tool.test.ts (13 tests) 2463ms
+     ✓ 보관함 — md·대시보드·회의록 대장(md·xlsx), 깨진 링크 0, 자유 글은 링크가 되지 않는다, 덮어쓰지 않는다  567ms
+     ✓ 확인 전에는 보관함에서 잇지 않고, 「가져옴 확인」 뒤에 이월 선이 생긴다 · 원본이 바뀌면 대장이 알린다  879ms
+ ✓ tests/unit/severance-calendar.test.ts (6 tests) 2225ms
+     ✓ preserves all calendar and calculation outputs in UTC  362ms
+     ✓ preserves all calendar and calculation outputs in America/Los_Angeles  307ms
+     ✓ preserves all calendar and calculation outputs in America/New_York  470ms
+     ✓ rejects impossible dates instead of silently rolling into next month  1081ms
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > reads a text PDF and never offers original-file application
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > rejects short cover rather than silently dropping it
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > rejects blank page rather than silently dropping it
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+ ✓ tests/unit/rules-check-pdf-runtime.test.ts (4 tests) 2364ms
+     ✓ reads a text PDF and never offers original-file application  2173ms
+ ✓ tests/unit/laws-upcoming-split.test.ts (3 tests) 1908ms
+     ✓ 오늘이 2026-10-21 이면 아직 안 온 개정은 「시행 예정」이다  594ms
+     ✓ 「고칠 것」에는 이미 시행된 것만 남는다  395ms
+     ✓ 시간이 지나면 같은 항목이 「고칠 것」으로 옮겨 간다  916ms
+ ✓ tests/unit/hwp-apply.test.ts (13 tests) 1478ms
+     ✓ builds replace, insert, word, partial and blocked changes from verdicts  345ms
+ ✓ tests/unit/office-pptx-design.test.ts (29 tests) 2128ms
+ ✓ tests/unit/office-pptx-design-keep.test.ts (21 tests) 2191ms
+ ✓ tests/unit/site-identity-261112.test.ts (7 tests) 1704ms
+     ✓ src/app 에 「노란봉투법 가이드」 브랜드가 코드 값으로 남지 않는다(주석만 허용)  874ms
+     ✓ 사이트 화면이 /ai 로 보내며 「AI에게 질문」·「AI 노동법 상담」을 약속하지 않는다  769ms
+ ✓ tests/unit/hwp-review-edit.test.ts (8 tests) 1541ms
+     ✓ preserves a footnote after 다 and the character style of the period  555ms
+     ✓ preserves real Studio undo and redo stacks on rejection  582ms
+ ✓ tests/unit/norms-consistency.test.ts (17 tests) 1919ms
+     ✓ 40만 자 글도 빠르다  445ms
+     ✓ 병적 입력 — 긴 한 줄·닫히지 않는 괄호·겹친 정의·많은 기관명  1039ms
+ ✓ tests/unit/exit-check-sync.test.ts (13 tests | 3 skipped) 743ms
+     ✓ 각 fixture 를 prepareFromManifest → runCore 로 돌린 core_report_sha256·manifest_core_sha256 이 지문과 같다  339ms
+ ✓ tests/unit/workplace-card-import-edge.test.ts (66 tests) 1557ms
+     ✓ 명부 상한까지 모든 조건을 채워도 내보낸 파일이 상한 안이고 다시 들어간다  1198ms
+ ✓ tests/unit/rules-review-outputs.test.ts (7 tests) 1132ms
+     ✓ 요청 엑셀에 반영 항목이 나가고, 회신을 다시 올리면 항목에 붙고 이견이 표시된다  444ms
+     ✓ 원본 한글 파일에 반영한 글자만 고치고 다시 열어도 그대로다  518ms
+ ✓ tests/unit/laws-standard-real.test.ts (7 tests) 1508ms
+     ✓ 표준 2026 문안은 배포 전 시행 필수 매핑을 전부 반영하고 있다(선택 규정은 표준이 넣지 않는다)  464ms
+     ✓ 표준 2026 문안 전체 — 모든 매핑이 기간 안·이전 시행 어느 쪽으로 돌아도 부정문으로 잡히지 않는다  918ms
+ ✓ tests/unit/office-pptx-meeting.test.ts (17 tests) 1076ms
+ ✓ tests/unit/office-g4-hardening.test.ts (21 tests) 2947ms
+     ✓ 칸만 쓰면(칸 패치, 설계 v2.1) 차트 부품·x14 드롭다운을 잃지 않는다  316ms
+     ✓ 먼 칸 하나(XFD1048576)로 읽기 고리가 수십억 번 돌지 않는다  512ms
+     ✓ 선언 크기를 속인 6MB 항목도 maxUnzippedBytes 5MB 에서 멈춘다  577ms
+     ✓ 의견 30건·이월 30건·근거 40건이면 여러 장으로 나뉜다  341ms
+ ✓ tests/unit/office-docx-make.test.ts (42 tests) 2183ms
+     ✓ </table> 없는 <table 줄·닫히지 않은 <tr·<!-- 이 많은 입력  660ms
+     ✓ 칸 하나에 낱말이 아주 많아도 RangeError 없이  456ms
+ ✓ tests/unit/work-rules-report.test.ts (9 tests) 1578ms
+     ✓ PDF — 글꼴에 없는 ①~⑳ 은 직접 그려서 만들고, 그 밖에 없는 글자(한자)는 만들지 않고 댄다  1352ms
+ ✓ tests/unit/office-pptx-design-overpage.test.ts (7 tests) 1114ms
+ ✓ tests/unit/branch-directory.test.ts (33 tests) 1403ms
+     ✓ 지사 자료에 직원 성명 표시(홍**)가 없다  928ms
+stderr | tests/unit/real-file-close-261124.test.ts > real employee files stay closed by default > contract-check extract API refuses while the gate is off, even with an API key
+[tool-usage] write unavailable
+
+ ✓ tests/unit/real-file-close-261124.test.ts (7 tests) 880ms
+     ✓ contract-check extract API refuses while the gate is off, even with an API key  843ms
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] PROSE_PACK_DIR 는 절대 경로여야 합니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] PROSE_PACK_DIR 폴더가 없습니다 — 범용 팩만 씁니다
+
+ ✓ tests/unit/docs-tool.test.ts (13 tests) 1522ms
+     ✓ 파일을 쓰고, 같은 이름은 덮어쓰지 않는다  428ms
+ ✓ tests/unit/offline-network.test.ts (4 tests) 1259ms
+   ✓ offline harness rejects unmocked remote fetch before sending  313ms
+   ✓ synthetic read responses are empty and never use a real DB  399ms
+ ✓ tests/unit/hr-forms.test.ts (66 tests) 1047ms
+     ✓ 모든 서식이 파일이 되고 값이 본문에 들어간다  507ms
+ ✓ tests/unit/hwp-edit-doc.test.ts (6 tests) 1106ms
+     ✓ opens sample-rules.hwp, replaces, and survives a save round trip in both formats  892ms
+ ✓ tests/unit/calc-ordinary-wage-check.test.ts (67 tests) 1163ms
+     ✓ 근거는 기준에 맞춘다 — 종전 기준 결과(들어가는 쪽·빠지는 쪽·보류 전부)에는 2024 전원합의체·2025 판결·지침을 붙이지 않는다  1016ms
+ ✓ tests/unit/office-xlsx-fill.test.ts (7 tests) 675ms
+ ✓ tests/unit/nosa-council-rules-compare.test.ts (34 tests) 1650ms
+     ✓ 파일을 쓰고 다시 부르면 덮어쓰지 않는다  674ms
+ ✓ tests/unit/office-xlsx-fill-package.test.ts (9 tests) 1145ms
+ ✓ tests/unit/k-labor-exclusive-write.test.ts (6 tests) 1584ms
+     ✓ make_labor_council_forms: 하나만 쓰고, 진 쪽은 아무것도 쓰지 않은 채 거절된다 · 파일은 모두 이긴 쪽 내용  849ms
+     ✓ export_council_vault: 같은 outDir 로 동시에 내보내면 하나만 쓴다  443ms
+ ✓ tests/unit/office-xlsx-fill-rows-patch.test.ts (8 tests) 455ms
+ ✓ tests/unit/laws-doc-limits.test.ts (10 tests) 1081ms
+     ✓ limits actual expansion even if central directory size is forged  903ms
+ ✓ tests/unit/hwp-review-text.test.ts (16 tests) 663ms
+   ✓ stops the first check and recheck with a marker only in header  376ms
+ ✓ tests/unit/office-pptx-decks-pin.test.ts (7 tests) 959ms
+     ✓ pre — A4·16:9·design: undefined  344ms
+ ✓ tests/unit/k-labor-g4-siblings.test.ts (3 tests) 1402ms
+     ✓ 보수가 있는데 0개월, 1월 퇴직에 12개월이면 거절하고 맞는 값이면 만든다  1157ms
+ ✓ tests/unit/hwp-review-bridge.test.ts (9 tests) 631ms
+   ✓ discards a delayed check after a newer round has issued its cards  451ms
+ ✓ tests/unit/office-pptx-design-headline.test.ts (14 tests) 1246ms
+ ✓ tests/unit/calc-take-home-pay.test.ts (88 tests) 693ms
+     ✓ 표 전 행 × 가족 1~11명 × 자녀 0~3명 × 80·100·120% — 0원 초과 1천원 미만 소득세가 나오지 않는다  535ms
+ ✓ tests/unit/office-pptx-design-pill.test.ts (8 tests) 645ms
+ ✓ tests/unit/office-xlsx-fill-sst.test.ts (14 tests) 852ms
+ ✓ tests/unit/md-hwpx-landscape.test.ts (15 tests) 751ms
+     ✓ rhwp 로 열어 본다 — landscape 는 가로 쪽, 본문 열 폭 = 가로 본문 폭  457ms
+ ✓ tests/unit/office-xlsx-fill-calc-hide.test.ts (22 tests) 774ms
+ ✓ tests/unit/office-xlsx-fill-push.test.ts (25 tests) 708ms
+ ✓ tests/unit/tool-usage-daily.test.ts (1 test) 1409ms
+   ✓ prints one daily snapshot when an earlier tool appears during paging  1406ms
+ ✓ tests/unit/contract-write-form.test.ts (33 tests) 820ms
+     ✓ 찾은 총액의 실수령액은 목표 이상이고, 1원 적으면 목표 아래다  360ms
+ ✓ tests/unit/exit-deadlines-pin.test.ts (6 tests) 1000ms
+     ✓ (c) 알려진 차이(B4 결정 대기): 14일 지급 기한 — 사이트 L+14, 엔진 가장 이른 후보 L+12(LAST_DAY·미선언)·L+13(DAY_AFTER_LAST_DAY)  454ms
+ ✓ tests/unit/office-pptx-icons.test.ts (10 tests) 2063ms
+     ✓ 아이콘을 그리지 않는 묶음에는 아이콘 데이터가 실리지 않는다(/* @__PURE__ */ — 묶개가 안 쓰는 데이터를 뺀다)  1867ms
+ ✓ tests/unit/office-pptx-image.test.ts (22 tests) 690ms
+ ✓ tests/unit/office-library.test.ts (10 tests) 984ms
+     ✓ 성공은 {ok,data,files?,warnings,meta}, 실패는 {ok:false,code,message,warnings,meta}  318ms
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > a different pack claiming the embedded name makes the folder incomplete
+[check_prose] 1번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다
+
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > a different pack claiming the embedded name makes the folder incomplete
+[check_prose] 1번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다
+
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > 비공개 팩에 그 절이 없거나 깨졌거나 규칙이 비었으면 그 검사만 불완전(식 원문은 싣지 않는다)
+[check_semantic] 팩의 semantic 절을 쓰지 못했습니다: 오류 1건(RE_COMPILE)
+[check_rhetoric] 팩의 rhetoric 절을 쓰지 못했습니다: 오류 1건(RULE_SHAPE)
+
+stdout | tests/unit/hwp-editor-toego.test.ts > 편집 문서의 퇴고 > 167,000자 한 문단의 마침표 500곳을 같은 위치 대응표로 변환한다
+chars=167000 cards=500 engineMs=215 mappingMs=12
+
+ ✓ tests/unit/hwp-editor-toego.test.ts (12 tests) 587ms
+ ✓ tests/unit/toego-batch.test.ts (25 tests | 5 skipped) 1036ms
+     ✓ A 가 500건을 넘으면 — 게이트 경로(allA)는 전부, 화면은 500건과 truncated  382ms
+ ✓ tests/unit/home-launch-scope.test.ts (9 tests) 592ms
+ ✓ tests/unit/md-hwpx-template-cell.test.ts (8 tests) 943ms
+ ✓ tests/unit/laws-hwp-read.test.ts (5 tests) 839ms
+     ✓ reads article text from a binary hwp  721ms
+ ✓ tests/unit/sanction-faq-route.test.ts (29 tests) 1626ms
+   ✓ one FAQ snapshot reaches prompt and UI while invented streamed citations are removed  1023ms
+ ✓ tests/unit/rules-review-amend.test.ts (5 tests) 705ms
+     ✓ 한글 원본 반영본에 고친 글자가 들어가고, 새 줄을 더한 고침은 직접 고칠 곳으로 남는다  634ms
+ ✓ tests/unit/office-pptx-photo-once.test.ts (2 tests) 1819ms
+     ✓ 기본 — 회의 사전·확정·전파본·TBM·교안  647ms
+     ✓ quiet — 회의 사전·확정·전파본·TBM·교안  1169ms
+stdout | tests/unit/toego-public-matching.test.ts > bounds work on a punctuation-free paragraph made from many short lines
+short-line public rhetoric chars=90042 ms=151.74
+
+stdout | tests/unit/toego-public-matching.test.ts > scans the 298889-character unpunctuated specimen within the long-input budget
+public rhetoric chars=298889 ms=131.68
+
+ ✓ tests/unit/toego-public-matching.test.ts (13 tests) 377ms
+ ✓ tests/unit/exit-check-wording.test.ts (80 tests) 602ms
+ ✓ tests/unit/office-docx-template.test.ts (12 tests) 767ms
+ ✓ tests/unit/leave-export.test.ts (13 tests) 783ms
+     ✓ exports calculation failure for missing hire / 2026-10-05  399ms
+ ✓ tests/unit/office-xlsx-make.test.ts (4 tests) 485ms
+ ✓ tests/unit/canonical-self.test.ts (4 tests) 418ms
+     ✓ 색인되는 공개 페이지는 페이지나 layout 에 canonical 이 있다  406ms
+ ✓ tests/unit/md-hwpx-postedit.test.ts (12 tests) 557ms
+ ✓ tests/unit/hwp-apply-header.test.ts (1 test) 493ms
+     ✓ 낱말 한 곳 치환 뒤에도 header 불변식(S0)을 지킨다  490ms
+ ✓ tests/unit/headcount.test.ts (14 tests) 679ms
+     ✓ 날짜마다 annualLeaveCoverage 를 물은 결과와 같다  581ms
+ ✓ tests/unit/layout-system.test.ts (10 tests) 626ms
+     ✓ keeps legacy outer width magic numbers out of public TSX  588ms
+ ✓ tests/unit/office-pptx-broadcast.test.ts (8 tests) 662ms
+ ✓ tests/unit/office-pptx-education.test.ts (8 tests) 773ms
+ ✓ tests/unit/k-labor-forms.test.ts (4 tests) 465ms
+     ✓ 정상 값이면 「서식 제목_근로자」 파일을 만들고 돌려준 경로가 실제로 있다  442ms
+ ✓ tests/unit/work-rule-observations.test.ts (19 tests) 426ms
+ ✓ tests/unit/toego-browser-nonode.test.ts (2 tests) 441ms
+     ✓ 합성 글 × 장르 다섯을 스텁 아래에서 끝까지 점검하고, 네트워크 호출은 0건  370ms
+ ✓ tests/unit/rules-review-pdf.test.ts (9 tests) 849ms
+     ✓ 글자층 쪽은 브라우저 안에서 읽고, 화면 줄바꿈을 잇고, 스캔 쪽은 따로 알린다  722ms
+ ✓ tests/unit/decision-verified-source.test.ts (15 tests) 483ms
+ ✓ tests/unit/toego-highlight.test.ts (4 tests) 399ms
+     ✓ 모든 걸림에서 원문 조각 = 엔진이 걸린 글자(문체는 24자까지)  365ms
+ ✓ tests/unit/calc-midyear-settlement.test.ts (70 tests) 380ms
+ ✓ tests/unit/workplace-card-terms.test.ts (44 tests) 421ms
+ ✓ tests/unit/no-hardcoded-secrets.test.ts (5 tests) 629ms
+     ✓ src·scripts·tools·public 에 JWT 모양 문자열이 없다  625ms
+ ✓ tests/unit/office-docx-extract.test.ts (15 tests) 573ms
+     ✓ 닫히지 않은 태그가 잔뜩 있어도 선형 시간  348ms
+ ✓ tests/unit/office-xlsx-extract.test.ts (6 tests) 541ms
+ ✓ tests/unit/sanction-export.test.ts (7 tests) 456ms
+ ✓ tests/unit/calc-daily-worker-tax.test.ts (43 tests) 348ms
+stderr | tests/unit/decision-export-markers.test.ts > case detail marks summary and detail as AI and references as plain data
+Case lookup failed { stage: 'related', pathBytes: 18, upstreamStatus: null, code: null }
+
+[zero-hit] type=nlrc q=해고
+ ✓ tests/unit/decisions-data.test.ts (32 tests) 237ms
+ ✓ tests/unit/exit-check-view.test.ts (19 tests | 1 todo) 394ms
+stderr | tests/unit/decision-export-markers.test.ts > the 「공식 원문 미확인」 note after a private source link is screen-only, not export text
+Case lookup failed { stage: 'related', pathBytes: 18, upstreamStatus: null, code: null }
+
+ ✓ tests/unit/decision-export-markers.test.ts (5 tests) 534ms
+ ✓ tests/unit/decision-detail-source.test.ts (12 tests) 222ms
+ ✓ tests/unit/contract-write-clauses.test.ts (58 tests) 478ms
+ ✓ tests/unit/md-hwpx-template.test.ts (4 tests) 319ms
+ ✓ tests/unit/legal-display-text.test.ts (137 tests) 280ms
+ ✓ tests/unit/legal-annotation-rendering.test.ts (6 tests) 512ms
+ ✓ tests/unit/contract-check-review6.test.ts (92 tests) 233ms
+ ✓ tests/unit/k-labor-severance-hours-optional.test.ts (8 tests) 308ms
+ ✓ tests/unit/calc-shutdown-allowance.test.ts (55 tests) 243ms
+ ✓ tests/unit/pay-proration-copy.test.ts (17 tests) 225ms
+ ✓ tests/unit/md-hwpx.test.ts (32 tests) 237ms
+ ✓ tests/unit/pyre.test.ts (20 tests) 356ms
+ ✓ tests/unit/client-usage-outcomes.test.ts (10 tests) 328ms
+ ✓ tests/unit/contract-write-review.test.ts (32 tests) 179ms
+ ✓ tests/unit/calc-attendance-rate.test.ts (53 tests) 212ms
+ ✓ tests/unit/laws-rules-check.test.ts (63 tests) 243ms
+ ✓ tests/unit/molab-full-body.test.ts (3 tests) 460ms
+ ✓ tests/unit/office-pptx-tbm.test.ts (10 tests) 539ms
+ ✓ tests/unit/laws-export-layout.test.ts (6 tests) 658ms
+   ✓ Excel wraps and freezes headers, preserves exact strings and print settings  379ms
+ ✓ tests/unit/severance-engine-sync.test.ts (16 tests) 373ms
+ ✓ tests/unit/design-final-cleanup-261124.test.ts (17 tests) 241ms
+ ✓ tests/unit/result-block-take-home-pay.test.ts (13 tests) 111ms
+ ✓ tests/unit/k-labor-rrn-detect.test.ts (40 tests) 152ms
+stderr | tests/unit/k-labor-sanction-route.test.ts > 양정 사례 도구 — 우리만(토큰) > 토큰이 맞으면 도구가 있고, 부르면 의견서 블록을 돌려준다
+[tool-usage] write unavailable
+
+ ✓ tests/unit/k-labor-sanction-route.test.ts (10 tests) 631ms
+ ✓ tests/unit/toego-copy.test.ts (9 tests) 232ms
+ ✓ tests/unit/leave-archive.test.ts (4 tests) 286ms
+ ✓ tests/unit/nosa-council-rules-check.test.ts (24 tests) 165ms
+ ✓ tests/unit/workplace-lookup.test.ts (14 tests) 282ms
+ ✓ tests/unit/norms-check.test.ts (334 tests) 1488ms
+     ✓ 40만 자 글도 빠르다  546ms
+ ✓ tests/unit/contract-check-review5.test.ts (69 tests) 135ms
+ ✓ tests/unit/holiday-pay.test.ts (25 tests) 107ms
+ ✓ tests/unit/calc-childcare-reduction.test.ts (70 tests) 398ms
+ ✓ tests/unit/privacy-retention.test.ts (8 tests) 246ms
+ ✓ tests/unit/detail-json-ld.test.ts (2 tests) 488ms
+   ✓ actual detail JSON-LD contains one safe parseable script  367ms
+ ✓ tests/unit/contract-check-p1-261124.test.ts (33 tests) 196ms
+ ✓ tests/unit/laws-bounded-data.test.ts (2 tests) 159ms
+ ✓ tests/unit/md-hwpx-review.test.ts (8 tests) 165ms
+ ✓ tests/unit/md-hwpx-features.test.ts (9 tests) 178ms
+ ✓ tests/unit/source-compatibility-followup.test.ts (9 tests) 232ms
+ ✓ tests/unit/official-source-policy.test.ts (23 tests) 133ms
+ ✓ tests/unit/design-sweep-261124.test.ts (62 tests) 205ms
+ ✓ tests/unit/office-xlsx-prefix.test.ts (7 tests) 502ms
+     ✓ inspect — 시트·병합·유효성을 읽는다  397ms
+stderr | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 토큰으로 통과하면 통행증을 돌려주고, 다음 쪽은 통행증만으로 확인 없이 읽는다
+[tool-usage] write unavailable
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 토큰으로 통과하면 통행증을 돌려주고, 다음 쪽은 통행증만으로 확인 없이 읽는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 토큰으로 통과하면 통행증을 돌려주고, 다음 쪽은 통행증만으로 확인 없이 읽는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 읽지 못한 쪽(422)에도 통행증을 싣는다 — 첫 쪽이 실패해도 다음 쪽에서 토큰을 다시 받지 않게
+[rules-review/ocr] sonnet unreadable
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 고쳐 쓴 통행증·만료된 통행증·다른 키로 만든 통행증은 403
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 통행증이 있어도 쪽 단위 하루 한도는 그대로 센다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠가 읽으면 그대로 돌려준다 — 온도 값은 보내지 않는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(판독 불가 표시) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(출력이 잘림) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+ ✓ tests/unit/office-xlsx-inspect.test.ts (4 tests) 385ms
+     ✓ 합성 템플릿의 병합·수식·조건부서식·유효성·인쇄설정·그림·이름정의를 정확히 본다  375ms
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(글자가 거의 없음) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(거절) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 호출이 실패해도 소넷으로 다시 읽는다
+[rules-review/ocr] haiku error 404
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 호출이 실패해도 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 호출이 실패하면 503 — 502·504 는 앞단(Cloudflare)이 제 화면으로 바꿔 내용이 사라진다
+[rules-review/ocr] haiku error 400
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 호출이 실패하면 503 — 502·504 는 앞단(Cloudflare)이 제 화면으로 바꿔 내용이 사라진다
+[rules-review/ocr] error Error 400
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 못 읽으면 422
+[rules-review/ocr] sonnet unreadable
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 전용 키 → 정밀 점검 키 → 기본 키 순으로 고른다(기본 키는 작업공간 미지정이라 400 이 날 수 있다)
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 전용 키 → 정밀 점검 키 → 기본 키 순으로 고른다(기본 키는 작업공간 미지정이라 400 이 날 수 있다)
+[rules-review/ocr] haiku ok
+
+ ✓ tests/unit/md-hwpx-heading-space.test.ts (7 tests) 237ms
+stderr | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠는 20초·재시도 없이, 소넷은 남은 시간만 — 둘을 합쳐도 55초를 넘지 않는다
+[rules-review/ocr] haiku error null
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠는 20초·재시도 없이, 소넷은 남은 시간만 — 둘을 합쳐도 55초를 넘지 않는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 곧바로 덜 읽어도 소넷 시간은 전체 예산 안이다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] sonnet skipped unreadable
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] haiku error null
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] sonnet skipped haiku_failed
+
+ ✓ tests/unit/rules-review-ocr-route.test.ts (21 tests) 154ms
+stderr | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[tool-usage] write unavailable
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[contract-check/extract] rate limit global cc_all 1 true
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[contract-check/extract] rate limit ip cc:5aee46aee65f9451d8dc7283fc50d69f 6 false
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > 전역 일일 캡을 넘기면 429이고 IP 카운터를 올리지 않는다
+[contract-check/extract] rate limit global cc_all 301 false
+
+ ✓ tests/unit/extract-route.test.ts (17 tests) 212ms
+ ✓ tests/unit/chat-stream-scrub-regression.test.ts (5 tests) 141ms
+stderr | tests/unit/faq-category-links.test.ts > FAQ hybrid category metadata > batches only missing categories and preserves result order, text, and total
+[tool-usage] write unavailable
+
+ ✓ tests/unit/engine-needs-followup-261127.test.ts (14 tests) 80ms
+ ✓ tests/unit/faq-category-links.test.ts (9 tests) 136ms
+ ✓ tests/unit/contract-check-part-time-law.test.ts (37 tests) 124ms
+ ✓ tests/unit/contract-check-review4.test.ts (37 tests) 252ms
+ ✓ tests/unit/rhetoric-check.test.ts (20 tests) 86ms
+ ✓ tests/unit/reading-footnotes.test.ts (6 tests) 163ms
+ ✓ tests/unit/contract-check-synthetic-snapshot.test.ts (14 tests) 73ms
+ ✓ tests/unit/workplace-card-import-guard.test.ts (27 tests) 129ms
+stderr | tests/unit/engine-needs-261127.test.ts > 퇴직금 — 1주 소정근로시간을 모르면 금액을 내지 않는다 > /api/tools/calc: 같은 입력 → severance_pay null·needs
+[tool-usage] write unavailable
+
+ ✓ tests/unit/engine-needs-261127.test.ts (29 tests) 125ms
+ ✓ tests/unit/reading-markdown-pages.test.ts (2 tests) 159ms
+stderr | tests/unit/severance-context-boundaries.test.ts > severance context external-call boundaries (all mocked; no legal quality assertion) > does not make external/DB calls without an embedding key
+[tool-usage] write unavailable
+
+stderr | tests/unit/severance-context-boundaries.test.ts > severance context external-call boundaries (all mocked; no legal quality assertion) > sends only a generic query and caches it despite different amounts/dates
+[tool-usage] write unavailable
+
+stderr | tests/unit/severance-context-boundaries.test.ts > severance context external-call boundaries (all mocked; no legal quality assertion) > skips embedding and DB searches after the in-instance limit
+[tool-usage] write unavailable
+
+stderr | tests/unit/severance-context-boundaries.test.ts > severance context external-call boundaries (all mocked; no legal quality assertion) > rejects invalid JSON before any external call
+[tool-usage] write unavailable
+
+ ✓ tests/unit/severance-context-boundaries.test.ts (4 tests) 131ms
+ ✓ tests/unit/gov-fill-work24.test.ts (7 tests) 109ms
+ ✓ tests/unit/decision-self-scrape-page.test.ts (3 tests) 131ms
+ ✓ tests/unit/k-labor-request-boundary.test.ts (8 tests) 89ms
+ ✓ tests/unit/contract-check-review3.test.ts (62 tests) 138ms
+ ✓ tests/unit/decision-category-navigation.test.ts (16 tests) 170ms
+ ✓ tests/unit/extract-text.test.ts (11 tests) 36ms
+ ✓ tests/unit/pay-check-guard.test.ts (22 tests) 113ms
+ ✓ tests/unit/calc-pay-proration.test.ts (54 tests) 42ms
+ ✓ tests/unit/contract-write-insurance-g4-261126.test.ts (11 tests) 95ms
+ ✓ tests/unit/tax-notice-d4.test.ts (15 tests) 120ms
+ ✓ tests/unit/sanction-evidence.test.ts (11 tests) 77ms
+ ✓ tests/unit/contract-write-insurance-r2-261127.test.ts (10 tests) 136ms
+ ✓ tests/unit/laws-standard-check.test.ts (21 tests) 112ms
+ ✓ tests/unit/chat-observation.test.ts (28 tests) 139ms
+ ✓ tests/unit/notice-pay-g4-261126.test.ts (11 tests) 117ms
+ ✓ tests/unit/pay-check-form.test.ts (18 tests) 49ms
+ ✓ tests/unit/min-wage-p1-261124.test.ts (13 tests) 43ms
+ ✓ tests/unit/calc-contractor-check.test.ts (49 tests) 87ms
+ ✓ tests/unit/contract-check-present.test.ts (6 tests) 71ms
+ ✓ tests/unit/pay-check-edge.test.ts (89 tests) 117ms
+ ✓ tests/unit/exit-hours-changed-e3-261126.test.ts (13 tests) 84ms
+ ✓ tests/unit/jev-rerank.test.ts (27 tests) 80ms
+ ✓ tests/unit/severance-links-g4-261126.test.ts (8 tests) 97ms
+ ✓ tests/unit/tool-usage.test.ts (6 tests) 72ms
+ ✓ tests/unit/md-hwpx-table.test.ts (10 tests) 93ms
+ ✓ tests/unit/md-hwpx-image.test.ts (4 tests) 87ms
+ ✓ tests/unit/ai-tools.test.ts (13 tests) 164ms
+ ✓ tests/unit/contract-check-scheduled-8h.test.ts (8 tests) 101ms
+ ✓ tests/unit/office-pptx-probe.test.ts (1 test) 154ms
+ ✓ tests/unit/p3-leave-pay-sixday-261125.test.ts (5 tests) 96ms
+ ✓ tests/unit/severance-design-261124.test.ts (18 tests) 62ms
+ ✓ tests/unit/collected-source-list.test.ts (4 tests) 109ms
+ ✓ tests/unit/rules-review.test.ts (21 tests) 39ms
+ ✓ tests/unit/engine-needs-followup-261128.test.ts (17 tests) 100ms
+ ✓ tests/unit/result-block-pay-proration.test.ts (64 tests) 106ms
+ ✓ tests/unit/retrieval-request-contract.test.ts (15 tests) 71ms
+stderr | tests/unit/calc-seams.test.ts > 챗봇 도구 오류는 답변을 죽이지 않는다 > 엔진이 던지면 { error } 로 돌려준다
+[tool-usage] write unavailable
+
+ ✓ tests/unit/calc-seams.test.ts (21 tests) 91ms
+ ✓ tests/unit/severance-tax-withholding-p3.test.ts (17 tests) 79ms
+ ✓ tests/unit/pay-check-sync.test.ts (4 tests) 81ms
+ ✓ tests/unit/sitemap-covers-pages.test.ts (4 tests) 132ms
+ ✓ tests/unit/wordmark-default.test.ts (3 tests) 53ms
+ ✓ tests/unit/rules-review-readings.test.ts (12 tests) 52ms
+ ✓ tests/unit/p3-wage-delay-per-item-261125.test.ts (8 tests) 110ms
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] rate limit skipped: supabase env missing
+
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] rate limit skipped: supabase env missing
+
+stdout | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] done 1 1 0 0
+
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records a failed lookup even though the legacy response is HTTP 200
+[workplace] lookup failed upstream
+
+ ✓ tests/unit/contract-write-insurance-261125.test.ts (6 tests) 55ms
+ ✓ tests/unit/retirement-plan.test.ts (37 tests) 91ms
+ ✓ tests/unit/web-api-tool-usage.test.ts (9 tests) 90ms
+ ✓ tests/unit/workplace-card-file.test.ts (16 tests) 116ms
+ ✓ tests/unit/norms-spell.test.ts (65 tests) 29ms
+ ✓ tests/unit/next-config-console.test.ts (2 tests) 62ms
+ ✓ tests/unit/wage-delay-interest-copy.test.ts (17 tests) 49ms
+ ✓ tests/unit/md-hwpx-hangul-render.test.ts (29 tests) 76ms
+ ✓ tests/unit/office-pptx-shapes.test.ts (3 tests) 76ms
+ ✓ tests/unit/blog-summary-rendering.test.ts (1 test) 83ms
+ ✓ tests/unit/workplace-card-storage.test.ts (47 tests) 106ms
+ ✓ tests/unit/subscribers-route.test.ts (14 tests) 91ms
+ ✓ tests/unit/citation-normalization.test.ts (6 tests) 57ms
+ ✓ tests/unit/result-block-childcare-reduction.test.ts (21 tests) 37ms
+ ✓ tests/unit/search-s4-excerpt-sort.test.ts (7 tests) 67ms
+ ✓ tests/unit/contract-check-under5.test.ts (7 tests) 40ms
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[tool-usage] write unavailable
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] stream error { msg: '출력 길이 제한으로 답변이 중단되었습니다. 표시된 내용은 미완료 답변입니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] timing_ms {
+  emb: 2,
+  search: 2,
+  ctxReady: 3,
+  done: 8,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 1,
+  done: 2,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] stream error { msg: '제공자의 콘텐츠 제한으로 답변이 완료되지 않았습니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 1,
+  done: 2,
+  promptChars: 1777,
+  answerChars: 155
+}
+[chat] round_summary {
+  r1: { len: 156, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 155,
+  hasContent: true,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 0, msg: 'synthetic startup failure' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] timing_ms {
+  emb: 0,
+  search: 0,
+  ctxReady: 1,
+  done: 2,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] stream error { msg: '출력 길이 제한으로 답변이 중단되었습니다. 표시된 내용은 미완료 답변입니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 18, msg: 'synthetic startup failure' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] timing_ms {
+  emb: 2,
+  search: 2,
+  ctxReady: 3,
+  done: 24,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] stream error { msg: '제공자의 콘텐츠 제한으로 답변이 완료되지 않았습니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 1, msg: 'synthetic startup failure' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 1,
+  done: 2,
+  promptChars: 1777,
+  answerChars: 155
+}
+[chat] round_summary {
+  r1: { len: 156, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 155,
+  hasContent: true,
+  hasCitation: false
+}
+
+ ✓ tests/unit/chat-completion-route.test.ts (6 tests) 98ms
+ ✓ tests/unit/nonstream-cancellation.test.ts (4 tests) 45ms
+ ✓ tests/unit/leave-settlement-first-year.test.ts (18 tests) 47ms
+ ✓ tests/unit/contract-write-card.test.ts (16 tests) 40ms
+ ✓ tests/unit/nosa-council-graph-view.test.ts (10 tests) 22ms
+ ✓ tests/unit/engine.test.ts (7 tests) 78ms
+ ✓ tests/unit/snippet-source-preservation.test.ts (5 tests) 47ms
+ ✓ tests/unit/office-pptx-theme.test.ts (22 tests | 1 skipped) 29ms
+stderr | tests/unit/search-observation.test.ts > zero results is a completed success, never a copied query
+[tool-usage] write unavailable
+
+ ✓ tests/unit/search-observation.test.ts (6 tests) 27ms
+ ✓ tests/unit/retirement-tax-copy.test.ts (14 tests) 88ms
+ ✓ tests/unit/tool-result-block.test.ts (28 tests) 44ms
+ ✓ tests/unit/nosa-council-records.test.ts (34 tests) 44ms
+ ✓ tests/unit/publication-date.test.ts (3 tests) 80ms
+ ✓ tests/unit/pay-check-wording.test.ts (8 tests) 22ms
+ ✓ tests/unit/workplace-card-removal.test.ts (32 tests) 88ms
+ ✓ tests/unit/ai-source-finder-route.test.ts (6 tests) 38ms
+ ✓ tests/unit/chat-calc-rounding.test.ts (6 tests) 35ms
+ ✓ tests/unit/tools-registry.test.ts (6 tests) 29ms
+ ✓ tests/unit/tool-history-removal.test.ts (30 tests) 32ms
+ ✓ tests/unit/launch-navigation.test.ts (8 tests) 31ms
+ ✓ tests/unit/result-block-leave-pay.test.ts (38 tests) 35ms
+ ✓ tests/unit/decision-reason-badges.test.ts (3 tests) 33ms
+ ✓ tests/unit/md-hwpx-golden.test.ts (4 tests) 29ms
+ ✓ tests/unit/decision-export.test.ts (34 tests) 30ms
+ ✓ tests/unit/article-cache-routes.test.ts (5 tests) 31ms
+ ✓ tests/unit/service-completion.test.ts (20 tests) 30ms
+ ✓ tests/unit/roster-parse.test.ts (11 tests) 24ms
+ ✓ tests/unit/laws-allowlist.test.ts (11 tests) 25ms
+ ✓ tests/unit/connector-guide.test.ts (8 tests) 106ms
+ ✓ tests/unit/contract-write-history.test.ts (18 tests) 32ms
+ ✓ tests/unit/hwpx-header-check.test.ts (5 tests) 31ms
+ ✓ tests/unit/pr20-context-regression.test.ts (10 tests) 33ms
+ ✓ tests/unit/calc-retirement-tax.test.ts (60 tests) 35ms
+ ✓ tests/unit/markdown-path.test.ts (4 tests) 29ms
+ ✓ tests/unit/nosa-council-meeting.test.ts (28 tests) 28ms
+ ✓ tests/unit/subscribe-sources.test.ts (6 tests) 26ms
+ ✓ tests/unit/result-block-midyear-settlement.test.ts (18 tests) 26ms
+ ✓ tests/unit/calc-wage-delay-interest.test.ts (37 tests) 21ms
+ ✓ tests/unit/sanction-faq-contract.test.ts (8 tests) 22ms
+ ✓ tests/unit/leave-roster-terms.test.ts (20 tests) 24ms
+ ✓ tests/unit/contract-write-history-selection.test.ts (3 tests) 25ms
+ ✓ tests/unit/chat-finish-reasons.test.ts (14 tests) 22ms
+ ✓ tests/unit/severance-input-guard-261125.test.ts (11 tests) 18ms
+ ✓ tests/unit/workplace-card-identity.test.ts (6 tests) 23ms
+ ✓ tests/unit/nosa-council-assess.test.ts (41 tests) 43ms
+ ✓ tests/unit/result-block-shutdown-allowance.test.ts (31 tests) 24ms
+ ✓ tests/unit/editorial-brand.test.ts (4 tests) 19ms
+ ✓ tests/unit/result-block-daily-worker-tax.test.ts (17 tests) 22ms
+ ✓ tests/unit/laws-whole-doc-and-addenda.test.ts (9 tests) 24ms
+ ✓ tests/unit/calc-severance.test.ts (13 tests) 19ms
+ ✓ tests/unit/calc-notice-pay.test.ts (18 tests) 19ms
+ ✓ tests/unit/rules-review-plain.test.ts (7 tests) 21ms
+ ✓ tests/unit/result-block-contractor-check.test.ts (20 tests) 21ms
+ ✓ tests/unit/extract-map.test.ts (15 tests) 16ms
+ ✓ tests/unit/company-size-scope.test.ts (21 tests) 16ms
+ ✓ tests/unit/semantic-check.test.ts (10 tests) 19ms
+ ✓ tests/unit/laws-format.test.ts (12 tests) 21ms
+ ✓ tests/unit/middleware-pending-tools.test.ts (4 tests) 19ms
+ ✓ tests/unit/rules-review-consistency.test.ts (4 tests) 26ms
+ ✓ tests/unit/chat-output-contracts.test.ts (10 tests) 19ms
+ ✓ tests/unit/cite-check.test.ts (7 tests) 17ms
+ ✓ tests/unit/result-block-attendance-rate.test.ts (30 tests) 17ms
+ ✓ tests/unit/exit-calc.test.ts (16 tests) 19ms
+ ✓ tests/unit/wage-rounding.test.ts (17 tests) 15ms
+ ✓ tests/unit/tool-history.test.ts (12 tests) 43ms
+ ✓ tests/unit/tool-history-quota.test.ts (12 tests) 19ms
+ ✓ tests/unit/a2a-endpoint-contract.test.ts (13 tests) 21ms
+ ✓ tests/unit/judgment-reason.test.ts (30 tests) 20ms
+ ✓ tests/unit/tools-groups.test.ts (7 tests) 19ms
+ ✓ tests/unit/global-theme-tokens.test.ts (13 tests) 17ms
+ ✓ tests/unit/contact-accessibility.test.ts (9 tests) 12ms
+ ✓ tests/unit/leave-promotion-month-end.test.ts (20 tests) 18ms
+ ✓ tests/unit/source-self-scrape.test.ts (23 tests) 18ms
+ ✓ tests/unit/contract-write-design.test.ts (28 tests) 21ms
+ ✓ tests/unit/leave-promotion-validation.test.ts (14 tests) 17ms
+ ✓ tests/unit/conversation-query.test.ts (15 tests) 12ms
+ ✓ tests/unit/rates.test.ts (11 tests) 15ms
+ ✓ tests/unit/md-hwpx-header-edit.test.ts (6 tests) 20ms
+ ✓ tests/unit/rules-review-crosscheck.test.ts (13 tests) 16ms
+ ✓ tests/unit/ai-source-items.test.ts (4 tests) 17ms
+ ✓ tests/unit/blog-authored-style.test.ts (10 tests) 15ms
+ ✓ tests/unit/exit-employer-checkbox-labels.test.ts (3 tests) 74ms
+ ✓ tests/unit/search-zero-hit-log.test.ts (4 tests) 16ms
+ ✓ tests/unit/result-block-ordinary-wage-check.test.ts (11 tests) 18ms
+ ✓ tests/unit/contract-write-state.test.ts (17 tests) 14ms
+ ✓ tests/unit/user-situation-evidence.test.ts (12 tests) 15ms
+ ✓ tests/unit/result-block-wage-delay-interest.test.ts (11 tests) 15ms
+ ✓ tests/unit/contract-write-part.test.ts (20 tests) 15ms
+ ✓ tests/unit/exit-employer-dates.test.ts (23 tests) 14ms
+ ✓ tests/unit/pay-check-boundary.test.ts (18 tests) 64ms
+ ✓ tests/unit/decisions-query.test.ts (32 tests) 15ms
+ ✓ tests/unit/nosa-council-grievance.test.ts (5 tests) 17ms
+ ✓ tests/unit/nhis-report-form.test.ts (10 tests) 13ms
+ ✓ tests/unit/laws-diff.test.ts (8 tests) 15ms
+ ✓ tests/unit/leave-legal-boundaries.test.ts (6 tests) 14ms
+ ✓ tests/unit/interp-fake-date.test.ts (10 tests) 14ms
+ ✓ tests/unit/faq-static-params.test.ts (4 tests) 11ms
+ ✓ tests/unit/k-labor-sanction-format.test.ts (12 tests) 14ms
+ ✓ tests/unit/sanction-visible-evidence.test.ts (4 tests) 14ms
+stderr | tests/unit/browser-tool-usage.test.ts > local tool usage > reports no handoff for invalid identifiers and missing or broken GA
+Tool usage measurement unavailable
+
+ ✓ tests/unit/browser-tool-usage.test.ts (7 tests) 12ms
+ ✓ tests/unit/calc-min-wage.test.ts (11 tests) 15ms
+ ✓ tests/unit/result-block-retirement-tax.test.ts (7 tests) 13ms
+ ✓ tests/unit/nhis-prefill.test.ts (11 tests) 11ms
+ ✓ tests/unit/header-logo-size.test.ts (5 tests) 134ms
+ ✓ tests/unit/calc-weekly-holiday.test.ts (10 tests) 10ms
+ ✓ tests/unit/sanction-select-copy.test.ts (1 test) 7ms
+ ✓ tests/unit/interpretation-search-both-tables.test.ts (7 tests) 10ms
+ ✓ tests/unit/laws-url-state.test.ts (7 tests) 11ms
+ ✓ tests/unit/result-block-headcount.test.ts (11 tests) 13ms
+ ✓ tests/unit/theme.test.ts (3 tests) 10ms
+ ✓ tests/unit/decisions-metadata.test.ts (7 tests) 10ms
+ ✓ tests/unit/decision-date.test.ts (20 tests) 9ms
+ ✓ tests/unit/gov-tools.test.ts (6 tests) 9ms
+ ✓ tests/unit/procedure-flow.test.ts (7 tests) 10ms
+ ✓ tests/unit/rate-limit.test.ts (4 tests) 10ms
+ ✓ tests/unit/count-input-validation.test.ts (20 tests) 11ms
+ ✓ tests/unit/rules-check-pdf.test.ts (5 tests) 10ms
+ ✓ tests/unit/lawgo-cgmexpc-link.test.ts (7 tests) 8ms
+ ✓ tests/unit/p3-leave-usage-hourly-261125.test.ts (9 tests) 10ms
+ ✓ tests/unit/reason-pick.test.ts (9 tests) 9ms
+ ✓ tests/unit/audit-rendering-contracts.test.ts (3 tests) 9ms
+ ✓ tests/unit/laws-floor-note.test.ts (3 tests) 8ms
+ ✓ tests/unit/duties-select.test.ts (3 tests) 8ms
+ ✓ tests/unit/tool-kit-won-input.test.ts (15 tests) 8ms
+ ✓ tests/unit/tool-kit-date-year.test.ts (3 tests) 8ms
+ ✓ tests/unit/chat-evidence-manifest.test.ts (1 test) 7ms
+ ✓ tests/unit/ai-guidance-boundaries.test.ts (3 tests) 8ms
+ ✓ tests/unit/exit-estimate-blockers.test.ts (6 tests) 8ms
+ ✓ tests/unit/share-presentation.test.ts (3 tests) 8ms
+ ✓ tests/unit/min-wage-unit-switch.test.ts (2 tests) 6ms
+ ✓ tests/unit/dup-article-no.test.ts (1 test) 6ms
+ ✓ tests/unit/table-header-color.test.ts (1 test) 7ms
+ ✓ tests/unit/blog-summary-html.test.ts (4 tests) 9ms
+ ✓ tests/unit/severance-clean-url-alias.test.ts (4 tests) 7ms
+ ✓ tests/unit/exit-employer-last-day-note.test.ts (3 tests) 7ms
+ ✓ tests/unit/admin-search-count.test.ts (2 tests) 6ms
+ ✓ tests/unit/holiday-pay-kakao-sdk.test.ts (2 tests) 6ms
+ ✓ tests/unit/duties-stair.test.ts (4 tests) 7ms
+ ✓ tests/unit/pre-question-prompt.test.ts (4 tests) 7ms
+ ✓ tests/unit/holding-summary-preservation.test.ts (2 tests) 6ms
+ ✓ tests/unit/law-source-url.test.ts (1 test) 5ms
+ ✓ tests/unit/comparison-table-style.test.ts (1 test) 6ms
+ ✓ tests/unit/public-source-url.test.ts (1 test) 6ms
+ ✓ tests/unit/calculation-usage-retry.test.ts (1 test) 6ms
+ ↓ tests/unit/nhis-forms-sample.test.ts (1 test | 1 skipped)
+ ✓ tests/unit/k-labor-remote.test.ts (5 tests) 48ms
+ ↓ tests/unit/rules-review-tesseract-real.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/rules-review-pdf-real.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/office-xlsx-excel-oracle.test.ts (4 tests | 4 skipped)
+ ↓ tests/unit/rules-review-ocr-real.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/office-xlsx-private-real.test.ts (3 tests | 3 skipped)
+ ↓ tests/unit/rules-review-real.test.ts (1 test | 1 skipped)
+ ✓ tests/unit/howto-pages.test.ts (18 tests) 88ms
+stderr | tests/unit/calc-retirement-tax-unify.test.ts > 2023. 1. 1. 이전 퇴사 — 세액을 내지 않고 이유를 적는다 > P2 챗봇 도구·공개 API 도 오류가 아니라 퇴직금을 돌려준다
+[tool-usage] write unavailable
+
+ ✓ tests/unit/calc-retirement-tax-unify.test.ts (41 tests) 120120ms
+     ✓ 전수 — 국세청 DATEDIF 식 = 엔진 = 계산기(마지막 근무일 그대로)  119268ms
+     ✓ 6,280칸  554ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > general leave alone cannot satisfy an anchored rule
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > reference to a different article cannot supply evidence
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > reference-only body has no independent scheme evidence
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > bracket title and spacing preserve the same article
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > square title preserves the same article
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ python tests/unit/laws-matcher-parity.test.ts:22:45
+ ❯ tests/unit/laws-matcher-parity.test.ts:28:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > 부정문 시나리오 — 리뷰어 재현 문장 전부 TS·파이썬 같은 판정
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ tests/unit/laws-matcher-parity.test.ts:38:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > normalizes middle-dot variants identically without adding legal synonyms
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ python tests/unit/laws-matcher-parity.test.ts:22:45
+ ❯ tests/unit/laws-matcher-parity.test.ts:47:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+
+ Test Files  1 failed | 403 passed | 7 skipped (411)
+      Tests  7 failed | 8120 passed | 22 skipped | 2 todo (8151)
+   Start at  09:44:08
+   Duration  125.36s (transform 92.29s, setup 0ms, import 421.40s, tests 593.79s, environment 200ms)
+
+JSON report written to D:/Users/iceam/dev/_wt/toego-next/evaluation/impl_1b_unit.json

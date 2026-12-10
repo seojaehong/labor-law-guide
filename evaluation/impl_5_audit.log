@@ -1,0 +1,9 @@
+preserved 290 new R1.1:forward, R1.1:reverse, R1.4:forward, R1.4:reverse, R1.6:forward, R1.6:reverse, R1.32:forward, R1.32:reverse, R2.5:forward, R2.5:reverse, R2.6:forward, R2.6:reverse, R2.7:forward, R2.7:reverse, R3.1:forward, R3.1:reverse, R3.2:forward, R3.2:reverse
+R1.6:forward HEAD RED / candidate GREEN
+R1.6:reverse HEAD RED / candidate GREEN
+R1.32:forward HEAD RED / candidate GREEN
+R1.32:reverse HEAD RED / candidate GREEN
+R2.6:forward HEAD RED / candidate GREEN
+R2.6:reverse HEAD RED / candidate GREEN
+G1 entire engine response identical 22
+parenthesis and decision 4 entire engine response identical in both directions

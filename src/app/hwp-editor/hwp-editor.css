@@ -47,6 +47,7 @@
 .he-host { position: absolute; inset: 0; }
 .he-host iframe { display: block; width: 100%; height: 100%; border: 0; }
 .he-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; background: var(--he-canvas); color: var(--he-body); font-size: 15px; }
+.he-empty { flex-direction: column; gap: 10px; }
 .he-empty p { margin: 0; }
 @media (max-width: 600px) { .he-frame { min-height: 420px; } }
 
@@ -80,6 +81,9 @@
 .he-review-card { margin-bottom: 8px; border: 1px solid transparent; border-radius: 12px; }
 .he-review-card:hover { background: var(--he-soft); }
 .he-review-card.selected { border-color: var(--he-link); background: var(--he-link-soft); }
+.he-number-changes h3 { padding: 10px 14px 0; font-weight: 700; }
+.he-number-changes div.he-card-main { cursor: text; }
+.he-number-changes button[aria-pressed="true"] { background: var(--he-link-soft); border-radius: 12px; }
 .he-card-main { width: 100%; text-align: left; display: grid; gap: 4px; padding: 12px 14px; font-size: 14.5px; cursor: pointer; white-space: pre-wrap; overflow-wrap: anywhere; }
 .he-card-main ins { color: var(--color-success-ink); text-decoration: none; font-weight: 700; }
 .he-card-main s, .he-card-main small, .he-review footer, .he-review-status, .he-review summary { color: var(--grey-700); }

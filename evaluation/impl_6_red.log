@@ -1,0 +1,50 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ❯ tests/unit/prose-rewrite.test.ts (146 tests | 4 failed | 137 skipped) 54ms
+     × colon 39ms
+     × article 2ms
+     × table cells 1ms
+     × qualifier 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > slice 6 — closed amount names > colon
+ FAIL  tests/unit/prose-rewrite.test.ts > slice 6 — closed amount names > article
+ FAIL  tests/unit/prose-rewrite.test.ts > slice 6 — closed amount names > table cells
+ FAIL  tests/unit/prose-rewrite.test.ts > slice 6 — closed amount names > qualifier
+AssertionError: expected [ { kind: 'removed', …(3) } ] to match object [ { kind: 'removed', …(1) } ]
+(4 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  [
+    {
+      "kind": "removed",
+      "value": {
+-       "before": "1,000원",
++       "before": "1000원",
+      },
+    },
+  ]
+
+ ❯ tests/unit/prose-rewrite.test.ts:706:54
+    704|     ['replaced word', '야간 식대 1,000원, 주간 식대 1000원', '주간  식대 1000원', '1,…
+
+    705|   ])('%s', (_name, before, after, value) => {
+    706|     expect(run(before, after).items.numbers.changes).toMatchObject([{ …
+       |                                                      ^
+    707|     expect(run(after, before).items.numbers.changes).toMatchObject([{ …
+    708|   });
+ Test Files  1 failed (1)
+      Tests  4 failed | 5 passed | 137 skipped (146)
+   Start at  18:58:53
+   Duration  2.62s (transform 893ms, setup 0ms, import 2.01s, tests 54ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
