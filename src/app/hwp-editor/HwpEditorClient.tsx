@@ -130,19 +130,19 @@ export default function HwpEditorClient() {
       const frame = editor.element.contentWindow as (Window & { llgReviewV2?: ReviewBridge; llgReview?: LegacyReviewBridge }) | null;
       const modern = frame?.llgReviewV2;
       if (modern && modern.protocolVersion === REVIEW_PROTOCOL_VERSION) {
-        modern.bindDocument(viewText, (text, privacyText, genre, signal) => {
+        modern.bindDocument(viewText, (text, privacyText, genre, signal, original) => {
           if (!runner.current) throw new Error('Review engine is unavailable');
-          return runner.current.check({ text, privacyText, genre }, signal);
-        });
+          return runner.current.check({ text, privacyText, genre, original }, signal);
+        }, file !== 'blank');
         setBridge(modern);
       } else {
         // A tab can outlive its hashed assets. The fixed entry retains the synchronous host protocol.
         const legacy = frame?.llgReview;
-        legacy?.bindDocument(viewText, (rows, privacyText, genre) => {
+        legacy?.bindDocument(viewText, (rows, privacyText, genre, original) => {
           const text = joinParagraphs(rows);
           if (!runner.current) throw new Error('Review engine is unavailable');
-          return makeReview(rows, runner.current.checkSync({ text, privacyText, genre }), text);
-        });
+          return makeReview(rows, runner.current.checkSync({ text, privacyText, genre, original }), text);
+        }, file !== 'blank');
         setBridge(legacy);
       }
     } catch (e) {

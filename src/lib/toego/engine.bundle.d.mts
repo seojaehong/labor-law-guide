@@ -39,8 +39,20 @@ interface PublicHitLocation {
   end: number;
 }
 
+export type NumberChange = {
+  kind: 'removed' | 'added' | 'changed' | 'reordered';
+  line: { before: number | null; after: number | null };
+  value: { before?: string; after?: string };
+  before?: string;
+  after?: string;
+  ambiguous?: boolean;
+  candidates?: { side: 'before' | 'after'; line: number; value: string; excerpt: string }[];
+};
+export type NumberComparison = { skipped: true } | { skipped: false; changes: NumberChange[]; total: number };
+
 export interface ToegoResult {
   ok: boolean;
+  comparison?: NumberComparison;
   /** INVALID_ARGS · 주민등록번호 멈춤 문구 */
   error?: string;
   /** 빈 글 · 40만 자 초과 */
@@ -64,3 +76,4 @@ export const TOEGO_GENRES: ToegoGenre[];
 export const GENERIC_INFO: { pack: string; version: string; ruleCount: number; grades: string[] };
 export function runToegoBrowser(raw: { text: string; genre?: ToegoGenre }): ToegoResult;
 export function reviewPrivacyStop(text: string): ToegoResult | undefined;
+export function checkRewrite(before: string, after: string, options?: { genre?: ToegoGenre }): Pick<ToegoResult, 'ok' | 'error' | 'rrnLines' | 'comparison'>;

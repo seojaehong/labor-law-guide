@@ -4,7 +4,8 @@ import { beforeAll, afterEach, expect, it, vi } from 'vitest';
 import { HwpDocument, initSync } from '@rhwp/core';
 import { installReview } from '../../scripts/hwp-editor/studio-review';
 import { makeReview, joinParagraphs, type LegacyReviewBridge, type ReviewBridge } from '../../src/lib/toego/editor-review';
-import { runToegoBrowser } from '../../src/lib/toego/entry.mjs';
+import * as engine from '../../src/lib/toego/entry.mjs';
+import { checkText } from '../../src/lib/toego/editor-runner';
 
 const require = createRequire(import.meta.url);
 beforeAll(() => initSync({ module: readFileSync(require.resolve('@rhwp/core/rhwp_bg.wasm')) }));
@@ -18,7 +19,7 @@ function documentWith(text: string) {
   return doc;
 }
 async function analyze(text: string) {
-  return runToegoBrowser({ text, genre: 'general' });
+  return engine.runToegoBrowser({ text, genre: 'general' });
 }
 function studio(first: HwpDocument) {
   let doc = first;
@@ -39,6 +40,24 @@ function studio(first: HwpDocument) {
     bind();
   } };
 }
+it('captures the file before the first review and selects only the current amount', async () => {
+  const doc = documentWith('😀 교통비 500원');
+  const { bridge, focus } = studio(doc);
+  bridge.bindDocument(false, async (text, privacyText, genre, _signal, original) =>
+    checkText(engine, { text, privacyText, genre, original }), true);
+  doc.deleteText(0, 0, 6, 1);
+  doc.insertText(0, 0, 6, '7');
+  const result = await bridge.read('general');
+  const comparison = result?.comparison;
+  if (!comparison || comparison.skipped) throw new Error('Expected an amount comparison');
+  const [change] = comparison.changes;
+  expect(change).toMatchObject({ value: { before: '500원', after: '700원' }, target: { piece: '700원', at: 6 } });
+  expect(bridge.select(change)).toBe(true);
+  expect(bridge.canReplace(change)).toBe(false);
+  expect(focus).toHaveBeenCalledOnce();
+  bridge.invalidate();
+  expect(bridge.select(change)).toBe(false);
+});
 it('discards a delayed check after a newer round has issued its cards', async () => {
   const s = studio(documentWith('가다 . 뒤'));
   let release!: () => void;
@@ -120,7 +139,7 @@ it('refuses an ambiguous deletion when a note is anchored between two spaces', a
 it('supports the fixed URL synchronous host callback and returns issued cards immediately', () => {
   const { frame } = studio(documentWith('가다 .'));
   const legacy = frame.llgReview;
-  legacy.bindDocument(false, (rows, _privacy, genre) => makeReview(rows, runToegoBrowser({ text: joinParagraphs(rows), genre })));
+  legacy.bindDocument(false, (rows, _privacy, genre) => makeReview(rows, engine.runToegoBrowser({ text: joinParagraphs(rows), genre })));
   const result = legacy.read('general');
   expect(result.cards).toHaveLength(1);
   expect(legacy.select(result.cards[0])).toBe(true);

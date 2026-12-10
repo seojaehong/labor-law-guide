@@ -99,6 +99,9 @@ export const EDITOR_REVIEW = {
   clean: '공개 규칙에 걸린 표현이 없어요.', failed: '글을 점검하지 못했습니다.',
   stale: '위치가 달라졌거나 편집할 수 없는 곳입니다.', retry: '다시 점검',
   limited: '표시할 수 있는 범위의 결과입니다.', hint: '고칠 방향',
+  amounts: '원본 대비 금액 변경', skippedAmounts: '문서가 길어 비교를 건너뜀',
+  numberKinds: { removed: '사라짐', added: '생김', changed: '바뀜', reordered: '순서 바뀜' },
+  ambiguous: '어느 쪽인지 확정할 수 없습니다 — 후보', before: '원본', after: '현재',
   footer: '한글 맞춤법 · 공개 문체 규칙 · 고칠지는 글쓴이가 정합니다.',
 } as const;
 

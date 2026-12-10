@@ -11,7 +11,7 @@ import { createBlankHwpx } from '../../scripts/hwp-editor/blank-document.mjs';
 import { reviewPrivacyText } from '../../scripts/hwp-editor/review-text';
 import { indexParagraphs } from '../../src/lib/hwp/para-index';
 import { joinParagraphs, makeReview } from '../../src/lib/toego/editor-review';
-import { createEditorRunner, type CheckInput, type CheckReply } from '../../src/lib/toego/editor-runner';
+import { checkText, createEditorRunner, type CheckInput, type CheckReply } from '../../src/lib/toego/editor-runner';
 import * as engine from '../../src/lib/toego/entry.mjs';
 
 const rows = [
@@ -94,6 +94,36 @@ it('issues identical cards, cell locations and privacy stops across the actual b
     }
     expect(hello).toEqual({ ready: true, version: expect.stringMatching(/^[a-f0-9]{16}$/) });
     expect(hello.version).toBe(asset.version);
+    const after = '교통비 700원';
+    const two = '식대 지급액 1,000원, 간식비 지급액 1000원';
+    const one = '간식비 지급액 1,000원';
+    const privateText = '900101-' + '1234567';
+    const long = '가'.repeat(400_001);
+    const cases: [string | undefined, string, object | undefined][] = [
+      ['식대 1,000원·교통비 500원', after, { total: 2, changes: expect.arrayContaining([
+        expect.objectContaining({ kind: 'changed' }), expect.objectContaining({ kind: 'removed' }),
+      ]) }],
+      [two, one, { total: 1, changes: [{ ambiguous: true, candidates: [
+        { side: 'before', value: '1,000원' }, { side: 'before', value: '1000원' },
+      ] }] }],
+      [one, two, { total: 1, changes: [{ kind: 'added', ambiguous: true, candidates: [
+        { side: 'after', value: '1,000원' }, { side: 'after', value: '1000원' },
+      ] }] }],
+      [after, '', { total: 1, changes: [{ kind: 'removed' }] }],
+      ['', after, { total: 1, changes: [{ kind: 'added' }] }],
+      [undefined, after, undefined], [after, after, undefined],
+      [long, after, { skipped: true }], [after, long, { skipped: true }],
+      [privateText, after, undefined], [after, privateText, undefined],
+    ];
+    for (const [original, text, comparison] of cases) {
+      const req = { ...input, original, text };
+      worker.postMessage({ id: 19, input: req });
+      const [reply] = await once(worker, 'message');
+      expect(reply.result).toEqual(checkText(engine, req));
+      if (comparison) expect(reply.result.comparison).toMatchObject(comparison);
+      else expect(reply.result.comparison).toBeUndefined();
+      if (original === privateText || text === privateText) expect(reply.result.error).toBe(stop);
+    }
     worker.postMessage({ id: 18, input: await reopenedTextboxInput() });
     const [textboxReply] = await once(worker, 'message');
     expect(textboxReply).toMatchObject({ id: 18, result: { ok: false, error: stop } });

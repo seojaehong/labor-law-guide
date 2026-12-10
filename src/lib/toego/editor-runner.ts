@@ -1,12 +1,17 @@
 import type { ToegoGenre, ToegoResult } from './engine.bundle.mjs';
 
-type Engine = Pick<typeof import('./engine.bundle.mjs'), 'reviewPrivacyStop' | 'runToegoBrowser'>;
-export type CheckInput = { text: string; privacyText: string; genre: ToegoGenre };
+type Engine = Pick<typeof import('./engine.bundle.mjs'), 'reviewPrivacyStop' | 'runToegoBrowser' | 'checkRewrite'>;
+export type CheckInput = { text: string; privacyText: string; genre: ToegoGenre; original?: string };
 export type CheckRequest = { id: number; input: CheckInput };
 export type CheckReply = { ready: true; version: string } | { id: number; result: ToegoResult } | { id: number; error: string };
 
 export function checkText(engine: Engine, input: CheckInput): ToegoResult {
-  return engine.reviewPrivacyStop(input.privacyText) ?? engine.runToegoBrowser({ text: input.text, genre: input.genre });
+  const stop = engine.reviewPrivacyStop(input.privacyText);
+  if (stop) return stop;
+  const rewrite = input.original === undefined ? undefined : engine.checkRewrite(input.original, input.text, { genre: input.genre });
+  if (rewrite && !rewrite.ok) return rewrite;
+  const result = engine.runToegoBrowser({ text: input.text, genre: input.genre });
+  return rewrite?.comparison ? { ...result, comparison: rewrite.comparison } : result;
 }
 
 const STARTUP_TIMEOUT = 5000;

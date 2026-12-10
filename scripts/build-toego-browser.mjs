@@ -7,7 +7,7 @@
 // 들여온다(팩 폴더 읽기·자산 경로·참조값 소금). 체험은 그 기능을 쓰지 않지만, 화면 번들러(Turbopack)는 브라우저 쪽에서 node:fs 를 받지 않고
 // node:crypto·node:url 은 자기 대체본(crypto-browserify 약 0.8MB·native-url)으로 바꿔 끼워 next.config 별칭이 먹지 않는다(261124 실측).
 // 그래서 엔진 파일은 그대로 두고, 진입점(src/lib/toego/entry.mjs)만 vite(저장소 직접 의존, build-contract-check-offline.mjs 와 같은 방식)로
-// 묶으면서 node: 모듈 넷을 src/lib/toego/node-stub.mjs(불리면 던진다)로 바꿔 끼운다. 결과는 들여오기가 하나도 없는 ES 모듈 한 파일이다.
+// 묶으면서 허용된 node: 모듈을 src/lib/toego/node-stub.mjs로 바꿔 끼운다. 결과는 들여오기가 하나도 없는 ES 모듈 한 파일이다.
 // predev·prebuild 에 걸려 있다. 묶음에 node: 가져오기나 네트워크 통로가 남으면 쓰지 않고 멈춘다.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -18,9 +18,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRY = join(ROOT, 'src', 'lib', 'toego', 'entry.mjs');
 const STUB = join(ROOT, 'src', 'lib', 'toego', 'node-stub.mjs');
 export const DEFAULT_OUT = join(ROOT, 'src', 'lib', 'toego', 'engine.bundle.mjs');
-const NODE_MODULES = /^node:(fs|path|url|crypto)$/;
+// preserve uses the pure citation block parser. Its unused server-side lookup imports node:os.
+const NODE_MODULES = /^node:(fs|path|url|crypto|os)$/;
 
-/** node: 모듈 넷을 스텁으로. 그 밖의 node: 모듈이 나오면 멈춘다(브라우저에서 돌 수 없다) */
+/** Replace the allowlisted Node imports before tree shaking. */
 function nodeStub(worker) {
   return {
     name: 'toego-node-stub',
