@@ -12,7 +12,6 @@ import type { Kit, Page } from './deck';
 import { color, type HeadBox } from './head';
 import { LINE_H, linesOf } from './b3-geometry';
 import { DeckWorkloadError, MAX_SPLIT_ROWS, listFamily, shortId, takeLines, type ListRow, type ListSpec } from './lists';
-import { broadcastRiskText } from '../meeting-labels';
 import { capacityOf, textUnits } from '../text-units';
 import { dueDay, residualOf, type ResidualInput } from './conclusion';
 
@@ -337,13 +336,12 @@ export function drawSteps(c: Ctx, box: HeadBox): void {
 
 /** 조치 계획 표·회의일 장이 읽는 스냅숏 칸(전파 덱 스냅숏과 designsFor 가 같이 넘긴다) */
 export interface PlanHazard extends ResidualInput {
-  displayId?: string | null;
   situation?: string;
   grade?: string;
 }
 export interface PlanAction {
   id: string;
-  targetId?: string | null;
+  targetId?: string;
   hazard?: string;
   measure?: string;
   owner?: string;
@@ -351,7 +349,7 @@ export interface PlanAction {
 }
 export interface PlanSnapshot {
   hazards: readonly PlanHazard[];
-  prior: readonly { id: string; displayId?: string | null; hazard?: string }[];
+  prior: readonly { id: string; hazard?: string }[];
   actions: readonly PlanAction[];
   opinions?: readonly { from?: string; text?: string; relatedIds?: readonly string[] }[];
   actualMeetingDate?: string;
@@ -386,12 +384,17 @@ export interface ActionPlan {
  * skipResidual = 다른 장에서 이미 대책 뒤 점수 경고를 낸 위험 id(같은 경고를 되풀이하지 않는다)
  */
 export function actionPlan(designId: string, s: PlanSnapshot, skipResidual: ReadonlySet<string> = new Set()): ActionPlan {
-  const riskText = broadcastRiskText(s.hazards, s.prior);
   const hazardById = new Map(s.hazards.map((h) => [h.id, h]));
+  const situationOf = new Map(s.hazards.map((h) => [h.id, h.situation]));
+  const priorOf = new Map(s.prior.map((p) => [p.id, p.hazard]));
+  const hazardOf = (a: PlanAction) => {
+    const t = targetOf(a);
+    return a.hazard ?? situationOf.get(t) ?? priorOf.get(t) ?? t;
+  };
   const groups = new Map<string, { target: string; hazard: string; as: PlanAction[] }>();
   for (const a of s.actions) {
     const target = targetOf(a);
-    const hazard = riskText(target, a.hazard) || '-';
+    const hazard = hazardOf(a) || '-';
     const key = `${target}\u0000${hazard}`;
     const g = groups.get(key);
     if (g) g.as.push(a);

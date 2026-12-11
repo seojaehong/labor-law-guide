@@ -1,3 +1,4 @@
+import type { MeetingSnapshot } from '../../src/lib/office/pptx/meeting';
 import { createHash } from 'node:crypto';
 import JSZip from 'jszip';
 import { expect, it, vi } from 'vitest';
@@ -32,7 +33,7 @@ it.each([
     vi.setSystemTime(new Date('2025-02-03T04:05:06Z'));
     for (const target of [null, undefined]) {
       const snap = { ...confirmed(), decisions: [{ id: 'D', decision: '결정', targetIds: target }],
-        actions: [{ id: 'A', measure: '점검', targetId: target }] };
+        actions: [{ id: 'A', measure: '점검', targetId: target }] } as unknown as MeetingSnapshot;
       expect(meetingSnapshotErrors(snap, 'final')).toEqual([]);
       const deck = await makeMeetingPptx(snap, { kind: 'final', design });
       expect(deck.ok).toBe(true);
@@ -41,6 +42,14 @@ it.each([
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('rejects a display number longer than 12 characters before drawing', () => {
+  const snap = { ...meetingPreEmpty(), hazards: [{ ...hazard('H-1'), displayId: '1'.repeat(13) }],
+    prior: [{ id: 'P-1', displayId: ' 123456789012 ', hazard: 'h', status: '완료' }] };
+  const errors = meetingSnapshotErrors(snap, 'pre');
+  expect(errors).toContain('hazards H-1 displayId 는 12자 이하');
+  expect(errors.some(e => e.startsWith('prior P-1'))).toBe(false);
 });
 
 it('treats null displayId as an absent optional string on both kinds of item', () => {
@@ -141,30 +150,7 @@ it.each(wrappingCases)('preserves broadcast text, pagination and design fit (%s,
   }
 });
 
-it('checks rendered fallback numbers in B2, B3, B5 and B6 using original row keys', async () => {
-  const displayId = 'X'.repeat(1200);
-  const snap = { ...confirmed(), hazards: [hazard('H', displayId, ' ')],
-    prior: [{ id: 'P', displayId, hazard: '', status: '미완료' }],
-    actions: [{ id: 'A', targetId: 'H', measure: '확인' }], deferred: [{ id: 'H', reason: '검토' }] };
-  const deck = await makeBroadcastPptx(snap);
-  for (const [code, ref] of [['B2', 'H'], ['B3', 'A'], ['B5', 'P'], ['B6', 'H']]) {
-    expect((await slideXml(deck, code)).flatMap(runs)).toContain(displayId);
-    expect(deck.overflowEstimates).toContainEqual(expect.objectContaining({ code, ref, chars: 1200 }));
-  }
-});
-
-it('shows broadcast numbers in site photo captions and empty risk cells', async () => {
-  const snap = { ...confirmed(), hazards: [hazard('photo-key', '51', '현장 위험'), hazard('blank-key', '52')],
-    photos: [{ itemId: 'photo-key', side: 'site' as const, data: PNG_1PX }],
-    actions: [{ id: 'a', targetId: 'photo-key', measure: '점검' }],
-    deferred: [{ id: 'blank-key', reason: '재검토' }] };
-  const deck = await makeBroadcastPptx(snap);
-  const [list, photo] = (await slideXml(deck, 'B2')).map(runs);
-  expect(list).toContain('52');
-  expect(photo).toEqual(expect.arrayContaining(['현장 위험', '51']));
-  expect((await slideXml(deck, 'B3')).flatMap(runs)).toContain('현장 위험');
-  expect((await slideXml(deck, 'B6')).flatMap(runs)).toContain('52');
-});
+// 전파본 B2·B3·B5·B6 번호 대체는 비평 2바퀴 연속 회귀로 이 PR 에서 뗐다(261211, 다음 판)
 
 it('keeps the P8 hazard column capacity when a number is present', async () => {
   const snap = { ...meetingPreEmpty(), prior: [{ id: 'P', hazard: '가'.repeat(45), status: '완료' }] };

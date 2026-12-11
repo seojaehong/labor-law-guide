@@ -166,7 +166,7 @@ export interface MeetingDecision {
 export interface MeetingAction {
   id: string;
   /** 대상 위험요인 ID(다음 회차 이월 ID). 없으면 id */
-  targetId?: string | null;
+  targetId?: string;
   hazard?: string;
   measure: string;
   owner?: string;
@@ -409,6 +409,13 @@ function validate(s: MeetingSnapshot, kind: string, photoErrors: readonly string
   dup('decisions', (s.decisions ?? []).map((d) => d.id));
   dup('actions', (s.actions ?? []).map((a) => a.id));
   dup('deferred', (s.deferred ?? []).map((d) => d.id));
+  // 표시 번호는 엑셀 번호 같은 짧은 글 — 번호 칸 폭을 넘는 긴 글은 그리기 전에 막는다(넘침 추정 대신 입력 오류)
+  for (const [label, items] of [['prior', s.prior ?? []], ['hazards', s.hazards ?? []]] as const) {
+    for (const item of items) {
+      const shown = typeof item.displayId === 'string' ? item.displayId.trim() : '';
+      if (shown.length > MAX_DISPLAY_ID) errors.push(`${label} ${item.id} displayId 는 ${MAX_DISPLAY_ID}자 이하`);
+    }
+  }
   // 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다(깨진 사진은 입력 오류, 그리기 중 예외가 아니다)
   errors.push(...photoErrors);
   return errors;
@@ -416,6 +423,9 @@ function validate(s: MeetingSnapshot, kind: string, photoErrors: readonly string
 
 /** 회의 사진이 받는 쪽 */
 const MEETING_SIDES = ['before', 'after', 'site'] as const;
+
+/** 표시 번호 최대 글자 수(공백 뺀 뒤) */
+const MAX_DISPLAY_ID = 12;
 
 /** 회의 스냅숏 읽기(모양 + 내용 검사) — 검사를 지난 사진은 정리한 그림을 붙여 돌려준다. 같은 스냅숏을 받는 다른 덱(전파본)이 회의 덱과 같은 기준으로 거르고 같은 사진을 싣는다 */
 export function readMeetingSnapshot(s: unknown, kind: 'pre' | 'final'): { errors: string[]; photos: ReadyPhoto[] } {
@@ -718,7 +728,7 @@ export async function makeMeetingPptx(
     for (const p of done) {
       // As-Is/To-Be — 왼쪽 회색 머리 「조치 전」, 오른쪽 남색 머리 「조치 후」, 가운데 화살표
       const { slide, no } = newSlide('P5', `P5 조치 전·후 — ${priorLabel(p)}`, uniq([p.anchors]), `${priorLabel(p)}  ${p.hazard}`);
-      check(no, 'P5', p.id, 'hazard', p.hazard, contentW, 1, T.typeScale.lead);
+      check(no, 'P5', p.id, 'hazard', p.displayId?.trim() ? `${priorLabel(p)}  ${p.hazard}` : p.hazard, contentW, 1, T.typeScale.lead);
       const gapX = 0.5;
       const boxW = (contentW - gapX) / 2;
       const photoY = 2.05;
@@ -1141,7 +1151,7 @@ export function carryOverOf(snapshot: MeetingSnapshot, actions: MeetingAction[],
         if (!p.scaleId && (p.frequency !== undefined || p.severity !== undefined || p.grade !== undefined)) {
           warnings.push(`F7 이월 ${id}: 전회 척도가 적혀 있지 않아 척도를 비워 둡니다(다음 회차 증감 비교 안 함).`);
         }
-        return { displayId: p.displayId?.trim() || undefined, frequency: p.frequency, severity: p.severity, grade: p.grade, scaleId: p.scaleId };
+        return { displayId: p.displayId?.trim() ? `전회 ${p.displayId.trim()}` : undefined, frequency: p.frequency, severity: p.severity, grade: p.grade, scaleId: p.scaleId };
       }
       return {};
     };

@@ -1,6 +1,5 @@
 import JSZip from 'jszip';
 import { expect, it } from 'vitest';
-import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { DESIGN_IDS } from '../../src/lib/office/pptx/design';
 import { makeMeetingPptx, type MeetingSnapshot } from '../../src/lib/office/pptx/meeting';
 import { meetingPreEmpty, PNG_1PX } from './office-pptx-decks.fixture';
@@ -47,7 +46,4 @@ it.each(DESIGN_IDS)('%s renders display numbers while preserving reference keys'
   for (const code of ['F4', 'F5', 'F7']) expect(await slideTexts(final, code)).toContain('H-12');
   expect(final.carryOver?.map(p => p.id)).toEqual([current, `${current}#2`, `${current}#3`]);
 
-  const broadcast = await makeBroadcastPptx(confirmed, { design });
-  for (const code of ['B2', 'B3', 'B6']) expect(await slideTexts(broadcast, code)).toContain('H-12');
-  expect(await slideTexts(broadcast, 'B5')).toContain('P-07');
 });

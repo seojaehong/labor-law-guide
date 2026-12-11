@@ -5,10 +5,6 @@ interface NumberedItem {
 
 export const shownId = (item: NumberedItem): string => item.displayId?.trim() || item.id;
 
-export function riskOrNumber(text: string, item: NumberedItem): string {
-  return text.trim() ? text : item.displayId?.trim() || text;
-}
-
 export function priorLabel(prior: NumberedItem, current?: NumberedItem): string {
   if (!prior.displayId?.trim() && !current?.displayId?.trim()) return prior.id;
   const label = `전회 ${shownId(prior)}`;
@@ -28,16 +24,4 @@ export function meetingLabels(hazards: readonly NumberedItem[], prior: readonly 
   const rowId = (id: string, targets?: readonly string[] | null) =>
     targets?.includes(id) && numberOf(id) ? '' : id;
   return { heading, reference, rowId };
-}
-
-export function broadcastRiskText(hazards: readonly (NumberedItem & { situation?: string })[], prior: readonly (NumberedItem & { hazard?: string })[]) {
-  const current = new Map(hazards.map(h => [h.id, h]));
-  const previous = new Map(prior.map(p => [p.id, p]));
-  return (id: string, given?: string): string => {
-    const hazard = current.get(id);
-    const old = previous.get(id);
-    const text = given ?? hazard?.situation ?? old?.hazard;
-    const number = (hazard ?? old)?.displayId?.trim();
-    return text?.trim() ? text : number || (text ?? id);
-  };
 }

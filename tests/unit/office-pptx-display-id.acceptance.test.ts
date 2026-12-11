@@ -450,9 +450,8 @@ describe('회의 덱·전파본 displayId 수락 시험', () => {
     it('전파본(makeBroadcastPptx): 보이는 슬라이드 글자에 원래 id 0건, photos[].itemId는 원래 id를 유지하되 화면에는 displayId가 보인다', async () => {
       const snap = finalSnapshotWithDisplayIds();
       // QA 보정(261211, 명세 갱신 — 전파본 번호는 현장 사진 둘째 줄과 빈 문구 대체 자리에만):
-      // 53 = 변경 위험의 현장 사진(side 'site' — 현장 사진은 신규·변경만), 52 = 위험 문구가 빈 행의 대체 글자
+      // 53 = 변경 위험의 현장 사진(side 'site'). 빈 문구 대체(52)는 비평 2바퀴 연속 회귀로 이 PR 에서 뗐다(261211, 다음 판)
       (snap as any).photos = [{ itemId: RAW_IDS.hazardChanged, side: 'site', data: PNG_1PX, mime: 'image/png' }];
-      (snap.hazards.find((h) => h.id === RAW_IDS.hazardNew) as any).situation = '';
       const r = await makeBroadcastPptx(snap);
       expect(r.ok).toBe(true);
 
@@ -462,7 +461,6 @@ describe('회의 덱·전파본 displayId 수락 시험', () => {
       assertNoRawIds(allText, ALL_BASE_RAW_IDS);
       // 현장 사진(itemId: priorDone, hazardNew)과 조치·결정 대상의 displayId 가 보인다
       expect(allText).toContain('53');
-      expect(allText).toContain('52');
     });
   });
 
