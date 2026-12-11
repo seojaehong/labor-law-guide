@@ -386,8 +386,7 @@ describe('회의 덱·전파본 displayId 수락 시험', () => {
       expect(p4Text).toMatch(/전회\s*43/);
       expect(p5Text).toMatch(/전회\s*41/);
 
-      // P6: 이번 회차 위험 displayId 및 열 머리 「번호」
-      expect(p6Text).toContain('51');
+      // P6: 신규·변경 위험 displayId(변경 없음 51 은 P6 에 싣지 않는다 — 명세 범위, QA 보정 261211)
       expect(p6Text).toContain('52');
       expect(p6Text).toContain('53');
       expect(p6Text).toContain('번호');
