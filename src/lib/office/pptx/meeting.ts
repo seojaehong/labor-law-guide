@@ -85,7 +85,17 @@ export type MeetingPhoto = DeckPhoto;
 export const changedHazards = (s: MeetingSnapshot): HazardItem[] => s.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed');
 
 /** 현장 사진 아래 — 굵은 줄 = 위험(상황), 둘째 줄 = id(P6 의 ID 칸과 맞춰 본다) */
-const siteHazard = (h: HazardItem): SiteHazard => ({ id: h.id, subject: h.situation?.trim() || shownId(h), label: h.situation?.trim() || shownId(h), sub: shownId(h) });
+/** F7 이월 칸 — 이월 배열에는 원번호를 두고(다음 회차 prior 로 그대로 쓰게), 전 회차에서만 온 항목은 그릴 때 「전회 N」 */
+const carryLabel = (s: MeetingSnapshot, x: PriorItem): string => {
+  const shown = x.displayId?.trim();
+  if (!shown) return shownId(x);
+  return s.hazards.some((h) => h.id === (x.hazardId ?? x.id)) ? shown : `전회 ${shown}`;
+};
+// numbered = 회의 덱(표시 번호 사용). 전파본은 master 와 같게 원래 id(displayId 전파본 적용은 다음 판)
+const siteHazard = (numbered: boolean) => (h: HazardItem): SiteHazard => {
+  const shown = numbered ? shownId(h) : h.id;
+  return { id: h.id, subject: h.situation?.trim() || shown, label: h.situation?.trim() || shown, sub: shown };
+};
 /** 조치 전·후 쪽 이름 */
 const SIDE_LABEL = { before: '조치 전', after: '조치 후' } as const;
 
@@ -100,8 +110,8 @@ export interface MeetingPhotoPlan {
  * 회의 사진 배치(사전·확정본·전파본 공용). 현장 사진은 신규·변경 위험요인의 것, 조치 전·후는 완료된 전회 조치의 쪽마다 첫 사진.
  * 싣지 못하는 사진은 모두 photos[i] 경고로 — 넣은 사진이 말없이 빠지지 않게. notShown = 위험요인은 있지만 신규·변경이 아닐 때의 까닭
  */
-export function meetingPhotoPlan(s: MeetingSnapshot, notShown: string): MeetingPhotoPlan {
-  const site = siteShots(s.photos, changedHazards(s).map(siteHazard));
+export function meetingPhotoPlan(s: MeetingSnapshot, notShown: string, numbered = false): MeetingPhotoPlan {
+  const site = siteShots(s.photos, changedHazards(s).map(siteHazard(numbered)));
   const warnings = siteWarnings(s.photos, new Set(site.map((x) => x.at)), new Set(s.hazards.map((h) => h.id)), notShown);
   const prior = new Map<string, PriorItem>();
   for (const p of s.prior) if (!prior.has(p.id)) prior.set(p.id, p);
@@ -121,7 +131,7 @@ export function meetingPhotoPlan(s: MeetingSnapshot, notShown: string): MeetingP
     .filter((item) => first.has(item.id))
     .map((item) => {
       const got = first.get(item.id)!;
-      const subject = item.hazard?.trim() || shownId(item);
+      const subject = item.hazard?.trim() || item.id;
       const shots = (['before', 'after'] as const).flatMap((k) => {
         const at = got[k];
         return at === undefined ? [] : [{ id: item.id, subject, label: SIDE_LABEL[k], at, photo: s.photos[at] }];
@@ -413,7 +423,7 @@ function validate(s: MeetingSnapshot, kind: string, photoErrors: readonly string
   for (const [label, items] of [['prior', s.prior ?? []], ['hazards', s.hazards ?? []]] as const) {
     for (const item of items) {
       const shown = typeof item.displayId === 'string' ? item.displayId.trim() : '';
-      if (shown.length > MAX_DISPLAY_ID) errors.push(`${label} ${item.id} displayId 는 ${MAX_DISPLAY_ID}자 이하`);
+      if ([...shown].length > MAX_DISPLAY_ID) errors.push(`${label} ${item.id} displayId 는 ${MAX_DISPLAY_ID}자 이하`);
     }
   }
   // 사진 — side·caption 과 머리(형식·크기)까지 그리기 전에 읽는다(깨진 사진은 입력 오류, 그리기 중 예외가 아니다)
@@ -486,7 +496,7 @@ export async function makeMeetingPptx(
   ]);
   for (const a of allRefs) if (!anchorMap.has(a)) warnings.push(`anchors 에 없는 근거 id: ${a}`);
   // 사진 — 현장 사진은 신규·변경 위험요인의 것(사전 P6 뒤·확정본 F4 뒤), 조치 전·후는 완료된 전회 조치의 것(사전 P5·확정본 F4 뒤). 못 싣는 사진은 경고
-  const plan = meetingPhotoPlan(snapshot, pre ? 'P6 신규·변경 후보가 아니라 덱에 실리지 않는다' : '신규·변경 위험요인이 아니라 덱에 실리지 않는다');
+  const plan = meetingPhotoPlan(snapshot, pre ? 'P6 신규·변경 후보가 아니라 덱에 실리지 않는다' : '신규·변경 위험요인이 아니라 덱에 실리지 않는다', true);
   warnings.push(...plan.warnings);
   const siteShown = plan.site;
   if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap, plan);
@@ -744,7 +754,7 @@ export async function makeMeetingPptx(
         if (cap) check(no, 'P5', p.id, `${side}.caption`, headText, boxW, 1, T.typeScale.body);
         slide.addText(headText, { x, y: 1.6, w: boxW, h: 0.4, fontFace, fontSize: T.typeScale.body, bold: true, align: 'center', valign: 'middle', color: side === 'before' ? T.colors.primary : T.colors.bg, fill: { color: headFill } });
         if (photo) {
-          placeImageIn(slide, photoImage(photo), { x, y: photoY, w: boxW, h: photoH }, photoAlt(label, p.hazard?.trim() || shownId(p), photo), side);
+          placeImageIn(slide, photoImage(photo), { x, y: photoY, w: boxW, h: photoH }, photoAlt(label, p.hazard?.trim() || p.id, photo), side);
         } else {
           slide.addText('사진 없음', { x, y: photoY, w: boxW, h: photoH, fontFace, fontSize: T.typeScale.h2, align: 'center', valign: 'middle', color: T.colors.muted, fill: { color: T.colors.band }, line: { color: T.colors.line, width: 0.5, dashType: 'dash' } });
         }
@@ -1079,7 +1089,7 @@ export async function makeMeetingPptx(
         const { slide, no } = newSlide('F7', pi === 0 ? 'F7 다음 회차로 넘길 목록' : 'F7 다음 회차로 넘길 목록 (계속)', uniq(items.map((p) => p.anchors)));
         const rows: Cell[][] = [head([labels.heading, '위험요인', '대책·비고', '기한', '상태', '척도'])];
         for (const p of items) {
-          rows.push([c(shownId(p)), c(p.hazard), c(p.measure ?? p.result), c(p.due), c(p.status), c(p.scaleId ?? '미상')]);
+          rows.push([c(carryLabel(snapshot, p)), c(p.hazard), c(p.measure ?? p.result), c(p.due), c(p.status), c(p.scaleId ?? '미상')]);
           check(no, 'F7', p.id, 'hazard', p.hazard, colW[1], 3);
         }
         if (!items.length) rows.push([c('이월 항목 없음'), c(''), c(''), c(''), c(''), c('')]);
@@ -1151,7 +1161,7 @@ export function carryOverOf(snapshot: MeetingSnapshot, actions: MeetingAction[],
         if (!p.scaleId && (p.frequency !== undefined || p.severity !== undefined || p.grade !== undefined)) {
           warnings.push(`F7 이월 ${id}: 전회 척도가 적혀 있지 않아 척도를 비워 둡니다(다음 회차 증감 비교 안 함).`);
         }
-        return { displayId: p.displayId?.trim() ? `전회 ${p.displayId.trim()}` : undefined, frequency: p.frequency, severity: p.severity, grade: p.grade, scaleId: p.scaleId };
+        return { displayId: p.displayId?.trim() || undefined, frequency: p.frequency, severity: p.severity, grade: p.grade, scaleId: p.scaleId };
       }
       return {};
     };
@@ -1482,7 +1492,7 @@ async function makeMeetingDesign(
           if (cap) recordChecks(p.no, 'P5', D.id, [{ ref: it.id, field: `${side}.caption`, text: headText, wIn: S.x(bw), pt: S.pt(D.tokens.type.label), lines: 1 }], overflow, warnings);
           p.slide.addText(headText, { x: S.x(x), y: S.y(top), w: S.x(bw), h: S.y(labelH), fontFace, fontSize: S.pt(D.tokens.type.label), bold: true, color: C(side === 'before' ? 'ink2' : 'ink'), valign: 'middle', margin: 0 });
           p.slide.addShape(pptx.ShapeType.line, { x: S.x(x), y: S.y(top + labelH + 4), w: S.x(bw), h: 0, line: { color: C(side === 'before' ? 'line' : 'rule'), width: S.pt(side === 'before' ? 1 : 2) } });
-          if (photo) placeImage(ctx, photoImage(photo), { x, y: py, w: bw, h: photoH }, photoAlt(label, it.hazard?.trim() || shownId(it), photo), side);
+          if (photo) placeImage(ctx, photoImage(photo), { x, y: py, w: bw, h: photoH }, photoAlt(label, it.hazard?.trim() || it.id, photo), side);
           else
             p.slide.addText('사진 없음', { x: S.x(x), y: S.y(py), w: S.x(bw), h: S.y(photoH), fontFace, fontSize: S.pt(D.tokens.type.label), align: 'center', valign: 'middle', color: C('ink2'), fill: { color: C('surface') }, line: { color: C('line'), width: Math.max(0.5, S.pt(1)), dashType: 'dash' }, margin: 0 });
         });
@@ -1735,7 +1745,7 @@ async function makeMeetingDesign(
       'F7',
       '다음 회차로 넘길 목록',
       { cols: [col('id', labels.heading, 1.2, K), col('hazard', '위험요인', 3.0, { dot: true }), col('measure', '대책·비고', 3.2), col('due', '기한', 1.0, K), col('status', '상태', 1.0, { status: true, keep: true }), col('scaleId', '척도', 1.2, K)] },
-      carryOver.map((x) => ({ anchors: [x.anchors], row: { id: x.id, cells: [{ text: shownId(x) }, { text: x.hazard, bold: true }, { text: v(x.measure ?? x.result) }, { text: v(x.due) }, { text: v(x.status), bold: true, color: statusTone(x.status) }, { text: x.scaleId ?? '미상' }] } })),
+      carryOver.map((x) => ({ anchors: [x.anchors], row: { id: x.id, cells: [{ text: carryLabel(snapshot, x) }, { text: x.hazard, bold: true }, { text: v(x.measure ?? x.result) }, { text: v(x.due) }, { text: v(x.status), bold: true, color: statusTone(x.status) }, { text: x.scaleId ?? '미상' }] } })),
       10,
       '이월 항목 없음',
     );

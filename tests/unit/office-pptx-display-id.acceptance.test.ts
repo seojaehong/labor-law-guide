@@ -447,20 +447,18 @@ describe('회의 덱·전파본 displayId 수락 시험', () => {
       expect(`${f5Text}\n${f7Text}`).toContain('53');
     });
 
-    it('전파본(makeBroadcastPptx): 보이는 슬라이드 글자에 원래 id 0건, photos[].itemId는 원래 id를 유지하되 화면에는 displayId가 보인다', async () => {
+    // QA 보정(261211): 전파본 표시 번호는 비평 2바퀴 연속 회귀로 이 PR 에서 뗐다(다음 판) — displayId 를 줘도 전파본은 번호 없는 입력과 같은 글자를 낸다
+    it('전파본(makeBroadcastPptx): displayId 를 줘도 생성되고, 보이는 글자가 displayId 없는 입력과 같다', async () => {
       const snap = finalSnapshotWithDisplayIds();
-      // QA 보정(261211, 명세 갱신 — 전파본 번호는 현장 사진 둘째 줄과 빈 문구 대체 자리에만):
-      // 53 = 변경 위험의 현장 사진(side 'site'). 빈 문구 대체(52)는 비평 2바퀴 연속 회귀로 이 PR 에서 뗐다(261211, 다음 판)
       (snap as any).photos = [{ itemId: RAW_IDS.hazardChanged, side: 'site', data: PNG_1PX, mime: 'image/png' }];
-      const r = await makeBroadcastPptx(snap);
-      expect(r.ok).toBe(true);
-
-      const zip = await zipOf(requireBytes(r.bytes));
-      const allText = await allVisibleSlideText(zip);
-
-      assertNoRawIds(allText, ALL_BASE_RAW_IDS);
-      // 현장 사진(itemId: priorDone, hazardNew)과 조치·결정 대상의 displayId 가 보인다
-      expect(allText).toContain('53');
+      const plain = structuredClone(snap) as any;
+      for (const item of [...plain.hazards, ...plain.prior]) delete item.displayId;
+      const withIds = await makeBroadcastPptx(snap);
+      const without = await makeBroadcastPptx(plain);
+      expect(withIds.ok).toBe(true);
+      expect(without.ok).toBe(true);
+      expect(await allVisibleSlideText(await zipOf(requireBytes(withIds.bytes)))).toBe(
+        await allVisibleSlideText(await zipOf(requireBytes(without.bytes))));
     });
   });
 
