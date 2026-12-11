@@ -357,8 +357,6 @@ function finalSnapshotWithDisplayIds(): MeetingSnapshot {
       {
         id: RAW_IDS.hazardChanged,
         reason: '차기 적재 설비 재배치와 병행 검토',
-        owner: '설비 담당(역할)',
-        due: '2027-03-31',
         anchors: ['ANC-H3'],
       },
     ],
