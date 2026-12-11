@@ -16,6 +16,9 @@ export const SUBSCRIBE_SOURCES = [
   'search-results',   // 검색 결과
   'sidebar',
   'contact',
+  // 🔴 2026-12-11 — 안내 창(SubscribeModal). 재홍님 지시로 어느 경로에서든 뜬다.
+  //   자리가 아니라 **시점**으로 들어온 첫 유입이라 집계를 따로 본다.
+  'popup',            // 안내 창
 ] as const;
 
 export type SubscribeSource = (typeof SUBSCRIBE_SOURCES)[number];

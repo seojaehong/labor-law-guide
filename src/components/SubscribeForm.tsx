@@ -9,12 +9,14 @@ interface SubscribeFormProps {
   source: SubscribeSource;
   sourceSlug?: string;
   variant?: 'compact' | 'full';
+  /** 성공했을 때 한 번 불린다. 안내 창이 「이 사람은 구독했다」를 기억하는 데 쓴다. */
+  onSuccess?: () => void;
 }
 
 const CONSENT_TEXT =
   '일의 무늬가 보내는 「오늘의 일」(매일 아침 9시 발송) 수신에 동의합니다. 메일 하단의 해지 버튼을 한 번만 눌러도 즉시 해지돼요.';
 
-export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: SubscribeFormProps) {
+export default function SubscribeForm({ source, sourceSlug, variant = 'full', onSuccess }: SubscribeFormProps) {
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -63,6 +65,7 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
       setStatus('success');
       setEmail('');
       setConsent(false);
+      onSuccess?.();
     } catch {
       setStatus('error');
       setError('네트워크 오류가 발생했습니다.');

@@ -3,6 +3,7 @@ import Script from "next/script";
 import "./globals.css";
 import "@/components/editorial-navigation.css";
 import GlassNav from "@/components/GlassNav";
+import SubscribeModal from "@/components/SubscribeModal";
 import SiteSurface from "@/components/SiteSurface";
 import "@/components/site-refactor.css";
 // Pretendard — 공식 dynamic-subset(unicode-range 92조각). 화면에 쓰인 글자의 조각만 받는다. 원본 2,010KB 단일 파일 대체(261124).
@@ -172,6 +173,9 @@ export default function RootLayout({
         {/* 261124 — 맨 위 Claude 연결 안내 띠를 걷었다(도구 우선). 그 안내는 상단 탭 「AI 연결」과 홈 「AI 연결」 지면이 맡는다. */}
         <GlassNav />
         <main id="site-main" tabIndex={-1}><SiteSurface>{children}</SiteSurface></main>
+        {/* 🔴 뉴스레터 안내 창. 루트에 둬야 어느 경로로 들어와도 뜬다(재홍님 26.12.11 지시).
+            뜨는 조건·억제 경로·재노출 간격은 컴포넌트 안 주석에 있다. */}
+        <SubscribeModal />
         <footer className="editorial-footer border-t py-10" style={{ borderColor: 'var(--color-border)' }}>
           {/* 2026-09-12 — 메뉴를 3개로 줄이면서 내려온 것들이 여기 산다.
               지운 게 아니라 자리를 옮긴 것이고, 크롤러가 들어갈 내부 링크도 여기서 유지된다.
