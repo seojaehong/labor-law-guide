@@ -324,7 +324,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       { text: h.kind === 'new' ? '신규' : '변경', options: { bold: true, align: 'center', color: h.kind === 'new' ? P.accent : T.colors.caution } },
       c(riskOrNumber(h.situation, h)), c([h.cause, h.consequence].filter(Boolean).join(' → ')), c(h.grade),
     ])], w, 1.6);
-    page.forEach((h) => check(no, 'B2', h.id, 'situation', h.situation, w[1], 2));
+    page.forEach((h) => check(no, 'B2', h.id, 'situation', riskOrNumber(h.situation, h), w[1], 2));
   });
 
   // 사진 장 — 기본 판은 본문 칸(인치), 프리셋 판은 머리가 돌려준 본문. 사진이 없으면 장이 없다
@@ -437,7 +437,10 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       if (!page.length) return emptyNote(slide, '이번 회의에서 새로 정한 대책 없음');
       const w = fit([3.2, 3.4, 1.8, 1.3]);
       table(slide, [head(['대상 위험', '대책', '담당', '기한']), ...page.map((a) => [c(hazardOf(a)), c(a.measure), c(a.owner), c(a.due)])], w);
-      page.forEach((a) => check(no, 'B3', a.id, 'measure', a.measure, w[1], 2));
+      page.forEach((a) => {
+        check(no, 'B3', a.id, 'hazard', hazardOf(a), w[0], 2);
+        check(no, 'B3', a.id, 'measure', a.measure, w[1], 2);
+      });
     });
   }
 
@@ -477,10 +480,12 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       '지난 회차에서 넘어온 조치 없음',
     );
   else paginate(s.prior, ROWS.B5).forEach((page, pi, all) => {
-    const { slide } = newSlide('B5', `지난번 대책은 어떻게 됐나${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`);
+    const { slide, no } = newSlide('B5', `지난번 대책은 어떻게 됐나${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`);
     if (!page.length) return emptyNote(slide, '지난 회차에서 넘어온 조치 없음', 1.75);
     const color = (st: string) => (st === '완료' ? T.colors.positive : st === '미완료' || st === '기한초과' ? T.colors.negative : st === '재조치' ? T.colors.caution : P.text);
-    table(slide, [head(['위험', '상태', '조치 결과']), ...page.map((p) => [c(riskOrNumber(p.hazard, p)), { text: p.status || '-', options: { bold: true, align: 'center', color: color(p.status) } }, c(p.result)])], fit([4.4, 1.2, 3.6]), 1.6);
+    const w = fit([4.4, 1.2, 3.6]);
+    table(slide, [head(['위험', '상태', '조치 결과']), ...page.map((p) => [c(riskOrNumber(p.hazard, p)), { text: p.status || '-', options: { bold: true, align: 'center', color: color(p.status) } }, c(p.result)])], w, 1.6);
+    page.forEach((p) => check(no, 'B5', p.id, 'hazard', riskOrNumber(p.hazard, p), w[0], 2));
   });
   // B5 뒤 — 완료된 지난 대책의 조치 전·후 사진(한 대책에 한 장, 왼쪽 조치 전 · 오른쪽 조치 후)
   for (const ba of plan.beforeAfter) sitePages('B5', ba.shots, () => '지난번 대책 — 조치 전·후', ba.item.hazard?.trim() || shownId(ba.item));
@@ -497,9 +502,11 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       '다음 회차로 미룬 것 없음',
     );
   else paginate(deferred, ROWS.B6).forEach((page, pi, all) => {
-    const { slide } = newSlide('B6', `다음으로 미룬 것${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B6_LEAD);
+    const { slide, no } = newSlide('B6', `다음으로 미룬 것${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B6_LEAD);
     if (!page.length) return emptyNote(slide, '다음 회차로 미룬 것 없음', 1.75);
-    table(slide, [head(['위험', '미룬 이유', '다시 볼 날']), ...page.map((d) => [c(riskText(d.id, d.hazard)), c(d.reason), c(d.reevaluateBy)])], fit([3.8, 3.8, 1.4]), 1.6);
+    const w = fit([3.8, 3.8, 1.4]);
+    table(slide, [head(['위험', '미룬 이유', '다시 볼 날']), ...page.map((d) => [c(riskText(d.id, d.hazard)), c(d.reason), c(d.reevaluateBy)])], w, 1.6);
+    page.forEach((d) => check(no, 'B6', d.id, 'hazard', riskText(d.id, d.hazard), w[0], 2));
   });
 
   // B7 공유 확인 서명(빈칸)

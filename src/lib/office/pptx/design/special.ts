@@ -337,13 +337,13 @@ export function drawSteps(c: Ctx, box: HeadBox): void {
 
 /** 조치 계획 표·회의일 장이 읽는 스냅숏 칸(전파 덱 스냅숏과 designsFor 가 같이 넘긴다) */
 export interface PlanHazard extends ResidualInput {
-  displayId?: string;
+  displayId?: string | null;
   situation?: string;
   grade?: string;
 }
 export interface PlanAction {
   id: string;
-  targetId?: string;
+  targetId?: string | null;
   hazard?: string;
   measure?: string;
   owner?: string;
@@ -351,7 +351,7 @@ export interface PlanAction {
 }
 export interface PlanSnapshot {
   hazards: readonly PlanHazard[];
-  prior: readonly { id: string; displayId?: string; hazard?: string }[];
+  prior: readonly { id: string; displayId?: string | null; hazard?: string }[];
   actions: readonly PlanAction[];
   opinions?: readonly { from?: string; text?: string; relatedIds?: readonly string[] }[];
   actualMeetingDate?: string;

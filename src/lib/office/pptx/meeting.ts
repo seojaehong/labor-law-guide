@@ -32,7 +32,7 @@ export interface MeetingAnchor {
 
 export interface PriorItem {
   id: string;
-  displayId?: string;
+  displayId?: string | null;
   hazard: string;
   frequency?: number;
   severity?: number;
@@ -55,7 +55,7 @@ export interface PriorItem {
 
 export interface HazardItem {
   id: string;
-  displayId?: string;
+  displayId?: string | null;
   situation: string;
   cause: string;
   consequence: string;
@@ -83,7 +83,6 @@ export type MeetingPhoto = DeckPhoto;
 
 /** 신규·변경 위험요인 — 사전 P6 카드·목록, 전파본 B2, 현장 사진(사전·확정본·전파본)이 같은 목록을 쓴다 */
 export const changedHazards = (s: MeetingSnapshot): HazardItem[] => s.hazards.filter((h) => h.kind === 'new' || h.kind === 'changed');
-const numberedUnchanged = (s: MeetingSnapshot) => s.hazards.filter((h) => h.kind === 'unchanged' && h.displayId?.trim());
 
 /** 현장 사진 아래 — 굵은 줄 = 위험(상황), 둘째 줄 = id(P6 의 ID 칸과 맞춰 본다) */
 const siteHazard = (h: HazardItem): SiteHazard => ({ id: h.id, subject: h.situation?.trim() || shownId(h), label: h.situation?.trim() || shownId(h), sub: shownId(h) });
@@ -143,7 +142,7 @@ export interface MeetingOpinion {
 export interface MeetingQuestion {
   id: string;
   question: string;
-  targetIds?: string[];
+  targetIds?: string[] | null;
   options?: string[];
   anchors?: string[];
 }
@@ -158,7 +157,7 @@ export interface MeetingAttendee {
 export interface MeetingDecision {
   id: string;
   questionId?: string;
-  targetIds?: string[];
+  targetIds?: string[] | null;
   decision: string;
   reason?: string;
   anchors?: string[];
@@ -167,7 +166,7 @@ export interface MeetingDecision {
 export interface MeetingAction {
   id: string;
   /** 대상 위험요인 ID(다음 회차 이월 ID). 없으면 id */
-  targetId?: string;
+  targetId?: string | null;
   hazard?: string;
   measure: string;
   owner?: string;
@@ -280,14 +279,14 @@ function paginate<T>(list: T[], n: number): T[][] {
 }
 
 // ── 입력 모양 검사(G4 Act on 8) — 원격 스키마가 느슨해도 엔진이 던지지 않고 errors 로 돌린다
-type Kind = 'optionalString' | 'string' | 'string?' | 'number?' | 'boolean?' | 'strings?' | 'object?';
+type Kind = 'string' | 'string?' | 'number?' | 'boolean?' | 'strings?' | 'object?';
 const S = 'string' as const;
 const SO = 'string?' as const;
 const NO = 'number?' as const;
 const AO = 'strings?' as const;
 const ITEM_SHAPES: Record<string, Record<string, Kind>> = {
-  prior: { id: S, displayId: 'optionalString', hazard: S, status: S, frequency: NO, severity: NO, grade: SO, measure: SO, owner: SO, due: SO, result: SO, verifier: SO, scaleId: SO, legal: SO, effect: SO, residual: SO, anchors: AO, hazardId: SO },
-  hazards: { id: S, displayId: 'optionalString', situation: S, cause: SO, consequence: SO, tags: AO, measures: 'object?', frequency: NO, severity: NO, grade: SO, kind: SO, sourceType: SO, anchors: AO },
+  prior: { id: S, displayId: SO, hazard: S, status: S, frequency: NO, severity: NO, grade: SO, measure: SO, owner: SO, due: SO, result: SO, verifier: SO, scaleId: SO, legal: SO, effect: SO, residual: SO, anchors: AO, hazardId: SO },
+  hazards: { id: S, displayId: SO, situation: S, cause: SO, consequence: SO, tags: AO, measures: 'object?', frequency: NO, severity: NO, grade: SO, kind: SO, sourceType: SO, anchors: AO },
   photos: { itemId: S, side: S, data: SO, mime: SO, caption: SO },
   opinions: { id: S, from: SO, text: S, relatedIds: AO, anchors: AO },
   questions: { id: S, question: S, targetIds: AO, options: AO, anchors: AO },
@@ -305,8 +304,6 @@ const TOP_SHAPE: Record<string, Kind> = {
 function kindOk(v: unknown, k: Kind): boolean {
   if (k.endsWith('?') && (v === undefined || v === null)) return true;
   switch (k) {
-    case 'optionalString':
-      return v === undefined || typeof v === 'string';
     case 'string':
     case 'string?':
       return typeof v === 'string';
@@ -328,7 +325,7 @@ function checkShape(o: unknown, shape: Record<string, Kind>, at: string, errors:
   }
   for (const [key, k] of Object.entries(shape)) {
     const v = (o as Record<string, unknown>)[key];
-    if (!kindOk(v, k)) errors.push(`${at}.${key}: ${k === 'optionalString' ? 'string' : k.replace('?', '')}${k === 'strings?' ? '(글자 배열)' : ''} 이어야 한다`);
+    if (!kindOk(v, k)) errors.push(`${at}.${key}: ${k.replace('?', '')}${k === 'strings?' ? '(글자 배열)' : ''} 이어야 한다`);
   }
 }
 
@@ -695,7 +692,7 @@ export async function makeMeetingPptx(
 
   // P4 전회 이행 현황(6행씩)
   if (pre) {
-    const colW = fit([0.6, 2.0, 0.45, 0.45, 0.8, 1.6, 1.0, 0.95, 0.7, 1.5, 1.0]);
+    const colW = fit([snapshot.prior.some(p => p.displayId?.trim()) ? 1.0 : 0.6, 2.0, 0.45, 0.45, 0.8, 1.6, 1.0, 0.95, 0.7, 1.5, 1.0]);
     const pages: PriorItem[][] = [];
     for (let i = 0; i < snapshot.prior.length; i += P4_ROWS_PER_SLIDE) pages.push(snapshot.prior.slice(i, i + P4_ROWS_PER_SLIDE));
     if (!pages.length) pages.push([]);
@@ -802,13 +799,6 @@ export async function makeMeetingPptx(
         for (const f of ['situation', 'cause', 'consequence'] as const) check(no, 'P6', h.id, f, h[f], cw - 0.45, 2);
       });
     });
-    const unchanged = numberedUnchanged(snapshot);
-    if (unchanged.length) paginate(unchanged, 8).forEach((items, pi) => {
-      const { slide, no } = newSlide('P6', pi ? 'P6 변경 없는 위험요인 (계속)' : 'P6 변경 없는 위험요인', uniq(items.map(h => h.anchors)));
-      const widths = fit([1, 6]);
-      table(slide, [head(['번호', '위험요인']), ...items.map(h => [c(shownId(h)), c(h.situation)])], widths, 1.6);
-      for (const h of items) check(no, 'P6', h.id, 'situation', h.situation, widths[1], 2);
-    });
     // P6 현장 사진 — 카드에 실린 위험요인의 사진(side site)을 두 장씩
     const hz = new Map(snapshot.hazards.map((h) => [h.id, h]));
     drawSitePages(
@@ -843,9 +833,13 @@ export async function makeMeetingPptx(
   // P8 회차 대비 변화 — 같은 척도 ID 일 때만 증감
   const changes: MeetingChange[] = [];
   if (pre) {
-    const colW = [labels.heading === '번호' ? 1.6 : 0.8, labels.heading === '번호' ? 2.8 : 3.6, 1.6, 1.6, 1.6, contentW - 9.2];
+    const comparisons = priorChanges(snapshot);
+    const numbered = comparisons.some(({ p, cur }) => p.displayId?.trim() || cur?.displayId?.trim());
+    const colW = numbered
+      ? [1.6, 3.6, 1.4, 1.4, 1.4, contentW - 9.4]
+      : [0.8, 3.6, 1.6, 1.6, 1.6, contentW - 9.2];
     const rowsAll: { cells: Cell[]; anchors: (string[] | undefined)[]; p: PriorItem }[] = [];
-    for (const { p, cur, pr, cr, delta } of priorChanges(snapshot)) {
+    for (const { p, cur, pr, cr, delta } of comparisons) {
       changes.push({ id: p.id, priorRisk: pr, currentRisk: cr, delta });
       rowsAll.push({
         p,
@@ -980,7 +974,7 @@ export async function makeMeetingPptx(
       const colW = [0.8, 1.0, 1.6, contentW - 7.4, 4.0];
       const rows: Cell[][] = [head([labels.heading, '질문 ID', `대상 ${labels.heading}`, '결정', '사유'])];
       for (const d of items) {
-        rows.push([{ text: labels.rowId(d.id, d.targetIds) }, c(d.questionId), c((d.targetIds ?? []).map(labels.target).join(', ')), c(d.decision), c(d.reason)]);
+        rows.push([{ text: labels.rowId(d.id, d.targetIds) }, c(d.questionId), c((d.targetIds ?? []).map(labels.reference).join(', ')), c(d.decision), c(d.reason)]);
         check(no, 'F3', d.id, 'decision', d.decision, colW[3], 3);
         check(no, 'F3', d.id, 'reason', d.reason, colW[4], 3);
       }
@@ -1001,7 +995,7 @@ export async function makeMeetingPptx(
         for (const a of items) {
           const tid = a.targetId ?? a.id;
           const hz = hazardOf(tid, a.hazard);
-          rows.push([{ text: labels.rowId(a.id, [tid]) }, c(labels.target(tid)), c(hz), c(a.measure), c(a.owner), c(a.due), c(a.verifier)]);
+          rows.push([{ text: labels.rowId(a.id, [tid]) }, c(labels.reference(tid)), c(hz), c(a.measure), c(a.owner), c(a.due), c(a.verifier)]);
           check(no, 'F4', a.id, 'hazard', hz, colW[2], 4);
           check(no, 'F4', a.id, 'measure', a.measure, colW[3], 4);
         }
@@ -1046,7 +1040,7 @@ export async function makeMeetingPptx(
       const colW = [0.8, 3.6, contentW - 6.2, 1.8];
       const rows: Cell[][] = [head([labels.heading, '위험요인', '보류 사유', '재평가 기한'])];
       for (const d of items) {
-        rows.push([c(labels.target(d.id)), c(hazardOf(d.id, d.hazard)), c(d.reason), c(d.reevaluateBy)]);
+        rows.push([c(labels.reference(d.id)), c(hazardOf(d.id, d.hazard)), c(d.reason), c(d.reevaluateBy)]);
         check(no, 'F5', d.id, 'reason', d.reason, colW[2], 3);
       }
       if (!items.length) rows.push([c('보류 항목 없음'), c(''), c(''), c('')]);
@@ -1523,9 +1517,6 @@ async function makeMeetingDesign(
       4,
       '이번 회차 신규·변경 위험요인 후보가 없습니다',
     );
-    const unchanged = numberedUnchanged(snapshot);
-    if (unchanged.length) list('P6', '변경 없는 위험요인', { cols: [col('id', '번호', 1), col('situation', '위험요인', 6)] },
-      unchanged.map(h => ({ anchors: [h.anchors], row: { id: h.id, cells: [{ text: shownId(h) }, { text: h.situation }] } })), 8, '');
     // P6 빈도·강도 점 척도(위험 4건까지 표, 5건부터 두 단 카드) — 보이는 기본 프리셋만. 대책 뒤 줄은 residualOf 를 넘을 때만, 알약 = 등급 글 그대로
     if (cd) {
       const hz6 = changedHazards(snapshot);
@@ -1582,7 +1573,9 @@ async function makeMeetingDesign(
   // P8 회차 대비 변화 — 같은 척도 ID 일 때만 증감(값은 기본 출력과 같은 함수)
   const changes: MeetingChange[] = [];
   if (pre) {
-    const items: Item[] = priorChanges(snapshot).map(({ p, cur, pr, cr, delta }) => {
+    const comparisons = priorChanges(snapshot);
+    const numbered = comparisons.some(({ p, cur }) => p.displayId?.trim() || cur?.displayId?.trim());
+    const items: Item[] = comparisons.map(({ p, cur, pr, cr, delta }) => {
       changes.push({ id: p.id, priorRisk: pr, currentRisk: cr, delta });
       const num = typeof delta === 'number';
       return {
@@ -1600,7 +1593,7 @@ async function makeMeetingDesign(
         },
       };
     });
-    list('P8', '회차 대비 변화', { cols: [col('id', labels.heading, labels.heading === '번호' ? 2.0 : 1.0), col('hazard', '위험요인', 3.6, { dot: true }), col('priorRisk', '전회 위험도', 1.6), col('currentRisk', '현재 위험도', 1.6), col('delta', '증감', 1.4, { status: true }), col('scale', '척도', 2.2)] }, items, 10, '비교 항목 없음');
+    list('P8', '회차 대비 변화', { cols: [col('id', labels.heading, numbered ? 2.0 : 1.0), col('hazard', '위험요인', 3.6, { dot: true }), col('priorRisk', '전회 위험도', 1.6), col('currentRisk', '현재 위험도', 1.6), col('delta', '증감', 1.4, { status: true }), col('scale', '척도', 2.2)] }, items, 10, '비교 항목 없음');
 
     // P9 결정 필요 사항 — 결정 칸은 회의에서 적는 빈칸
     const refMap = new Map<string, string[] | undefined>([...snapshot.prior.map((x) => [x.id, x.anchors] as [string, string[] | undefined]), ...snapshot.hazards.map((h) => [h.id, h.anchors] as [string, string[] | undefined])]);
@@ -1665,7 +1658,7 @@ async function makeMeetingDesign(
       'F3',
       '확정 결정',
       { cols: [col('id', labels.heading, 1.0), col('questionId', '질문 ID', 1.0), col('targetIds', `대상 ${labels.heading}`, 1.6), col('decision', '결정', 4.0), col('reason', '사유', 4.0)] },
-      (snapshot.decisions ?? []).map((d) => ({ anchors: [d.anchors, ...(d.targetIds ?? []).map(refAnchors)], row: { id: d.id, cells: [{ text: labels.rowId(d.id, d.targetIds) }, { text: v(d.questionId) }, { text: v((d.targetIds ?? []).map(labels.target).join(', ')) }, { text: d.decision, bold: true }, { text: v(d.reason) }] } })),
+      (snapshot.decisions ?? []).map((d) => ({ anchors: [d.anchors, ...(d.targetIds ?? []).map(refAnchors)], row: { id: d.id, cells: [{ text: labels.rowId(d.id, d.targetIds) }, { text: v(d.questionId) }, { text: v((d.targetIds ?? []).map(labels.reference).join(', ')) }, { text: d.decision, bold: true }, { text: v(d.reason) }] } })),
       8,
       '확정 결정 없음',
     );
@@ -1677,7 +1670,7 @@ async function makeMeetingDesign(
       { dense: true, cols: [col('id', labels.heading, 1.0, K), col('targetId', `대상 ${labels.heading}`, 0.9, K), col('hazard', '위험요인', 2.4, { dot: true }), col('measure', '대책', 3.2), col('owner', '1차 조치자', 1.6, K), col('due', '기한', 1.0, K), col('verifier', '2차 확인자', 1.8, K)] },
       actions.map((a) => {
         const tid = a.targetId ?? a.id;
-        return { anchors: [a.anchors, refAnchors(tid)], row: { id: a.id, cells: [{ text: labels.rowId(a.id, [tid]) }, { text: labels.target(tid) }, { text: v(hazardOf(tid, a.hazard)), bold: true }, { text: a.measure }, { text: v(a.owner) }, { text: v(a.due) }, { text: v(a.verifier) }] } };
+        return { anchors: [a.anchors, refAnchors(tid)], row: { id: a.id, cells: [{ text: labels.rowId(a.id, [tid]) }, { text: labels.reference(tid) }, { text: v(hazardOf(tid, a.hazard)), bold: true }, { text: a.measure }, { text: v(a.owner) }, { text: v(a.due) }, { text: v(a.verifier) }] } };
       }),
       6,
       '조치 계획 없음',
@@ -1715,7 +1708,7 @@ async function makeMeetingDesign(
       'F5',
       '보류·재평가',
       { cols: [col('id', labels.heading, 1.0, K), col('hazard', '위험요인', 3.6, { dot: true }), col('reason', '보류 사유', 4.0), col('reevaluateBy', '재평가 기한', 1.8, K)] },
-      (snapshot.deferred ?? []).map((d) => ({ anchors: [d.anchors, refAnchors(d.id)], row: { id: d.id, cells: [{ text: labels.target(d.id) }, { text: v(hazardOf(d.id, d.hazard)), bold: true }, { text: d.reason }, { text: v(d.reevaluateBy) }] } })),
+      (snapshot.deferred ?? []).map((d) => ({ anchors: [d.anchors, refAnchors(d.id)], row: { id: d.id, cells: [{ text: labels.reference(d.id) }, { text: v(hazardOf(d.id, d.hazard)), bold: true }, { text: d.reason }, { text: v(d.reevaluateBy) }] } })),
       8,
       '보류 항목 없음',
     );
