@@ -12,6 +12,7 @@ import STORY from './presets/story.json';
 import EDITORIAL from './presets/editorial.json';
 import CONSULTING from './presets/consulting.json';
 import { capacityOf, textUnits } from '../text-units';
+import { broadcastRiskText, priorLabel } from '../meeting-labels';
 import type { MeetingSnapshot } from '../meeting';
 import type { TbmSnapshot } from '../tbm';
 import type { EducationSnapshot } from '../education';
@@ -327,25 +328,20 @@ function broadcastFits(snapshot: unknown, ids: readonly DesignId[]): DesignFit[]
   // 요약 수는 객체 원소만으로 센다(null·숫자 원소에 던지지 않는다)
   const s = { hazards, actions, deferred: objs(raw.deferred) } as unknown as MeetingSnapshot;
   const scale = designScale(13.333, 7.5);
-  // 대책 장에 실을 글 — 전파 덱과 같이 대상 위험 원문을 찾는다(글 칸은 문자열만)
-  const situation = new Map(hazards.map((h) => [str(h.id), str(h.situation)]));
-  const prior = new Map(objs(raw.prior).map((p) => [str(p.id), str(p.hazard)]));
-  const texts = actions.map((a) => {
-    const target = str(a.targetId) ?? str(a.id);
-    return { id: str(a.id) ?? '-', risk: str(a.hazard) ?? situation.get(target) ?? prior.get(target) ?? target ?? '-', measure: str(a.measure) || '-', owner: str(a.owner) || '-', due: str(a.due) || '-' };
-  });
   // 보이는 기본 프리셋의 판정 입력 — 그리기와 같은 함수(actionPlan·dateQuoteOf)에 넘기도록 칸을 거른다(글은 문자열만, 수는 수만)
   const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
   const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   const plain: PlanSnapshot = {
-    hazards: hazards.map((h) => ({ id: str(h.id) ?? '-', situation: str(h.situation), grade: str(h.grade), frequency: num(h.frequency), severity: num(h.severity), residualFrequency: num(h.residualFrequency), residualSeverity: num(h.residualSeverity) })),
-    prior: objs(raw.prior).map((p) => ({ id: str(p.id) ?? '-', hazard: str(p.hazard) })),
+    hazards: hazards.map((h) => ({ id: str(h.id) ?? '-', displayId: str(h.displayId), situation: str(h.situation), grade: str(h.grade), frequency: num(h.frequency), severity: num(h.severity), residualFrequency: num(h.residualFrequency), residualSeverity: num(h.residualSeverity) })),
+    prior: objs(raw.prior).map((p) => ({ id: str(p.id) ?? '-', displayId: str(p.displayId), hazard: str(p.hazard) })),
     actions: actions.map((a) => ({ id: str(a.id) ?? '-', targetId: str(a.targetId), hazard: str(a.hazard), measure: str(a.measure), owner: str(a.owner), due: str(a.due) })),
     opinions: opinions.map((o) => ({ from: str(o.from), text: str(o.text), relatedIds: strs(o.relatedIds) })),
     actualMeetingDate: str(raw.actualMeetingDate),
     meetingDate: str(raw.meetingDate),
     nextPeriod: str(raw.nextPeriod),
   };
+  const riskText = broadcastRiskText(plain.hazards, plain.prior);
+  const texts = plain.actions.map(a => ({ id: a.id, risk: riskText(a.targetId ?? a.id, a.hazard), measure: a.measure || '-', owner: a.owner || '-', due: a.due || '-' }));
   return ids.map((id) => {
     const d = presetOf(id);
     if (!d) return unknownDesign(id);
@@ -432,7 +428,7 @@ export function designsFor(snapshot: unknown, a?: DesignDeckKind | readonly Desi
     const hazards = objs(o.hazards);
     const done = prior.filter((p) => p.status === '완료');
     values = [String(done.length), String(hazards.filter((h) => h.kind === 'new' || h.kind === 'changed').length), String(Array.isArray(o.questions) ? o.questions.length : 0)];
-    titles = done.map((p) => `조치 전·후 — ${str(p.id) ?? '-'}`);
+    titles = done.map((p) => `조치 전·후 — ${priorLabel({ id: str(p.id) ?? '-', displayId: str(p.displayId) })}`);
   } else if (kind === 'education') {
     const hz = objs(o.hazards);
     const n = (k?: string) => String(hz.filter((h) => h.acceptability === k).length);

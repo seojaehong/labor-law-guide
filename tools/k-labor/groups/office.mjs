@@ -208,6 +208,7 @@ const runMeeting = (snapshot, a, ctx) => makeMeetingPptx(snapshot, { ...ctx, kin
 const MEETING_DESC =
   '회의 스냅숏(JSON)으로 위험성평가 회의 덱(pptx, 기본 A4 가로 — design 프리셋을 주고 layout 을 안 주면 16:9)을 만든다. kind pre = 회의 전 검토안(표지·개요·한눈 요약·전회 이행 현황·조치 전후·신규 후보·근로자 의견·회차 대비 변화·결정 필요 사항·근거), ' +
   'final = 회의 후 확정본(표지·참석·확정 결정·조치 계획·보류·우수 사례·다음 회차 이월·근거). 장마다 상태 배지(초안/확정 vN)와 notes 의 근거 anchor 목록을 넣는다. ' +
+  'hazards·prior 항목에 선택 문자열 displayId(표시 번호)를 줄 수 있다. 사진 연결과 회차 비교는 원래 id를 쓴다. ' +
   '결과에 장 목록(slides)·글자 수로 추정한 넘침 후보(overflowEstimates)·확정본 이월 목록(carryOver, 다음 회차 prior 로 그대로 쓰는 모양)을 돌려준다. 넘침 정밀 확인은 PowerPoint 에서 한다. ' +
   `photos = side before·after(완료된 전회 조치 id — 사전 P5, 확정본 F4 뒤 「조치 전·후」 장) · site(신규·변경 위험요인 id — 사전 P6 뒤·확정본 F4 뒤 「현장 사진」 장). 못 싣는 사진(없는 id·완료 아님·신규·변경 아님·같은 쪽 둘째)은 warnings. ${PHOTO_DESC}`;
 
