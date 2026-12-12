@@ -1,7 +1,7 @@
 // 원격판 결과 링크 — 편집기 링크가 /hwp-editor 의 링크 읽기와 맞물리는지, 고객 파일 이름이 저장소 키에 안 들어가는지.
 import { describe, expect, it } from 'vitest';
 import {
-  DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, downloadName, editorLink, memoryStorage, resultLinks, resultObjectKey,
+  DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, downloadName, editorLink, fileObjectKey, memoryStorage, newFileId, resultLinks, userScope,
 } from '../../tools/k-labor/lib/doc-links.mjs';
 import { parseOpenLink } from '@/lib/hwp/open-link';
 import { MAX_EDIT_BYTES, MAX_EDIT_BYTES_SMALL } from '@/lib/hwp/limits';
@@ -9,18 +9,22 @@ import { MAX_EDIT_BYTES, MAX_EDIT_BYTES_SMALL } from '@/lib/hwp/limits';
 const SITE = 'https://yellowenvelope.kr';
 const MB = 1024 * 1024;
 
-async function setup(kind: string, now = 1_700_000_000_000) {
+async function setup(_kind: string, now = 1_700_000_000_000) {
   const storage = memoryStorage('storage.test', () => now);
-  const key = resultObjectKey(kind);
+  const key = fileObjectKey(userScope('user-a'), newFileId());
   await storage.put(key, new Uint8Array(3));
   return { storage, key };
 }
 
 describe('원격판 결과 링크', () => {
-  it('저장소 키는 무작위 id 와 형식뿐이다', () => {
-    const key = resultObjectKey('hwp');
-    expect(key).toMatch(/^results\/[0-9a-f-]{36}\.hwp$/);
-    expect(() => resultObjectKey('../x')).toThrow();
+  it('저장소 키는 사람 칸(해시)과 무작위 id 뿐이다', () => {
+    const a = userScope('user-a');
+    expect(a).toMatch(/^[0-9a-f]{32}$/);
+    expect(userScope('user-b')).not.toBe(a);
+    const key = fileObjectKey(a, newFileId());
+    expect(key).toMatch(/^files\/[0-9a-f]{32}\/[0-9a-f-]{36}$/);
+    expect(() => fileObjectKey(a, '../x')).toThrow();
+    expect(() => fileObjectKey('user-a', newFileId())).toThrow();
     expect(downloadName('../(주)예시상사/결과보고서.hwpx', 'hwp')).toBe('결과보고서.hwp');
     expect(downloadName('', 'hwpx')).toBe('결과.hwpx');
     expect(downloadName('a"b\u0000.hwp', 'hwp')).toBe('ab.hwp');

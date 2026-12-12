@@ -2,7 +2,7 @@
 //
 // 고객 문서가 담긴 링크라 다음을 지킨다.
 // - 저장소는 비공개. 링크는 서명 GET 주소뿐이고 수명이 짧다(내려받기 10분, 편집기 15분).
-// - 저장소 키에 고객 파일 이름을 넣지 않는다(무작위 id). 이름은 내려받을 때 붙는 이름(Content-Disposition)과
+// - 저장소 키에 고객 파일 이름을 넣지 않는다(files/<사람 칸 해시>/<무작위 id>). 이름은 내려받을 때 붙는 이름(Content-Disposition)과
 //   편집기 링크의 `#name=` 에만 쓴다.
 // - 편집기 링크는 서명 주소를 `#` 뒤에 넣는다 — 브라우저가 사이트 서버로 보내지 않아 접속 기록·Referer 에 남지 않고,
 //   편집기는 읽자마자 주소창에서 지운다(src/lib/hwp/open-link.ts).
@@ -20,11 +20,20 @@ export const RESULT_RETENTION_SEC = 60 * 60;
 export const EDITOR_PATH = '/hwp-editor';
 const HANGUL = new Set(['hwp', 'hwpx']);
 
-/** 저장소 키. 고객 파일 이름은 넣지 않는다 */
-export function resultObjectKey(kind, id = crypto.randomUUID()) {
-  if (!/^[a-z0-9]{2,5}$/.test(kind)) throw new Error('kind 가 이상합니다');
-  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('id 가 이상합니다');
-  return `results/${id}.${kind}`;
+/** 로그인한 사람마다 다른 저장소 칸. 로그인 식별자(sub)를 그대로 쓰지 않고 해시한다 */
+export function userScope(sub) {
+  if (typeof sub !== 'string' || !sub) throw new Error('로그인 식별자가 없습니다');
+  return crypto.createHash('sha256').update(`k-labor-files:${sub}`).digest('hex').slice(0, 32);
+}
+
+export const newFileId = () => crypto.randomUUID();
+export const isFileId = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
+
+/** 저장소 키 = files/<사람 칸>/<파일 id>. 고객 파일 이름·형식은 넣지 않는다 — 다른 사람의 id 로는 내 칸에 닿지 않는다 */
+export function fileObjectKey(scope, id) {
+  if (!/^[0-9a-f]{32}$/.test(scope)) throw new Error('저장소 칸이 이상합니다');
+  if (!isFileId(id)) throw new Error('fileId 가 이상합니다');
+  return `files/${scope}/${id}`;
 }
 
 /** 내려받을 때 붙는 이름. 경로·제어 문자·따옴표를 빼고 확장자를 결과 형식에 맞춘다 */
