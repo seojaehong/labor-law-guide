@@ -20,62 +20,35 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import SubscribeForm from './SubscribeForm';
+import { rememberSubscribePrompt, shouldShowSubscribePrompt } from '@/lib/subscribe-prompt';
 
-const KEY = 'nl_modal_v1';
-const SUBSCRIBED = 'subscribed';
-const QUIET_DAYS = 14;
-
-const DELAY_MS = 20_000;     // 20초
-const SCROLL_AT = 0.4;       // 40%
-
-// 🔴 여기서는 뜨지 않는다.
-//   해지하러 온 사람에게 구독을 권하지 않는다(해지·해지완료). 관리자 화면은 업무 도구다.
-//   구독 전용 페이지에는 이미 폼이 본문으로 있으므로 창이 겹친다.
-const MUTED = ['/newsletter', '/admin', '/hwp-editor'];
-
-function shouldShow(): boolean {
-  try {
-    const v = window.localStorage.getItem(KEY);
-    if (!v) return true;
-    if (v === SUBSCRIBED) return false;
-    const t = Date.parse(v);
-    if (Number.isNaN(t)) return true;                     // 못 읽는 값이면 처음으로 본다
-    return Date.now() - t > QUIET_DAYS * 86_400_000;
-  } catch {
-    return false;                                          // localStorage 가 막혀 있으면 띄우지 않는다
-  }
-}
-
-function remember(value: string) {
-  try {
-    window.localStorage.setItem(KEY, value);
-  } catch {
-    /* 사생활 보호 모드 — 기억하지 못해도 동작은 계속한다 */
-  }
-}
+const DELAY_MS = 20_000;
+const SCROLL_AT = 0.4;
+const MUTED = ['/newsletter', '/subscribe', '/admin', '/hwp-editor'];
 
 export default function SubscribeModal() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
-  const restoreTo = useRef<Element | null>(null);
-
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const muted = !pathname || MUTED.some((p) => pathname === p || pathname.startsWith(p + '/'));
+  if (openFor !== null && openFor !== pathname) setOpenFor(null);
+  const open = !muted && openFor === pathname;
 
-  const close = useCallback((permanent = false) => {
-    setOpen(false);
-    remember(permanent ? SUBSCRIBED : new Date().toISOString());
+  const close = useCallback(() => {
+    rememberSubscribePrompt(false);
+    setOpenFor(null);
   }, []);
 
   // 뜨는 조건 — 20초 또는 40% 스크롤. 먼저 오는 쪽이 이긴다.
   useEffect(() => {
-    if (muted || !shouldShow()) return;
+    if (muted || !pathname || !shouldShowSubscribePrompt()) return;
 
     let done = false;
     const fire = () => {
-      if (done) return;
+      if (done || !shouldShowSubscribePrompt()) return;
       done = true;
-      setOpen(true);
+      setOpenFor(pathname);
     };
 
     const timer = window.setTimeout(fire, DELAY_MS);
@@ -91,53 +64,58 @@ export default function SubscribeModal() {
     };
   }, [muted, pathname]);
 
-  // 열렸을 때 — Esc 로 닫고, 초점을 창 안으로 옮기고, 닫으면 제자리로 돌려준다.
+  // 네이티브 dialog가 뒷 화면을 비활성화하고 키보드 초점을 창 안에 둔다.
   useEffect(() => {
-    if (!open) return;
-    restoreTo.current = document.activeElement;
-    panel.current?.focus();
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    document.addEventListener('keydown', onKey);
+    const element = dialog.current;
+    if (!open || !element) return;
+    const previous = document.activeElement;
+    if (typeof element.showModal !== 'function') return;
+    element.showModal();
+    closeButton.current?.focus();
     return () => {
-      document.removeEventListener('keydown', onKey);
-      (restoreTo.current as HTMLElement | null)?.focus?.();
+      element.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-  }, [open, close]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div
-      role="presentation"
+    <dialog
+      ref={dialog}
+      aria-labelledby="nl-modal-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 120,
-        display: 'flex',
+        margin: 0,
+        width: '100%',
+        height: '100%',
+        maxWidth: 'none',
+        maxHeight: 'none',
+        border: 'none',
+        color: 'inherit',
         alignItems: 'flex-end',
         justifyContent: 'center',
         padding: '16px',
         background: 'rgba(15, 23, 42, 0.45)',
         backdropFilter: 'blur(2px)',
       }}
-    >
+      className="nl-modal">
       <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="nl-modal-title"
-        tabIndex={-1}
         className="nl-modal-panel"
         style={{
           position: 'relative',
           width: '100%',
           maxWidth: '440px',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflowY: 'auto',
           borderRadius: '16px',
           border: '1px solid var(--color-border)',
           background: 'var(--color-bg-elevated, var(--color-bg-surface))',
@@ -148,7 +126,8 @@ export default function SubscribeModal() {
       >
         <button
           type="button"
-          onClick={() => close()}
+          ref={closeButton}
+          onClick={close}
           aria-label="안내 창 닫기"
           style={{
             position: 'absolute',
@@ -174,11 +153,11 @@ export default function SubscribeModal() {
         </h2>
 
         {/* 폼은 기존 것을 그대로 쓴다 — 동의 문구·검증·first-touch 수집이 이미 들어 있다. */}
-        <SubscribeForm source="popup" variant="compact" onSuccess={() => remember(SUBSCRIBED)} />
+        <SubscribeForm source="popup" variant="compact" />
 
         <button
           type="button"
-          onClick={() => close()}
+          onClick={close}
           style={{
             display: 'block',
             width: '100%',
@@ -192,11 +171,13 @@ export default function SubscribeModal() {
             cursor: 'pointer',
           }}
         >
-          다음에 받기
+          나중에
         </button>
       </div>
 
       <style jsx>{`
+        .nl-modal[open] { display: flex; }
+        .nl-modal::backdrop { background: transparent; }
         .nl-modal-panel {
           animation: nl-rise 220ms ease-out;
         }
@@ -221,6 +202,6 @@ export default function SubscribeModal() {
           }
         }
       `}</style>
-    </div>
+    </dialog>
   );
 }
