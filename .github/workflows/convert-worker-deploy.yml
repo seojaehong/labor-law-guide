@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Build k-labor/office bundle into the worker context
+      - name: Build k-labor/office and k-labor/files bundles into the worker context
         run: |
           npm ci --no-audit --no-fund --ignore-scripts
           npm ci --no-audit --no-fund --ignore-scripts --prefix tools/k-labor
@@ -47,6 +47,12 @@ jobs:
           test -f tools/k-labor/dist/office/THIRD_PARTY_NOTICES.md
           rm -rf tools/convert-worker/office
           cp -r tools/k-labor/dist/office tools/convert-worker/office
+          # doc.* op 용 k-labor/files 묶음(PC 판 files 묶음과 같은 lib/doc-jobs.mjs)
+          test -f tools/k-labor/dist/files/index.mjs
+          test -f tools/k-labor/dist/files/assets/rhwp_bg.wasm
+          test -f tools/k-labor/dist/files/assets/NanumGothic-Regular.ttf
+          rm -rf tools/convert-worker/files
+          cp -r tools/k-labor/dist/files tools/convert-worker/files
 
       - name: Build and push (provenance off — Lambda rejects attestation manifests)
         env:

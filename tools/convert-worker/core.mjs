@@ -110,6 +110,14 @@ export function officeModulePath(env = process.env) {
   return join(here, '..', 'k-labor', 'dist', 'office', 'index.mjs');
 }
 
+/** k-labor/files 묶음(문서 작업대 — doc.* op) 위치. officeModulePath 와 같은 순서로 찾는다 */
+export function filesModulePath(env = process.env) {
+  if (env.K_LABOR_FILES_MODULE) return env.K_LABOR_FILES_MODULE;
+  const local = join(here, 'files', 'index.mjs');
+  if (existsSync(local)) return local;
+  return join(here, '..', 'k-labor', 'dist', 'files', 'index.mjs');
+}
+
 export function errorResponse(code, message) {
   return {
     status: STATUS[code] ?? 500,

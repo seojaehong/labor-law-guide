@@ -58,3 +58,28 @@ describe('browser hwp editing', () => {
     expect(editedName('규정.HWPX', 'hwp')).toBe('규정_수정.hwp');
   });
 });
+
+describe('브라우저 한글 문서 크기 한도', () => {
+  it('데스크톱 64MB, 휴대폰·메모리 4GB 이하 기기 32MB', async () => {
+    const { editLimitBytes, MAX_EDIT_BYTES, MAX_EDIT_BYTES_SMALL, tooBigMessage } = await import('@/lib/hwp/hwp-doc');
+    expect(editLimitBytes()).toBe(MAX_EDIT_BYTES);
+    expect(editLimitBytes({ coarsePointer: false, deviceMemoryGb: 8 })).toBe(64 * 1024 * 1024);
+    expect(editLimitBytes({ coarsePointer: true })).toBe(MAX_EDIT_BYTES_SMALL);
+    expect(editLimitBytes({ deviceMemoryGb: 4 })).toBe(32 * 1024 * 1024);
+    expect(tooBigMessage(MAX_EDIT_BYTES)).toBe('파일은 64MB 이하만 엽니다');
+    expect(tooBigMessage(MAX_EDIT_BYTES_SMALL)).toContain('이 기기에서는 32MB 이하만');
+  });
+
+  it('20MB 를 넘는 hwpx(26MB, 그림 자리)도 연다 — 예전 한도에 걸리던 크기', async () => {
+    const JSZip = (await import('jszip')).default;
+    const zip = await JSZip.loadAsync(fx('sample-rules.hwpx'));
+    const filler = new Uint8Array(26 * 1024 * 1024);
+    for (let i = 0; i < filler.length; i += 4) filler[i] = (i * 2654435761) >>> 24; // 압축이 잘 안 되게
+    zip.file('BinData/filler.bin', filler, { compression: 'STORE' });
+    const big = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    expect(big.byteLength).toBeGreaterThan(25 * 1024 * 1024);
+    const doc = await HwpEditDoc.open(big, wasm);
+    expect(doc.pageCount).toBeGreaterThan(0);
+    await expect(HwpEditDoc.open(big, wasm, 20 * 1024 * 1024)).rejects.toThrow('이 기기에서는 20MB 이하만');
+  }, 60_000);
+});

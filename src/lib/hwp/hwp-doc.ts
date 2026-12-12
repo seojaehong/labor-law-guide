@@ -4,7 +4,32 @@ import type { InitInput } from '@rhwp/core';
 import { loadRhwp, RHWP_WASM_URL } from '@/lib/laws/hwp-read';
 import { indexParagraphs, paraOps, type IndexedPara, type ParaOps } from './para-index';
 
-export const MAX_EDIT_BYTES = 20 * 1024 * 1024;
+import { MAX_EDIT_BYTES, MAX_EDIT_BYTES_SMALL } from './limits';
+export { MAX_EDIT_BYTES, MAX_EDIT_BYTES_SMALL };
+const MB = 1024 * 1024;
+
+export type DeviceHint = { coarsePointer?: boolean; deviceMemoryGb?: number };
+
+/** 이 기기에서 열 수 있는 크기 */
+export function editLimitBytes(device: DeviceHint = {}): number {
+  const small = device.coarsePointer === true || (typeof device.deviceMemoryGb === 'number' && device.deviceMemoryGb <= 4);
+  return small ? MAX_EDIT_BYTES_SMALL : MAX_EDIT_BYTES;
+}
+
+/** 지금 브라우저의 한도. 브라우저가 아니면(서버·시험) 데스크톱 한도 */
+export function editLimitBytesHere(): number {
+  if (typeof window === 'undefined') return MAX_EDIT_BYTES;
+  let coarsePointer = false;
+  try { coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false; } catch { /* 못 보면 데스크톱으로 본다 */ }
+  const deviceMemoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return editLimitBytes({ coarsePointer, deviceMemoryGb });
+}
+
+export function tooBigMessage(limit: number): string {
+  return limit < MAX_EDIT_BYTES
+    ? `이 기기에서는 ${limit / MB}MB 이하만 엽니다. 더 큰 파일은 컴퓨터 브라우저에서 여세요(${MAX_EDIT_BYTES / MB}MB 까지)`
+    : `파일은 ${limit / MB}MB 이하만 엽니다`;
+}
 export type HwpKind = 'hwp' | 'hwpx';
 export type Replacement = { find: string; replace: string; caseSensitive: boolean };
 
@@ -35,9 +60,9 @@ type Doc = InstanceType<Engine['HwpDocument']>;
 export class HwpEditDoc {
   private constructor(private doc: Doc, readonly kind: HwpKind, readonly saveBlocked: boolean) {}
 
-  static async open(data: ArrayBuffer | Uint8Array, wasm: InitInput = RHWP_WASM_URL): Promise<HwpEditDoc> {
+  static async open(data: ArrayBuffer | Uint8Array, wasm: InitInput = RHWP_WASM_URL, limit = editLimitBytesHere()): Promise<HwpEditDoc> {
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-    if (bytes.byteLength > MAX_EDIT_BYTES) throw new Error('파일은 20MB 이하만 엽니다');
+    if (bytes.byteLength > limit) throw new Error(tooBigMessage(limit));
     const kind = sniffKind(bytes);
     if (!kind) throw new Error('한글(hwp·hwpx) 파일 형식이 아닙니다');
     const { HwpDocument } = await loadRhwp(wasm);

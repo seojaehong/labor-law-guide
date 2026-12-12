@@ -1,0 +1,141 @@
+# 원격 문서 도구 저장소 — S3 서울(ap-northeast-2) 비공개 버킷 + Vercel OIDC 로 맡는 IAM 역할.
+# ★ 이 파일은 만들어 두기만 했다. 실제로 만드는 것은 AWS 계정 주인이 README.md 순서대로 한다(요금이 생긴다).
+#   aws cloudformation deploy --region ap-northeast-2 --template-file infra/doc-files/template.yaml \
+#     --stack-name k-labor-doc-files --capabilities CAPABILITY_NAMED_IAM --parameter-overrides TeamSlug=... ProjectName=... BucketName=...
+AWSTemplateFormatVersion: '2010-09-09'
+Description: k-labor 원격 문서 도구 저장소(서울, 비공개, 1일 수명) + Vercel OIDC 역할
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: 버킷 이름(점 없는 소문자, 전 세계에서 유일). 예 k-labor-doc-files-<계정끝4자리>
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'
+  TeamSlug:
+    Type: String
+    Description: Vercel 팀 슬러그(팀 설정의 URL 이름)
+  ProjectName:
+    Type: String
+    Default: labor-law-guide
+    Description: Vercel 프로젝트 이름
+  AllowedOrigin:
+    Type: String
+    Default: https://yellowenvelope.kr
+    Description: 일의 무늬 편집기가 파일을 받아 오는 사이트 주소(CORS)
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: 이 계정에 oidc.vercel.com/<팀> 공급자가 이미 있으면 false
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOidcProvider, 'true']
+
+Resources:
+  VercelOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: !Sub 'https://oidc.vercel.com/${TeamSlug}'
+      ClientIdList:
+        - !Sub 'https://vercel.com/${TeamSlug}'
+
+  DocFilesBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Suspended
+      LifecycleConfiguration:
+        Rules:
+          # 앱이 1시간 뒤 지우고, 이 규칙은 앱 청소가 멈췄을 때의 안전망(S3 최소 단위가 1일)
+          - Id: expire-files-1d
+            Status: Enabled
+            Prefix: files/
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          # 편집기(/hwp-editor)가 서명 GET 주소로 파일을 받아 온다. 올림(PUT)은 에이전트가 서버에서 하므로 열지 않는다.
+          - AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedMethods: [GET, HEAD]
+            AllowedHeaders: ['*']
+            ExposedHeaders: [Content-Length]
+            MaxAge: 600
+
+  DocFilesBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocFilesBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt DocFilesBucket.Arn
+              - !Sub '${DocFilesBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  DocFilesRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'k-labor-doc-files-${ProjectName}'
+      MaxSessionDuration: 3600
+      # 조건의 키에 팀 이름이 들어가 YAML 키로는 !Sub 를 못 쓴다 — 문서 전체를 JSON 문자열로 !Sub 한다.
+      # 이 프로젝트의 운영(production) 배포만 맡을 수 있다. 미리보기 배포는 고객 파일 저장소에 닿지 않는다.
+      AssumeRolePolicyDocument: !Sub |
+        {
+          "Version": "2012-10-17",
+          "Statement": [{
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::${AWS::AccountId}:oidc-provider/oidc.vercel.com/${TeamSlug}" },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": { "StringEquals": {
+              "oidc.vercel.com/${TeamSlug}:aud": "https://vercel.com/${TeamSlug}",
+              "oidc.vercel.com/${TeamSlug}:sub": "owner:${TeamSlug}:project:${ProjectName}:environment:production"
+            } }
+          }]
+        }
+      Policies:
+        - PolicyName: doc-files-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource: !Sub '${DocFilesBucket.Arn}/files/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DocFilesBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ['files/*']
+
+Outputs:
+  BucketName:
+    Value: !Ref DocFilesBucket
+    Description: Vercel DOC_FILES_BUCKET
+  RoleArn:
+    Value: !GetAtt DocFilesRole.Arn
+    Description: Vercel DOC_FILES_ROLE_ARN
+  StorageHost:
+    Value: !Sub '${DocFilesBucket}.s3.${AWS::Region}.amazonaws.com'
+    Description: 작업자(convert-worker) ALLOWED_STORAGE_HOSTS 에 더할 값

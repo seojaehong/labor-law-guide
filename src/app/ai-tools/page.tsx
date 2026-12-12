@@ -5,6 +5,8 @@ import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import { AI_TOOLS, type AiTool } from '@/content/ai-tools';
 import ConnectGuide from './ConnectGuide';
+import { AGENT_APPS, FILES_MCP_URL, PREVIEW_LABEL } from '@/content/agent-apps';
+import { docFilesConfig } from '@/lib/mcp/doc-files';
 
 // 261124 — 이름을 「AI 연결」 하나로 맞췄다(종전 AI 연결 도구·AI 도구·연결 도구·AI에 연결해서 쓰기).
 export const metadata: Metadata = publicMetadata({
@@ -204,6 +206,64 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   { q: '어떤 AI 에서 되나요?', a: 'MCP 를 지원하는 도구에서 씁니다. Claude Code, Claude Desktop, claude.ai 커스텀 커넥터 등입니다.' },
 ];
 
+function AppRows({ apps }: { apps: typeof AGENT_APPS }) {
+  return (
+    <div className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
+      {apps.map((a) => (
+        <div key={a.id} className="grid gap-2 py-4 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-6" style={{ borderColor: 'var(--color-border)' }}>
+          <div>
+            <p className="text-sm font-semibold" style={ink}>{a.name}</p>
+            <p className="mt-1 text-xs leading-5" style={sub}>미리보기: {PREVIEW_LABEL[a.preview]}</p>
+          </div>
+          <div className="min-w-0 space-y-2 text-sm leading-7" style={ink}>
+            <p style={sub}>{a.where}</p>
+            {a.steps && <ol className="list-decimal space-y-1 pl-5">{a.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+            {a.code && <Code>{a.code}</Code>}
+            {a.note && <p className="text-xs leading-5" style={sub}>{a.note}</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 문서 도구(로그인) — 앱별 연결과 쪽 그림 미리보기. 운영 설정(S3·작업자·OAuth 환경변수)이 다 있을 때만 보인다.
+ * 대화 안 뷰어가 되는 앱과 편집기 링크로 넘기는 앱을 나눠 적는다(src/content/agent-apps.ts).
+ */
+function AgentAppsGuide() {
+  if (!docFilesConfig()) return null;
+  return (
+    <details id="files-apps" className="group mt-10 rounded-2xl border scroll-mt-24" style={box}>
+      <summary className={`${SUMMARY} p-5`}>
+        <span>
+          <h2 className="t-h3" style={{ ...ink, margin: 0 }}>문서 도구 — 앱별 연결과 한글 미리보기</h2>
+          <span className="mt-1 block text-sm leading-6" style={sub}>
+            한글·워드·pdf 를 올려 읽고 고치고 쪽 그림으로 봅니다. 로그인한 사람만 쓰고, 올린 파일은 1시간이 지나면 지웁니다(늦어도 하루 안에).
+          </span>
+        </span>
+        <Chevron />
+      </summary>
+      <div className="space-y-4 border-t px-5 pb-6 pt-5" style={{ borderColor: 'var(--color-border)' }}>
+        <Code>{FILES_MCP_URL}</Code>
+        <p className="text-sm leading-7" style={sub}>
+          대화 안 뷰어가 되는 앱은 쪽 그림을 대화 안에서 넘겨 보고, 안 되는 앱은 쪽 그림 링크와 일의 무늬 편집기 링크를 받습니다. 문서가 담긴 링크라 10~15분 뒤 만료됩니다.
+        </p>
+        <AppRows apps={AGENT_APPS.filter((a) => a.tier === 1)} />
+        <details className="group/more rounded-xl border" style={{ borderColor: 'var(--color-border)' }}>
+          <summary className={`${SUMMARY} px-4 py-3 text-sm font-semibold`} style={ink}>
+            <span>그 밖의 앱 — 연결 방법만 조사했고 아직 시험하지 않았습니다</span>
+            <ChevronDown size={18} aria-hidden="true" className="mt-0.5 shrink-0 transition-transform group-open/more:rotate-180" style={sub} />
+          </summary>
+          <div className="border-t px-4" style={{ borderColor: 'var(--color-border)' }}>
+            <AppRows apps={AGENT_APPS.filter((a) => a.tier === 2)} />
+          </div>
+        </details>
+      </div>
+    </details>
+  );
+}
+
 /** 개발자용 — 명령줄·패키지 이름·설정 파일. 닫힌 채 시작한다(261124, 첫 사용자는 실무자). */
 function DeveloperGuide() {
   const installable = AI_TOOLS.filter((t) => t.install);
@@ -329,6 +389,7 @@ export default function AiToolsPage() {
         </dl>
       </section>
 
+      <AgentAppsGuide />
       <DeveloperGuide />
     </div>
   );

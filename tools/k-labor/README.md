@@ -170,6 +170,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
 | `law` | `get_law_articles` | 법령 하나의 조문 여러 개를 그날(`asOf`) 시행 중인 판에서 원문 그대로 — 법령은 이름·약칭·법령 ID, 판 본문은 한 번만 받는다. 판 번호·시행일·공포번호·판 화면 주소·조회 시각을 붙이고, 그 판에 없는 조문은 `missing` |
 | `law` | `get_upcoming_changes` | 법령 하나의 시행 예정 개정 목록(예정일·공포)과 한 예정일(`effective`, 기본 가장 이른 날)에 바뀌는 조문 — 그 전날 시행 판과 예정일 판 전문을 조문 단위로 비교한 신설·개정·삭제와 개정 전·후 원문. 같은 날 공포가 둘이면 나중 공포 판이 그날의 전문 |
 | `nosa` | `make_council_meeting_docs` | **로컬 전용(파일 쓰기).** 회의 하나의 서류를 `kind` 로 골라 PDF·hwpx 로 — notice(소집 통보서·공고, 통보가 개최일 − 8일보다 늦으면 만들지 않음) · materials(회의자료: 안건 목록·보고사항 4칸·안건별 배경·현황·노사 제안·쟁점·요청 결정·전분기 이행 점검표) · minutes(별지 제3호서식 칸 7개 그대로 + 참석위원 서명 칸, 상세 회의록, 같은 이름의 `.json` 구조화 원본 — 안건 ID·구분·법조문 분류·제안 측·결과·이월) · resolution(의결사항 공지). 정족수·의결 문장은 `check_council_meeting` 과 같은 계산으로 넣고, 안건 설명·발언 요지는 입력만 싣습니다. 서명 칸은 비워 둡니다. 덮어쓰지 않습니다 |
+| `files` | `doc_import` · `doc_read` · `doc_preview` · `doc_pdf` · `doc_replace` | **로컬 전용(파일 쓰기).** 한글(hwp·hwpx)·워드·파워포인트·엑셀·pdf 를 한 입구로 가져오기(경로·https·base64)·마크다운으로 읽기·쪽 그림(PNG)·찾아 바꾸기·글자색 한꺼번에 바꾸기·hwpx/hwp 저장. 덮어쓰지 않습니다 |
 
 ### 묶음 고르기
 
@@ -289,6 +290,23 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 - 회의 덱의 넘침은 글자 수로 추정한 후보(`overflowEstimates`)만 돌려줍니다. 정밀 확인은 PowerPoint 에서 합니다.
 - 주민등록번호 모양이 든 인자는 받지 않습니다.
 
+### files 묶음 (문서 작업대 — 한글·워드·PPT·엑셀·pdf 한 입구)
+
+에이전트가 받은 파일 하나를 가져와서 읽고, 쪽 그림으로 보고, 고쳐서 새 파일로 저장하기까지를 도구 4개로 합니다. **로컬 전용(파일 쓰기)** 이고, 결과는 모두 새 파일입니다(덮어쓰기 금지, 원본 경로에도 쓰지 않음).
+
+| 도구 | 하는 일 |
+|---|---|
+| `doc_import` | `path`(이 PC·채팅 첨부 경로) · `url`(https, 서명 링크 포함) · `base64`(메일·드라이브 커넥터가 준 내용) 중 하나를 받아 작업 폴더(`K_LABOR_WORKDIR`, 없으면 `./k-labor-work`)에 둡니다. 형식은 확장자가 아니라 내용으로 가립니다. 64MB 까지 |
+| `doc_read` | hwp·hwpx·pdf(kordoc), docx·pptx·xlsx(저장소 오피스 엔진)를 마크다운 파일로. 본문은 응답에 싣지 않습니다 |
+| `doc_preview` | 쪽마다 PNG(한 번에 20쪽). 한글 = rhwp 조판 + `@napi-rs/canvas`, pdf = pdf.js, 오피스 = 이 PC 에 LibreOffice 가 있을 때 pdf 로 바꿔서 |
+| `doc_pdf` | 한글(hwp·hwpx)을 쪽 그대로 그린 보기용 pdf. 한글 파일을 못 여는 화면에서 보여 줄 때만 씁니다(글꼴이 바뀐 근사본이고, 그 사실을 pdf 문서 정보에 남김). `doc_replace` 에 `previewPdf:true` 를 주면 결과 옆에 같이 씁니다 |
+| `doc_replace` | 모든 자리 찾아 바꾸기(표 안 포함) + 글자색 한꺼번에 바꾸기(`recolor: {from:["#FF0000","#00B050"]}` 또는 `{allNonBlack:true}` → 검정). hwp 는 형식 변환 없이 hwp 그대로 바로 고칩니다(글자 모양 색·문단 글자만 바꾸고 다른 흐름은 바이트 그대로, 고치기 전후 쪽 수를 `pages` 로 알림). 바로 고칠 수 없는 hwp(암호·배포용·전자 서명 등)는 hwpx 로 옮겨 고친 뒤 hwp 로 다시 쓰고, 그 사실과 쪽 수·요약정보 변화를 `warnings` 에 적습니다. `saveAs:"hwpx"` 면 hwpx 로 냅니다 |
+
+- **고치기 범위** — zip 안 XML 의 글자 마디와 글자색만 바꿉니다. 머리 정보(header)·글자 모양·쪽 설정은 그대로입니다. 글자 모양이 갈라진 곳에 걸친 글자는 바꾸지 않고 `crossRun` 으로, 못 찾은 글자는 `notFound` 로, hwp 저장 손실은 `losses` 로 돌려줍니다. 결과 파일을 다시 열어 본 뒤에만 `ok` 를 냅니다.
+- **고치지 않는 것** — 변경 내용 추적·배포용으로 저장된 hwp(이유를 돌려줌, 한글에서 반영·해제 후 hwpx 로 저장), pdf, 서식 그대로 hwpx 로 옮기지 못한 hwp.
+- **쪽 그림 글꼴** — 서버·리눅스에는 한컴·MS 글꼴이 없어 나눔고딕으로 그리고 글자 폭도 나눔고딕으로 잽니다. 줄바꿈·쪽 나눔이 한글 화면과 다를 수 있습니다. 나눔고딕에 없는 Ⅰ·① 같은 글자는 그림에서만 I·(1)로 그립니다(파일은 그대로).
+- 주민등록번호 모양이 든 바꿀 글자는 받지 않고, 고친 결과에 번호가 새로 생기면 쓰지 않습니다.
+
 ---
 
 ## ⚙️ 환경변수
@@ -307,6 +325,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 | `LLG_MCP_GROUPS` | 선택 | 켤 묶음(쉼표로 구분) |
 | `LLG_SITE` | 선택 | 사업자번호 조회에 쓰는 사이트 주소(기본 `https://yellowenvelope.kr`) |
 | `LAW_OC` | 법제처 실시간 | 법제처 국가법령정보 Open API 이용자 ID(OC). 기본값 없음. 없으면 `work-rules` 는 묶은 자료로만 답하고, `law` 는 부르지 않고 알립니다 |
+| `K_LABOR_WORKDIR` | 선택 | `doc_import` 가 파일을 두는 작업 폴더(기본 `./k-labor-work`) |
 | `LLG_ROOT` | 선택 | 개발용. 저장소 경로를 주면 서식·글꼴을 패키지 안이 아니라 저장소 `public/` 에서 읽습니다 |
 | `LLG_TODAY` | 시험용 | 「오늘」을 그 날(YYYY-MM-DD)로 고정합니다(smoke 가 씁니다) |
 | `LLG_DRF_BASE` | 시험용 | 법제처 Open API 주소를 바꿉니다(smoke 의 가짜 법제처) |
