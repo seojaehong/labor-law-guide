@@ -307,6 +307,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 | `LLG_MCP_GROUPS` | 선택 | 켤 묶음(쉼표로 구분) |
 | `LLG_SITE` | 선택 | 사업자번호 조회에 쓰는 사이트 주소(기본 `https://yellowenvelope.kr`) |
 | `LAW_OC` | 법제처 실시간 | 법제처 국가법령정보 Open API 이용자 ID(OC). 기본값 없음. 없으면 `work-rules` 는 묶은 자료로만 답하고, `law` 는 부르지 않고 알립니다 |
+| `LAW_PROXY_URL` · `LAW_PROXY_TOKEN` | 원격판 | 법제처 국내 고정 IP 중계(`tools/law-proxy`) 주소(https)와 토큰. 둘 다 있으면 OC 없이 중계로 부르고, 원격판(`/api/mcp/mcp`)에 `law` 묶음이 실립니다. `K_LABOR_REMOTE_LAW=false` 로 원격판에서만 끕니다 |
 | `LLG_ROOT` | 선택 | 개발용. 저장소 경로를 주면 서식·글꼴을 패키지 안이 아니라 저장소 `public/` 에서 읽습니다 |
 | `LLG_TODAY` | 시험용 | 「오늘」을 그 날(YYYY-MM-DD)로 고정합니다(smoke 가 씁니다) |
 | `LLG_DRF_BASE` | 시험용 | 법제처 Open API 주소를 바꿉니다(smoke 의 가짜 법제처) |
