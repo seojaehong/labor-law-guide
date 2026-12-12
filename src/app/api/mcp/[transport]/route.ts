@@ -13,7 +13,8 @@ import { MAX_MCP_BODY_BYTES, MAX_MCP_TOOL_ELEMENTS, createMcpIpLimiter, mcpError
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-// 선호 리전일 뿐 보장이 아니다. 실제 리전은 배포 후 응답/플랫폼 설정으로 확인한다.
+// 선호 리전일 뿐 보장이 아니다. 실제 리전은 배포 후 응답 헤더 x-vercel-id 로 확인한다.
+// 261212 실측: vercel.json regions 가 sin1 일 때 이 값은 무시되고 sin1 에서 돌았다. 프로젝트 기본을 icn1 로 맞춘다.
 export const preferredRegion = 'icn1';
 export const maxDuration = 60;
 
