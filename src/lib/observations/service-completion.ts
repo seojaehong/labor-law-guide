@@ -1,6 +1,7 @@
 import 'server-only';
 import { after } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { isAllowedSupabaseUrl } from '@/lib/supabase-project';
 
 const services = {
   consultation: { route: '/api/chat', operation: 'answer', method: 'POST' },
@@ -37,8 +38,7 @@ export async function persistCompletion(service: Service, runId: string, value: 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return false;
   try {
-    const target = new URL(url);
-    if (target.protocol !== 'https:' || target.hostname !== 'mewqgevgdgghhatqtuos.supabase.co') return false;
+    if (!isAllowedSupabaseUrl(url)) return false;
     const row = completionRow(service, runId, value);
     if (!row) return false;
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(2000) }) } });
