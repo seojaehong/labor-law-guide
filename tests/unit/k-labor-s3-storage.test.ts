@@ -84,6 +84,17 @@ describe('s3Storage', () => {
     expect(calls.every((c) => c.auth.startsWith('AWS4-HMAC-SHA256 Credential=A/20261212/ap-northeast-2/s3/'))).toBe(true);
     await s.deleteObject('files/a/gone');
   });
+  it('작업자용 PUT 은 크기를 서명하지 않고, head 는 크기·없음을 돌려준다', async () => {
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      expect(init.method).toBe('HEAD');
+      return url.endsWith('/none') ? new Response(null, { status: 404 }) : new Response(null, { status: 200, headers: { 'content-length': '77' } });
+    }) as unknown as typeof fetch;
+    const s = s3Storage({ bucket: 'b-test', region: 'ap-northeast-2', credentials: staticCredentials('A', 'S'), fetchImpl, now });
+    const w = await s.signPutForWorker('files/a/x', { ttlSec: 300 });
+    expect(new URL(w.url).searchParams.get('X-Amz-SignedHeaders')).toBe('host');
+    expect(await s.head('files/a/x')).toEqual({ bytes: 77 });
+    expect(await s.head('files/a/none')).toBeNull();
+  });
   it('OIDC 로 역할 맡기 — 한 번 받아 끝나기 5분 전까지 다시 쓴다', async () => {
     let t = Date.parse('2026-12-12T05:00:00Z');
     const urls: string[] = [];

@@ -1,8 +1,9 @@
 // S3 서울 저장소 — 원격 파일 도구의 StorageAdapter(설계 §8-1 (가), 사용자 결정 261212).
 //
-// AWS SDK 를 들이지 않고 서명(SigV4)을 직접 만든다. 쓰는 것은 다섯 가지뿐이다:
+// AWS SDK 를 들이지 않고 서명(SigV4)을 직접 만든다. 쓰는 것:
 //   signPut(key, {ttlSec, bytes})  — 올림용 서명 PUT 주소. content-length 를 서명에 넣어 선언한 크기만 올라간다.
 //   signGet(key, {ttlSec, downloadName?}) — 내려받기용 서명 GET 주소. downloadName 이 있으면 Content-Disposition 을 붙인다.
+//   signPutForWorker(key, {ttlSec}) — 작업자가 결과를 쓸 서명 PUT(크기 미정). head(key) — 있는지·크기.
 //   deleteObject(key) · list(prefix) · sweep(prefix, olderThanSec) — 보관 시간이 지난 파일 지우기.
 //
 // 자격 증명은 두 가지 중 하나(credentials() 가 돌려준다):
@@ -90,7 +91,7 @@ export function signHeaders({ method, host, path, creds, region, service = 's3',
   const canonical = [method, awsEncode(path, true), canonicalQuery(query), h.text, h.signed, payloadHash].join('\n');
   const toSign = [ALGO, amzDate, scope, sha256hex(canonical)].join('\n');
   const sig = crypto.createHmac('sha256', signingKey(creds.secretAccessKey, day, region, service)).update(toSign).digest('hex');
-  const { host: _host, ...send } = all;
+  const send = { ...all }; delete send.host;
   return { ...send, authorization: `${ALGO} Credential=${creds.accessKeyId}/${scope}, SignedHeaders=${h.signed}, Signature=${sig}` };
 }
 
@@ -155,6 +156,23 @@ export function s3Storage({ bucket, region, credentials, fetchImpl = fetch, now 
       const creds = await credentials();
       const url = presignUrl({ method: 'PUT', host, path: `/${key}`, creds, region, expiresSec: ttlSec, now: now(), headers: { 'content-length': String(bytes) } });
       return { url, expiresAt: new Date(now() + ttlSec * 1000).toISOString(), headers: { 'content-length': String(bytes) } };
+    },
+    /** 작업자(결과 쓰기)용 서명 PUT — 결과 크기를 미리 모르므로 크기는 서명하지 않는다(작업자 출력 상한이 막는다) */
+    async signPutForWorker(key, { ttlSec }) {
+      checkKey(key);
+      const creds = await credentials();
+      const url = presignUrl({ method: 'PUT', host, path: `/${key}`, creds, region, expiresSec: ttlSec, now: now() });
+      return { url, expiresAt: new Date(now() + ttlSec * 1000).toISOString() };
+    },
+    /** 있으면 {bytes}, 없으면 null */
+    async head(key) {
+      checkKey(key);
+      const creds = await credentials();
+      const headers = signHeaders({ method: 'HEAD', host, path: `/${key}`, creds, region, now: now() });
+      const res = await fetchImpl(`https://${host}/${awsEncode(key, true)}`, { method: 'HEAD', headers });
+      if (res.status === 404 || res.status === 403) return null;
+      if (!res.ok) throw new Error(`파일 정보를 읽지 못했습니다(S3 ${res.status})`);
+      return { bytes: Number(res.headers.get('content-length') ?? 0) };
     },
     async signGet(key, { ttlSec, downloadName } = {}) {
       checkKey(key);

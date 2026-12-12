@@ -76,22 +76,30 @@ export async function resultLinks({ storage, key, name, kind, bytes, siteUrl }) 
   return out;
 }
 
-/** 시험·로컬용 메모리 저장소. 실제 서명은 하지 않는다 */
+/** 시험·로컬용 메모리 저장소. 실제 서명은 하지 않는다(주소의 sig 는 아무 값) */
 export function memoryStorage(host = 'storage.test', now = () => Date.now()) {
   const objects = new Map();
+  const sign = (key, ttlSec, extra = {}) => {
+    const exp = now() + ttlSec * 1000;
+    const q = new URLSearchParams({ exp: String(exp), sig: crypto.randomBytes(8).toString('hex'), ...extra });
+    return { url: `https://${host}/${key}?${q}`, expiresAt: new Date(exp).toISOString() };
+  };
   return {
     objects,
     async put(key, bytes) { objects.set(key, { bytes, at: now() }); },
+    async signPut(key, { ttlSec, bytes }) { return { ...sign(key, ttlSec, { put: '1' }), headers: { 'content-length': String(bytes) } }; },
+    async signPutForWorker(key, { ttlSec }) { return sign(key, ttlSec, { put: '1' }); },
+    async head(key) { const o = objects.get(key); return o ? { bytes: o.bytes.length } : null; },
+    async deleteObject(key) { objects.delete(key); },
     async signGet(key, { ttlSec, downloadName: dn } = {}) {
       if (!objects.has(key)) throw new Error('없는 파일');
-      const exp = now() + ttlSec * 1000;
-      const q = new URLSearchParams({ exp: String(exp), sig: crypto.randomBytes(8).toString('hex') });
-      if (dn) q.set('download', dn);
-      return { url: `https://${host}/${key}?${q}`, expiresAt: new Date(exp).toISOString() };
+      return sign(key, ttlSec, dn ? { download: dn } : {});
     },
     /** 보관 시간이 지난 결과를 지운다 */
     async sweep() {
-      for (const [k, v] of objects) if (now() - v.at > RESULT_RETENTION_SEC * 1000) objects.delete(k);
+      let n = 0;
+      for (const [k, v] of objects) if (now() - v.at > RESULT_RETENTION_SEC * 1000) { objects.delete(k); n++; }
+      return n;
     },
   };
 }
