@@ -20,7 +20,7 @@ export interface PayLedgerConfig {
     nonTaxable?: string[];
   };
   totalLabels?: string[];
-  /** 건강보험 보수총액에서 1일이 아닌 입사 달의 보수를 뺀다(그달은 보험료가 붙지 않음). 기본 true */
+  /** 건강보험 보수총액에서 1일이 아닌 입사 달의 보수를 뺄지. 기본 false — 그달 보수는 보수총액에 넣고 보험료만 붙지 않는다 */
   healthExcludeHireMonth?: boolean;
 }
 
@@ -40,7 +40,7 @@ export interface PayLedger {
 export interface InsuredPayTotals {
   /** 고용·산재 보수총액(그해 지급 보수 전부) */
   thisYear?: number;
-  /** 건강보험 보수총액(부과 달의 보수만) — 없으면 thisYear 를 쓴다 */
+  /** 건강보험 보수총액(기본은 thisYear 와 같음, healthExcludeHireMonth 일 때만 다름) — 없으면 thisYear 를 쓴다 */
   healthThisYear?: number;
   healthPrevYear?: number;
   thisYearMonths?: number;
@@ -137,9 +137,9 @@ export async function sumInsuredPay(
     const lastMonth = ym(prevDay(p.lossDate));
     const firstMonth = p.hireDate ? ym(p.hireDate) : `${year - 1}-01`;
     const t: InsuredPayTotals = { months: [], missingPeriods: [] };
-    // 1일이 아닌 입사 달은 건강보험료가 붙지 않으므로 건강보험 보수총액에서 뺀다
+    // 1일이 아닌 입사 달은 보험료만 붙지 않고 보수는 보수총액에 넣는다(설정으로만 뺄 수 있음)
     const hireMonthNoPremium = p.hireDate && !p.hireDate.endsWith('-01') ? ym(p.hireDate) : null;
-    const excludeHire = cfg.healthExcludeHireMonth ?? true;
+    const excludeHire = cfg.healthExcludeHireMonth ?? false;
     for (const y of [year - 1, year]) {
       const from = firstMonth > `${y}-01` ? firstMonth : `${y}-01`;
       const to = lastMonth < `${y}-12` ? lastMonth : `${y}-12`;
@@ -174,8 +174,8 @@ export async function sumInsuredPay(
   const basis = [
     `보수 = 「${f.pay.join('·')}」 칸 − 「${f.nonTaxable.join('·')}」 칸(맞는 비과세 칸은 모두 뺌). 건강·고용·산재 모두 근로소득에서 비과세를 뺀 금액을 보수로 보는 같은 기준.`,
     '귀속 달 기준으로 더함(지급일이 아니라 임금대장의 귀속 달). 근무기간 중 대장이 빠진 달이 있으면 그해 합계를 비움.',
-    '고용·산재 보수총액 = 그해 근무기간 보수 전부.',
-    `건강보험 보수총액 = 보험료가 붙는 달의 보수만${(cfg.healthExcludeHireMonth ?? true) ? '(1일이 아닌 입사 달 제외)' : '(설정으로 입사 달 포함)'}. 근무개월수 = 1일 취득은 그달부터, 아니면 다음 달부터 상실일 전날이 속한 달까지(국민건강보험법 제69조 제2항).`,
+    `보수총액 = 그해 근무기간 보수 전부(건강·고용·산재 같음)${(cfg.healthExcludeHireMonth ?? false) ? '. 다만 설정에 따라 건강보험은 1일이 아닌 입사 달 보수를 뺌' : '. 1일이 아닌 입사 달도 보수는 넣고, 그달은 보험료만 붙지 않음'}.`,
+    '건강보험 근무개월수 = 보험료가 붙는 달 — 1일 취득은 그달부터, 아니면 다음 달부터 상실일 전날이 속한 달까지(국민건강보험법 제69조 제2항).',
   ].join(' ');
   return { totals, warnings, basis };
 }

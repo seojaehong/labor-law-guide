@@ -268,7 +268,7 @@ export function registerPayroll(server) {
       sheet: z.string().max(100), headerRow: z.number().int().min(1).max(1000),
       fields: z.object({ name: z.array(z.string().max(100)).max(20).optional(), pay: z.array(z.string().max(100)).max(20).optional(), nonTaxable: z.array(z.string().max(100)).max(40).optional() }).optional().describe('name·pay(지급 합계 칸 후보)·nonTaxable(뺄 비과세 칸 — 맞는 칸 모두). 비우면 기본 후보'),
       totalLabels: z.array(z.string().max(50)).max(20).optional(),
-      healthExcludeHireMonth: z.boolean().optional().describe('건강보험 보수총액에서 1일이 아닌 입사 달 보수를 뺀다(기본 true)'),
+      healthExcludeHireMonth: z.boolean().optional().describe('건강보험 보수총액에서 1일이 아닌 입사 달 보수를 뺄지(기본 false — 보수는 넣고 그달 보험료만 안 붙음)'),
     }).optional().describe('상실신고: 월별 임금대장 읽는 법 — 보수 = 지급 합계 − 비과세 칸'),
     sheet: z.string().max(100).optional().describe('양식 시트(기본 서식)'),
     startRow: z.number().int().min(1).max(100000).optional(),

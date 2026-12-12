@@ -25,7 +25,7 @@ async function ledger(period: string): Promise<PayLedger> {
   const ws = wb.addWorksheet('급여대장');
   ws.addRow(['번호', '이름', '기본급', '식대', '차량유지비', '지급합계']);
   const rows: [string, number, number, number][] = [];
-  if (period === '2025-03') rows.push(['퇴사1', 2_000_000, 0, 0]); // 2일 입사 — 이달은 건강보험 부과 달이 아니다
+  if (period === '2025-03') rows.push(['퇴사1', 2_000_000, 0, 0]); // 2일 입사 — 이달은 보험료만 붙지 않고 보수는 보수총액에 들어간다
   else if (period >= '2025-04' && period <= '2026-11') rows.push(['퇴사1', 2_500_000, 200_000, 100_000]);
   if (period === '2026-11') rows.push(['퇴사2(단시간)', 1_900_000, 100_000, 0]); // 별칭으로 적힌 줄
   rows.push(['기존1', 3_000_000, 200_000, 0]);
@@ -55,16 +55,22 @@ describe('건강보험 근무(부과)개월수', () => {
 });
 
 describe('보수총액 합산', () => {
-  it('보수 = 지급합계 − 비과세 칸, 고용·산재는 그해 전부, 건강은 1일이 아닌 입사 달을 뺀다', async () => {
+  it('보수 = 지급합계 − 비과세 칸, 1일이 아닌 입사 달도 보수는 넣고 근무개월수에서만 뺀다', async () => {
     const s = await sumInsuredPay(await ledgers(), LEDGER, [{ name: '퇴사1', hireDate: '2025-03-02', lossDate: '2026-11-16' }]);
     const t = s.totals['퇴사1'];
     expect([t.thisYear, t.healthThisYear, t.thisYearMonths]).toEqual([11 * 2_500_000, 11 * 2_500_000, 11]);
-    expect([t.prevYear, t.healthPrevYear, t.prevYearMonths]).toEqual([2_000_000 + 9 * 2_500_000, 9 * 2_500_000, 9]);
+    expect([t.prevYear, t.healthPrevYear, t.prevYearMonths]).toEqual([2_000_000 + 9 * 2_500_000, 2_000_000 + 9 * 2_500_000, 9]);
     expect(t.months[0]).toEqual({ period: '2025-03', pay: 2_000_000, nonTaxable: 0, insured: 2_000_000 });
     expect(t.months[1]).toEqual({ period: '2025-04', pay: 2_800_000, nonTaxable: 300_000, insured: 2_500_000 });
     expect(t.missingPeriods).toEqual([]);
     expect(s.basis).toMatch(/식대·차량유지비/);
     expect(s.basis).toMatch(/제69조/);
+    expect(s.basis).toMatch(/보수는 넣고/);
+  });
+
+  it('설정으로만 건강보험 보수총액에서 입사 달을 뺄 수 있다', async () => {
+    const s = await sumInsuredPay(await ledgers(), { ...LEDGER, healthExcludeHireMonth: true }, [{ name: '퇴사1', hireDate: '2025-03-02', lossDate: '2026-11-16' }]);
+    expect([s.totals['퇴사1'].prevYear, s.totals['퇴사1'].healthPrevYear]).toEqual([2_000_000 + 9 * 2_500_000, 9 * 2_500_000]);
   });
 
   it('근무기간 중 대장이 빠진 달이 있으면 그해 합계를 비운다(다른 해는 그대로)', async () => {
@@ -93,7 +99,7 @@ describe('상실신고서에 이어 붙이기', () => {
     expect(r.needs).toEqual([]);
     const ws = await sheet(r.bytes);
     // 퇴사1: K 건강 해당연도·L 개월·M 건강 전년도·N 개월 / R·S 고용 / U·V 산재
-    expect([ws.getCell('K2').value, ws.getCell('L2').value, ws.getCell('M2').value, ws.getCell('N2').value]).toEqual([27_500_000, 11, 22_500_000, 9]);
+    expect([ws.getCell('K2').value, ws.getCell('L2').value, ws.getCell('M2').value, ws.getCell('N2').value]).toEqual([27_500_000, 11, 24_500_000, 9]);
     expect([ws.getCell('R2').value, ws.getCell('S2').value, ws.getCell('U2').value, ws.getCell('V2').value]).toEqual([27_500_000, 24_500_000, 27_500_000, 24_500_000]);
     // 퇴사2: 별칭 줄을 찾아 1,900,000(지급합계 2,000,000 − 식대 100,000), 1일 취득이라 건강 1개월
     expect([ws.getCell('A3').value, ws.getCell('K3').value, ws.getCell('L3').value, ws.getCell('R3').value, ws.getCell('M3').value]).toEqual(['퇴사2', 1_900_000, 1, 1_900_000, null]);
