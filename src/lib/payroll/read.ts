@@ -45,7 +45,7 @@ const textOf = (v: XlsxRaw | undefined) => (v === null || v === undefined ? '' :
 const positive = (v: XlsxRaw | undefined) => (num(v) ?? 0) > 0;
 
 /** 머리 이름 → 칸. fields 의 후보 순서대로 처음 맞는 머리 */
-function matchHeaders(headers: string[], fields: Record<string, string[]>) {
+export function matchHeaders(headers: string[], fields: Record<string, string[]>) {
   const matched: Record<string, string> = {};
   const missing: string[] = [];
   const norm = headers.map((h) => [h, normHeader(h)] as const);

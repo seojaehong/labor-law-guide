@@ -62,13 +62,32 @@ export interface SiteConfig {
   filePrefix?: string;
   /** 근태 이름 → 임금대장 이름 */
   aliasMap?: Record<string, string>;
+  /** 4대보험 취득·상실신고 값 — 사업장마다 다르므로 엔진에 기본값을 두지 않는다(공단 코드표에서 골라 넣는다) */
   reports?: {
+    /** 고용·산재 직종부호(D108) */
     jobCode?: string;
+    /** 주소정근로시간 */
     standardHours?: string;
+    /** 계약직여부 1=예, 2=아니오 */
     contractType?: string;
+    /** 보수월액을 대장에서 못 읽을 때 쓸 값 */
     defaultMonthlyPay?: number;
+    /** 고용보험 상실사유구분코드(D114) */
     lossReasonCode?: string;
+    /** 고용보험 구체적 사유(코드+글) */
     lossReasonText?: string;
+    /** 국민연금 자격취득부호(A101) */
+    pensionAcqCode?: string;
+    /** 건강보험 자격취득부호(B101) */
+    healthAcqCode?: string;
+    /** 국민연금 취득월 납부 희망 1 / 미희망 2 — 1일 입사가 아닐 때 */
+    pensionPayAcqMonth?: string;
+    /** 건강보험 피부양자 신청 Y/N */
+    healthDependent?: string;
+    /** 국민연금 상실부호(A102) */
+    pensionLossCode?: string;
+    /** 건강보험 상실부호(B112) */
+    healthLossCode?: string;
   };
 }
 

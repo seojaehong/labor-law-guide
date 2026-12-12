@@ -1,5 +1,6 @@
 // 급여관리 묶음 — 매장 급여관리 기본틀(스펙 v2): 월 자료 이관(입력) → 새 달 준비 → 임금대장 점검·행 참조 고치기 → 퇴사자 정산.
 //   transfer_payroll_xlsx · prepare_payroll_month_xlsx · check_payroll_ledger_xlsx · fix_payroll_formulas_xlsx (+ …_bytes)
+//   make_insurance_report_xlsx (+ _bytes) — 4대보험 취득·상실신고서(전자신고용 엑셀) 작성. 제출은 하지 않는다.
 //   calc_store_pay · settle_retirees · parse_payroll_remarks
 // 엔진 = src/lib/payroll. 회사 정보(사업장 이름·경로·이름 매핑·신고 코드)는 도구에 넣지 않고 config 로만 받는다.
 // ★ 고객 급여파일을 다루므로 원격(HTTP)판에는 아직 싣지 않는다(payrollRemoteHeld) — REMOTE_POLICY(원격 공개 도구는 고객 파일용이 아님).
@@ -16,11 +17,12 @@ import { applyFormulaFixes, prepareMonth } from '@/lib/payroll/fix';
 import { calcStorePay, storeRulesFor, DEFAULT_WORK_TYPES } from '@/lib/payroll/store';
 import { settleRetiree } from '@/lib/payroll/retiree';
 import { parseRemarks } from '@/lib/payroll/remarks';
+import { makeInsuranceReport } from '@/lib/payroll/insurance-report';
 import { looksLikeRrn, text, writeNew } from '../lib/common.mjs';
 import { decodeRemoteInput, encodeRemoteOutput } from './office.mjs';
 
-export const payrollLocalOnly = ['transfer_payroll_xlsx', 'prepare_payroll_month_xlsx', 'check_payroll_ledger_xlsx', 'fix_payroll_formulas_xlsx'];
-export const payrollBytes = ['transfer_payroll_xlsx_bytes', 'prepare_payroll_month_xlsx_bytes', 'check_payroll_ledger_xlsx_bytes', 'fix_payroll_formulas_xlsx_bytes'];
+export const payrollLocalOnly = ['transfer_payroll_xlsx', 'prepare_payroll_month_xlsx', 'check_payroll_ledger_xlsx', 'fix_payroll_formulas_xlsx', 'make_insurance_report_xlsx'];
+export const payrollBytes = ['transfer_payroll_xlsx_bytes', 'prepare_payroll_month_xlsx_bytes', 'check_payroll_ledger_xlsx_bytes', 'fix_payroll_formulas_xlsx_bytes', 'make_insurance_report_xlsx_bytes'];
 export const payrollJson = ['calc_store_pay', 'settle_retirees', 'parse_payroll_remarks'];
 export const payrollTools = [...payrollLocalOnly, ...payrollBytes, ...payrollJson];
 /** 원격판 보류 — 급여파일·임금·퇴사자 자료는 고객 정보라 공개 원격에 싣지 않는다(정책 결정 전까지) */
@@ -248,6 +250,77 @@ export function registerPayroll(server) {
     const out = encodeRemoteOutput(r.bytes);
     if (!out.ok) return text(out);
     return text({ ok: true, applied: r.applied, skipped: r.skipped, base64: out.base64 });
+  });
+
+  // ── 4대보험 취득·상실신고서(전자신고용 엑셀) — 파일 작성까지, 제출 없음
+  const reportShape = {
+    kind: z.enum(['acquisition', 'loss']).describe('acquisition=그달 입사자 취득신고, loss=그달 퇴사자 상실신고'),
+    period: PERIOD,
+    roster: z.object({
+      sheet: z.string().max(100), headerRow: z.number().int().min(1).max(1000),
+      fields: z.record(z.string(), z.array(z.string().max(100)).max(20)).optional().describe('칸 → 머리 후보. name·rrn·hireDate·leaveDate·pay·insured·nationality·visa·englishName(비우면 기본 후보)'),
+      leaveDateMeans: z.enum(['lastWorkDay', 'retirementDate']).optional(),
+    }).describe('주민번호가 있는 인사 대장 시트 — 주민번호는 파일에서 신고서 파일로만 옮기고 결과에는 싣지 않는다'),
+    names: z.array(z.string().min(1).max(100)).max(500).optional().describe('이 사람만(비우면 그달 입사자·퇴사자 모두)'),
+    site: z.record(z.string(), z.any()).optional().describe('사업장 설정 — reports{jobCode,standardHours,contractType,defaultMonthlyPay,pensionAcqCode,healthAcqCode,pensionPayAcqMonth,healthDependent,pensionLossCode,healthLossCode,lossReasonCode,lossReasonText}. 엔진 기본값 없음'),
+    totals: z.record(z.string().max(100), z.object({ thisYear: won.optional(), thisYearMonths: z.number().int().min(0).max(12).optional(), prevYear: won.optional(), prevYearMonths: z.number().int().min(0).max(12).optional() })).optional().describe('상실신고 보수총액 — 이름 → 해당연도·전년도 합계와 근무개월수'),
+    sheet: z.string().max(100).optional().describe('양식 시트(기본 서식)'),
+    startRow: z.number().int().min(1).max(100000).optional(),
+  };
+  const reportDesc =
+    '4대보험 취득신고서(그달 입사자) 또는 상실신고서(그달 퇴사자)를 정보연계센터 전자신고용 엑셀 칸 순서로 작성한다. 양식 파일(templateFile)을 주면 그 양식에 채우고, 없으면 같은 칸의 새 파일을 만든다. ' +
+    '주민번호는 인사 대장 파일에서 읽어 신고서 파일에만 쓴다. 만 60세 이상 입사자는 국민연금 칸을 비우고, 상실일은 마지막 근무일 다음 날이다. ' +
+    '신고 코드·직종·주소정근로시간·기본 보수는 site.reports 에서만 받고(없으면 비우고 needs 로 알림), 보수총액은 totals 로 받는다. 공단 제출은 하지 않는다.';
+  const reportOut = (r) => {
+    if (!r.ok) return { ok: false, code: r.code, error: r.message, warnings: r.warnings };
+    const { bytes: _b, ...rest } = r;
+    void _b;
+    return rest;
+  };
+  server.registerTool('make_insurance_report_xlsx', {
+    title: '4대보험 취득·상실신고서 작성(로컬 전용)',
+    description: reportDesc,
+    inputSchema: { rosterFile: z.string().max(1000), rosterPassword: z.string().max(200).optional(), templateFile: z.string().max(1000).optional(), outFile: z.string().max(1000), ...reportShape },
+    annotations: WRITES,
+  }, async (a) => {
+    const ro = readInput(a.rosterFile);
+    if (typeof ro === 'string') return fail(ro);
+    let tpl = null;
+    if (a.templateFile) {
+      const t = readInput(a.templateFile);
+      if (typeof t === 'string') return fail(t);
+      tpl = t;
+    }
+    const o = checkOut(a.outFile, [ro.path, tpl?.path]);
+    if (typeof o === 'string') return fail(o);
+    const opened = openSource(ro.bytes, a.rosterPassword, DEFAULT_LIMITS);
+    if (!opened.ok) return text(opened);
+    const r = await makeInsuranceReport(opened.bytes, tpl?.bytes ?? null, a.roster, a, DEFAULT_LIMITS);
+    if (!r.ok) return text(reportOut(r));
+    if (!save(o.out, r.bytes)) return fail('이미 있는 파일은 덮어쓰지 않습니다. outFile 을 바꿔 주세요.');
+    return text({ ...reportOut(r), outFile: o.out });
+  });
+  server.registerTool('make_insurance_report_xlsx_bytes', {
+    title: '4대보험 취득·상실신고서 작성(base64)',
+    description: `${reportDesc} 입력·결과는 base64(서버에 파일을 남기지 않는다).`,
+    inputSchema: { rosterBase64: z.string(), rosterPassword: z.string().max(200).optional(), templateBase64: z.string().optional(), ...reportShape },
+    annotations: WRITES,
+  }, async (a) => {
+    const ro = decodeRemoteInput(a.rosterBase64);
+    if (!ro.ok) return text(ro);
+    let tpl = null;
+    if (a.templateBase64) {
+      const t = decodeRemoteInput(a.templateBase64);
+      if (!t.ok) return text(t);
+      tpl = t.bytes;
+    }
+    const opened = openSource(ro.bytes, a.rosterPassword, REMOTE_OFFICE_LIMITS);
+    if (!opened.ok) return text(opened);
+    const r = await makeInsuranceReport(opened.bytes, tpl, a.roster, a, REMOTE_OFFICE_LIMITS);
+    if (!r.ok) return text(reportOut(r));
+    const out = encodeRemoteOutput(r.bytes);
+    if (!out.ok) return text(out);
+    return text({ ...reportOut(r), base64: out.base64, outputBytes: r.bytes.length });
   });
 
   // ── 계산(JSON)
