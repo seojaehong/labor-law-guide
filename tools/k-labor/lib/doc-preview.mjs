@@ -74,10 +74,11 @@ const swapFonts = (svg) =>
 
 function pickPages(total, pages, maxPages) {
   const want = pages?.length ? pages : Array.from({ length: Math.min(total, maxPages) }, (_, i) => i + 1);
-  const bad = want.filter((p) => p < 1 || p > total);
-  if (bad.length) throw new Error(`없는 쪽 번호입니다: ${bad.join(', ')} (전체 ${total}쪽)`);
-  if (want.length > maxPages) throw new Error(`한 번에 ${maxPages}쪽까지 그립니다. pages 로 쪽을 골라 주세요`);
-  return want;
+  // 에이전트는 쪽 수를 모르고 부르는 일이 많다 — 없는 쪽은 건너뛰고 있는 쪽만 그린다(하나도 없을 때만 실패)
+  const ok = [...new Set(want)].filter((p) => p >= 1 && p <= total);
+  if (!ok.length) throw new Error(`없는 쪽 번호입니다: ${want.join(', ')} (전체 ${total}쪽)`);
+  if (ok.length > maxPages) throw new Error(`한 번에 ${maxPages}쪽까지 그립니다. pages 로 쪽을 골라 주세요`);
+  return ok;
 }
 
 /** 한글 쪽 그림. 돌려줌 { pageCount, pages:[{page, png?:Uint8Array, svg:string}] } */
@@ -172,7 +173,12 @@ export async function renderPdfPages(bytes, { pages, scale = 1.5, maxPages = 20 
   const c = loadCanvas();
   if (!c) throw new Error('쪽 그림 부품(@napi-rs/canvas)이 이 설치본에 없습니다');
   globalThis.pdfjsWorker ??= pdfWorker;
-  const doc = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, useSystemFonts: false, disableFontFace: true }).promise;
+  // pdf.js 는 전역 Path2D·DOMMatrix·ImageData 로 그린다. 다른 사본의 @napi-rs/canvas 것이 깔려 있으면 clip 이
+  // 「Path2D 가 아니다」로 터진다 — 그릴 캔버스와 같은 사본의 것으로 맞춘다
+  for (const k of ['Path2D', 'DOMMatrix', 'ImageData']) if (c[k]) globalThis[k] = c[k];
+  // pdf.js 는 Node Buffer 를 받지 않는다(「Uint8Array 로 달라」) — 늘 맨 Uint8Array 사본으로 넘긴다(#412)
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, useSystemFonts: false, disableFontFace: true });
+  const doc = await task.promise;
   try {
     const out = [];
     for (const p of pickPages(doc.numPages, pages, maxPages)) {
@@ -187,7 +193,8 @@ export async function renderPdfPages(bytes, { pages, scale = 1.5, maxPages = 20 
     }
     return { pageCount: doc.numPages, pages: out, canvas: true };
   } finally {
-    await doc.destroy();
+    // pdf.js 6 에서 문서 객체의 destroy 가 없어졌다 — 불러오기 작업을 닫는다(그림을 다 그린 뒤 여기서 터져 pdf 미리보기가 늘 실패했다, #412)
+    await task.destroy();
   }
 }
 

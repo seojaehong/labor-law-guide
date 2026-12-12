@@ -140,9 +140,34 @@ describe('원격 doc_preview', () => {
     const r = await bad.tools.doc_preview.h({ fileId: up.fileId });
     const t = text(r);
     expect(t).toMatchObject({ ok: false, code: 'PREVIEW_UNAVAILABLE' });
-    expect(t.error).toContain('쪽 그림을 만들 수 없습니다');
+    expect(t.error).toBe('no soffice'); // 작업자가 준 이유를 그대로(뭉뚱그린 문구가 원인을 가렸다, #412)
     expect(t.editorUrl).toContain('/hwp-editor#open=');
     expect(r.structuredContent).toMatchObject({ ok: false });
+  });
+  it('작업자가 건너뛴 없는 쪽은 skippedPages 로 알린다', async () => {
+    const storage = memoryStorage();
+    const sv = fakeServer();
+    registerRemoteFiles(sv, {
+      storage, sub: () => 'alice', siteUrl: 'https://yellowenvelope.kr', clientName: () => 'Claude Code',
+      runJob: async (body: object) => {
+        const b = body as { outputUrls: string[] };
+        await storage.put(new URL(b.outputUrls[0]).pathname.slice(1), PNG);
+        return { ok: true, data: { kind: 'hwp', pageCount: 1, pages: [1] }, outputs: [{ bytes: PNG.length, contentType: 'image/png' }] };
+      },
+    });
+    const up = JSON.parse((await sv.tools.doc_upload_link.h({ name: 'a.hwp', bytes: 5 })).content[0].text!);
+    await storage.put(`files/${userScope('alice')}/${up.fileId}`, new Uint8Array(5));
+    const t = text(await sv.tools.doc_preview.h({ fileId: up.fileId, pages: [1, 2, 3] }));
+    expect(t).toMatchObject({ ok: true, pagesShown: [1], skippedPages: [2, 3], pageCount: 1 });
+    expect(t.skippedNote).toContain('1쪽');
+  });
+  it('작업자 TIMEOUT 은 쪽 수를 줄이라는 안내', async () => {
+    const storage = memoryStorage();
+    const sv = fakeServer();
+    registerRemoteFiles(sv, { storage, sub: () => 'alice', siteUrl: 'https://yellowenvelope.kr', runJob: async () => ({ ok: false, code: 'TIMEOUT', message: 'job timed out' }) });
+    const up = JSON.parse((await sv.tools.doc_upload_link.h({ name: 'a.pdf', bytes: 5 })).content[0].text!);
+    await storage.put(`files/${userScope('alice')}/${up.fileId}`, new Uint8Array(5));
+    expect(text(await sv.tools.doc_preview.h({ fileId: up.fileId })).error).toContain('pages 로 쪽 수를 줄여');
   });
   it('남의 fileId 는 거절', async () => {
     const { s } = await setup('Claude');

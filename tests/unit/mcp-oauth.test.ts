@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  oauthConfig, seal, unseal, registerClient, checkAuthorize, sealRequest, issueEmailChallenge, checkEmailChallenge,
+  oauthConfig, seal, unseal, registerClient, checkAuthorize, matchRedirect, sameUri, sealRequest, issueEmailChallenge, checkEmailChallenge,
   issueAuthCode, exchangeToken, verifyAccessToken, emailAllowed, okRedirect, subjectOf, createAttemptCounter, wwwAuthenticate,
 } from '@/lib/mcp/oauth';
 
@@ -203,5 +203,50 @@ describe('경로(설정을 켠 채로, 네트워크 없이)', () => {
     expect(as.GET().status).toBe(404);
     const reg = await import('@/app/api/oauth/register/route');
     expect((await reg.POST(new Request('https://x', { method: 'POST', body: '{}' }))).status).toBe(404);
+  });
+});
+
+describe('이 컴퓨터(loopback) 돌아갈 주소 — #412', () => {
+  const LB = 'http://127.0.0.1:8765/callback';
+  it('matchRedirect: 그대로·포트만 다름·호스트 표기 다름은 통과, 경로·https·남의 호스트는 거절', () => {
+    expect(matchRedirect([LB], LB)).toBe(LB);
+    // Next.js NextURL 이 질의 문자열의 127.0.0.1 을 localhost 로 바꿔 보낸다 — 등록한 글자 그대로 돌려준다
+    expect(matchRedirect([LB], 'http://localhost:8765/callback')).toBe(LB);
+    expect(matchRedirect([LB], 'http://127.0.0.1:50123/callback')).toBe('http://127.0.0.1:50123/callback');
+    expect(matchRedirect(['http://localhost/cb'], 'http://127.0.0.1:9000/cb')).toBe('http://localhost:9000/cb');
+    expect(matchRedirect([LB], 'http://127.0.0.1:8765/other')).toBeNull();
+    expect(matchRedirect([LB], 'http://127.0.0.1:8765/callback?x=1')).toBeNull();
+    expect(matchRedirect(['https://app.example/cb'], 'https://app.example:444/cb')).toBeNull();
+    expect(matchRedirect([LB], 'http://evil.example:8765/callback')).toBeNull();
+    expect(matchRedirect([LB], 'not a url')).toBeNull();
+  });
+  it('127.0.0.1 로 등록한 앱: 바뀌어 온 localhost 요청도 인가 → 토큰까지', () => {
+    const client = registerClient(cfg, { redirect_uris: [LB] }) as { client_id: string };
+    const r = checkAuthorize(cfg, { client_id: client.client_id, redirect_uri: 'http://localhost:8765/callback', response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256' });
+    expect(r).toHaveProperty('ok');
+    const ok = (r as { ok: { redirectUri: string } }).ok;
+    expect(ok.redirectUri).toBe(LB);
+    const back = new URL(issueAuthCode(cfg, ok as never, 'nosa@example.kr'));
+    expect(back.origin + back.pathname).toBe(LB);
+    const t = exchangeToken(cfg, { grant_type: 'authorization_code', code: back.searchParams.get('code')!, client_id: client.client_id, redirect_uri: LB, code_verifier: verifier });
+    expect(t).toHaveProperty('access_token');
+  });
+  it('sameUri: 토큰 단계도 loopback 호스트 표기 차이는 같게, 포트·경로·호스트가 다르면 다르게', () => {
+    expect(sameUri('http://localhost:8765/callback', LB)).toBe(true);
+    expect(sameUri('http://[::1]:8765/callback', LB)).toBe(true);
+    expect(sameUri('http://localhost:8766/callback', LB)).toBe(false);
+    expect(sameUri('http://localhost:8765/other', LB)).toBe(false);
+    expect(sameUri('http://localhost:8765/callback?x=1', LB)).toBe(false);
+    expect(sameUri('https://localhost:8765/callback', 'https://127.0.0.1:8765/callback')).toBe(false);
+    expect(sameUri('http://evil.example:8765/callback', LB)).toBe(false);
+  });
+  it('localhost 로 등록하고 토큰 요청엔 127.0.0.1 을 보내는 앱도 토큰을 받는다', () => {
+    const reg = 'http://localhost:8765/callback';
+    const client = registerClient(cfg, { redirect_uris: [reg] }) as { client_id: string };
+    const r = checkAuthorize(cfg, { client_id: client.client_id, redirect_uri: reg, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256' });
+    const ok = (r as { ok: { redirectUri: string } }).ok;
+    const back = new URL(issueAuthCode(cfg, ok as never, 'nosa@example.kr'));
+    const t = exchangeToken(cfg, { grant_type: 'authorization_code', code: back.searchParams.get('code')!, client_id: client.client_id, redirect_uri: LB, code_verifier: verifier });
+    expect(t).toHaveProperty('access_token');
   });
 });
