@@ -239,7 +239,7 @@ function AgentAppsGuide() {
         <span>
           <h2 className="t-h3" style={{ ...ink, margin: 0 }}>문서 도구 — 앱별 연결과 한글 미리보기</h2>
           <span className="mt-1 block text-sm leading-6" style={sub}>
-            한글·워드·pdf 를 올려 읽고 고치고 쪽 그림으로 봅니다. 로그인한 사람만 쓰고, 올린 파일은 1시간 뒤 지웁니다.
+            한글·워드·pdf 를 올려 읽고 고치고 쪽 그림으로 봅니다. 로그인한 사람만 쓰고, 올린 파일은 1시간이 지나면 지웁니다(늦어도 하루 안에).
           </span>
         </span>
         <Chevron />
@@ -247,7 +247,7 @@ function AgentAppsGuide() {
       <div className="space-y-4 border-t px-5 pb-6 pt-5" style={{ borderColor: 'var(--color-border)' }}>
         <Code>{FILES_MCP_URL}</Code>
         <p className="text-sm leading-7" style={sub}>
-          대화 안 뷰어가 되는 앱은 쪽 그림을 대화 안에서 넘겨 보고, 안 되는 앱은 쪽 그림 링크와 일의 무늬 편집기 링크를 받습니다. 문서가 담긴 링크라 10~15분 뒤 만료되고, 올린 파일은 1시간 뒤 지웁니다.
+          대화 안 뷰어가 되는 앱은 쪽 그림을 대화 안에서 넘겨 보고, 안 되는 앱은 쪽 그림 링크와 일의 무늬 편집기 링크를 받습니다. 문서가 담긴 링크라 10~15분 뒤 만료됩니다.
         </p>
         <AppRows apps={AGENT_APPS.filter((a) => a.tier === 1)} />
         <details className="group/more rounded-xl border" style={{ borderColor: 'var(--color-border)' }}>
