@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  oauthConfig, seal, unseal, registerClient, checkAuthorize, matchRedirect, sealRequest, issueEmailChallenge, checkEmailChallenge,
+  oauthConfig, seal, unseal, registerClient, checkAuthorize, matchRedirect, sameUri, sealRequest, issueEmailChallenge, checkEmailChallenge,
   issueAuthCode, exchangeToken, verifyAccessToken, emailAllowed, okRedirect, subjectOf, createAttemptCounter, wwwAuthenticate,
 } from '@/lib/mcp/oauth';
 
@@ -228,6 +228,24 @@ describe('이 컴퓨터(loopback) 돌아갈 주소 — #412', () => {
     expect(ok.redirectUri).toBe(LB);
     const back = new URL(issueAuthCode(cfg, ok as never, 'nosa@example.kr'));
     expect(back.origin + back.pathname).toBe(LB);
+    const t = exchangeToken(cfg, { grant_type: 'authorization_code', code: back.searchParams.get('code')!, client_id: client.client_id, redirect_uri: LB, code_verifier: verifier });
+    expect(t).toHaveProperty('access_token');
+  });
+  it('sameUri: 토큰 단계도 loopback 호스트 표기 차이는 같게, 포트·경로·호스트가 다르면 다르게', () => {
+    expect(sameUri('http://localhost:8765/callback', LB)).toBe(true);
+    expect(sameUri('http://[::1]:8765/callback', LB)).toBe(true);
+    expect(sameUri('http://localhost:8766/callback', LB)).toBe(false);
+    expect(sameUri('http://localhost:8765/other', LB)).toBe(false);
+    expect(sameUri('http://localhost:8765/callback?x=1', LB)).toBe(false);
+    expect(sameUri('https://localhost:8765/callback', 'https://127.0.0.1:8765/callback')).toBe(false);
+    expect(sameUri('http://evil.example:8765/callback', LB)).toBe(false);
+  });
+  it('localhost 로 등록하고 토큰 요청엔 127.0.0.1 을 보내는 앱도 토큰을 받는다', () => {
+    const reg = 'http://localhost:8765/callback';
+    const client = registerClient(cfg, { redirect_uris: [reg] }) as { client_id: string };
+    const r = checkAuthorize(cfg, { client_id: client.client_id, redirect_uri: reg, response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256' });
+    const ok = (r as { ok: { redirectUri: string } }).ok;
+    const back = new URL(issueAuthCode(cfg, ok as never, 'nosa@example.kr'));
     const t = exchangeToken(cfg, { grant_type: 'authorization_code', code: back.searchParams.get('code')!, client_id: client.client_id, redirect_uri: LB, code_verifier: verifier });
     expect(t).toHaveProperty('access_token');
   });
