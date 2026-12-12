@@ -1,0 +1,30 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+ ❯ tests/unit/office-pptx-design-special.test.ts (85 tests | 1 failed) 61543ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/office-pptx-design-special.test.ts > 2A 기한별 열 — 전파 B3(editorial·consulting) > designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과 의견 장 생략도 본다 · 빈 기한만으로는 떨어뜨리지 않는다
+Error: Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/unit/office-pptx-design-special.test.ts:227:3
+     × designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과 의견 장 생략도 본다 · 빈 기한만으로는 떨어뜨리지 않는다 38357ms
+    225|   }
+    226|
+    227|   it('designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과…
+       |   ^
+    228|     const huge = withActions([{ measure: words(40000), due: '2027-01-0…
+    229|     let fits: ReturnType<typeof designsFor> = [];
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 33 passed (34)
+      Tests  1 failed | 1208 passed | 1 skipped (1210)
+   Start at  00:37:09
+   Duration  69.40s (transform 50.53s, setup 0ms, import 137.20s, tests 425.82s, environment 65ms)
+

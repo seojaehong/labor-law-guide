@@ -83,7 +83,7 @@ const DECKS: Record<string, DeckCase> = {
   finalEmpty: {
     make: (o) => makeMeetingPptx(meetingFinalEmpty(), { ...o, kind: 'final' }) as unknown as Promise<R>,
     codes: 'F1,F2,F3,F4,F5,F7,F8',
-    must: ['확정 결정 없음', '조치 계획 없음', '보류 항목 없음', '이월 항목 없음', '근로자대표 참여: 아니오'],
+    must: ['확정 결정 없음', '조치 계획 없음', '보류 항목 없음', '이월 항목 없음', '근로자대표 참여: 미확인'],
     notes: [],
     same: ['carryOver'],
   },

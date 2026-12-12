@@ -1,0 +1,13 @@
+3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "../vitest.config" without a file extension (.engine-d1r3-work/gate.config.mjs:1:18). Add the file extension
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  00:12:49
+   Duration  4.59s (transform 181ms, setup 0ms, import 231ms, tests 3.33s, environment 0ms)

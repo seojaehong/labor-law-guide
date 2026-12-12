@@ -1,0 +1,233 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design app 1`] = `
+{
+  "broadcast "  "": "33363ddb750b935cb9cb5c39b4c40c2e120b6229c5c73ba0c7596dae7b6ab8b3",
+  "broadcast "  2026-11-19  "": "040bb7426b27e3f8d5bb4108853247b6ed3f6cd70267e246f30df4430d2e2dde",
+  "broadcast """: "870da46ff2cf86913698379fcdaf09dfd78f589ecd5476384a73cec4e2954f95",
+  "broadcast undefined": "3136ebf0253022847e6b2bd733866d52fb87fdf226c15b18b402a16513facf41",
+  "final "  "": "c46a6a536cb38feeb8ab2dada416a70701290e63e4467f13cd64a7863203dc29",
+  "final "  2026-11-19  "": "1891f8edd84f82a7a928b8197e175c36cf1430fa03d9474b762fb3b09346b764",
+  "final """: "06820176d6f4f25d486612590de84593645f679b30f4cbaf24e2d59ed561581b",
+  "final undefined": "06820176d6f4f25d486612590de84593645f679b30f4cbaf24e2d59ed561581b",
+}
+`;
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design consulting 1`] = `
+{
+  "broadcast "  "": "8cc7839e209c1c4a8e2606cc1bdf5337283dbe7e5e428b2f3ab9b11838cb7459",
+  "broadcast "  2026-11-19  "": "99c2ab41bcab4e4b05c1d1fdbbb3e8a69fe713205b63cd799e6c53e5eb7e6518",
+  "broadcast """: "8cc7839e209c1c4a8e2606cc1bdf5337283dbe7e5e428b2f3ab9b11838cb7459",
+  "broadcast undefined": "8cc7839e209c1c4a8e2606cc1bdf5337283dbe7e5e428b2f3ab9b11838cb7459",
+  "final "  "": "ea6fdd3581cf2bf3891d202e868de383f9e097d5dca2eb28462e151bc2621f29",
+  "final "  2026-11-19  "": "4ed1a9f2eb3f8ebf9f4a6a5c8f5055167d2362d2096b1599f8c712c9e5606840",
+  "final """: "022c952ca5e6443e74631ec5c24429d08040be1b3a883374d9a6dbf04dc88c41",
+  "final undefined": "022c952ca5e6443e74631ec5c24429d08040be1b3a883374d9a6dbf04dc88c41",
+}
+`;
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design editorial 1`] = `
+{
+  "broadcast "  "": "93e3c278077ec86afcf31fc13abeb31da1eb1b692c95dbed17b6a187a4911f94",
+  "broadcast "  2026-11-19  "": "d4414af8b31dffc0ba81348bbaace36f0f31ea27bba0da6dc946b4694ab5b239",
+  "broadcast """: "93e3c278077ec86afcf31fc13abeb31da1eb1b692c95dbed17b6a187a4911f94",
+  "broadcast undefined": "93e3c278077ec86afcf31fc13abeb31da1eb1b692c95dbed17b6a187a4911f94",
+  "final "  "": "f02e3d0289ca2655790efcfdd202a929d195a7757875f9018d015ac656b737ed",
+  "final "  2026-11-19  "": "f76f56ddd09e2ee83f0721effe11089ebd4f63f82d8bea12b69f9abf2a60f20b",
+  "final """: "3b5c2df1e3d3eece7efdac92d9eddfb66ae3af5822cb200e8241731dde323094",
+  "final undefined": "3b5c2df1e3d3eece7efdac92d9eddfb66ae3af5822cb200e8241731dde323094",
+}
+`;
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design field 1`] = `
+{
+  "broadcast "  "": "609c147ee2f885695ea4a3f93e483c12c39586f2691da8d609814e3ed50500c1",
+  "broadcast "  2026-11-19  "": "e824784d2e62dc451f4f65d76ef925bd06fafab51665e30a2fb51f588ac29d9c",
+  "broadcast """: "643feb459c5c9859d7a1d4c19ee7537257c948e321e5366b2ac4b26935e913f4",
+  "broadcast undefined": "07e9c494fbe725351334b5f70b5d57afcf71102e9a97876d6c4f09e2e9db7eca",
+  "final "  "": "706c46bf2b74bb51d3f6e261df332f1c112e1679989d86b8e0783e4a2680f84a",
+  "final "  2026-11-19  "": "fdc35f5d4624e8532f8905b11ccb297b424b366e1d4c17b73982710d00576235",
+  "final """: "938cc970ec08061684750d03ef5063a33903d837cd716786edc3c89e3306d2a2",
+  "final undefined": "938cc970ec08061684750d03ef5063a33903d837cd716786edc3c89e3306d2a2",
+}
+`;
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design quiet 1`] = `
+{
+  "broadcast "  "": "45d6592a2da412da1791adf5a5abfad2398d52a647bfb50cb6c75aa6308ba45c",
+  "broadcast "  2026-11-19  "": "f9a3dc242189fb776d40228c4bc9c59ae30249a1dc8de7c69535d18cc9b162bb",
+  "broadcast """: "30fd7cf31eab0ecda04c98bb7cc1beb82a2a823a31d63689ad24fe61e35914c1",
+  "broadcast undefined": "9f7c77f58afdbd3145deb99abe1fd85fb0dab6db40ebd270f8a703145a2887ea",
+  "final "  "": "c53384ac38553edfe76ad1d0c1073fabf1e925429d6491f427537835f57dd043",
+  "final "  2026-11-19  "": "98ab01440659dfaa4bca7bd64b1f94cb460446af2d08c3b96f0d78a66cb59328",
+  "final """: "3f88ef2afe60aaa1cdf09b82dc16128d29f16fb8860ea2c9ef22890913ca185f",
+  "final undefined": "3f88ef2afe60aaa1cdf09b82dc16128d29f16fb8860ea2c9ef22890913ca185f",
+}
+`;
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design report 1`] = `
+{
+  "broadcast "  "": "9976c43bf80ccd941fa76bb3cf38cbdae90f1736edf0a568f286acf74dea9eca",
+  "broadcast "  2026-11-19  "": "7a7c6be3149068c317519bb398856318768a0a77cd26112534ffbb4c66061183",
+  "broadcast """: "8585ac5e289548d8589c62dacf8d1744da7561d316da6bf4ae9e85fbf22cefb0",
+  "broadcast undefined": "d3b2b2502ace6733064bdb899ba3b5e3f81ac14b89ef548fc6e853edf7b3fc53",
+  "final "  "": "923e4a65e09a8d078768a44ccf2708caff770933d45966a5107fd7c13c7c463d",
+  "final "  2026-11-19  "": "b4aa52a62375eefca39971cba6df17533ff69d4362ba3e31e9eb84c846998239",
+  "final """: "49237d8a35e0d04ef382253e1f10e12c2eeaef6c2d1b3068148d843560b6794d",
+  "final undefined": "49237d8a35e0d04ef382253e1f10e12c2eeaef6c2d1b3068148d843560b6794d",
+}
+`;
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design story 1`] = `
+{
+  "broadcast "  "": "7d99cd58d35730f19d488521145eeb3bb263bb391d7f0c9fbd4ec8c9a3899efe",
+  "broadcast "  2026-11-19  "": "5c84ecedf61a30c70eae9ef6259bed81f9de665e2a08c5c6537b6e6a4b734c6f",
+  "broadcast """: "8848757f7424f7c3513583dc46115d4704a3e23873c5cbbaf49b4bc8dfe5de17",
+  "broadcast undefined": "659c19e4a4bc067c629cbeca9a33572d28a4c63b12048e4e1a72ac48f01afb87",
+  "final "  "": "20e6400ea7648c287b399b6d5f966b98f12c504e3f4c7b21af638be49d184739",
+  "final "  2026-11-19  "": "3a263de0569036ca2e4ff652b340bc2fb59a2fecfb4f459b4630c3a52720d8ba",
+  "final """: "eae444f631796b853bb4d26b239d27bb99b0a930816c39729cefec0a17d3af84",
+  "final undefined": "eae444f631796b853bb4d26b239d27bb99b0a930816c39729cefec0a17d3af84",
+}
+`;
+
+exports[`matches ca1c0791 for omitted, blank and padded meeting dates, design undefined 1`] = `
+{
+  "broadcast "  "": "d9786437454f1d84642d0190181fb4cca41b8b8d1a6ed56d3d8c720c0669e683",
+  "broadcast "  2026-11-19  "": "3c4b451e962b4528dfd2928012d3016ae0da30fbcffe0fc0a1f9b8995d1761f0",
+  "broadcast """: "76c98a0f6cb8f031379fa4d24d3fd87a74f73c9681fa21ac8502b7bdb58017b1",
+  "broadcast undefined": "290df69bf407afd94951565993d73895d17889abdd2e7d6471b7f5012fe14d40",
+  "final "  "": "5567855188dde8b9bdf51a08c715aa07b2823bc7278318266c1c31d8c7e80b71",
+  "final "  2026-11-19  "": "d1a48481b0782a94c6181298d15d929bbfe60f1bef43a02cc5b6949c5e87abcb",
+  "final """: "40c745fd724065c963e7ee4c5a0db4fc0a72f26b518f3516f86169cbd396e00c",
+  "final undefined": "f6388b6e24002971651330300c553af56e3d442c264887a33424246105e153f8",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design app 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 2 B4, 9c8bc20eca703b57d99e308b702f567369d03ee66c563512d0452cd6d598a84f",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 67e4118e1fbfadd2eacb71e71eb4b8c18ea8afc6906b25e66d1b5468e9bfa529",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 67e4118e1fbfadd2eacb71e71eb4b8c18ea8afc6906b25e66d1b5468e9bfa529",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 67e4118e1fbfadd2eacb71e71eb4b8c18ea8afc6906b25e66d1b5468e9bfa529",
+  "broadcast: one blank decision": "10 slides, 2 B4, 9c8bc20eca703b57d99e308b702f567369d03ee66c563512d0452cd6d598a84f",
+  "broadcast: six linked opinions": "10 slides, 2 B4, 76d44d8153ed587f711bbe8d22e552a910688edbf721b0c671cc0a8017931054",
+  "broadcast: six unrelated opinions": "10 slides, 2 B4, 9bfe504f2789a804267289b6f4a9ceee17ba1fa8ee432cbcf108982f27af4a72",
+  "final: nine blank decisions with reasons": "17 slides, 3 F3, 330a3b659960f23e50e1f9aef3f7f83cff96ab8d1e8ea69e64b8d5390be40a4e",
+  "final: no opinions, narrower decision": "15 slides, 1 F3, 5d6a38b9084cb329b22ad4ec2645dd94b910f02a6f9af1f158154b0d0bf7f9d7",
+  "pre: nine unchanged hazards": "21 slides, 1 P9, 813108fb4d47f29cded11055202d4e9a91554ee04f709bb26b250c2d2a694d4f",
+  "pre: padded measure and blank management": "22 slides, 2 P6, 8aae5fa92709fd8b754628fcfe17b1a54b92696f40d25a7ddd7c23a0e852f12f",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design consulting 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 1 B4, 26672d81ff0ca157352d9348114be2353085a5b48b9d08019292b041b6f6c500",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, a39629095fa7a91e409cb0071d6d19a9c363f111e6b9c2d4c881015de755f576",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, a39629095fa7a91e409cb0071d6d19a9c363f111e6b9c2d4c881015de755f576",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, a39629095fa7a91e409cb0071d6d19a9c363f111e6b9c2d4c881015de755f576",
+  "broadcast: one blank decision": "10 slides, 1 B4, 26672d81ff0ca157352d9348114be2353085a5b48b9d08019292b041b6f6c500",
+  "broadcast: six linked opinions": "10 slides, 1 B4, 93f670c280ddb92d3c1160a378a474e16f389b8eca2b90f1348733bf6d0bb2ac",
+  "broadcast: six unrelated opinions": "10 slides, 1 B4, 26672d81ff0ca157352d9348114be2353085a5b48b9d08019292b041b6f6c500",
+  "final: nine blank decisions with reasons": "12 slides, 2 F3, 366a7e6adb38b1b9b2533ae4778892bfe098e46eda2329528b6e406e6e74f9ba",
+  "final: no opinions, narrower decision": "11 slides, 1 F3, f4880d26ad9ab94781f99e68ec235297047f394224566b49f1f749c159d83b2c",
+  "pre: nine unchanged hazards": "15 slides, 1 P9, 2c3e6c7c2005d97e4e104e1a3848bafdf141d726a838533ecb2e8eb2a380d6f2",
+  "pre: padded measure and blank management": "17 slides, 3 P6, 7af8faeda692eae1b0d26c4ffc61e6a39695a79858a72ac9bdc5d05e3fa350a6",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design editorial 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 1 B4, ba15d0025e01363ae8e000beef8852d44a201fbc15c5933488adedee531382bf",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 29e9811bd483167472ec4cd368f345622a7f46020368efb1c7324d15ecbdf596",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 29e9811bd483167472ec4cd368f345622a7f46020368efb1c7324d15ecbdf596",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 29e9811bd483167472ec4cd368f345622a7f46020368efb1c7324d15ecbdf596",
+  "broadcast: one blank decision": "10 slides, 1 B4, ba15d0025e01363ae8e000beef8852d44a201fbc15c5933488adedee531382bf",
+  "broadcast: six linked opinions": "10 slides, 1 B4, 16fa8910b5f4c44987ca789ff47f4b21e4dbe4b4583e24635fcef25d91ac5fd9",
+  "broadcast: six unrelated opinions": "10 slides, 1 B4, ba15d0025e01363ae8e000beef8852d44a201fbc15c5933488adedee531382bf",
+  "final: nine blank decisions with reasons": "13 slides, 2 F3, 336dbaa76f21c4312be3d1d95a57c569cc97d4d39fee6fd7bad4a784f9ef2383",
+  "final: no opinions, narrower decision": "12 slides, 1 F3, b942064ded3ee0dc9fe5a564bf947878ef91fbaa4cf8ea92ea17dcb7d0478630",
+  "pre: nine unchanged hazards": "17 slides, 1 P9, 865031a7246786e95128fd748e3baab96729ac020416df4863d4f88a3407f244",
+  "pre: padded measure and blank management": "19 slides, 3 P6, 683274b5ff0874011e044fcc7b0a4ebe3eab54b0e9bdfc3bc129c0e86e1c866b",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design field 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 2 B4, b61a83b5bcc1d8e715327144374c4f527d74bbf54f52bb631f0b1c027f039f82",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 8c97c85e2a248e540ebe63b105aed267c723b1343e4f8a3b9806f8fc4fbea924",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 8c97c85e2a248e540ebe63b105aed267c723b1343e4f8a3b9806f8fc4fbea924",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 8c97c85e2a248e540ebe63b105aed267c723b1343e4f8a3b9806f8fc4fbea924",
+  "broadcast: one blank decision": "10 slides, 2 B4, b61a83b5bcc1d8e715327144374c4f527d74bbf54f52bb631f0b1c027f039f82",
+  "broadcast: six linked opinions": "10 slides, 2 B4, 34a315a225bd6278201fb626502e0e607327857de778051dec2cfab7ed05d22d",
+  "broadcast: six unrelated opinions": "10 slides, 2 B4, 747da56fcefcf9ae95506e5cac62b010c13fb6917608d3d900b05ae249727f12",
+  "final: nine blank decisions with reasons": "17 slides, 3 F3, 8ed22aaf2035ca086be1742380c9c83b662b2cdfb46ac10591571f46285e4e12",
+  "final: no opinions, narrower decision": "15 slides, 1 F3, 8dcda4c1e87f35c6ffbbe95495877aa3f2f6d799233a46cd260e36ee85f329a1",
+  "pre: nine unchanged hazards": "22 slides, 1 P9, 69f18808d05afeed92564c3ec932d40e366d5b9e038e8658a3d0e0ccc415dfd8",
+  "pre: padded measure and blank management": "23 slides, 2 P6, dfaa4c44bbbca3bb067c9ce8f0447c573c32bf7b0b303ff92bb2f332b309f099",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design quiet 1`] = `
+{
+  "broadcast: blank and unrelated decision": "9 slides, 2 B4, 934f500aaa947e0cefa171f3dd2fa5ef019cf20e1e2c71f717da2db2b782ffeb",
+  "broadcast: no opinions, cycle decision": "8 slides, 1 B4, 8e60d7c11a86b4945360f3343c61c242fde6606fac2ae8d46d1a1d5b668492e7",
+  "broadcast: no opinions, inherited target": "8 slides, 1 B4, 8e60d7c11a86b4945360f3343c61c242fde6606fac2ae8d46d1a1d5b668492e7",
+  "broadcast: no opinions, narrower decision": "8 slides, 1 B4, 8e60d7c11a86b4945360f3343c61c242fde6606fac2ae8d46d1a1d5b668492e7",
+  "broadcast: one blank decision": "9 slides, 2 B4, 934f500aaa947e0cefa171f3dd2fa5ef019cf20e1e2c71f717da2db2b782ffeb",
+  "broadcast: six linked opinions": "9 slides, 2 B4, 73ae08ed2ba6cd5abcd5121e11d3e492bc4bf0c1a5b1b33d8caf3e1844ae920a",
+  "broadcast: six unrelated opinions": "9 slides, 2 B4, 7728ba2658db5aecf6e55ebca2ab8c5f96e56990aacc6c3c75813368585e8eb3",
+  "final: nine blank decisions with reasons": "14 slides, 2 F3, 25437d7a2e9aa0514c6da9cccd1832c55e3bc9c4179756df87426393de5e05db",
+  "final: no opinions, narrower decision": "13 slides, 1 F3, d0d59191e1c763e24da967dae0a99c307e788251aa88302b6e9a9d3d1e137eca",
+  "pre: nine unchanged hazards": "17 slides, 1 P9, 6d1fd84db87d3835be0996bc6146e2ac8a8542e1bcc0ba1df601ee453e32d4f7",
+  "pre: padded measure and blank management": "18 slides, 2 P6, a29a2d18083cc14fc05ad6e58ccd280367ea6f06fe0a2ebd595064acb00e1290",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design report 1`] = `
+{
+  "broadcast: blank and unrelated decision": "9 slides, 1 B4, b1c2a476c61153ee6e74f64ded9d560c714706c148c88cb653b24faaf51c3eda",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 289d7bcbf8b677f8fdf0ac33f1897438e258a781b6aad6b1bbc12d61c8362569",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 289d7bcbf8b677f8fdf0ac33f1897438e258a781b6aad6b1bbc12d61c8362569",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 289d7bcbf8b677f8fdf0ac33f1897438e258a781b6aad6b1bbc12d61c8362569",
+  "broadcast: one blank decision": "9 slides, 1 B4, b1c2a476c61153ee6e74f64ded9d560c714706c148c88cb653b24faaf51c3eda",
+  "broadcast: six linked opinions": "9 slides, 1 B4, 7125671c4e9eba363ef4b0b2749494b53e3dab1d36017e214354359f475f7722",
+  "broadcast: six unrelated opinions": "9 slides, 1 B4, 62b31b55a33399759c606bdc0597132d85ccd41c97c00bd14166936b6f39d948",
+  "final: nine blank decisions with reasons": "14 slides, 2 F3, 93c631505e0b94e1ca54e243ec8ae8ecc8f5bd01c8bfea7c7273bd8d87e89999",
+  "final: no opinions, narrower decision": "13 slides, 1 F3, 6a106b5907099cf1ac8a4ec65d2d54272033e520871ed6ac98fbca1c987d5562",
+  "pre: nine unchanged hazards": "17 slides, 1 P9, c45af0df214df7b8df79023fdcdd17a39b27193db1b2db7d1d2965647bb3e1c0",
+  "pre: padded measure and blank management": "18 slides, 2 P6, 7d51c2683febb908478b582ae79a48f29101d8feee07cd4f6db19a93dff3fb10",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design story 1`] = `
+{
+  "broadcast: blank and unrelated decision": "9 slides, 2 B4, f9d545d074471f6475f20a533849cf21a495f040ee37fb1d1f368eebdf0c6c10",
+  "broadcast: no opinions, cycle decision": "8 slides, 1 B4, d45454c7cab0c5e91ca4baa37be9ab791bfe6c479942c9d299b1e40e69ceb95e",
+  "broadcast: no opinions, inherited target": "8 slides, 1 B4, d45454c7cab0c5e91ca4baa37be9ab791bfe6c479942c9d299b1e40e69ceb95e",
+  "broadcast: no opinions, narrower decision": "8 slides, 1 B4, d45454c7cab0c5e91ca4baa37be9ab791bfe6c479942c9d299b1e40e69ceb95e",
+  "broadcast: one blank decision": "9 slides, 2 B4, f9d545d074471f6475f20a533849cf21a495f040ee37fb1d1f368eebdf0c6c10",
+  "broadcast: six linked opinions": "9 slides, 2 B4, e23da91b07a6c55e18321fccaf9fed9731875528c7d61547d7b4b3f0ea873297",
+  "broadcast: six unrelated opinions": "9 slides, 2 B4, 743769c6bdd04037765aee21c99ee9ee445503bb3ba621e78687f790eec49fc6",
+  "final: nine blank decisions with reasons": "16 slides, 3 F3, 35c3aa3cc967077f36627f3430a869c401f21276df89f1f6da719fda3cde7073",
+  "final: no opinions, narrower decision": "14 slides, 1 F3, 671de3ffa95af9e0b0b3f28f07301c915a14f0fd242115204dffc014c8666924",
+  "pre: nine unchanged hazards": "21 slides, 1 P9, ebb529286ca6a4206e42eb19f60fdadd8ddeb586743371576559eee901318238",
+  "pre: padded measure and blank management": "22 slides, 2 P6, fd55cd9ae6da6f7d7dd47a3b5f6f5ab343057c901b4bb6f99b15563f75fb1605",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design undefined 1`] = `
+{
+  "broadcast: blank and unrelated decision": "8 slides, 1 B4, 45b52e23b4a873fd314ee21cdb81ef42b5e581511bdf7e7f91eede69c7b3f6fe",
+  "broadcast: no opinions, cycle decision": "8 slides, 1 B4, 1ba8a061cfe96e37ca27127c5aad5c3081b054d86c61131ebdb86c7010af973e",
+  "broadcast: no opinions, inherited target": "8 slides, 1 B4, 1ba8a061cfe96e37ca27127c5aad5c3081b054d86c61131ebdb86c7010af973e",
+  "broadcast: no opinions, narrower decision": "8 slides, 1 B4, 1ba8a061cfe96e37ca27127c5aad5c3081b054d86c61131ebdb86c7010af973e",
+  "broadcast: one blank decision": "8 slides, 1 B4, 45b52e23b4a873fd314ee21cdb81ef42b5e581511bdf7e7f91eede69c7b3f6fe",
+  "broadcast: six linked opinions": "8 slides, 1 B4, d8a861eb7a6a1633416fbd719c155b1c037e4e3bff5682269fefb2df53757e43",
+  "broadcast: six unrelated opinions": "8 slides, 1 B4, e13764b56f9df70d946dde967309b1c8caf7e86cef19f643afbb957505fe246c",
+  "final: nine blank decisions with reasons": "11 slides, 2 F3, c5928077ad0d9943180b43846a1d80ec86c9b00238a837652006c8d97de4646c",
+  "final: no opinions, narrower decision": "10 slides, 1 F3, b6126180971a403adea6b5aaf39802ef2597750d28b5acb4d1b28247bd892c6f",
+  "pre: nine unchanged hazards": "15 slides, 1 P9, 174117c0e6f71ddb18fdaba0e575b7a6465803039ffb85859560648740fa0890",
+  "pre: padded measure and blank management": "16 slides, 2 P6, 80bf2607ab72d5a61e88ed16c6a9724518e2f0b071eaa964f898a8e624076064",
+}
+`;

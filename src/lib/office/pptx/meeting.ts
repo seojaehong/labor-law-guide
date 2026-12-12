@@ -7,10 +7,10 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
-import { blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
+import { attendanceCountPrefix, blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
 import { scalePages } from './design/special';
 import { koSlide } from './design/lang';
-import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
+import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, splitRowAtLines, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, drawPlannedList, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, planListPages, recordChecks, statusTone, type CalloutPart, type Kit, type Page } from './design/deck';
@@ -60,7 +60,9 @@ export interface HazardItem {
   cause: string;
   consequence: string;
   tags?: string[];
-  measures?: { technical?: string; education?: string; management?: string };
+  measures?: { technical?: string; education?: string; management?: string; unclassified?: string | null };
+  owner?: string | null;
+  due?: string | null;
   frequency?: number;
   severity?: number;
   /** 대책 뒤 빈도(1~5 정수, 선택, null = 없음) — residualSeverity 와 둘 다 주거나 둘 다 비운다. editorial·consulting 프리셋의 회의 전 검토안·전파본만 그린다(회의 P6 위험성 칸 「대책 뒤 rr」 · 전파 B2 「대책 전 r → 대책 뒤 rr」 · 전파 B1 위험도 합계). 대책 전 빈도·강도가 양의 정수이고 빈도·강도가 축마다 대책 전보다 크지 않을 때만, 척도 상한은 보지 않는다 */
@@ -164,6 +166,52 @@ export interface MeetingAttendee {
   workerRepresentative?: boolean;
 }
 
+export interface ActualMeetingAttendee extends MeetingAttendee {
+  participantCount?: number;
+}
+
+function attendeeDetail(a: ActualMeetingAttendee, actual: boolean): string | undefined {
+  if (!actual || a.participantCount === undefined) return a.name;
+  const count = `${a.participantCount}명`;
+  const name = a.name?.trim();
+  if (!name) return count;
+  const prefix = attendanceCountPrefix(name);
+  if (prefix !== undefined) return prefix === a.participantCount ? a.name : count;
+  return `${a.name} · ${count}`;
+}
+
+function representativeParticipation(attendees: MeetingSnapshot['attendees']): boolean | null {
+  if (attendees?.workerRepresentativeParticipated !== undefined) return attendees.workerRepresentativeParticipated;
+  if (!attendees?.actual?.length) return null;
+  return attendees.actual.some(a => a.participantCount !== 0 && (a.workerRepresentative ?? a.role.includes('근로자대표')));
+}
+
+function participationLabel(value: boolean | null): string {
+  return `근로자대표 참여: ${value === null ? '미확인' : value ? '예' : '아니오'}`;
+}
+
+function reviewSpec(idCaption: string): ListSpec {
+  return { code: 'P9', dense: true, cols: [
+    { key: 'id', caption: idCaption, ratio: 1, repeat: true },
+    { key: 'situation', caption: '위험요인', ratio: 2.2, repeat: true },
+    { key: 'technical', caption: '기술', ratio: 1.1 },
+    { key: 'education', caption: '교육', ratio: 1.1 },
+    { key: 'management', caption: '관리', ratio: 1.1 },
+    { key: 'unclassified', caption: '미분류 대책', ratio: 2 },
+    { key: 'owner', caption: '담당', ratio: 1.3, repeat: true },
+    { key: 'due', caption: '기한', ratio: 1.4, repeat: true },
+  ] };
+}
+
+function currentReviewRows(s: MeetingSnapshot, reference: (id: string) => string) {
+  if (!s.hazards.some(h => h.measures?.unclassified?.trim() || h.owner?.trim() || h.due?.trim())) return [];
+  return s.hazards.map(h => ({
+    anchors: [h.anchors],
+    row: { id: h.id, cells: [reference(h.id), h.situation, h.measures?.technical, h.measures?.education,
+      h.measures?.management, h.measures?.unclassified, h.owner, h.due].map(value => ({ text: value?.trim() ? value : '' })) },
+  }));
+}
+
 export interface MeetingDecision {
   id: string;
   questionId?: string;
@@ -219,7 +267,7 @@ export interface MeetingSnapshot {
   photos: MeetingPhoto[];
   opinions: MeetingOpinion[];
   questions: MeetingQuestion[];
-  attendees?: { planned?: MeetingAttendee[]; actual?: MeetingAttendee[] };
+  attendees?: { planned?: MeetingAttendee[]; actual?: ActualMeetingAttendee[]; workerRepresentativeParticipated?: boolean | null };
   anchors: MeetingAnchor[];
   /** 확정본: 실제 회의일 · 다음 적용기간 */
   actualMeetingDate?: string;
@@ -296,7 +344,7 @@ const NO = 'number?' as const;
 const AO = 'strings?' as const;
 const ITEM_SHAPES: Record<string, Record<string, Kind>> = {
   prior: { id: S, displayId: SO, hazard: S, status: S, frequency: NO, severity: NO, grade: SO, measure: SO, owner: SO, due: SO, result: SO, verifier: SO, scaleId: SO, legal: SO, effect: SO, residual: SO, anchors: AO, hazardId: SO },
-  hazards: { id: S, displayId: SO, situation: S, cause: SO, consequence: SO, tags: AO, measures: 'object?', frequency: NO, severity: NO, grade: SO, kind: SO, sourceType: SO, anchors: AO },
+  hazards: { id: S, displayId: SO, situation: S, cause: SO, consequence: SO, tags: AO, measures: 'object?', owner: SO, due: SO, frequency: NO, severity: NO, grade: SO, kind: SO, sourceType: SO, anchors: AO },
   photos: { itemId: S, side: S, data: SO, mime: SO, caption: SO },
   opinions: { id: S, from: SO, text: S, relatedIds: AO, anchors: AO },
   questions: { id: S, question: S, targetIds: AO, options: AO, anchors: AO },
@@ -358,18 +406,28 @@ function checkTypes(s: unknown): string[] {
       continue;
     }
     list.forEach((o, i) => checkShape(o, shape, `${key}[${i}]`, errors));
-    if (key === 'hazards') list.forEach((o, i) => errors.push(...residualErrors(o, `hazards[${i}]`)));
+    if (key === 'hazards') list.forEach((o, i) => {
+      errors.push(...residualErrors(o, `hazards[${i}]`));
+      if (o?.measures != null && kindOk(o.measures, 'object?')) checkShape(o.measures, { technical: SO, education: SO, management: SO, unclassified: SO }, `hazards[${i}].measures`, errors);
+    });
   }
   const att = snap.attendees as Record<string, unknown> | undefined | null;
   if (att !== undefined && att !== null) {
     if (typeof att !== 'object' || Array.isArray(att)) errors.push('attendees 는 객체여야 한다');
-    else
+    else {
+      checkShape(att, { workerRepresentativeParticipated: 'boolean?' }, 'attendees', errors);
       for (const k of ['planned', 'actual']) {
         const list = att[k];
         if (list === undefined || list === null) continue;
         if (!Array.isArray(list)) errors.push(`attendees.${k} 는 배열이어야 한다`);
-        else list.forEach((o, i) => checkShape(o, ATTENDEE_SHAPE, `attendees.${k}[${i}]`, errors));
+        else list.forEach((o, i) => {
+          const at = `attendees.${k}[${i}]`;
+          checkShape(o, ATTENDEE_SHAPE, at, errors);
+          const count = o?.participantCount;
+          if (k === 'actual' && count !== undefined && (!Number.isInteger(count) || count < 0)) errors.push(`${at}.participantCount: 0 이상 정수여야 한다`);
+        });
       }
+    }
   }
   return errors.slice(0, 50);
 }
@@ -397,6 +455,10 @@ function validate(s: MeetingSnapshot, kind: string, photoErrors: readonly string
   if (kind !== 'pre' && kind !== 'final') errors.push(`kind ${kind} 은 pre·final 중 하나`);
   if (kind === 'final') {
     if (s.status?.label !== '확정' || typeof s.status.version !== 'number') errors.push('확정본은 status {label:확정, version} 이어야 한다');
+    const actual = s.attendees?.actual;
+    if (s.attendees?.workerRepresentativeParticipated === true && actual?.length && actual.every(a => a.participantCount === 0)) {
+      errors.push('attendees.workerRepresentativeParticipated: 실제 참석이 0명인데 대표 참여가 예로 기록되었다');
+    }
     for (const a of s.actions ?? []) if (!a.measure?.trim()) errors.push(`actions ${a.id}: measure 가 비었다`);
     for (const d of s.deferred ?? []) if (!d.reason?.trim()) errors.push(`deferred ${d.id}: reason 이 비었다`);
   }
@@ -903,6 +965,42 @@ export async function makeMeetingPptx(
     });
   }
 
+  if (pre) {
+    const review = currentReviewRows(snapshot, labels.reference);
+    if (review.length) {
+      const spec = reviewSpec(labels.heading);
+      const widths = fit(spec.cols.map(col => col.ratio));
+      // Native table margins are 5pt horizontally and 3pt vertically on each side.
+      const per = widths.map(w => capacityOf(w - 10 / 72, FONT_PT, 1));
+      const captions = spec.cols.map(col => col.caption);
+      const rowHeight = (cells: Cell[]) => 6 + FONT_PT * LINE_H * Math.max(...cells.map((cell, i) => wrapLines(cell.text, per[i])));
+      const header = head(captions);
+      const room = (H - 0.6 - 1.15) * 72 - rowHeight(header);
+      const maxLines = Math.max(1, Math.floor((room - 6) / (FONT_PT * LINE_H)));
+      let pageRows: Cell[][] = [];
+      let pageAnchors: (string[] | undefined)[] = [];
+      let used = 0;
+      const flush = () => {
+        const { slide } = newSlide('P9', 'P9 이번 회차 위험과 대책', uniq(pageAnchors));
+        table(slide, [header, ...pageRows], widths, 1.15);
+        pageRows = [];
+        pageAnchors = [];
+        used = 0;
+      };
+      for (const { row, anchors } of review) {
+        const pieces = rowHeight(row.cells) <= room ? [row] : splitRowAtLines(spec, row, per, maxLines);
+        for (const piece of pieces) {
+          const height = rowHeight(piece.cells);
+          if (pageRows.length && (used + height > room || pageRows.length >= ROWS_PER_SLIDE.P9)) flush();
+          pageRows.push(piece.cells);
+          pageAnchors.push(...anchors);
+          used += height;
+        }
+      }
+      if (pageRows.length) flush();
+    }
+  }
+
   // P10 근거 목록
   if (pre) {
     paginate(snapshot.anchors, ROWS_PER_SLIDE.P10).forEach((items, pi) => {
@@ -970,7 +1068,6 @@ export async function makeMeetingPptx(
     // F2 참석(예정 vs 실제)
     {
       const { slide } = newSlide('F2', 'F2 참석', []);
-      const isRep = (a: MeetingAttendee) => a.workerRepresentative ?? a.role.includes('근로자대표');
       // 2단 비교 — 예정 / 실제 표, 아래 근로자대표 참여 결론 바(참여 = 초록, 불참 = 빨강)
       const gapF = 0.4;
       const half = (contentW - gapF) / 2;
@@ -978,13 +1075,13 @@ export async function makeMeetingPptx(
         const list = snapshot.attendees?.[k] ?? [];
         const label = k === 'planned' ? '참석 예정' : '실제 참석';
         const rows: Cell[][] = [head(['역할', label])];
-        for (const a of list) rows.push([c(a.role), c(a.name)]);
+        for (const a of list) rows.push([c(a.role), c(attendeeDetail(a, k === 'actual'))]);
         if (!list.length) rows.push([c(`${label} 미입력`), c('')]);
         slide.addTable(lineTable(rows) as never, { x: X0 + i * (half + gapF), y: 1.3, w: half, colW: [half * 0.45, half * 0.55], fontFace, fontSize: FONT_PT, valign: 'middle' });
       });
-      const repActual = (snapshot.attendees?.actual ?? []).some(isRep);
-      const repColor = repActual ? T.colors.positive : T.colors.negative;
-      slide.addText(`근로자대표 참여: ${repActual ? '예' : '아니오'}`, { x: X0, y: H - 1.35, w: contentW, h: 0.55, fontFace, fontSize: T.typeScale.body + 1, bold: true, color: T.colors.bg, fill: { color: repColor }, valign: 'middle', inset: 0.25 });
+      const repActual = representativeParticipation(snapshot.attendees);
+      const repColor = repActual === null ? T.colors.muted : repActual ? T.colors.positive : T.colors.negative;
+      slide.addText(participationLabel(repActual), { x: X0, y: H - 1.35, w: contentW, h: 0.55, fontFace, fontSize: T.typeScale.body + 1, bold: true, color: T.colors.bg, fill: { color: repColor }, valign: 'middle', inset: 0.25 });
     }
 
     // F3 확정 결정
@@ -1252,8 +1349,8 @@ async function makeMeetingDesign(
           return `- ${a}${m ? ` — ${[m.source, m.location].filter(Boolean).join(' ')}` : ''}`;
         })].join('\n')
       : '근거 anchor: 없음';
-  // photo = 사진 장(현장 사진·조치 전·후) — 결론 제목 없이 그 장의 제목 그대로
-  const page = (code: string, title: string, anchors: string[], lead?: string, headline?: HeadlinePart[], photo = false): Page => {
+  // Supplemental pages use their own title instead of the section conclusion.
+  const page = (code: string, title: string, anchors: string[], lead?: string, headline?: HeadlinePart[], ownTitle = false): Page => {
     const slide = koSlide(pptx.addSlide());
     const no = slides.length + 1;
     slides.push({ no, code, title: `${code} ${title}`, anchors });
@@ -1266,7 +1363,7 @@ async function makeMeetingDesign(
       fontFace,
       grow: true,
       badge: { text: badge, tone: badgeTone },
-      conclusion: photo ? undefined : concl[code],
+      conclusion: ownTitle ? undefined : concl[code],
       footLeft: `${snapshot.site}  ·  위험성평가 회의`,
       footRight: `데이터 기준 ${snapshot.basisDate} · ${snapshot.revision ?? '-'} · ${MEETING_TEMPLATE_VERSION}   ${no}`,
     });
@@ -1274,7 +1371,7 @@ async function makeMeetingDesign(
     return { slide, no, box };
   };
   type Item = { row: ListRow; anchors: (string[] | undefined)[] };
-  const list = (code: string, title: string, spec: Omit<ListSpec, 'code'>, items: Item[], cap: number, emptyText: string, o: { lead?: string; offsetPx?: number; after?: (p: Page) => void } = {}) => {
+  const list = (code: string, title: string, spec: Omit<ListSpec, 'code'>, items: Item[], cap: number, emptyText: string, o: { lead?: string; ownTitle?: boolean; offsetPx?: number; after?: (p: Page) => void } = {}) => {
     const am = new Map(items.map((x) => [x.row.id, x.anchors]));
     return listPages({
       kit,
@@ -1288,7 +1385,7 @@ async function makeMeetingDesign(
       offsetPx: o.offsetPx,
       roomPx: bodyRoomFor(D, S, { title: `${title} (9/9)`, lead: o.lead, grow: true }) - SAFE,
       newPage: (pi, n, rows) => {
-        const p = page(code, titled(title, pi, n), uniq(rows.flatMap((r) => am.get(r.id) ?? [])), o.lead);
+        const p = page(code, titled(title, pi, n), uniq(rows.flatMap((r) => am.get(r.id) ?? [])), o.lead, undefined, o.ownTitle);
         o.after?.(p);
         return p;
       },
@@ -1318,7 +1415,7 @@ async function makeMeetingDesign(
     if (L.total > roomOf(p)) warnings.push(`${spec.code}(${D.id}) ${p.no}장: 목록이 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
     return L.total;
   };
-  const attendeeRows = (list: MeetingAttendee[], k: string): ListRow[] => list.map((a, i) => ({ id: `${k}[${i}]`, cells: [{ text: a.role, bold: true }, { text: v(a.name) }] }));
+  const attendeeRows = (list: MeetingAttendee[], k: string): ListRow[] => list.map((a, i) => ({ id: `${k}[${i}]`, cells: [{ text: a.role, bold: true }, { text: v(attendeeDetail(a, k === 'actual')) }] }));
   type Side = { spec: ListSpec; rows: ListRow[]; emptyText: string; cap?: number };
   /**
    * 나란한 목록 + 끝 상자(보이는 기본 프리셋) — 회의 개요 P2(의제·참석 예정 + 안전 사례) · 확정 참석 F2(예정·실제 + 근로자대표 참여).
@@ -1629,6 +1726,11 @@ async function makeMeetingDesign(
       '결정 필요 사항 없음',
     );
 
+    const review = currentReviewRows(snapshot, labels.reference);
+    if (review.length) {
+      list('P9', '이번 회차 위험과 대책', reviewSpec(labels.heading), review, ROWS_PER_SLIDE.P9, '', { ownTitle: true });
+    }
+
     // P10 근거 목록
     list('P10', '근거 목록', { cols: [col('id', '근거 ID', 2.0), col('source', '출처', 5.0), col('location', '위치', 3.0)] }, snapshot.anchors.map((a) => ({ anchors: [[a.id]], row: { id: a.id, cells: [{ text: a.id, bold: true }, { text: v(a.source) }, { text: v(a.location) }] } })), 14, '근거 없음');
   }
@@ -1657,9 +1759,8 @@ async function makeMeetingDesign(
     {
       const gap = 48;
       const half = (BW - gap) / 2;
-      const isRep = (a: MeetingAttendee) => a.workerRepresentative ?? a.role.includes('근로자대표');
-      const rep = (snapshot.attendees?.actual ?? []).some(isRep);
-      const repParts = [{ text: `근로자대표 참여: ${rep ? '예' : '아니오'}`, bold: true, tone: rep ? ('positive' as const) : ('negative' as const) }];
+      const rep = representativeParticipation(snapshot.attendees);
+      const repParts: CalloutPart[] = [{ text: participationLabel(rep), bold: true, tone: rep === null ? 'ink2' : rep ? 'positive' : 'negative' }];
       const lists = (['planned', 'actual'] as const).map((k, i) => {
         const label = k === 'planned' ? '참석 예정' : '실제 참석';
         const spec: ListSpec = { code: 'F2', area: { x: X + i * (half + gap), w: half }, cols: [col('role', '역할', 1, K), col('name', label, 1.2, K)] };

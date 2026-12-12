@@ -60,6 +60,22 @@ describe('office 묶음 — 등록', () => {
   });
 });
 
+it('preserves meeting facts through the four MCP snapshot schemas', () => {
+  const sample = {
+    site: '현장', cycle: '1', basisDate: '2026-11-20', scaleId: 's', scaleName: '척도', status: { label: '확정', version: 1 },
+    attendees: { workerRepresentativeParticipated: null, actual: [{ role: '운전원', participantCount: 0 }] },
+    hazards: [{ id: 'H', situation: '위험', measures: { unclassified: '검토할 덮개' }, owner: '정비 담당', due: '2026-12-11' }],
+  };
+  for (const tool of ['make_meeting_pptx', 'make_broadcast_pptx', 'make_meeting_pptx_bytes', 'make_broadcast_pptx_bytes']) {
+    const cfg = cfgs.get(tool) as Cfg & { inputSchema: { snapshot: { parse(value: unknown): unknown; safeParse(value: unknown): { success: boolean } } } };
+    const schema = cfg.inputSchema.snapshot;
+    expect(schema.parse(sample), tool).toEqual(sample);
+    const nullable = { ...sample, hazards: [{ id: 'H', situation: '위험', measures: { unclassified: null }, owner: null, due: null }] };
+    expect(schema.parse(nullable), tool).toEqual(nullable);
+    expect(schema.safeParse({ ...sample, attendees: { actual: [{ role: '운전원', participantCount: -1 }] } }).success).toBe(false);
+  }
+});
+
 describe('office 묶음 — make → inspect → fill → extract', () => {
   it('사양으로 만든 파일을 검사·채우기·추출한다', () =>
     withDir(async (dir) => {

@@ -5,6 +5,12 @@
 import type { MeetingDecision, MeetingSnapshot } from '../meeting';
 import type { DeckDesign } from './index';
 
+/** Legacy actual-attendance rows can store a headcount at the start of the name. */
+export function attendanceCountPrefix(name?: string): number | undefined {
+  const match = name?.match(/^\s*(\d+)명/);
+  return match ? Number(match[1]) : undefined;
+}
+
 /** 결론 제목·대책 뒤 점수를 그리는 프리셋 — masthead·action 머리(editorial·consulting). 숨김 5종·미지정은 그리지 않는다(출력 그대로) */
 export function isConclusionDesign(d: DeckDesign | null | undefined): boolean {
   return !!d && (d.head.shape === 'masthead' || d.head.shape === 'action');
@@ -103,8 +109,11 @@ export function meetingConclusions(s: MeetingSnapshot, pre: boolean): Conclusion
     if (s.anchors.length) out.P10 = `근거 ${s.anchors.length}건`;
     return out;
   }
-  const actual = s.attendees?.actual?.length ?? 0;
-  if (actual) out.F2 = `실제 참석 ${actual}명`;
+  const actual = s.attendees?.actual ?? [];
+  if (actual.length) {
+    const count = actual.reduce((sum, a) => sum + (a.participantCount ?? 1), 0);
+    out.F2 = `실제 참석 ${count}명`;
+  }
   const decisions = (s.decisions ?? []).filter(hasDecisionText).length;
   if (decisions) out.F3 = `확정 결정 ${decisions}건`;
   const actions = s.actions ?? [];

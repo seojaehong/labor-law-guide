@@ -1,0 +1,964 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx·
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 73 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  2026년 2회차\n참석\n확정 v2\n합성 사업장  …' to match /운전원\s+4명\s+정비원\s+0명/
+
+- Expected:
+/운전원\s+4명\s+정비원\s+0명/
+
++ Received:
+"F2  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+역할
+참석 예정
+참석 예정 미입력
+-
+역할
+실제 참석
+운전원
+-
+정비원
+-
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+4명\s+정비원\s+0명/);
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation true with role "운전원"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation true with role "운전원"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation true with role "운전원"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation true with role "운전원"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation true with role "운전원"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation true with role "운전원"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation true with role "운전원"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation true with role "운전원"
+AssertionError: expected Set{ '근로자대표 참여: 아니오' } to deeply equal Set{ '근로자대표 참여: 예' }
+
+- Expected
++ Received
+
+  Set {
+-   "근로자대표 참여: 예",
++   "근로자대표 참여: 아니오",
+  }
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:45:57
+     43|     s.attendees = { actual: role ? [{ role }] : [], workerRepresentati…
+     44|     const f2 = await section(s, 'final', design, 'F2');
+     45|     expect(new Set(f2.match(/근로자대표 참여: (예|아니오|미확인)/g))).toEqual(new Se…
+       |                                                         ^
+     46|   });
+     47|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation false with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation false with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation false with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation false with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation false with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation false with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation false with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation false with role "근로자대표"
+AssertionError: expected Set{ '근로자대표 참여: 예' } to deeply equal Set{ '근로자대표 참여: 아니오' }
+
+- Expected
++ Received
+
+  Set {
+-   "근로자대표 참여: 아니오",
++   "근로자대표 참여: 예",
+  }
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:45:57
+     43|     s.attendees = { actual: role ? [{ role }] : [], workerRepresentati…
+     44|     const f2 = await section(s, 'final', design, 'F2');
+     45|     expect(new Set(f2.match(/근로자대표 참여: (예|아니오|미확인)/g))).toEqual(new Se…
+       |                                                         ^
+     46|   });
+     47|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation null with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation null with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation null with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation null with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation null with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation null with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation null with role "근로자대표"
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation null with role "근로자대표"
+AssertionError: expected Set{ '근로자대표 참여: 예' } to deeply equal Set{ '근로자대표 참여: 미확인' }
+
+- Expected
++ Received
+
+  Set {
+-   "근로자대표 참여: 미확인",
++   "근로자대표 참여: 예",
+  }
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:45:57
+     43|     s.attendees = { actual: role ? [{ role }] : [], workerRepresentati…
+     44|     const f2 = await section(s, 'final', design, 'F2');
+     45|     expect(new Set(f2.match(/근로자대표 참여: (예|아니오|미확인)/g))).toEqual(new Se…
+       |                                                         ^
+     46|   });
+     47|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation undefined with role ""
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation undefined with role ""
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation undefined with role ""
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation undefined with role ""
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation undefined with role ""
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation undefined with role ""
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation undefined with role ""
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation undefined with role ""
+AssertionError: expected Set{ '근로자대표 참여: 아니오' } to deeply equal Set{ '근로자대표 참여: 미확인' }
+
+- Expected
++ Received
+
+  Set {
+-   "근로자대표 참여: 미확인",
++   "근로자대표 참여: 아니오",
+  }
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:45:57
+     43|     s.attendees = { actual: role ? [{ role }] : [], workerRepresentati…
+     44|     const f2 = await section(s, 'final', design, 'F2');
+     45|     expect(new Set(f2.match(/근로자대표 참여: (예|아니오|미확인)/g))).toEqual(new Se…
+       |                                                         ^
+     46|   });
+     47|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action
+AssertionError: expected [ Array(1) ] to have a length of 2 but got 1
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:56:91
+     54|     const pages = await render(s, 'broadcast', design);
+     55|     const b4 = pages.filter(p => p.code === 'B4').flatMap(p => p.runs)…
+     56|     for (const value of ['회의에서 정한 문장', '저장한 근거', '행 결정', 'N-01']) expe…
+       |                                                                                           ^
+     57|     const b3 = pages.filter(p => p.code === 'B3').flatMap(p => p.runs)…
+     58|     for (const value of ['고정식 덮개 설치', '설비 담당', '2026-12-21']) expect(b…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+AssertionError: expected 'P9  ·  2026년 2회차\n결정 필요 사항\n초안\n합성 사업…' to match /상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*20…/
+
+- Expected:
+/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/
+
++ Received:
+"P9  ·  2026년 2회차
+결정 필요 사항
+초안
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-3 · meeting-v0   13
+ID
+질문
+대상 ID
+선택지
+결정
+결정 필요 사항 없음
+-
+-
+-"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:66:16
+     64|     s.hazards = [{ ...s.hazards[0], measures: { unclassified: '검토할 덮개'…
+     65|     const p9 = await section(s, 'pre', design, 'P9');
+     66|     expect(p9).toMatch(/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/…
+       |                ^
+     67|     expect(p9).not.toMatch(/(?:기술|교육|관리)\s*[:：]\s*검토할 덮개/);
+     68|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > final shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '회의 후 확정본\n확정 v2\n합성 사업장  ·  위험성평가 회의\…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 회의 후 확정본
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   1
++ 회차
++
++ 2026년 2회차
++ 
++
++ 확정 버전
++
++ 확정 v2
++ 
++
++ 다음 적용기간
++
++ 2026-12-01 ~ 2027-05-31
++ 위험성평가 회의
++ 사업장   
++ 합성 사업장
++
++ 실제 회의일   
++ -
++
++ 데이터 기준일   
++ 2026-11-20
++
++ 작성자   
++ 작성자(역할)
++
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-11-18
++ 이번 회의에서 정한 것
++ 합성 사업장 · 회의 2026-11-18 · 다음 적용기간 2026-12-01 ~ 2027-05-31
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   1
++ 새로 생기거나 바뀐 위험
++ 2
++ 이번에 정한 대책
++ 8
++ 근로자 의견 중 결정이 난 것
++ 1/1
++ 다음으로 미룬 것
++ 1
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 prints the actual role and count once in its row, including zero
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n확정…' to match /운전원\s+4명\s+정비원\s+0명/
+
+- Expected:
+/운전원\s+4명\s+정비원\s+0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+실제 참석
+운전원
+-
+정비원
+-
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+4명\s+정비원\s+0명/);
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+AssertionError: expected 'P9  ·  위험성평가 회의  ·  2026년 2회차\n결정 필요 …' to match /상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*20…/
+
+- Expected:
+/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/
+
++ Received:
+"P9  ·  위험성평가 회의  ·  2026년 2회차
+결정 필요 사항
+초안
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-3 · meeting-v0   14
+결정 필요 사항 없음"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:66:16
+     64|     s.hazards = [{ ...s.hazards[0], measures: { unclassified: '검토할 덮개'…
+     65|     const p9 = await section(s, 'pre', design, 'P9');
+     66|     expect(p9).toMatch(/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/…
+       |                ^
+     67|     expect(p9).not.toMatch(/(?:기술|교육|관리)\s*[:：]\s*검토할 덮개/);
+     68|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > final shows the actual date or 미기재 and preserves basis date
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > final shows the actual date or 미기재 and preserves basis date
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > final shows the actual date or 미기재 and preserves basis date
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > final shows the actual date or 미기재 and preserves basis date
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > final shows the actual date or 미기재 and preserves basis date
+AssertionError: expected 'F1  ·  위험성평가 회의  ·  2026년 2회차\n회의 후 확…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ F1  ·  위험성평가 회의  ·  2026년 2회차
++ 회의 후 확정본
++ 합성 사업장  ·  위험성평가 회의
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   1
++ 회차   
++ 2026년 2회차
++ 확정 버전   
++ 확정 v2
++ 다음 적용기간   
++ 2026-12-01 ~ 2027-05-31
++ 사업장   
++ 합성 사업장
++ 실제 회의일   
++ -
++ 데이터 기준일   
++ 2026-11-20
++ 작성자   
++ 작성자(역할)
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-11-18  ·  다음 적용기간 2026-12-01 ~ 2027-05-31
++ 이번 회의에서 정한 것
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   1
++ 2
++ 새로 생기거나 바뀐 위험
++ 8
++ 이번에 정한 대책
++ 1/1
++ 근로자 의견 중 결정이 난 것
++ 1
++ 다음으로 미룬 것
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected '02\nF2  ·  위험성평가 회의  ·  2026년 2회차\n참석…' to match /운전원\s+4명\s+정비원\s+0명/
+
+- Expected:
+/운전원\s+4명\s+정비원\s+0명/
+
++ Received:
+"02
+F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할 · 실제 참석
+역할
+운전원
+실제 참석
+-
+역할
+정비원
+실제 참석
+-
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+4명\s+정비원\s+0명/);
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+AssertionError: expected '18\nP9  ·  위험성평가 회의  ·  2026년 2회차\n결정…' to match /상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*20…/
+
+- Expected:
+/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/
+
++ Received:
+"18
+P9  ·  위험성평가 회의  ·  2026년 2회차
+결정 필요 사항
+초안
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-3 · meeting-v0   18
+결정 필요 사항 없음"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:66:16
+     64|     s.hazards = [{ ...s.hazards[0], measures: { unclassified: '검토할 덮개'…
+     65|     const p9 = await section(s, 'pre', design, 'P9');
+     66|     expect(p9).toMatch(/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/…
+       |                ^
+     67|     expect(p9).not.toMatch(/(?:기술|교육|관리)\s*[:：]\s*검토할 덮개/);
+     68|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > final shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '01\nF1  ·  위험성평가 회의  ·  2026년 2회차\n회의…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 01
++ F1  ·  위험성평가 회의  ·  2026년 2회차
++ 회의 후 확정본
++ 합성 사업장  ·  위험성평가 회의
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   1
++ 회차   
++ 2026년 2회차
++ 확정 버전   
++ 확정 v2
++ 다음 적용기간   
++ 2026-12-01 ~ 2027-05-31
++ 사업장   
++ 합성 사업장
++ 실제 회의일   
++ -
++ 데이터 기준일   
++ 2026-11-20
++ 작성자   
++ 작성자(역할)
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '01\n위험성평가 회의 결과 안내  ·  2026년 2회차  ·  …' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 01
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-11-18  ·  다음 적용기간 2026-12-01 ~ 2027-05-31
++ 이번 회의에서 정한 것
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   1
++ 새로 생기거나 바뀐 위험
++ 2
++ 이번에 정한 대책
++ 8
++ 근로자 의견 중 결정이 난 것
++ 1/1
++ 다음으로 미룬 것
++ 1
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 prints the actual role and count once in its row, including zero
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n확정…' to match /운전원\s+4명\s+정비원\s+0명/
+
+- Expected:
+/운전원\s+4명\s+정비원\s+0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+운전원
+실제 참석
+-
+역할
+정비원
+실제 참석
+-
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+4명\s+정비원\s+0명/);
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+AssertionError: expected 'P9  ·  위험성평가 회의  ·  2026년 2회차\n결정 필요 …' to match /상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*20…/
+
+- Expected:
+/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/
+
++ Received:
+"P9  ·  위험성평가 회의  ·  2026년 2회차
+결정 필요 사항
+초안
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-3 · meeting-v0   17
+결정 필요 사항 없음"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:66:16
+     64|     s.hazards = [{ ...s.hazards[0], measures: { unclassified: '검토할 덮개'…
+     65|     const p9 = await section(s, 'pre', design, 'P9');
+     66|     expect(p9).toMatch(/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/…
+       |                ^
+     67|     expect(p9).not.toMatch(/(?:기술|교육|관리)\s*[:：]\s*검토할 덮개/);
+     68|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-11-18  ·  다음 적용기간 2026-12-01 ~ 2027-05-31
++ 이번 회의에서
++ 대책 8개
++ 를 정했어요
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   1
++ 새로 생기거나 바뀐 위험
++ 2
++ 이번에 정한 대책
++ 8
++ 근로자 의견 중 결정이 난 것
++ 1/1
++ 다음으로 미룬 것
++ 1
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-11-18  ·  다음 적용기간 2026-12-01 ~ 2027-05-31
++ 이번 회의에서 정한 것
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   1
++ 항목
++ 수
++ 새로 생기거나 바뀐 위험
++ 2
++ 이번에 정한 대책
++ 8
++ 근로자 의견 중 결정이 난 것
++ 1/1
++ 다음으로 미룬 것
++ 1
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-11-18  ·  다음 적용기간 2026-12-01 ~ 2027-05-31
++ 이번 회의에서 정한 것
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   1
++ 바뀐 것
++ 2
++ !
++ 새로 생기거나 바뀐 위험
++ 정한 것
++ 8
++ 이번에 정한 대책
++ 1/1
++ 근로자 의견 중 결정이 난 것
++ 1
++ 다음으로 미룬 것
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to match /운전원\s+4명\s+정비원\s+0명/
+
+- Expected:
+/운전원\s+4명\s+정비원\s+0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+실제 참석 2명
+확정 v2
+02
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+실제 참석
+운전원
+-
+정비원
+-
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+4명\s+정비원\s+0명/);
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+AssertionError: expected 'P9  ·  위험성평가 회의  ·  2026년 2회차\n결정 필요 …' to match /상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*20…/
+
+- Expected:
+/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/
+
++ Received:
+"P9  ·  위험성평가 회의  ·  2026년 2회차
+결정 필요 사항
+초안
+14
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-3 · meeting-v0   14
+결정 필요 사항 없음"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:66:16
+     64|     s.hazards = [{ ...s.hazards[0], measures: { unclassified: '검토할 덮개'…
+     65|     const p9 = await section(s, 'pre', design, 'P9');
+     66|     expect(p9).toMatch(/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/…
+       |                ^
+     67|     expect(p9).not.toMatch(/(?:기술|교육|관리)\s*[:：]\s*검토할 덮개/);
+     68|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > final shows the actual date or 미기재 and preserves basis date
+AssertionError: expected 'F1  ·  위험성평가 회의  ·  2026년 2회차\n회의 후 확…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ F1  ·  위험성평가 회의  ·  2026년 2회차
++ 회의 후 확정본
++ 합성 사업장  ·  위험성평가 회의
++ 확정 v2
++ 01
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   1
++ 회차   
++ 2026년 2회차
++ 확정 버전   
++ 확정 v2
++ 다음 적용기간   
++ 2026-12-01 ~ 2027-05-31
++ 사업장   
++ 합성 사업장
++ 실제 회의일   
++ -
++ 데이터 기준일   
++ 2026-11-20
++ 작성자   
++ 작성자(역할)
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 예…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 예정일 2026-11-18  ·  다음 적용기간 2026-12-01 ~ 2027-05-31
++ 이번 회의에서 정한 것
++ 대책 8건을 정했습니다
++ 02
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   2
++ 2
++ 새로 생기거나 바뀐 위험
++ 8
++ 이번에 정한 대책
++ 1/1
++ 근로자 의견 중 결정이 난 것
++ 1
++ 다음으로 미룬 것
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to match /운전원\s+4명\s+정비원\s+0명/
+
+- Expected:
+/운전원\s+4명\s+정비원\s+0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+실제 참석 2명
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+실제 참석
+운전원
+-
+정비원
+-
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+4명\s+정비원\s+0명/);
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > P9 keeps unclassified measure, owner and due on the unchanged hazard row
+AssertionError: expected 'P9  ·  위험성평가 회의  ·  2026년 2회차\n결정 필요 …' to match /상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*20…/
+
+- Expected:
+/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/
+
++ Received:
+"P9  ·  위험성평가 회의  ·  2026년 2회차
+결정 필요 사항
+초안
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-3 · meeting-v0   13
+결정 필요 사항 없음"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:66:16
+     64|     s.hazards = [{ ...s.hazards[0], measures: { unclassified: '검토할 덮개'…
+     65|     const p9 = await section(s, 'pre', design, 'P9');
+     66|     expect(p9).toMatch(/상황1[\s\S]*검토할 덮개[\s\S]*정비 담당[\s\S]*2026-12-11/…
+       |                ^
+     67|     expect(p9).not.toMatch(/(?:기술|교육|관리)\s*[:：]\s*검토할 덮개/);
+     68|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > broadcast shows the actual date or 미기재 and preserves basis date
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 예…' to contain '미기재'
+
+- Expected
++ Received
+
+- 미기재
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 예정일 2026-11-18  ·  다음 적용기간 2026-12-01 ~ 2027-05-31
++ 이번 회의에서 정한 것
++ 대책 8건을 정했습니다
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   2
++ 핵심 내용
++ 01
++ 2
++ 새로 생기거나 바뀐 위험
++ 02
++ 8
++ 이번에 정한 대책
++ 03
++ 1/1
++ 근로자 의견 중 결정이 난 것
++ 04
++ 1
++ 다음으로 미룬 것
++ 이번에 정한 대책
++ 8
++ 자세한 내용은 다음 장부터 이어집니다. 궁금한 점은 관리감독자에게 물어 주세요.
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:76:23
+     74|     for (const actualMeetingDate of [undefined, '  ']) {
+     75|       const undated = await section({ ...s, actualMeetingDate }, deck,…
+     76|       expect(undated).toContain('미기재');
+       |                       ^
+     77|       expect(undated).toContain('2026-11-20');
+     78|       expect(undated).not.toContain('회의 2026-11-20');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/73]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > rejects invalid counts and participation before rendering
+AssertionError: expected '' to contain 'participantCount'
+
+- Expected
++ Received
+
+- participantCount
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:86:121
+     84|   const s = meetingFinal();
+     85|   for (const participantCount of [-1, 1.5, '4', null]) {
+     86|     expect(meetingSnapshotErrors({ ...s, attendees: { actual: [{ role:…
+       |                                                                                                                         ^
+     87|   }
+     88|   expect(meetingSnapshotErrors({ ...s, attendees: { workerRepresentati…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/73]⎯
+
+
+  Snapshots  1 written
+ Test Files  1 failed (1)
+      Tests  73 failed | 1 passed (74)
+   Start at  22:52:59
+   Duration  12.04s (transform 1.78s, setup 0ms, import 2.52s, tests 8.17s, environment 0ms)
+

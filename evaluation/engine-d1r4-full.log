@@ -1,0 +1,49 @@
+3.13.3 (tags/v3.13.3:6280bb5, Apr  8 2025, 14:47:33) [MSC v.1943 64 bit (AMD64)]
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+ ❯ tests/unit/client-usage-outcomes.test.ts (10 tests | 1 failed) 1216ms
+   × preserves HWP save rejection and counts the failed save 57ms
+Estimating resolution as 224
+Estimating resolution as 224
+ ❯ tests/unit/office-pptx-design-special.test.ts (85 tests | 1 failed) 61410ms
+     × designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과 의견 장 생략도 본다 · 빈 기한만으로는 떨어뜨리지 않는다 34958ms
+[zero-hit] type=nlrc q=해고
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/client-usage-outcomes.test.ts > preserves HWP save rejection and counts the failed save
+Error: Control missing from rendered component
+ ❯ tests/unit/client-usage-outcomes.test.ts:74:23
+     72|   return (predicate: (element: ReactElement<Props>) => boolean) => {
+     73|     const found = tree.find(predicate);
+     74|     if (!found) throw new Error('Control missing from rendered compone…
+       |                       ^
+     75|     return found.props;
+     76|   };
+ ❯ tests/unit/client-usage-outcomes.test.ts:125:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/office-pptx-design-special.test.ts > 2A 기한별 열 — 전파 B3(editorial·consulting) > designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과 의견 장 생략도 본다 · 빈 기한만으로는 떨어뜨리지 않는다
+Error: Test timed out in 30000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/unit/office-pptx-design-special.test.ts:227:3
+    225|   }
+    226|
+    227|   it('designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과…
+       |   ^
+    228|     const huge = withActions([{ measure: words(40000), due: '2027-01-0…
+    229|     let fits: ReturnType<typeof designsFor> = [];
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 415 passed | 7 skipped (424)
+      Tests  2 failed | 8777 passed | 25 skipped | 2 todo (8806)
+   Start at  00:37:09
+   Duration  247.75s (transform 247.72s, setup 0ms, import 846.00s, tests 1604.40s, environment 624ms)
+

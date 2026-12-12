@@ -1,0 +1,43 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 C:/Users/iceam/AppData/Local/Temp/engine-d1r2-6cef1b44
+
+stdout | tests/unit/compare-b4.test.ts > compares B4 in undefined
+{"design":"default","total":8,"b4":1,"equalTextAndPages":true,"sha256":"8bfedba3d6982ff6e6ac8dc46f8e88dd40089a592d320abaf4e2aa53fdc24525"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in undefined 908ms
+stdout | tests/unit/compare-b4.test.ts > compares B4 in quiet
+{"design":"quiet","total":9,"b4":2,"equalTextAndPages":true,"sha256":"02b08fdf54259519e801028e4969dd50752fe96dc0551c7680ee4c118a63633d"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in quiet 421ms
+stdout | tests/unit/compare-b4.test.ts > compares B4 in field
+{"design":"field","total":10,"b4":2,"equalTextAndPages":true,"sha256":"942205ca101df73a937db2f3ad02500ceec2a15e422675cd9313d84ed8c77d15"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in field 761ms
+stdout | tests/unit/compare-b4.test.ts > compares B4 in app
+{"design":"app","total":10,"b4":2,"equalTextAndPages":true,"sha256":"a2f6bd2f6d8ca755c9d75f249a440ee32fe6dbf8624ab73c5deee06322627d79"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in app 606ms
+stdout | tests/unit/compare-b4.test.ts > compares B4 in report
+{"design":"report","total":9,"b4":1,"equalTextAndPages":true,"sha256":"40df1e1996225ea4901cd9649dd663d4e34467342a0581a28669ad00a59439f6"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in report 513ms
+stdout | tests/unit/compare-b4.test.ts > compares B4 in story
+{"design":"story","total":9,"b4":2,"equalTextAndPages":true,"sha256":"f897c201d8e5789040d1274e1205199009fba7e607761bccb39d7d705ea01416"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in story 325ms
+stdout | tests/unit/compare-b4.test.ts > compares B4 in editorial
+{"design":"editorial","total":10,"b4":1,"equalTextAndPages":true,"sha256":"cf17d8176a9a185a4c5c60eb2ee0bcb8189ce88699df590a59d28da0b75f19dd"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in editorial 416ms
+stdout | tests/unit/compare-b4.test.ts > compares B4 in consulting
+{"design":"consulting","total":10,"b4":1,"equalTextAndPages":true,"sha256":"2bcf80d9e4dfa32e5a77d426b474b925c8d4c370a920aea951427756ce20ce18"}
+
+ ✓ tests/unit/compare-b4.test.ts > compares B4 in consulting 478ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  23:43:43
+   Duration  19.18s (transform 11.59s, setup 0ms, import 13.32s, tests 4.44s, environment 0ms)

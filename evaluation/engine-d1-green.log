@@ -1,0 +1,156 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 prints the actual role and count once in its row, including zero 347ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation true with role "운전원" 158ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation false with role "근로자대표" 150ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation null with role "근로자대표" 108ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 reports participation undefined with role "" 93ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 58ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > P9 keeps unclassified measure, owner and due on the unchanged hazard row 154ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > final shows the actual date or 미기재 and preserves basis date 355ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > broadcast shows the actual date or 미기재 and preserves basis date 282ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 prints the actual role and count once in its row, including zero 120ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation true with role "운전원" 208ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation false with role "근로자대표" 149ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation null with role "근로자대표" 109ms
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 등록 > 도구 전부가 officeTools 와 같고 title·annotations 를 단다
+ ✓ tests/unit/k-labor-office.test.ts > preserves meeting facts through the four MCP snapshot schemas 74ms
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — make → inspect → fill → extract > 사양으로 만든 파일을 검사·채우기·추출한다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — writeNew 거부 > 이미 있는 파일에는 make 가 쓰지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — writeNew 거부 > fill 은 원본 경로와 이미 있는 파일에 쓰지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 주민번호 모양 거부 > make 사양 rows 에 있으면 파일을 만들지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 주민번호 모양 거부 > fill cells 에 있으면 파일을 만들지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 입력 오류 > 없는 파일·.xls 바이트는 예외 없이 구조화 결과
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 입력 오류 > 잘못된 사양은 errors 를 돌리고 파일을 만들지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > officeRemoteSafe 11개가 등록되고 title·readOnlyHint true
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > make → inspect → fill → extract 를 base64 로 돈다(파일 없이)
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > 디코드 5MB 초과 입력은 구조화 오류
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > base64 가 아닌 글자는 구조화 오류
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > zip 폭탄(풀면 50MB 초과)은 열지 않고 구조화 오류
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > 출력이 5MB 를 넘으면 base64 를 돌리지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > 원격 fill·make 도 주민번호 모양을 거부한다
+ ↓ tests/unit/k-labor-office.test.ts > office 원격판 — base64 입출력 > 원격 등록 함수 소스에 fs 호출이 없다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > PPTX 도구 4개가 등록되고 원격판 둘은 readOnlyHint true
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > stdio make_meeting_pptx → extract_pptx, 같은 이름은 덮어쓰지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 주민번호 모양이 있으면 덱을 만들지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 원격 make_tbm_pptx_bytes — 작업별 카드, 실은 것·뺀 것(picks), 주민번호 모양은 멈춘다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 원격 make_broadcast_pptx_bytes — 확정 스냅숏만, 7장
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 원격 회의·TBM·교안 bytes 도구 — design 을 넘기면 프리셋 머리(field 왼쪽 띠)·16:9, 없는 이름은 입력 오류
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 회의·TBM·교안 도구 설명도 design 을 주면 16:9 임을 말한다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 전파본 도구 설명은 design 을 주면 16:9 임을 말한다(「기본 A4 가로」만 말하지 않음)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 원격 make_education_pptx_bytes — 정기교육 교안, 입력 오류는 ok false
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 원격 make_meeting_pptx_bytes → extract_pptx_bytes
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 원격 도구 설명은 정책 상수(request-boundary)에서 계산한 상한과 「고객 파일 처리용 아님」 을 말한다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 원격 extract_pptx_bytes 는 5MB 초과·zip 폭탄을 구조화 오류로
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 잘못된 스냅숏은 errors 를 돌리고 파일을 만들지 않는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > design 선택값은 네 덱 도구가 같은 스키마를 쓰고, 변환 작업자 README 의 pptx op 넷도 design? 를 적는다(G4 16)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_meeting_pptx · make_meeting_pptx_bytes — 장 — 엔대시
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_meeting_pptx · make_meeting_pptx_bytes — 장 — 전각
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_meeting_pptx · make_meeting_pptx_bytes — 메모 — 근거 출처+위치
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_meeting_pptx · make_meeting_pptx_bytes — 확정본 메모 — 근거 출처+위치
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_tbm_pptx · make_tbm_pptx_bytes — 장 — 엔대시
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_tbm_pptx · make_tbm_pptx_bytes — 메모 — 근거 출처+위치
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_tbm_pptx · make_tbm_pptx_bytes — 프리셋 메모 — 근거 출처+위치
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_broadcast_pptx · make_broadcast_pptx_bytes — 장 — 엔대시
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_broadcast_pptx · make_broadcast_pptx_bytes — 프리셋 장 — 엔대시
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_education_pptx · make_education_pptx_bytes — 장 — 엔대시
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_education_pptx · make_education_pptx_bytes — 메모 — 확인 문제 답
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > make_education_pptx · make_education_pptx_bytes — 프리셋 메모 — 확인 문제 답
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > fontFace 에 주민번호 모양이 있으면 입력에서 멈춘다(글꼴 이름은 장 글이 아니라 결과 검사에 안 잡힌다)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 회의 PPTX > 결과 덱 글의 주민번호 모양 — pptx 도구 8개 > 같은 입력에 주민번호 모양이 없으면 그대로 만든다(오탐 없음)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > 로컬·원격 둘이 등록되고 원격판은 readOnlyHint true
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > stdio — markdown 글로 새 docx, 같은 이름은 덮어쓰지 않고 .docx 가 아니면 거절
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > stdio — markdownFile(BOM 포함)로도 만들고, 둘 다 없으면 거절
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > 주민번호 — 원고가 아니라 만든 문서 글에서 막는다(굵게·엔티티·전각·16진 꼬리로 나눠도)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > 옵션이 엔진까지 간다 — tribunal 여백·pageBreak false
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > 입력 — 둘 다 주면 거절, UTF-8 아닌 파일 거절, 결과 경로에 주민번호 모양 거절, 실패해도 기존 파일 그대로
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > HTML 표 폭증 원고는 격자를 만들지 않고 글자로 둔다 — 열 상한·칸 예산 각각
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > 원격 — 원고 상한은 UTF-8 바이트, 넘으면 로컬 판 안내
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 만들기 > 원격 — base64 docx 를 돌려주고 엔진 오류는 code 그대로
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 읽기 > 로컬 extract_docx·원격 extract_docx_bytes 가 등록되고 둘 다 읽기 전용
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 읽기 > stdio — 문단·표 글자와 표시 경고(취소선), 우리가 만든 docx 도 다시 읽는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 읽기 > 결과 글의 주민번호 모양은 가린다(로컬·원격), 깨진 문서는 needsReview 를 그대로 싣는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 읽기 > 원격 — zip 아님은 needsReview, 5MB 초과는 구조화 오류
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 양식 바탕 > 로컬 templateFile·원격 templateBase64 로 양식 머리말을 옮긴다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 양식 바탕 > 양식 머리말 글에 주민번호 모양이 있으면 결과를 만들지 않는다(결과 검사가 양식 머리말까지 본다)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 양식 바탕 > 양식 꼬리말 글에 주민번호 모양이 있어도 막고, 머리말·꼬리말이 깨끗하면 둘 다 옮긴다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 워드(docx) 양식 바탕 > 양식 입력 오류 — 없는 파일·zip 아님·base64 아님
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 스키마 — side site·caption 200자, TBM·교안은 site 만. 상한 data 8,000,000자·200장은 그대로
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 로컬 — 사진 file 을 읽어 싣는다(caption 유지, mime 은 바이트로), 회의·TBM·교안
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 원격 — 사진 file 은 거절(TBM·교안·회의), data 는 싣는다
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 스키마 오류 글은 한국어 — 칸 이름 + 상한(G4 13)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 원격 — 사진에 file 칸이 있기만 해도 거절(data 와 함께여도), 전파본 포함(G4 15·20)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 전파본 — 로컬은 사진 file 을 읽어 싣고(현장·조치 전), 원격은 data 를 싣는다(G4 20)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 도구 설명 — 받는 형식 PNG·JPEG, HEIC 는 부르는 쪽에서 JPEG 로, 머리·구조까지 읽는다(G4 21·3)
+ ↓ tests/unit/k-labor-office.test.ts > office 묶음 — 덱 사진 > 깨진 사진 — code INVALID_ARGS(로컬·원격)
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 reports participation undefined with role "" 188ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 82ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > P9 keeps unclassified measure, owner and due on the unchanged hazard row 160ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > final shows the actual date or 미기재 and preserves basis date 404ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > broadcast shows the actual date or 미기재 and preserves basis date 262ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 prints the actual role and count once in its row, including zero 114ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation true with role "운전원" 69ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation false with role "근로자대표" 162ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation null with role "근로자대표" 136ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 reports participation undefined with role "" 78ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 42ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > P9 keeps unclassified measure, owner and due on the unchanged hazard row 231ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > final shows the actual date or 미기재 and preserves basis date 429ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > broadcast shows the actual date or 미기재 and preserves basis date 227ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 prints the actual role and count once in its row, including zero 132ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation true with role "운전원" 62ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation false with role "근로자대표" 74ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation null with role "근로자대표" 55ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 reports participation undefined with role "" 60ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 26ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > P9 keeps unclassified measure, owner and due on the unchanged hazard row 220ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > final shows the actual date or 미기재 and preserves basis date 772ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > broadcast shows the actual date or 미기재 and preserves basis date 301ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 prints the actual role and count once in its row, including zero 231ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation true with role "운전원" 78ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation false with role "근로자대표" 129ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation null with role "근로자대표" 186ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 reports participation undefined with role "" 170ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 92ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > P9 keeps unclassified measure, owner and due on the unchanged hazard row 139ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > final shows the actual date or 미기재 and preserves basis date 476ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > broadcast shows the actual date or 미기재 and preserves basis date 287ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 prints the actual role and count once in its row, including zero 117ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation true with role "운전원" 91ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation false with role "근로자대표" 107ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation null with role "근로자대표" 71ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 reports participation undefined with role "" 110ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 39ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > P9 keeps unclassified measure, owner and due on the unchanged hazard row 137ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > final shows the actual date or 미기재 and preserves basis date 353ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > broadcast shows the actual date or 미기재 and preserves basis date 272ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 prints the actual role and count once in its row, including zero 98ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation true with role "운전원" 161ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation false with role "근로자대표" 111ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation null with role "근로자대표" 99ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 reports participation undefined with role "" 161ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 109ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > P9 keeps unclassified measure, owner and due on the unchanged hazard row 88ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > final shows the actual date or 미기재 and preserves basis date 429ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > broadcast shows the actual date or 미기재 and preserves basis date 233ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 prints the actual role and count once in its row, including zero 118ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation true with role "운전원" 107ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation false with role "근로자대표" 64ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation null with role "근로자대표" 71ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 reports participation undefined with role "" 120ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > B4 shows a cycle decision and reason once without opinions and B3 retains the separate action 93ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > P9 keeps unclassified measure, owner and due on the unchanged hazard row 113ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > final shows the actual date or 미기재 and preserves basis date 405ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > broadcast shows the actual date or 미기재 and preserves basis date 505ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > rejects invalid counts and participation before rendering 1ms
+ ✓ tests/unit/office-pptx-meeting-facts.test.ts > preserves every slide text run in legacy pre, final and broadcast decks across all designs 4054ms
+
+ Test Files  2 passed (2)
+      Tests  75 passed | 69 skipped (144)
+   Start at  23:11:44
+   Duration  21.37s (transform 5.19s, setup 0ms, import 9.29s, tests 16.92s, environment 2ms)
+

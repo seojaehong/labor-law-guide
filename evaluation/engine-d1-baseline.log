@@ -1,0 +1,30 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 C:/Users/iceam/AppData/Local/Temp/llg-d1-gate-base-3f2648cdf8124eef9b61b2a1fceed5be
+
+ ❯ tests/unit/client-usage-outcomes.test.ts (10 tests | 1 failed | 9 skipped) 31ms
+   × preserves HWP save rejection and counts the failed save 28ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/client-usage-outcomes.test.ts > preserves HWP save rejection and counts the failed save
+Error: Control missing from rendered component
+ ❯ tests/unit/client-usage-outcomes.test.ts:74:23
+     72|   return (predicate: (element: ReactElement<Props>) => boolean) => {
+     73|     const found = tree.find(predicate);
+     74|     if (!found) throw new Error('Control missing from rendered compone…
+       |                       ^
+     75|     return found.props;
+     76|   };
+ ❯ tests/unit/client-usage-outcomes.test.ts:125:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 9 skipped (10)
+   Start at  23:17:41
+   Duration  4.80s (transform 2.74s, setup 0ms, import 4.01s, tests 31ms, environment 1ms)
+
