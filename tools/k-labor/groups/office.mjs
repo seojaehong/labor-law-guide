@@ -128,9 +128,9 @@ const snapshotSchema = z
     scaleName: z.string().max(200),
     prior: items(1000),
     hazards: z.array(hazardItem.and(z.object({
-      measures: z.object({ unclassified: z.string().optional() }).passthrough().nullish(),
-      owner: z.string().optional(),
-      due: z.string().optional(),
+      measures: z.object({ technical: z.string().nullish(), education: z.string().nullish(), management: z.string().nullish(), unclassified: z.string().nullish() }).passthrough().nullish(),
+      owner: z.string().nullish(),
+      due: z.string().nullish(),
     }))).max(1000).optional(),
     photos: photosOf(photoSchema),
     opinions: items(1000).describe('근로자 의견(id·from·text·relatedIds 등) — from(낸 사람)은 역할만 적고 실명은 적지 않는다(예 「작업자(역할)」). design 이 editorial·consulting 이면 전파본 맨 앞 회의일·의견 장에 그 글을 인용한다'),

@@ -1,0 +1,845 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+xxxx--------xxxx--------xxxx--------xxxx--------xxxx--------xxxx--------xxxx--------xxxx---------xx-x--------------------------------------------------------------------xx
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 37 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/k-labor-office.test.ts > preserves meeting facts through the four MCP snapshot schemas
+ZodError: [
+  {
+    "code": "invalid_type",
+    "expected": "string",
+    "received": "null",
+    "path": [
+      "hazards",
+      0,
+      "measures",
+      "unclassified"
+    ],
+    "message": "Expected string, received null"
+  },
+  {
+    "code": "invalid_type",
+    "expected": "string",
+    "received": "null",
+    "path": [
+      "hazards",
+      0,
+      "owner"
+    ],
+    "message": "Expected string, received null"
+  },
+  {
+    "code": "invalid_type",
+    "expected": "string",
+    "received": "null",
+    "path": [
+      "hazards",
+      0,
+      "due"
+    ],
+    "message": "Expected string, received null"
+  }
+]
+ ❯ Object.get error [as error] tools/k-labor/node_modules/zod/v3/types.js:39:31
+ ❯ ZodObject.parse tools/k-labor/node_modules/zod/v3/types.js:114:22
+ ❯ tests/unit/k-labor-office.test.ts:74:19
+     72|     expect(schema.parse(sample), tool).toEqual(sample);
+     73|     const nullable = { ...sample, hazards: [{ id: 'H', situation: '위험'…
+     74|     expect(schema.parse(nullable), tool).toEqual(nullable);
+       |                   ^
+     75|     expect(schema.safeParse({ ...sample, attendees: { actual: [{ role:…
+     76|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  2026년 2회차\n참석\n확정 v2\n합성 사업장  …' to match /운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원…/
+
+- Expected:
+/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/
+
++ Received:
+"F2  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+역할
+참석 예정
+참석 예정 미입력
+-
+역할
+실제 참석
+운전원
+4명 · 4명
+정비원
+0명
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 …
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > F2 excludes an explicitly empty role from representative participation
+AssertionError: expected 'F2  ·  2026년 2회차\n참석\n확정 v2\n합성 사업장  …' to contain '근로자대표 참여: 아니오'
+
+- Expected
++ Received
+
+- 근로자대표 참여: 아니오
++ F2  ·  2026년 2회차
++ 참석
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 역할
++ 참석 예정
++ 참석 예정 미입력
++ -
++ 역할
++ 실제 참석
++ 근로자대표
++ 0명
++ 근로자대표 참여: 예
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:41:53
+     39|     const s = meetingFinal();
+     40|     s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
+     41|     expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참…
+       |                                                     ^
+     42|   });
+     43|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > B4 resolves a standalone decision through its question before using the cycle scope
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > B4 resolves a standalone decision through its question before using the cycle scope
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain 'D1 · N-01'
+
+- Expected
++ Received
+
+- D1 · N-01
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-12-01
++ 근로자 의견과 회의 결정
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   5
++ 의견 / 회의 결정
++ 결과 / 결정 근거
++ D1 · 회차 전체
++ 조명 교체
++ -
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:49:16
+     47|     s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+     48|     const b4 = await section(s, 'broadcast', design, 'B4');
+     49|     expect(b4).toContain('D1 · N-01');
+       |                ^
+     50|     expect(b4).not.toContain('회차 전체');
+     51|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design undefined > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],[]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 prints the actual role and count once in its row, including zero
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n확정…' to match /운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원…/
+
+- Expected:
+/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+실제 참석
+운전원
+4명 · 4명
+정비원
+0명
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 …
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > F2 excludes an explicitly empty role from representative participation
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > F2 excludes an explicitly empty role from representative participation
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n확정…' to contain '근로자대표 참여: 아니오'
+
+- Expected
++ Received
+
+- 근로자대표 참여: 아니오
++ F2  ·  위험성평가 회의  ·  2026년 2회차
++ 참석
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 참석 예정 미입력
++ 역할
++ 실제 참석
++ 근로자대표
++ 0명
++ 근로자대표 참여: 예
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:41:53
+     39|     const s = meetingFinal();
+     40|     s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
+     41|     expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참…
+       |                                                     ^
+     42|   });
+     43|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design quiet > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],["B3(quiet): 대책 AC-7 에 measure·owner·due 중 빈 값이 있어 「-」로 채웠다","B3(quiet): 대책 8건 — 한 장 5건 한도를 넘어 한 번 축소(한 장 5건), 「외 3건」 표기 후 다음 장으로 이어 2장"]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected '02\nF2  ·  위험성평가 회의  ·  2026년 2회차\n참석…' to match /운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원…/
+
+- Expected:
+/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/
+
++ Received:
+"02
+F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할 · 실제 참석
+역할
+운전원
+실제 참석
+4명 · 4명
+역할
+정비원
+실제 참석
+0명
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 …
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > F2 excludes an explicitly empty role from representative participation
+AssertionError: expected '02\nF2  ·  위험성평가 회의  ·  2026년 2회차\n참석…' to contain '근로자대표 참여: 아니오'
+
+- Expected
++ Received
+
+- 근로자대표 참여: 아니오
++ 02
++ F2  ·  위험성평가 회의  ·  2026년 2회차
++ 참석
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 참석 예정 미입력
++ 역할 · 실제 참석
++ 역할
++ 근로자대표
++ 실제 참석
++ 0명
++ 근로자대표 참여: 예
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:41:53
+     39|     const s = meetingFinal();
+     40|     s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
+     41|     expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참…
+       |                                                     ^
+     42|   });
+     43|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > B4 resolves a standalone decision through its question before using the cycle scope
+AssertionError: expected '06\n위험성평가 회의 결과 안내  ·  2026년 2회차  ·  …' to contain 'D1 · N-01'
+
+- Expected
++ Received
+
+- D1 · N-01
++ 06
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-12-01
++ 근로자 의견과 회의 결정
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   6
++ 의견 / 회의 결정 · 결과 / 결정 근거
++ 의견 / 회의 결정
++ D1 · 회차 전체
++ 조명 교체
++ 결과 / 결정 근거
++ -
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:49:16
+     47|     s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+     48|     const b4 = await section(s, 'broadcast', design, 'B4');
+     49|     expect(b4).toContain('D1 · N-01');
+       |                ^
+     50|     expect(b4).not.toContain('회차 전체');
+     51|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design field > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],["B3(field): 대책 AC-7 에 measure·owner·due 중 빈 값이 있어 「-」로 채웠다","B3(field): 대책 8건 — 한 장 3건 한도를 넘어 한 번 축소(한 장 3건), 「외 5건」 표기 후 다음 장으로 이어 3장"]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 prints the actual role and count once in its row, including zero
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n확정…' to match /운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원…/
+
+- Expected:
+/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+운전원
+실제 참석
+4명 · 4명
+역할
+정비원
+실제 참석
+0명
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 …
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > F2 excludes an explicitly empty role from representative participation
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > F2 excludes an explicitly empty role from representative participation
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n확정…' to contain '근로자대표 참여: 아니오'
+
+- Expected
++ Received
+
+- 근로자대표 참여: 아니오
++ F2  ·  위험성평가 회의  ·  2026년 2회차
++ 참석
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 참석 예정 미입력
++ 역할
++ 근로자대표
++ 실제 참석
++ 0명
++ 근로자대표 참여: 예
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:41:53
+     39|     const s = meetingFinal();
+     40|     s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
+     41|     expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참…
+       |                                                     ^
+     42|   });
+     43|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > B4 resolves a standalone decision through its question before using the cycle scope
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain 'D1 · N-01'
+
+- Expected
++ Received
+
+- D1 · N-01
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-12-01
++ 근로자 의견과 회의 결정
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   6
++ 의견 / 회의 결정
++ D1 · 회차 전체
++ 조명 교체
++ 결과 / 결정 근거
++ -
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:49:16
+     47|     s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+     48|     const b4 = await section(s, 'broadcast', design, 'B4');
+     49|     expect(b4).toContain('D1 · N-01');
+       |                ^
+     50|     expect(b4).not.toContain('회차 전체');
+     51|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design app > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],["B3(app): 대책 AC-7 에 measure·owner·due 중 빈 값이 있어 「-」로 채웠다","B3(app): 대책 8건 — 한 장 3건 한도를 넘어 한 번 축소(한 장 3건), 「외 5건」 표기 후 다음 장으로 이어 3장"]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > B4 resolves a standalone decision through its question before using the cycle scope
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > B4 resolves a standalone decision through its question before using the cycle scope
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain 'D1 · N-01'
+
+- Expected
++ Received
+
+- D1 · N-01
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-12-01
++ 근로자 의견과 회의 결정
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   6
++ 의견 / 회의 결정
++ 결과 / 결정 근거
++ D1 · 회차 전체
++ 조명 교체
++ -
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:49:16
+     47|     s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+     48|     const b4 = await section(s, 'broadcast', design, 'B4');
+     49|     expect(b4).toContain('D1 · N-01');
+       |                ^
+     50|     expect(b4).not.toContain('회차 전체');
+     51|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design report > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],["B3(report): 대책 AC-7 에 measure·owner·due 중 빈 값이 있어 「-」로 채웠다","B3(report): 대책 8건 — 한 장 3건 한도를 넘어 한 번 축소(한 장 3건), 「외 5건」 표기 후 다음 장으로 이어 3장"]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > B4 resolves a standalone decision through its question before using the cycle scope
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain 'D1 · N-01'
+
+- Expected
++ Received
+
+- D1 · N-01
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-12-01
++ 근로자 의견과 회의 결정
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   5
++ 의견 / 회의 결정
++ D1 · 회차 전체
++ 조명 교체
++ 결과 / 결정 근거
++ -
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:49:16
+     47|     s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+     48|     const b4 = await section(s, 'broadcast', design, 'B4');
+     49|     expect(b4).toContain('D1 · N-01');
+       |                ^
+     50|     expect(b4).not.toContain('회차 전체');
+     51|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design story > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],["B3(story): 대책 AC-7 에 measure·owner·due 중 빈 값이 있어 「-」로 채웠다","B3(story): 대책 8건 — 한 장 4건 한도를 넘어 한 번 축소(한 장 4건), 「외 4건」 표기 후 다음 장으로 이어 2장"]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to match /운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원…/
+
+- Expected:
+/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+실제 참석 4명
+확정 v2
+02
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+실제 참석
+운전원
+4명 · 4명
+정비원
+0명
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 …
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > F2 excludes an explicitly empty role from representative participation
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to contain '근로자대표 참여: 아니오'
+
+- Expected
++ Received
+
+- 근로자대표 참여: 아니오
++ F2  ·  위험성평가 회의  ·  2026년 2회차
++ 참석
++ 실제 참석 0명
++ 확정 v2
++ 02
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 참석 예정 미입력
++ 역할
++ 실제 참석
++ 근로자대표
++ 0명
++ 근로자대표 참여: 예
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:41:53
+     39|     const s = meetingFinal();
+     40|     s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
+     41|     expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참…
+       |                                                     ^
+     42|   });
+     43|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > B4 resolves a standalone decision through its question before using the cycle scope
+AssertionError: expected '위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2…' to contain 'D1 · N-01'
+
+- Expected
++ Received
+
+- D1 · N-01
++ 위험성평가 회의 결과 안내  ·  2026년 2회차  ·  회의 2026-12-01
++ 근로자 의견과 회의 결정
++ 06
++ 합성 사업장  ·  위험성평가 결과 공유
++ 데이터 기준 2026-11-20 · 확정 v2 · broadcast-v0   6
++ 의견 / 회의 결정
++ 결과 / 결정 근거
++ D1 · 회차 전체
++ 조명 교체
++ -
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:49:16
+     47|     s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+     48|     const b4 = await section(s, 'broadcast', design, 'B4');
+     49|     expect(b4).toContain('D1 · N-01');
+       |                ^
+     50|     expect(b4).not.toContain('회차 전체');
+     51|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design editorial > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],["B4(editorial): BLANK-ID: 결정 글이 비어 있어 결정 수에 넣지 않았다","B3(editorial): 대책 AC-7 은 기한이 비어 「기한 없음」 열에 실었다","B3(editorial): 대책 8건 · 열 8개 — 기한별 열 한 장에 다 들지 않아 「외 3건」 표기 후 다음 장으로 이어 2장"]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 prints the actual role and count once in its row, including zero
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to match /운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원…/
+
+- Expected:
+/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/
+
++ Received:
+"F2  ·  위험성평가 회의  ·  2026년 2회차
+참석
+실제 참석 4명
+확정 v2
+합성 사업장  ·  위험성평가 회의
+데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
+참석 예정 미입력
+역할
+실제 참석
+운전원
+4명 · 4명
+정비원
+0명
+근로자대표 참여: 아니오"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:33:16
+     31|     const f2 = await section(s, 'final', design, 'F2');
+     32|     // The title can also contain the total, so inspect the two consec…
+     33|     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 …
+       |                ^
+     34|     expect(f2.match(/운전원/g)).toHaveLength(1);
+     35|     expect(f2).not.toContain('실제 참석 2명');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > F2 excludes an explicitly empty role from representative participation
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to contain '근로자대표 참여: 아니오'
+
+- Expected
++ Received
+
+- 근로자대표 참여: 아니오
++ F2  ·  위험성평가 회의  ·  2026년 2회차
++ 참석
++ 실제 참석 0명
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 참석 예정 미입력
++ 역할
++ 실제 참석
++ 근로자대표
++ 0명
++ 근로자대표 참여: 예
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:41:53
+     39|     const s = meetingFinal();
+     40|     s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
+     41|     expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참…
+       |                                                     ^
+     42|   });
+     43|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > meeting facts, design consulting > excludes a blank decision ID from decks and returned results with or without another decision
+AssertionError: expected '[[{"opinionId":"O-1","result":"  ","d…' not to contain 'BLANK-ID'
+
+Expected: "BLANK-ID"
+Received: "[[{"opinionId":"O-1","result":"  ","decisionIds":["BLANK-ID"]}],["B4(consulting): BLANK-ID: 결정 글이 비어 있어 결정 수에 넣지 않았다","B3(consulting): 대책 AC-7 은 기한이 비어 「기한 없음」 열에 실었다","B3(consulting): 대책 8건 · 열 8개 — 기한별 열 한 장에 다 들지 않아 「외 3건」 표기 후 다음 장으로 이어 2장"]]"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:59:66
+     57|       const b = await makeBroadcastPptx(s, { design });
+     58|       expect(b.ok).toBe(true);
+     59|       expect(JSON.stringify([b.opinionResults, b.warnings])).not.toCon…
+       |                                                                  ^
+     60|       expect(await section(s, 'broadcast', design, 'B4')).not.toContai…
+     61|       expect(await section(s, 'final', design, 'F3')).not.toContain('B…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > rejects malformed measure stages before layout and ignores whitespace-only review fields
+AssertionError: expected '' to contain 'measures.technical'
+
+- Expected
++ Received
+
+- measures.technical
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:124:60
+    122|     for (const value of [4, ['wrong shape']]) {
+    123|       const invalid = { ...s, hazards: [{ ...h, measures: { [stage]: v…
+    124|       expect(meetingSnapshotErrors(invalid, 'pre').join()).toContain(`…
+       |                                                            ^
+    125|     }
+    126|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > P9 labels the risk list separately from the question count in editorial
+AssertionError: expected 'P9  ·  위험성평가 회의  ·  2026년 2회차 이번 회차 위…' to contain '이번 회차 위험과 대책'
+
+Expected: "이번 회차 위험과 대책"
+Received: "P9  ·  위험성평가 회의  ·  2026년 2회차 이번 회차 위험 검토 회의에서 정할 것 1건 초안 15 합성 사업장  ·  위험성평가 회의 데이터 기준 2026-11-20 · rev-3 · meeting-v0   15 ID 위험요인 기술 교육 관리 미분류 대책 담당 기한 R-01 상황1 담당자 R-02 사다리 작업 중 떨어짐 N-01 야간 통로 어두움 조명 교체 야간 보행 교육 순회 점검 N-10 신규 위험 1"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:139:30
+    137|   expect(pages.slice(1).length).toBeGreaterThan(0);
+    138|   for (const p of pages.slice(1)) {
+    139|     expect(p.runs.join(' ')).toContain('이번 회차 위험과 대책');
+       |                              ^
+    140|     expect(p.runs).not.toContain('회의에서 정할 것 1건');
+    141|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > P9 labels the risk list separately from the question count in consulting
+AssertionError: expected 'P9  ·  위험성평가 회의  ·  2026년 2회차 이번 회차 위…' to contain '이번 회차 위험과 대책'
+
+Expected: "이번 회차 위험과 대책"
+Received: "P9  ·  위험성평가 회의  ·  2026년 2회차 이번 회차 위험 검토 회의에서 정할 것 1건 초안 합성 사업장  ·  위험성평가 회의 데이터 기준 2026-11-20 · rev-3 · meeting-v0   14 ID 위험요인 기술 교육 관리 미분류 대책 담당 기한 R-01 상황1 담당자 R-02 사다리 작업 중 떨어짐 N-01 야간 통로 어두움 조명 교체 야간 보행 교육 순회 점검 N-10 신규 위험 1"
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:139:30
+    137|   expect(pages.slice(1).length).toBeGreaterThan(0);
+    138|   for (const p of pages.slice(1)) {
+    139|     expect(p.runs.join(' ')).toContain('이번 회차 위험과 대책');
+       |                              ^
+    140|     expect(p.runs).not.toContain('회의에서 정할 것 1건');
+    141|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/37]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > preserves every slide text run in legacy pre, final and broadcast decks across all designs
+Error: Snapshot `preserves every slide text run in legacy pre, final and broadcast decks across all designs 1` mismatched
+
+- Expected
++ Received
+
+  [
+    "9b6c28c36a56eb8795b636b3551974e005f178bf3605b13dcbab31c7e2b08a0d",
+    "75a18910843b27a3b604d8a71412dc8d0817d54fe293c0c927e0d9b50e5cb600",
+-   "d9913cf20d88012def2d60c2b60dc55e9fd057f8fe46c200b7b3f8a3d9b3de08",
++   "e2a22feebe1e96642e448d524f318cc001d01e91890ae4029f224e23c68373aa",
+    "c45951106c261807225c519563a3aeb3e238a32ca7f63baa73f766650009eacb",
+    "4cc45bfdc1078909fcf7200b1fe35bfd7720165e724c140e4a54e63fae59f76f",
+-   "4c7b533110653da7ac216f51b46bad8eb39ea48e0958136b40244e64cd3fad79",
++   "4e557e2ed64b271882d9118f7b2062a8594340b31384ab8036e9f3023ffa181a",
+    "12f9b2c08d1cdc4fe3af72eb82bba08e2b1faa3c8e52d4acb219a91b9d54dffc",
+    "00c331f3b4cc9d57e606040805de48481b7192b47253cea654d17c60abd8b92f",
+-   "962f1340aff9be3158ac15f85c0520ad60efe1e2fa645d31a318c60f32a2f770",
++   "28a1c67ae23b70a300bf2674b5314bb8e6e93949f5ca329f8c7b49fd7f2a57a0",
+    "d45dd96182a35a93cb6964a07947321806844a56cb4c837753fd513ef8a54ecb",
+    "982d274464996fd875de091437cf57e1931af17789ee11bcb0dbb15589e7d500",
+-   "f8c0fba504ca8802b5baee17700c65210f5e9b954acac715761025d3d2898f34",
++   "8717220c2af41a34cdf71a60e059a0d4e266ca362ef51ff98737cc96732a232a",
+    "f8d7c725071e1406dedabb6357b2d4b245cbc346d02bd088b30d99a0c5bcabc7",
+    "e1e3340f27617f7e55e0da7ed59da5e499591997dc5a0a717194544a9b39516b",
+-   "784811f7fb0d108a904ab73f4451bb5611bfe45e49661ca24259c1e15ed3bcf2",
++   "a721b7035c8eea16ea52bc5bcaf251d94363ec68e3ec8c04041467d2a20f9436",
+    "6ed9fb7496ce2547ef9bba98ca20c3b700890d0e2dc83e7370b43e909c82158b",
+    "b5ac3aefce5148cf687886eefdd676fad03419138fc094848cff7804586c92f7",
+-   "0bb8f9a69b5f408fe434db21cea0a6e2a0ab886e3e2e3fc38def753e0f65ad1f",
++   "43daa4a593518322b2011930fdc46fe2ff9996d06ca3cbaea85d92a7aa3fce64",
+    "40d790b6dd7d407013333df9bd582286b88ed7d7b99b94e11520301564c86aa1",
+    "894f1b960a023eab2dbcbc35295a3436525b46e760b157f41cf8392096da97e2",
+-   "f9dd6f195921e3e48149a8a4c46b3848a1f83ce295be039dd182539165ca102e",
++   "09a6b2e9dbe440e9451107cc7623e40f244fb5399f7984b1fbc24f32d0fcf543",
+    "7a399e8c31a51f521a7a0816e95b9aa9262739b41b9c3703f17f852980059836",
+    "34ddd872e3bb26f746d964763b9f3bedbb19e06d4606eee79c273f4c5c190ca0",
+-   "00390545300aec020fd78701a76e3eb7d66f460394d5465c5551a178c252949d",
++   "50bb5b1697acfbd377851983b8577900ca62bc693493ba0ecd7304cd689207bd",
+  ]
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:157:18
+    155|     }
+    156|   }
+    157|   expect(hashes).toMatchInlineSnapshot(`
+       |                  ^
+    158|     [
+    159|       "9b6c28c36a56eb8795b636b3551974e005f178bf3605b13dcbab31c7e2b08a0…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/37]⎯
+
+
+  Snapshots  1 failed
+ Test Files  2 failed (2)
+      Tests  37 failed | 134 skipped (171)
+   Start at  23:34:33
+   Duration  16.95s (transform 8.29s, setup 0ms, import 17.59s, tests 9.45s, environment 1ms)

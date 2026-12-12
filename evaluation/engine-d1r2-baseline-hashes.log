@@ -1,0 +1,13 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 C:/Users/iceam/AppData/Local/Temp/engine-d1r2-6cef1b44
+
+----------------------------------------------------------------------------------------------------·
+
+  Snapshots  1 updated
+ Test Files  1 passed (1)
+      Tests  1 passed | 100 skipped (101)
+   Start at  23:33:21
+   Duration  12.45s (transform 4.80s, setup 0ms, import 6.21s, tests 4.49s, environment 0ms)

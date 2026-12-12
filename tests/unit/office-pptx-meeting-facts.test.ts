@@ -27,12 +27,39 @@ async function section(s: MeetingSnapshot, deck: Deck, design: DesignId | undefi
 describe.each(presets)('meeting facts, design %s', design => {
   it('F2 prints the actual role and count once in its row, including zero', async () => {
     const s = meetingFinal();
-    s.attendees = { actual: [{ role: '운전원', participantCount: 4 }, { role: '정비원', participantCount: 0 }] };
+    s.attendees = { actual: [{ role: '운전원', name: '4명', participantCount: 4 }, { role: '정비원', participantCount: 0 }] };
     const f2 = await section(s, 'final', design, 'F2');
     // The title can also contain the total, so inspect the two consecutive attendee rows.
     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/);
     expect(f2.match(/운전원/g)).toHaveLength(1);
     expect(f2).not.toContain('실제 참석 2명');
+  });
+
+  it('F2 excludes an explicitly empty role from representative participation', async () => {
+    const s = meetingFinal();
+    s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
+    expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참여: 아니오');
+  });
+
+  it('B4 resolves a standalone decision through its question before using the cycle scope', async () => {
+    const s = meetingFinal();
+    s.opinions = [];
+    s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+    const b4 = await section(s, 'broadcast', design, 'B4');
+    expect(b4).toContain('D1 · N-01');
+    expect(b4).not.toContain('회차 전체');
+  });
+
+  it('excludes a blank decision ID from decks and returned results with or without another decision', async () => {
+    const s = meetingFinal();
+    for (const others of [[], [{ id: 'D2', decision: '별도 결정', targetIds: ['R-02'] }]]) {
+      s.decisions = [{ id: 'BLANK-ID', questionId: 'Q-1', decision: '  ' }, ...others];
+      const b = await makeBroadcastPptx(s, { design });
+      expect(b.ok).toBe(true);
+      expect(JSON.stringify([b.opinionResults, b.warnings])).not.toContain('BLANK-ID');
+      expect(await section(s, 'broadcast', design, 'B4')).not.toContain('BLANK-ID');
+      expect(await section(s, 'final', design, 'F3')).not.toContain('BLANK-ID');
+    }
   });
 
   it.each([
@@ -88,12 +115,58 @@ it('rejects invalid counts and participation before rendering', () => {
   expect(meetingSnapshotErrors({ ...s, attendees: { workerRepresentativeParticipated: 'false' } }, 'final').join()).toContain('workerRepresentativeParticipated');
 });
 
+it('rejects contradictory explicit participation when every actual row records zero people', () => {
+  const s = meetingFinal();
+  s.attendees = { workerRepresentativeParticipated: true, actual: [{ role: '근로자대표', participantCount: 0 }] };
+  expect(meetingSnapshotErrors(s, 'final').join()).toContain('workerRepresentativeParticipated');
+});
+
+it('rejects malformed measure stages before layout', async () => {
+  const s = meetingPre();
+  const h = { ...s.hazards[0], owner: ' ', due: '\t', measures: { unclassified: ' ' } };
+  for (const stage of ['technical', 'education', 'management', 'unclassified']) {
+    for (const value of [4, ['wrong shape']]) {
+      const invalid = { ...s, hazards: [{ ...h, measures: { [stage]: value } }] };
+      expect(meetingSnapshotErrors(invalid, 'pre').join()).toContain(`measures.${stage}`);
+      expect((await makeMeetingPptx(invalid)).ok).toBe(false);
+    }
+  }
+});
+
+it('treats whitespace-only and null review fields as omitted', async () => {
+  const s = meetingPre();
+  const unchanged = { ...s, hazards: [s.hazards[0]] };
+  const expected = (await render(unchanged, 'pre')).filter(p => p.code === 'P9');
+  for (const absent of ['  ', null]) {
+    const h = { ...unchanged.hazards[0], owner: absent, due: absent, measures: { unclassified: absent } };
+    const input = { ...s, hazards: [h] };
+    expect(meetingSnapshotErrors(input, 'pre')).toEqual([]);
+    expect((await render(input, 'pre')).filter(p => p.code === 'P9')).toEqual(expected);
+  }
+});
+
+it.each(['editorial', 'consulting'] as const)('P9 labels the risk list separately from the question count in %s', async design => {
+  const s = meetingPre();
+  s.questions = s.questions.slice(0, 1);
+  s.hazards = s.hazards.slice(0, 4).map((h, i) => ({ ...h, kind: 'unchanged', owner: i ? undefined : '담당자' }));
+  const pages = (await render(s, 'pre', design)).filter(p => p.code === 'P9');
+  expect(pages[0].runs).toContain('회의에서 정할 것 1건');
+  expect(pages.slice(1).length).toBeGreaterThan(0);
+  for (const p of pages.slice(1)) {
+    expect(p.runs.join(' ')).toContain('이번 회차 위험과 대책');
+    expect(p.runs).not.toContain('회의에서 정할 것 1건');
+  }
+});
+
 it('preserves every slide text run in legacy pre, final and broadcast decks across all designs', async () => {
   const hashes: string[] = [];
   for (const design of presets) {
     for (const kind of ['pre', 'final', 'broadcast'] as const) {
       const s = kind === 'pre' ? meetingPre() : meetingFinal();
-      if (kind === 'broadcast') s.decisions = [];
+      if (kind === 'broadcast') {
+        s.opinions = Array.from({ length: 6 }, (_, i) => ({ ...s.opinions[0], id: `O-${i + 1}`, text: `의견 ${i + 1}` }));
+        s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
+      }
       const slides = (await render(s, kind, design)).map(p => [p.code, p.runs]);
       hashes.push(createHash('sha256').update(JSON.stringify(slides)).digest('hex'));
     }
@@ -102,28 +175,28 @@ it('preserves every slide text run in legacy pre, final and broadcast decks acro
     [
       "9b6c28c36a56eb8795b636b3551974e005f178bf3605b13dcbab31c7e2b08a0d",
       "75a18910843b27a3b604d8a71412dc8d0817d54fe293c0c927e0d9b50e5cb600",
-      "a2758bfefd1a0107d02c5760751e49b1f81d0d86a84837968a08c46ef4fafbe0",
+      "d9913cf20d88012def2d60c2b60dc55e9fd057f8fe46c200b7b3f8a3d9b3de08",
       "c45951106c261807225c519563a3aeb3e238a32ca7f63baa73f766650009eacb",
       "4cc45bfdc1078909fcf7200b1fe35bfd7720165e724c140e4a54e63fae59f76f",
-      "a2051d0ad9c2ee85a692c3ea977c805f569873bc8494d7f7345ad42e8b630ed2",
+      "4c7b533110653da7ac216f51b46bad8eb39ea48e0958136b40244e64cd3fad79",
       "12f9b2c08d1cdc4fe3af72eb82bba08e2b1faa3c8e52d4acb219a91b9d54dffc",
       "00c331f3b4cc9d57e606040805de48481b7192b47253cea654d17c60abd8b92f",
-      "0787c58a8bcbf6d9dfcf1bc6ab91d87a7668bd1f2895001e619bba71fc1af909",
+      "962f1340aff9be3158ac15f85c0520ad60efe1e2fa645d31a318c60f32a2f770",
       "d45dd96182a35a93cb6964a07947321806844a56cb4c837753fd513ef8a54ecb",
       "982d274464996fd875de091437cf57e1931af17789ee11bcb0dbb15589e7d500",
-      "8f97e6dd02b82a989918c9886b271c1a541326d676248079638a45f9d2de5464",
+      "f8c0fba504ca8802b5baee17700c65210f5e9b954acac715761025d3d2898f34",
       "f8d7c725071e1406dedabb6357b2d4b245cbc346d02bd088b30d99a0c5bcabc7",
       "e1e3340f27617f7e55e0da7ed59da5e499591997dc5a0a717194544a9b39516b",
-      "59212853ecbd9412338b25d18f78e2a3aa28476119143da6e930318cb2fb295b",
+      "784811f7fb0d108a904ab73f4451bb5611bfe45e49661ca24259c1e15ed3bcf2",
       "6ed9fb7496ce2547ef9bba98ca20c3b700890d0e2dc83e7370b43e909c82158b",
       "b5ac3aefce5148cf687886eefdd676fad03419138fc094848cff7804586c92f7",
-      "8852bcc3aad8b4f591319dc8235f44ffbc40a6293ee087163bc0602b133179a3",
+      "0bb8f9a69b5f408fe434db21cea0a6e2a0ab886e3e2e3fc38def753e0f65ad1f",
       "40d790b6dd7d407013333df9bd582286b88ed7d7b99b94e11520301564c86aa1",
       "894f1b960a023eab2dbcbc35295a3436525b46e760b157f41cf8392096da97e2",
-      "ce2c8151eb1ad5f3162f033941ea78c621ab5d531739194a63d97b02d39c6084",
+      "f9dd6f195921e3e48149a8a4c46b3848a1f83ce295be039dd182539165ca102e",
       "7a399e8c31a51f521a7a0816e95b9aa9262739b41b9c3703f17f852980059836",
       "34ddd872e3bb26f746d964763b9f3bedbb19e06d4606eee79c273f4c5c190ca0",
-      "736301497030d766ee5dcc8af31559e63bfe4ec6767c45f5c7fa48d623db79c9",
+      "00390545300aec020fd78701a76e3eb7d66f460394d5465c5551a178c252949d",
     ]
   `);
 });

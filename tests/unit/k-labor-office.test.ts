@@ -70,6 +70,8 @@ it('preserves meeting facts through the four MCP snapshot schemas', () => {
     const cfg = cfgs.get(tool) as Cfg & { inputSchema: { snapshot: { parse(value: unknown): unknown; safeParse(value: unknown): { success: boolean } } } };
     const schema = cfg.inputSchema.snapshot;
     expect(schema.parse(sample), tool).toEqual(sample);
+    const nullable = { ...sample, hazards: [{ id: 'H', situation: '위험', measures: { unclassified: null }, owner: null, due: null }] };
+    expect(schema.parse(nullable), tool).toEqual(nullable);
     expect(schema.safeParse({ ...sample, attendees: { actual: [{ role: '운전원', participantCount: -1 }] } }).success).toBe(false);
   }
 });

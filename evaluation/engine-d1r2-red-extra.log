@@ -1,0 +1,80 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 C:/Users/iceam/AppData/Local/Temp/engine-d1r2-red-extra-98cd2fd2
+
+-------------------------------------------------------------------------------------------------x-x---
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > rejects contradictory explicit participation when every actual row records zero people
+AssertionError: expected '' to contain 'workerRepresentativeParticipated'
+
+- Expected
++ Received
+
+- workerRepresentativeParticipated
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:121:52
+    119|   const s = meetingFinal();
+    120|   s.attendees = { workerRepresentativeParticipated: true, actual: [{ r…
+    121|   expect(meetingSnapshotErrors(s, 'final').join()).toContain('workerRe…
+       |                                                    ^
+    122| });
+    123|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > treats whitespace-only and null review fields as omitted
+AssertionError: expected [ …(2) ] to deeply equal [ { code: 'P9', runs: [ …(18) ] } ]
+
+- Expected
++ Received
+
+@@ -20,6 +20,29 @@
+        "R-02 대책을 바꿀지",
+        "R-02",
+        "-",
+      ],
+    },
++   {
++     "code": "P9",
++     "runs": [
++       "P9  ·  2026년 2회차",
++       "이번 회차 위험 검토",
++       "초안",
++       "합성 사업장  ·  위험성평가 회의",
++       "데이터 기준 2026-11-20 · rev-3 · meeting-v0   14",
++       "ID",
++       "위험요인",
++       "기술",
++       "교육",
++       "관리",
++       "미분류 대책",
++       "담당",
++       "기한",
++       "R-01",
++       "상황1",
++       "  ",
++       "  ",
++       "  ",
++     ],
++   },
+  ]
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:144:71
+    142|     const input = { ...s, hazards: [h] };
+    143|     expect(meetingSnapshotErrors(input, 'pre')).toEqual([]);
+    144|     expect((await render(input, 'pre')).filter(p => p.code === 'P9')).…
+       |                                                                       ^
+    145|   }
+    146| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 101 skipped (103)
+   Start at  23:40:09
+   Duration  8.76s (transform 5.22s, setup 0ms, import 6.48s, tests 744ms, environment 0ms)

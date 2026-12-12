@@ -67,15 +67,20 @@ function paginate<T>(list: T[], n: number): T[][] {
 }
 
 /** 의견 → 결정: 의견의 relatedIds 와 결정의 targetIds 가 겹치거나, 결정의 질문이 그 대상을 가리키면 이어진 것으로 본다 */
-export function opinionResultsOf(s: MeetingSnapshot): OpinionResult[] {
-  const qTargets = new Map((s.questions ?? []).map((q) => [q.id, q.targetIds ?? []]));
-  return (s.opinions ?? []).map((o) => {
-    const rel = new Set(o.relatedIds ?? []);
-    const hit = (s.decisions ?? []).filter((d) => {
-      const targets = [...(d.targetIds ?? []), ...(d.questionId ? (qTargets.get(d.questionId) ?? []) : [])];
-      return targets.some((t) => rel.has(t));
-    });
-    return { opinionId: o.id, result: hit.length ? hit.map((d) => d.decision).join(' / ') : NO_DECISION, decisionIds: hit.map((d) => d.id) };
+function scopedDecisions(s: MeetingSnapshot) {
+  const questions = new Map((s.questions ?? []).map(q => [q.id, q.targetIds ?? []]));
+  return (s.decisions ?? []).filter(hasDecisionText).map(decision => {
+    const inherited = questions.get(decision.questionId ?? '') ?? [];
+    const targets = [...new Set([...(decision.targetIds ?? []), ...inherited].filter(id => id.trim()))];
+    return { decision, targets };
+  });
+}
+
+export function opinionResultsOf(s: MeetingSnapshot, decisions = scopedDecisions(s)): OpinionResult[] {
+  return (s.opinions ?? []).map(o => {
+    const related = new Set(o.relatedIds ?? []);
+    const hits = decisions.filter(({ targets }) => targets.some(id => related.has(id))).map(hit => hit.decision);
+    return { opinionId: o.id, result: hits.length ? hits.map(d => d.decision).join(' / ') : NO_DECISION, decisionIds: hits.map(d => d.id) };
   });
 }
 
@@ -225,13 +230,12 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const changed = changedHazards(s);
   const actions = s.actions ?? [];
   const deferred = s.deferred ?? [];
-  const opinionResults = opinionResultsOf(s);
+  const decisions = scopedDecisions(s);
+  const opinionResults = opinionResultsOf(s, decisions);
   const situationOf = new Map(s.hazards.map((h) => [h.id, h.situation]));
   const priorOf = new Map(s.prior.map((p) => [p.id, p.hazard]));
-  // 보이는 기본 프리셋은 빈 결정 글을 결정으로 보지 않는다(결론 제목·요약 수·의견 처리 표 같은 기준). 돌려주는 opinionResults 는 입력 그대로
-  const shownResults = cd ? opinionResultsOf({ ...s, decisions: (s.decisions ?? []).filter(hasDecisionText) }) : opinionResults;
-  const decided = shownResults.filter((o) => o.decisionIds.length).length;
-  const concl: Conclusions = cd ? broadcastConclusions(s, decided, shownResults.length) : {};
+  const decided = opinionResults.filter((o) => o.decisionIds.length).length;
+  const concl: Conclusions = cd ? broadcastConclusions(s, decided, opinionResults.length) : {};
   // 대책 뒤 점수를 못 실은 이유 — B2 는 그 장에 실린 위험만, 합계가 빠진 이유는 B1
   if (cd) warnings.push(...residualWarnings('B2', D!.id, changed), ...residualTotalWarnings('B1', D!.id, s.hazards), ...blankDecisionWarnings('B4', D!.id, s.decisions));
 
@@ -253,7 +257,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
 
   // B1 한눈 요약 — 큰 숫자 4개
   if (D && S) {
-    const kpis = broadcastKpis(s, decided, shownResults.length);
+    const kpis = broadcastKpis(s, decided, opinionResults.length);
     const headline = D.slots.B1.part === 'chip-grid' ? [{ text: '이번 회의에서', breakLine: true }, { text: `대책 ${actions.length}개`, accent: true }, { text: '를 정했어요' }] : undefined;
     const { slide, no } = newSlide('B1', '이번 회의에서 정한 것', undefined, { metaSuffix: s.nextPeriod ? `  ·  다음 적용기간 ${s.nextPeriod}` : '', headline });
     // 위험도 합계(대책 전 → 대책 뒤) — 위험요인 전부가 표시 조건을 넘을 때만
@@ -263,11 +267,10 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     checkParts(no, 'B1', r.checks);
   } else {
     const { slide } = newSlide('B1', '이번 회의에서 정한 것', `${s.site} · 회의 ${meetingDay} · 다음 적용기간 ${s.nextPeriod ?? '-'}`);
-    const reflected = opinionResults.filter((o) => o.decisionIds.length).length;
     const kpis: [string, string][] = [
       ['새로 생기거나 바뀐 위험', `${changed.length}`],
       ['이번에 정한 대책', `${actions.length}`],
-      ['근로자 의견 중 결정이 난 것', `${reflected}/${opinionResults.length}`],
+      ['근로자 의견 중 결정이 난 것', `${decided}/${opinionResults.length}`],
       ['다음으로 미룬 것', `${deferred.length}`],
     ];
     const cw = (contentW - 0.3 * 3) / 4;
@@ -442,19 +445,20 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
 
   // B4 근로자 의견 반영 결과
   const opinionById = new Map(s.opinions.map((o) => [o.id, o]));
-  const decisions = (s.decisions ?? []).filter(hasDecisionText);
-  const b4Rows = shownResults.map(r => ({
+  const linked = new Set(opinionResults.flatMap(r => r.decisionIds));
+  const standalone = decisions.filter(({ decision }) => !linked.has(decision.id));
+  const b4Rows = opinionResults.map(r => ({
     id: r.opinionId,
     text: opinionById.get(r.opinionId)?.text || '-',
-    result: r.decisionIds.length && decisions.length ? r.decisionIds.join(', ') : r.result,
+    result: r.result,
     decided: r.decisionIds.length > 0,
   }));
-  for (const d of decisions) {
-    const targets = d.targetIds?.join(', ') || '회차 전체';
+  for (const { decision: d, targets: ids } of standalone) {
+    const targets = ids.join(', ') || '회차 전체';
     b4Rows.push({ id: d.id, text: `${d.id} · ${targets}\n${d.decision}`, result: d.reason || '-', decided: true });
   }
-  const b4Title = decisions.length ? '근로자 의견과 회의 결정' : '여러분 의견은 이렇게 처리했습니다';
-  const captions = decisions.length ? ['의견 / 회의 결정', '결과 / 결정 근거'] : ['의견', '결과'];
+  const b4Title = standalone.length ? '근로자 의견과 회의 결정' : '여러분 의견은 이렇게 처리했습니다';
+  const captions = standalone.length ? ['의견 / 회의 결정', '결과 / 결정 근거'] : ['의견', '결과'];
   if (D && S)
     designList(
       'B4', b4Title, undefined,
