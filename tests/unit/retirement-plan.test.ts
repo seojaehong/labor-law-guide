@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  ageInEffect, reachDate, resolveRetirement, simulate,
+  ageInEffect, companySteps, LEGAL_MIN_AGE, REHIRE_MAX_AGE, reachDate, resolveRetirement, simulate,
   CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP, PAY_BASIS_NEED, WEEKLY_HOURS_NEED,
   type Employee, type Scenario,
 } from '@/lib/calc/retirement-plan';
@@ -159,6 +159,42 @@ describe('연도별 집계', () => {
     // fromYear 를 주지 않거나 0 이면 종전대로 전 세대에 붙는다(자체 재고용 제도를 쓰는 회사)
     expect(simulate([emp], { ...base, rehire: { years: 1, payRate: 70 } }, OPT).people[0].rehireLastWorkDate).toBeTruthy();
     expect(simulate([emp], { ...base, rehire: { years: 1, payRate: 70, fromYear: 0 } }, OPT).people[0].rehireLastWorkDate).toBeTruthy();
+  });
+
+  // 🔴 2026-12-02 또치 지적 — 60 은 법정 최저이고 회사는 더 높게 정할 수 있다.
+  it('사내 정년이 법정 단계보다 높으면 그 해까지 사내 정년이 유지된다', () => {
+    expect(companySteps(63)).toEqual([{ fromYear: 0, age: 63 }]);
+    // 법정 최저보다 낮게 넣어도 법정 최저로 올라간다
+    expect(companySteps(58)).toEqual([{ fromYear: 0, age: LEGAL_MIN_AGE }]);
+    expect(companySteps(undefined)).toEqual([{ fromYear: 0, age: LEGAL_MIN_AGE }]);
+
+    const ext = [...companySteps(63), ...PROPOSED_STEPS.filter((r) => r.fromYear > 0)];
+    expect(ageInEffect(ext, 2029)).toBe(63);   // 법정 61 < 사내 63 → 63 유지
+    expect(ageInEffect(ext, 2033)).toBe(63);   // 법정 63 = 사내 63
+    expect(ageInEffect(ext, 2035)).toBe(64);   // 법정 64 > 사내 63 → 올라간다
+    expect(ageInEffect(ext, 2037)).toBe(65);
+  });
+
+  // 🔴 2026-12-03. 특위 제3차 본위원회 회의자료(12-02) 6쪽 표 — 재고용은 2036년 65세(72년생)로 끝나고
+  //    1973년생부터는 법정 정년이 65세라 재고용이 없다. 「최종 고용 연령」이 그 표의 마지막 칸이다.
+  it('재고용은 65세를 넘기지 않는다 — 정년이 이미 65면 안 붙는다', () => {
+    expect(REHIRE_MAX_AGE).toBe(65);
+    const mk = (base: number) => ({ key: 're', label: '재고용', steps: companySteps(base),
+      rehire: { years: 1, payRate: 70, fromYear: 0 } } as Scenario);
+
+    // 정년 64세 + 재고용 1년 = 65세 → 붙는다(72년생 모양)
+    const at64 = simulate([emp], mk(64), OPT).people[0];
+    expect(at64.rehireLastWorkDate).toBeTruthy();
+    expect(Number(at64.rehireLastWorkDate!.slice(0, 4)) - Number(emp.birthYM.slice(0, 4))).toBe(65);
+
+    // 정년 65세 → 상한과 같아 재고용 기간이 0 → 안 붙는다(73년생 모양)
+    const at65 = simulate([emp], mk(65), OPT).people[0];
+    expect(at65.rehireLastWorkDate).toBeUndefined();
+    expect(at65.rehireSeverance).toBeUndefined();
+
+    // 상한을 올리면 다시 붙는다(자체 제도로 더 쓰는 회사)
+    const over = simulate([emp], { ...mk(65), rehire: { years: 1, payRate: 70, fromYear: 0, maxAge: 70 } }, OPT).people[0];
+    expect(over.rehireLastWorkDate).toBeTruthy();
   });
 
   it('재고용이 안 붙으면 그 해 인건비·퇴직금에도 안 들어간다', () => {
@@ -328,5 +364,63 @@ describe('assumptions — 가정은 숨기지 않고 함께 낸다', () => {
   it('정년 도달일 기준이 고른 값으로 찍힌다', () => {
     expect(simulate([emp], CUR, OPT).assumptions.find((a) => a.key === 'retirementBoundary')!.value).toBe('생월 말일');
     expect(simulate([emp], CUR, { ...OPT, boundary: 'yearEnd' }).assumptions.find((a) => a.key === 'retirementBoundary')!.value).toBe('그 해 말일');
+  });
+});
+
+describe('정년 도달일 기준 — 여기서 일정이 최대 1년 갈린다', () => {
+  it('생일 기준은 생월 1일로 잡는다 — 생년월일을 받지 않으므로 그 달에서 가장 이른 날', () => {
+    expect(reachDate('1968-06', 60, 'birthMonthStart')).toBe('2028-06-01');
+    expect(reachDate('1968-06', 60, 'monthEnd')).toBe('2028-06-30');
+    expect(reachDate('1968-06', 60, 'yearEnd')).toBe('2028-12-31');
+  });
+
+  it('같은 사람이라도 기준에 따라 정년 도달일이 최대 1년 가까이 벌어진다', () => {
+    const a = resolveRetirement('1968-01', CURRENT_STEPS, 'birthMonthStart').lastWorkDate;
+    const b = resolveRetirement('1968-01', CURRENT_STEPS, 'yearEnd').lastWorkDate;
+    expect(a).toBe('2028-01-01');
+    expect(b).toBe('2028-12-31');
+  });
+
+  it('가정 문구가 세 갈래로 갈린다', () => {
+    const emp: Employee = { id: 'A1', birthYM: '1968-06', hireDate: '2005-03-01', annualPay: 60_000_000 };
+    const v = (b: 'monthEnd' | 'yearEnd' | 'birthMonthStart') =>
+      simulate([emp], CUR, { ...OPT, boundary: b }).assumptions.find((a) => a.key === 'retirementBoundary')!;
+    expect(v('monthEnd').value).toBe('생월 말일');
+    expect(v('yearEnd').value).toBe('그 해 말일');
+    expect(v('birthMonthStart').value).toBe('생월 1일(생일 기준·가장 이른 날)');
+    expect(v('birthMonthStart').note).toMatch(/가장 이른 날/);
+  });
+});
+
+describe('재고용 절차 기한 — 특위안(안내 3개월 전 · 제외 서면통지 30일 전)', () => {
+  const re: Scenario = { key: 're', label: '재고용', steps: CURRENT_STEPS, rehire: { years: 1, payRate: 70, fromYear: 2028 } };
+  const emp = (birthYM: string): Employee => ({ id: 'A1', birthYM, hireDate: '2005-03-01', annualPay: 60_000_000 });
+
+  it('1968년 1월생·생일 기준이면 안내는 2027년 10월, 제외 통지는 2027년 12월이다', () => {
+    const p = simulate([emp('1968-01')], re, { ...OPT, boundary: 'birthMonthStart' }).people[0];
+    expect(p.lastWorkDate).toBe('2028-01-01');
+    expect(p.rehireNoticeDue).toBe('2027-10-01');
+    expect(p.rehireExclusionDue).toBe('2027-12-02');
+  });
+
+  it('같은 사람이 그 해 말일 기준이면 기한이 1년 가까이 밀린다', () => {
+    const p = simulate([emp('1968-01')], re, { ...OPT, boundary: 'yearEnd' }).people[0];
+    expect(p.lastWorkDate).toBe('2028-12-31');
+    expect(p.rehireNoticeDue).toBe('2028-09-30');
+    expect(p.rehireExclusionDue).toBe('2028-12-01');
+  });
+
+  it('재고용이 안 붙는 사람에게는 기한을 내지 않는다 — 할 일이 없는 날짜를 띄우지 않는다', () => {
+    // 1967년생은 정년 2027 → 재고용 시작 연도(2028) 전이라 붙지 않는다
+    const p = simulate([emp('1967-05')], re, OPT).people[0];
+    expect(p.rehireLastWorkDate).toBeUndefined();
+    expect(p.rehireNoticeDue).toBeUndefined();
+    expect(p.rehireExclusionDue).toBeUndefined();
+  });
+
+  it('말일 역산에서 달을 넘기지 않는다 — 5월 31일의 3개월 전은 2월 28·29일', () => {
+    const p = simulate([emp('1968-05')], re, { ...OPT, boundary: 'monthEnd' }).people[0];
+    expect(p.lastWorkDate).toBe('2028-05-31');
+    expect(p.rehireNoticeDue).toBe('2028-02-29'); // 2028 은 윤년
   });
 });
