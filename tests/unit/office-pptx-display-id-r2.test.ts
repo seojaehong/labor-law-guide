@@ -23,11 +23,11 @@ const runs = (xml: string) => [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(matc
 const rows = (xml: string) => [...xml.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/g)].map(row =>
   [...row[1].matchAll(/<a:tc\b[^>]*>([\s\S]*?)<\/a:tc>/g)].map(cell => runs(cell[1]).join('')));
 
-// Complete ZIP hashes from ea4c1cc2 at the fixed generation time.
+// Fixed-time ZIP hashes include the explicit unknown meeting date and attendance on F1 and F2.
 it.each([
-  [undefined, '90f17e3659a60800685f0ee5261e67a8bbc12685fa885b562f4156612a1e02c5'],
-  ['quiet', '4e6e96bc482f8378a653bd1cf07ae8326e915d4c2cc5fc59f7f4e6579e0460f5'],
-] as const)('null or omitted targets match master bytes (%s)', async (design, hash) => {
+  [undefined, 'c38a79d1b4dd458085f1bb71c34ba211c681a5977fdff58575113e72156b3456'],
+  ['quiet', '5193a3e0582c3657c77cad9a2b65af1adb42493c434e50971885c81346f53cb2'],
+] as const)('null or omitted targets match fixed deck bytes (%s)', async (design, hash) => {
   vi.useFakeTimers({ toFake: ['Date'] });
   try {
     vi.setSystemTime(new Date('2025-02-03T04:05:06Z'));

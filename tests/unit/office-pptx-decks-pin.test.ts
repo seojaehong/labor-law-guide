@@ -44,8 +44,8 @@ const CASES: Record<string, { make: Make; A4: string; wide: string; slides: stri
   },
   finalEmpty: {
     make: (o) => makeMeetingPptx(meetingFinalEmpty(), { ...o, kind: 'final' }),
-    A4: '3c7b317bed3297abb9cea309796da58a70a9cd6dc382657aff21c8ef7aade503',
-    wide: '15b6310d62274e167a50555eae2f5d8eb0e2e5b56b9c598ce3fc40daaf607d53',
+    A4: 'a576e9b13acaa2cdf1b05ee5cb05535c767c58b49f06544ac11fee149fb1a7b1',
+    wide: '4017bb448eac49086bd7acb731db7fde4de6359b3f97ddc36917fa20b60c4ae5',
     slides: 'F1,F2,F3,F4,F5,F7,F8',
   },
   tbm: {

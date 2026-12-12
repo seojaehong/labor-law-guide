@@ -6,7 +6,7 @@
 // 고르지 않으면 지금 출력 그대로(먹색 MEETING_THEME, 슬라이드 XML 이 같음 — 시험으로 고정).
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
-import { capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
+import { actualMeetingDay, capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
 import { broadcastKpis, designValueError, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
 import { drawHead, type HeadBox } from './design/head';
 import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/parts';
@@ -160,8 +160,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const RULE = { type: 'solid' as const, pt: T.table.ruleLinePt, color: P.rule };
   // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수 · 특수 장. 숨김 프리셋·미지정은 빈 값(출력 그대로)
   const cd = isConclusionDesign(D);
-  const meetingDay = s.actualMeetingDate ?? s.meetingDate ?? s.basisDate;
-  // 보이는 기본 프리셋의 머리줄 회의일은 회의일 장과 같은 판정(실제 → 예정, 기준일은 쓰지 않음). 숨김·미지정은 종전 그대로
+  const meetingDay = actualMeetingDay(s);
   const metaLine = `위험성평가 회의 결과 안내  ·  ${s.cycle}  ·  ${cd ? meetingDateOf(s).meta : `회의 ${meetingDay}`}`;
   const footLeft = `${s.site}  ·  위험성평가 결과 공유`;
   const footRight = (no: number) => `데이터 기준 ${s.basisDate} · 확정 v${(s.status as { version: number }).version} · ${BROADCAST_TEMPLATE_VERSION}   ${no}`;
@@ -259,7 +258,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const { slide, no } = newSlide('B1', '이번 회의에서 정한 것', undefined, { metaSuffix: s.nextPeriod ? `  ·  다음 적용기간 ${s.nextPeriod}` : '', headline });
     // 위험도 합계(대책 전 → 대책 뒤) — 위험요인 전부가 표시 조건을 넘을 때만
     const riskTotal = cd ? residualTotal(s.hazards).total : null;
-    const r = drawB1({ pptx, slide, d: D, s: S, fontFace }, kpis, riskTotal ? { riskTotal } : {});
+    const r = drawB1({ pptx, slide, d: D, s: S, fontFace }, kpis, { riskTotal: riskTotal ?? undefined, note: cd && !s.actualMeetingDate?.trim() ? '실제 회의일 미기재' : undefined });
     if (r.shrunk.length) warnings.push(`B1(${D.id}): 한 번 축소 — ${r.shrunk.join(', ')}`);
     checkParts(no, 'B1', r.checks);
   } else {
@@ -443,27 +442,39 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
 
   // B4 근로자 의견 반영 결과
   const opinionById = new Map(s.opinions.map((o) => [o.id, o]));
+  const decisions = (s.decisions ?? []).filter(hasDecisionText);
+  const b4Rows = shownResults.map(r => ({
+    id: r.opinionId,
+    text: opinionById.get(r.opinionId)?.text || '-',
+    result: r.decisionIds.length && decisions.length ? r.decisionIds.join(', ') : r.result,
+    decided: r.decisionIds.length > 0,
+  }));
+  for (const d of decisions) {
+    const targets = d.targetIds?.join(', ') || '회차 전체';
+    b4Rows.push({ id: d.id, text: `${d.id} · ${targets}\n${d.decision}`, result: d.reason || '-', decided: true });
+  }
+  const b4Title = decisions.length ? '근로자 의견과 회의 결정' : '여러분 의견은 이렇게 처리했습니다';
+  const captions = decisions.length ? ['의견 / 회의 결정', '결과 / 결정 근거'] : ['의견', '결과'];
   if (D && S)
     designList(
-      'B4',
-      '여러분 의견은 이렇게 처리했습니다',
-      undefined,
-      { code: 'B4', cols: [{ key: 'text', caption: '의견', ratio: 5.2 }, { key: 'result', caption: '결과', ratio: 3.5 }] },
-      shownResults.map((r) => ({
-        id: r.opinionId,
-        cells: [{ text: opinionById.get(r.opinionId)?.text || '-' }, { text: r.result, bold: r.decisionIds.length > 0, color: r.decisionIds.length ? 'positive' : 'ink2' }],
+      'B4', b4Title, undefined,
+      { code: 'B4', cols: [{ key: 'text', caption: captions[0], ratio: 5.2 }, { key: 'result', caption: captions[1], ratio: 3.5 }] },
+      b4Rows.map(r => ({
+        id: r.id, cells: [{ text: r.text }, { text: r.result, bold: r.decided, color: r.decided ? 'positive' : 'ink2' }],
       })),
       '이번 회차에 받은 근로자 의견 없음',
     );
-  else paginate(opinionResults, ROWS.B4).forEach((page, pi, all) => {
-    const { slide, no } = newSlide('B4', `여러분 의견은 이렇게 처리했습니다${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`);
+  else paginate(b4Rows, ROWS.B4).forEach((page, pi, all) => {
+    const { slide, no } = newSlide('B4', `${b4Title}${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`);
     if (!page.length) return emptyNote(slide, '이번 회차에 받은 근로자 의견 없음', 1.75);
     const w = fit([5.2, 3.5]);
-    table(slide, [head(['의견', '결과']), ...page.map((r) => [
-      c(opinionById.get(r.opinionId)?.text),
-      { text: r.result, options: { bold: r.decisionIds.length > 0, color: r.decisionIds.length ? T.colors.positive : P.muted } },
+    table(slide, [head(captions), ...page.map(r => [
+      c(r.text), { text: r.result, options: { bold: r.decided, color: r.decided ? T.colors.positive : P.muted } },
     ])], w, 1.6);
-    page.forEach((r) => check(no, 'B4', r.opinionId, 'text', opinionById.get(r.opinionId)?.text, w[0], 2));
+    for (const r of page) {
+      check(no, 'B4', r.id, 'text', r.text, w[0], 2);
+      check(no, 'B4', r.id, 'result', r.result, w[1], 2);
+    }
   });
 
   // B5 지난 조치 이행 결과(규칙 제37조의3 2호)

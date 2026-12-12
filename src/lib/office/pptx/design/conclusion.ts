@@ -103,8 +103,11 @@ export function meetingConclusions(s: MeetingSnapshot, pre: boolean): Conclusion
     if (s.anchors.length) out.P10 = `근거 ${s.anchors.length}건`;
     return out;
   }
-  const actual = s.attendees?.actual?.length ?? 0;
-  if (actual) out.F2 = `실제 참석 ${actual}명`;
+  const actual = s.attendees?.actual ?? [];
+  if (actual.length) {
+    const count = actual.reduce((sum, a) => sum + (a.participantCount ?? 1), 0);
+    out.F2 = `실제 참석 ${count}명`;
+  }
   const decisions = (s.decisions ?? []).filter(hasDecisionText).length;
   if (decisions) out.F3 = `확정 결정 ${decisions}건`;
   const actions = s.actions ?? [];

@@ -127,7 +127,11 @@ const snapshotSchema = z
     scaleId: z.string().max(100),
     scaleName: z.string().max(200),
     prior: items(1000),
-    hazards: z.array(hazardItem).max(1000).optional(),
+    hazards: z.array(hazardItem.and(z.object({
+      measures: z.object({ unclassified: z.string().optional() }).passthrough().nullish(),
+      owner: z.string().optional(),
+      due: z.string().optional(),
+    }))).max(1000).optional(),
     photos: photosOf(photoSchema),
     opinions: items(1000).describe('근로자 의견(id·from·text·relatedIds 등) — from(낸 사람)은 역할만 적고 실명은 적지 않는다(예 「작업자(역할)」). design 이 editorial·consulting 이면 전파본 맨 앞 회의일·의견 장에 그 글을 인용한다'),
     questions: items(500),
@@ -135,7 +139,12 @@ const snapshotSchema = z
     actions: items(1000),
     deferred: items(1000),
     bestPractices: items(100),
-    attendees: z.object({ planned: items(200), actual: items(200) }).optional(),
+    actualMeetingDate: z.string().nullish().describe('실제 회의일. 비면 확정본과 전파본에 미기재로 표시한다'),
+    attendees: z.object({
+      planned: items(200),
+      actual: z.array(item.and(z.object({ participantCount: z.number().int().nonnegative().optional() }))).max(200).optional(),
+      workerRepresentativeParticipated: z.boolean().nullable().optional().describe('회의 단위 근로자대표 참여. null은 미확인'),
+    }).optional(),
     anchors: items(5000),
   })
   .passthrough()
