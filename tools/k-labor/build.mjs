@@ -42,6 +42,7 @@ const info = {
   node: process.version,
   serverSha256: null,
   officeSha256: null,
+  filesSha256: null, // dist/files/index.mjs(문서 작업대 작업 — 원격 작업자가 싣는 묶음)
   toegoSha256: null, // dist/toego.mjs(퇴고 가벼운 실행 파일)
   builtAt: null,
 };
@@ -168,6 +169,36 @@ try {
   fs.copyFileSync(path.join(here, 'THIRD_PARTY_NOTICES.md'), path.join(tmp, 'office', 'THIRD_PARTY_NOTICES.md'));
   info.officeSha256 = sha256(fs.readFileSync(officeOut));
 
+  // ── 문서 작업대 작업 k-labor/files — 원격 작업자(convert-worker /jobs 의 doc.* op)가 싣는 묶음.
+  // PC 판 files 묶음과 같은 lib/doc-jobs.mjs 라 같은 입력이면 같은 결과 파일이 나온다.
+  // kordoc(안에서 createRequire·동적 import)·@napi-rs/canvas(네이티브)는 묶지 않고 작업자 node_modules 에서 읽는다.
+  // rhwp(0.8.7)·pdf.js·jszip·오피스 엔진은 묶는다. wasm·나눔고딕은 dist/files/assets 에 둔다
+  const filesOut = path.join(tmp, 'files', 'index.mjs');
+  const fm = await build({
+    entryPoints: [path.join(here, 'lib/doc-jobs.mjs')],
+    outfile: filesOut,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node20',
+    alias: { '@': path.join(repo, 'src') },
+    external: ['kordoc', '@napi-rs/canvas'],
+    banner: { js: "import { createRequire as __llgCreateRequire } from 'node:module'; const require = __llgCreateRequire(import.meta.url);" },
+    define: ENGINE_DEFINE,
+    metafile: true,
+    logLevel: 'warning',
+  });
+  const filesLeaked = Object.keys(fm.metafile.inputs).filter((p) => /node_modules[\\/](@modelcontextprotocol|popbill|tesseract\.js|@tesseract\.js-data|zod)[\\/]/.test(p));
+  if (filesLeaked.length) throw new BuildError(`k-labor/files 묶음에 들어오면 안 되는 의존이 있습니다: ${filesLeaked.slice(0, 5).join(', ')}`);
+  fs.mkdirSync(path.join(tmp, 'files', 'assets'), { recursive: true });
+  for (const rel of ['node_modules/@rhwp/core/rhwp_bg.wasm', 'node_modules/@rhwp/core/LICENSE', 'public/fonts/NanumGothic-Regular.ttf', 'public/fonts/NanumGothic-OFL.txt']) {
+    const src = path.join(repo, rel);
+    if (!fs.existsSync(src)) throw new BuildError(`k-labor/files 자산이 없습니다: ${rel}`);
+    fs.copyFileSync(src, path.join(tmp, 'files', 'assets', rel.endsWith('LICENSE') ? 'rhwp-LICENSE.txt' : path.basename(rel)));
+  }
+  fs.copyFileSync(path.join(here, 'THIRD_PARTY_NOTICES.md'), path.join(tmp, 'files', 'THIRD_PARTY_NOTICES.md'));
+  info.filesSha256 = sha256(fs.readFileSync(filesOut));
+
   // 퇴고 가벼운 실행 파일 — 발송 게이트가 문서마다 부른다. server.mjs 는 모든 묶음의 의존성을 읽어 뜨는 데 2초가 넘어,
   // 퇴고 점검(lib/prose·common)만 묶어 따로 낸다. 판정 함수는 MCP 도구 check_prose·check_norms 와 같다(lib/prose/toego.mjs)
   await build({
@@ -206,4 +237,4 @@ try {
   console.error(fs.existsSync(dist) ? '빌드 실패 — 옛 dist 는 그대로 둡니다.' : '빌드 실패 — dist 가 없습니다.');
   process.exit(1);
 }
-console.error(`built dist/server.mjs + dist/office(index.mjs·d.ts) + ${assets.length + extra} assets · build-info ${info.commit ? info.commit.slice(0, 12) : 'no-git'}${info.dirty ? '+dirty' : ''}`);
+console.error(`built dist/server.mjs + dist/office(index.mjs·d.ts) + dist/files + ${assets.length + extra} assets · build-info ${info.commit ? info.commit.slice(0, 12) : 'no-git'}${info.dirty ? '+dirty' : ''}`);

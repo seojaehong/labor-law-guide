@@ -10,22 +10,23 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DOC_KINDS, EXT, editDocument, hwpHasViewText, readAsMarkdown, sniffKind } from '../lib/doc-desk.mjs';
-import { FONT_NOTE, officeToPdf, renderHangulPages, renderPdfPages } from '../lib/doc-preview.mjs';
-import { argsLookLikeRrn, newRrnNumbers, text, writeNew } from '../lib/common.mjs';
+import { DOC_KINDS, EXT, sniffKind } from '../lib/doc-desk.mjs';
+import { FONT_NOTE } from '../lib/doc-preview.mjs';
+import { RRN_STOP, docPreviewJob, docReadJob, docReplaceJob } from '../lib/doc-jobs.mjs';
+import { argsLookLikeRrn, text, writeNew } from '../lib/common.mjs';
 
 export const filesLocalOnly = ['doc_import', 'doc_read', 'doc_preview', 'doc_replace'];
 export const filesTools = [...filesLocalOnly];
 
-const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const FETCHES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 const fail = (error, extra = {}) => text({ ok: false, error, ...extra });
-const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
 const EXISTS = '이미 있는 파일은 덮어쓰지 않습니다. 다른 이름을 주세요.';
 /** 한 파일 상한 — 91쪽 hwp·25MB hwpx 가 들어가게 넉넉히 */
 export const FILES_MAX_BYTES = 64 * 1024 * 1024;
 const MB = (n) => `${Math.round(n / 1024 / 1024)}MB`;
+/** 결과에서 몇 칸을 뺀 사본 */
+const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 const sha256 = (u8) => crypto.createHash('sha256').update(u8).digest('hex');
 
 /** 작업 폴더 — K_LABOR_WORKDIR, 없으면 지금 폴더 아래 k-labor-work */
@@ -159,27 +160,11 @@ export function registerFiles(server) {
     async (a) => {
       const f = await readDoc(a.file);
       if (typeof f === 'string') return fail(f);
-      let r;
-      try {
-        r = await readAsMarkdown(f.bytes, f.kind, { maxRows: a.maxRows });
-      } catch (e) {
-        return fail(`읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, { kind: f.kind });
-      }
-      const md = new TextEncoder().encode(r.markdown);
-      const w = writeOut(md, { outFile: a.outFile, src: f.path, tag: 'read', ext: '.md' });
+      const r = await docReadJob(f.bytes, { maxRows: a.maxRows });
+      if (!r.ok) return fail(r.error, { kind: f.kind });
+      const w = writeOut(new TextEncoder().encode(r.markdown), { outFile: a.outFile, src: f.path, tag: 'read', ext: '.md' });
       if (w.error) return fail(w.error);
-      return text({
-        ok: true,
-        file: f.path,
-        kind: f.kind,
-        outFile: w.file,
-        chars: r.markdown.length,
-        headings: (r.markdown.match(/^#{1,6} /gm) ?? []).length,
-        tables: (r.markdown.match(/^\|( ---)+ \|$|^\|( --- \|)+$/gm) ?? []).length,
-        ...(r.pages ? { pages: r.pages } : {}),
-        problems: r.problems ?? [],
-        ...(f.kind === 'hwp' && hwpHasViewText(f.bytes) ? { note: '변경 내용 추적 또는 배포용 문서입니다. 읽기는 되지만 doc_replace 로 고치지 않습니다.' } : {}),
-      });
+      return text({ ok: true, file: f.path, ...omit(r, ['ok', 'markdown']), outFile: w.file });
     },
   );
 
@@ -201,22 +186,9 @@ export function registerFiles(server) {
     async (a) => {
       const f = await readDoc(a.file);
       if (typeof f === 'string') return fail(f);
-      let r;
-      let via = f.kind;
-      try {
-        if (f.kind === 'hwp' || f.kind === 'hwpx') r = await renderHangulPages(f.bytes, { pages: a.pages, scale: a.scale });
-        else {
-          let pdf = f.bytes;
-          if (f.kind !== 'pdf') {
-            pdf = officeToPdf(f.bytes, EXT[f.kind]);
-            if (!pdf) return fail('이 PC 에 LibreOffice(soffice)가 없거나 pdf 로 바꾸지 못해 쪽 그림을 만들지 못했습니다. doc_read 로 내용을 보거나 pdf 로 저장해 다시 주세요.', { kind: f.kind });
-            via = `${f.kind}→pdf(LibreOffice)`;
-          }
-          r = await renderPdfPages(pdf, { pages: a.pages, scale: a.scale });
-        }
-      } catch (e) {
-        return fail(`쪽 그림을 만들지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, { kind: f.kind });
-      }
+      const r = await docPreviewJob(f.bytes, { pages: a.pages, scale: a.scale });
+      if (!r.ok) return fail(r.error, { kind: f.kind });
+      const via = r.via;
       const dir = path.resolve(a.outDir || path.join(path.dirname(f.path), `${path.basename(f.path, path.extname(f.path))}.pages`));
       fs.mkdirSync(dir, { recursive: true });
       const files = [];
@@ -227,7 +199,7 @@ export function registerFiles(server) {
         if (!writeNew(o, bytes)) return fail(`${EXISTS} (${o})`, { written: files });
         files.push(o);
       }
-      return text({ ok: true, file: f.path, kind: f.kind, via, pageCount: r.pageCount, files, ...(r.canvas ? {} : { warning: '그림 부품(@napi-rs/canvas)이 없어 SVG 로 썼습니다.' }), note: f.kind === 'pdf' ? undefined : FONT_NOTE });
+      return text({ ok: true, file: f.path, kind: f.kind, via, pageCount: r.pageCount, files, ...(r.canvas ? {} : { warning: '그림 부품(@napi-rs/canvas)이 없어 SVG 로 썼습니다.' }), note: r.note });
     },
   );
 
@@ -259,53 +231,17 @@ export function registerFiles(server) {
     async (a) => {
       if (argsLookLikeRrn({ replacements: a.replacements })) return fail(RRN_STOP);
       if (!a.replacements?.length && !a.recolor) return fail('replacements 나 recolor 중 하나는 주세요.');
-      if (a.recolor && !a.recolor.allNonBlack && !a.recolor.from?.length) return fail('recolor 에 from 색이나 allNonBlack:true 를 주세요.');
       const f = await readDoc(a.file);
       if (typeof f === 'string') return fail(f);
-      if (f.kind === 'pdf') return fail('pdf 는 고치지 않습니다. 원본(hwp·hwpx·docx·pptx·xlsx)을 주세요.');
-      if (f.kind === 'hwp' && hwpHasViewText(f.bytes))
-        return fail('변경 내용 추적 또는 배포용으로 저장된 한글 문서라 고치지 않았습니다. 고치면 숨은 원문과 화면 글자가 어긋날 수 있습니다. 한글에서 변경 내용을 반영(또는 배포용 해제)하고 hwpx 로 저장해 다시 주세요.', { kind: f.kind, blocked: 'view-text' });
-      const norm = (c) => `#${c.replace(/^#/, '').toUpperCase()}`;
-      const recolor = a.recolor ? { from: (a.recolor.from ?? []).map(norm), to: norm(a.recolor.to ?? '#000000'), allNonBlack: !!a.recolor.allNonBlack } : undefined;
-      let r;
-      try {
-        r = await editDocument(f.bytes, f.kind, { replacements: a.replacements ?? [], recolor, saveAs: a.saveAs });
-      } catch (e) {
-        return fail(e instanceof Error ? e.message : String(e), { kind: f.kind });
-      }
-      if (newRrnNumbers(r.textBefore, r.textAfter)) return fail('고친 결과에 주민등록번호 모양의 숫자가 새로 생겨 쓰지 않았습니다.');
-      // 다시 열어 확인 — 열리지 않는 파일을 ok 로 내지 않는다
-      let reopened = true;
-      try {
-        if (await sniffKind(r.bytes) !== r.outKind) reopened = false;
-        else await readAsMarkdown(r.bytes, r.outKind, { maxRows: 5 });
-      } catch {
-        reopened = false;
-      }
-      if (!reopened) return fail('고친 파일을 다시 열지 못해 쓰지 않았습니다.', { kind: f.kind, outKind: r.outKind });
+      const r = await docReplaceJob(f.bytes, { replacements: a.replacements, recolor: a.recolor, saveAs: a.saveAs });
+      if (!r.ok) return fail(r.error, omit(r, ['ok', 'code', 'error']));
       const w = writeOut(r.bytes, { outFile: a.outFile, src: f.path, tag: 'edited', ext: EXT[r.outKind] });
       if (w.error) {
         // hwp 원본은 기본이 hwpx 로 내기라, outFile 을 .hwp 로 주면 saveAs 를 함께 줘야 한다
         const wantHwp = a.outFile && !a.saveAs && path.extname(a.outFile).toLowerCase() === '.hwp' && r.outKind === 'hwpx';
         return fail(wantHwp ? `${w.error} hwp 로 내려면 saveAs: "hwp" 를 함께 주세요(서식 일부가 바뀔 수 있어 losses 로 알려 드립니다).` : w.error);
       }
-      const missed = r.counts.filter((c) => c.replaced === 0).map((c) => c.find);
-      return text({
-        ok: true,
-        file: f.path,
-        kind: f.kind,
-        outFile: w.file,
-        outKind: r.outKind,
-        counts: r.counts,
-        ...(r.recolored ? { recolored: r.recolored } : {}),
-        ...(r.crossRun.length ? { crossRun: r.crossRun, crossRunNote: '글자 모양이 갈라진 곳에 걸쳐 있어 바꾸지 못한 글자입니다. 한글·오피스에서 직접 고치세요.' } : {}),
-        ...(missed.length ? { notFound: missed } : {}),
-        ...(r.converted ? { converted: 'hwp → hwpx(서식 유지)로 옮겨 고쳤습니다.' } : {}),
-        ...(r.losses.length ? { losses: r.losses } : {}),
-        ...(r.warnings.length ? { warnings: r.warnings } : {}),
-        reopened,
-        sha256: sha256(r.bytes),
-      });
+      return text({ ok: true, file: f.path, kind: f.kind, outFile: w.file, ...omit(r, ['ok', 'bytes', 'kind']) });
     },
   );
 }

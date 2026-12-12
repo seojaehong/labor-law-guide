@@ -6,9 +6,9 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { Worker } from 'node:worker_threads';
-import { CONTENT_TYPES, checkFormat, convert, errorResponse, officeModulePath } from './core.mjs';
+import { CONTENT_TYPES, checkFormat, convert, errorResponse, filesModulePath, officeModulePath } from './core.mjs';
 
-/** op → 입력·출력 필요 여부 */
+/** op → 입력·출력 필요 여부. output: true = outputUrl 필요, 'optional' = 있으면 올림, 'many' = outputUrls[] 필요 */
 export const JOB_OPS = Object.freeze({
   convert: { input: true, output: true },
   'xlsx.inspect': { input: true, output: false },
@@ -22,7 +22,14 @@ export const JOB_OPS = Object.freeze({
   'pptx.education': { input: false, output: true },
   'docx.extract': { input: true, output: false },
   'docx.make': { input: false, output: true },
+  // 문서 작업대(k-labor/files) — PC 판 doc_read·doc_replace·doc_preview 와 같은 작업
+  'doc.read': { input: true, output: 'optional' },
+  'doc.replace': { input: true, output: true },
+  'doc.preview': { input: true, output: 'many' },
 });
+
+/** doc.preview 한 번에 그리는 쪽 수 상한(= outputUrls 상한) */
+export const MAX_PREVIEW_PAGES = 20;
 
 // office 라이브러리 실패 코드 → HTTP. 나머지는 core 의 STATUS 표
 const OFFICE_STATUS = {
@@ -30,6 +37,7 @@ const OFFICE_STATUS = {
   UNSUPPORTED_INPUT: 422,
   OVERFLOW: 422,
   PRESERVATION_LOSS: 422,
+  PREVIEW_UNAVAILABLE: 422,
   WORKLOAD_TOO_LARGE: 422,
   ZIP_TOO_LARGE: 422,
   WRITE_FAILED: 422,
@@ -147,8 +155,11 @@ async function putOutput(config, url, bytes, contentType, deadline) {
 
 /** office op 를 작업 스레드에서 — 시간이 넘으면 스레드를 끝낸다 */
 function runOfficeOp(config, op, input, args, deadline) {
-  const modulePath = officeModulePath();
-  if (!existsSync(modulePath)) return Promise.reject(new JobError('MISCONFIGURED', 'k-labor/office module not found (K_LABOR_OFFICE_MODULE)'));
+  const isDoc = op.startsWith('doc.');
+  const modulePath = isDoc ? filesModulePath() : officeModulePath();
+  if (!existsSync(modulePath)) {
+    return Promise.reject(new JobError('MISCONFIGURED', isDoc ? 'k-labor/files module not found (K_LABOR_FILES_MODULE)' : 'k-labor/office module not found (K_LABOR_OFFICE_MODULE)'));
+  }
   return new Promise((resolve, reject) => {
     const limits = {
       maxInputBytes: config.jobMaxInputBytes,
@@ -158,7 +169,7 @@ function runOfficeOp(config, op, input, args, deadline) {
       maxOutputBytes: config.jobMaxOutputBytes,
     };
     const worker = new Worker(new URL('./office-thread.mjs', import.meta.url), {
-      workerData: { modulePath, op, input, args, limits },
+      workerData: { modulePath, op, input, args, limits, sofficePath: config.sofficePath, timeoutMs: remainingMs(deadline) },
       resourceLimits: config.jobMaxOldGenMb ? { maxOldGenerationSizeMb: config.jobMaxOldGenMb } : undefined,
     });
     let settled = false;
@@ -194,8 +205,12 @@ function parseJob(body) {
   if (!spec) throw new JobError('BAD_REQUEST', `op must be one of ${Object.keys(JOB_OPS).join(', ')}`);
   if (job.args !== undefined && (typeof job.args !== 'object' || job.args === null || Array.isArray(job.args))) throw new JobError('BAD_REQUEST', 'args must be an object');
   if (spec.input && !job.inputUrl) throw new JobError('BAD_REQUEST', `op ${job.op} needs inputUrl`);
-  if (spec.output && !job.outputUrl) throw new JobError('BAD_REQUEST', `op ${job.op} needs outputUrl`);
-  return { op: job.op, inputUrl: job.inputUrl, outputUrl: job.outputUrl, args: job.args ?? {}, spec };
+  if (spec.output === true && !job.outputUrl) throw new JobError('BAD_REQUEST', `op ${job.op} needs outputUrl`);
+  if (spec.output === 'many') {
+    const u = job.outputUrls;
+    if (!Array.isArray(u) || u.length < 1 || u.length > MAX_PREVIEW_PAGES) throw new JobError('BAD_REQUEST', `op ${job.op} needs outputUrls (1..${MAX_PREVIEW_PAGES})`);
+  }
+  return { op: job.op, inputUrl: job.inputUrl, outputUrl: job.outputUrl, outputUrls: job.outputUrls, args: job.args ?? {}, spec };
 }
 
 /** 작업 1건. 반환 = core 응답 모양 {status, headers, body, code?} + 로그용 크기 */
@@ -209,7 +224,8 @@ export async function runJob(config, body) {
     stats.op = job.op;
     // 네트워크에 닿기 전에 두 URL 을 다 검사한다
     const inUrl = job.spec.input ? checkStorageUrl(config, job.inputUrl, 'inputUrl') : null;
-    const outUrl = job.spec.output ? checkStorageUrl(config, job.outputUrl, 'outputUrl') : null;
+    const outUrl = job.spec.output === true || (job.spec.output === 'optional' && job.outputUrl) ? checkStorageUrl(config, job.outputUrl, 'outputUrl') : null;
+    const outUrls = job.spec.output === 'many' ? job.outputUrls.map((u, i) => checkStorageUrl(config, u, `outputUrls[${i}]`)) : null;
     if (job.op === 'convert') {
       const from = String(job.args.from ?? '').toLowerCase();
       const to = String(job.args.to ?? '').toLowerCase();
@@ -228,7 +244,9 @@ export async function runJob(config, body) {
       if (r.status !== 200) return { ...r, stats };
       result = { data: { from, to }, warnings: r.warnings ?? [], file: { bytes: new Uint8Array(r.body), mime: CONTENT_TYPES[to] } };
     } else {
-      const r = await runOfficeOp(config, job.op, input, job.args, deadline);
+      // doc.preview 는 받은 outputUrls 수보다 많이 그리지 않는다
+      const args = outUrls ? { ...job.args, maxPages: outUrls.length } : job.args;
+      const r = await runOfficeOp(config, job.op, input, args, deadline);
       if (!r.ok) {
         const extra = { warnings: r.warnings ?? [] };
         if (r.details !== undefined) extra.details = r.details;
@@ -237,7 +255,14 @@ export async function runJob(config, body) {
       }
       const f = r.files?.[0];
       result = { data: r.data, warnings: r.warnings ?? [], meta: r.meta, file: f ? { bytes: f.bytes, mime: f.mime } : undefined };
+      if (outUrls) result.pages = r.files ?? [];
+      // doc.read 는 outputUrl 이 없으면 본문을 data.markdown 으로, 있으면 .md 파일로 올린다
+      if (job.op === 'doc.read' && !outUrl && result.file) {
+        result.data = { ...result.data, markdown: Buffer.from(result.file.bytes).toString('utf8') };
+        result.file = undefined;
+      }
     }
+    if (outUrls && result.pages.length > outUrls.length) throw new JobError('BAD_REQUEST', `rendered ${result.pages.length} pages but got ${outUrls.length} outputUrls`);
 
     // 응답 JSON 크기 상한 — 넘으면 PUT 전에 멈춘다
     const reply = { ok: true, op: job.op, data: result.data, warnings: result.warnings };
@@ -247,11 +272,21 @@ export async function runJob(config, body) {
       if (result.file.bytes.length > config.jobMaxOutputBytes) throw new JobError('OUTPUT_TOO_LARGE', `output exceeds ${config.jobMaxOutputBytes} bytes`);
       reply.output = { sha256: sha256(result.file.bytes), bytes: result.file.bytes.length, contentType: result.file.mime };
     }
+    if (outUrls) {
+      for (const pg of result.pages) if (pg.bytes.length > config.jobMaxOutputBytes) throw new JobError('OUTPUT_TOO_LARGE', `output exceeds ${config.jobMaxOutputBytes} bytes`);
+      reply.outputs = result.pages.map((pg) => ({ sha256: sha256(pg.bytes), bytes: pg.bytes.length, contentType: pg.mime }));
+    }
     const json = Buffer.from(JSON.stringify(reply));
     if (json.length > config.jobMaxResultBytes) throw new JobError('RESULT_TOO_LARGE', `result JSON exceeds ${config.jobMaxResultBytes} bytes`);
     if (result.file && outUrl) {
       await putOutput(config, outUrl, result.file.bytes, result.file.mime, deadline);
       stats.outBytes = result.file.bytes.length;
+    }
+    if (outUrls) {
+      for (let i = 0; i < result.pages.length; i++) {
+        await putOutput(config, outUrls[i], result.pages[i].bytes, result.pages[i].mime, deadline);
+        stats.outBytes += result.pages[i].bytes.length;
+      }
     }
     return { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' }, body: json, stats };
   } catch (e) {

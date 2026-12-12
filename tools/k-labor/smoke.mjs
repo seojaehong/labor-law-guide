@@ -1363,8 +1363,8 @@ if (!/\.cmd$/i.test(target)) {
   } catch { /* 없음 */ }
   const v = spawnSync(process.execPath, [target, '--version'], { encoding: 'utf8' });
   const [v1 = '', v2 = ''] = v.stdout.trim().split(/\r?\n/);
-  const KEYS = ['builtAt', 'commit', 'dirty', 'kLaborLockfileSha256', 'lockfileSha256', 'node', 'officeSha256', 'serverSha256', 'toegoSha256', 'version'];
-  check('build-info.json 이 server.mjs 옆에 있고 칸이 10개(officeSha256·toegoSha256 포함)', !!info && JSON.stringify(Object.keys(info).sort()) === JSON.stringify(KEYS));
+  const KEYS = ['builtAt', 'commit', 'dirty', 'filesSha256', 'kLaborLockfileSha256', 'lockfileSha256', 'node', 'officeSha256', 'serverSha256', 'toegoSha256', 'version'];
+  check('build-info.json 이 server.mjs 옆에 있고 칸이 11개(officeSha256·filesSha256·toegoSha256 포함)', !!info && JSON.stringify(Object.keys(info).sort()) === JSON.stringify(KEYS));
   // 퇴고 가벼운 실행 파일 — 해시가 build-info 와 같고, MCP check_prose·check_norms·check_semantic·check_rhetoric 와 같은 판정을 낸다.
   // 의미범주·AI 수사는 키를 줄 때만 돈다. 이 시험에는 비공개 팩이 없으므로 키를 주면 불완전 → ok:false → 종료 코드 1,
   // 키를 주지 않으면 문체·공개 규범만 보고 종료 코드 0 이 맞다
@@ -1403,6 +1403,7 @@ if (!/\.cmd$/i.test(target)) {
     info?.version === v1 && /^\d+\.\d+\.\d+$/.test(v1) && /^v\d+\./.test(info?.node ?? '') && !Number.isNaN(Date.parse(info?.builtAt ?? '')));
   check('build-info serverSha256 = 지금 server.mjs 의 sha256', info?.serverSha256 === sha(fs.readFileSync(target)));
   check('build-info officeSha256 = 지금 dist/office/index.mjs 의 sha256', info?.officeSha256 === sha(fs.readFileSync(path.join(path.dirname(target), 'office', 'index.mjs'))));
+  check('build-info filesSha256 = 지금 dist/files/index.mjs 의 sha256', info?.filesSha256 === sha(fs.readFileSync(path.join(path.dirname(target), 'files', 'index.mjs'))));
   {
     // 작업자 이미지는 dist/office 만 복사한다 — 묶음에 실린 아이콘 등의 라이선스 고지 전문이 그 폴더에 같이 있어야 한다
     const nOffice = path.join(path.dirname(target), 'office', 'THIRD_PARTY_NOTICES.md');

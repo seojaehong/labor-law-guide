@@ -11,6 +11,10 @@
   },
   "dependencies": {
     "aws-lambda-ric": "4.0.2",
-    "jszip": "^3.10.1"
+    "jszip": "^3.10.1",
+    "kordoc": "4.25.3"
+  },
+  "optionalDependencies": {
+    "@napi-rs/canvas": "1.0.13"
   }
 }

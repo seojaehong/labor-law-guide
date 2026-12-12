@@ -77,6 +77,11 @@ content-type: application/json
 | `pptx.education` | — | 필요 | `{snapshot(교안 스냅숏), topN?, signatureRows?, fontFace?, layout?, design?}` — 위험성평가 교육 교안(규칙 별표 5 제1호 가목·다목) | k-labor/office |
 | `docx.extract` | 필요 | — | — — 문단·표 글자와 표시(변경 추적·취소선·색·형광펜·메모·각주) 경고, 구조가 깨지면 `data.needsReview` | k-labor/office |
 | `docx.make` | — | 필요 | `{markdown, preset?, orientation?, pageBreak?, footer?}` — 마크다운 → 워드 | k-labor/office |
+| `doc.read` | 필요 | 선택 | `{maxRows?}` — hwp·hwpx·docx·pptx·xlsx·pdf → 마크다운. outputUrl 이 없으면 `data.markdown`, 있으면 .md 를 PUT | k-labor/files |
+| `doc.replace` | 필요 | 필요 | `{replacements?, recolor?, saveAs?}` — 찾아 바꾸기·글자색 바꾸기. 결과를 다시 열어 확인한 뒤 PUT | k-labor/files |
+| `doc.preview` | 필요 | **outputUrls[]** (1~20) | `{pages?, scale?}` — 쪽마다 PNG 를 `outputUrls[i]` 로 PUT. 응답 `outputs[]` 에 쪽마다 sha256 | k-labor/files |
+
+**문서 작업대 op(`doc.*`)** 는 PC 의 k-labor `files` 묶음(doc_read·doc_replace·doc_preview)과 같은 `lib/doc-jobs.mjs` 를 묶은 `k-labor/files` 묶음을 부른다. 그래서 같은 입력이면 PC 와 같은 결과 파일(sha256)이 나온다 — `test/doc-jobs.test.mjs` 가 작업자 결과와 PC CLI 결과를 맞춰 본다(hwp 저장은 형식·바꾼 수만). 거절 규칙도 같다: 주민등록번호 모양 입력·고친 결과에 새로 생긴 번호(422 INVALID_ARGS·WRITE_FAILED), 문서가 아님·pdf 고치기·변경 추적/배포용 hwp(422 UNSUPPORTED_INPUT), 서식 그대로 못 옮긴 hwp(422 PRESERVATION_LOSS). 쪽 그림을 못 만들면 422 PREVIEW_UNAVAILABLE(docx·pptx·xlsx 는 이미지의 LibreOffice 로 pdf 를 거친다). `doc.preview` 는 받은 `outputUrls` 수보다 많은 쪽을 그리지 않는다. 쪽 그림 글꼴은 나눔고딕이라 한글·오피스 화면과 줄바꿈이 다를 수 있다(결과 `data.note`). 묶음 위치 = `K_LABOR_FILES_MODULE` → 워커 폴더의 `files/index.mjs` → 저장소 `tools/k-labor/dist/files/index.mjs`. 없으면 doc op 는 503 MISCONFIGURED. **이미지 빌드·Lambda 실행은 아직 해 보지 않았다(261212).**
 
 위험요인 덱 op(`pptx.meeting`·`pptx.broadcast` 의 `snapshot.hazards[]`, `pptx.tbm` 의 `snapshot.tasks[].hazards[]`, `pptx.education` 의 `snapshot.hazards[]`)은 선택 칸 `residualFrequency`·`residualSeverity`(대책 뒤 빈도·강도, 1~5 정수 — 둘 다 주거나 둘 다 비운다, null = 없음)를 받는다. `design` 이 editorial·consulting 일 때 회의 전 검토안(`pptx.meeting` kind pre)·전파본(`pptx.broadcast`)에만 「대책 전 → 대책 뒤」 점수(빈도×강도)를 싣는다 — 대책 전 빈도·강도가 양의 정수이고 대책 뒤 빈도·강도가 축마다 대책 전보다 크지 않을 때만이고, 척도 상한(`scale`)은 보지 않는다(대책 전 값이 없거나 양의 정수가 아니거나 한 축이라도 대책 뒤가 더 크면 빼고 warnings). 확정본(kind final)·TBM·교안은 값 검사만 하고 싣지 않는다. 값 형식을 어기면 422 INVALID_ARGS.
 
@@ -93,7 +98,7 @@ content-type: application/json
  "meta":   {"op": "xlsx.fill", "engine": {"name": "k-labor/office", "version": "…", "commit": "…", "dirty": false}}}
 ```
 
-`input` 은 입력을 받은 op 에만, `output` 은 파일을 올린 op 에만 있다. 받는 쪽은 `output.sha256` 으로 저장소에 올라간 파일을 대조한다.
+`input` 은 입력을 받은 op 에만, `output` 은 파일을 올린 op 에만, `outputs[]` 는 `doc.preview` 에만 있다. 받는 쪽은 `output.sha256` 으로 저장소에 올라간 파일을 대조한다.
 
 실패 응답은 `{ok:false, code, message, details?, warnings?}` 이다. office op 의 실패 코드(INVALID_ARGS·UNSUPPORTED_INPUT·OVERFLOW·PRESERVATION_LOSS·WORKLOAD_TOO_LARGE·ZIP_TOO_LARGE·WRITE_FAILED·OUTPUT_TOO_LARGE)는 라이브러리 Result 그대로 422 로 낸다. **실패하면 PUT 하지 않는다.** `/convert` 표의 코드에 다음이 더해진다.
 

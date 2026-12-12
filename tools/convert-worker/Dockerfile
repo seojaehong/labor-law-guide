@@ -36,6 +36,10 @@ COPY package.json core.mjs jobs.mjs xlsx-links.mjs office-thread.mjs server.mjs 
 # 묶음은 빌드 컨텍스트 밖(tools/k-labor/dist/office)이라 배포 워크플로가 빌드 전에 office/ 로 복사한다
 # (261201 운영 실측 — 묶음 없이 올라가 xlsx.make 가 503 MISCONFIGURED). 묶음은 node 내장 모듈만 쓴다(3MB).
 COPY office ./office
+# /jobs 의 doc.* op(문서 작업대 — 한글·워드·PPT·엑셀 읽기·고치기·쪽 그림)는 k-labor/files 묶음(/app/files/index.mjs)을 쓴다.
+# 묶음 = tools/k-labor/dist/files(rhwp wasm·나눔고딕 포함). 배포 워크플로가 office 와 같이 files/ 로 복사한다.
+# 묶음이 부르는 kordoc·@napi-rs/canvas 는 위 1단계 npm install(package.json, k-labor 와 같은 판)로 들어온다.
+COPY files ./files
 RUN chmod 0755 /app/docker-entrypoint.sh && chmod -R a+rX /app
 
 # HTTP 모드에서는 root 로 돌 이유가 없다(Lambda 는 자체 사용자로 실행).

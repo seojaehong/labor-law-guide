@@ -138,9 +138,10 @@ export async function renderPdfPages(bytes, { pages, scale = 1.5, maxPages = 20 
   }
 }
 
-/** 이 PC 의 LibreOffice 로 오피스 파일을 pdf 로. 없으면 null */
-export function officeToPdf(bytes, ext) {
-  const bin = ['soffice', 'libreoffice'].find((b) => {
+/** 이 PC 의 LibreOffice 로 오피스 파일을 pdf 로. 없으면 null. sofficePath(또는 SOFFICE_PATH)가 있으면 그것을 쓴다 */
+export function officeToPdf(bytes, ext, { sofficePath, timeoutMs = 180_000 } = {}) {
+  const given = sofficePath || process.env.SOFFICE_PATH;
+  const bin = [...(given ? [given] : []), 'soffice', 'libreoffice'].find((b) => {
     try { execFileSync(b, ['--version'], { stdio: 'ignore', timeout: 20_000 }); return true; } catch { return false; }
   });
   if (!bin) return null;
@@ -148,7 +149,7 @@ export function officeToPdf(bytes, ext) {
   try {
     const src = path.join(dir, `in${ext}`);
     fs.writeFileSync(src, bytes);
-    execFileSync(bin, ['--headless', `-env:UserInstallation=file://${dir}/profile`, '--convert-to', 'pdf', '--outdir', dir, src], { stdio: 'ignore', timeout: 180_000 });
+    execFileSync(bin, ['--headless', `-env:UserInstallation=file://${dir}/profile`, '--convert-to', 'pdf', '--outdir', dir, src], { stdio: 'ignore', timeout: Math.max(5_000, timeoutMs), killSignal: 'SIGKILL' });
     const pdf = path.join(dir, 'in.pdf');
     return fs.existsSync(pdf) ? new Uint8Array(fs.readFileSync(pdf)) : null;
   } finally {
