@@ -106,6 +106,51 @@ export function okRedirect(u: unknown): u is string {
   }
 }
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * 인가 요청의 redirect_uri 를 등록된 주소와 맞춘다. 맞으면 「돌려보낼 주소」, 아니면 null.
+ * - 그대로 같으면 그 주소.
+ * - 이 컴퓨터(localhost·127.0.0.1·[::1]) 주소는 포트를 따지지 않는다(RFC 8252 §7.3 — 앱이 빈 포트를 그때그때 연다).
+ *   호스트 셋도 같은 것으로 본다: Next.js 의 NextURL 이 요청 주소 문자열의 첫 127.0.0.1 을 질의 문자열 안까지
+ *   localhost 로 바꿔 버려(next/dist/server/web/next-url.js REGEX_LOCALHOST_HOSTNAME) 127.0.0.1 로 등록한 앱이 막혔다(#412).
+ *   돌려보낼 때는 등록된 호스트에 요청의 포트를 붙인다 — 토큰 교환 때 앱이 보내는 redirect_uri 와 같아진다.
+ */
+export function matchRedirect(registered: readonly string[], requested: string): string | null {
+  if (registered.includes(requested)) return requested;
+  let want: URL;
+  try {
+    want = new URL(requested);
+  } catch {
+    return null;
+  }
+  if (want.protocol !== 'http:' || !LOOPBACK.has(want.hostname)) return null;
+  for (const r of registered) {
+    let reg: URL;
+    try {
+      reg = new URL(r);
+    } catch {
+      continue;
+    }
+    if (reg.protocol !== 'http:' || !LOOPBACK.has(reg.hostname)) continue;
+    if (reg.pathname !== want.pathname || reg.search !== want.search) continue;
+    if (reg.port === want.port) return r; // 포트까지 같으면 등록한 글자 그대로(127.0.0.1 → localhost 로 바뀌어 온 경우)
+    reg.port = want.port;
+    return reg.toString();
+  }
+  return null;
+}
+
+/** 같은 주소인가 — 글자가 달라도 URL 로 풀어 같으면 같다(끝 / 같은 표기 차이) */
+function sameUri(a: string, b: string) {
+  if (a === b) return true;
+  try {
+    return new URL(a).href === new URL(b).href;
+  } catch {
+    return false;
+  }
+}
+
 type Fail = { error: string; error_description: string };
 const err = (error: string, error_description: string): Fail => ({ error, error_description });
 
@@ -142,8 +187,8 @@ export function checkAuthorize(cfg: OAuthConfig, q: Record<string, string | unde
   | { ok: AuthRequest } | { fatal: string } | { redirectError: string } {
   const client = unseal<{ r: string[]; n?: string }>(cfg.secret, 'client', q.client_id);
   if (!client) return { fatal: '등록되지 않은 클라이언트입니다.' };
-  const redirectUri = q.redirect_uri ?? (client.r.length === 1 ? client.r[0] : undefined);
-  if (!redirectUri || !client.r.includes(redirectUri)) return { fatal: '등록되지 않은 돌아갈 주소입니다.' };
+  const redirectUri = q.redirect_uri === undefined ? (client.r.length === 1 ? client.r[0] : undefined) : matchRedirect(client.r, q.redirect_uri);
+  if (!redirectUri) return { fatal: '등록되지 않은 돌아갈 주소입니다.' };
   const back = (e: string, d: string) => {
     const u = new URL(redirectUri);
     u.searchParams.set('error', e);
@@ -222,7 +267,7 @@ export function exchangeToken(cfg: OAuthConfig, form: Record<string, string | un
   if (form.grant_type === 'authorization_code') {
     const c = unseal<{ s: string; c: string; r: string; p: string }>(cfg.secret, 'code', form.code, now);
     if (!c || c.c !== client) return err('invalid_grant', '인가 코드가 없거나 만료됐습니다.');
-    if (form.redirect_uri && form.redirect_uri !== c.r) return err('invalid_grant', 'redirect_uri 가 다릅니다.');
+    if (form.redirect_uri && !sameUri(form.redirect_uri, c.r)) return err('invalid_grant', 'redirect_uri 가 다릅니다.');
     const v = form.code_verifier ?? '';
     if (!/^[A-Za-z0-9._~-]{43,128}$/.test(v) || b64u(crypto.createHash('sha256').update(v).digest()) !== c.p) {
       return err('invalid_grant', 'code_verifier 가 맞지 않습니다.');

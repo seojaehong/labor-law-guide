@@ -341,7 +341,13 @@ export function registerRemoteFiles(server, ctx) {
         const g = await ctx.storage.signGet(keys[i], { ttlSec });
         return { page, key: keys[i], url: g.url, contentType: outputs[i]?.contentType ?? 'image/png', bytes: outputs[i]?.bytes ?? 0 };
       }));
-      const summary = { ...base, pageCount: data.pageCount, pagesShown: pages.map((p) => p.page), ...(data.note ? { note: data.note } : {}) };
+      // 없는 쪽 번호는 작업자가 건너뛴다 — 무엇을 건너뛰었는지 알려 다음 부름에서 고치게 한다
+      const skippedPages = a.pages ? [...new Set(a.pages)].filter((p) => !drawn.includes(p)) : [];
+      const summary = {
+        ...base, pageCount: data.pageCount, pagesShown: pages.map((p) => p.page),
+        ...(skippedPages.length ? { skippedPages, skippedNote: `없는 쪽(${skippedPages.join(', ')})은 건너뛰었습니다. 이 문서는 ${data.pageCount}쪽입니다.` } : {}),
+        ...(data.note ? { note: data.note } : {}),
+      };
 
       if (display === 'image') {
         const total = pages.reduce((n, p) => n + p.bytes, 0);
@@ -383,8 +389,10 @@ export function registerRemoteFiles(server, ctx) {
   );
 
   function workerMessage(r) {
-    const known = { PREVIEW_UNAVAILABLE: '이 파일은 쪽 그림을 만들 수 없습니다(워드·파워포인트·엑셀은 작업자에 LibreOffice 가 있어야 합니다).', TIMEOUT: '쪽 그림이 제한 시간을 넘었습니다. pages 로 쪽 수를 줄여 보세요.' };
-    return known[r?.code] ?? r?.message ?? '쪽 그림을 만들지 못했습니다.';
+    // 작업자가 준 이유를 먼저 쓴다 — 뭉뚱그린 문구가 실제 원인(예: pdf.js 의 Buffer 거부)을 가렸다(#412)
+    if (r?.code === 'TIMEOUT') return '쪽 그림이 제한 시간을 넘었습니다. pages 로 쪽 수를 줄여 보세요.';
+    if (r?.message) return r.message;
+    return r?.code === 'PREVIEW_UNAVAILABLE' ? '이 파일은 쪽 그림을 만들 수 없습니다.' : '쪽 그림을 만들지 못했습니다.';
   }
 }
 
