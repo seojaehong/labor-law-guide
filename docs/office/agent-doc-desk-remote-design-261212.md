@@ -1,6 +1,6 @@
 # 에이전트용 문서 작업대 — 원격판 설계 (A안, 261212)
 
-> 상태: 설계 초안. 배포·리전 변경·키 발급은 하지 않았다. 코드는 로컬판(`files` 묶음)까지만 있다.
+> 상태: 설계 초안. 배포·리전 변경·키 발급은 하지 않았다. 코드는 로컬판(`files` 묶음)과 작업자 `doc.*` op 까지 있다(창구 원격 도구는 아직).
 
 ## 1. 목표
 
@@ -68,9 +68,9 @@
 | `doc.preview` | 필요 | 필요(쪽마다 하나 — `outputUrls[]`) | `{pages?, scale?}` |
 
 - 묶음: `build.mjs` 가 `dist/office` 처럼 `dist/files/index.mjs`(doc-desk·doc-preview)를 따로 만든다. 작업자 이미지는 이것과 `rhwp_bg.wasm`·나눔고딕 글꼴을 복사한다. 이미지의 `fonts-nanum` 과 같은 글꼴 파일인지(판 차이) 해시로 확인한다 — 다르면 묶음의 글꼴을 쓴다.
-- **새 의존**: 작업자 `package.json` 에 kordoc·@rhwp/core·@napi-rs/canvas·pdfjs-dist 가 들어가야 한다. 모두 저장소에 이미 있는 판이지만, 작업자 이미지에 더하는 일이라 넣기 전에 사용자에게 묻는다.
+- **새 의존**: 작업자 `package.json` 에 kordoc 4.25.3·@napi-rs/canvas 1.0.13(k-labor 와 같은 판)을 넣었다. rhwp·pdf.js 는 묶음 안에 묶였다. 작업자에는 잠금파일이 없어 kordoc 의 하위 의존 판은 빌드 때 풀린다 — 배포 전에 잠금파일을 두는 것이 좋다.
 - 주민번호 모양 검사: 지금 작업자는 결과를 검사하지 않는다(README). `doc.replace` 는 로컬판처럼 작업자 안에서 바꾼 뒤 글을 검사하고, 걸리면 PUT 하지 않는다.
-- `doc.preview` 의 `outputUrls[]` 는 지금 `/jobs` 가 결과 하나만 올리는 모양과 다르다. 쪽 그림을 zip 하나로 묶어 올리는 안과 비교해 고른다(에이전트가 그림을 바로 보려면 쪽마다가 낫다).
+- `doc.preview` 는 `outputUrls[]`(1~20)를 받아 쪽마다 올리고, 받은 수보다 많은 쪽은 그리지 않는다(에이전트가 그림을 바로 보게 쪽마다 둠).
 
 ## 7. "컴터와 동일한 결과" 확인
 
@@ -110,7 +110,7 @@
 
 ## 10. 순서 (배포 없이 할 수 있는 것부터)
 
-1. `dist/files` 묶음 + 작업자 `doc.*` op + Docker 로 로컬 확인 — 작업자 의존 추가는 사용자 확인 뒤.
+1. ✓ `dist/files` 묶음 + 작업자 `doc.*` op(`lib/doc-jobs.mjs` 를 PC 판과 같이 씀). 작업자 HTTP 서버로 돌린 결과와 PC CLI 결과의 sha256 이 같음(`tools/convert-worker/test/doc-jobs.test.mjs`). Docker 이미지 빌드·Lambda 실행은 아직.
 2. 창구 원격 도구 + `StorageAdapter`(시험용 메모리 저장소) + 시험.
 3. 같음 시험(§7).
 4. 인증(§8-6 답 뒤).
