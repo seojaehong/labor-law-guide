@@ -114,6 +114,18 @@ export async function renderHangulPages(bytes, { pages, scale = 1.5, maxPages = 
   }
 }
 
+/** 한글 쪽 수(rhwp 조판, 쪽 그림과 같은 글꼴로 잼). 열지 못하면 null — 고치기 전후 쪽 수 비교에 쓴다 */
+export async function hangulPageCount(bytes) {
+  try {
+    installMeasure(loadCanvas());
+    const { HwpDocument } = await loadRhwp(fs.readFileSync(wasmFile()));
+    const doc = new HwpDocument(bytes);
+    try { return doc.pageCount(); } finally { doc.free(); }
+  } catch {
+    return null;
+  }
+}
+
 /** pdf 쪽 그림(@napi-rs/canvas 필요) */
 export async function renderPdfPages(bytes, { pages, scale = 1.5, maxPages = 20 } = {}) {
   const c = loadCanvas();

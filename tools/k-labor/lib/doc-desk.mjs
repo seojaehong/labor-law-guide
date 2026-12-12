@@ -1,12 +1,14 @@
 // 문서 작업대 엔진 — 형식 판정·본문 읽기·찾아 바꾸기·글자색 바꾸기·쪽 그림. 바이트를 받아 바이트를 돌려준다.
 //   files 묶음(groups/files.mjs)이 경로·주소·base64 를 바이트로 바꿔 이 함수들을 부른다.
 //   한글(hwp·hwpx)·워드(docx)·파워포인트(pptx)·엑셀(xlsx)·pdf 를 한 입구로 다룬다.
-// ★ 고치기는 zip 안 XML 의 글자 마디만 건드린다(머리 header.xml·글자 모양·쪽 설정은 그대로). hwp 는 kordoc 으로
-//   서식 그대로 hwpx 로 옮긴 뒤 같은 방법으로 고치고, hwp 로 저장을 고르면 다시 HWP 5.x 로 쓰며 손실을 돌려준다.
+// ★ 고치기는 zip 안 XML 의 글자 마디만 건드린다(머리 header.xml·글자 모양·쪽 설정은 그대로).
+//   hwp 는 형식 변환 없이 바로 고친다(lib/hwp-native.mjs — 글자 모양 색·문단 글자만). 바로 고칠 수 없는 hwp 와
+//   saveAs:"hwpx" 는 kordoc 으로 서식 그대로 hwpx 로 옮겨 고치고, hwp 로 내야 하면 다시 HWP 5.x 로 쓰며 손실을 돌려준다.
 // ★ 원칙: 덜 된 것을 ok 로 내지 않는다. 런 경계를 넘어 못 바꾼 글자·남은 글자·변환 손실은 전부 돌려준다.
 import JSZip from 'jszip';
 import { DEFAULT_LIMITS, extractDocx, extractPptx, extractXlsxRows, inspectXlsx } from '@/lib/office';
 import { loadKordoc, readHangul, sanitizeReason } from './hangul-kordoc.mjs';
+import { NativeUnsupported, editHwpNative } from './hwp-native.mjs';
 
 export const DOC_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
 /** 옮긴 문서(hwp→hwpx)의 zip 항목 날짜 — 같은 입력이면 같은 바이트가 나오게 고정 */
@@ -281,15 +283,28 @@ async function storeMimetype(u8, fixedDate) {
 }
 
 /**
- * 모든 형식의 고치기 입구. hwp 는 서식 그대로 hwpx 로 옮겨 고치고 saveAs 에 따라 hwpx 또는 hwp 로 낸다.
- * 돌려줌 { bytes, outKind, counts, crossRun, recolored, losses[], warnings[], converted? }
+ * 모든 형식의 고치기 입구. hwp 는 기본으로 hwp 그대로 바로 고친다(hwpMode 'native').
+ * 바로 고칠 수 없으면(암호·배포용·읽을 수 없는 기록 등) hwpx 로 옮겨 고친 뒤 hwp 로 다시 쓰고 그 사실을 warnings 에 적는다.
+ * saveAs:"hwpx" 면 hwpx 로 옮겨 고친다. hwpMode 'roundtrip' 은 시험용(늘 옮겨 고침).
+ * 돌려줌 { bytes, outKind, counts, crossRun, recolored, losses[], warnings[], converted, native, changedStreams? }
  */
-export async function editDocument(bytes, kind, { replacements, recolor, saveAs } = {}) {
+export async function editDocument(bytes, kind, { replacements, recolor, saveAs, hwpMode = 'native' } = {}) {
   if (kind === 'pdf') throw new Error('pdf 는 고치지 않습니다. 원본(hwp·docx 등)을 주세요');
   const warnings = [];
   let src = bytes;
   let zipKind = kind;
   let converted = false;
+  const outKind = saveAs ?? kind;
+  if (outKind !== kind && !(kind === 'hwp' && outKind === 'hwpx') && !(kind === 'hwpx' && outKind === 'hwp')) throw new Error(`${kind} 를 ${outKind} 로는 저장하지 않습니다`);
+  if (kind === 'hwp' && outKind === 'hwp' && hwpMode === 'native') {
+    try {
+      const r = editHwpNative(bytes, { replacements, recolor });
+      return { ...r, outKind: 'hwp', losses: [], warnings: r.warnings.map(sanitizeReason), converted: false, native: true };
+    } catch (e) {
+      if (!(e instanceof NativeUnsupported)) throw e;
+      warnings.push(`hwp 를 바로 고치지 못해(${sanitizeReason(e.message)}) hwpx 로 옮겨 고친 뒤 hwp 로 다시 썼습니다. 쪽 수·문서 정보가 바뀔 수 있습니다.`);
+    }
+  }
   if (kind === 'hwp') {
     const k = await loadKordoc();
     let c;
@@ -304,8 +319,6 @@ export async function editDocument(bytes, kind, { replacements, recolor, saveAs 
     zipKind = 'hwpx';
     converted = true;
   }
-  const outKind = saveAs ?? (kind === 'hwp' ? 'hwpx' : kind);
-  if (outKind !== kind && !(kind === 'hwp' && outKind === 'hwpx') && !(kind === 'hwpx' && outKind === 'hwp')) throw new Error(`${kind} 를 ${outKind} 로는 저장하지 않습니다`);
   // hwp 를 옮긴 hwpx 는 항목 날짜가 옮긴 시각이라, 결과가 매번 달라지지 않게 날짜를 하나로 고정한다
   const r = await editZipDocument(src, zipKind, { replacements, recolor, fixedDate: converted ? FIXED_ZIP_DATE : undefined });
   let out = r.bytes;
@@ -316,5 +329,5 @@ export async function editDocument(bytes, kind, { replacements, recolor, saveAs 
     out = await k.hwpxToHwp(out, { warnings: w });
     for (const x of w) losses.push(sanitizeReason(typeof x === 'string' ? x : x?.message ?? JSON.stringify(x)));
   }
-  return { ...r, bytes: out, outKind, losses, warnings, converted };
+  return { ...r, bytes: out, outKind, losses, warnings, converted, native: false };
 }

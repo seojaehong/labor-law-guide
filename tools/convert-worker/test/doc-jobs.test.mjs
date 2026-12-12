@@ -75,7 +75,7 @@ function pcReplace(name, args) {
     const src = join(dir, name);
     writeFileSync(src, fixture(name));
     const a = join(dir, 'a.json');
-    writeFileSync(a, JSON.stringify({ file: src, ...args, outFile: join(dir, `out${args.saveAs === 'hwp' ? '.hwp' : name.endsWith('.hwp') ? '.hwpx' : name.slice(name.lastIndexOf('.'))}`) }));
+    writeFileSync(a, JSON.stringify({ file: src, ...args, outFile: join(dir, `out.${args.saveAs ?? name.slice(name.lastIndexOf('.') + 1)}`) }));
     const out = JSON.parse(execFileSync(process.execPath, [cli, 'call', 'doc_replace', a, '--groups', 'files'], { encoding: 'utf8', env: { ...process.env, K_LABOR_WORKDIR: dir }, timeout: 120_000 }));
     assert.equal(out.ok, true, JSON.stringify(out));
     return out;
@@ -106,7 +106,8 @@ describe('POST /jobs — 문서 작업대 op', { skip }, () => {
 
   const ARGS = { replacements: [{ find: '제', replace: '第' }], recolor: { allNonBlack: true } };
 
-  for (const [name, key, saveAs] of [['sample-rules.hwpx', 'rules.hwpx'], ['sample-rules.hwp', 'rules.hwp'], ['sample-rules.hwp', 'rules.hwp', 'hwp']]) {
+  // hwp 기본 = 형식 변환 없이 바로 고침(hwp 로 냄), saveAs hwpx = hwpx 로 옮겨 고침 — 둘 다 같은 입력이면 같은 바이트
+  for (const [name, key, saveAs] of [['sample-rules.hwpx', 'rules.hwpx'], ['sample-rules.hwp', 'rules.hwp'], ['sample-rules.hwp', 'rules.hwp', 'hwpx']]) {
     test(`doc.replace ${name}${saveAs ? ` saveAs ${saveAs}` : ''} — PC 판과 결과 sha256 이 같다`, { timeout: 120_000 }, async () => {
       const args = saveAs ? { ...ARGS, saveAs } : ARGS;
       const outPath = `/out/${key}.${saveAs ?? 'x'}.edited`;
@@ -120,12 +121,8 @@ describe('POST /jobs — 문서 작업대 op', { skip }, () => {
       const pc = pcReplace(name, args);
       assert.equal(pc.outKind, r.json.data.outKind);
       assert.deepEqual(pc.counts, r.json.data.counts);
-      if (r.json.data.outKind === 'hwp') {
-        // HWP 5.x 쓰기는 CFB 안에 만든 시각을 남길 수 있어 바이트 대조는 하지 않는다 — 형식·바꾼 수만 맞춘다
-        assert.equal(stored.subarray(0, 4).toString('hex'), 'd0cf11e0');
-      } else {
-        assert.equal(pc.sha256, r.json.output.sha256, '같은 입력 → PC 와 같은 결과 파일');
-      }
+      assert.equal(r.json.data.outKind, saveAs ?? key.slice(key.lastIndexOf('.') + 1));
+      assert.equal(pc.sha256, r.json.output.sha256, '같은 입력 → PC 와 같은 결과 파일');
     });
   }
 

@@ -299,7 +299,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 | `doc_import` | `path`(이 PC·채팅 첨부 경로) · `url`(https, 서명 링크 포함) · `base64`(메일·드라이브 커넥터가 준 내용) 중 하나를 받아 작업 폴더(`K_LABOR_WORKDIR`, 없으면 `./k-labor-work`)에 둡니다. 형식은 확장자가 아니라 내용으로 가립니다. 64MB 까지 |
 | `doc_read` | hwp·hwpx·pdf(kordoc), docx·pptx·xlsx(저장소 오피스 엔진)를 마크다운 파일로. 본문은 응답에 싣지 않습니다 |
 | `doc_preview` | 쪽마다 PNG(한 번에 20쪽). 한글 = rhwp 조판 + `@napi-rs/canvas`, pdf = pdf.js, 오피스 = 이 PC 에 LibreOffice 가 있을 때 pdf 로 바꿔서 |
-| `doc_replace` | 모든 자리 찾아 바꾸기(표 안 포함) + 글자색 한꺼번에 바꾸기(`recolor: {from:["#FF0000","#00B050"]}` 또는 `{allNonBlack:true}` → 검정). hwp 는 서식 그대로 hwpx 로 옮겨 고치고 `saveAs:"hwp"` 면 다시 HWP 5.x 로 씁니다 |
+| `doc_replace` | 모든 자리 찾아 바꾸기(표 안 포함) + 글자색 한꺼번에 바꾸기(`recolor: {from:["#FF0000","#00B050"]}` 또는 `{allNonBlack:true}` → 검정). hwp 는 형식 변환 없이 hwp 그대로 바로 고칩니다(글자 모양 색·문단 글자만 바꾸고 다른 흐름은 바이트 그대로, 고치기 전후 쪽 수를 `pages` 로 알림). 바로 고칠 수 없는 hwp(암호·배포용·전자 서명 등)는 hwpx 로 옮겨 고친 뒤 hwp 로 다시 쓰고, 그 사실과 쪽 수·요약정보 변화를 `warnings` 에 적습니다. `saveAs:"hwpx"` 면 hwpx 로 냅니다 |
 
 - **고치기 범위** — zip 안 XML 의 글자 마디와 글자색만 바꿉니다. 머리 정보(header)·글자 모양·쪽 설정은 그대로입니다. 글자 모양이 갈라진 곳에 걸친 글자는 바꾸지 않고 `crossRun` 으로, 못 찾은 글자는 `notFound` 로, hwp 저장 손실은 `losses` 로 돌려줍니다. 결과 파일을 다시 열어 본 뒤에만 `ok` 를 냅니다.
 - **고치지 않는 것** — 변경 내용 추적·배포용으로 저장된 hwp(이유를 돌려줌, 한글에서 반영·해제 후 hwpx 로 저장), pdf, 서식 그대로 hwpx 로 옮기지 못한 hwp.

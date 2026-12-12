@@ -7,7 +7,8 @@
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 파일의 글에 쓰지 않는다.
 import crypto from 'node:crypto';
 import { DOC_KINDS, EXT, editDocument, hwpHasViewText, readAsMarkdown, sniffKind } from './doc-desk.mjs';
-import { FONT_NOTE, officeToPdf, renderHangulPages, renderPdfPages } from './doc-preview.mjs';
+import { FONT_NOTE, hangulPageCount, officeToPdf, renderHangulPages, renderPdfPages } from './doc-preview.mjs';
+import { diffHwpStreams } from './hwp-native.mjs';
 import { argsLookLikeRrn, newRrnNumbers } from './common.mjs';
 
 export { DOC_KINDS, EXT, FONT_NOTE, sniffKind };
@@ -79,7 +80,7 @@ export async function docPreviewJob(bytes, { pages, scale, maxPages: wantMax = 2
 
 /**
  * 찾아 바꾸기·글자색 바꾸기. 고친 바이트를 다시 열어 확인한 뒤에만 ok.
- * 돌려줌 {ok, kind, outKind, bytes, counts, recolored?, crossRun?, crossRunNote?, notFound?, converted?, losses?, warnings?, reopened, sha256}
+ * 돌려줌 {ok, kind, outKind, bytes, counts, recolored?, crossRun?, crossRunNote?, notFound?, method?, converted?, pages?, losses?, warnings?, reopened, sha256}
  */
 export async function docReplaceJob(bytes, { replacements, recolor, saveAs } = {}) {
   if (argsLookLikeRrn({ replacements })) return fail('INVALID_ARGS', RRN_STOP);
@@ -108,6 +109,23 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs } = {
     reopened = false;
   }
   if (!reopened) return fail('WRITE_FAILED', '고친 파일을 다시 열지 못해 쓰지 않았습니다.', { kind: k.kind, outKind: r.outKind });
+  // hwp 로 낸 결과는 쪽 수(rhwp 조판)와 문서 요약정보가 그대로인지 맞춰 보고, 달라졌으면 warnings 에 적는다
+  const warnings = [...r.warnings];
+  let pages;
+  if (k.kind === 'hwp' && r.outKind === 'hwp') {
+    const [before, after] = [await hangulPageCount(bytes), await hangulPageCount(r.bytes)];
+    if (before != null && after != null) {
+      pages = { before, after };
+      if (before !== after) warnings.push(`쪽 수가 ${before}쪽에서 ${after}쪽으로 바뀌었습니다(글꼴을 바꿔 잰 값이라 한글 화면과 다를 수 있습니다). 한글에서 열어 확인하세요.`);
+    }
+    try {
+      const d = diffHwpStreams(bytes, r.bytes);
+      const summary = [...d.changed, ...d.removed].filter((n) => /SummaryInformation$/.test(n));
+      if (summary.length) warnings.push('문서 요약정보(제목·지은이·만든 날짜 등)가 원본과 달라졌습니다.');
+    } catch {
+      warnings.push('고친 hwp 의 저장소를 다시 읽지 못해 문서 요약정보를 맞춰 보지 못했습니다.');
+    }
+  }
   const missed = r.counts.filter((c) => c.replaced === 0).map((c) => c.find);
   return {
     ok: true,
@@ -118,9 +136,11 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs } = {
     ...(r.recolored ? { recolored: r.recolored } : {}),
     ...(r.crossRun.length ? { crossRun: r.crossRun, crossRunNote: '글자 모양이 갈라진 곳에 걸쳐 있어 바꾸지 못한 글자입니다. 한글·오피스에서 직접 고치세요.' } : {}),
     ...(missed.length ? { notFound: missed } : {}),
-    ...(r.converted ? { converted: 'hwp → hwpx(서식 유지)로 옮겨 고쳤습니다.' } : {}),
+    ...(r.native ? { method: 'hwp 를 형식 변환 없이 바로 고쳤습니다(바꾼 흐름 외 바이트 그대로).' } : {}),
+    ...(r.converted ? { converted: r.outKind === 'hwp' ? 'hwp → hwpx 로 옮겨 고친 뒤 hwp 로 다시 썼습니다.' : 'hwp → hwpx(서식 유지)로 옮겨 고쳤습니다.' } : {}),
+    ...(pages ? { pages } : {}),
     ...(r.losses.length ? { losses: r.losses } : {}),
-    ...(r.warnings.length ? { warnings: r.warnings } : {}),
+    ...(warnings.length ? { warnings } : {}),
     reopened,
     sha256: sha256(r.bytes),
   };

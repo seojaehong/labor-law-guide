@@ -9,6 +9,7 @@ import { mdToHwpx } from '@/lib/md-hwpx';
 import { DEFAULT_LIMITS, makeDocxFromMarkdown, makeMeetingPptx, makeXlsxFromSpec } from '@/lib/office';
 import { registerFiles } from '../../tools/k-labor/groups/files.mjs';
 import * as H from '../../tools/k-labor/lib/hangul-kordoc.mjs';
+import { diffHwpStreams, readCfb, writeCfb } from '../../tools/k-labor/lib/hwp-native.mjs';
 
 // kordoc·@napi-rs/canvas 는 tools/k-labor 의존성이다. 없으면 이유를 남기고 건너뛴다 — `cd tools/k-labor && npm.cmd ci`
 let HAS = true;
@@ -37,6 +38,7 @@ const MD = ['# 합성 백서', '', '## Ⅰ. 배경', '', '본문 첫 문단입�
 let dir = '';
 const p = (n: string) => path.join(dir, n);
 const files = { hwpx: '', hwp: '', docx: '', pptx: '', xlsx: '' };
+const extra = { hwpColor: '', hwpSigned: '' };
 
 /** zip 안 한 파일을 고쳐 새 파일로 */
 async function patchZip(src: string, out: string, part: string, fn: (x: string) => string) {
@@ -58,6 +60,15 @@ beforeAll(async () => {
   const k = await H.loadKordoc();
   files.hwp = p('견본.hwp');
   fs.writeFileSync(files.hwp, await k.hwpxToHwp(x, { warnings: [] }));
+  // 빨강·초록 글자 모양이 든 hwp, 그리고 바로 고치기를 거절하는 hwp(머리에 전자 서명 표시) — 대체 경로 시험용
+  extra.hwpColor = p('색.hwp');
+  fs.writeFileSync(extra.hwpColor, await k.hwpxToHwp(new Uint8Array(fs.readFileSync(files.hwpx)), { warnings: [] }));
+  const signed = readCfb(new Uint8Array(fs.readFileSync(files.hwp)));
+  const fh = signed.streams.get('FileHeader')!.slice();
+  fh[36] |= 0x80;
+  signed.streams.set('FileHeader', fh);
+  extra.hwpSigned = p('서명표시.hwp');
+  fs.writeFileSync(extra.hwpSigned, writeCfb(signed));
 
   const d = await makeDocxFromMarkdown(MD, L);
   if (!d.ok) throw new Error(d.message);
@@ -158,15 +169,61 @@ describe.skipIf(!HAS)('files — 찾아 바꾸기·글자색', () => {
     expect(fs.readFileSync(p('after.md'), 'utf8')).not.toContain('센터');
     expect(again.ok).toBe(true);
   });
-  it('hwp: 서식 그대로 hwpx 로 옮겨 고침(기본) · saveAs hwp 는 HWP 5.x 로', async () => {
-    const a = await call('doc_replace', { file: files.hwp, replacements: [{ find: '【센터】', replace: '[센터]' }] });
+  it('hwp: 기본은 형식 변환 없이 바로 고침 — 본문 흐름만 바뀌고 쪽 수 그대로 · saveAs hwpx 는 옮겨 고침', async () => {
+    const args = { replacements: [{ find: '【센터】', replace: '[센터]' }] };
+    const a = await call('doc_replace', { file: files.hwp, ...args, outFile: p('바로.hwp') });
     expect(a.ok, a._raw).toBe(true);
-    expect(a.outKind).toBe('hwpx');
-    expect(a.converted).toBeTruthy();
-    const b = await call('doc_replace', { file: files.hwp, replacements: [{ find: '【센터】', replace: '[센터]' }], saveAs: 'hwp', outFile: p('저장.hwp') });
+    expect(a.outKind).toBe('hwp');
+    expect(a.method).toBeTruthy();
+    expect(a.converted).toBeUndefined();
+    expect(a.pages.before).toBe(a.pages.after);
+    const orig = new Uint8Array(fs.readFileSync(files.hwp));
+    const out = new Uint8Array(fs.readFileSync(p('바로.hwp')));
+    const d = diffHwpStreams(orig, out);
+    expect(d.removed).toEqual([]);
+    expect(d.added).toEqual([]);
+    expect(d.changed.every((n) => /^BodyText\/Section\d+$|^PrvText$/.test(n)), d.changed.join()).toBe(true);
+    // 바꾼 수는 hwpx 로 옮겨 고친 경로와 같다
+    const b = await call('doc_replace', { file: files.hwp, ...args, saveAs: 'hwpx' });
     expect(b.ok, b._raw).toBe(true);
-    expect(fs.readFileSync(p('저장.hwp')).subarray(0, 4).toString('hex')).toBe('d0cf11e0');
-    expect(Array.isArray(b.losses ?? [])).toBe(true);
+    expect(b.outKind).toBe('hwpx');
+    expect(b.converted).toBeTruthy();
+    expect(a.counts).toEqual(b.counts);
+    const again = await call('doc_read', { file: p('바로.hwp'), outFile: p('바로.md') });
+    expect(again.ok, again._raw).toBe(true);
+    const md = fs.readFileSync(p('바로.md'), 'utf8');
+    expect(md).not.toContain('【센터】');
+    expect(md).toContain('[센터]');
+    // 바꿀 글자가 없으면 원본 바이트 그대로
+    const none = await call('doc_replace', { file: files.hwp, replacements: [{ find: '없는글자', replace: 'x' }], outFile: p('그대로.hwp') });
+    expect(none.ok, none._raw).toBe(true);
+    expect(fs.readFileSync(p('그대로.hwp')).equals(fs.readFileSync(files.hwp))).toBe(true);
+  });
+  it('hwp: 글자색은 글자 모양 색만 바꿈 — DocInfo 하나만 바뀌고 바꾼 수는 hwpx 경로와 같음', async () => {
+    const a = await call('doc_replace', { file: extra.hwpColor, recolor: { allNonBlack: true }, outFile: p('검정.hwp') });
+    expect(a.ok, a._raw).toBe(true);
+    expect(a.outKind).toBe('hwp');
+    const d = diffHwpStreams(new Uint8Array(fs.readFileSync(extra.hwpColor)), new Uint8Array(fs.readFileSync(p('검정.hwp'))));
+    expect(d).toEqual({ changed: ['DocInfo'], removed: [], added: [] });
+    const b = await call('doc_replace', { file: extra.hwpColor, recolor: { allNonBlack: true }, saveAs: 'hwpx' });
+    expect(b.ok, b._raw).toBe(true);
+    expect(Object.keys(a.recolored)).toEqual(expect.arrayContaining(['#00B050', '#FF0000']));
+    expect(a.recolored).toEqual(b.recolored);
+    // 한 번 더 돌리면 바꿀 색이 없다
+    const c = await call('doc_replace', { file: p('검정.hwp'), recolor: { allNonBlack: true } });
+    expect(c.ok, c._raw).toBe(true);
+    expect(c.recolored).toEqual({});
+  });
+  it('hwp: 바로 고칠 수 없는 문서는 옮겨 고친 뒤 hwp 로 다시 쓰고 그 사실·쪽 수를 알림', async () => {
+    const r = await call('doc_replace', { file: extra.hwpSigned, replacements: [{ find: '【센터】', replace: '[센터]' }], outFile: p('왕복.hwp') });
+    expect(r.ok, r._raw).toBe(true);
+    expect(r.outKind).toBe('hwp');
+    expect(r.method).toBeUndefined();
+    expect(r.converted).toMatch(/다시 썼습니다/);
+    expect(r.warnings.some((w: string) => /바로 고치지 못해.*전자 서명/.test(w)), r._raw).toBe(true);
+    expect(typeof r.pages?.before).toBe('number');
+    expect(fs.readFileSync(p('왕복.hwp')).subarray(0, 4).toString('hex')).toBe('d0cf11e0');
+    expect(Array.isArray(r.losses ?? [])).toBe(true);
   });
   it('docx: 런 경계에 걸친 글자는 crossRun 으로 알리고, 빨강 → 검정', async () => {
     const r = await call('doc_replace', { file: files.docx, replacements: [{ find: '【센터】', replace: '' }], recolor: { allNonBlack: true } });
@@ -186,9 +243,9 @@ describe.skipIf(!HAS)('files — 찾아 바꾸기·글자색', () => {
   it('같은 입력이면 같은 바이트 — 실행 시각이 결과에 들어가지 않음(PC·원격 대조용)', async () => {
     for (const [k, f] of Object.entries(files)) {
       const args = { replacements: [{ find: '【센터】', replace: '[센터]' }], recolor: { allNonBlack: true } };
-      const a = await call('doc_replace', { file: f, ...args, outFile: p(`같음1-${k}${path.extname(f) === '.hwp' ? '.hwpx' : path.extname(f)}`) });
+      const a = await call('doc_replace', { file: f, ...args, outFile: p(`같음1-${k}${path.extname(f)}`) });
       await new Promise((r) => setTimeout(r, 2100)); // zip 날짜는 2초 단위
-      const b = await call('doc_replace', { file: f, ...args, outFile: p(`같음2-${k}${path.extname(f) === '.hwp' ? '.hwpx' : path.extname(f)}`) });
+      const b = await call('doc_replace', { file: f, ...args, outFile: p(`같음2-${k}${path.extname(f)}`) });
       expect(a.ok && b.ok, `${k}: ${a._raw} ${b._raw}`).toBe(true);
       expect(b.sha256, k).toBe(a.sha256);
     }

@@ -52,7 +52,7 @@
 | `doc_import_url` | `url` | `fileId`, `kind`, `bytes`, `sha256` | 작업자가 받는다. 형식은 내용으로 판정 |
 | `doc_read` | `fileId`, `maxRows?` | 마크다운 본문(상한 안) 또는 `resultFileId` | 본문이 크면 .md 파일로 내고 링크 |
 | `doc_preview` | `fileId`, `pages?`, `scale?` | 쪽마다 PNG 링크(최대 20쪽), `pageCount`, `via` | hwp·hwpx=rhwp, pdf=pdfjs, docx·pptx·xlsx=LibreOffice→pdf |
-| `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?` | `counts`, `crossRun`, `recolored`, `losses`, `sha256`, `resultFileId`, `downloadUrl` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf) |
+| `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf) |
 | `doc_download_link` | `fileId` | `downloadUrl`(GET, 수명 10분) | 다시 받기 |
 
 입력·출력 이름은 로컬판과 맞춘다(`file` 자리에 `fileId`). 에이전트 안내문 하나로 두 판을 다 쓰게 하려는 것이다.
