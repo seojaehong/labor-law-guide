@@ -44,16 +44,16 @@
 - **링크 가져오기**: 공개 https 링크를 주면 작업자가 내려받는다(지금 `doc_import url` 과 같은 규칙 — 자격 증명 든 URL 거절, 크기 상한).
 - **작은 파일 base64**: 요청 본문 상한 안에서만. 지금 64KB 라 사실상 막혀 있고, 파일 도구에 한해 올리면 Vercel 본문 한도 4.5MB 가 끝이다(§8-3).
 
-## 5. 원격 도구 (안)
+## 5. 원격 도구 (✓ = 만듦, 로그인 주소 `/api/mcp/files` 에만)
 
 | 도구 | 입력 | 출력 | 비고 |
 |---|---|---|---|
-| `doc_upload_link` | `name`, `bytes`(선언 크기) | `fileId`, `uploadUrl`(PUT, 수명 10분), `maxBytes` | 저장소 키는 창구에만 |
+| ✓ `doc_upload_link` | `name`, `bytes`(선언 크기, 상한 50MB) | `fileId`(`<uuid>.<형식>`), `uploadUrl`(PUT, 수명 15분, 크기 서명), `headers` | 저장소 키는 창구에만 |
 | `doc_import_url` | `url` | `fileId`, `kind`, `bytes`, `sha256` | 작업자가 받는다. 형식은 내용으로 판정 |
-| `doc_read` | `fileId`, `maxRows?` | 마크다운 본문(상한 안) 또는 `resultFileId` | 본문이 크면 .md 파일로 내고 링크 |
+| ✓ `doc_read` | `fileId`, `offset?`, `maxRows?` | 마크다운 본문 3만 자씩, 더 있으면 `nextOffset` | 길면 나눠 받는다 |
 | `doc_preview` | `fileId`, `pages?`, `scale?` | 쪽마다 PNG 링크(최대 20쪽), `pageCount`, `via` | hwp·hwpx=rhwp, pdf=pdfjs, docx·pptx·xlsx=LibreOffice→pdf |
-| `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?`, `previewPdf?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl`, 한글이면 `editorUrl`·`editorNote` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf). 보기용 pdf 는 `previewPdf:true` 일 때만 |
-| `doc_download_link` | `fileId` | `downloadUrl`(GET, 수명 10분), 한글이면 `editorUrl`(수명 15분) | 다시 받기(보관 1시간 안) |
+| ✓ `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?`, `previewPdf?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl`, 한글이면 `editorUrl`·`editorNote` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf). 보기용 pdf 는 `previewPdf:true` 일 때만 |
+| ✓ `doc_download_link` | `fileId`, `name?` | `downloadUrl`(GET, 수명 10분), 한글이면 `editorUrl`(수명 15분) | 다시 받기(보관 1시간 안) |
 | `doc_pdf` | `fileId` | 보기용 pdf 링크 | 편집기 링크를 못 쓸 때만(글꼴이 바뀐 근사본) |
 
 입력·출력 이름은 로컬판과 맞춘다(`file` 자리에 `fileId`). 에이전트 안내문 하나로 두 판을 다 쓰게 하려는 것이다.
@@ -100,22 +100,18 @@ Claude 앱 등은 .hwp 를 미리 보지 못한다. 그래서 한글 결과에�
 
 ## 8. 미해결 쟁점
 
-1. **저장소가 싱가포르 Supabase다.** 창구·작업자는 서울인데 고객 문서가 나라 밖에 잠깐이라도 놓인다. 안:
-   - (가) S3 서울 버킷 + 서명 URL — 작업자와 같은 리전·같은 계정, 수명 주기 규칙으로 자동 삭제.
-   - (나) Supabase 서울 리전 새 프로젝트 — 지금 코드 모양을 덜 바꾼다.
-   - (다) 그대로 둔다 — 개인정보 처리방침에 국외 이전을 적어야 하는지 검토 필요.
-   설계는 저장소를 `StorageAdapter{ signPut, signGet, delete }` 로 감싸 어느 쪽이든 끼우게 한다.
+1. **저장소 — 결정: S3 서울(사용자 261212).** `tools/k-labor/lib/s3-storage.mjs`(SDK 없이 SigV4 직접 서명, AWS 문서 예제 서명 3건과 같은 값으로 시험), 버킷·역할은 `infra/doc-files/template.yaml`(CloudFormation, 만들지 않음). 키는 `files/<로그인 식별자 해시>/<uuid>.<형식>` — 고객 파일 이름은 넣지 않는다. 자격 증명은 Vercel OIDC → IAM 역할(오래 가는 키 없음), 대안 고정 키.
 2. **vercel.json `regions: ["sin1"]` 과 라우트 `preferredRegion='icn1'` 이 다르다.** 라우트 설정이 이기는지는 배포 뒤 응답 머리줄(`x-vercel-id`)로 확인해야 한다(미실측). 리전은 바꾸지 않았다.
 3. **본문 상한.** 창구 64KB(우리 설정)·Vercel 4.5MB·Lambda 동기 응답 6MB. 파일은 서명 URL 로만 다니게 해서 세 한도를 모두 피한다.
 4. **시간.** 창구 60초, 작업자 90초. 25.9MB 백서 같은 큰 한글 파일의 쪽 그림은 넘을 수 있다 — `pages` 로 나눠 부르게 하고, 그래도 넘으면 작업 번호를 주고 나중에 묻는 방식(비동기)으로 바꾼다.
-5. **보관.** 올린 파일·결과 파일은 1시간 뒤 지운다(`RESULT_RETENTION_SEC`). 기존 `/api/cron/retention` 에 붙이거나 S3 수명 주기 규칙(하루 단위가 최소라 창구 청소를 함께 둔다).
-6. **인증 — 사용자 답 대기.** (1) 무인증 (2) 고정 키(`?key=`, 양정 사례 방식) (3) OAuth. 권고: 계산 도구는 지금처럼 무인증, **파일 도구만 OAuth(필요할 때 로그인)**. Claude 커넥터 요건: 401 + `WWW-Authenticate` resource_metadata, PKCE S256, 콜백 `https://claude.ai/api/mcp/auth_callback`, 토큰 응답 10초 안.
+5. **보관.** 올린 파일·결과 파일은 1시간 뒤 지운다(`RESULT_RETENTION_SEC`). 올릴 때마다 그 사람 칸을 쓸고, 하루 한 번 `/api/cron/doc-files-sweep` 이 전체를, S3 수명 규칙(1일)이 안전망.
+6. **인증 — 결정: 파일 도구만 OAuth(사용자 261212).** `/api/mcp/mcp` 는 그대로 무인증. 로그인 주소 `/api/mcp/files` 에 계산 도구 + 파일 도구. 토큰이 없으면 401 + `WWW-Authenticate: Bearer resource_metadata=…`. 인가 서버는 이 사이트가 상태 없이(서명 토큰) 맡는다: 동적 등록, PKCE S256 필수, 로그인은 메일로 받은 6자리 코드(Resend), `DOC_FILES_ALLOWED_EMAILS` 로 허용한 주소만. access 1시간·refresh 30일. 주소를 둘로 나눈 까닭과 한계는 `infra/doc-files/README.md`.
 
 ## 9. 에이전트별 온보딩
 
 | 방식 | 대상 | 한 줄 |
 |---|---|---|
-| 원격 MCP URL | Claude(듀엣·claude.ai 커스텀 커넥터) 등 streamable HTTP 를 받는 에이전트 | `https://<도메인>/api/mcp/mcp` |
+| 원격 MCP URL | Claude(듀엣·claude.ai 커스텀 커넥터) 등 streamable HTTP 를 받는 에이전트 | 계산·서식 `https://yellowenvelope.kr/api/mcp/mcp`(로그인 없음) · 문서 파일까지 `https://yellowenvelope.kr/api/mcp/files`(로그인) |
 | stdio | PC 에서 도는 에이전트 | `npx -y k-labor mcp --groups files,office,hangul` |
 | CLI | 셸만 있는 에이전트 | `npx -y k-labor call doc_replace args.json --groups files` |
 
@@ -124,7 +120,7 @@ Claude 앱 등은 .hwp 를 미리 보지 못한다. 그래서 한글 결과에�
 ## 10. 순서 (배포 없이 할 수 있는 것부터)
 
 1. ✓ `dist/files` 묶음 + 작업자 `doc.*` op(`lib/doc-jobs.mjs` 를 PC 판과 같이 씀). 작업자 HTTP 서버로 돌린 결과와 PC CLI 결과의 sha256 이 같음(`tools/convert-worker/test/doc-jobs.test.mjs`). Docker 이미지 빌드·Lambda 실행은 아직.
-2. 창구 원격 도구 + `StorageAdapter`(시험용 메모리 저장소) + 시험.
+2. ✓ 창구 원격 도구(`lib/remote-files.mjs`: doc_upload_link·doc_read·doc_replace·doc_download_link) + S3 서울 저장소 + 시험. 진짜 작업자 `runJob` 과 loopback 저장소로 올림→읽기→hwp 고치기 왕복.
 3. 같음 시험(§7).
-4. 인증(§8-6 답 뒤).
-5. 배포·저장소·키 — 사용자 승인 뒤.
+4. ✓ 인증(§8-6). `src/lib/mcp/oauth.ts`, `/api/oauth/*`, `/.well-known/oauth-*`, `/api/mcp/files`. 시험은 메타데이터→등록→메일→코드→토큰→도구 목록까지.
+5. 배포·저장소·키 — 사용자 승인 뒤. 순서는 `infra/doc-files/README.md`.

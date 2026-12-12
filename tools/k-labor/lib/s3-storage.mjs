@@ -8,7 +8,7 @@
 //
 // 자격 증명은 두 가지 중 하나(credentials() 가 돌려준다):
 //   (권장) Vercel OIDC → IAM 역할(AssumeRoleWithWebIdentity). 오래 가는 키가 없다. 임시 자격 증명으로 만든
-//          서명 주소는 그 자격 증명이 끝나면 같이 끝난다(수명 1시간, 링크 수명 15분보다 길다).
+//          서명 주소는 그 자격 증명이 끝나면 같이 끝난다(수명 1시간, 20분 남으면 새로 받는다 — 링크 수명 15분보다 길게).
 //   (대안) 고정 접근 키 — 이 버킷만 쓰는 IAM 사용자.
 // 버킷·역할 만들기는 infra/doc-files/ 의 CloudFormation 과 안내서를 본다. 여기서는 AWS 에 닿지 않는다(시험은 가짜 fetch).
 import crypto from 'node:crypto';
@@ -99,13 +99,14 @@ const xmlText = (xml, tag) => [...xml.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)<
 const xmlUnescape = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
 /**
- * Vercel OIDC 토큰으로 IAM 역할을 맡는다(서명 없는 STS 호출). 끝나기 5분 전까지 같은 자격 증명을 쓴다.
+ * Vercel OIDC 토큰으로 IAM 역할을 맡는다(서명 없는 STS 호출). 끝나기 20분 전까지 같은 자격 증명을 쓴다 —
+ * 임시 자격 증명으로 만든 서명 주소는 그 자격 증명과 함께 끝나므로, 가장 긴 링크(15분)보다 넉넉히 남았을 때만 다시 쓴다.
  * getToken() = 요청의 x-vercel-oidc-token 또는 VERCEL_OIDC_TOKEN.
  */
 export function webIdentityCredentials({ roleArn, region, getToken, fetchImpl = fetch, sessionName = 'k-labor-doc-files', now = () => Date.now() }) {
   let cached = null;
   return async () => {
-    if (cached && cached.expiresAt - now() > 5 * 60_000) return cached;
+    if (cached && cached.expiresAt - now() > 20 * 60_000) return cached;
     const token = await getToken();
     if (!token) throw new Error('OIDC 토큰이 없습니다');
     const q = new URLSearchParams({

@@ -95,7 +95,7 @@ describe('s3Storage', () => {
     expect(await s.head('files/a/x')).toEqual({ bytes: 77 });
     expect(await s.head('files/a/none')).toBeNull();
   });
-  it('OIDC 로 역할 맡기 — 한 번 받아 끝나기 5분 전까지 다시 쓴다', async () => {
+  it('OIDC 로 역할 맡기 — 한 번 받아 끝나기 20분 전까지 다시 쓴다(링크 15분이 자격 증명보다 먼저 끝나게)', async () => {
     let t = Date.parse('2026-12-12T05:00:00Z');
     const urls: string[] = [];
     const fetchImpl = (async (url: string) => {
@@ -106,9 +106,9 @@ describe('s3Storage', () => {
     }) as unknown as typeof fetch;
     const get = webIdentityCredentials({ roleArn: 'arn:aws:iam::123456789012:role/r', region: 'ap-northeast-2', getToken: async () => 'oidc.jwt', fetchImpl, now: () => t });
     expect((await get()).accessKeyId).toBe('ASIA1');
-    t += 50 * 60_000;
+    t += 39 * 60_000;
     expect((await get()).accessKeyId).toBe('ASIA1');
-    t += 6 * 60_000;
+    t += 2 * 60_000;
     expect((await get()).accessKeyId).toBe('ASIA2');
     const u = new URL(urls[0]);
     expect(u.host).toBe('sts.ap-northeast-2.amazonaws.com');

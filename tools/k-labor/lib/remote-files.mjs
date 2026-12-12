@@ -89,7 +89,7 @@ function workerFail(r, extra = {}) {
 }
 
 /**
- * @param {*} server McpServer(또는 registerTool 을 가진 대리)
+ * @param {*} server McpServer(또는 registerTool 을 가진 얇은 중계)
  * @param {{
  *   storage: { signPut, signPutForWorker, signGet, head, deleteObject, sweep? },
  *   runJob: (body: object) => Promise<any>,
