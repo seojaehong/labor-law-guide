@@ -53,7 +53,10 @@ export default function HwpToolClient() {
     if (fileRef.current) fileRef.current.value = '';
     setBusy(true); setMsg(null);
     try {
-      const { HwpEditDoc } = await import('@/lib/hwp/hwp-doc');
+      const { HwpEditDoc, editLimitBytesHere, tooBigMessage } = await import('@/lib/hwp/hwp-doc');
+      const limit = editLimitBytesHere();
+      // 다 읽기 전에 크기부터 본다 — 큰 파일을 메모리에 올리지 않게
+      if (f.size > limit) throw new Error(tooBigMessage(limit));
       const bytes = new Uint8Array(await f.arrayBuffer());
       const doc = await HwpEditDoc.open(bytes);
       original.current = bytes;

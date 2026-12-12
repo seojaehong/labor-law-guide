@@ -102,8 +102,8 @@ afterAll(() => {
 });
 
 describe('files — 등록', () => {
-  it('도구 4개, 모두 annotations 네 칸', () => {
-    expect(tools.map((t) => t.name)).toEqual(['doc_import', 'doc_read', 'doc_preview', 'doc_replace']);
+  it('도구 5개, 모두 annotations 네 칸', () => {
+    expect(tools.map((t) => t.name)).toEqual(['doc_import', 'doc_read', 'doc_preview', 'doc_pdf', 'doc_replace']);
     for (const t of tools) expect(Object.keys(t.cfg.annotations ?? {}).sort()).toEqual(['destructiveHint', 'idempotentHint', 'openWorldHint', 'readOnlyHint']);
   });
 });
@@ -275,5 +275,27 @@ describe.skipIf(!HAS || !CANVAS)('files — 쪽 그림', () => {
   it('없는 쪽은 거절, 같은 폴더에 다시 그리면 덮어쓰지 않음', async () => {
     expect((await call('doc_preview', { file: files.hwpx, pages: [99] })).error).toMatch(/없는 쪽/);
     expect((await call('doc_preview', { file: files.hwpx, outDir: p('pages') })).ok).toBe(false);
+  });
+  it('보기용 pdf — 쪽 수가 같고, 글꼴 안내가 문서 정보에 남고, 두 번 만들어도 같다', async () => {
+    const a = await call('doc_pdf', { file: files.hwpx, outFile: p('view-a.pdf') });
+    expect(a.ok, a._raw).toBe(true);
+    const pdf = fs.readFileSync(a.outFile);
+    expect(pdf.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    const { PDFDocument } = await import('pdf-lib');
+    const doc = await PDFDocument.load(pdf);
+    expect(doc.getPageCount()).toBe(a.pageCount);
+    expect(doc.getSubject() ?? '').toMatch(/나눔/);
+    const b = await call('doc_pdf', { file: files.hwpx, outFile: p('view-b.pdf') });
+    expect(b.sha256).toBe(a.sha256);
+    expect((await call('doc_pdf', { file: files.docx })).ok).toBe(false);
+  });
+  it('찾아 바꾸기는 보기용 pdf 를 기본으로 만들지 않고, previewPdf:true 일 때만 옆에 쓴다', async () => {
+    const off = await call('doc_replace', { file: files.hwpx, replacements: [{ find: '【센터】', replace: '' }], outFile: p('nopdf.hwpx') });
+    expect(off.ok, off._raw).toBe(true);
+    expect(off.previewFile).toBeUndefined();
+    const on = await call('doc_replace', { file: files.hwpx, replacements: [{ find: '【센터】', replace: '' }], outFile: p('withpdf.hwpx'), previewPdf: true });
+    expect(on.ok, on._raw).toBe(true);
+    expect(on.previewFile).toBe(p('withpdf.preview.pdf'));
+    expect(on.previewPages).toBeGreaterThan(0);
   });
 });

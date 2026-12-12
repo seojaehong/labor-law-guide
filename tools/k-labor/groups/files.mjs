@@ -12,10 +12,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DOC_KINDS, EXT, sniffKind } from '../lib/doc-desk.mjs';
 import { FONT_NOTE } from '../lib/doc-preview.mjs';
-import { RRN_STOP, docPreviewJob, docReadJob, docReplaceJob } from '../lib/doc-jobs.mjs';
+import { RRN_STOP, docPdfJob, docPreviewJob, docReadJob, docReplaceJob } from '../lib/doc-jobs.mjs';
 import { argsLookLikeRrn, text, writeNew } from '../lib/common.mjs';
 
-export const filesLocalOnly = ['doc_import', 'doc_read', 'doc_preview', 'doc_replace'];
+export const filesLocalOnly = ['doc_import', 'doc_read', 'doc_preview', 'doc_replace', 'doc_pdf'];
 export const filesTools = [...filesLocalOnly];
 
 const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
@@ -58,6 +58,24 @@ function writeOut(bytes, { outFile, src, tag, ext }) {
     if (writeNew(o, bytes)) return { file: o };
   }
   return { error: EXISTS };
+}
+
+/** 보기용 pdf 를 결과 파일 옆에 「이름.preview.pdf」(있으면 -2, -3 …)로 쓴다 */
+function writePreview(bytes, mainFile) {
+  const base = path.join(path.dirname(mainFile), `${path.basename(mainFile, path.extname(mainFile))}.preview`);
+  for (let i = 1; i < 1000; i++) {
+    const o = `${base}${i === 1 ? '' : `-${i}`}.pdf`;
+    if (writeNew(o, bytes)) return o;
+  }
+  return null;
+}
+
+/** 고치기 결과의 preview 를 파일로 — 응답에는 경로·쪽 수·표시만(바이트는 넣지 않음) */
+function previewOut(preview, mainFile) {
+  if (!preview) return {};
+  if (!preview.ok) return { previewError: preview.error };
+  const file = writePreview(preview.bytes, mainFile);
+  return file ? { previewFile: file, previewPages: preview.pageCount, previewNote: preview.note } : { previewError: EXISTS };
 }
 
 function decodeBase64(s) {
@@ -204,6 +222,30 @@ export function registerFiles(server) {
   );
 
   server.registerTool(
+    'doc_pdf',
+    {
+      title: '한글 문서 보기용 pdf 만들기',
+      description:
+        '한글(hwp·hwpx)을 쪽 그대로 그린 보기용 pdf 를 새 파일로 쓴다. 휴대폰·앱처럼 한글 파일을 바로 못 여는 곳에서 보게 할 때 쓴다(원본은 그대로). ' +
+        `${FONT_NOTE} 이 사실은 pdf 문서 정보(주제·키워드)에도 남긴다. 그림 부품(@napi-rs/canvas)이 없으면 만들지 못한다고 돌려준다.`,
+      inputSchema: {
+        file: z.string().max(1000).describe('한글 문서 경로(hwp·hwpx)'),
+        outFile: z.string().max(1000).optional().describe('pdf 경로(비우면 원본 옆 「이름.preview.pdf」)'),
+      },
+      annotations: WRITES,
+    },
+    async (a) => {
+      const f = await readDoc(a.file);
+      if (typeof f === 'string') return fail(f);
+      const r = await docPdfJob(f.bytes, { title: path.basename(f.path) });
+      if (!r.ok) return fail(r.error, { kind: f.kind });
+      const w = writeOut(r.bytes, { outFile: a.outFile, src: f.path, tag: 'preview', ext: '.pdf' });
+      if (w.error) return fail(w.error);
+      return text({ ok: true, file: f.path, kind: f.kind, outFile: w.file, pageCount: r.pageCount, note: r.note, sha256: r.sha256 });
+    },
+  );
+
+  server.registerTool(
     'doc_replace',
     {
       title: '문서 찾아 바꾸기·글자색 바꾸기·저장',
@@ -213,7 +255,7 @@ export function registerFiles(server) {
         'hwp 는 형식 변환 없이 hwp 그대로 바로 고친다(글자 모양 색·문단 글자만 바꾸고 나머지 바이트는 그대로, 쪽 수를 pages 로 맞춰 봄). ' +
         '바로 고칠 수 없는 hwp 는 hwpx 로 옮겨 고친 뒤 hwp 로 다시 쓰고 그 사실과 쪽 수·요약정보 변화를 warnings 에 적는다. saveAs:"hwpx" 면 hwpx 로 낸다. ' +
         '변경 내용 추적·배포용 hwp 는 고치지 않고 이유를 돌려준다. 글자 모양이 갈라진 곳에 걸쳐 못 바꾼 글자는 crossRun 에, 바꾼 수는 counts 에 적는다. ' +
-        '결과 파일을 다시 열어 확인한 뒤 ok 를 낸다.',
+        '결과 파일을 다시 열어 확인한 뒤 ok 를 낸다. 한글 파일을 열 수 없는 화면에서 보여 줘야 하면 previewPdf:true 로 보기용 pdf 를 옆에 함께 쓴다(previewFile).',
       inputSchema: {
         file: z.string().max(1000).describe('문서 경로(hwp·hwpx·docx·pptx·xlsx)'),
         replacements: z.array(z.object({ find: z.string().min(1).max(2000), replace: z.string().max(4000) })).max(500).optional().describe('찾아 바꾸기(모든 자리)'),
@@ -226,6 +268,7 @@ export function registerFiles(server) {
           .optional(),
         saveAs: z.enum(['hwpx', 'hwp', 'docx', 'pptx', 'xlsx']).optional().describe('저장 형식(기본은 원본과 같은 형식, hwp 원본을 hwpx 로 내려면 "hwpx")'),
         outFile: z.string().max(1000).optional().describe('결과 경로(비우면 원본 옆 「이름.edited」)'),
+        previewPdf: z.boolean().optional().describe('한글 결과의 보기용 pdf 를 함께 쓸지(기본 false). 한글 파일을 열 수 없는 화면에서 보여 줄 때만 켠다. 글꼴이 바뀐 근사본이다'),
       },
       annotations: WRITES,
     },
@@ -234,7 +277,7 @@ export function registerFiles(server) {
       if (!a.replacements?.length && !a.recolor) return fail('replacements 나 recolor 중 하나는 주세요.');
       const f = await readDoc(a.file);
       if (typeof f === 'string') return fail(f);
-      const r = await docReplaceJob(f.bytes, { replacements: a.replacements, recolor: a.recolor, saveAs: a.saveAs });
+      const r = await docReplaceJob(f.bytes, { replacements: a.replacements, recolor: a.recolor, saveAs: a.saveAs, previewPdf: a.previewPdf ?? false, title: path.basename(a.outFile || f.path) });
       if (!r.ok) return fail(r.error, omit(r, ['ok', 'code', 'error']));
       const w = writeOut(r.bytes, { outFile: a.outFile, src: f.path, tag: 'edited', ext: EXT[r.outKind] });
       if (w.error) {
@@ -242,7 +285,7 @@ export function registerFiles(server) {
         const wantHwpx = a.outFile && !a.saveAs && path.extname(a.outFile).toLowerCase() === '.hwpx' && r.outKind === 'hwp';
         return fail(wantHwpx ? `${w.error} hwpx 로 내려면 saveAs: "hwpx" 를 함께 주세요.` : w.error);
       }
-      return text({ ok: true, file: f.path, kind: f.kind, outFile: w.file, ...omit(r, ['ok', 'bytes', 'kind']) });
+      return text({ ok: true, file: f.path, kind: f.kind, outFile: w.file, ...omit(r, ['ok', 'bytes', 'kind', 'preview']), ...previewOut(r.preview, w.file) });
     },
   );
 }

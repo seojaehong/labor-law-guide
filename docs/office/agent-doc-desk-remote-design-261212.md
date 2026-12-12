@@ -52,10 +52,23 @@
 | `doc_import_url` | `url` | `fileId`, `kind`, `bytes`, `sha256` | 작업자가 받는다. 형식은 내용으로 판정 |
 | `doc_read` | `fileId`, `maxRows?` | 마크다운 본문(상한 안) 또는 `resultFileId` | 본문이 크면 .md 파일로 내고 링크 |
 | `doc_preview` | `fileId`, `pages?`, `scale?` | 쪽마다 PNG 링크(최대 20쪽), `pageCount`, `via` | hwp·hwpx=rhwp, pdf=pdfjs, docx·pptx·xlsx=LibreOffice→pdf |
-| `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf) |
-| `doc_download_link` | `fileId` | `downloadUrl`(GET, 수명 10분) | 다시 받기 |
+| `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?`, `previewPdf?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl`, 한글이면 `editorUrl`·`editorNote` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf). 보기용 pdf 는 `previewPdf:true` 일 때만 |
+| `doc_download_link` | `fileId` | `downloadUrl`(GET, 수명 10분), 한글이면 `editorUrl`(수명 15분) | 다시 받기(보관 1시간 안) |
+| `doc_pdf` | `fileId` | 보기용 pdf 링크 | 편집기 링크를 못 쓸 때만(글꼴이 바뀐 근사본) |
 
 입력·출력 이름은 로컬판과 맞춘다(`file` 자리에 `fileId`). 에이전트 안내문 하나로 두 판을 다 쓰게 하려는 것이다.
+
+### 5-1. 「일의 무늬 편집기에서 열기」 링크 (사용자 제안, 261212)
+
+Claude 앱 등은 .hwp 를 미리 보지 못한다. 그래서 한글 결과에는 사이트의 `/hwp-editor` 를 여는 링크를 함께 준다. pdf 를 같이 만드는 방식(글꼴이 바뀐 근사본)은 링크를 못 쓸 때의 대체로 낮췄다.
+
+- **모양**: `https://<사이트>/hwp-editor#open=<서명 GET 주소>&name=<파일 이름>`. 서명 주소를 `#` 뒤에 둔다 — 브라우저가 사이트 서버로 보내지 않으므로 Vercel 접속 기록·Referer 에 남지 않는다. 편집기는 읽자마자 주소창에서 지운다(`history.replaceState`).
+- **편집기 쪽**(`src/lib/hwp/open-link.ts`, `HwpEditorClient.tsx`): 허용 호스트(`NEXT_PUBLIC_HWP_OPEN_HOSTS`, 쉼표 구분, 정확히 같은 이름만 — 와일드카드 없음)의 https 주소만 받는다. 비어 있으면 링크 열기는 꺼져 있고 안내만 한다. 받을 때 쿠키·Referer 를 보내지 않고(`credentials:'omit'`, `referrerPolicy:'no-referrer'`) 다른 곳으로 넘기는 응답은 거절한다(`redirect:'error'`). 크기 한도는 `Content-Length` 와 받는 도중 모두 본다. 받은 파일은 이 브라우저에서만 편집하고, 저장은 지금처럼 내려받기다.
+- **창구 쪽**(`tools/k-labor/lib/doc-links.mjs`): 저장소 키는 `results/<무작위 uuid>.<형식>` — 고객 파일 이름을 넣지 않는다. 이름은 내려받기 서명의 Content-Disposition 과 `#name=` 에만. 수명: 내려받기 10분, 편집기 15분. 결과는 1시간 보관 뒤 지우고, 그 안에는 `doc_download_link` 로 링크를 다시 받는다. 편집기 한도를 넘는 결과에는 편집기 링크를 주지 않는다.
+- **노출 범위**: 링크를 가진 사람은 수명 동안 파일을 받을 수 있다(서명 주소의 성질). 그래서 수명을 짧게, 키를 추측 불가로, 버킷을 비공개·목록 금지로 둔다. 링크는 에이전트 대화에 남으므로 만료 뒤에는 쓸모가 없어야 한다. 한 번만 쓰는 링크가 필요하면 창구가 토큰을 받아 서명 주소로 넘기는 방식(창구 경유)으로 바꿀 수 있다 — 본문이 Vercel 을 거치지 않게 302 로만 넘긴다.
+- **CORS**: 편집기가 `fetch` 로 받으므로 저장소가 사이트 출처에 GET 을 허용해야 한다. S3 라면 버킷 CORS 에 `AllowedOrigins:["https://yellowenvelope.kr"]`, `AllowedMethods:["GET"]`, `AllowedHeaders:[]`, `ExposeHeaders:["Content-Length"]`, `MaxAgeSeconds:600`. Supabase Storage 는 서명 주소에 CORS 를 열어 두는지 배포 전에 확인한다(미실측). 사이트 CSP 에는 `connect-src` 가 없어(261212 확인) 따로 열 것은 없다.
+- **크기**: 편집기 한도를 20MB → **컴퓨터 64MB, 휴대폰·메모리 4GB 이하 기기 32MB** 로 올렸다(`src/lib/hwp/limits.ts`). rhwp 는 파일 크기의 약 4.5배를 메모리로 쓴다(Node 측정: 32MB hwpx → +161MB, 59MB → +269MB, 여는 데 0.2~0.3초). 25.9MB 백서는 두 기기 모두 열린다. 브라우저 편집기는 파일을 서버로 올리지 않으므로 Vercel 본문 한도(4.5MB)와 상관없다. 쓸데없던 사본 한 벌(`bytes.slice()`)도 뺐다 — `@rhwp/editor` 전달 모듈이 이미 사본을 떠서 넘긴다.
+- **휴대폰**: 휴대폰 한도를 넘는 결과에는 `editorNote` 로 컴퓨터에서 열라고 알린다. 좁은 화면 편집이 불편하다는 안내는 페이지에 이미 있다.
 
 ## 6. 작업자 확장
 
@@ -95,7 +108,7 @@
 2. **vercel.json `regions: ["sin1"]` 과 라우트 `preferredRegion='icn1'` 이 다르다.** 라우트 설정이 이기는지는 배포 뒤 응답 머리줄(`x-vercel-id`)로 확인해야 한다(미실측). 리전은 바꾸지 않았다.
 3. **본문 상한.** 창구 64KB(우리 설정)·Vercel 4.5MB·Lambda 동기 응답 6MB. 파일은 서명 URL 로만 다니게 해서 세 한도를 모두 피한다.
 4. **시간.** 창구 60초, 작업자 90초. 25.9MB 백서 같은 큰 한글 파일의 쪽 그림은 넘을 수 있다 — `pages` 로 나눠 부르게 하고, 그래도 넘으면 작업 번호를 주고 나중에 묻는 방식(비동기)으로 바꾼다.
-5. **보관.** 올린 파일은 기본 1시간 뒤 지운다(안). 기존 `/api/cron/retention` 에 붙인다.
+5. **보관.** 올린 파일·결과 파일은 1시간 뒤 지운다(`RESULT_RETENTION_SEC`). 기존 `/api/cron/retention` 에 붙이거나 S3 수명 주기 규칙(하루 단위가 최소라 창구 청소를 함께 둔다).
 6. **인증 — 사용자 답 대기.** (1) 무인증 (2) 고정 키(`?key=`, 양정 사례 방식) (3) OAuth. 권고: 계산 도구는 지금처럼 무인증, **파일 도구만 OAuth(필요할 때 로그인)**. Claude 커넥터 요건: 401 + `WWW-Authenticate` resource_metadata, PKCE S256, 콜백 `https://claude.ai/api/mcp/auth_callback`, 토큰 응답 10초 안.
 
 ## 9. 에이전트별 온보딩

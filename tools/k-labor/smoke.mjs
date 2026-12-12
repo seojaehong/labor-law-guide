@@ -229,6 +229,7 @@ const ANN = {
   doc_read: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   doc_preview: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   doc_replace: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  doc_pdf: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
   ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision', 'get_three_tier_comparison', 'get_law_hierarchy', 'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
@@ -241,7 +242,7 @@ const ANN = {
 }
 // 이 판에서 더한 도구 8개 + 사이트 도구 7개(groups/more) — 「대신·대행·대리」도 함께 막는다
 const NOSA_TOOLS = ['assess_labor_council', 'check_council_meeting', 'make_labor_council_forms', 'make_council_meeting_docs', 'make_council_election_docs', 'check_council_rules', 'record_council_history', 'export_council_vault', 'import_council_minutes', 'make_council_rules_comparison'];
-const NEW_TOOLS = ['calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance', 'calc_annual_leave', 'settle_leave_on_exit', 'calc_retirement_tax', 'list_employer_duties', 'make_hwpx_from_markdown', 'stamp_exhibit_pdf', 'edit_hwpx_text', 'read_hwp_as_markdown', 'fill_hwp_form', 'patch_hwp_from_markdown', 'check_prose', 'check_norms', 'check_semantic', 'check_rhetoric', 'check_rewrite', 'list_hr_forms', 'check_hr_form', 'make_hr_form', 'inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx', 'extract_pptx', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'make_docx_from_markdown', 'make_docx_from_markdown_bytes', 'extract_docx', 'extract_docx_bytes', 'make_tbm_pptx', 'make_tbm_pptx_bytes', 'make_broadcast_pptx', 'make_broadcast_pptx_bytes', 'make_education_pptx', 'make_education_pptx_bytes', 'doc_import', 'doc_read', 'doc_preview', 'doc_replace', ...MORE_TOOLS, ...NOSA_TOOLS];
+const NEW_TOOLS = ['calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance', 'calc_annual_leave', 'settle_leave_on_exit', 'calc_retirement_tax', 'list_employer_duties', 'make_hwpx_from_markdown', 'stamp_exhibit_pdf', 'edit_hwpx_text', 'read_hwp_as_markdown', 'fill_hwp_form', 'patch_hwp_from_markdown', 'check_prose', 'check_norms', 'check_semantic', 'check_rhetoric', 'check_rewrite', 'list_hr_forms', 'check_hr_form', 'make_hr_form', 'inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx', 'extract_pptx', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'make_docx_from_markdown', 'make_docx_from_markdown_bytes', 'extract_docx', 'extract_docx_bytes', 'make_tbm_pptx', 'make_tbm_pptx_bytes', 'make_broadcast_pptx', 'make_broadcast_pptx_bytes', 'make_education_pptx', 'make_education_pptx_bytes', 'doc_import', 'doc_read', 'doc_preview', 'doc_replace', 'doc_pdf', ...MORE_TOOLS, ...NOSA_TOOLS];
 const NEW_WORDS = [...WORDS, '대신', '대행', '대리'];
 const bannedNew = (s) => (banned ? banned.bannedHits(s, NEW_WORDS) : []);
 // 공식 서식 칸 이름(「대리인」 등, banned.FORM_FIELD_NAMES)을 그대로 받거나 찍는 도구 — 칸 이름만 걸지 않는다(D5 261126)
@@ -789,6 +790,10 @@ if (tools.includes('doc_replace') && tools.includes('make_hwpx_from_markdown')) 
   check(`files 가져오기 ${im.kind} ${im.bytes}B`, im.ok && im.kind === 'hwpx' && fs.existsSync(im.file));
   const rp = im.ok ? await callNew('doc_replace', { file: im.file, replacements: [{ find: '【센터】', replace: '' }], recolor: { allNonBlack: true } }) : {};
   check(`files 찾아 바꾸기 ${rp.counts?.[0]?.replaced}곳 · 다시 열림`, rp.ok && rp.counts?.[0]?.replaced === 2 && rp.reopened === true);
+  check('files 보기용 pdf 는 기본으로 안 만든다', rp.ok && !('previewFile' in rp) && !('previewError' in rp));
+  // 보기용 pdf(그림 부품이 있으면) — 없으면 이유를 error 로
+  const pd = rp.ok ? await callNew('doc_pdf', { file: rp.outFile }) : {};
+  check(`files 보기용 pdf ${pd.ok ? `${pd.pageCount}쪽` : pd.error}`, pd.ok ? fs.readFileSync(pd.outFile).subarray(0, 5).toString('latin1') === '%PDF-' : !!pd.error);
   const rd = rp.ok ? await callNew('doc_read', { file: rp.outFile }) : {};
   check('files 읽기 — 바꾼 글자 없음', rd.ok && !fs.readFileSync(rd.outFile, 'utf8').includes('센터'));
   const pv = rp.ok ? await callNew('doc_preview', { file: rp.outFile }) : {};

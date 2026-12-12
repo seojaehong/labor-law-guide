@@ -7,11 +7,11 @@
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 파일의 글에 쓰지 않는다.
 import crypto from 'node:crypto';
 import { DOC_KINDS, EXT, editDocument, hwpHasViewText, readAsMarkdown, sniffKind } from './doc-desk.mjs';
-import { FONT_NOTE, hangulPageCount, officeToPdf, renderHangulPages, renderPdfPages } from './doc-preview.mjs';
+import { FONT_NOTE, PREVIEW_PDF_NOTE, hangulPageCount, officeToPdf, renderHangulPages, renderHangulPdf, renderPdfPages } from './doc-preview.mjs';
 import { diffHwpStreams } from './hwp-native.mjs';
 import { argsLookLikeRrn, newRrnNumbers } from './common.mjs';
 
-export { DOC_KINDS, EXT, FONT_NOTE, sniffKind };
+export { DOC_KINDS, EXT, FONT_NOTE, PREVIEW_PDF_NOTE, sniffKind };
 export const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
 export const VIEW_TEXT_STOP =
   '변경 내용 추적 또는 배포용으로 저장된 한글 문서라 고치지 않았습니다. 고치면 숨은 원문과 화면 글자가 어긋날 수 있습니다. 한글에서 변경 내용을 반영(또는 배포용 해제)하고 hwpx 로 저장해 다시 주세요.';
@@ -79,10 +79,29 @@ export async function docPreviewJob(bytes, { pages, scale, maxPages: wantMax = 2
 }
 
 /**
- * 찾아 바꾸기·글자색 바꾸기. 고친 바이트를 다시 열어 확인한 뒤에만 ok.
- * 돌려줌 {ok, kind, outKind, bytes, counts, recolored?, crossRun?, crossRunNote?, notFound?, method?, converted?, pages?, losses?, warnings?, reopened, sha256}
+ * 한글(hwp·hwpx) → 보기용 pdf. 휴대폰·앱처럼 한글 파일을 못 여는 곳에서 결과를 보게 한다(원본은 그대로 한글).
+ * 돌려줌 {ok, kind, bytes, pageCount, note, sha256} — 글꼴은 나눔고딕으로 바꿔 그려 쪽 나눔이 한글과 다를 수 있다(note·pdf 문서 정보에 남김)
  */
-export async function docReplaceJob(bytes, { replacements, recolor, saveAs } = {}) {
+export async function docPdfJob(bytes, { title } = {}) {
+  const k = await docKind(bytes);
+  if (!k.ok) return k;
+  if (k.kind !== 'hwp' && k.kind !== 'hwpx') return fail('UNSUPPORTED_INPUT', '보기용 pdf 는 한글(hwp·hwpx)만 만듭니다. 워드·파워포인트·엑셀은 doc_preview 로 쪽 그림을 보세요.', { kind: k.kind });
+  let r;
+  try {
+    r = await renderHangulPdf(bytes, { title });
+  } catch (e) {
+    return fail(/쪽까지 만듭니다/.test(msg(e)) ? 'INVALID_ARGS' : 'PREVIEW_UNAVAILABLE', `보기용 pdf 를 만들지 못했습니다: ${msg(e)}`, { kind: k.kind });
+  }
+  if (!r) return fail('PREVIEW_UNAVAILABLE', '그림 부품(@napi-rs/canvas)이 없어 보기용 pdf 를 만들지 못했습니다.', { kind: k.kind });
+  return { ok: true, kind: k.kind, bytes: r.bytes, pageCount: r.pageCount, note: PREVIEW_PDF_NOTE, sha256: sha256(r.bytes) };
+}
+
+/**
+ * 찾아 바꾸기·글자색 바꾸기. 고친 바이트를 다시 열어 확인한 뒤에만 ok.
+ * 돌려줌 {ok, kind, outKind, bytes, counts, recolored?, crossRun?, crossRunNote?, notFound?, method?, converted?, pages?, losses?, warnings?, reopened, sha256, preview?}
+ * preview(한글 결과, previewPdf 를 켰을 때) = {ok, bytes, pageCount, note, sha256} 또는 {ok:false, error}
+ */
+export async function docReplaceJob(bytes, { replacements, recolor, saveAs, previewPdf = false, title } = {}) {
   if (argsLookLikeRrn({ replacements })) return fail('INVALID_ARGS', RRN_STOP);
   if (!replacements?.length && !recolor) return fail('INVALID_ARGS', 'replacements 나 recolor 중 하나는 주세요.');
   if (recolor && !recolor.allNonBlack && !recolor.from?.length) return fail('INVALID_ARGS', 'recolor 에 from 색이나 allNonBlack:true 를 주세요.');
@@ -143,5 +162,12 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs } = {
     ...(warnings.length ? { warnings } : {}),
     reopened,
     sha256: sha256(r.bytes),
+    ...(previewPdf && (r.outKind === 'hwp' || r.outKind === 'hwpx') ? { preview: await previewOf(r.bytes, title) } : {}),
   };
+}
+
+/** 고친 한글 결과의 보기용 pdf — 못 만들어도 고치기는 성공으로 두고 이유만 적는다 */
+async function previewOf(bytes, title) {
+  const p = await docPdfJob(bytes, { title });
+  return p.ok ? { ok: true, bytes: p.bytes, pageCount: p.pageCount, note: p.note, sha256: p.sha256 } : { ok: false, error: p.error };
 }

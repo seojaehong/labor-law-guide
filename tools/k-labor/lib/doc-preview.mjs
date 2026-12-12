@@ -114,6 +114,47 @@ export async function renderHangulPages(bytes, { pages, scale = 1.5, maxPages = 
   }
 }
 
+/** 미리보기 pdf 에 남기는 표시(문서 정보 Subject·Keywords) — 원본이 아니라 글꼴을 바꿔 그린 보기용이라는 것 */
+export const PREVIEW_PDF_NOTE = `보기용 pdf 입니다(원본은 함께 낸 한글 파일). ${FONT_NOTE}`;
+export const PREVIEW_PDF_KEYWORDS = 'k-labor preview; not the original; fonts substituted with NanumGothic; line and page breaks may differ from Hangul';
+export const MAX_PDF_PAGES = 400;
+
+/**
+ * 한글(hwp·hwpx) → 보기용 pdf. rhwp 쪽 SVG 를 Skia pdf 쪽에 그린다(A4 는 A4 크기 그대로).
+ * @napi-rs/canvas 가 없으면 null. 돌려줌 { bytes, pageCount }
+ */
+export async function renderHangulPdf(bytes, { title } = {}) {
+  const c = loadCanvas();
+  if (!c?.PDFDocument) return null;
+  installMeasure(c);
+  const { HwpDocument } = await loadRhwp(fs.readFileSync(wasmFile()));
+  let doc;
+  try {
+    doc = new HwpDocument(bytes);
+  } catch {
+    throw new Error('한글 파일을 열지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다');
+  }
+  try {
+    const total = doc.pageCount();
+    if (total > MAX_PDF_PAGES) throw new Error(`보기용 pdf 는 ${MAX_PDF_PAGES}쪽까지 만듭니다(이 문서 ${total}쪽)`);
+    const pdf = new c.PDFDocument({ title: title ?? '', subject: PREVIEW_PDF_NOTE, keywords: PREVIEW_PDF_KEYWORDS, creator: 'k-labor', producer: 'k-labor (rhwp + Skia)' });
+    for (let p = 0; p < total; p++) {
+      const img = await c.loadImage(Buffer.from(swapFonts(doc.renderPageSvg(p))));
+      // rhwp 쪽 SVG 는 96dpi 픽셀 — pdf 는 72dpi 포인트라 0.75 배
+      const w = img.width * 0.75;
+      const h = img.height * 0.75;
+      const g = pdf.beginPage(w, h);
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      g.drawImage(img, 0, 0, w, h);
+      pdf.endPage();
+    }
+    return { bytes: new Uint8Array(pdf.close()), pageCount: total };
+  } finally {
+    doc.free();
+  }
+}
+
 /** 한글 쪽 수(rhwp 조판, 쪽 그림과 같은 글꼴로 잼). 열지 못하면 null — 고치기 전후 쪽 수 비교에 쓴다 */
 export async function hangulPageCount(bytes) {
   try {
