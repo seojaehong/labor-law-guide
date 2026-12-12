@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mail, Check, AlertCircle } from 'lucide-react';
 import { captureFirstTouch, readFirstTouch } from '@/lib/first-touch';
+import { rememberSubscribePrompt } from '@/lib/subscribe-prompt';
 import type { SubscribeSource } from '@/lib/subscribe-sources';
 
 interface SubscribeFormProps {
@@ -75,6 +76,7 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
         setError(data.error || '신청에 실패했습니다.');
         return;
       }
+      rememberSubscribePrompt(true);
       setStatus('success');
       setEmail('');
       setConsent(false);

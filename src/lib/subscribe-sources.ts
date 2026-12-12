@@ -18,6 +18,7 @@ export const SUBSCRIBE_SOURCES = [
   'contact',
   // 2026-12-09. 뉴스레터 입구를 늘리라는 재홍님 지시(12/08 「조금더 가시성 있고 쉽게」)로 추가.
   'subscribe-page',   // /subscribe — 단독 신청 페이지. 카톡·메일 서명에 붙일 링크가 없었다
+  'popup',            // 뉴스레터 안내 창
   'article-mid',      // 데일리 브리핑 본문 중간 — A/B B안(설계서 2절). 상자 구현은 오픈클로
 ] as const;
 
