@@ -22,6 +22,7 @@ import { registerDocs, docsTools } from './groups/docs.mjs';
 import { registerForms, formsTools } from './groups/forms.mjs';
 import { registerLaw, lawTools } from './groups/law.mjs';
 import { registerOffice, officeTools } from './groups/office.mjs';
+import { registerPayroll, payrollTools } from './groups/payroll.mjs';
 
 const VERSION = '0.3.5';
 
@@ -41,10 +42,11 @@ const GROUPS = {
   forms: { register: registerForms, tools: formsTools, about: '모성보호·일가정 양립 서식 13종(법정 서식 출산전후휴가ㆍ육아휴직 통합 신청서, 출산전후휴가·육아휴직·단기 육아휴직·배우자 출산전후휴가·난임치료휴가 신청서, 임신기·육아기 근로시간 단축 신청서, 육아기 근로시간 단축 근로조건 서면, 가족돌봄휴직·가족돌봄휴가 신청서, 육아휴직 허용·단기 육아휴직 시기변경 통지서) 칸 검사·한글(hwpx) 파일(파일은 로컬 전용)' },
   docs: { register: registerDocs, tools: docsTools, about: '마크다운 원고 → 한글(hwpx) 파일(프리셋 internal·tribunal) · hwpx 글자만 고치기 · 한글(hwp·hwpx) 읽기·서식 채우기·고친 마크다운 되쓰기(kordoc, 파일은 로컬 전용) · 퇴고 문체 점검(규칙 팩) · 퇴고 공개 규범 점검(띄어쓰기·문장 부호·연결어미 뒤 쉼표) · 퇴고 윤문 전후 보존 대조' },
   office: { register: registerOffice, tools: officeTools, about: '엑셀(xlsx) 서식 구조 보기 · 칸 주소 붙은 행 읽기 · 원본 서식 그대로 채우기 · 사양(JSON)으로 서식 만들기(파일은 로컬 전용)' },
+  payroll: { register: registerPayroll, tools: payrollTools, about: '매장 급여관리 기본틀 — 월 급여자료 이관(암호 파일 포함) · 임금대장 새 달 준비 · 행마다 재계산 대조·행 참조 점검과 수식 고치기 · 근무형태별 급여 계산 · 비고 해석 · 퇴사자 정산(중도퇴사 연말정산·퇴직금·퇴직소득세)(파일은 로컬 전용)' },
   // 법령 조회 묶음(law)은 원격판에 싣지 않는다 — 법제처가 등록 IP·이용자별 OC 로만 받아, 서버 OC 관리 방식을 정하기 전까지 로컬 전용
   law: { register: registerLaw, tools: lawTools, about: '법제처 실시간(LAW_OC) — 법령 검색 · 조문 원문 여러 개(한 시점) · 별표·서식 목록과 파일 주소 · 조문 개정 연혁 · 판례 검색·본문 · 법령해석(고용노동부·법제처) 검색·본문' },
 };
-const ALIAS = { fax: 'popbill', sms: 'popbill', rules: 'work-rules', 'work_rules': 'work-rules', council: 'nosa', laws: 'law' };
+const ALIAS = { pay: 'payroll', salary: 'payroll', fax: 'popbill', sms: 'popbill', rules: 'work-rules', 'work_rules': 'work-rules', council: 'nosa', laws: 'law' };
 
 function usage() {
   const lines = [

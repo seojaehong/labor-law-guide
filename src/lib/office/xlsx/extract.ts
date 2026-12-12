@@ -51,9 +51,12 @@ function fail(reason: string, code: ExtractXlsxResult['code'] = 'INVALID_ARGS'):
 function toRaw(v: unknown): XlsxRaw {
   if (v === null || v === undefined) return null;
   if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
-  if (v instanceof Date) return v.toISOString();
+  // 날짜 서식 칸의 캐시값이 비면 ExcelJS 가 Invalid Date 를 준다 — toISOString 이 던지지 않게 빈 값으로 본다(백로그 7)
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString();
   if (typeof v === 'object') {
     const o = v as Record<string, unknown>;
+    // 수식 칸(머리칸 포함)은 캐시값으로 읽는다 — 객체를 글자로 바꾸면 「[object Object]」 가 된다(백로그 8)
+    if ('formula' in o || 'sharedFormula' in o) return o.result === undefined ? null : toRaw(o.result);
     if (Array.isArray(o.richText)) return (o.richText as { text: string }[]).map((t) => t.text).join('');
     if (typeof o.text === 'string') return o.text; // 하이퍼링크
     if (typeof o.error === 'string') return o.error;
