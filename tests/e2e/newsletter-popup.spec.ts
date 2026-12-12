@@ -19,7 +19,7 @@ test('popup contains focus, remembers signup after dismissal, and never sends a 
   expect(await page.evaluate(() => !document.activeElement?.closest('main'))).toBe(true);
   await dialog.getByRole('textbox', { name: '이메일 주소' }).fill('popup@example.invalid');
   await dialog.getByRole('checkbox', { name: /뉴스레터를 이메일로 받는 데 동의합니다/ }).check();
-  await dialog.getByRole('button', { name: '무료 구독하기' }).click();
+  await dialog.getByRole('button', { name: '구독하기', exact: true }).click();
   await expect(dialog.getByText('구독 신청이 완료됐습니다.')).toBeVisible();
   expect(calls).toHaveLength(1);
   expect(calls[0]).toMatchObject({ source: 'popup' });
