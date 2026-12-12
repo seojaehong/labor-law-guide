@@ -183,6 +183,19 @@ describe.skipIf(!HAS)('files — 찾아 바꾸기·글자색', () => {
     expect(pp.ok, pp._raw).toBe(true);
     expect(pp.counts[0].replaced).toBeGreaterThan(0);
   });
+  it('같은 입력이면 같은 바이트 — 실행 시각이 결과에 들어가지 않음(PC·원격 대조용)', async () => {
+    for (const [k, f] of Object.entries(files)) {
+      const args = { replacements: [{ find: '【센터】', replace: '[센터]' }], recolor: { allNonBlack: true } };
+      const a = await call('doc_replace', { file: f, ...args, outFile: p(`같음1-${k}${path.extname(f) === '.hwp' ? '.hwpx' : path.extname(f)}`) });
+      await new Promise((r) => setTimeout(r, 2100)); // zip 날짜는 2초 단위
+      const b = await call('doc_replace', { file: f, ...args, outFile: p(`같음2-${k}${path.extname(f) === '.hwp' ? '.hwpx' : path.extname(f)}`) });
+      expect(a.ok && b.ok, `${k}: ${a._raw} ${b._raw}`).toBe(true);
+      expect(b.sha256, k).toBe(a.sha256);
+    }
+    // 원본에 없던 폴더 항목을 새로 만들지 않는다(항목 이름 목록이 원본과 같다)
+    const names = async (f: string) => Object.keys((await JSZip.loadAsync(fs.readFileSync(f), { createFolders: false })).files).sort();
+    expect(await names(p('같음1-hwpx.hwpx'))).toEqual(await names(files.hwpx));
+  }, 60_000);
   it('주민번호 모양 입력·덮어쓰기·원본 이름·pdf 는 거절', async () => {
     expect((await call('doc_replace', { file: files.hwpx, replacements: [{ find: '센터', replace: '900101-1234567' }] })).error).toMatch(/주민등록번호/);
     expect((await call('doc_replace', { file: files.hwpx, replacements: [{ find: '센터', replace: 'x' }], outFile: files.hwpx })).ok).toBe(false);

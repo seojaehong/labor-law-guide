@@ -9,6 +9,8 @@ import { DEFAULT_LIMITS, extractDocx, extractPptx, extractXlsxRows, inspectXlsx 
 import { loadKordoc, readHangul, sanitizeReason } from './hangul-kordoc.mjs';
 
 export const DOC_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
+/** 옮긴 문서(hwp→hwpx)의 zip 항목 날짜 — 같은 입력이면 같은 바이트가 나오게 고정 */
+export const FIXED_ZIP_DATE = new Date(Date.UTC(2000, 0, 1, 0, 0, 0));
 export const EXT = { hwp: '.hwp', hwpx: '.hwpx', docx: '.docx', pptx: '.pptx', xlsx: '.xlsx', pdf: '.pdf' };
 const CFB = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const startsWith = (b, m) => m.every((x, i) => b[i] === x);
@@ -187,7 +189,7 @@ async function recolorZip(zip, kind, { from, to, allNonBlack }) {
   };
   const changed = {};
   const note = (c) => { const k = `#${normHex(c).slice(-6)}`; changed[k] = (changed[k] ?? 0) + 1; };
-  const edit = async (name, fn) => { const f = zip.file(name); if (!f) return; const x = await f.async('string'); const y = fn(x); if (y !== x) zip.file(name, y); };
+  const edit = async (name, fn) => { const f = zip.file(name); if (!f) return; const x = await f.async('string'); const y = fn(x); if (y !== x) zip.file(name, y, { date: f.date, createFolders: false }); };
   if (kind === 'hwpx') {
     await edit('Contents/header.xml', (x) => x.replace(/<hh:charPr\b[^>]*>/g, (tag) => tag.replace(/\btextColor="(#[0-9A-Fa-f]{6})"/, (m, c) => (hit(c) ? (note(c), `textColor="#${target}"`) : m))));
   } else if (kind === 'docx') {
@@ -215,7 +217,7 @@ async function recolorZip(zip, kind, { from, to, allNonBlack }) {
  * 찾아 바꾸기 + 글자색 바꾸기. 원본 형식 그대로의 바이트를 돌려준다(hwp 는 아래 editDocument 가 감싼다).
  * replacements: [{find, replace}] — 모든 자리. recolor: {from:[#RRGGBB], to?, allNonBlack?}
  */
-export async function editZipDocument(bytes, kind, { replacements = [], recolor } = {}) {
+export async function editZipDocument(bytes, kind, { replacements = [], recolor, fixedDate } = {}) {
   if (!TEXT_PARTS[kind]) throw new Error(`${kind} 는 고칠 수 없는 형식입니다`);
   for (const r of replacements) {
     if (!r.find) throw new Error('찾을 글자가 비었습니다');
@@ -236,7 +238,7 @@ export async function editZipDocument(bytes, kind, { replacements = [], recolor 
       });
       return s === t ? null : s;
     });
-    if (y !== x) zip.file(n, y);
+    if (y !== x) zip.file(n, y, { date: zip.files[n].date, createFolders: false });
   }
   const after = await nodeTexts(zip, kind);
   // 런(글자 모양) 경계를 넘어 한 마디 안에서는 못 찾은 글자 — 문단 안에서 이어 붙인 글자로 센다
@@ -248,7 +250,7 @@ export async function editZipDocument(bytes, kind, { replacements = [], recolor 
   const recolored = recolor ? await recolorZip(zip, kind, recolor) : null;
   const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: kind === 'hwpx' ? 'application/hwp+zip' : undefined });
   // hwpx 는 mimetype 이 첫 항목·무압축이어야 한글이 연다 — JSZip 은 원래 순서를 지키고, 압축 방식은 아래에서 맞춘다
-  const fixed = kind === 'hwpx' ? await storeMimetype(out) : out;
+  const fixed = kind === 'hwpx' ? await storeMimetype(out, fixedDate) : out;
   return {
     bytes: fixed,
     counts: replacements.map((r, i) => ({ find: r.find, replaced: counts[i] })),
@@ -259,18 +261,21 @@ export async function editZipDocument(bytes, kind, { replacements = [], recolor 
   };
 }
 
-async function storeMimetype(u8) {
+// 같은 입력이면 같은 바이트 — 항목 날짜는 원본 것을 그대로 둔다(fixedDate 를 주면 모두 그 날짜).
+// 로컬(PC)과 원격 작업자가 같은 결과를 내는지 sha256 으로 맞춰 보려면 결과가 실행 시각에 따라 달라지면 안 된다.
+async function storeMimetype(u8, fixedDate) {
   const zip = await JSZip.loadAsync(u8);
   const m = zip.file('mimetype');
   if (!m) return u8;
   const names = Object.keys(zip.files);
   const fresh = new JSZip();
-  fresh.file('mimetype', await m.async('uint8array'), { compression: 'STORE' });
+  const when = (f) => fixedDate ?? f.date;
+  fresh.file('mimetype', await m.async('uint8array'), { compression: 'STORE', date: when(m), createFolders: false });
   for (const n of names) {
     if (n === 'mimetype') continue;
     const f = zip.files[n];
-    if (f.dir) { fresh.folder(n); continue; }
-    fresh.file(n, await f.async('uint8array'), { compression: 'DEFLATE' });
+    if (f.dir) { fresh.file(n, null, { dir: true, date: when(f) }); continue; }
+    fresh.file(n, await f.async('uint8array'), { compression: 'DEFLATE', date: when(f), createFolders: false });
   }
   return fresh.generateAsync({ type: 'uint8array' });
 }
@@ -301,7 +306,8 @@ export async function editDocument(bytes, kind, { replacements, recolor, saveAs 
   }
   const outKind = saveAs ?? (kind === 'hwp' ? 'hwpx' : kind);
   if (outKind !== kind && !(kind === 'hwp' && outKind === 'hwpx') && !(kind === 'hwpx' && outKind === 'hwp')) throw new Error(`${kind} 를 ${outKind} 로는 저장하지 않습니다`);
-  const r = await editZipDocument(src, zipKind, { replacements, recolor });
+  // hwp 를 옮긴 hwpx 는 항목 날짜가 옮긴 시각이라, 결과가 매번 달라지지 않게 날짜를 하나로 고정한다
+  const r = await editZipDocument(src, zipKind, { replacements, recolor, fixedDate: converted ? FIXED_ZIP_DATE : undefined });
   let out = r.bytes;
   const losses = [];
   if (outKind === 'hwp') {

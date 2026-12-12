@@ -284,7 +284,11 @@ export function registerFiles(server) {
       }
       if (!reopened) return fail('고친 파일을 다시 열지 못해 쓰지 않았습니다.', { kind: f.kind, outKind: r.outKind });
       const w = writeOut(r.bytes, { outFile: a.outFile, src: f.path, tag: 'edited', ext: EXT[r.outKind] });
-      if (w.error) return fail(w.error);
+      if (w.error) {
+        // hwp 원본은 기본이 hwpx 로 내기라, outFile 을 .hwp 로 주면 saveAs 를 함께 줘야 한다
+        const wantHwp = a.outFile && !a.saveAs && path.extname(a.outFile).toLowerCase() === '.hwp' && r.outKind === 'hwpx';
+        return fail(wantHwp ? `${w.error} hwp 로 내려면 saveAs: "hwp" 를 함께 주세요(서식 일부가 바뀔 수 있어 losses 로 알려 드립니다).` : w.error);
+      }
       const missed = r.counts.filter((c) => c.replaced === 0).map((c) => c.find);
       return text({
         ok: true,
