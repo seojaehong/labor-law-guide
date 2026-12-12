@@ -139,7 +139,7 @@ const snapshotSchema = z
     actions: items(1000),
     deferred: items(1000),
     bestPractices: items(100),
-    actualMeetingDate: z.string().nullish().describe('실제 회의일. 비면 확정본과 전파본에 미기재로 표시한다'),
+    actualMeetingDate: z.string().nullish().describe('실제 회의일. 비우면 예정일·기존 표시를 따르고, 문자열 "미기재"를 주면 확정본과 전파본에 미기재로 표시한다'),
     attendees: z.object({
       planned: items(200),
       actual: z.array(item.and(z.object({ participantCount: z.number().int().nonnegative().optional() }))).max(200).optional(),

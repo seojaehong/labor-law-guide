@@ -47,7 +47,7 @@ describe.each(presets)('meeting facts, design %s', design => {
     expect(runs.join(' ')).not.toContain('14명');
   });
 
-  it('F2 uses the corrected count once and totals legacy count prefixes', async () => {
+  it('F2 uses the corrected count once; legacy rows without a count still count as one', async () => {
     const s = meetingFinal();
     s.attendees = { actual: [
       { role: '운전원', name: '4명 · 교대조' }, { role: '정비원', participantCount: 2 },
@@ -55,7 +55,7 @@ describe.each(presets)('meeting facts, design %s', design => {
     ] };
     const f2 = await section(s, 'final', design, 'F2');
     expect(f2).toMatch(/반장\s+(?:실제 참석\s+)?3명/);
-    if (design === 'editorial' || design === 'consulting') expect(f2).toContain('실제 참석 10명');
+    if (design === 'editorial' || design === 'consulting') expect(f2).toContain('실제 참석 7명');
   });
 
   it('F2 excludes an explicitly empty role from representative participation', async () => {
@@ -129,10 +129,14 @@ it('rejects invalid counts and participation before rendering', () => {
   expect(meetingSnapshotErrors({ ...s, attendees: { workerRepresentativeParticipated: 'false' } }, 'final').join()).toContain('workerRepresentativeParticipated');
 });
 
-it.each(['editorial', 'consulting'] as const)('F2 totals four legacy and two explicit participants in %s', async design => {
+// 루프 정지(5차 비평) — 이름 칸 「N명」 해석은 0명·대표 추정과 다시 충돌해 되돌렸다.
+// 수치 칸이 없는 행은 기준 커밋처럼 1명으로 센다(기존 출력 보존). 섞어 쓰는 입력은 수치 칸을 모두 채워야 한다.
+it.each(['editorial', 'consulting'] as const)('F2 counts a legacy row without participantCount as one, like the base commit, in %s', async design => {
   const s = meetingFinal();
   s.attendees = { actual: [{ role: '운전원', name: '4명' }, { role: '정비원', participantCount: 2 }] };
-  expect(await section(s, 'final', design, 'F2')).toContain('실제 참석 6명');
+  expect(await section(s, 'final', design, 'F2')).toContain('실제 참석 3명');
+  s.attendees = { actual: [{ role: '운전원', name: '4명' }] };
+  expect(await section(s, 'final', design, 'F2')).toContain('실제 참석 1명');
 });
 
 it('rejects contradictory explicit participation when every actual row records zero people', () => {

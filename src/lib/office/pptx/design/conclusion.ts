@@ -111,7 +111,7 @@ export function meetingConclusions(s: MeetingSnapshot, pre: boolean): Conclusion
   }
   const actual = s.attendees?.actual ?? [];
   if (actual.length) {
-    const count = actual.reduce((sum, a) => sum + (a.participantCount ?? attendanceCountPrefix(a.name) ?? 1), 0);
+    const count = actual.reduce((sum, a) => sum + (a.participantCount ?? 1), 0);
     out.F2 = `실제 참석 ${count}명`;
   }
   const decisions = (s.decisions ?? []).filter(hasDecisionText).length;
