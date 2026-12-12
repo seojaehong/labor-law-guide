@@ -7,10 +7,10 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
-import { blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
+import { attendanceCountPrefix, blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
 import { scalePages } from './design/special';
 import { koSlide } from './design/lang';
-import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
+import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, splitRowAtLines, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, drawPlannedList, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, planListPages, recordChecks, statusTone, type CalloutPart, type Kit, type Page } from './design/deck';
@@ -175,7 +175,9 @@ function attendeeDetail(a: ActualMeetingAttendee, actual: boolean): string | und
   const count = `${a.participantCount}명`;
   const name = a.name?.trim();
   if (!name) return count;
-  return name.startsWith(count) ? a.name : `${a.name} · ${count}`;
+  const prefix = attendanceCountPrefix(name);
+  if (prefix !== undefined) return prefix === a.participantCount ? a.name : count;
+  return `${a.name} · ${count}`;
 }
 
 function representativeParticipation(attendees: MeetingSnapshot['attendees']): boolean | null {
@@ -188,18 +190,25 @@ function participationLabel(value: boolean | null): string {
   return `근로자대표 참여: ${value === null ? '미확인' : value ? '예' : '아니오'}`;
 }
 
-export function actualMeetingDay(s: MeetingSnapshot): string {
-  return s.actualMeetingDate?.trim() || '미기재';
+function reviewSpec(idCaption: string): ListSpec {
+  return { code: 'P9', dense: true, cols: [
+    { key: 'id', caption: idCaption, ratio: 1, repeat: true },
+    { key: 'situation', caption: '위험요인', ratio: 2.2, repeat: true },
+    { key: 'technical', caption: '기술', ratio: 1.1 },
+    { key: 'education', caption: '교육', ratio: 1.1 },
+    { key: 'management', caption: '관리', ratio: 1.1 },
+    { key: 'unclassified', caption: '미분류 대책', ratio: 2 },
+    { key: 'owner', caption: '담당', ratio: 1.3, repeat: true },
+    { key: 'due', caption: '기한', ratio: 1.4, repeat: true },
+  ] };
 }
 
-const reviewHeaders = ['위험요인', '기술', '교육', '관리', '미분류 대책', '담당', '기한'];
-const reviewWidths = [2.2, 1.1, 1.1, 1.1, 2, 1.3, 1.4];
-
-function currentReviewRows(s: MeetingSnapshot) {
+function currentReviewRows(s: MeetingSnapshot, reference: (id: string) => string) {
   if (!s.hazards.some(h => h.measures?.unclassified?.trim() || h.owner?.trim() || h.due?.trim())) return [];
   return s.hazards.map(h => ({
-    hazard: h,
-    values: [h.situation, h.measures?.technical, h.measures?.education, h.measures?.management, h.measures?.unclassified, h.owner, h.due].map(value => value?.trim() ? value : undefined),
+    anchors: [h.anchors],
+    row: { id: h.id, cells: [reference(h.id), h.situation, h.measures?.technical, h.measures?.education,
+      h.measures?.management, h.measures?.unclassified, h.owner, h.due].map(value => ({ text: value?.trim() ? value : '' })) },
   }));
 }
 
@@ -957,19 +966,38 @@ export async function makeMeetingPptx(
   }
 
   if (pre) {
-    const review = currentReviewRows(snapshot);
+    const review = currentReviewRows(snapshot, labels.reference);
     if (review.length) {
-      const weights = [1, ...reviewWidths];
-      const total = weights.reduce((sum, w) => sum + w, 0);
-      const widths = weights.map(w => contentW * w / total);
-      for (const items of paginate(review, ROWS_PER_SLIDE.P9)) {
-        const { slide, no } = newSlide('P9', 'P9 이번 회차 위험과 대책', uniq(items.map(r => r.hazard.anchors)));
-        const rows = [head([labels.heading, ...reviewHeaders]), ...items.map(({ hazard, values }) => {
-          values.forEach((value, i) => check(no, 'P9', hazard.id, reviewHeaders[i], value, widths[i + 1], 3));
-          return [c(labels.reference(hazard.id)), ...values.map(value => ({ text: value ?? '' }))];
-        })];
-        table(slide, rows, widths, 1.15);
+      const spec = reviewSpec(labels.heading);
+      const widths = fit(spec.cols.map(col => col.ratio));
+      // Native table margins are 5pt horizontally and 3pt vertically on each side.
+      const per = widths.map(w => capacityOf(w - 10 / 72, FONT_PT, 1));
+      const captions = spec.cols.map(col => col.caption);
+      const rowHeight = (cells: Cell[]) => 6 + FONT_PT * LINE_H * Math.max(...cells.map((cell, i) => wrapLines(cell.text, per[i])));
+      const header = head(captions);
+      const room = (H - 0.6 - 1.15) * 72 - rowHeight(header);
+      const maxLines = Math.max(1, Math.floor((room - 6) / (FONT_PT * LINE_H)));
+      let pageRows: Cell[][] = [];
+      let pageAnchors: (string[] | undefined)[] = [];
+      let used = 0;
+      const flush = () => {
+        const { slide } = newSlide('P9', 'P9 이번 회차 위험과 대책', uniq(pageAnchors));
+        table(slide, [header, ...pageRows], widths, 1.15);
+        pageRows = [];
+        pageAnchors = [];
+        used = 0;
+      };
+      for (const { row, anchors } of review) {
+        const pieces = rowHeight(row.cells) <= room ? [row] : splitRowAtLines(spec, row, per, maxLines);
+        for (const piece of pieces) {
+          const height = rowHeight(piece.cells);
+          if (pageRows.length && (used + height > room || pageRows.length >= ROWS_PER_SLIDE.P9)) flush();
+          pageRows.push(piece.cells);
+          pageAnchors.push(...anchors);
+          used += height;
+        }
       }
+      if (pageRows.length) flush();
     }
   }
 
@@ -1024,7 +1052,7 @@ export async function makeMeetingPptx(
       slide.addShape(pptx.ShapeType.line, { x: 0.7, y: 3.45, w: 1.0, h: 0, line: { color: T.colors.accent, width: 2 } });
       const meta: [string, string][] = [
         ['사업장', snapshot.site],
-        ['실제 회의일', actualMeetingDay(snapshot)],
+        ['실제 회의일', snapshot.actualMeetingDate ?? '-'],
         ['데이터 기준일', snapshot.basisDate],
         ['작성자', snapshot.author ?? '-'],
       ];
@@ -1698,14 +1726,9 @@ async function makeMeetingDesign(
       '결정 필요 사항 없음',
     );
 
-    const review = currentReviewRows(snapshot);
+    const review = currentReviewRows(snapshot, labels.reference);
     if (review.length) {
-      list('P9', '이번 회차 위험과 대책', {
-        dense: true, cols: [col('id', labels.heading, 1), ...reviewHeaders.map((caption, i) => col(caption, caption, reviewWidths[i]))],
-      }, review.map(({ hazard, values }) => ({
-        anchors: [hazard.anchors],
-        row: { id: hazard.id, cells: [labels.reference(hazard.id), ...values].map(value => ({ text: value ?? '' })) },
-      })), ROWS_PER_SLIDE.P9, '', { ownTitle: true });
+      list('P9', '이번 회차 위험과 대책', reviewSpec(labels.heading), review, ROWS_PER_SLIDE.P9, '', { ownTitle: true });
     }
 
     // P10 근거 목록
@@ -1726,7 +1749,7 @@ async function makeMeetingDesign(
       ['확정 버전', badge],
       ['다음 적용기간', v(snapshot.nextPeriod)],
       ['사업장', snapshot.site],
-      ['실제 회의일', actualMeetingDay(snapshot)],
+      ['실제 회의일', v(snapshot.actualMeetingDate)],
       ['데이터 기준일', snapshot.basisDate],
       ['작성자', v(snapshot.author)],
     ]);

@@ -6,7 +6,7 @@
 // 고르지 않으면 지금 출력 그대로(먹색 MEETING_THEME, 슬라이드 XML 이 같음 — 시험으로 고정).
 import PptxGenJS from 'pptxgenjs';
 import { MEETING_THEME } from './meeting-theme';
-import { actualMeetingDay, capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
+import { capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
 import { broadcastKpis, designValueError, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
 import { drawHead, type HeadBox } from './design/head';
 import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/parts';
@@ -160,7 +160,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const RULE = { type: 'solid' as const, pt: T.table.ruleLinePt, color: P.rule };
   // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수 · 특수 장. 숨김 프리셋·미지정은 빈 값(출력 그대로)
   const cd = isConclusionDesign(D);
-  const meetingDay = actualMeetingDay(s);
+  const meetingDay = s.actualMeetingDate ?? s.meetingDate ?? s.basisDate;
   const metaLine = `위험성평가 회의 결과 안내  ·  ${s.cycle}  ·  ${cd ? meetingDateOf(s).meta : `회의 ${meetingDay}`}`;
   const footLeft = `${s.site}  ·  위험성평가 결과 공유`;
   const footRight = (no: number) => `데이터 기준 ${s.basisDate} · 확정 v${(s.status as { version: number }).version} · ${BROADCAST_TEMPLATE_VERSION}   ${no}`;
@@ -258,7 +258,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const { slide, no } = newSlide('B1', '이번 회의에서 정한 것', undefined, { metaSuffix: s.nextPeriod ? `  ·  다음 적용기간 ${s.nextPeriod}` : '', headline });
     // 위험도 합계(대책 전 → 대책 뒤) — 위험요인 전부가 표시 조건을 넘을 때만
     const riskTotal = cd ? residualTotal(s.hazards).total : null;
-    const r = drawB1({ pptx, slide, d: D, s: S, fontFace }, kpis, { riskTotal: riskTotal ?? undefined, note: cd && !s.actualMeetingDate?.trim() ? '실제 회의일 미기재' : undefined });
+    const r = drawB1({ pptx, slide, d: D, s: S, fontFace }, kpis, riskTotal ? { riskTotal } : {});
     if (r.shrunk.length) warnings.push(`B1(${D.id}): 한 번 축소 — ${r.shrunk.join(', ')}`);
     checkParts(no, 'B1', r.checks);
   } else {

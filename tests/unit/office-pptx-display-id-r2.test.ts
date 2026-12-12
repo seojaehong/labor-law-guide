@@ -32,7 +32,7 @@ it.each([
   try {
     vi.setSystemTime(new Date('2025-02-03T04:05:06Z'));
     for (const target of [null, undefined]) {
-      const snap = { ...confirmed(), decisions: [{ id: 'D', decision: '결정', targetIds: target }],
+      const snap = { ...confirmed(), actualMeetingDate: '미기재', decisions: [{ id: 'D', decision: '결정', targetIds: target }],
         actions: [{ id: 'A', measure: '점검', targetId: target }] } as unknown as MeetingSnapshot;
       expect(meetingSnapshotErrors(snap, 'final')).toEqual([]);
       const deck = await makeMeetingPptx(snap, { kind: 'final', design });

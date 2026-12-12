@@ -43,7 +43,19 @@ describe.each(presets)('meeting facts, design %s', design => {
       { role: '반장', name: '14명 예정', participantCount: 4 },
     ] };
     const runs = (await render(s, 'final', design)).filter(p => p.code === 'F2').flatMap(p => p.runs);
-    for (const label of ['4명 · 대표 참여 미확인', '설비팀 · 2명', '14명 예정 · 4명']) expect(runs).toContain(label);
+    for (const label of ['4명 · 대표 참여 미확인', '설비팀 · 2명', '4명']) expect(runs).toContain(label);
+    expect(runs.join(' ')).not.toContain('14명');
+  });
+
+  it('F2 uses the corrected count once and totals legacy count prefixes', async () => {
+    const s = meetingFinal();
+    s.attendees = { actual: [
+      { role: '운전원', name: '4명 · 교대조' }, { role: '정비원', participantCount: 2 },
+      { role: '반장', name: '4명', participantCount: 3 }, { role: '안전 담당', name: '김 담당' },
+    ] };
+    const f2 = await section(s, 'final', design, 'F2');
+    expect(f2).toMatch(/반장\s+(?:실제 참석\s+)?3명/);
+    if (design === 'editorial' || design === 'consulting') expect(f2).toContain('실제 참석 10명');
   });
 
   it('F2 excludes an explicitly empty role from representative participation', async () => {
@@ -71,17 +83,42 @@ describe.each(presets)('meeting facts, design %s', design => {
     expect(p9).not.toMatch(/(?:기술|교육|관리)\s*[:：]\s*검토할 덮개/);
   });
 
-  it.each([['final', 'F1'], ['broadcast', 'B1']] as const)('%s shows the actual date or 미기재 and preserves basis date', async (deck, code) => {
+  it('P9 repeats the hazard identity, owner and due on every fragment', async () => {
+    const s = meetingPre();
+    s.questions = [];
+    const sentence = '고정식 덮개 설치 후 점검한다.';
+    s.hazards = [{ ...s.hazards[0], displayId: '위험-51', situation: '협착 위험',
+      measures: { unclassified: Array(37).fill(sentence).join(' ') }, owner: '설비반', due: '2026-12-11' }];
+    const pages = (await render(s, 'pre', design)).filter(p => p.code === 'P9' && p.runs.join('').includes('이번 회차 위험과 대책'));
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages) {
+      for (const label of ['위험-51', '협착 위험', '설비반', '2026-12-11']) expect(page.runs.join(' ')).toContain(label);
+    }
+    expect(pages.flatMap(p => p.runs).join(' ').match(/점검한다\./g)).toHaveLength(37);
+  });
+
+  it.each([['final', 'F1'], ['broadcast', 'B1']] as const)('%s preserves an explicit date and 미기재', async (deck, code) => {
     const s = { ...meetingFinal(), meetingDate: '2026-11-18', actualMeetingDate: '2026-11-19' };
     const dated = await section(s, deck, design, code);
     expect(dated).toContain('2026-11-19');
-    for (const actualMeetingDate of [undefined, '  ']) {
-      const undated = await section({ ...s, actualMeetingDate }, deck, design, code);
-      expect(undated).toContain('미기재');
-      expect(undated).toContain('2026-11-20');
-      expect(undated).not.toContain('회의 2026-11-20');
-    }
+    const undated = await section({ ...s, actualMeetingDate: '미기재' }, deck, design, code);
+    expect(undated).toContain('미기재');
+    expect(undated).toContain('2026-11-20');
+    if (deck === 'broadcast') expect(undated).toContain('궁금한 점은 관리감독자에게 물어 주세요');
   });
+});
+
+// Generated from ca1c0791. Hash ordered slide codes and all XML text runs without normalizing whitespace.
+it.each(presets)('matches ca1c0791 for omitted, blank and padded meeting dates, design %s', async design => {
+  const output: Record<string, string> = {};
+  for (const kind of ['final', 'broadcast'] as const) {
+    for (const actualMeetingDate of [undefined, '', '  ', '  2026-11-19  ']) {
+      const snapshot = { ...meetingFinal(), meetingDate: '2026-11-18', actualMeetingDate };
+      const slides = await render(snapshot, kind, design);
+      output[`${kind} ${JSON.stringify(actualMeetingDate)}`] = createHash('sha256').update(JSON.stringify(slides)).digest('hex');
+    }
+  }
+  expect(output).toMatchSnapshot();
 });
 
 it('rejects invalid counts and participation before rendering', () => {
@@ -90,6 +127,12 @@ it('rejects invalid counts and participation before rendering', () => {
     expect(meetingSnapshotErrors({ ...s, attendees: { actual: [{ role: '운전원', participantCount }] } }, 'final').join()).toContain('participantCount');
   }
   expect(meetingSnapshotErrors({ ...s, attendees: { workerRepresentativeParticipated: 'false' } }, 'final').join()).toContain('workerRepresentativeParticipated');
+});
+
+it.each(['editorial', 'consulting'] as const)('F2 totals four legacy and two explicit participants in %s', async design => {
+  const s = meetingFinal();
+  s.attendees = { actual: [{ role: '운전원', name: '4명' }, { role: '정비원', participantCount: 2 }] };
+  expect(await section(s, 'final', design, 'F2')).toContain('실제 참석 6명');
 });
 
 it('rejects contradictory explicit participation when every actual row records zero people', () => {
