@@ -1,0 +1,12 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "../vitest.config" without a file extension (.engine-d1r3-work/gate.config.mjs:1:18). Add the file extension
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+
+ Test Files  34 passed (34)
+      Tests  1183 passed | 1 skipped (1184)
+   Start at  00:09:07
+   Duration  39.58s (transform 7.39s, setup 0ms, import 40.19s, tests 95.75s, environment 10ms)

@@ -1,0 +1,71 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "../vitest.config" without a file extension (.engine-d1r3-work/gate.config.mjs:1:18). Add the file extension
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+ ❯ tests/unit/client-usage-outcomes.test.ts (10 tests | 1 failed) 183ms
+   × preserves HWP save rejection and counts the failed save 8ms
+Estimating resolution as 224
+Estimating resolution as 224
+ ❯ tests/unit/laws-matcher-parity.test.ts (9 tests | 7 failed) 1655ms
+     × general leave alone cannot satisfy an anchored rule 690ms
+     × reference to a different article cannot supply evidence 152ms
+     × reference-only body has no independent scheme evidence 161ms
+     × bracket title and spacing preserve the same article 161ms
+     × square title preserves the same article 162ms
+     × 부정문 시나리오 — 리뷰어 재현 문장 전부 TS·파이썬 같은 판정 163ms
+     × normalizes middle-dot variants identically without adding legal synonyms 154ms
+[zero-hit] type=nlrc q=해고
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/client-usage-outcomes.test.ts > preserves HWP save rejection and counts the failed save
+Error: Control missing from rendered component
+ ❯ tests/unit/client-usage-outcomes.test.ts:74:23
+     72|   return (predicate: (element: ReactElement<Props>) => boolean) => {
+     73|     const found = tree.find(predicate);
+     74|     if (!found) throw new Error('Control missing from rendered compone…
+       |                       ^
+     75|     return found.props;
+     76|   };
+ ❯ tests/unit/client-usage-outcomes.test.ts:125:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > general leave alone cannot satisfy an anchored rule
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > reference to a different article cannot supply evidence
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > reference-only body has no independent scheme evidence
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > bracket title and spacing preserve the same article
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > square title preserves the same article
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ python tests/unit/laws-matcher-parity.test.ts:22:45
+ ❯ tests/unit/laws-matcher-parity.test.ts:28:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > 부정문 시나리오 — 리뷰어 재현 문장 전부 TS·파이썬 같은 판정
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ tests/unit/laws-matcher-parity.test.ts:38:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > normalizes middle-dot variants identically without adding legal synonyms
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ python tests/unit/laws-matcher-parity.test.ts:22:45
+ ❯ tests/unit/laws-matcher-parity.test.ts:47:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+
+ Test Files  2 failed | 415 passed | 7 skipped (424)
+      Tests  8 failed | 8745 passed | 25 skipped | 2 todo (8780)
+   Start at  00:09:48
+   Duration  235.18s (transform 32.76s, setup 0ms, import 279.56s, tests 410.80s, environment 140ms)

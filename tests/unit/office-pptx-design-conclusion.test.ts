@@ -215,7 +215,7 @@ describe('결론 제목 — 빈 결정 글(공백)은 결정으로 세지 않는
       const b = (await makeBroadcastPptx(s, { design: id })) as unknown as R;
       const bx = await slideXmls(b.bytes!);
       expect(textOf(bx[b.slides.find((x) => x.code === 'B4')!.no - 1], 'title'), id).toBe('의견 2건 중 1건에 결정이 났습니다');
-      expect(b.warnings.join('\n'), id).toContain('결정 글이 비어 있는 1건');
+      expect(b.warnings.join('\n'), id).toMatch(/D-2.*비어/);
       const f = (await makeMeetingPptx(s, { kind: 'final', design: id })) as unknown as R;
       const fx = await slideXmls(f.bytes!);
       expect(textOf(fx[f.slides.find((x) => x.code === 'F3')!.no - 1], 'title'), id).toBe('확정 결정 1건');

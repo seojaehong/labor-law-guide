@@ -16,10 +16,10 @@ export type Conclusions = Partial<Record<string, string>>;
 /** 결정 글이 있는 결정 — 공백뿐인 결정은 결정으로 세지 않는다(결론 제목·의견 처리 수 같은 기준) */
 export const hasDecisionText = (d: Pick<MeetingDecision, 'decision'>): boolean => typeof d.decision === 'string' && d.decision.trim() !== '';
 
-/** Report excluded blank decisions without printing their IDs. */
+/** 빈 결정 글 경고 — 결정 수에서 뺀 결정 id */
 export function blankDecisionWarnings(code: string, designId: string, ds: MeetingDecision[] | undefined): string[] {
-  const blank = (ds ?? []).filter((d) => !hasDecisionText(d)).length;
-  return blank ? [`${code}(${designId}): 결정 글이 비어 있는 ${blank}건을 결정 수에 넣지 않았다`] : [];
+  const blank = (ds ?? []).filter((d) => !hasDecisionText(d)).map((d) => d.id);
+  return blank.length ? [`${code}(${designId}): ${blank.join('·')}: 결정 글이 비어 있어 결정 수에 넣지 않았다`] : [];
 }
 
 const DAY = /^(?:월|화|수|목|금|토|일)$/;

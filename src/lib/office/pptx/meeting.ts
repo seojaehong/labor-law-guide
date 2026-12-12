@@ -7,7 +7,7 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
-import { blankDecisionWarnings, hasDecisionText, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
+import { blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
 import { scalePages } from './design/special';
 import { koSlide } from './design/lang';
 import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
@@ -173,7 +173,9 @@ export interface ActualMeetingAttendee extends MeetingAttendee {
 function attendeeDetail(a: ActualMeetingAttendee, actual: boolean): string | undefined {
   if (!actual || a.participantCount === undefined) return a.name;
   const count = `${a.participantCount}명`;
-  return a.name?.trim() && a.name.trim() !== count ? `${a.name} · ${count}` : count;
+  const name = a.name?.trim();
+  if (!name) return count;
+  return name.startsWith(count) ? a.name : `${a.name} · ${count}`;
 }
 
 function representativeParticipation(attendees: MeetingSnapshot['attendees']): boolean | null {
@@ -860,9 +862,9 @@ export async function makeMeetingPptx(
           [
             ...lab('원인', h.cause),
             ...lab('결과', h.consequence),
-            ...lab('대책·기술', m.technical?.trim() || undefined),
-            ...lab('대책·교육', m.education?.trim() || undefined),
-            ...lab('대책·관리', m.management?.trim() || undefined),
+            ...lab('대책·기술', m.technical),
+            ...lab('대책·교육', m.education),
+            ...lab('대책·관리', m.management),
           ],
           { x: x + 0.25, y: y + 1.0, w: cw - 0.45, h: ch - 1.35, fontFace, fontSize: FONT_PT, valign: 'top', lineSpacingMultiple: 1.15 },
         );
@@ -1000,7 +1002,7 @@ export async function makeMeetingPptx(
     const prMap = new Map(snapshot.prior.map((p) => [p.id, p]));
     const refAnchors = (id: string) => uniq([prMap.get(id)?.anchors, hzMap.get(id)?.anchors]);
     const hazardOf = (id: string, given?: string) => given ?? hzMap.get(id)?.situation ?? prMap.get(id)?.hazard;
-    const decisions = (snapshot.decisions ?? []).filter(hasDecisionText);
+    const decisions = snapshot.decisions ?? [];
     const deferred = snapshot.deferred ?? [];
     const best = snapshot.bestPractices ?? [];
     const actions = actionsByDue(snapshot);
@@ -1585,7 +1587,7 @@ async function makeMeetingDesign(
       changedHazards(snapshot)
         .map((h) => {
           const m = h.measures ?? {};
-          const ms = ([['기술', m.technical], ['교육', m.education], ['관리', m.management]] as const).filter(([, t]) => t?.trim()).map(([k, t]) => `${k}: ${t}`).join(' / ');
+          const ms = ([['기술', m.technical], ['교육', m.education], ['관리', m.management]] as const).filter(([, t]) => t).map(([k, t]) => `${k}: ${t}`).join(' / ');
           return {
             anchors: [h.anchors],
             row: {
@@ -1754,7 +1756,7 @@ async function makeMeetingDesign(
       'F3',
       '확정 결정',
       { cols: [col('id', labels.heading, 1.0), col('questionId', '질문 ID', 1.0), col('targetIds', `대상 ${labels.heading}`, 1.6), col('decision', '결정', 4.0), col('reason', '사유', 4.0)] },
-      (snapshot.decisions ?? []).filter(hasDecisionText).map((d) => ({ anchors: [d.anchors, ...(d.targetIds ?? []).map(refAnchors)], row: { id: d.id, cells: [{ text: labels.rowId(d.id, d.targetIds) }, { text: v(d.questionId) }, { text: v((d.targetIds ?? []).map(labels.reference).join(', ')) }, { text: d.decision, bold: true }, { text: v(d.reason) }] } })),
+      (snapshot.decisions ?? []).map((d) => ({ anchors: [d.anchors, ...(d.targetIds ?? []).map(refAnchors)], row: { id: d.id, cells: [{ text: labels.rowId(d.id, d.targetIds) }, { text: v(d.questionId) }, { text: v((d.targetIds ?? []).map(labels.reference).join(', ')) }, { text: d.decision, bold: true }, { text: v(d.reason) }] } })),
       8,
       '확정 결정 없음',
     );

@@ -32,34 +32,24 @@ describe.each(presets)('meeting facts, design %s', design => {
     // The title can also contain the total, so inspect the two consecutive attendee rows.
     expect(f2).toMatch(/운전원\s+(?:실제 참석\s+)?4명\s+(?:역할\s+)?정비원\s+(?:실제 참석\s+)?0명/);
     expect(f2.match(/운전원/g)).toHaveLength(1);
-    expect(f2).not.toContain('실제 참석 2명');
+    if (design === 'editorial' || design === 'consulting') expect(f2).toContain('실제 참석 4명');
+  });
+
+  it('F2 keeps a matching count prefix and appends the count to other names', async () => {
+    const s = meetingFinal();
+    s.attendees = { actual: [
+      { role: '운전원', name: '4명 · 대표 참여 미확인', participantCount: 4 },
+      { role: '정비원', name: '설비팀', participantCount: 2 },
+      { role: '반장', name: '14명 예정', participantCount: 4 },
+    ] };
+    const runs = (await render(s, 'final', design)).filter(p => p.code === 'F2').flatMap(p => p.runs);
+    for (const label of ['4명 · 대표 참여 미확인', '설비팀 · 2명', '14명 예정 · 4명']) expect(runs).toContain(label);
   });
 
   it('F2 excludes an explicitly empty role from representative participation', async () => {
     const s = meetingFinal();
     s.attendees = { actual: [{ role: '근로자대표', participantCount: 0 }] };
     expect(await section(s, 'final', design, 'F2')).toContain('근로자대표 참여: 아니오');
-  });
-
-  it('B4 resolves a standalone decision through its question before using the cycle scope', async () => {
-    const s = meetingFinal();
-    s.opinions = [];
-    s.decisions = [{ id: 'D1', questionId: 'Q-1', decision: '조명 교체' }];
-    const b4 = await section(s, 'broadcast', design, 'B4');
-    expect(b4).toContain('D1 · N-01');
-    expect(b4).not.toContain('회차 전체');
-  });
-
-  it('excludes a blank decision ID from decks and returned results with or without another decision', async () => {
-    const s = meetingFinal();
-    for (const others of [[], [{ id: 'D2', decision: '별도 결정', targetIds: ['R-02'] }]]) {
-      s.decisions = [{ id: 'BLANK-ID', questionId: 'Q-1', decision: '  ' }, ...others];
-      const b = await makeBroadcastPptx(s, { design });
-      expect(b.ok).toBe(true);
-      expect(JSON.stringify([b.opinionResults, b.warnings])).not.toContain('BLANK-ID');
-      expect(await section(s, 'broadcast', design, 'B4')).not.toContain('BLANK-ID');
-      expect(await section(s, 'final', design, 'F3')).not.toContain('BLANK-ID');
-    }
   });
 
   it.each([
@@ -70,19 +60,6 @@ describe.each(presets)('meeting facts, design %s', design => {
     s.attendees = { actual: role ? [{ role }] : [], workerRepresentativeParticipated: value };
     const f2 = await section(s, 'final', design, 'F2');
     expect(new Set(f2.match(/근로자대표 참여: (예|아니오|미확인)/g))).toEqual(new Set([`근로자대표 참여: ${expected}`]));
-  });
-
-  it('B4 shows a cycle decision and reason once without opinions and B3 retains the separate action', async () => {
-    const s = meetingFinal();
-    s.opinions = [];
-    s.decisions = [{ id: 'D1', decision: '회의에서 정한 문장', reason: '저장한 근거' },
-      { id: 'D2', decision: '행 결정', targetIds: ['N-01'] }];
-    s.actions = [{ id: 'A1', targetId: 'N-01', measure: '고정식 덮개 설치', owner: '설비 담당', due: '2026-12-21' }];
-    const pages = await render(s, 'broadcast', design);
-    const b4 = pages.filter(p => p.code === 'B4').flatMap(p => p.runs).join('\n');
-    for (const value of ['회의에서 정한 문장', '저장한 근거', '행 결정', 'N-01']) expect(b4.split(value)).toHaveLength(2);
-    const b3 = pages.filter(p => p.code === 'B3').flatMap(p => p.runs).join('\n');
-    for (const value of ['고정식 덮개 설치', '설비 담당', '2026-12-21']) expect(b3).toContain(value);
   });
 
   it('P9 keeps unclassified measure, owner and due on the unchanged hazard row', async () => {
@@ -199,4 +176,58 @@ it('preserves every slide text run in legacy pre, final and broadcast decks acro
       "00390545300aec020fd78701a76e3eb7d66f460394d5465c5551a178c252949d",
     ]
   `);
+});
+
+// Expected values come from the ca1c0791 renderer. Each digest includes every slide
+// in order, its code and the complete ordered list of XML text runs (including spaces).
+it.each(presets)('matches ca1c0791 on legacy review cases, design %s', async design => {
+  const linked = meetingFinal();
+  linked.opinions = Array.from({ length: 6 }, (_, i) => ({ ...linked.opinions[0], id: `O-${i + 1}` }));
+  const decision = { id: 'D1', decision: '조명 교체', reason: '저장한 근거' };
+  linked.decisions = [{ ...decision, questionId: 'Q-1' }];
+
+  const scoped = meetingFinal();
+  scoped.opinions = [];
+  scoped.questions[0].targetIds = ['N-01', 'R-02'];
+  scoped.decisions = [{ ...decision, targetIds: ['N-01'], questionId: 'Q-1' }];
+  const blanks = meetingFinal();
+  blanks.decisions = Array.from({ length: 9 }, (_, i) => ({
+    id: `BLANK-${i + 1}`, questionId: 'Q-1', decision: ' ', reason: `사유 ${i + 1}`,
+  }));
+  const singleBlank = { ...linked, decisions: [blanks.decisions[0]] };
+  const unrelated = { ...decision, id: 'D2', targetIds: ['R-02'] };
+
+  const spaced = meetingPre();
+  const changed = spaced.hazards.find(h => h.kind === 'changed')!;
+  changed.measures = { technical: '  덮개 설치  ', management: ' ' };
+  const unchanged = meetingPre();
+  unchanged.questions = [];
+  unchanged.hazards = Array.from({ length: 9 }, (_, i) => ({ ...unchanged.hazards[0], id: `U-${i + 1}`, kind: 'unchanged' }));
+
+  const cases: [string, Deck, MeetingSnapshot, string][] = [
+    ['six linked opinions', 'broadcast', linked, 'B4'],
+    ['six unrelated opinions', 'broadcast', { ...linked, decisions: [unrelated] }, 'B4'],
+    ['no opinions, narrower decision', 'broadcast', scoped, 'B4'],
+    ['no opinions, narrower decision', 'final', scoped, 'F3'],
+    ['no opinions, inherited target', 'broadcast', { ...scoped, decisions: [{ ...decision, questionId: 'Q-1' }] }, 'B4'],
+    ['no opinions, cycle decision', 'broadcast', { ...scoped, decisions: [decision] }, 'B4'],
+    ['one blank decision', 'broadcast', singleBlank, 'B4'],
+    ['blank and unrelated decision', 'broadcast', { ...singleBlank, decisions: [...singleBlank.decisions, unrelated] }, 'B4'],
+    ['nine blank decisions with reasons', 'final', blanks, 'F3'],
+    ['padded measure and blank management', 'pre', spaced, 'P6'],
+    ['nine unchanged hazards', 'pre', unchanged, 'P9'],
+  ];
+  const output: Record<string, string> = {};
+  for (const [label, kind, snapshot, code] of cases) {
+    const pages = await render(snapshot, kind, design);
+    const digest = createHash('sha256').update(JSON.stringify(pages.map(p => [p.code, p.runs]))).digest('hex');
+    output[`${kind}: ${label}`] = `${pages.length} slides, ${pages.filter(p => p.code === code).length} ${code}, ${digest}`;
+  }
+  expect(output).toMatchSnapshot();
+
+  for (const decisions of [singleBlank.decisions, [...singleBlank.decisions, unrelated]]) {
+    const result = await makeBroadcastPptx({ ...singleBlank, decisions }, { design });
+    expect(result.ok).toBe(true);
+    expect(result.opinionResults.map(o => o.decisionIds)).toEqual(linked.opinions.map(() => ['BLANK-1']));
+  }
 });

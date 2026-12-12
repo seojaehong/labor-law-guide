@@ -155,7 +155,6 @@ describe('나머지 장(B2·B4~B7)도 프리셋 부품 배치', () => {
       const s = finalSnapshotForDesign();
       s.hazards = [];
       s.opinions = [];
-      s.decisions = [];
       s.prior = [];
       s.deferred = [];
       s.actions = [];

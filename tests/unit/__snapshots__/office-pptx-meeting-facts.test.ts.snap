@@ -1,0 +1,129 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`matches ca1c0791 on legacy review cases, design app 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 2 B4, 9c8bc20eca703b57d99e308b702f567369d03ee66c563512d0452cd6d598a84f",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 67e4118e1fbfadd2eacb71e71eb4b8c18ea8afc6906b25e66d1b5468e9bfa529",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 67e4118e1fbfadd2eacb71e71eb4b8c18ea8afc6906b25e66d1b5468e9bfa529",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 67e4118e1fbfadd2eacb71e71eb4b8c18ea8afc6906b25e66d1b5468e9bfa529",
+  "broadcast: one blank decision": "10 slides, 2 B4, 9c8bc20eca703b57d99e308b702f567369d03ee66c563512d0452cd6d598a84f",
+  "broadcast: six linked opinions": "10 slides, 2 B4, 76d44d8153ed587f711bbe8d22e552a910688edbf721b0c671cc0a8017931054",
+  "broadcast: six unrelated opinions": "10 slides, 2 B4, 9bfe504f2789a804267289b6f4a9ceee17ba1fa8ee432cbcf108982f27af4a72",
+  "final: nine blank decisions with reasons": "17 slides, 3 F3, 330a3b659960f23e50e1f9aef3f7f83cff96ab8d1e8ea69e64b8d5390be40a4e",
+  "final: no opinions, narrower decision": "15 slides, 1 F3, 5d6a38b9084cb329b22ad4ec2645dd94b910f02a6f9af1f158154b0d0bf7f9d7",
+  "pre: nine unchanged hazards": "21 slides, 1 P9, 813108fb4d47f29cded11055202d4e9a91554ee04f709bb26b250c2d2a694d4f",
+  "pre: padded measure and blank management": "22 slides, 2 P6, 8aae5fa92709fd8b754628fcfe17b1a54b92696f40d25a7ddd7c23a0e852f12f",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design consulting 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 1 B4, 26672d81ff0ca157352d9348114be2353085a5b48b9d08019292b041b6f6c500",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, a39629095fa7a91e409cb0071d6d19a9c363f111e6b9c2d4c881015de755f576",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, a39629095fa7a91e409cb0071d6d19a9c363f111e6b9c2d4c881015de755f576",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, a39629095fa7a91e409cb0071d6d19a9c363f111e6b9c2d4c881015de755f576",
+  "broadcast: one blank decision": "10 slides, 1 B4, 26672d81ff0ca157352d9348114be2353085a5b48b9d08019292b041b6f6c500",
+  "broadcast: six linked opinions": "10 slides, 1 B4, 93f670c280ddb92d3c1160a378a474e16f389b8eca2b90f1348733bf6d0bb2ac",
+  "broadcast: six unrelated opinions": "10 slides, 1 B4, 26672d81ff0ca157352d9348114be2353085a5b48b9d08019292b041b6f6c500",
+  "final: nine blank decisions with reasons": "12 slides, 2 F3, 366a7e6adb38b1b9b2533ae4778892bfe098e46eda2329528b6e406e6e74f9ba",
+  "final: no opinions, narrower decision": "11 slides, 1 F3, f4880d26ad9ab94781f99e68ec235297047f394224566b49f1f749c159d83b2c",
+  "pre: nine unchanged hazards": "15 slides, 1 P9, 2c3e6c7c2005d97e4e104e1a3848bafdf141d726a838533ecb2e8eb2a380d6f2",
+  "pre: padded measure and blank management": "17 slides, 3 P6, 7af8faeda692eae1b0d26c4ffc61e6a39695a79858a72ac9bdc5d05e3fa350a6",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design editorial 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 1 B4, ba15d0025e01363ae8e000beef8852d44a201fbc15c5933488adedee531382bf",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 29e9811bd483167472ec4cd368f345622a7f46020368efb1c7324d15ecbdf596",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 29e9811bd483167472ec4cd368f345622a7f46020368efb1c7324d15ecbdf596",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 29e9811bd483167472ec4cd368f345622a7f46020368efb1c7324d15ecbdf596",
+  "broadcast: one blank decision": "10 slides, 1 B4, ba15d0025e01363ae8e000beef8852d44a201fbc15c5933488adedee531382bf",
+  "broadcast: six linked opinions": "10 slides, 1 B4, 16fa8910b5f4c44987ca789ff47f4b21e4dbe4b4583e24635fcef25d91ac5fd9",
+  "broadcast: six unrelated opinions": "10 slides, 1 B4, ba15d0025e01363ae8e000beef8852d44a201fbc15c5933488adedee531382bf",
+  "final: nine blank decisions with reasons": "13 slides, 2 F3, 336dbaa76f21c4312be3d1d95a57c569cc97d4d39fee6fd7bad4a784f9ef2383",
+  "final: no opinions, narrower decision": "12 slides, 1 F3, b942064ded3ee0dc9fe5a564bf947878ef91fbaa4cf8ea92ea17dcb7d0478630",
+  "pre: nine unchanged hazards": "17 slides, 1 P9, 865031a7246786e95128fd748e3baab96729ac020416df4863d4f88a3407f244",
+  "pre: padded measure and blank management": "19 slides, 3 P6, 683274b5ff0874011e044fcc7b0a4ebe3eab54b0e9bdfc3bc129c0e86e1c866b",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design field 1`] = `
+{
+  "broadcast: blank and unrelated decision": "10 slides, 2 B4, b61a83b5bcc1d8e715327144374c4f527d74bbf54f52bb631f0b1c027f039f82",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 8c97c85e2a248e540ebe63b105aed267c723b1343e4f8a3b9806f8fc4fbea924",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 8c97c85e2a248e540ebe63b105aed267c723b1343e4f8a3b9806f8fc4fbea924",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 8c97c85e2a248e540ebe63b105aed267c723b1343e4f8a3b9806f8fc4fbea924",
+  "broadcast: one blank decision": "10 slides, 2 B4, b61a83b5bcc1d8e715327144374c4f527d74bbf54f52bb631f0b1c027f039f82",
+  "broadcast: six linked opinions": "10 slides, 2 B4, 34a315a225bd6278201fb626502e0e607327857de778051dec2cfab7ed05d22d",
+  "broadcast: six unrelated opinions": "10 slides, 2 B4, 747da56fcefcf9ae95506e5cac62b010c13fb6917608d3d900b05ae249727f12",
+  "final: nine blank decisions with reasons": "17 slides, 3 F3, 8ed22aaf2035ca086be1742380c9c83b662b2cdfb46ac10591571f46285e4e12",
+  "final: no opinions, narrower decision": "15 slides, 1 F3, 8dcda4c1e87f35c6ffbbe95495877aa3f2f6d799233a46cd260e36ee85f329a1",
+  "pre: nine unchanged hazards": "22 slides, 1 P9, 69f18808d05afeed92564c3ec932d40e366d5b9e038e8658a3d0e0ccc415dfd8",
+  "pre: padded measure and blank management": "23 slides, 2 P6, dfaa4c44bbbca3bb067c9ce8f0447c573c32bf7b0b303ff92bb2f332b309f099",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design quiet 1`] = `
+{
+  "broadcast: blank and unrelated decision": "9 slides, 2 B4, 934f500aaa947e0cefa171f3dd2fa5ef019cf20e1e2c71f717da2db2b782ffeb",
+  "broadcast: no opinions, cycle decision": "8 slides, 1 B4, 8e60d7c11a86b4945360f3343c61c242fde6606fac2ae8d46d1a1d5b668492e7",
+  "broadcast: no opinions, inherited target": "8 slides, 1 B4, 8e60d7c11a86b4945360f3343c61c242fde6606fac2ae8d46d1a1d5b668492e7",
+  "broadcast: no opinions, narrower decision": "8 slides, 1 B4, 8e60d7c11a86b4945360f3343c61c242fde6606fac2ae8d46d1a1d5b668492e7",
+  "broadcast: one blank decision": "9 slides, 2 B4, 934f500aaa947e0cefa171f3dd2fa5ef019cf20e1e2c71f717da2db2b782ffeb",
+  "broadcast: six linked opinions": "9 slides, 2 B4, 73ae08ed2ba6cd5abcd5121e11d3e492bc4bf0c1a5b1b33d8caf3e1844ae920a",
+  "broadcast: six unrelated opinions": "9 slides, 2 B4, 7728ba2658db5aecf6e55ebca2ab8c5f96e56990aacc6c3c75813368585e8eb3",
+  "final: nine blank decisions with reasons": "14 slides, 2 F3, 25437d7a2e9aa0514c6da9cccd1832c55e3bc9c4179756df87426393de5e05db",
+  "final: no opinions, narrower decision": "13 slides, 1 F3, d0d59191e1c763e24da967dae0a99c307e788251aa88302b6e9a9d3d1e137eca",
+  "pre: nine unchanged hazards": "17 slides, 1 P9, 6d1fd84db87d3835be0996bc6146e2ac8a8542e1bcc0ba1df601ee453e32d4f7",
+  "pre: padded measure and blank management": "18 slides, 2 P6, a29a2d18083cc14fc05ad6e58ccd280367ea6f06fe0a2ebd595064acb00e1290",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design report 1`] = `
+{
+  "broadcast: blank and unrelated decision": "9 slides, 1 B4, b1c2a476c61153ee6e74f64ded9d560c714706c148c88cb653b24faaf51c3eda",
+  "broadcast: no opinions, cycle decision": "9 slides, 1 B4, 289d7bcbf8b677f8fdf0ac33f1897438e258a781b6aad6b1bbc12d61c8362569",
+  "broadcast: no opinions, inherited target": "9 slides, 1 B4, 289d7bcbf8b677f8fdf0ac33f1897438e258a781b6aad6b1bbc12d61c8362569",
+  "broadcast: no opinions, narrower decision": "9 slides, 1 B4, 289d7bcbf8b677f8fdf0ac33f1897438e258a781b6aad6b1bbc12d61c8362569",
+  "broadcast: one blank decision": "9 slides, 1 B4, b1c2a476c61153ee6e74f64ded9d560c714706c148c88cb653b24faaf51c3eda",
+  "broadcast: six linked opinions": "9 slides, 1 B4, 7125671c4e9eba363ef4b0b2749494b53e3dab1d36017e214354359f475f7722",
+  "broadcast: six unrelated opinions": "9 slides, 1 B4, 62b31b55a33399759c606bdc0597132d85ccd41c97c00bd14166936b6f39d948",
+  "final: nine blank decisions with reasons": "14 slides, 2 F3, 93c631505e0b94e1ca54e243ec8ae8ecc8f5bd01c8bfea7c7273bd8d87e89999",
+  "final: no opinions, narrower decision": "13 slides, 1 F3, 6a106b5907099cf1ac8a4ec65d2d54272033e520871ed6ac98fbca1c987d5562",
+  "pre: nine unchanged hazards": "17 slides, 1 P9, c45af0df214df7b8df79023fdcdd17a39b27193db1b2db7d1d2965647bb3e1c0",
+  "pre: padded measure and blank management": "18 slides, 2 P6, 7d51c2683febb908478b582ae79a48f29101d8feee07cd4f6db19a93dff3fb10",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design story 1`] = `
+{
+  "broadcast: blank and unrelated decision": "9 slides, 2 B4, f9d545d074471f6475f20a533849cf21a495f040ee37fb1d1f368eebdf0c6c10",
+  "broadcast: no opinions, cycle decision": "8 slides, 1 B4, d45454c7cab0c5e91ca4baa37be9ab791bfe6c479942c9d299b1e40e69ceb95e",
+  "broadcast: no opinions, inherited target": "8 slides, 1 B4, d45454c7cab0c5e91ca4baa37be9ab791bfe6c479942c9d299b1e40e69ceb95e",
+  "broadcast: no opinions, narrower decision": "8 slides, 1 B4, d45454c7cab0c5e91ca4baa37be9ab791bfe6c479942c9d299b1e40e69ceb95e",
+  "broadcast: one blank decision": "9 slides, 2 B4, f9d545d074471f6475f20a533849cf21a495f040ee37fb1d1f368eebdf0c6c10",
+  "broadcast: six linked opinions": "9 slides, 2 B4, e23da91b07a6c55e18321fccaf9fed9731875528c7d61547d7b4b3f0ea873297",
+  "broadcast: six unrelated opinions": "9 slides, 2 B4, 743769c6bdd04037765aee21c99ee9ee445503bb3ba621e78687f790eec49fc6",
+  "final: nine blank decisions with reasons": "16 slides, 3 F3, 35c3aa3cc967077f36627f3430a869c401f21276df89f1f6da719fda3cde7073",
+  "final: no opinions, narrower decision": "14 slides, 1 F3, 671de3ffa95af9e0b0b3f28f07301c915a14f0fd242115204dffc014c8666924",
+  "pre: nine unchanged hazards": "21 slides, 1 P9, ebb529286ca6a4206e42eb19f60fdadd8ddeb586743371576559eee901318238",
+  "pre: padded measure and blank management": "22 slides, 2 P6, fd55cd9ae6da6f7d7dd47a3b5f6f5ab343057c901b4bb6f99b15563f75fb1605",
+}
+`;
+
+exports[`matches ca1c0791 on legacy review cases, design undefined 1`] = `
+{
+  "broadcast: blank and unrelated decision": "8 slides, 1 B4, 45b52e23b4a873fd314ee21cdb81ef42b5e581511bdf7e7f91eede69c7b3f6fe",
+  "broadcast: no opinions, cycle decision": "8 slides, 1 B4, 1ba8a061cfe96e37ca27127c5aad5c3081b054d86c61131ebdb86c7010af973e",
+  "broadcast: no opinions, inherited target": "8 slides, 1 B4, 1ba8a061cfe96e37ca27127c5aad5c3081b054d86c61131ebdb86c7010af973e",
+  "broadcast: no opinions, narrower decision": "8 slides, 1 B4, 1ba8a061cfe96e37ca27127c5aad5c3081b054d86c61131ebdb86c7010af973e",
+  "broadcast: one blank decision": "8 slides, 1 B4, 45b52e23b4a873fd314ee21cdb81ef42b5e581511bdf7e7f91eede69c7b3f6fe",
+  "broadcast: six linked opinions": "8 slides, 1 B4, d8a861eb7a6a1633416fbd719c155b1c037e4e3bff5682269fefb2df53757e43",
+  "broadcast: six unrelated opinions": "8 slides, 1 B4, e13764b56f9df70d946dde967309b1c8caf7e86cef19f643afbb957505fe246c",
+  "final: nine blank decisions with reasons": "11 slides, 2 F3, c5928077ad0d9943180b43846a1d80ec86c9b00238a837652006c8d97de4646c",
+  "final: no opinions, narrower decision": "10 slides, 1 F3, b6126180971a403adea6b5aaf39802ef2597750d28b5acb4d1b28247bd892c6f",
+  "pre: nine unchanged hazards": "15 slides, 1 P9, 174117c0e6f71ddb18fdaba0e575b7a6465803039ffb85859560648740fa0890",
+  "pre: padded measure and blank management": "16 slides, 2 P6, 80bf2607ab72d5a61e88ed16c6a9724518e2f0b071eaa964f898a8e624076064",
+}
+`;
