@@ -8,7 +8,7 @@
 // 무거운 일은 서울 Lambda 작업자(convert-worker /jobs)가 하고, 이 파일은 서명 주소만 만든다. 같은 엔진(doc-jobs)이라 PC 판과 결과 바이트가 같다.
 // ★ 사람마다 저장 칸이 다르다(files/<로그인 식별자 해시>/…). 다른 사람의 fileId 로는 내 칸에 닿지 않는다.
 // ★ 고객 파일 이름은 키에 넣지 않는다. 형식(확장자)만 fileId 끝에 붙는다.
-// ★ 보관 1시간 — 지우기는 sweep(크론)과 버킷 수명 규칙(1일)이 한다.
+// ★ 보관 1시간 — 올릴 때마다 그 사람 칸을 쓸고, 하루 한 번 크론이 전체를, 버킷 수명 규칙(1일)이 안전망으로 지운다.
 // ★ 주민등록번호 모양 입력은 작업자(doc-jobs)가 거절한다. 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 쓰지 않는다.
 import crypto from 'node:crypto';
 import { z } from 'zod';
@@ -91,7 +91,7 @@ function workerFail(r, extra = {}) {
 /**
  * @param {*} server McpServer(또는 registerTool 을 가진 대리)
  * @param {{
- *   storage: { signPut, signGet, head, deleteObject },
+ *   storage: { signPut, signPutForWorker, signGet, head, deleteObject, sweep? },
  *   runJob: (body: object) => Promise<any>,
  *   sub: () => string | undefined,
  *   siteUrl?: string,
@@ -136,7 +136,10 @@ export function registerRemoteFiles(server, ctx) {
       if (!kind) return fail(`확장자가 ${REMOTE_FILE_KINDS.join('·')} 중 하나여야 합니다.`);
       if (a.bytes > maxUpload) return fail(`${MB(maxUpload)} 를 넘는 파일은 받지 않습니다.`);
       const fileId = newId(kind);
-      const put = await ctx.storage.signPut(keyOf(scope(), fileId), { ttlSec: UPLOAD_TTL_SEC, bytes: a.bytes });
+      const s = scope();
+      // 이 사람 칸의 오래된 파일을 먼저 지운다(크론이 하루 한 번이라 1시간 보관을 여기서 지킨다). 실패해도 올림은 막지 않는다.
+      if (ctx.storage.sweep) await ctx.storage.sweep(`files/${s}/`, RESULT_RETENTION_SEC).catch(() => {});
+      const put = await ctx.storage.signPut(keyOf(s, fileId), { ttlSec: UPLOAD_TTL_SEC, bytes: a.bytes });
       return out({
         ok: true, fileId, kind, method: 'PUT', uploadUrl: put.url, headers: put.headers, uploadExpiresAt: put.expiresAt,
         next: ['doc_read', 'doc_replace', 'doc_download_link'],

@@ -95,10 +95,10 @@ export function memoryStorage(host = 'storage.test', now = () => Date.now()) {
       if (!objects.has(key)) throw new Error('없는 파일');
       return sign(key, ttlSec, dn ? { download: dn } : {});
     },
-    /** 보관 시간이 지난 결과를 지운다 */
-    async sweep() {
+    /** 보관 시간이 지난 결과를 지운다(S3 저장소와 같은 모양) */
+    async sweep(prefix = '', olderThanSec = RESULT_RETENTION_SEC) {
       let n = 0;
-      for (const [k, v] of objects) if (now() - v.at > RESULT_RETENTION_SEC * 1000) { objects.delete(k); n++; }
+      for (const [k, v] of objects) if (k.startsWith(prefix) && now() - v.at > olderThanSec * 1000) { objects.delete(k); n++; }
       return n;
     },
   };

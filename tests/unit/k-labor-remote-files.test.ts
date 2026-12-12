@@ -6,9 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { registerRemoteFiles, remoteFilesTools, parseFileId, kindFromName, workerClient, READ_CHUNK_CHARS } from '../../tools/k-labor/lib/remote-files.mjs';
 import { memoryStorage, userScope } from '../../tools/k-labor/lib/doc-links.mjs';
-// @ts-expect-error 작업자는 순수 ESM(.mjs)이라 타입이 없다
 import { runJob } from '../../tools/convert-worker/jobs.mjs';
-// @ts-expect-error 같은 이유
 import { filesModulePath, loadConfig } from '../../tools/convert-worker/core.mjs';
 
 type Tool = { cfg: { title: string; description: string; annotations: object }; h: (a: object) => Promise<{ content: { text: string }[] }> };
@@ -119,9 +117,10 @@ describe('원격 파일 도구 — 사람별 칸·링크(가짜 작업자)', () 
     const s = fakeServer();
     registerRemoteFiles(s, {
       storage, sub: () => 'alice', siteUrl: 'https://yellowenvelope.kr',
-      runJob: async (body: Record<string, unknown>) => {
-        bodies.push(body);
-        const outKey = new URL(String(body.outputUrl)).pathname.slice(1);
+      runJob: async (body: object) => {
+        const b = body as Record<string, unknown>;
+        bodies.push(b);
+        const outKey = new URL(String(b.outputUrl)).pathname.slice(1);
         await storage.put(outKey, new Uint8Array(10));
         return reply;
       },
