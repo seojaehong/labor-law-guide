@@ -141,11 +141,17 @@ export function matchRedirect(registered: readonly string[], requested: string):
   return null;
 }
 
-/** 같은 주소인가 — 글자가 달라도 URL 로 풀어 같으면 같다(끝 / 같은 표기 차이) */
-function sameUri(a: string, b: string) {
+/** 같은 주소인가 — 글자가 달라도 URL 로 풀어 같으면 같다(끝 / 같은 표기 차이).
+ *  이 컴퓨터 주소(http loopback)끼리는 호스트 표기만 다른 것도 같다 — 인가 단계(matchRedirect)와 관대함을 맞춘다.
+ *  포트·경로·질의는 정확히 같아야 한다. */
+export function sameUri(a: string, b: string) {
   if (a === b) return true;
   try {
-    return new URL(a).href === new URL(b).href;
+    const x = new URL(a);
+    const y = new URL(b);
+    if (x.href === y.href) return true;
+    const loop = (u: URL) => u.protocol === 'http:' && LOOPBACK.has(u.hostname);
+    return loop(x) && loop(y) && x.port === y.port && x.pathname === y.pathname && x.search === y.search && x.hash === y.hash && x.username === y.username && x.password === y.password;
   } catch {
     return false;
   }
