@@ -1,0 +1,10 @@
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+
+  Snapshots  8 written
+ Test Files  1 passed (1)
+      Tests  8 passed | 111 skipped (119)
+   Start at  00:29:51
+   Duration  7.28s (transform 1.76s, setup 0ms, import 2.27s, tests 4.19s, environment 0ms)
+

@@ -1,0 +1,83 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts (121 tests | 2 failed | 119 skipped) 472ms
+   × F2 totals four legacy and two explicit participants in editorial 328ms
+   × F2 totals four legacy and two explicit participants in consulting 135ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > F2 totals four legacy and two explicit participants in editorial
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to contain '실제 참석 6명'
+
+- Expected
++ Received
+
+- 실제 참석 6명
++ F2  ·  위험성평가 회의  ·  2026년 2회차
++ 참석
++ 실제 참석 3명
++ 확정 v2
++ 02
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 참석 예정 미입력
++ 역할
++ 실제 참석
++ 운전원
++ 4명
++ 정비원
++ 2명
++ 근로자대표 참여: 아니오
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:135:51
+    133|   const s = meetingFinal();
+    134|   s.attendees = { actual: [{ role: '운전원', name: '4명' }, { role: '정비원',…
+    135|   expect(await section(s, 'final', design, 'F2')).toContain('실제 참석 6명'…
+       |                                                   ^
+    136| });
+    137|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/office-pptx-meeting-facts.test.ts > F2 totals four legacy and two explicit participants in consulting
+AssertionError: expected 'F2  ·  위험성평가 회의  ·  2026년 2회차\n참석\n실제…' to contain '실제 참석 6명'
+
+- Expected
++ Received
+
+- 실제 참석 6명
++ F2  ·  위험성평가 회의  ·  2026년 2회차
++ 참석
++ 실제 참석 3명
++ 확정 v2
++ 합성 사업장  ·  위험성평가 회의
++ 데이터 기준 2026-11-20 · rev-4 · meeting-v0   2
++ 참석 예정 미입력
++ 역할
++ 실제 참석
++ 운전원
++ 4명
++ 정비원
++ 2명
++ 근로자대표 참여: 아니오
+
+ ❯ tests/unit/office-pptx-meeting-facts.test.ts:135:51
+    133|   const s = meetingFinal();
+    134|   s.attendees = { actual: [{ role: '운전원', name: '4명' }, { role: '정비원',…
+    135|   expect(await section(s, 'final', design, 'F2')).toContain('실제 참석 6명'…
+       |                                                   ^
+    136| });
+    137|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 119 skipped (121)
+   Start at  00:32:06
+   Duration  4.17s (transform 2.19s, setup 0ms, import 2.84s, tests 472ms, environment 0ms)
+
