@@ -24,8 +24,8 @@ interface SubscribeFormProps {
 //   (GET 은 /newsletter/unsubscribe 로 보내고 POST 에서만 해지한다 — 보안 스캐너가
 //   링크를 미리 열어 해지시키는 것을 막는 설계다). 둘 다 맞는 문장으로 적는다.
 const CONSENT_TEXT =
-  '일의 무늬가 보내는 「오늘의 일」(평일 아침 9시) 수신에 동의합니다.';
-const CONSENT_NOTE = '메일 맨 아래 해지 버튼으로 언제든 끊을 수 있습니다.';
+  '일의 무늬가 보내는 「오늘의 일」 뉴스레터를 이메일로 받는 데 동의합니다.';
+const CONSENT_NOTE = '메일 하단의 해지 링크로 언제든 구독을 해지할 수 있습니다.';
 
 export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: SubscribeFormProps) {
   const consentRef = useRef<HTMLInputElement>(null);
@@ -47,7 +47,7 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
     setError('');
 
     if (!consent) {
-      setError('아래 수신 동의에 체크하면 바로 신청됩니다.');
+      setError('수신 동의에 체크한 뒤 구독 버튼을 눌러 주세요.');
       consentRef.current?.focus();   // 거절만 하고 어디를 고쳐야 하는지 안 보여주면 사람이 떠난다
       return;
     }
@@ -119,7 +119,7 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
           className={`font-bold ${isCompact ? 'text-[14px]' : 'text-[17px] sm:text-[18px]'}`}
           style={{ color: 'var(--color-text-primary)' }}
         >
-          {isCompact ? '노동법 인사이트 뉴스레터' : '매일 아침, 노동뉴스 핵심만 받아보세요'}
+          {isCompact ? '「오늘의 일」 뉴스레터' : '노동뉴스 핵심만 메일로 받아보세요'}
         </h3>
       </div>
       <p
@@ -127,8 +127,8 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
         style={{ color: 'var(--color-text-secondary)' }}
       >
         {isCompact
-          ? '매일 아침 9시 — 어제 노동 뉴스와 실무 영향을 5분 안에.'
-          : '평일 매일 KST 09:00 — 어제 발생한 노동 이슈, 새 행정해석, 핵심 판례 1건을 5분 안에 파악할 수 있게 정리해서 보내드립니다. 언제든 1초 해지.'}
+          ? '주요 노동 이슈와 실무에 미치는 영향을 정리해 드립니다.'
+          : '주요 노동 이슈와 법령·판례 동향을 정리해 드립니다. 무료이며 언제든 해지할 수 있습니다.'}
       </p>
 
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -156,8 +156,8 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
 
       <label className="mt-3 flex min-h-[44px] cursor-pointer items-start gap-2.5">
         <input
-          ref={consentRef}
           type="checkbox"
+          ref={consentRef}
           checked={consent}
           onChange={(e) => setConsent(e.target.checked)}
           className="mt-[3px] h-[18px] w-[18px] shrink-0 cursor-pointer accent-[var(--color-accent-ink)]"

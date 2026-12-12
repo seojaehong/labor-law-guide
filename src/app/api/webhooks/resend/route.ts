@@ -178,6 +178,44 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // ── 열림·클릭을 기록한다 (2026-12-11 신설) ──────────────────────
+  // 🔴 종전까지 subscriber_sends 의 opened_at / clicked_at 은 **칸만 있고 채우는 코드가
+  //   없었다.** 그래서 1,209건 전부 0 이었고, 7개월간 매일 보내면서 「읽히는지」를
+  //   한 번도 모른 채 왔다. 2026-10-02 에 「보냈다만 알고 받았는지 모른다」를 고쳐
+  //   **도달**까지 올렸는데, 그 다음 칸이 비어 있었다. 한 칸 올리고 그 위를 안 본 것이다.
+  //
+  // ⚠ **이 코드만으로는 안 쌓인다.** Resend 대시보드에서 Open/Click tracking 을 켜야
+  //   이벤트가 온다. 켜기 전까지 이 블록은 조용히 지나간다(email.opened 가 아예 안 온다).
+  //   실제로 email_events 는 종류 불문 전부 적재하는데 opened 가 한 줄도 없었다 —
+  //   그게 「추적이 꺼져 있다」의 증거였다.
+  //
+  // 열림과 클릭을 **따로** 남긴다. 클릭을 열림으로 치지 않는다 — 추측을 섞으면
+  // 나중에 어느 쪽 숫자인지 모르게 된다. 열림(픽셀)은 이미지 차단 때문에 **과소집계**이므로
+  // 하한으로 읽고, 클릭이 더 강한 신호다.
+  if ((body.type === 'email.opened' || body.type === 'email.clicked') && d.email_id) {
+    const col = body.type === 'email.opened' ? 'opened_at' : 'clicked_at';
+    const when = body.created_at || new Date().toISOString();
+
+    // **첫 번째만 남긴다.** 같은 메일을 다시 열면 Resend 가 또 보낸다.
+    // .is(col, null) 로 걸어 이미 찍힌 값을 덮지 않는다 — 덮으면 「처음 읽은 시각」이 사라진다.
+    const { data: hit, error: openErr } = await supabaseAdmin
+      .from('subscriber_sends')
+      .update({ [col]: when })
+      .eq('provider_message_id', d.email_id)
+      .is(col, null)
+      .select('id');
+
+    if (openErr) {
+      // 이벤트 적재는 위에서 이미 끝났다. 여기서 500 을 돌리면 Svix 가 재전송해
+      // 같은 이벤트를 또 처리한다. 200 으로 닫고 로그만 남긴다.
+      console.error(`[resend-webhook] ${col} 기록 실패`, d.email_id, openErr);
+    } else if (!hit?.length) {
+      // 0행은 **정상일 수 있다.** 재열람(이미 찍힘)이거나, subscriber_sends 에 기록이 없는
+      // 메일(인증 메일·환영 메일)이다. 그래서 오류로 올리지 않는다.
+      console.log(`[resend-webhook] ${col} 대상 0행 — 재열람이거나 발송기록 없는 메일`);
+    }
+  }
+
   // email.delivery_delayed 는 적재만 한다. 지연은 아직 실패가 아니고, 대개 뒤이어
   // delivered 나 bounced 가 온다. 여기서 손대면 멀쩡한 구독자를 끊게 된다.
 

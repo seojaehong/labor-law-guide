@@ -69,7 +69,7 @@ export default function HomeClient({ totalCases, totalAdmin, latestBlogArticles,
         >
           <span className="flex items-center gap-2 text-[14px] leading-snug sm:text-[15px]" style={ink}>
             <Mail size={16} aria-hidden="true" style={{ color: 'var(--color-accent)' }} className="shrink-0" />
-            <span><b className="font-bold">평일 아침 9시</b> 어제의 노동 이슈를 메일로 — 무료</span>
+            <span><b className="font-bold">오늘의 일</b> 노동뉴스 핵심을 메일로 받아보세요</span>
           </span>
           <span className="flex shrink-0 items-center gap-1 text-[14px] font-semibold" style={{ color: 'var(--color-accent-ink)' }}>
             신청 <ArrowRight size={14} aria-hidden="true" />

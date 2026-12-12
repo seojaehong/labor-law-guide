@@ -1,0 +1,223 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ❯ tests/unit/norms-check.test.ts (332 tests | 19 failed | 290 skipped) 30ms
+     × proves both complete endpoints in 1년 6개월 이상, 3년 미만 9ms
+     × proves both complete endpoints in 1년 6개월 이상, 2년 6개월 미만 1ms
+     × proves both complete endpoints in 18개월 이상, 1년 6개월 이하 1ms
+     × proves both complete endpoints in 1년 6개월 15일 이상, 2년 미만 0ms
+     × proves both complete endpoints in 1년 1개월 이상, 12개월 32일 미만 0ms
+     × proves both complete endpoints in 28일 이상, 1개월 이하 0ms
+     × proves both complete endpoints in 1개월 이상, 31일 이하 0ms
+     × proves both complete endpoints in 1주 2일 이상, 10일 미만 0ms
+     × proves both complete endpoints in 100㎡ 이상, 200m² 미만 0ms
+     × proves both complete endpoints in 100제곱미터 이상, 200㎡ 미만 0ms
+     × proves both complete endpoints in 만 55세 이상, 60세 미만 0ms
+     × proves both complete endpoints in 근로자 5인 이상, 1,000명 미만 0ms
+     × proves both complete endpoints in １,０００㎡ 이상, ２,０００제곱미터 미만 0ms
+     × proves both complete endpoints in 45분 이상, 1시간 이하 0ms
+     × proves both complete endpoints in 60초 이상, 1분 이하 0ms
+     × proves both complete endpoints in 10％ 이상, 20퍼센트 미만 0ms
+     × proves both complete endpoints in 1억원 이상, 10,000만원 이하 0ms
+     × proves both complete endpoints in 9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만 0ms
+     × exempts only the range comma between two grouped areas 7ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 19 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 1년 6개월 이상, 3년 미만
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 1년 6개월 이상, 2년 6개월 미만
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 1년 1개월 이상, 12개월 32일 미만
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 근로자 5인 이상, 1,000명 미만
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in １,０００㎡ 이상, ２,０００제곱미터 미만
+AssertionError: expected [] to deeply equal [ 16 ]
+
+- Expected
++ Received
+
+- [
+-   16,
+- ]
++ []
+
+ ❯ tests/unit/norms-check.test.ts:36:59
+     34|     '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+     35|   ])('proves both complete endpoints in %s', text => {
+     36|     expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 +…
+       |                                                           ^
+     37|   });
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/19]⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 18개월 이상, 1년 6개월 이하
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 100㎡ 이상, 200m² 미만
+AssertionError: expected [] to deeply equal [ 14 ]
+
+- Expected
++ Received
+
+- [
+-   14,
+- ]
++ []
+
+ ❯ tests/unit/norms-check.test.ts:36:59
+     34|     '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+     35|   ])('proves both complete endpoints in %s', text => {
+     36|     expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 +…
+       |                                                           ^
+     37|   });
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/19]⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 1년 6개월 15일 이상, 2년 미만
+AssertionError: expected [] to deeply equal [ 20 ]
+
+- Expected
++ Received
+
+- [
+-   20,
+- ]
++ []
+
+ ❯ tests/unit/norms-check.test.ts:36:59
+     34|     '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+     35|   ])('proves both complete endpoints in %s', text => {
+     36|     expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 +…
+       |                                                           ^
+     37|   });
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/19]⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 28일 이상, 1개월 이하
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 1개월 이상, 31일 이하
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 45분 이상, 1시간 이하
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 60초 이상, 1분 이하
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 10％ 이상, 20퍼센트 미만
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 1억원 이상, 10,000만원 이하
+AssertionError: expected [] to deeply equal [ 13 ]
+
+- Expected
++ Received
+
+- [
+-   13,
+- ]
++ []
+
+ ❯ tests/unit/norms-check.test.ts:36:59
+     34|     '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+     35|   ])('proves both complete endpoints in %s', text => {
+     36|     expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 +…
+       |                                                           ^
+     37|   });
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/19]⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 1주 2일 이상, 10일 미만
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 만 55세 이상, 60세 미만
+AssertionError: expected [] to deeply equal [ 15 ]
+
+- Expected
++ Received
+
+- [
+-   15,
+- ]
++ []
+
+ ❯ tests/unit/norms-check.test.ts:36:59
+     34|     '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+
+     35|   ])('proves both complete endpoints in %s', text => {
+     36|     expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 +…
+       |                                                           ^
+     37|   });
+     38|
+ Test Files  1 failed (1)
+      Tests  19 failed | 23 passed | 290 skipped (332)
+   Start at  09:39:40
+   Duration  2.08s (transform 786ms, setup 0ms, import 1.58s, tests 30ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/19]⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 100제곱미터 이상, 200㎡ 미만
+AssertionError: expected [] to deeply equal [ 17 ]
+
+- Expected
++ Received
+
+- [
+-   17,
+- ]
++ []
+
+ ❯ tests/unit/norms-check.test.ts:36:59
+     34|     '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+     35|   ])('proves both complete endpoints in %s', text => {
+     36|     expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 +…
+       |                                                           ^
+     37|   });
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/19]⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > proves both complete endpoints in 9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만
+AssertionError: expected [] to deeply equal [ 32 ]
+
+- Expected
++ Received
+
+- [
+-   32,
+- ]
++ []
+
+ ❯ tests/unit/norms-check.test.ts:36:59
+     34|     '9,007,199,254,740,992년 이상, 108,086,391,056,891,905개월 미만',
+     35|   ])('proves both complete endpoints in %s', text => {
+     36|     expect([...integerRangeCommas([{ start: 7, text }])]).toEqual([7 +…
+       |                                                           ^
+     37|   });
+     38|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/19]⎯
+
+ FAIL  tests/unit/norms-check.test.ts > T2 basic quantity ranges > exempts only the range comma between two grouped areas
+AssertionError: expected [ { line: 1, col: 13, len: 3, …(5) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "basis": "연결어미 뒤 쉼표",
++     "col": 13,
++     "ctx": "| 1,000제곱미터 이상, 2,000제곱미터",
++     "grade": "A",
++     "len": 3,
++     "line": 1,
++     "reason": "연결어미 뒤 쉼표는 뺀다(쉼표가 꼭 필요한 곳이 아니면)",
++     "word": "이상,",
++   },
++ ]
+
+ ❯ tests/unit/norms-check.test.ts:43:39
+     41|     const check = (line: string) => checkNorms(line, { checks: ['comma…
+     42|     expect(check(text)).toMatchObject([{ col: text.indexOf('이상,') + 1,…
+     43|     expect(check('| ' + text + ' |')).toEqual([]);
+       |                                       ^
+     44|     expect([...integerRangeCommas([{ start: 2, text }])]).toEqual([2 +…
+     45|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/19]⎯
+

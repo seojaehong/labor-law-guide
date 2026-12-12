@@ -2,9 +2,9 @@
 
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
-import { AdvisoryCards, AdvisoryDetails } from '../tools/toego/AdvisoryCards';
+import { AdvisoryCards, AdvisoryDetails, NumberChangesCard } from '../tools/toego/AdvisoryCards';
 import { ADVICE, CHECK_LABELS, EDITOR_REVIEW as copy, GENRE_OPTIONS, type ToegoGenre } from '../tools/toego/copy';
-import type { LegacyReviewBridge, IssuedCard, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
+import type { LegacyReviewBridge, IssuedLocation, IssuedReview, ReviewBridge } from '@/lib/toego/editor-review';
 
 type Props = {
   bridge?: ReviewBridge | LegacyReviewBridge;
@@ -40,7 +40,7 @@ export function revealReviewLine(top: number, bottom: number, focusedCard?: HTML
 export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writable, genre, onGenre, onClose }: Props) {
   const [review, setReview] = useState<IssuedReview>();
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<IssuedCard>();
+  const [selected, setSelected] = useState<IssuedLocation>();
   const [choosing, setChoosing] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -72,7 +72,7 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
           const checked = await source.read(genre);
           if (!checked || !live || revision !== version) return;
           setReview(checked);
-          report(checked.ok ? 'ok' : 'error');
+          if (checked.ok || checked.message !== '빈 글') report(checked.ok ? 'ok' : 'error');
         } catch {
           if (live && revision === version) {
             setError(copy.failed);
@@ -86,7 +86,7 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
     return () => { live = false; clearTimeout(timer); unsubscribe?.(); bridge?.invalidate(); };
   }, [bridge, genre, attempt, engine, loaded]);
 
-  function visit(card: IssuedCard, replace = false, focusedCard?: HTMLButtonElement) {
+  function visit(card: IssuedLocation, replace = false, focusedCard?: HTMLButtonElement) {
     if (!bridge || !card.target) return;
     try {
       const ok = replace && card.replacement !== undefined
@@ -99,7 +99,8 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
     } catch { setError(copy.stale); setSelected(undefined); }
   }
 
-  const status = error || (engine === 'error' ? copy.failed : !loaded ? copy.waiting : !bridge ? copy.failed : !review ? copy.checking : !review.ok ? review.message ?? copy.failed : undefined);
+  const message = review?.message === '빈 글' ? copy.empty : review?.message;
+  const status = error || (engine === 'error' ? copy.failed : !loaded ? copy.waiting : !bridge ? copy.failed : !review ? copy.checking : !review.ok ? message ?? copy.failed : undefined);
   const notes = review?.notes ?? [];
   return (
     <aside className="he-review" data-engine-ready={engine === 'ready'} aria-label={copy.title}>
@@ -122,7 +123,8 @@ export default function ReviewPanel({ bridge, engine, retryEngine, loaded, writa
         {status && <p className="he-review-status" role="status">{status}</p>}
         {engine === 'error' && <button className="he-review-retry" onClick={() => { counted.current = false; retryEngine(); }}>{copy.retry}</button>}
         {error && bridge && <button className="he-review-retry" onClick={() => { counted.current = false; setAttempt(n => n + 1); }}>{copy.retry}</button>}
-        {review?.ok && !review.cards.length && !review.advisories.length && !notes.length && <p className="he-review-status">{copy.clean}</p>}
+        <NumberChangesCard comparison={review?.comparison} selected={selected} visit={(card, focused) => visit(card, false, focused)} />
+        {review?.ok && !review.comparison && !review.cards.length && !review.advisories.length && !notes.length && <p className="he-review-status">{copy.clean}</p>}
         {review?.limited && <p className="he-review-status">{copy.limited}</p>}
         {(['A', 'B'] as const).map(g => review?.cards.filter(c => c.grade === g).map((card, i) => (
           <div className={'he-review-card' + (selected === card ? ' selected' : '')} key={g + i}>

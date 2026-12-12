@@ -1,0 +1,2 @@
+{"both":1155,"regress":1,"improve":0,"bothWrong":44,"skip":0,"err":0}
+REGRESS {"op":"add+rel","before":"| 야간수당 1000원 |\n| 기본급 1000 원 |\n| 기본급 1,000원 |","after":"| 월 야간수당 1000원 |\n| 야간수당 1,000 원 |\n| 월 기본급 1000 원 |\n| 월 기본급 1,000원 |","truthR":[],"truthA":[100],"old":[["added",{"after":"1,000 원"}]],"neu":[["added",{"after":"1000원"}]]}

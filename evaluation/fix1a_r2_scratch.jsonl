@@ -1,0 +1,180 @@
+{"group":"A","name":"F1-a","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F1-b","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F1-c","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F1-d","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F1-e","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F1-f","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F1-대조(빈 줄 없음, 1바퀴 고정분)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F2 U+2013","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+2212","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+2015","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+2010","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+2011","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+2012","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+2501","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+3161","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+30FC","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+007E","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+00B7","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2 U+002E","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F2-대조(─, 1바퀴 고정분)","equal":true,"base":{"A":2,"B":0},"candidate":{"A":2,"B":0}}
+{"group":"A","name":"F3-a","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F3-b","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F3-c","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F3-d","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F3-대조(뒤가 일반 행)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F3-대조(바깥 파이프 없는 머리 뒤 밀착 행, 1바퀴 고정분)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F4-a","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F4-b","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F4-c","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F4-대조(인용 없는 코드 구간)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5 <script>","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5 <style>","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5 <textarea>","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5 <div>","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5 <details>","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5 <table>","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5-위상","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F5-대조(<pre>, 1바퀴 고정분)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F6-a","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F6-b","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F6-c","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F6-대조(# 제목)","equal":true,"base":{"A":0,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 에 해당할 경우","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 에 해당하는 때","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 에 해당될 때","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 이 되는 경우","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 이 될 때","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 인경우","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 **인 경우**","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 (인 경우)","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 <br>인 경우","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 인 사업장","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 인 사업장에 적용한다.","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 에 해당하는 사업장","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 인 자","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 일 것","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 이어야 한다","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 으로 한다","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 이며","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 이고 상시 근무하는 경우","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 이 되면 신고하여야 한다","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7 사업장은 신고하여야 한다.","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"A","name":"F7-대조(인 경우)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F8-a","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F8-b","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"A","name":"F8-대조","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B1","name":"S1 단독 행","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B1","name":"S2 본문","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"S3 정식 표","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B1","name":"W1 1칸 표 안 재머리 2칸","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"W2 2칸 표, 3칸 행 + 대시 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"W3 2칸 표, 밀착 3칸 행 + 대시 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"W4 2칸 표, 3칸 행 + 정렬 구분줄","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"W5 2칸 표, 행 뒤 대시 행 다음 초과 칸","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H1 details","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H2 div","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H3 script 빈줄","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H4 style","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H5 textarea 빈줄","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H6 <?","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H7 CDATA","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H8 DOCTYPE","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H9 table","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H10 type7 span","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H11 pre (기존 처리 확인)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"H12 pre 닫힘 script","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"T1 setext ===","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"T2 setext ---","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"T3 본문+행+---","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"L1 각주 게으른 이어짐","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"L2 목록 뒤 들여쓴 줄 뒤 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"I1 표 뒤 4칸 들여쓴 파이프 행, 다음 초과 칸","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"I2 탭 들여쓴 구분줄","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"I3 전각공백 구분줄 + 밀착 행","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B1","name":"C2 이모지 인용 뒤 두 범위","equal":false,"base":{"A":2,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B1","name":"C3 이모지 인용 뒤 범위+조건절","equal":false,"base":{"A":2,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"C4 범위 뒤 이모지 인용 뒤 조건절","equal":false,"base":{"A":2,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"C6 곧은 따옴표 이모지","equal":false,"base":{"A":2,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"C8 겹낫표 중첩 이모지","equal":false,"base":{"A":2,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"C9 인용 여럿 이모지","equal":false,"base":{"A":3,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B1","name":"K1 cap1","equal":true,"base":{"A":3,"B":0},"candidate":{"A":3,"B":0}}
+{"group":"B1","name":"K2 cap1 warnOnly","equal":true,"base":{"A":0,"B":3},"candidate":{"A":0,"B":3}}
+{"group":"B2","name":"W2 대시 행 있음","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"W2c 대시 행 없음(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"W2d 대시 행을 데이터 행으로(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"W1 재머리 있음","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"W1c 둘째 구분줄 없음(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"W6 실제 업무형: 2칸 표, 비고 칸이 넘친 행 뒤 해당없음 행","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B2","name":"W7 재머리 뒤 다음 행 초과 칸","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"W7c 재머리 없이 같은 행(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"W8 거절 구간 재머리(설계 허용 확인)","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B2","name":"L1 각주","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"L1b 각주 + 빈줄(대조)","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B2","name":"L1c 각주 정식 표 행","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B2","name":"H1b details 빈줄 뒤(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"H2b 한 줄 div 뒤 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"H13 script 같은 줄 닫힘 뒤 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"H14 style 안 정식 표","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B2","name":"H15 details 안 정식 표(빈줄 없음)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 역전 :: 근로자 10인 이상, 5인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 동률+미만 :: 근로자 5인 이상, 5인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"drop 동률+이하 :: 근로자 5인 이상, 5인 이하","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep 한쪽만 단위 :: 근로자 5 이상, 10인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 대상 충돌 :: 근로자 5인 이상, 직원 10인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 주기 충돌 :: 월 5시간 이상, 주 10시간 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 소수(1b) :: 근로자 5.5인 이상, 10인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 꼬리(1b) :: 근로자 5인 이상, 10인 미만 사업장","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"drop 종결점 :: 근로자 5인 이상, 10인 미만.","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep 마침표 둘 :: 근로자 5인 이상, 10인 미만..","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"drop 전각 :: 근로자 ５인 이상, １０인 미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 전각·반각 동률 이하 :: 근로자 ５인 이상, 5인 이하","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 앞 0 :: 근로자 05인 이상, 10인 미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep 앞 0 동률 미만 :: 근로자 10인 이상, 010인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"drop 0 동률 :: 근로자 0인 이상, 0인 이하","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 만 :: 만 5년 이상, 10년 미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 대상 공백 차이 :: 상시 근로자 5명 이상, 상시근로자 30명 미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 근로자 수: :: 근로자 수: 5명 이상, 30명 미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop kg :: 7kg 이상, 18kg 이하","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep 등급 충돌 :: A등급 1점 이상, B등급 5점 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 조사 앞말 :: 근로자가 5인 이상, 10인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep -ㄴ 이상 :: 근로자 5인인 이상, 10인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 조건절 :: 잔여 인원이 0인 이상, 10인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 칸 안 조건 :: 근로자 5인 이상, 10인 미만인 경우","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 人/인 :: 근로자 5人 이상, 10인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep %/％ :: 5% 이상, 10％ 미만","equal":true,"base":{"A":0,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep 쉼표 둘 :: 근로자 5인 이상, 10인 미만, 20인 이하","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"drop 탭(쉼표 뒤 탭) :: 근로자\t5인\t이상,\t10인\t미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 전각공백 :: 근로자　5인　이상, 10인　미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 끝 전각공백 :: 근로자 5인 이상, 10인 미만 　","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep NBSP 끝(가로 공백 아님) :: 근로자 5인 이상, 10인 미만 ","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"keep 강조(1b?) :: **근로자 5인 이상, 10인 미만**","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"drop 수와 단위 사이 공백 :: 근로자 5인 이상, 10 인 미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"drop 붙여 씀 :: 근로자 5인이상, 10인미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep 역전 최대 :: 최대 10명 이상, 5명 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B3","name":"drop 큰 수 :: 근로자 99999999999999999999인 이상, 100000000000000000000인 미만","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B3","name":"keep 큰 수 역전 :: 근로자 100000000000000000000인 이상, 99999999999999999999인 미만","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"V1 번호 목록 둘째 문단 뒤 정식 표","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"V1c 같은 것, 표 앞 빈 줄(대조)","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B4","name":"V2 둘째 문단 없이(1바퀴 수정 경로 확인)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"V3 글머리 둘째 문단 뒤 단독 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"V4 빈 글머리 표지","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"V5 빈 번호 표지","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"V5c 표지 뒤 공백 있음(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"H-a details 안 정식 표(빈 줄 없음)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"H-b 한 줄 div 바로 뒤 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"H-c script 블록 안(빈 줄 넘어)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B4","name":"H-d <br> 단독 줄 뒤","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B5","name":"N1 setext h2","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B5","name":"N1c ATX 제목(기준본도 검사 안 함)","equal":true,"base":{"A":0,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B5","name":"N2 파이프 없는 줄이 표를 끝냄(GFM은 이어짐)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B5","name":"N3 인라인 코드 안 파이프 머리 + 밀착 행","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B5","name":"N3c 같은 밀착 행 단독(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B5","name":"N4 전각 공백 구분줄 + 밀착 행","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B5","name":"N5 빈 데이터 행 뒤 표 전체 거절(개선 누락)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B5","name":"N6 NBSP 절 연속","equal":false,"base":{"A":1,"B":0},"candidate":{"A":0,"B":0}}
+{"group":"B5","name":"N6c 일반 공백 절 연속(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B6","name":"X1 표 안 인라인 주석 행 뒤 초과 칸","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B6","name":"X1c 주석 없이(대조)","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B6","name":"X2 표 안 인라인 pre 행 뒤 초과 칸","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}
+{"group":"B6","name":"X3 표 안 인라인 주석 행 뒤 밀착 행","equal":true,"base":{"A":1,"B":0},"candidate":{"A":1,"B":0}}

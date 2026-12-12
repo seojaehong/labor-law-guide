@@ -1,0 +1,485 @@
+{
+  "parity": [
+    {
+      "name": "Astra 1",
+      "equal": true
+    },
+    {
+      "name": "Astra 2",
+      "equal": true
+    },
+    {
+      "name": "Astra 3",
+      "equal": true
+    },
+    {
+      "name": "Astra 4",
+      "equal": true
+    },
+    {
+      "name": "Astra 5",
+      "equal": false,
+      "baseline": {
+        "comma": {
+          "counts": {
+            "A": 1,
+            "B": 0
+          },
+          "hits": [
+            {
+              "line": 3,
+              "col": 14,
+              "len": 3,
+              "grade": "A",
+              "word": "이상,",
+              "reason": "연결어미 뒤 쉼표는 뺀다(쉼표가 꼭 필요한 곳이 아니면)",
+              "basis": "연결어미 뒤 쉼표",
+              "ctx": "가 | 근로자 5인 이상, 10인 미만 |"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "comma": {
+          "counts": {
+            "A": 0,
+            "B": 0
+          },
+          "hits": []
+        }
+      }
+    },
+    {
+      "name": "Astra 6",
+      "equal": true
+    },
+    {
+      "name": "Astra 7",
+      "equal": true
+    },
+    {
+      "name": "Opus F1-0",
+      "equal": true
+    },
+    {
+      "name": "Opus F1-0s",
+      "equal": true
+    },
+    {
+      "name": "Opus F1a",
+      "equal": true
+    },
+    {
+      "name": "Opus F1b",
+      "equal": true
+    },
+    {
+      "name": "Opus F1c",
+      "equal": true
+    },
+    {
+      "name": "Opus F1d",
+      "equal": true
+    },
+    {
+      "name": "Opus F1-대조",
+      "equal": true
+    },
+    {
+      "name": "Opus F2a",
+      "equal": true
+    },
+    {
+      "name": "Opus F2b",
+      "equal": true
+    },
+    {
+      "name": "Opus F3a",
+      "equal": true
+    },
+    {
+      "name": "Opus F3b",
+      "equal": true
+    },
+    {
+      "name": "Opus F3c",
+      "equal": true
+    },
+    {
+      "name": "Fable F3c",
+      "equal": true
+    },
+    {
+      "name": "Fable c1 A2",
+      "equal": true
+    },
+    {
+      "name": "Fable c1 A3",
+      "equal": true
+    },
+    {
+      "name": "Fable c1 A4",
+      "equal": true
+    },
+    {
+      "name": "Fable F4a",
+      "equal": true
+    },
+    {
+      "name": "Fable F4b",
+      "equal": true
+    },
+    {
+      "name": "Fable F4c",
+      "equal": true
+    },
+    {
+      "name": "Fable F5c",
+      "equal": true
+    },
+    {
+      "name": "Fable F5d",
+      "equal": true
+    },
+    {
+      "name": "Fable c1 C3",
+      "equal": true
+    },
+    {
+      "name": "Fable c1 C5",
+      "equal": true
+    },
+    {
+      "name": "Fable F6a",
+      "equal": true
+    },
+    {
+      "name": "Fable F6b",
+      "equal": true
+    },
+    {
+      "name": "Fable c1 H3",
+      "equal": true
+    },
+    {
+      "name": "Fable c1 H4",
+      "equal": true
+    },
+    {
+      "name": "Fable F5a",
+      "equal": true
+    },
+    {
+      "name": "Fable c3 L5",
+      "equal": true
+    },
+    {
+      "name": "Fable F4d",
+      "equal": true
+    },
+    {
+      "name": "Fable c4 V14",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz3_a L4",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz4_html L4",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz4_html L5",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz4_html L6",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz4_html L7",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz4_html L8",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz4_html L9",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L4",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L5",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L6",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L7",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L8",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L9",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L11",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L12",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L13",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L14",
+      "equal": true
+    },
+    {
+      "name": "Fable F3d",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L16",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L17",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L18",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L19",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L20",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L21",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L22",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L23",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L24",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L25",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L26",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L27",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L28",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L29",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L30",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L31",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L32",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L33",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L34",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L35",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L36",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L37",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L38",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L39",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L40",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L41",
+      "equal": true
+    },
+    {
+      "name": "Fable fuzz5_list L42",
+      "equal": true
+    },
+    {
+      "name": "Fable F5b",
+      "equal": true
+    },
+    {
+      "name": "Fable F6c",
+      "equal": false,
+      "baseline": {
+        "comma": {
+          "counts": {
+            "A": 1,
+            "B": 0
+          },
+          "hits": [
+            {
+              "line": 3,
+              "col": 10,
+              "len": 3,
+              "grade": "A",
+              "word": "이상,",
+              "reason": "연결어미 뒤 쉼표는 뺀다(쉼표가 꼭 필요한 곳이 아니면)",
+              "basis": "연결어미 뒤 쉼표",
+              "ctx": "| 근로자 5인 이상, 10인 미만 |"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "comma": {
+          "counts": {
+            "A": 0,
+            "B": 0
+          },
+          "hits": []
+        }
+      }
+    },
+    {
+      "name": "Fable F6d",
+      "equal": false,
+      "baseline": {
+        "comma": {
+          "counts": {
+            "A": 1,
+            "B": 0
+          },
+          "hits": [
+            {
+              "line": 5,
+              "col": 10,
+              "len": 3,
+              "grade": "A",
+              "word": "이상,",
+              "reason": "연결어미 뒤 쉼표는 뺀다(쉼표가 꼭 필요한 곳이 아니면)",
+              "basis": "연결어미 뒤 쉼표",
+              "ctx": "| 근로자 5인 이상, 10인 미만 |"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "comma": {
+          "counts": {
+            "A": 0,
+            "B": 0
+          },
+          "hits": []
+        }
+      }
+    },
+    {
+      "name": "existing fence ```",
+      "equal": true
+    },
+    {
+      "name": "existing fence ~~~~",
+      "equal": true
+    },
+    {
+      "name": "existing HTML <script>",
+      "equal": true
+    },
+    {
+      "name": "existing HTML   <STYLE media=\"all\">",
+      "equal": true
+    },
+    {
+      "name": "existing HTML <textarea>",
+      "equal": true
+    },
+    {
+      "name": "existing HTML <!-- 설명",
+      "equal": true
+    },
+    {
+      "name": "existing HTML <?php",
+      "equal": true
+    },
+    {
+      "name": "existing HTML <!DOCTYPE html",
+      "equal": true
+    },
+    {
+      "name": "existing HTML <![CDATA[",
+      "equal": true
+    },
+    {
+      "name": "Astra 1 cap 500",
+      "equal": true
+    }
+  ],
+  "gate": {
+    "passed": true,
+    "identicalToRound2": true,
+    "shardsFailed": 0
+  },
+  "acceptance": {
+    "passed": 48,
+    "failed": 13,
+    "changes": []
+  }
+}

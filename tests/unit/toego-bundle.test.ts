@@ -44,9 +44,9 @@ describe('브라우저 묶음', () => {
   it('브라우저에 없는 전역(process·Buffer·require)을 지워도 같은 응답 — 엔진의 process.env 기본값 자리를 지나가지 않는다', () => {
     // 묶음에 process.env 가 두 곳 남아 있다(팩 폴더 기본값·allowFull 기본값). 진입점이 packs·allowFull 을 넘겨 둘 다 계산되지 않아야 한다
     expect(code.match(/\bprocess\.env\b/g)?.length ?? 0).toBeLessThanOrEqual(2);
-    const exportLine = /^export \{ GENERIC_INFO, TOEGO_GENRES, reviewPrivacyStop, runToegoBrowser \};\s*$/m;
+    const exportLine = /^export \{ GENERIC_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser \};\s*$/m;
     expect(code).toMatch(exportLine);
-    const body = code.replace('import.meta.url', '"file:///browser/engine.bundle.mjs"').replace(exportLine, 'return { GENERIC_INFO, TOEGO_GENRES, reviewPrivacyStop, runToegoBrowser };');
+    const body = code.replace('import.meta.url', '"file:///browser/engine.bundle.mjs"').replace(exportLine, 'return { GENERIC_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser };');
     const load = new Function('process', 'Buffer', 'require', 'global', 'module', 'exports', `"use strict";\n${body}`);
     const bare = load(undefined, undefined, undefined, undefined, undefined, undefined) as typeof mod;
     for (const text of CORPUS) {

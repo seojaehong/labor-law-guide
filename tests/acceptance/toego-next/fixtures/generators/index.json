@@ -1,0 +1,50 @@
+{
+  "recipes": [
+    {
+      "path": "revA2/fuzz.mjs",
+      "sha256": "c7ee776dafe879f7cfadf8976d98922713d9bd9b2317e02d092c68226193fc7f"
+    },
+    {
+      "path": "revB2/rw_fuzz.mjs",
+      "sha256": "401334e8b4a6ee4422a0ebc97b7ea47e3b2afc3b7ca32e1b20055677904c913f"
+    },
+    {
+      "path": "revB2/rw_fuzz2.mjs",
+      "sha256": "c45a37e1a4602a4e9c68eed93ffac19ae039e5cd18482c56864365440a583144"
+    },
+    {
+      "path": "revB2/rw_fuzz3.mjs",
+      "sha256": "5f01a3048eb02da1f5ead1bd8ddd8370b636ce4736ba5a47bed7997c7f1b0ab7"
+    },
+    {
+      "path": "revB2/rw_fuzz4.mjs",
+      "sha256": "6d29a13676a0c1c70a3b877bf34bb836c3a94ec1b2264f2f7775b9b550d1b258"
+    },
+    {
+      "path": "revB_toego/fz.mjs",
+      "sha256": "aaf4e48137fa499e0817fa6c66d92c547a125d6dc68298ae49c4c496050e1818"
+    },
+    {
+      "path": "revB_toego/fz2.mjs",
+      "sha256": "2963cddf029d9388f8ca85e633837e84d5494fa8ef66bd5471a7394e5d7d5d76"
+    }
+  ],
+  "adapters": [
+    {
+      "path": "../gate/generated-judge.mjs",
+      "sha256": "931eb62a8ca26793c9ecdecb49cbed328f952ace0a64ede74d4baa0dec33db5c"
+    },
+    {
+      "path": "../gate/generated-replay.mjs",
+      "sha256": "4fb669c73be00ef5a492edaf30aeb5d3475346b80ef13cef1ccfbe5eae0f42e9"
+    },
+    {
+      "path": "../gate/generated.mjs",
+      "sha256": "c9e2c30d7b978756451f9773d5ae3fffb80dd09be3f3757a7938444958e0fd44"
+    },
+    {
+      "path": "../gate/history.mjs",
+      "sha256": "dc1d3ba3d710503fb21fee4a58950650500fefeff012d3d93035804d60a8ebaf"
+    }
+  ]
+}

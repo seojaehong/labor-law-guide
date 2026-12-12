@@ -1,0 +1,132 @@
+{"test":"fix1a baseline warnings > 01 rejected table survives unfinished span `a|b","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 rejected table survives unfinished span “a|b","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 rejected table survives unfinished span 「a|b","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 rejected table survives unfinished span don't use a|b","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 rejected table survives unfinished span it's a|b","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 unfinished row cannot widen the table | “미종결 | x |","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 unfinished row cannot widen the table | `코드 | x |","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 unfinished row cannot widen the table “가|나","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 unfinished row cannot widen the table | O'Brien |","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 unfinished row cannot widen the table | it's | x |","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 01 uncertain pipe row protects its range and following row","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 02 omitted edges preserve width | 구분 | 기준 | / ---|---","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 02 omitted edges preserve width | 구분 | 기준 | / ---|---","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 02 omitted edges preserve width 가 | 나 / |---|---|","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 02 omitted edges preserve width 가 | 나 / |---|---|","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 02 omitted edges preserve width 가 | 나 / ---|---","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 02 omitted edges preserve width 가 | 나 / ---|---","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 03 multiline inline code `","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 03 multiline inline code ``","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 03 lazy paragraph > 인용","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 03 lazy paragraph - 항목","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 03 lazy paragraph 1) 항목","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 03 lazy quotation retains first capped warning","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 invalid backtick info before real fence ```a```","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 invalid backtick info before real fence ```bash``` 형식으로 적는다.","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 invalid backtick info before real fence ``` bad`x","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 fullwidth space cannot close a fence","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 tilde info with U+2028","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 tilde info with U+2028","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 list fence before a new top-level fence 1. 단계","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 04 list fence before a new top-level fence - 항목","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 05 escaped first backtick in a run `x`","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 05 escaped first backtick in a run 끝\\`","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 06 heading with pipe ends table width","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 07 empty cells before continuation |","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 07 empty cells before continuation 　|","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 07 empty cells before continuation |   ||","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 07 formal row with continuation | 구분 | 기준 |","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 07 formal row with continuation | 제목 |","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 08 HTML block <!--","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 08 HTML block <pre>","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 08 HTML block <PRE class=\"example\">","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 09 continued clause 일 경우","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 09 continued clause 인 때","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 09 continued clause 일 경우에는","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 09 continued clause 의 경우","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 09 continued clause 에 해당하는 경우","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 09 continued clause 이라면","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 10 reject non-hyphen separator －","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 10 reject non-hyphen separator ─","positive":false,"equal":true}
+{"test":"fix1a baseline warnings > 10 reject non-hyphen separator —","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"- 항목\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"1. 항목\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"- 항목\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"- 가\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"-\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"1.\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"[^1]: 각주 설명\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"-\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"<div>\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"<div align=\\\"center\\\">요약</div>\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"<script>a()</script>\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation after \"<br>\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation before ===","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation before ---","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires isolation before 본문","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells –","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells −","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ―","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ‐","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ‑","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ‒","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ━","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ㅡ","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ー","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ~","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells ·","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > rejects the entire run with unpadded cells .","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires every row in the run to qualify \" | 근로자 5인 이상, 10인 미만 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires every row in the run to qualify \"a|b\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires every row in the run to qualify \"|a|b|\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires every row in the run to qualify \"|`a|b\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > requires every row in the run to qualify \"    | 가 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > accepts consecutive isolated rows with a whitespace-only boundary","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps pipes inside a link destination","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps a CRLF reference title","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps a multiline quotation","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 | 기준 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 | 기준 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"구분 | 기준\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 | 기준 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 | 기준 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 | 기준 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > retains the original header width \"| 구분 | 기준 |\"","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <script>","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <script>","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <script>","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block   <STYLE media=\"all\">","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block   <STYLE media=\"all\">","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block   <STYLE media=\"all\">","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <textarea>","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <textarea>","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <textarea>","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <!-- 설명","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <!-- 설명","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <!-- 설명","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <?php","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <?php","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <?php","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <!DOCTYPE html","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <!DOCTYPE html","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <!DOCTYPE html","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <![CDATA[","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <![CDATA[","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps an isolated run in a multiline HTML block <![CDATA[","positive":true,"equal":false}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line div","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line div","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line details","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line details","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line table","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line table","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line span","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps HTML content before a blank line span","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps the capped textarea warning","positive":false,"equal":true}
+{"test":"fix1a r2 baseline warnings > keeps the baseline response within the long fence scan budget","positive":false,"equal":true}
+{"test":"fix1a r2 additional baseline warnings > requires self-contained code spans in each cell \"","positive":false,"equal":true}
+{"test":"fix1a r2 additional baseline warnings > requires self-contained code spans in each cell “","positive":false,"equal":true}
+{"test":"fix1a r2 additional baseline warnings > requires self-contained code spans in each cell 「","positive":false,"equal":true}
+{"test":"fix1a r2 additional baseline warnings > keeps a formal-looking table in the second paragraph of a list item","positive":false,"equal":true}
+{"test":"fix1a r2 block precedence baseline warnings > recognizes a real fence after an inline tag mention","positive":false,"equal":true}

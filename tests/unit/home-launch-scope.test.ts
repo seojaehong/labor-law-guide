@@ -34,14 +34,16 @@ const AI_LINKS = ['/ai-tools', '/ai-tools#calc', '/ai-tools#sanjae-apply', '/ai-
 const REP_LINKS = ['/tools/severance.html', '/tools/weekly-holiday-pay', '/tools/notice-pay', '/exit'];
 
 describe('Home launch scope', () => {
-  it('links only to tools, the AI connection page and the latest writing', () => {
+  it('links only to tools, AI connection, newsletter signup and the latest writing', () => {
     const html = renderHome();
     const hrefs = [...html.matchAll(/\shref="([^"]+)"/g)].map(match => match[1]);
     // #141(261103) — 「상황별 도구」 지면: 도구 전체 보기, 묶음 이름 → /tools#묶음, 묶음별 대표 도구 바로가기.
     // 그 링크는 도구 묶음 등록부(tools-groups.ts)에서만 온다. 그 밖의 링크가 새로 올라오면 여전히 실패한다
     const toolLinks = ['/tools', ...TOOL_GROUPS.flatMap(g => [`/tools#${g.id}`, ...HOME_PICKS[g.id].map(p => p.href)])];
     // 261124 — 내비와 겹치던 「메뉴 안내」·「바로 읽기」 줄을 뺐다(글·법령 개정·판례는 상단 메뉴와 햄버거에 있다).
-    expect(new Set(hrefs.filter(href => !href.startsWith('/blog/')))).toEqual(new Set(['/blog', ...REP_LINKS, ...AI_LINKS, ...toolLinks]));
+    // 뉴스레터 입구는 별도 신청 페이지 한 곳만 지정한다.
+    expect(hrefs.filter(href => href === '/subscribe')).toHaveLength(1);
+    expect(new Set(hrefs.filter(href => !href.startsWith('/blog/')))).toEqual(new Set(['/blog', '/subscribe', ...REP_LINKS, ...AI_LINKS, ...toolLinks]));
     expect(html).not.toContain('메뉴 안내');
     expect(html).not.toContain('바로 읽기');
   });

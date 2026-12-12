@@ -1,0 +1,85 @@
+FAIL F reverse
+FAIL R reverse
+FAIL F 1건
+FAIL R 1건
+FAIL F clause before retained name
+FAIL R clause before retained name
+PASS F Korean continuation
+PASS R Korean continuation
+FAIL F literal spacing
+FAIL R literal spacing
+FAIL F blank line
+FAIL R blank line
+FAIL F non-list first item
+FAIL R non-list first item
+FAIL F 2026. 1. 1.
+FAIL R 2026. 1. 1.
+FAIL F 제5조
+FAIL R 제5조
+PASS F 2종
+PASS R 2종
+PASS F 3%
+PASS R 3%
+FAIL F 10원이다.
+FAIL R 10원이다.
+FAIL F 식대ㆍ현장수당을
+FAIL R 식대ㆍ현장수당을
+FAIL F 현장수당ㆍ식대를
+FAIL R 현장수당ㆍ식대를
+FAIL F 식대①현장수당을
+FAIL R 식대①현장수당을
+FAIL F 현장수당①식대를
+FAIL R 현장수당①식대를
+FAIL F 식대_현장수당을
+FAIL R 식대_현장수당을
+FAIL F 현장수당_식대를
+FAIL R 현장수당_식대를
+FAIL F 식대⑴현장수당을
+FAIL R 식대⑴현장수당을
+FAIL F 현장수당⑴식대를
+FAIL R 현장수당⑴식대를
+FAIL F 식대Ⅱ현장수당을
+FAIL R 식대Ⅱ현장수당을
+FAIL F 현장수당Ⅱ식대를
+FAIL R 현장수당Ⅱ식대를
+PASS F 식대㉮현장수당을
+PASS R 식대㉮현장수당을
+PASS F 현장수당㉮식대를
+PASS R 현장수당㉮식대를
+FAIL F 식대外현장수당을
+FAIL R 식대外현장수당을
+FAIL F 현장수당外식대를
+FAIL R 현장수당外식대를
+FAIL F 식대ㄱ현장수당을
+FAIL R 식대ㄱ현장수당을
+FAIL F 현장수당ㄱ식대를
+FAIL R 현장수당ㄱ식대를
+FAIL F " "
+FAIL R " "
+FAIL F " "
+FAIL R " "
+FAIL F "　"
+FAIL R "　"
+FAIL F "\n"
+FAIL R "\n"
+FAIL F "\r\n"
+FAIL R "\r\n"
+comparisons 66 failures 56
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+56 !== 0
+
+    at file:///D:/Users/iceam/dev/_wt/toego-next/evaluation/fix4_r2_cases.mjs:36:8 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 56,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.20.0

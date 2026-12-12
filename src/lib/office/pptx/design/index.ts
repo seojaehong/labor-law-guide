@@ -12,6 +12,7 @@ import STORY from './presets/story.json';
 import EDITORIAL from './presets/editorial.json';
 import CONSULTING from './presets/consulting.json';
 import { capacityOf, textUnits } from '../text-units';
+import { priorLabel } from '../meeting-labels';
 import type { MeetingSnapshot } from '../meeting';
 import type { TbmSnapshot } from '../tbm';
 import type { EducationSnapshot } from '../education';
@@ -432,7 +433,7 @@ export function designsFor(snapshot: unknown, a?: DesignDeckKind | readonly Desi
     const hazards = objs(o.hazards);
     const done = prior.filter((p) => p.status === '완료');
     values = [String(done.length), String(hazards.filter((h) => h.kind === 'new' || h.kind === 'changed').length), String(Array.isArray(o.questions) ? o.questions.length : 0)];
-    titles = done.map((p) => `조치 전·후 — ${str(p.id) ?? '-'}`);
+    titles = done.map((p) => `조치 전·후 — ${priorLabel({ id: str(p.id) ?? '-', displayId: str(p.displayId) })}`);
   } else if (kind === 'education') {
     const hz = objs(o.hazards);
     const n = (k?: string) => String(hz.filter((h) => h.acceptability === k).length);

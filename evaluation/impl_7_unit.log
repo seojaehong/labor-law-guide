@@ -1,0 +1,1783 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ✓ tests/unit/leave-excel-timezones.test.ts (3 tests) 10203ms
+     ✓ preserves date-only cells in UTC  2740ms
+     ✓ preserves date-only cells in Asia/Seoul  3265ms
+     ✓ preserves date-only cells in America/Los_Angeles  4194ms
+ ✓ tests/unit/severance-r2-261127.test.ts (36 tests) 6745ms
+     ✓ ?start=2024-01-01&end=2026-01-01&w1=3000000&run=1 → 링크 입력 true  736ms
+     ✓ ?weeklyHours=40 → 링크 입력 true  857ms
+     ✓ ?hoursChanged=1 → 링크 입력 true  645ms
+     ✓ ?excludedDays=30&excludedWage=0 → 링크 입력 true  589ms
+     ✓ ?last=2025-12-31 → 링크 입력 true  499ms
+     ✓  → 링크 입력 false  593ms
+     ✓ ?utm_source=chat → 링크 입력 false  560ms
+     ✓ 형식 표시가 없는 저장본(빼는 기간 임금 기본값이 0 이던 때) → 빈칸, 그래서 계산 전에 멈춘다  895ms
+     ✓ 지금 형식으로 저장한 0 은 0 그대로(직접 넣은 0)  1259ms
+ ✓ tests/unit/nhis-forms.test.ts (33 tests) 11821ms
+     ✓ 상실 신고서 + 확인서 = 2쪽, 값이 글자로 들어 있다, 1MB 이하  2261ms
+     ✓ 취득 신고서 + 확인서 = 2쪽  1686ms
+     ✓ 확인서 칸을 넘는 사유는 잘라 내지 않고 거부한다  1321ms
+     ✓ 조합형(NFD)으로 들어온 이름도 완성형으로 싣는다  3541ms
+     ✓ 원본 크기 도장 그림을 그대로 넣으면 한도 초과로 알린다  1029ms
+     ✓ 줄인 도장(300px)이면 한도 안이다  783ms
+     ✓ 출력 PDF 에 실린 글꼴 — 쓴 글자의 윤곽이 비어 있지 않다  1040ms
+ ✓ tests/unit/nosa-council-forms.test.ts (32 tests) 12873ms
+     ✓ PDF 로 그려진다(글꼴에 없는 글자 없음)  12547ms
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: annual-leave-edges.test
+annual-leave-edges: 4건 통과
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: annual-leave.crosscheck
+annual-leave.crosscheck: 8건 TS=PY 일치
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-advanced.test
+leave-advanced: 9건 통과 (출근율 4 · 비례부여 3 · 시효가드 2)
+
+ ✓ tests/unit/nosa-council-rules-template.test.ts (31 tests) 13550ms
+     ✓ PDF(①②③ 원문자 포함)·한글로 그려진다  13460ms
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-adversarial.test
+leave-adversarial: 15건 통과 (검수 지적 + 자체 발견 + 경계값)
+
+ ✓ tests/unit/office-pptx-design-p2.test.ts (104 tests) 12585ms
+     ✓ 모든 덱 결론 제목 — 숫자는 입력에서 센 수·입력 글의 수뿐, 백분율·평가어 없음  1006ms
+     ✓ 숨김 프리셋·미지정은 residual 을 그리지 않는다(넣어도 같은 장)  303ms
+     ✓ editorial A4 pre(긴 글)  445ms
+     ✓ editorial A4 broadcast(긴 글)  322ms
+     ✓ consulting 16:9 pre(긴 글)  303ms
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-guardrails.test
+leave-guardrails: 10건 통과 (제우스 출시 게이트)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-ledger.crosscheck
+leave-ledger.crosscheck: 7건 통과 (근로기준과-5802 실사례 79일·62일·26일 포함)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-settlement-textbook.test
+  ✅ 교재 (가) · 2024-07-01 입사 → 2025-07-31 퇴사 → 입사일 기준 26일
+  ✅ 교재 ② · 2024-07-01 입사 → 2025-06-30 퇴사 → 입사일 기준 11일
+  ✅ 교재 ③ · 2024-07-01 입사 → 2025-01-31 퇴사 → 입사일 기준 6일
+  ✅ 교재 ③ · 재산정 규정이 있으면 6일로 내려간다
+  ✅ 교재 ③ · 재산정 규정이 없으면 13.5일을 그대로 준다
+  ✅ 미입력을 0 으로 읽지 않는다 — 입사일·퇴사일만 넣으면 확정하지 않는다
+  ✅ 0 을 직접 넣은 것은 미입력과 다르게 계산한다
+  ✅ 1년 이상 근속 · 신법 시기 → 첫해 11일을 날짜로 포함한다(묻지 않는다)
+  ✅ 1년 미만 근속은 묻지 않고 항상 월차를 포함한다
+leave-settlement-textbook: 10건 통과 (최영우 산정 예 (가)·②·③ + 미입력/월차 경계)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-usage.test
+leave-usage: 8건 통과
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-workspaces.test
+  ✅ 사업장이 없으면 빈 목록이고 활성도 없다
+  ✅ 만들면 그것이 활성이 된다
+  ✅ 이름이 빈 사업장은 만들지 않는다
+  ✅ 자문사 여러 개를 오갈 수 있다
+  ✅ 없는 사업장으로는 전환되지 않는다
+  ✅ 이름을 바꿀 수 있고 빈 이름으로는 안 바뀐다
+  ✅ 기본은 기억하지 않는다 — 명부가 sessionStorage 에만 있다
+  ✅ 기억하기를 켜면 명부가 localStorage 로 옮겨지고 세션에서 지워진다
+  ✅ 기억하기를 끄면 다시 세션으로 돌아오고 브라우저에서 지워진다
+  ✅ 사업장 목록·역할에는 사람 정보가 없다
+  ✅ 쓰기는 덮어쓰기다 — 앞의 목록이 남지 않는다
+  ✅ 타이핑 중간 상태가 쌓이지 않는다 (홍 → 홍길 → 홍길동)
+  ✅ 같은 사람이 두 줄이면 하나로, 동명이인은 입사일로 갈린다
+  ✅ 형식이 깨진 것은 버린다
+  ✅ 허용한 칸만 저장 — 주민번호·생년월일·주소·연락처는 버린다
+  ✅ 계약 조건이 없는 사람은 terms 칸 자체가 없다 (옛 형식 그대로)
+  ✅ 저장된 계약 조건이 손상돼 있으면 그 칸만 버린다
+  ✅ 연차 화면이 명부를 통째로 덮어써도 계약서에서 넣은 조건은 남는다
+  ✅ 이름이나 입사일이 바뀐 사람은 새 사람이다 — 이전 조건을 물려받지 않는다
+  ✅ setMembers 가 돌려준 값과 저장소에서 다시 읽은 값이 같다 (연차 화면 「저장됨」 표시)
+  ✅ upsertMember — 같은 사람이면 조건을 새 값으로 바꾸고, 없으면 더한다
+  ✅ upsertMember — 형식이 깨진 사람은 넣지 않는다
+  ✅ upsertMember 도 기본은 sessionStorage 에만 쓴다
+  ✅ 기억하기를 켜고 꺼도 계약 조건이 따라간다
+  ✅ updateWorkspace — 대표자·5명 이상 여부를 넣고, 대표자를 비우면 그 칸을 지운다
+  ✅ 기억하기 꺼진 사업장의 대표자명은 localStorage 원문 어디에도 없다
+  ✅ 대표자명도 기억하기를 켜면 localStorage 로, 끄면 sessionStorage 로 옮겨진다
+  ✅ 사업장을 지우거나 전부 지우면 두 저장소에 details 가 없다
+  ✅ 사업장 선택 칸 — 없어도 읽고, 모르는 값이면 그 칸만 버리고 사업장은 지킨다
+  ✅ 목록에 남은 옛 ownerName 칸은 읽지 않는다(이 브랜치에서만 생긴 값)
+  ✅ 이미 기억된 명부(옛 형식)가 키 그대로 읽힌다
+  ✅ 저장된 값이 손상돼 있어도 터지지 않는다
+  ✅ 사업장마다 명부가 따로다
+  ✅ 사업장을 지우면 명부도 양쪽 저장소에서 사라진다
+  ✅ 활성 사업장을 지우면 남은 것으로 넘어간다
+  ✅ 전부 지우기 — 목록·역할·명부가 모두 사라진다 (공용 PC 비상 버튼)
+  ✅ 역할은 두 값만 받는다
+  ✅ 바뀔 때 같은 탭에 알린다
+  ✅ 서버 전송 코드가 없다
+  ✅ 명부를 localStorage 에 쓰는 것은 remember 를 거쳐야만 가능하다
+leave-workspaces: 40건 통과 (사업장 분리·저장소 전환·덮어쓰기·개인정보 최소화·사업장 카드 계약 조건)
+
+ ✓ tests/unit/office-pptx-design-decks.test.ts (56 tests) 14012ms
+     ✓ pre · quiet  455ms
+     ✓ pre · field  465ms
+     ✓ pre · app  380ms
+     ✓ pre · report  421ms
+     ✓ pre · story  301ms
+     ✓ pre · consulting  302ms
+     ✓ 프리셋 + 판형 A4 를 주면 A4 가로  312ms
+     ✓ 긴 글 — 말줄임 없이 원문 전부, 장을 나누거나 칸을 늘린다  2397ms
+     ✓ 라이브러리 입구에서 DESIGN_DECK_KINDS · DesignDeckKind 로 이름이 겹치지 않게 내보낸다  4532ms
+ ✓ tests/unit/office-pptx-design-overflow.test.ts (134 tests) 14887ms
+     ✓ editorial 16:9 — 대책 80자 20건  351ms
+     ✓ editorial A4 — 대책 80자 20건  366ms
+     ✓ consulting A4 — 대책 80자 20건  369ms
+     ✓ story 16:9 — 80자 12건씩은 여러 장으로 나뉜다  381ms
+     ✓ story A4 — 80자 12건씩은 여러 장으로 나뉜다  317ms
+     ✓ consulting — 원문 그대로 싣고 warnings 와 overflowEstimates 에 남긴다  352ms
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 서식이 실제 xlsx 로 만들어지고 다시 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식을 그대로 올리면 예시 3명이 잡힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식을 받자마자 그대로 올려도 읽지 못한 줄이 0건
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 안내는 둘째 시트에 있고 첫 시트에 섞이지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식의 제목·안내 줄이 직원으로 잡히지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 대장값은 null 로 남는다 (0 이 되지 않는다)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식으로 계산한 값이 근로기준법 제60조와 맞는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 중간 열이 비어도 열 위치가 밀리지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 열 이름이 달라도 매핑으로 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 엑셀 날짜 셀(Date)이 UTC 날짜로 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 제목줄이 없는 파일도 첫 사람을 잃지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 첫 직원의 날짜 오타가 그 사람만 문제로 남고 제목 오판을 만들지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 줄과 완전히 빈 시트를 구분한다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 수식 셀은 계산값으로 읽는다
+
+ ✓ tests/unit/severance-validation.test.ts (31 tests) 21009ms
+     ✓ accepts a normal input (commas allowed)  333ms
+     ✓ all blank → message on the offending field  381ms
+     ✓ impossible end date → message on the offending field  316ms
+     ✓ impossible start date → message on the offending field  428ms
+     ✓ last working day before start → message on the offending field  422ms
+     ✓ negative wage next to a valid one → message on the offending field  364ms
+     ✓ negative bonus → message on the offending field  339ms
+     ✓ all wages zero → message on the offending field  500ms
+     ✓ ignores the hidden 4th period when the retirement date is the 1st (3 periods)  1146ms
+     ✓ accepts a last working day equal to the hire date (one day of work, as /exit does)  405ms
+     ✓ checks the manual retirement tax only when 자동 is off  1738ms
+     ✓ has no forced average/ordinary choice  530ms
+     ✓ stops when a 중간정산 amount is entered and points to the day after settlement as the start date  1684ms
+     ✓ leaves non-numeric money text as typed instead of turning it into 0 on blur  1121ms
+     ✓ does not restore or migrate unmarked v3·v4 values and removes them on load  646ms
+     ✓ validates the new fields  6339ms
+     ✓ subtracts the excluded days: 6,200,000 ÷ (92 − 30) × 30 = 3,000,000 (2,021,739 without)  1793ms
+     ✓ says 지급 대상 아님 under 15 hours and 판정하지 않음 when blank  1746ms
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ '미확인' 같은 글자는 0 이 아니라 원문으로 남는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+leave-xlsx-roundtrip: 16건 통과 (실제 xlsx 바이트 왕복 — 서식·열밀림·날짜셀·빈칸)
+
+ ✓ tests/unit/leave-source.test.ts (10 tests) 3993ms
+   ✓ SafeClaw original assertions: leave-adversarial.test  351ms
+   ✓ SafeClaw original assertions: leave-xlsx-roundtrip.test  3165ms
+stderr | tests/unit/case-annotation-rendering.test.ts > case detail path > handles incomplete encoding in a route parameter before the database lookup
+Invalid case path { stage: 'decode', pathBytes: 439 }
+
+stderr | tests/unit/case-annotation-rendering.test.ts > case detail path > handles incomplete encoding in a route parameter before the database lookup
+Invalid case path { stage: 'decode', pathBytes: 439 }
+
+ ✓ tests/unit/severance-g4-261126.test.ts (17 tests) 9562ms
+     ✓ 웹: 임금 칸 기본값은 빈칸이고, 일수만 넣으면 그 칸에서 멈춘다 · 0 을 넣으면 통과  3244ms
+     ✓ 웹: 임금 칸을 0 에서 빈칸으로 바꾸면 입력이 바뀐 것으로 본다(앞 결과를 그대로 두지 않는다)  577ms
+     ✓ 웹: 검증을 거치지 않고 계산해도 엔진이 멈춘다(빈칸을 0 으로 넘기지 않는다)  464ms
+     ✓ 웹: 그 기간 임금이 월급여 합계와 같으면 멈춘다  1219ms
+     ✓ 주 14시간: 산정서에 「지급 대상이 아닙니다」, 금액 칸은 「실수령 퇴직금」이 아니라 참고 계산액  513ms
+     ✓ 1년 미만: 산정서에 「1년 미만이라 지급 대상이 아닙니다」  784ms
+     ✓ 시간을 비우면 산정서를 만들지 않는다 — 계산이 질문으로 멈춘다  511ms
+     ✓ 주 15시간·1년 이상이면 산정서는 종전 그대로(실수령 퇴직금, 알림 없음)  704ms
+     ✓ 상태줄(aria-live)도 같은 말을 한다 — 「계산했습니다」로 시작  1514ms
+Estimating resolution as 224
+ ✓ tests/unit/contract-write-offline.test.ts (18 tests) 4432ms
+ ✓ tests/unit/prose-generic-lexicon.test.ts (136 tests) 5791ms
+     ✓ 앞에 경계를 붙인 식(L-04·L-17·L-24·L-51)은 상류 식과 같은 자리를 잡는다  3076ms
+     ✓ 뒤 경계를 앞보기로 바꾼 식(AST-44·L-32·L-78·L-79·L-87·INJ-08)은 경계를 먹던 상류 식과 같은 칸에서 걸린다  1840ms
+     ✓ 긴 한 줄(띄어쓰기 없는 한글·한글 영문 섞임)에서 선형  352ms
+ ✓ tests/unit/office-pptx-g4.test.ts (92 tests) 7232ms
+     ✓ 개수 상한을 넘으면 INVALID_ARGS — TBM 작업 100·작업당 위험 200·질문 10·근거 5000  671ms
+     ✓ 나눌 행이 200행을 넘으면 WORKLOAD_TOO_LARGE(파일 없음)  833ms
+     ✓ 교안 E2 재해 유형(입력 글이 id)이 길어도 경고는 입력만큼 길어지지 않는다  1157ms
+ ✓ tests/unit/nosa-council-election-docs.test.ts (22 tests) 25090ms
+     ✓ 전부 PDF·한글로 그려지고 금지어·주민등록번호가 없다  25045ms
+ ✓ tests/unit/office-pptx-site-photos.test.ts (43 tests) 8566ms
+     ✓ 기본 — 신규·변경 위험요인 사진만, 두 장씩, 대체 텍스트 「현장 사진 — 〈위험〉」  616ms
+     ✓ quiet — 신규·변경 위험요인 사진만, 두 장씩, 대체 텍스트 「현장 사진 — 〈위험〉」  354ms
+     ✓ 세 장 이상이면 이어지는 장(두 장씩) — 제목에 (계속)·(n/m)  630ms
+     ✓ 사진 없음 · 빈 photos — 지금 출력 그대로(확정본·전파본 기본)  411ms
+     ✓ 사진 없음 · 빈 photos — 지금 출력 그대로(확정본·전파본 quiet)  455ms
+     ✓ TBM·교안·회의 사전 — 덱 안 모든 항목에 마커 글이 없다  586ms
+     ✓ 사진 아래 굵은 줄의 위 끝 ≥ 그림 아래 끝(기본·quiet, TBM·교안·회의 사전)  465ms
+     ✓ 기본 2판 + 프리셋 5종 × 2판형 — 작업 이름·장소 40·300자  1227ms
+     ✓ 엔진 직접 호출 — 제목이 아주 길어 본문 칸이 0 이하여도 던지지 않는다(사진을 싣지 못하면 알린다)  347ms
+ ✓ tests/unit/office-pptx-design-options.test.ts (18 tests) 6493ms
+     ✓ 전파·회의 덱 도구의 의견(opinions) 설명에 「낸 사람은 역할만 적고 실명은 적지 않는다」  2691ms
+     ✓ 루트 zod 4·루트 SDK 에서도 tools/list 가 되고 enum 은 보이는 둘 — catch 함수는 ctx 없이 불려도 던지지 않는다  1943ms
+     ✓ 실제 서버로 부르면 숨김 이름은 그대로 만들고 · 없는 이름·문자열 아닌 값은 입력 오류(보이는 둘만 안내)  1474ms
+ ✓ tests/unit/contract-minwage-boundary-261122.test.ts (37 tests) 8717ms
+     ✓ 주 20H — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  1640ms
+     ✓ 주 22.5H — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  1293ms
+     ✓ 주 21H 3일 — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  866ms
+     ✓ 주 40H 6일(점검 경계 202.78H) — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  1185ms
+     ✓ 주 40H 6일(작성 경계 209H) — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  956ms
+     ✓ 주 40H 5일 — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  1148ms
+     ✓ 주 20H 100원 올림 — 경계 ±3,000원을 7원 간격으로 훑어도 모순 0건  1274ms
+ ✓ tests/unit/exit-check-demo-only.test.ts (46 tests) 12420ms
+     ✓ run 모듈의 내보내기는 정확히 runScenario 와 SCENARIO_IDS 다(바이트·파일·문자열을 받는 내보내기가 없다)  6654ms
+     ✓ src/ 에서 입구 폴더로 들어가는 가져오기는 types(누구나)·run(src/app/exit-employer/check 만)·samples·allowlist(run.ts 만)뿐이다 — 선행 조건: 법률·개인정보 검토(계획 【C】), 조각 5, 결정 B5~B8  3904ms
+ ✓ tests/unit/nosa-council-meeting-docs.test.ts (20 tests) 6201ms
+     ✓ PDF·한글로 그려진다  6167ms
+ ✓ tests/unit/calc-leave-pay.test.ts (73 tests) 5446ms
+     ✓ 월급 100만~120만(천원 단위) × 주 5일 1일 4~8시간 × 1~30일 — 정수 올림 나눗셈과 전부 같다  5306ms
+ ✓ tests/unit/office-pptx-design-special.test.ts (85 tests) 27896ms
+     ✓ designsFor(전파) — 던지지 않는다(아주 긴 대책은 ok=false 와 이유) · 조치 계획 표 장 나눔과 의견 장 생략도 본다 · 빈 기한만으로는 떨어뜨리지 않는다  15574ms
+     ✓ editorial 4건 = 3A · 5건 = 3C(한 장) · 8건 한 장 · 9건 두 장, 위험 글은 전 장 합쳐 한 번  723ms
+     ✓ editorial 16:9 위험 글은 짧고 등급 글 300자 — 알약을 나눠 이어 싣고 이으면 원문 · 장 안 · 경고  341ms
+     ✓ editorial 16:9 위험 글 300자 · 등급 글 긴 것 — 3A·3C 장 안·바닥줄 위  483ms
+     ✓ editorial A4 위험 글 300자 · 등급 글 긴 것 — 3A·3C 장 안·바닥줄 위  572ms
+     ✓ consulting 4건 = 3A · 5건 = 3C(한 장) · 8건 한 장 · 9건 두 장, 위험 글은 전 장 합쳐 한 번  479ms
+     ✓ consulting 16:9 위험 글은 짧고 등급 글 300자 — 알약을 나눠 이어 싣고 이으면 원문 · 장 안 · 경고  350ms
+     ✓ consulting 16:9 위험 글 300자 · 등급 글 긴 것 — 3A·3C 장 안·바닥줄 위  638ms
+Estimating resolution as 224
+ ✓ tests/unit/office-pptx-photo.test.ts (33 tests) 3345ms
+     ✓ 통과한 사진은 디코더가 연다 — 무작위 변형(시드 고정) 각 300개, 통과 ⇒ sharp(failOn none) 가 연다  499ms
+     ✓ JPEG ICC APP2 — 조각 번호·총수 확인, 선언 크기 뒤 자름, 큰 프로필은 다시 나눠 싣는다. 틀리면 ICC 를 버린다  1504ms
+     ✓ 작은 조각이 많은 사진(빈 DQT 150만 개, 약 8M자) — 이어지는 남길 구간을 한 조각으로 모아 힙이 크게 늘지 않는다  345ms
+ ✓ tests/unit/toego-bundle.test.ts (5 tests) 2908ms
+     ✓ 브라우저에 없는 전역(process·Buffer·require)을 지워도 같은 응답 — 엔진의 process.env 기본값 자리를 지나가지 않는다  436ms
+ ✓ tests/unit/nosa-council-tool.test.ts (34 tests) 31381ms
+     ✓ 서류를 PDF·한글로 만들고, 만들지 않은 서류와 날인할 곳을 알린다  19190ms
+     ✓ pdf 를 고르지 않으면 첨부 안내는 한글 파일을 pdf·hwp 로 저장하라고 적는다  303ms
+     ✓ 형식을 고를 수 있다  400ms
+     ✓ 정족수 미달이면 알린다  572ms
+     ✓ 회의록 — 별지 제3호서식·상세 회의록을 PDF·한글로, 같은 이름의 .json(구조화 원본)을 옆에 둔다  2736ms
+     ✓ 일곱 서류를 PDF·한글로 — 날짜는 일정역산, 후보 3·정원 3 이면 찬반형 투표용지  7775ms
+ ✓ tests/unit/hwp-editor-worker.test.ts (8 tests) 3640ms
+   ✓ issues identical cards, cell locations and privacy stops across the actual bundled worker boundary  3553ms
+ ✓ tests/unit/nosa-council-ocr.test.ts (1 test) 27508ms
+     ✓ 글자층 없는 pdf·사진은 문자 인식으로 읽고(인식한 쪽을 알린다), 글자층 있는 pdf 는 예전대로 — 네트워크 호출 0  27505ms
+ ✓ tests/unit/toego-browser.test.ts (11 tests) 3191ms
+     ✓ 빈 글 · 40만 자 초과 — 엔진과 같은 거절(코드포인트로 센다)  2347ms
+ ✓ tests/unit/contract-write-check.test.ts (43 tests) 6811ms
+     ✓ 주 6·7일 × 종료시각 × 휴게 × 공휴일 일수 × 월급·시급 — 작성기가 만든 계약서에 OT-COVER 위반이 없다  6541ms
+ ✓ tests/unit/date-basis-261125.test.ts (65 tests) 3857ms
+     ✓ 2026-03-31 연차 판정의 2월 달도 같은 구간·같은 결론 → 연차 해당 안 함(종전 1-31~2-27, 13일/28일로 해당)  805ms
+     ✓ 타임라인도 같은 달 구간으로 판단한다 — 날짜마다 annualLeaveCoverage 와 같다  415ms
+     ✓ 6월 계약을 11월에 작성해도 6월 요율(연금 상한 637만)로 역산하고 기준일을 밝힌다  484ms
+ ✓ tests/unit/contract-check-offline.test.ts (47 tests) 3922ms
+     ✓ buildInfo() — KST 날짜·짧은 SHA·카탈로그 버전  700ms
+ ✓ tests/unit/case-annotation-rendering.test.ts (17 tests) 14802ms
+     ✓ classifies wrong status as a lookup failure and logs only its context  14326ms
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 0 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 1 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_RE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 2 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_GRADE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 3 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_ONCE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 4 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 5 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULES_NOT_ARRAY)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 6 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(PACK_NOT_OBJECT)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 7 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(CHECK_UTTER)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 8 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_GENRES)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 9 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_ID_DUP)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 10 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_FIX)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 11 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(TABLE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 12 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_EMPTY)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 13 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_FLAGS)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 점검 중 멈춘 팩은 그 팩만 빼고 PACK_RUNTIME — 다른 팩 결과는 남는다
+[check_prose] 2번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 같은 이름의 팩은 뒤의 것을 뺀다
+[check_prose] 2번째 팩 건너뜀: 같은 이름의 팩이 앞에 있습니다
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > PROSE_PACK_DIR — 절대 경로만, BOM 은 벗기고, 깨진 JSON 은 건너뛰고, 없는 폴더는 PACK_DIR_MISSING
+[check_prose] 팩 파일 2번째를 읽지 못했습니다(JSON)
+[check_prose] PROSE_PACK_DIR 는 절대 경로여야 합니다 — 범용 팩만 씁니다
+[check_prose] PROSE_PACK_DIR 폴더가 없습니다 — 범용 팩만 씁니다
+
+ ✓ tests/unit/k-labor-rrn-siblings.test.ts (23 tests) 3448ms
+     ✓ 원본에 있던 번호는 막지 않는다 — hwpx·hwp 출력 모두 파일을 만든다  1216ms
+     ✓ 원본 형식과 결과 형식이 달라도(hwp → hwpx), 미리보기 글에 번호가 있어도 원래 있던 번호는 막지 않는다  395ms
+     ✓ patch_hwp_from_markdown: hwp 원본에 기울임·밑줄·취소선·위첨자로 감싼 새 번호는 되쓰지 않는다  481ms
+ ✓ tests/unit/severance-d2d3-261126.test.ts (14 tests) 2367ms
+     ✓ 웹: 체크 칸이 있고 기본은 꺼짐, 켜면 그 칸에서 멈춘다  1183ms
+     ✓ 웹: 검증을 거치지 않고 계산해도 엔진이 멈춘다 · 켜고 끄면 입력이 바뀐 것으로 본다 · 링크 ?hoursChanged=1  1081ms
+ ❯ tests/unit/prose-rewrite.test.ts (392 tests | 6 failed) 31167ms
+     × preserves both baseline outputs for stable equal amount 152ms
+     × preserves both baseline outputs for stable prefix 74ms
+     × preserves both baseline outputs for stable suffix 5ms
+     × preserves both baseline outputs for move and respell 9ms
+     ✓ preserves both baseline outputs for move or rename 3ms
+     ✓ preserves both baseline outputs for move mixed spellings 4ms
+     ✓ preserves both baseline outputs for rename other key 2ms
+     × preserves both baseline outputs for unique but different occurrence 3ms
+     ✓ preserves both baseline outputs for text partition 1ms
+     ✓ preserves both baseline outputs for nonmoney partition 2ms
+     ✓ preserves both baseline outputs for unnamed explanation 1ms
+     ✓ preserves both baseline outputs for changed explanation 8ms
+     ✓ preserves both baseline outputs for explanation before an amount 1ms
+     ✓ preserves both baseline outputs for explanation moved past another list 3ms
+     ✓ preserves both baseline outputs for explanation moved before the list 77ms
+     ✓ preserves both baseline outputs for list crosses an anchor 2ms
+     ✓ preserves both baseline outputs for large group 7ms
+     ✓ preserves both baseline outputs for long name 194ms
+     ✓ preserves both baseline outputs for primary in table 4ms
+     ✓ preserves both baseline outputs for 이라는 2ms
+     ✓ preserves both baseline outputs for 이란 2ms
+     ✓ preserves both baseline outputs for 이었던 2ms
+     ✓ preserves both baseline outputs for 이던 2ms
+     ✓ preserves both baseline outputs for 에서의 2ms
+     ✓ preserves both baseline outputs for 으로의 2ms
+     ✓ preserves both baseline outputs for 만을 48ms
+     ✓ preserves both baseline outputs for 과의 2ms
+     ✓ preserves both baseline outputs for 임 2ms
+     ✓ preserves both baseline outputs for 이며 2ms
+     ✓ preserves both baseline outputs for 이고 2ms
+     ✓ preserves both baseline outputs for 께서는 5ms
+     ✓ preserves both baseline outputs for 뿐 2ms
+     ✓ preserves both baseline outputs for 마다 2ms
+     ✓ preserves both baseline outputs for 라는 2ms
+     ✓ preserves both baseline outputs for 만큼 1ms
+     ✓ preserves both baseline outputs for 인 1ms
+     ✓ preserves both baseline outputs for 이라고 1ms
+     ✓ preserves both baseline outputs for 등의 1ms
+     ✓ preserves both baseline outputs for 현장수당을 통합수당으로 개칭하고 30원을 가산한다. 1ms
+     ✓ preserves both baseline outputs for 현장수당에서는 30원을 공제한다. 1ms
+     ✓ preserves both baseline outputs for 현장수당 대신 통합수당 9,000원을 신설한다. 2ms
+     ✓ preserves both baseline outputs for 종전 현장수당 9,000원은 명칭만 통합수당으로 바꾼다. 2ms
+     ✓ preserves both baseline outputs for 현장수당 및 식대 9,000원 2ms
+     ✓ preserves both baseline outputs for 현장수당을 통합수당으로 개칭하고 30원 52ms
+     ✓ R1 in both directions 6ms
+     ✓ R2 in both directions 4ms
+     ✓ same spelling in both directions 18ms
+     ✓ explicit rename in both directions 1ms
+     ✓ observable same spelling in both directions 1ms
+     ✓ observable rename in both directions 1ms
+     ✓ unnamed explanation in both directions 2ms
+     × decision 4 in both directions 8ms
+     ✓ new crossing in both directions 2ms
+     ✓ new crossing with another amount in both directions 1ms
+     ✓ tied move and rename in both directions 1ms
+     ✓ different periods in both directions 1ms
+     ✓ crossing with spelling evidence in both directions 1ms
+     ✓ 식대도 in both directions 1ms
+     ✓ 식대에서는 in both directions 53ms
+     ✓ 기본 수당 in both directions 5ms
+     ✓ checks primary name boundaries across anchors: ※ (구 현장수당)의 명칭도 변경한다. 2ms
+     ✓ checks primary name boundaries across anchors: 비고: 현장수당에서는 별도로 정한다. 2ms
+     ✓ checks primary name boundaries across anchors: 통합수당(구 현장수당) 9,000원 2ms
+     ✓ checks primary name boundaries across anchors: 현장수당: 9,000원 2ms
+     ✓ checks primary name boundaries across anchors: 현장수당(중식) 9,000원 2ms
+     ✓ checks primary name boundaries across anchors: 종전현장수당과 현장수당액을 검토한다. 3ms
+     ✓ allows a shared explanation or a change beyond an anchor 2ms
+     ✓ allows a shared explanation or a change beyond an anchor 2ms
+     ✓ 어순·조사만 다듬은 윤문 → 모든 항목 보존됨, 변경률 30% 미만 5ms
+     ✓ 같은 글이면 변경률 0·보존됨 10ms
+     ✓ 줄바꿈(CRLF)·공백 폭만 바뀐 글도 보존됨 2ms
+     ✓ 수치를 바꿈(제23조 → 제24조) → 수치 훼손, 줄과 전후 글 44ms
+     ✓ 수치를 지움·더함 → 빠짐·더해짐 7ms
+     ✓ 같은 값이 두 번 나오던 것 하나를 바꿔도 잡는다(개수까지 센다) 1ms
+     ✓ 교차하는 반복 수치에서 마지막 원문 표기 1000원을 삭제로 보고한다 1ms
+     ✓ 표기만 바꾼 수치(천 단위 쉼표·날짜 점·앞자리 0)는 같은 값, 만·억 환산은 하지 않는다 1ms
+     ✓ 인용 “ ” 안을 고침 → 인용 훼손(바뀜) 2ms
+     ✓ 인용 「 」 안을 고침 → 인용 훼손, 수치는 그대로라 보존됨 4ms
+     ✓ 인용 부호만 걷어냄 → 인용 훼손(부호 빠짐) 5ms
+     ✓ 판례 블록(> 꼴) 한 글자 고침 → 블록 훼손, 블록 안 글은 다른 항목에서 세지 않는다 3ms
+     ✓ 판례 블록 머리줄의 수치 하나를 고쳐도 블록 훼손(수치 항목은 블록 밖만 본다) 6ms
+     ✓ 판례 블록 — 풍산식(머리줄 아래 원문 줄)·> **[관련 판결]** 꼴·판례·결정 머리줄도 같다 7ms
+     ✓ 블록 표시(** · > 앞 공백)만 바뀌면 보존됨 1ms
+     ✓ 「하여야 한다」→「하면 좋다」 → 당위 사라짐(legal 은 법령 용어 「하여야」도 훼손) 28ms
+     ✓ 「제출해야 한다 → 제출하면 좋다」 → 당위 사라짐(legal 은 해야 = 하여야 용어도 훼손) 5ms
+     ✓ 추측 → 단정(있는 것으로 보인다 → 있다) → 추측 사라짐 2ms
+     ✓ 추측 「듯하」는 활용형(듯합니다·듯한)도 본다 1ms
+     ✓ 금지(넘지 못한다 → 넘지 않는다)도 당위로 본다 2ms
+     ✓ 당위가 든 문장을 통째로 지움 → 당위 사라짐(짝 없음) 2ms
+     ✓ 당위를 옆 문장으로 옮기며 문장을 나눈 것은 사라짐이 아니다 1ms
+     ✓ 당위·추측이 든 문장을 다른 문단으로 옮기기만 한 것은 사라짐이 아니다(옮긴 뒤 조금 고쳐도) 1ms
+     ✓ 법령 용어를 바꿈(근로자 → 직원) → 용어 훼손 2ms
+     ✓ 「아니하」는 활용형(아니한다·아니함·아니합니다)까지 「않」과 한 용어 — 「아니한다 → 않는다」는 보존됨, 부정을 지우면 용어 훼손(legal) 9ms
+     ✓ 징계 「정직」은 형용사 정직하다의 활용형(정직한·정직할·정직함)을 세지 않는다 1ms
+     ✓ 용어는 어간으로 센다 — 「하여야 한다 → 하여야 하며」는 보존됨 0ms
+     ✓ 대구 전멸(5개 이상 → 0) → 대구 훼손, 줄이기만 했거나 원래 5개 미만이면 보존됨 15ms
+     ✓ 30% 이상 → 변경률 초과·경고, 50% 이상 → 변경률 초과·중단 5ms
+     ✓ 경계는 이상(≥) — 30% 는 경고, 50% 는 중단 2ms
+     ✓ 상태 순서 = 중단 > 훼손 > 경고 > 보존됨 5ms
+     ✓ 주민번호 모양이 있으면 대조하지 않고 어느 쪽 몇 줄인지 알린다 5ms
+     ✓ rewriteResult 는 ok 와 함께 낸다 2ms
+     ✓ 바뀐 곳이 많으면 항목마다 100건까지 + truncated 51ms
+     ✓ 반복 수치 256개의 인덱스 접근량은 입력 크기에 비례한다 10ms
+     ✓ 반복 수치 2048개의 인덱스 접근량은 입력 크기에 비례한다 144ms
+     ✓ rejects a slow maximum input even when the growth ratio passes 0ms
+     ✓ 40만 자 × 2(문장 일부만 바꿈·통째로 다름·긴 한 줄·닫히지 않는 따옴표)도 빨리 끝난다  28398ms
+     ✓ 읽기 전용으로 등록되고, 대조 결과와 ok 를 낸다 25ms
+     ✓ 주민번호 모양이면 멈춘다(숫자는 응답에 없다) 4ms
+   ✓ retains rewrite detection after compatibility digits are folded 1ms
+     ✓ case 0 forward and reverse 11ms
+     ✓ case 1 forward and reverse 6ms
+     ✓ case 2 forward and reverse 20ms
+     ✓ 일 3ms
+     ✓ 주 4ms
+     ✓ 분기 5ms
+     ✓ 시간당 2ms
+     ✓ 회당 2ms
+     ✓ 지급액 6ms
+     ✓ 월액 25ms
+     ✓ 월 지급액 11ms
+     ✓ 기준 7ms
+     ✓ #정규직 9ms
+     ✓ 출장비 5,400원, 식비 5400원, 식비 60원 → 출장비 6,400원, 식비 5400원, 식비 60원 10ms
+     ✓ 식대 1,000원, 간식비 1000원 → 식대 2,000원, 간식비 1,000원 42ms
+     ✓ 식대 1,000원, 간식비 1000원 → 식대 1,500원, 간식비 1000원 2ms
+     ✓ 식대 1,000원, 간식비 1000원 → 간식비 1,000원, 식대 2,000원 6ms
+     ✓ 평일 1,000원, 휴일 1000원 → 평일 2,000원, 휴일 1000원 3ms
+     ✓ keeps the residual $10 in its first slot in both directions 5ms
+     ✓ fixes unchanged slots before filling holes of their kind 2ms
+     ✓ keeps the original changed pair under a veto 3ms
+     ✓ keeps the original changed pair under a veto 5ms
+     ✓ keeps the original changed pair under a veto 4ms
+     ✓ also checks the name of the second lost amount for an independent mention 5ms
+     ✓ consumes the old amount inside the parenthesis first 6ms
+     ✓ case 0 5ms
+     ✓ case 1 20ms
+     ✓ case 2 4ms
+     ✓ colon 7ms
+     ✓ colon tie 4ms
+     ✓ changed separator 2ms
+     ✓ article 1ms
+     ✓ article mention 1ms
+     ✓ inherited article on next row 5ms
+     ✓ table cells 5ms
+     ✓ table columns 1ms
+     ✓ qualifier 2ms
+     ✓ different day roles 1ms
+     ✓ qualifier mention 1ms
+     ✓ mention in deleted qualifier 2ms
+     ✓ replaced word 1ms
+     ✓ keeps both the article and its amount on the second line across a section change 3ms
+     ✓ holds a uniformly spelled colon pair even when the two names differ 2ms
+     ✓ 't7 R1 bare article, 3 items uniform' ('slice5') 2ms
+     ✓ 't7 R2 bare article, month role' ('slice5') 1ms
+     ✓ 't7 R3 article row then list' ('slice5') 56ms
+     ✓ 't7 R4 bare article, uniform no comma' ('slice5') 2ms
+     ✓ 't7 R5 bare article + note' ('slice5') 2ms
+     ✓ 't7 R6 control no article' ('slice5') 1ms
+     ✓ 't7 R7 control blank line' ('slice5') 1ms
+     ✓ 't7 R8 control paren title' ('slice5') 15ms
+     ✓ 't9 [reg] R5 note survivor' ('slice5') 2ms
+     ✓ 't10 uniform + tableSurv (after)' ('slice5') 2ms
+     ✓ 't10 uniform + tableSurv (before)' ('slice5') 2ms
+     ✓ 't10 uniform + numSurv (after)' ('slice5') 1ms
+     ✓ 't10 uniform + numSurv (before)' ('slice5') 1ms
+     ✓ 't10 uniform + dashSurv (after)' ('slice5') 1ms
+     ✓ 't10 uniform + dashSurv (before)' ('slice5') 1ms
+     ✓ 't10 uniform + artSurv (after)' ('slice5') 1ms
+     ✓ 't10 uniform + artSurv (before)' ('slice5') 2ms
+     ✓ 't10 uniform + colonSurv (after)' ('baseline') 1ms
+     ✓ 't10 uniform + colonSurv (before)' ('baseline') 1ms
+     ✓ 't10 uniform + tableLost (after)' ('baseline') 2ms
+     ✓ 't10 uniform + tableLost (before)' ('baseline') 2ms
+     ✓ 't10 uniform + numLost (after)' ('baseline') 3ms
+     ✓ 't10 uniform + numLost (before)' ('baseline') 29ms
+     ✓ 't10 uniform + artLost (after)' ('baseline') 4ms
+     ✓ 't10 uniform + artLost (before)' ('baseline') 13ms
+     ✓ 't10 uniform + colonLost (after)' ('baseline') 8ms
+     ✓ 't10 uniform + colonLost (before)' ('baseline') 2ms
+     ✓ 't10 uniform + tableLost2 (after)' ('baseline') 2ms
+     ✓ 't10 uniform + tableLost2 (before)' ('baseline') 1ms
+     ✓ 't10 uniform + numLost2 (after)' ('baseline') 1ms
+     ✓ 't10 uniform + numLost2 (before)' ('baseline') 2ms
+     ✓ 't10 uniform + artLost2 (after)' ('baseline') 4ms
+     ✓ 't10 uniform + artLost2 (before)' ('baseline') 4ms
+     ✓ 't10 uniform + colonLost2 (after)' ('slice5') 2ms
+     ✓ 't10 uniform + colonLost2 (before)' ('slice5') 4ms
+     ✓ 't10 uniform + unrelated (after)' ('slice5') 12ms
+     ✓ 't10 uniform + unrelated (before)' ('slice5') 1ms
+     ✓ 't10 mixed + tableSurv (after)' ('slice5') 3ms
+     ✓ 't10 mixed + tableSurv (before)' ('slice5') 2ms
+     ✓ 't10 mixed + numSurv (after)' ('slice5') 70ms
+     ✓ 't10 mixed + numSurv (before)' ('slice5') 2ms
+     ✓ 't10 mixed + dashSurv (after)' ('slice5') 2ms
+     ✓ 't10 mixed + dashSurv (before)' ('slice5') 2ms
+     ✓ 't10 mixed + artSurv (after)' ('slice5') 3ms
+     ✓ 't10 mixed + artSurv (before)' ('slice5') 2ms
+     ✓ 't10 mixed + colonSurv (after)' ('baseline') 1ms
+     ✓ 't10 mixed + colonSurv (before)' ('baseline') 4ms
+     ✓ 't10 mixed + tableLost (after)' ('baseline') 2ms
+     ✓ 't10 mixed + tableLost (before)' ('baseline') 2ms
+     ✓ 't10 mixed + numLost (after)' ('baseline') 2ms
+     ✓ 't10 mixed + numLost (before)' ('baseline') 4ms
+     ✓ 't10 mixed + artLost (after)' ('baseline') 8ms
+     ✓ 't10 mixed + artLost (before)' ('baseline') 5ms
+     ✓ 't10 mixed + colonLost (after)' ('baseline') 3ms
+     ✓ 't10 mixed + colonLost (before)' ('baseline') 5ms
+     ✓ 't10 mixed + tableLost2 (after)' ('baseline') 69ms
+     ✓ 't10 mixed + tableLost2 (before)' ('baseline') 28ms
+     ✓ 't10 mixed + numLost2 (after)' ('baseline') 7ms
+     ✓ 't10 mixed + numLost2 (before)' ('baseline') 2ms
+     ✓ 't10 mixed + artLost2 (after)' ('baseline') 1ms
+     ✓ 't10 mixed + artLost2 (before)' ('baseline') 1ms
+     ✓ 't10 mixed + colonLost2 (after)' ('slice5') 1ms
+     ✓ 't10 mixed + colonLost2 (before)' ('slice5') 2ms
+     ✓ 't10 mixed + unrelated (after)' ('slice5') 6ms
+     ✓ 't10 mixed + unrelated (before)' ('slice5') 1ms
+     ✓ 't10 raise + tableSurv (after)' ('baseline') 1ms
+     ✓ 't10 raise + tableSurv (before)' ('baseline') 1ms
+     ✓ 't10 raise + numSurv (after)' ('baseline') 1ms
+     ✓ 't10 raise + numSurv (before)' ('baseline') 4ms
+     ✓ 't10 raise + dashSurv (after)' ('baseline') 2ms
+     ✓ 't10 raise + dashSurv (before)' ('baseline') 1ms
+     ✓ 't10 raise + artSurv (after)' ('baseline') 2ms
+     ✓ 't10 raise + artSurv (before)' ('baseline') 3ms
+     ✓ 't10 raise + colonSurv (after)' ('baseline') 3ms
+     ✓ 't10 raise + colonSurv (before)' ('baseline') 4ms
+     ✓ 't10 raise + tableLost (after)' ('baseline') 57ms
+     ✓ 't10 raise + tableLost (before)' ('baseline') 6ms
+     ✓ 't10 raise + numLost (after)' ('baseline') 2ms
+     ✓ 't10 raise + numLost (before)' ('baseline') 2ms
+     ✓ 't10 raise + artLost (after)' ('baseline') 1ms
+     ✓ 't10 raise + artLost (before)' ('baseline') 1ms
+     ✓ 't10 raise + colonLost (after)' ('baseline') 1ms
+     ✓ 't10 raise + colonLost (before)' ('baseline') 1ms
+     ✓ 't10 raise + tableLost2 (after)' ('baseline') 1ms
+     ✓ 't10 raise + tableLost2 (before)' ('baseline') 1ms
+     ✓ 't10 raise + numLost2 (after)' ('baseline') 1ms
+     ✓ 't10 raise + numLost2 (before)' ('baseline') 1ms
+     ✓ 't10 raise + artLost2 (after)' ('baseline') 2ms
+     ✓ 't10 raise + artLost2 (before)' ('baseline') 2ms
+     ✓ 't10 raise + colonLost2 (after)' ('baseline') 1ms
+     ✓ 't10 raise + colonLost2 (before)' ('baseline') 1ms
+     ✓ 't10 raise + unrelated (after)' ('slice5') 6ms
+     ✓ 't10 raise + unrelated (before)' ('slice5') 3ms
+     ✓ 't10 tbl del+chg A' ('baseline') 2ms
+     ✓ 't10 tbl del+chg B' ('baseline') 6ms
+     ✓ 't10 tbl del+chg same key' ('baseline') 2ms
+     ✓ 't10 tbl chg dup' ('baseline') 40ms
+     ✓ 't10 tbl chg 2nd dup' ('baseline') 1ms
+     ✓ 't10 tbl del+chg to dup' ('baseline') 2ms
+     ✓ 't10 tbl 2row chg' ('baseline') 1ms
+     ✓ 't10 tbl 2row chg2' ('baseline') 1ms
+     ✓ 't10 art del+chg' ('baseline') 1ms
+     ✓ 't10 art del+chg same key' ('baseline') 1ms
+     ✓ 't10 art chg dup' ('baseline') 1ms
+     ✓ 't10 art chg mid dup' ('baseline') 1ms
+     ✓ 't10 art del first chg last' ('baseline') 1ms
+     ✓ 't11 raise alone' ('slice5') 2ms
+     ✓ 't11 raise + plainSurv' ('baseline') 2ms
+     ✓ 't11 del + plainSurv (S also held?)' ('baseline') 1ms
+     ✓ 't11 del + realistic appendix' ('baseline') 4ms
+     ✓ 't11 del + realistic appendix (no tabl…' ('slice5') 1ms
+     ✓ 't11 del + appendix w/o lost row' ('slice5') 2ms
+     ✓ 't11 del + numbered summary' ('slice5') 2ms
+     ✓ 'gen3 31 line 1' ('slice5') 2ms
+     ✓ 'gen3 31 line 29' ('slice5') 2ms
+     ✓ 'gen3 31 line 43' ('slice5') 2ms
+     ✓ 'gen3 31 line 57' ('slice5') 3ms
+     ✓ 'gen3 31 line 71' ('slice5') 2ms
+     ✓ 'gen3 31 line 85' ('slice5') 38ms
+     ✓ 'gen3 31 line 99' ('slice5') 9ms
+     ✓ 'gen3 31 line 113' ('slice5') 2ms
+     ✓ 'gen3 31 line 127' ('slice5') 1ms
+     ✓ 'gen3 31 line 141' ('slice5') 5ms
+     ✓ 'gen3 31 line 155' ('slice5') 13ms
+     ✓ 'gen3 31 line 169' ('slice5') 2ms
+     ✓ 'gen3 31 line 183' ('slice5') 4ms
+     ✓ 'gen3 31 line 197' ('slice5') 4ms
+     ✓ 'gen3 31 line 211' ('slice5') 2ms
+     ✓ 'gen3 31 line 225' ('slice5') 1ms
+     ✓ 'gen3 31 line 239' ('slice5') 1ms
+     ✓ 'gen3 31 line 253' ('slice5') 1ms
+     ✓ 'gen3 31 line 267' ('slice5') 1ms
+     ✓ 'gen3 31 line 281' ('slice5') 2ms
+     ✓ 'gen3 31 line 295' ('slice5') 2ms
+     ✓ 'gen3 31 line 309' ('slice5') 36ms
+     ✓ 'gen3 31 line 323' ('slice5') 1ms
+     ✓ 'gen3 31 line 337' ('slice5') 1ms
+     ✓ 'gen3 31 line 351' ('slice5') 1ms
+     ✓ 'gen3 31 line 365' ('slice5') 1ms
+     ✓ 'gen3 31 line 379' ('slice5') 2ms
+     ✓ 'gen3 31 line 393' ('slice5') 7ms
+     ✓ 'gen3 31 line 407' ('slice5') 3ms
+     ✓ 'gen3 31 line 421' ('slice5') 3ms
+     ✓ 'gen3 31 line 435' ('slice5') 1ms
+     ✓ 'gen3 31 line 449' ('slice5') 1ms
+     ✓ 'gen3 32 line 1' ('slice5') 1ms
+     ✓ 'gen3 32 line 15' ('slice5') 2ms
+     ✓ 'gen3 32 line 29' ('slice5') 5ms
+     ✓ 'gen3 32 line 43' ('slice5') 3ms
+     ✓ 'gen3 32 line 57' ('slice5') 1ms
+     ✓ 'gen3 32 line 71' ('slice5') 1ms
+     ✓ 'gen3 32 line 85' ('slice5') 1ms
+     ✓ 'gen3 32 line 99' ('slice5') 1ms
+     ✓ 'gen3 32 line 113' ('slice5') 2ms
+     ✓ 'gen3 32 line 127' ('slice5') 48ms
+     ✓ 'gen3 32 line 141' ('slice5') 2ms
+     ✓ 'gen3 32 line 155' ('slice5') 1ms
+     ✓ 'gen3 32 line 169' ('slice5') 9ms
+     ✓ 'gen3 32 line 183' ('slice5') 1ms
+     ✓ 'gen3 32 line 197' ('slice5') 6ms
+     ✓ 'gen3 32 line 211' ('slice5') 5ms
+     ✓ 'gen3 32 line 225' ('slice5') 4ms
+     ✓ 'gen3 32 line 239' ('slice5') 1ms
+     ✓ 'gen3 32 line 253' ('slice5') 1ms
+     ✓ 'gen3 32 line 267' ('slice5') 1ms
+     ✓ 'gen3 32 line 281' ('slice5') 1ms
+     ✓ 'gen3 32 line 295' ('slice5') 3ms
+     ✓ 'gen3 32 line 309' ('slice5') 3ms
+     ✓ 'gen3 32 line 323' ('slice5') 1ms
+     ✓ 'gen3 32 line 337' ('slice5') 2ms
+     ✓ 'gen3 32 line 351' ('slice5') 1ms
+     ✓ 'gen3 32 line 365' ('slice5') 18ms
+     ✓ 'gen3 32 line 379' ('slice5') 3ms
+     ✓ 'gen3 32 line 393' ('slice5') 45ms
+     ✓ 'gen3 32 line 407' ('slice5') 2ms
+     ✓ 'gen3 32 line 421' ('slice5') 1ms
+     ✓ 'gen3 32 line 435' ('slice5') 1ms
+     ✓ 'gen3 32 line 449' ('slice5') 1ms
+     ✓ 'gen3 32 line 463' ('slice5') 1ms
+     ✓ 'gen3 32 line 477' ('slice5') 1ms
+     ✓ 'gen3 32 line 491' ('slice5') 1ms
+     ✓ 'gen3 32 line 505' ('slice5') 1ms
+     ✓ 'gen3 32 line 519' ('slice5') 8ms
+     ✓ 'gen3 32 line 533' ('slice5') 4ms
+     ✓ 'gen3 32 line 547' ('slice5') 24ms
+     ✓ 'gen3 32 line 561' ('slice5') 2ms
+     ✓ 'gen3 32 line 575' ('slice5') 2ms
+     ✓ 'gen3 32 line 589' ('slice5') 1ms
+     ✓ 'gen3 32 line 603' ('slice5') 2ms
+     ✓ 'gen3 33 line 1' ('slice5') 2ms
+     ✓ 'gen3 33 line 15' ('slice5') 1ms
+     ✓ 'gen3 33 line 29' ('slice5') 2ms
+     ✓ 'gen3 33 line 43' ('slice5') 51ms
+     ✓ 'gen3 33 line 57' ('slice5') 2ms
+     ✓ 'gen3 33 line 71' ('slice5') 1ms
+     ✓ 'gen3 33 line 85' ('slice5') 1ms
+     ✓ 'gen3 33 line 99' ('slice5') 1ms
+     ✓ 'gen3 33 line 113' ('slice5') 5ms
+     ✓ 'gen3 33 line 127' ('slice5') 2ms
+     ✓ 'gen3 33 line 141' ('slice5') 2ms
+     ✓ 'gen3 33 line 155' ('slice5') 1ms
+     ✓ 'gen3 33 line 169' ('slice5') 5ms
+     ✓ 'gen3 33 line 183' ('slice5') 1ms
+     ✓ 'gen3 33 line 197' ('slice5') 1ms
+     ✓ 'gen3 33 line 211' ('slice5') 2ms
+     ✓ 'gen3 33 line 225' ('slice5') 1ms
+     ✓ 'gen3 33 line 239' ('slice5') 1ms
+     ✓ 'gen3 33 line 253' ('slice5') 1ms
+     ✓ 'gen3 33 line 267' ('slice5') 1ms
+     ✓ 'gen3 33 line 281' ('slice5') 2ms
+     ✓ 'gen3 33 line 295' ('slice5') 1ms
+     ✓ 'gen3 33 line 309' ('slice5') 1ms
+     ✓ 'gen3 33 line 323' ('slice5') 54ms
+     ✓ 'gen3 33 line 337' ('slice5') 3ms
+     ✓ 'gen3 33 line 351' ('slice5') 3ms
+     ✓ 'gen3 33 line 365' ('slice5') 2ms
+     ✓ 'gen3 33 line 379' ('slice5') 2ms
+     ✓ 'gen3 33 line 393' ('slice5') 2ms
+     ✓ 'gen3 33 line 407' ('slice5') 2ms
+     ✓ 'gen3 33 line 421' ('slice5') 3ms
+     ✓ 'gen3 33 line 435' ('slice5') 3ms
+     ✓ 'gen3 33 line 449' ('slice5') 3ms
+     ✓ 'gen3 33 line 463' ('slice5') 1ms
+     ✓ 'gen3 33 line 477' ('slice5') 2ms
+     ✓ 'gen3 33 line 491' ('slice5') 4ms
+     ✓ 'gen3 33 line 505' ('slice5') 3ms
+     ✓ 'gen3 33 line 519' ('slice5') 4ms
+     ✓ 'gen3 33 line 533' ('slice5') 3ms
+     ✓ 'gen3 33 line 547' ('slice5') 3ms
+     ✓ 'gen3 33 line 561' ('slice5') 2ms
+     ✓ 'gen3 33 line 575' ('slice5') 2ms
+     ✓ 'gen3 33 line 589' ('slice5') 1ms
+     ✓ 'gen3 33 line 603' ('slice5') 1ms
+     ✓ 'gen3 33 line 617' ('slice5') 2ms
+     ✓ 'gen3 33 line 631' ('slice5') 4ms
+     ✓ 'astra 1' ('baseline') 2ms
+     ✓ 'astra 2' ('slice5') 2ms
+     ✓ 'astra 3' ('slice5') 2ms
+     ✓ edits outside the structured article 2ms
+     ✓ edits inside the structured article 2ms
+ ✓ tests/unit/office-pptx-photos-deck.test.ts (20 tests) 4304ms
+     ✓ 기본 A4  306ms
+     ✓ 원본 비율 그대로(기본 판·프리셋 판) — 세로 1:3 JPEG·가로 3:1 PNG  1002ms
+     ✓ caption 은 머리 줄에도 보인다(「조치 후 · caption」) — 없으면 머리 줄은 그대로  306ms
+     ✓ EXIF 방향 6 사진 — 도형 90° 회전, 보이는 비율 세로  318ms
+     ✓ EXIF(기기·GPS)·XMP·COM·MPF·꼬리 JPEG, 글·eXIf PNG — 덱 안 모든 항목에 마커 글이 없다  359ms
+ ✓ tests/unit/k-labor-office.test.ts (69 tests) 5755ms
+     ✓ 사양으로 만든 파일을 검사·채우기·추출한다  384ms
+     ✓ zip 폭탄(풀면 50MB 초과)은 열지 않고 구조화 오류  341ms
+     ✓ stdio make_meeting_pptx → extract_pptx, 같은 이름은 덮어쓰지 않는다  497ms
+     ✓ 원격 회의·TBM·교안 bytes 도구 — design 을 넘기면 프리셋 머리(field 왼쪽 띠)·16:9, 없는 이름은 입력 오류  588ms
+     ✓ 원격 extract_pptx_bytes 는 5MB 초과·zip 폭탄을 구조화 오류로  493ms
+     ✓ 전파본 — 로컬은 사진 file 을 읽어 싣고(현장·조치 전), 원격은 data 를 싣는다(G4 20)  470ms
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > 점검 중 멈춘 팩이 상한을 먼저 채워도 살아남은 팩의 걸림은 실린다
+[check_prose] 1번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > PROSE_PACK_DIR 에서 팩을 하나도 못 읽으면(빈 폴더) PACK_DIR_EMPTY
+[check_prose] PROSE_PACK_DIR 에서 읽은 팩이 없습니다 — 범용 팩만 씁니다
+[check_prose] PROSE_PACK_DIR 에서 읽은 팩이 없습니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > withheld 는 끝까지 살아남은 팩으로 정한다
+[check_prose] 2번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+ ✓ tests/unit/prose-check.test.ts (85 tests) 4156ms
+     ✓ 한 줄에 걸림이 아주 많음  670ms
+     ✓ 짧은 줄이 아주 많음  1047ms
+ ✓ tests/unit/headcount-plan.test.ts (15 tests) 3533ms
+     ✓ 5명이 원래부터면 내내 5인 이상, 연차도 적용된다  522ms
+     ✓ 4명 + 12-01부터 계속 1명이면 연차는 2027-11-17부터 적용된다  578ms
+     ✓ 4명뿐이면 해당 기간이 없고 가장 가까운 날을 준다  366ms
+     ✓ 10명을 넘는 기간이 있으면 ten 에 담긴다  366ms
+     ✓ 어떤 답에도 금지어가 없다  1421ms
+ ✓ tests/unit/prose-rewrite-g4.test.ts (62 tests) 4405ms
+     ✓ 문장마다 절 넷의 차례를 뒤집음(20·40·60·120문장) → 보존됨이 아니고 변경률 30% 이상  1057ms
+     ✓ 같은 문장이 두 번씩 엮인 글(k=8,000)도 CPU 시간 8초 안에 끝난다  3027ms
+ ✓ tests/unit/office-pptx-design-sign.test.ts (70 tests) 4578ms
+ ✓ tests/unit/severance-calendar.test.ts (6 tests) 3375ms
+     ✓ preserves all calendar and calculation outputs in UTC  607ms
+     ✓ preserves all calendar and calculation outputs in America/Los_Angeles  443ms
+     ✓ preserves all calendar and calculation outputs in America/New_York  460ms
+     ✓ rejects impossible dates instead of silently rolling into next month  1859ms
+ ✓ tests/unit/office-pptx-design-rest.test.ts (46 tests) 3832ms
+     ✓ 프리셋 판에서 한 행만으로도 본문 높이를 넘으면 낱말 경계에서 이어지는 장으로 나눠 싣고(이으면 원문) warnings 에 남긴다  1085ms
+ ✓ tests/unit/office-pptx-residual.test.ts (41 tests) 4722ms
+     ✓ pre — A4·16:9·design: undefined  602ms
+     ✓ meeting-pre: 1~5 정수 둘 다 주면 받고, 덱 출력은 칸 없는 입력과 같다(아직 그리지 않는다)  776ms
+     ✓ meeting-final: 1~5 정수 둘 다 주면 받고, 덱 출력은 칸 없는 입력과 같다(아직 그리지 않는다)  421ms
+ ✓ tests/unit/nosa-council-records-tool.test.ts (13 tests) 2413ms
+     ✓ 회의록 두 건을 만들고 이행 기록을 덧붙인다(정정해도 앞 줄은 그대로)  336ms
+     ✓ 보관함 — md·대시보드·회의록 대장(md·xlsx), 깨진 링크 0, 자유 글은 링크가 되지 않는다, 덮어쓰지 않는다  476ms
+     ✓ 고충 — 청취·부의를 _고충대장.jsonl 에 덧붙이고 보관함에 고충 노드·통보 기한을 싣는다, 이름 같은 사건 번호는 막는다  316ms
+     ✓ 확인 전에는 보관함에서 잇지 않고, 「가져옴 확인」 뒤에 이월 선이 생긴다 · 원본이 바뀌면 대장이 알린다  663ms
+ ✓ tests/unit/offline-network.test.ts (4 tests) 1751ms
+   ✓ offline harness rejects unmocked remote fetch before sending  360ms
+   ✓ offline harness blocks direct sockets as well as fetch  389ms
+   ✓ synthetic read responses are empty and never use a real DB  592ms
+   ✓ synthetic DB mutations are blocked  404ms
+ ❯ tests/unit/laws-matcher-parity.test.ts (9 tests | 7 failed) 2520ms
+     × general leave alone cannot satisfy an anchored rule 1198ms
+     × reference to a different article cannot supply evidence 207ms
+     × reference-only body has no independent scheme evidence 215ms
+     × bracket title and spacing preserve the same article 228ms
+     × square title preserves the same article 211ms
+     × 부정문 시나리오 — 리뷰어 재현 문장 전부 TS·파이썬 같은 판정 203ms
+     × normalizes middle-dot variants identically without adding legal synonyms 245ms
+     ✓ period UI does not pass an unrelated whole-document keyword fallback 9ms
+     ✓ period UI and direct/Python check agree on cross-reference false pass 1ms
+ ✓ tests/unit/contract-write-document.test.ts (12 tests | 1 skipped) 3767ms
+     ✓ PDF: 나눔고딕 전체 내장, 1쪽 이상  2015ms
+     ✓ 본문 글자는 모두 글꼴에 있다  1390ms
+ ✓ tests/unit/exhibit-stamp.test.ts (19 tests) 2926ms
+     ✓ 첫 장에만 그리고, 쪽 수·2쪽 내용은 그대로, 글꼴을 넣지 않아 작다, 덮어쓰지 않는다  466ms
+     ✓ ⑤ 객체 압축을 쓴 300쪽 PDF 도 거의 커지지 않는다(다시 풀어 쓰지 않는다)  1333ms
+ ✓ tests/unit/k-labor-hangul-g4.test.ts (22 tests) 2969ms
+     ✓ A1 배열 값이 칸보다 많으면 남은 값을 leftover 로 알리고 incomplete  510ms
+ ✓ tests/unit/k-labor-law-cite.test.ts (60 tests) 2321ms
+     ✓ 긴 글·병적 입력도 빠르다(30만 자)  1044ms
+     ✓ 같은 약칭 정의 수만 번에도 30만 자 1초 안  423ms
+ ✓ tests/unit/office-pptx-design-conclusion.test.ts (47 tests) 1893ms
+ ✓ tests/unit/calc-ordinary-wage-check.test.ts (67 tests) 898ms
+     ✓ 근거는 기준에 맞춘다 — 종전 기준 결과(들어가는 쪽·빠지는 쪽·보류 전부)에는 2024 전원합의체·2025 판결·지침을 붙이지 않는다  810ms
+ ✓ tests/unit/hwp-review-edit.test.ts (8 tests) 1703ms
+     ✓ preserves a footnote after 다 and the character style of the period  540ms
+     ✓ preserves real Studio undo and redo stacks on rejection  693ms
+ ✓ tests/unit/office-docx-make.test.ts (42 tests) 1740ms
+     ✓ </table> 없는 <table 줄·닫히지 않은 <tr·<!-- 이 많은 입력  364ms
+     ✓ 칸 하나에 낱말이 아주 많아도 RangeError 없이  830ms
+ ✓ tests/unit/real-file-close-261124.test.ts (7 tests) 1142ms
+     ✓ contract-check extract API refuses while the gate is off, even with an API key  1090ms
+ ✓ tests/unit/branch-directory.test.ts (33 tests) 1011ms
+     ✓ 지사 자료에 직원 성명 표시(홍**)가 없다  635ms
+ ✓ tests/unit/office-pptx-design-keep.test.ts (21 tests) 1589ms
+ ✓ tests/unit/tool-banned-words.test.ts (14 tests) 2795ms
+     ✓ 주석을 뺀 글자에 금지어가 없다  922ms
+     ✓ make_labor_council_forms 결과 글자  517ms
+     ✓ make_council_election_docs 결과 글자  363ms
+     ✓ check_council_rules · make_council_rules_comparison 결과 글자(줄표 없음)  730ms
+ ✓ tests/unit/k-labor-remote-route.test.ts (45 tests) 2401ms
+     ✓ 같은 IP 가 분당 한도를 넘으면 429, 다른 IP 는 영향이 없다  1360ms
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] PROSE_PACK_DIR 는 절대 경로여야 합니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] PROSE_PACK_DIR 폴더가 없습니다 — 범용 팩만 씁니다
+
+ ✓ tests/unit/tool-usage-daily.test.ts (1 test) 1628ms
+   ✓ prints one daily snapshot when an earlier tool appears during paging  1626ms
+ ✓ tests/unit/office-pptx-icons.test.ts (10 tests) 4831ms
+     ✓ 아이콘을 그리지 않는 묶음에는 아이콘 데이터가 실리지 않는다(/* @__PURE__ */ — 묶개가 안 쓰는 데이터를 뺀다)  4692ms
+ ✓ tests/unit/office-g4-hardening.test.ts (21 tests) 1731ms
+     ✓ 먼 칸 하나(XFD1048576)로 읽기 고리가 수십억 번 돌지 않는다  300ms
+     ✓ 선언 크기를 속인 6MB 항목도 maxUnzippedBytes 5MB 에서 멈춘다  355ms
+ ✓ tests/unit/k-labor-hangul.test.ts (11 tests) 2437ms
+     ✓ hwp 서식 → .hwp 출력은 CFB 이고 다시 읽으면 값이 있다 / .hwpx 출력은 zip  437ms
+     ✓ 고치지 않은 원고 = applied 0·skipped 0, 같은 형식으로 나온다  452ms
+     ✓ 빈칸 괄호 하나만 고치면 다른 괄호의 공백은 원본 그대로(hwp·hwpx)  354ms
+ ✓ tests/unit/docs-tool.test.ts (13 tests) 1103ms
+     ✓ 파일을 쓰고, 같은 이름은 덮어쓰지 않는다  397ms
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > reads a text PDF and never offers original-file application
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > rejects short cover rather than silently dropping it
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > rejects blank page rather than silently dropping it
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+ ✓ tests/unit/rules-check-pdf-runtime.test.ts (4 tests) 1583ms
+     ✓ reads a text PDF and never offers original-file application  1438ms
+ ✓ tests/unit/office-xlsx-fill-patch.test.ts (15 tests | 1 todo) 1567ms
+ ✓ tests/unit/laws-standard-real.test.ts (7 tests) 1002ms
+     ✓ 표준 2026 문안 전체 — 모든 매핑이 기간 안·이전 시행 어느 쪽으로 돌아도 부정문으로 잡히지 않는다  680ms
+ ✓ tests/unit/norms-consistency.test.ts (17 tests) 1746ms
+     ✓ 40만 자 글도 빠르다  345ms
+     ✓ 병적 입력 — 긴 한 줄·닫히지 않는 괄호·겹친 정의·많은 기관명  1037ms
+ ✓ tests/unit/laws-upcoming-split.test.ts (3 tests) 1905ms
+     ✓ 오늘이 2026-10-21 이면 아직 안 온 개정은 「시행 예정」이다  420ms
+     ✓ 「고칠 것」에는 이미 시행된 것만 남는다  505ms
+     ✓ 시간이 지나면 같은 항목이 「고칠 것」으로 옮겨 간다  969ms
+ ✓ tests/unit/office-pptx-design-headline.test.ts (14 tests) 1389ms
+ ✓ tests/unit/hwp-apply.test.ts (13 tests) 1712ms
+     ✓ builds replace, insert, word, partial and blocked changes from verdicts  465ms
+     ✓ replaces in a nested cell, inserts in a cell, swaps words in cell and body, and survives both save formats  389ms
+ ✓ tests/unit/workplace-card-import-edge.test.ts (66 tests) 1532ms
+     ✓ 명부 상한까지 모든 조건을 채워도 내보낸 파일이 상한 안이고 다시 들어간다  1216ms
+ ✓ tests/unit/laws-precise.test.ts (48 tests) 2228ms
+     ✓ 혼잡(529)이면 한 번 쉬었다 다시 묻는다  2065ms
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > a different pack claiming the embedded name makes the folder incomplete
+[check_prose] 1번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다
+
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > a different pack claiming the embedded name makes the folder incomplete
+[check_prose] 1번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다
+
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > 비공개 팩에 그 절이 없거나 깨졌거나 규칙이 비었으면 그 검사만 불완전(식 원문은 싣지 않는다)
+[check_semantic] 팩의 semantic 절을 쓰지 못했습니다: 오류 1건(RE_COMPILE)
+[check_rhetoric] 팩의 rhetoric 절을 쓰지 못했습니다: 오류 1건(RULE_SHAPE)
+
+ ✓ tests/unit/toego-batch.test.ts (25 tests | 5 skipped) 832ms
+     ✓ A 가 500건을 넘으면 — 게이트 경로(allA)는 전부, 화면은 500건과 truncated  315ms
+ ✓ tests/unit/work-rules-report.test.ts (9 tests) 1485ms
+     ✓ PDF — 글꼴에 없는 ①~⑳ 은 직접 그려서 만들고, 그 밖에 없는 글자(한자)는 만들지 않고 댄다  1327ms
+ ✓ tests/unit/norms-check.test.ts (364 tests) 1375ms
+     ✓ 40만 자 글도 빠르다  532ms
+ ✓ tests/unit/hr-forms.test.ts (66 tests) 1121ms
+     ✓ 모든 서식이 파일이 되고 값이 본문에 들어간다  556ms
+ ✓ tests/unit/exit-check-boundary.test.ts (23 tests) 2383ms
+     ✓ src/ 에서 src/lib/exit-check/** 를 가져오는 파일은 사본 자신과 src/lib/exit-check-demo/run.ts·types.ts 뿐이다  2351ms
+ ✓ tests/unit/office-pptx-decks-pin.test.ts (7 tests) 1135ms
+     ✓ pre — A4·16:9·design: undefined  422ms
+ ✓ tests/unit/office-pptx-design.test.ts (29 tests) 1702ms
+ ✓ tests/unit/office-pptx-design-overpage.test.ts (7 tests) 1155ms
+ ✓ tests/unit/k-labor-exclusive-write.test.ts (6 tests) 998ms
+     ✓ make_labor_council_forms: 하나만 쓰고, 진 쪽은 아무것도 쓰지 않은 채 거절된다 · 파일은 모두 이긴 쪽 내용  468ms
+ ✓ tests/unit/hwp-edit-doc.test.ts (6 tests) 1094ms
+     ✓ opens sample-rules.hwp, replaces, and survives a save round trip in both formats  918ms
+ ✓ tests/unit/hwp-review-bridge.test.ts (9 tests) 702ms
+   ✓ discards a delayed check after a newer round has issued its cards  481ms
+ ✓ tests/unit/office-pptx-meeting.test.ts (17 tests) 1163ms
+ ✓ tests/unit/k-labor-law.test.ts (79 tests) 2566ms
+ ✓ tests/unit/office-xlsx-fill-calc-hide.test.ts (22 tests) 757ms
+ ✓ tests/unit/calc-take-home-pay.test.ts (88 tests) 845ms
+     ✓ 표 전 행 × 가족 1~11명 × 자녀 0~3명 × 80·100·120% — 0원 초과 1천원 미만 소득세가 나오지 않는다  631ms
+ ✓ tests/unit/office-xlsx-fill-package.test.ts (9 tests) 749ms
+ ✓ tests/unit/office-pptx-photo-once.test.ts (2 tests) 737ms
+     ✓ 기본 — 회의 사전·확정·전파본·TBM·교안  347ms
+     ✓ quiet — 회의 사전·확정·전파본·TBM·교안  387ms
+ ✓ tests/unit/office-pptx-image.test.ts (22 tests) 931ms
+ ✓ tests/unit/laws-hwp-read.test.ts (5 tests) 508ms
+     ✓ reads article text from a binary hwp  420ms
+ ✓ tests/unit/k-labor-g4-siblings.test.ts (3 tests) 1193ms
+     ✓ 보수가 있는데 0개월, 1월 퇴직에 12개월이면 거절하고 맞는 값이면 만든다  987ms
+ ✓ tests/unit/sanction-faq-route.test.ts (29 tests) 859ms
+   ✓ one FAQ snapshot reaches prompt and UI while invented streamed citations are removed  633ms
+ ✓ tests/unit/md-hwpx-template-cell.test.ts (8 tests) 566ms
+ ✓ tests/unit/laws-doc-limits.test.ts (10 tests) 834ms
+     ✓ limits actual expansion even if central directory size is forged  650ms
+ ✓ tests/unit/nosa-council-rules-compare.test.ts (34 tests) 1169ms
+     ✓ 파일을 쓰고 다시 부르면 덮어쓰지 않는다  485ms
+ ✓ tests/unit/hwp-review-text.test.ts (16 tests) 702ms
+   ✓ stops the first check and recheck with a marker only in header  465ms
+stdout | tests/unit/hwp-editor-toego.test.ts > 편집 문서의 퇴고 > 167,000자 한 문단의 마침표 500곳을 같은 위치 대응표로 변환한다
+chars=167000 cards=500 engineMs=208 mappingMs=7
+
+ ✓ tests/unit/hwp-editor-toego.test.ts (12 tests) 529ms
+ ✓ tests/unit/office-pptx-design-pill.test.ts (8 tests) 787ms
+ ✓ tests/unit/md-hwpx-landscape.test.ts (15 tests) 739ms
+     ✓ rhwp 로 열어 본다 — landscape 는 가로 쪽, 본문 열 폭 = 가로 본문 폭  339ms
+ ✓ tests/unit/md-hwpx-postedit.test.ts (12 tests) 541ms
+ ✓ tests/unit/contract-write-form.test.ts (33 tests) 551ms
+     ✓ 찾은 총액의 실수령액은 목표 이상이고, 1원 적으면 목표 아래다  335ms
+ ✓ tests/unit/rules-review-outputs.test.ts (7 tests) 819ms
+     ✓ 원본 한글 파일에 반영한 글자만 고치고 다시 열어도 그대로다  467ms
+ ✓ tests/unit/exit-deadlines-pin.test.ts (6 tests) 695ms
+     ✓ (c) 알려진 차이(B4 결정 대기): 14일 지급 기한 — 사이트 L+14, 엔진 가장 이른 후보 L+12(LAST_DAY·미선언)·L+13(DAY_AFTER_LAST_DAY)  410ms
+ ✓ tests/unit/k-labor-rrn-detect.test.ts (40 tests) 306ms
+ ✓ tests/unit/leave-archive.test.ts (4 tests) 305ms
+ ✓ tests/unit/headcount.test.ts (14 tests) 644ms
+     ✓ 날짜마다 annualLeaveCoverage 를 물은 결과와 같다  542ms
+ ✓ tests/unit/calc-daily-worker-tax.test.ts (43 tests) 524ms
+     ✓ 버리기 전 차이는 지급 건마다 (일수 − 1)원 이하이고, 하루치 지급이면 두 방식이 같다  333ms
+ ✓ tests/unit/no-hardcoded-secrets.test.ts (5 tests) 514ms
+     ✓ src·scripts·tools·public 에 JWT 모양 문자열이 없다  504ms
+ ✓ tests/unit/office-xlsx-fill.test.ts (7 tests) 970ms
+     ✓ 채운 시트의 수식 캐시(<v>)를 지우고 fullCalcOnLoad="1" 을 켠다  364ms
+ ✓ tests/unit/exit-check-wording.test.ts (80 tests) 501ms
+ ✓ tests/unit/workplace-lookup.test.ts (14 tests) 265ms
+ ✓ tests/unit/office-docx-template.test.ts (12 tests) 696ms
+ ✓ tests/unit/hwp-apply-header.test.ts (1 test) 536ms
+     ✓ 낱말 한 곳 치환 뒤에도 header 불변식(S0)을 지킨다  533ms
+ ✓ tests/unit/office-xlsx-fill-sst.test.ts (14 tests) 593ms
+ ✓ tests/unit/rules-review-amend.test.ts (5 tests) 414ms
+     ✓ 한글 원본 반영본에 고친 글자가 들어가고, 새 줄을 더한 고침은 직접 고칠 곳으로 남는다  385ms
+ ✓ tests/unit/toego-highlight.test.ts (4 tests) 333ms
+ ✓ tests/unit/leave-export.test.ts (13 tests) 417ms
+ ✓ tests/unit/office-xlsx-fill-push.test.ts (25 tests) 851ms
+stdout | tests/unit/toego-public-matching.test.ts > bounds work on a punctuation-free paragraph made from many short lines
+short-line public rhetoric chars=90042 ms=96.82
+
+ ✓ tests/unit/office-pptx-broadcast.test.ts (8 tests) 389ms
+ ✓ tests/unit/severance-context-boundaries.test.ts (4 tests) 268ms
+ ✓ tests/unit/workplace-card-terms.test.ts (44 tests) 441ms
+stdout | tests/unit/toego-public-matching.test.ts > scans the 298889-character unpunctuated specimen within the long-input budget
+public rhetoric chars=298889 ms=208.83
+
+ ✓ tests/unit/toego-public-matching.test.ts (13 tests) 392ms
+ ✓ tests/unit/office-library.test.ts (10 tests) 856ms
+ ✓ tests/unit/site-identity-261112.test.ts (7 tests) 1326ms
+     ✓ src/app 에 「노란봉투법 가이드」 브랜드가 코드 값으로 남지 않는다(주석만 허용)  589ms
+     ✓ 사이트 화면이 /ai 로 보내며 「AI에게 질문」·「AI 노동법 상담」을 약속하지 않는다  697ms
+ ✓ tests/unit/home-launch-scope.test.ts (9 tests) 487ms
+ ✓ tests/unit/work-rule-observations.test.ts (19 tests) 340ms
+ ✓ tests/unit/decision-verified-source.test.ts (15 tests) 447ms
+ ✓ tests/unit/k-labor-request-boundary.test.ts (8 tests) 140ms
+ ✓ tests/unit/k-labor-sanction-route.test.ts (10 tests) 297ms
+ ✓ tests/unit/md-hwpx-template.test.ts (4 tests) 373ms
+ ✓ tests/unit/rules-review-pdf.test.ts (9 tests) 557ms
+     ✓ 글자층 쪽은 브라우저 안에서 읽고, 화면 줄바꿈을 잇고, 스캔 쪽은 따로 알린다  499ms
+ ✓ tests/unit/calc-midyear-settlement.test.ts (70 tests) 434ms
+ ✓ tests/unit/toego-browser-nonode.test.ts (2 tests) 483ms
+     ✓ 합성 글 × 장르 다섯을 스텁 아래에서 끝까지 점검하고, 네트워크 호출은 0건  406ms
+ ✓ tests/unit/client-usage-outcomes.test.ts (10 tests) 393ms
+ ✓ tests/unit/k-labor-forms.test.ts (4 tests) 493ms
+     ✓ 정상 값이면 「서식 제목_근로자」 파일을 만들고 돌려준 경로가 실제로 있다  470ms
+ ✓ tests/unit/sanction-export.test.ts (7 tests) 359ms
+ ✓ tests/unit/privacy-retention.test.ts (8 tests) 395ms
+     ✓ reports a missing service role only after authentication  363ms
+ ✓ tests/unit/office-pptx-tbm.test.ts (10 tests) 449ms
+ ✓ tests/unit/contract-check-p1-261124.test.ts (33 tests) 209ms
+ ✓ tests/unit/office-xlsx-extract.test.ts (6 tests) 269ms
+ ✓ tests/unit/pay-check-edge.test.ts (89 tests) 133ms
+ ✓ tests/unit/office-docx-extract.test.ts (15 tests) 325ms
+ ✓ tests/unit/md-hwpx-review.test.ts (8 tests) 191ms
+ ✓ tests/unit/calc-childcare-reduction.test.ts (70 tests) 461ms
+stderr | tests/unit/decision-export-markers.test.ts > case detail marks summary and detail as AI and references as plain data
+Case lookup failed { stage: 'related', pathBytes: 18, upstreamStatus: null, code: null }
+
+stderr | tests/unit/decision-export-markers.test.ts > the 「공식 원문 미확인」 note after a private source link is screen-only, not export text
+Case lookup failed { stage: 'related', pathBytes: 18, upstreamStatus: null, code: null }
+
+ ✓ tests/unit/decision-export-markers.test.ts (5 tests) 598ms
+ ✓ tests/unit/office-xlsx-fill-rows-patch.test.ts (8 tests) 388ms
+ ✓ tests/unit/toego-copy.test.ts (9 tests) 220ms
+ ✓ tests/unit/severance-engine-sync.test.ts (16 tests) 372ms
+ ✓ tests/unit/engine-needs-261127.test.ts (29 tests) 140ms
+ ✓ tests/unit/office-xlsx-make.test.ts (4 tests) 370ms
+ ✓ tests/unit/snippet-source-preservation.test.ts (5 tests) 48ms
+[zero-hit] type=nlrc q=해고
+ ✓ tests/unit/decisions-data.test.ts (32 tests) 313ms
+ ✓ tests/unit/office-xlsx-inspect.test.ts (4 tests) 216ms
+ ✓ tests/unit/k-labor-severance-hours-optional.test.ts (8 tests) 321ms
+   ✓ MCP: 스키마 → 핸들러 — 주 시간 비우면 amount null·needs 1, 40이면 금액·needs 0  304ms
+ ✓ tests/unit/office-xlsx-prefix.test.ts (7 tests) 412ms
+ ✓ tests/unit/pyre.test.ts (20 tests) 653ms
+     ✓ 낱말 글자 수 = 파이썬 3.13 의 \w 글자 수(Node 유니코드 판이 바뀌면 표를 고칠 때다)  417ms
+ ✓ tests/unit/exit-check-sync.test.ts (13 tests | 3 skipped) 792ms
+     ✓ 각 fixture 를 prepareFromManifest → runCore 로 돌린 core_report_sha256·manifest_core_sha256 이 지문과 같다  419ms
+ ✓ tests/unit/laws-rules-check.test.ts (63 tests) 370ms
+ ✓ tests/unit/laws-export-layout.test.ts (6 tests) 409ms
+ ✓ tests/unit/contract-check-review4.test.ts (37 tests) 163ms
+ ✓ tests/unit/gov-fill-work24.test.ts (7 tests) 104ms
+ ✓ tests/unit/contract-write-clauses.test.ts (58 tests) 253ms
+ ✓ tests/unit/md-hwpx.test.ts (32 tests) 301ms
+ ✓ tests/unit/md-hwpx-heading-space.test.ts (7 tests) 205ms
+ ✓ tests/unit/workplace-card-removal.test.ts (32 tests) 44ms
+ ✓ tests/unit/result-block-childcare-reduction.test.ts (21 tests) 40ms
+ ✓ tests/unit/office-pptx-education.test.ts (8 tests) 722ms
+ ✓ tests/unit/calc-shutdown-allowance.test.ts (55 tests) 380ms
+ ✓ tests/unit/contract-write-review.test.ts (32 tests) 334ms
+ ✓ tests/unit/calc-attendance-rate.test.ts (53 tests) 470ms
+ ✓ tests/unit/contract-write-insurance-r2-261127.test.ts (10 tests) 105ms
+ ✓ tests/unit/md-hwpx-features.test.ts (9 tests) 207ms
+ ✓ tests/unit/decision-self-scrape-page.test.ts (3 tests) 112ms
+ ✓ tests/unit/tax-notice-d4.test.ts (15 tests) 142ms
+ ✓ tests/unit/exit-check-view.test.ts (19 tests | 1 todo) 341ms
+ ✓ tests/unit/md-hwpx-image.test.ts (4 tests) 104ms
+ ✓ tests/unit/contract-check-part-time-law.test.ts (37 tests) 202ms
+ ✓ tests/unit/decision-detail-source.test.ts (12 tests) 212ms
+ ✓ tests/unit/detail-json-ld.test.ts (2 tests) 211ms
+ ✓ tests/unit/nonstream-cancellation.test.ts (4 tests) 46ms
+ ✓ tests/unit/legal-display-text.test.ts (137 tests) 307ms
+ ✓ tests/unit/office-pptx-probe.test.ts (1 test) 84ms
+ ✓ tests/unit/tool-usage.test.ts (6 tests) 113ms
+ ✓ tests/unit/legal-annotation-rendering.test.ts (6 tests) 414ms
+ ✓ tests/unit/workplace-card-import-guard.test.ts (27 tests) 95ms
+ ✓ tests/unit/nosa-council-rules-check.test.ts (24 tests) 117ms
+ ✓ tests/unit/holiday-pay.test.ts (25 tests) 122ms
+ ✓ tests/unit/chat-observation.test.ts (28 tests) 163ms
+ ✓ tests/unit/engine-needs-followup-261128.test.ts (17 tests) 201ms
+ ✓ tests/unit/severance-tax-withholding-p3.test.ts (17 tests) 160ms
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] rate limit skipped: supabase env missing
+
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] rate limit skipped: supabase env missing
+
+stdout | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] done 1 1 0 0
+
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records a failed lookup even though the legacy response is HTTP 200
+[workplace] lookup failed upstream
+
+ ✓ tests/unit/web-api-tool-usage.test.ts (9 tests) 205ms
+ ✓ tests/unit/reading-footnotes.test.ts (6 tests) 176ms
+ ✓ tests/unit/decision-category-navigation.test.ts (16 tests) 260ms
+ ✓ tests/unit/source-compatibility-followup.test.ts (9 tests) 441ms
+ ✓ tests/unit/contract-check-review3.test.ts (62 tests) 126ms
+ ✓ tests/unit/rhetoric-check.test.ts (20 tests) 151ms
+ ✓ tests/unit/subscribers-route.test.ts (14 tests) 52ms
+ ✓ tests/unit/wordmark-default.test.ts (3 tests) 72ms
+ ✓ tests/unit/result-block-take-home-pay.test.ts (13 tests) 118ms
+ ✓ tests/unit/laws-bounded-data.test.ts (2 tests) 209ms
+ ✓ tests/unit/citation-normalization.test.ts (6 tests) 139ms
+ ✓ tests/unit/molab-full-body.test.ts (3 tests) 251ms
+ ✓ tests/unit/layout-system.test.ts (10 tests) 461ms
+     ✓ keeps legacy outer width magic numbers out of public TSX  426ms
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 토큰으로 통과하면 통행증을 돌려주고, 다음 쪽은 통행증만으로 확인 없이 읽는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 토큰으로 통과하면 통행증을 돌려주고, 다음 쪽은 통행증만으로 확인 없이 읽는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 읽지 못한 쪽(422)에도 통행증을 싣는다 — 첫 쪽이 실패해도 다음 쪽에서 토큰을 다시 받지 않게
+[rules-review/ocr] sonnet unreadable
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 고쳐 쓴 통행증·만료된 통행증·다른 키로 만든 통행증은 403
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 통행증이 있어도 쪽 단위 하루 한도는 그대로 센다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠가 읽으면 그대로 돌려준다 — 온도 값은 보내지 않는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(판독 불가 표시) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(출력이 잘림) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(글자가 거의 없음) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(거절) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 호출이 실패해도 소넷으로 다시 읽는다
+[rules-review/ocr] haiku error 404
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 호출이 실패해도 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+ ✓ tests/unit/pay-check-guard.test.ts (22 tests) 157ms
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 호출이 실패하면 503 — 502·504 는 앞단(Cloudflare)이 제 화면으로 바꿔 내용이 사라진다
+[rules-review/ocr] haiku error 400
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 호출이 실패하면 503 — 502·504 는 앞단(Cloudflare)이 제 화면으로 바꿔 내용이 사라진다
+[rules-review/ocr] error Error 400
+
+ ✓ tests/unit/retrieval-request-contract.test.ts (15 tests) 65ms
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 못 읽으면 422
+[rules-review/ocr] sonnet unreadable
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 전용 키 → 정밀 점검 키 → 기본 키 순으로 고른다(기본 키는 작업공간 미지정이라 400 이 날 수 있다)
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 전용 키 → 정밀 점검 키 → 기본 키 순으로 고른다(기본 키는 작업공간 미지정이라 400 이 날 수 있다)
+[rules-review/ocr] haiku ok
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠는 20초·재시도 없이, 소넷은 남은 시간만 — 둘을 합쳐도 55초를 넘지 않는다
+[rules-review/ocr] haiku error null
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠는 20초·재시도 없이, 소넷은 남은 시간만 — 둘을 합쳐도 55초를 넘지 않는다
+[rules-review/ocr] sonnet ok
+
+ ✓ tests/unit/tool-result-block.test.ts (28 tests) 40ms
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 곧바로 덜 읽어도 소넷 시간은 전체 예산 안이다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] sonnet skipped unreadable
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] haiku error null
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] sonnet skipped haiku_failed
+
+ ✓ tests/unit/rules-review-ocr-route.test.ts (21 tests) 122ms
+ ✓ tests/unit/contract-write-card.test.ts (16 tests) 38ms
+ ✓ tests/unit/laws-standard-check.test.ts (21 tests) 158ms
+ ✓ tests/unit/contract-check-review5.test.ts (69 tests) 109ms
+ ✓ tests/unit/contract-write-insurance-261125.test.ts (6 tests) 58ms
+ ✓ tests/unit/contract-check-review6.test.ts (92 tests) 323ms
+ ✓ tests/unit/official-source-policy.test.ts (23 tests) 230ms
+ ✓ tests/unit/norms-spell.test.ts (65 tests) 45ms
+ ✓ tests/unit/reading-markdown-pages.test.ts (2 tests) 272ms
+ ✓ tests/unit/design-final-cleanup-261124.test.ts (17 tests) 198ms
+ ✓ tests/unit/nosa-council-records.test.ts (34 tests) 40ms
+ ✓ tests/unit/exit-hours-changed-e3-261126.test.ts (13 tests) 60ms
+ ✓ tests/unit/contract-check-scheduled-8h.test.ts (8 tests) 44ms
+ ✓ tests/unit/jev-rerank.test.ts (27 tests) 46ms
+ ✓ tests/unit/pay-proration-copy.test.ts (17 tests) 200ms
+ ✓ tests/unit/contract-check-synthetic-snapshot.test.ts (14 tests) 63ms
+stderr | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[tool-usage] write unavailable
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[contract-check/extract] rate limit global cc_all 1 true
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[contract-check/extract] rate limit ip cc:5aee46aee65f9451d8dc7283fc50d69f 6 false
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > 전역 일일 캡을 넘기면 429이고 IP 카운터를 올리지 않는다
+[contract-check/extract] rate limit global cc_all 301 false
+
+ ✓ tests/unit/p3-leave-pay-sixday-261125.test.ts (5 tests) 82ms
+ ✓ tests/unit/extract-route.test.ts (17 tests) 127ms
+ ✓ tests/unit/engine-needs-followup-261127.test.ts (14 tests) 89ms
+ ✓ tests/unit/notice-pay-g4-261126.test.ts (11 tests) 134ms
+ ✓ tests/unit/contract-write-insurance-g4-261126.test.ts (11 tests) 88ms
+ ✓ tests/unit/nosa-council-assess.test.ts (41 tests) 26ms
+ ✓ tests/unit/design-sweep-261124.test.ts (62 tests) 227ms
+ ✓ tests/unit/faq-category-links.test.ts (9 tests) 110ms
+ ✓ tests/unit/pay-check-boundary.test.ts (18 tests) 76ms
+ ✓ tests/unit/severance-design-261124.test.ts (18 tests) 65ms
+ ✓ tests/unit/severance-input-guard-261125.test.ts (11 tests) 26ms
+ ✓ tests/unit/ai-tools.test.ts (13 tests) 71ms
+ ✓ tests/unit/calc-pay-proration.test.ts (54 tests) 45ms
+ ✓ tests/unit/canonical-self.test.ts (4 tests) 536ms
+     ✓ 색인되는 공개 페이지는 페이지나 layout 에 canonical 이 있다  524ms
+ ✓ tests/unit/result-block-pay-proration.test.ts (64 tests) 73ms
+ ✓ tests/unit/blog-summary-rendering.test.ts (1 test) 84ms
+ ✓ tests/unit/engine.test.ts (7 tests) 73ms
+ ✓ tests/unit/decision-export.test.ts (34 tests) 31ms
+ ✓ tests/unit/chat-stream-scrub-regression.test.ts (5 tests) 116ms
+ ✓ tests/unit/wage-delay-interest-copy.test.ts (17 tests) 52ms
+ ✓ tests/unit/search-s4-excerpt-sort.test.ts (7 tests) 89ms
+ ✓ tests/unit/sanction-evidence.test.ts (11 tests) 52ms
+ ✓ tests/unit/pr20-context-regression.test.ts (10 tests) 28ms
+ ✓ tests/unit/office-pptx-theme.test.ts (22 tests | 1 skipped) 28ms
+ ✓ tests/unit/collected-source-list.test.ts (4 tests) 111ms
+ ✓ tests/unit/decision-reason-badges.test.ts (3 tests) 31ms
+ ✓ tests/unit/nosa-council-meeting.test.ts (28 tests) 26ms
+ ✓ tests/unit/article-cache-routes.test.ts (5 tests) 33ms
+ ✓ tests/unit/company-size-scope.test.ts (21 tests) 14ms
+ ✓ tests/unit/p3-wage-delay-per-item-261125.test.ts (8 tests) 122ms
+ ✓ tests/unit/workplace-card-storage.test.ts (47 tests) 52ms
+ ✓ tests/unit/office-pptx-shapes.test.ts (3 tests) 51ms
+ ✓ tests/unit/calc-min-wage.test.ts (11 tests) 11ms
+ ✓ tests/unit/result-block-headcount.test.ts (11 tests) 12ms
+ ✓ tests/unit/md-hwpx-table.test.ts (10 tests) 70ms
+ ✓ tests/unit/pay-check-form.test.ts (18 tests) 46ms
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 1 }
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] timing_ms {
+  emb: 3,
+  search: 4,
+  ctxReady: 4,
+  done: 10,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] stream error { msg: '출력 길이 제한으로 답변이 중단되었습니다. 표시된 내용은 미완료 답변입니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 1,
+  done: 2,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] stream error { msg: '제공자의 콘텐츠 제한으로 답변이 완료되지 않았습니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 1,
+  done: 2,
+  promptChars: 1777,
+  answerChars: 155
+}
+[chat] round_summary {
+  r1: { len: 156, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 155,
+  hasContent: true,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 1 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 1, msg: 'synthetic startup failure' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] timing_ms {
+  emb: 2,
+  search: 3,
+  ctxReady: 5,
+  done: 8,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] stream error { msg: '출력 길이 제한으로 답변이 중단되었습니다. 표시된 내용은 미완료 답변입니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 2, msg: 'synthetic startup failure' }
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] stream error { msg: '제공자의 콘텐츠 제한으로 답변이 완료되지 않았습니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] timing_ms {
+  emb: 2,
+  search: 2,
+  ctxReady: 6,
+  done: 13,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 0, msg: 'synthetic startup failure' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 2,
+  done: 3,
+  promptChars: 1777,
+  answerChars: 155
+}
+[chat] round_summary {
+  r1: { len: 156, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 155,
+  hasContent: true,
+  hasCitation: false
+}
+
+ ✓ tests/unit/contract-check-present.test.ts (6 tests) 89ms
+ ✓ tests/unit/retirement-plan.test.ts (37 tests) 115ms
+ ✓ tests/unit/chat-completion-route.test.ts (6 tests) 104ms
+ ✓ tests/unit/leave-settlement-first-year.test.ts (18 tests) 44ms
+ ✓ tests/unit/calc-contractor-check.test.ts (49 tests) 57ms
+ ✓ tests/unit/retirement-tax-copy.test.ts (14 tests) 100ms
+ ✓ tests/unit/calc-seams.test.ts (21 tests) 157ms
+ ✓ tests/unit/rules-review-consistency.test.ts (4 tests) 26ms
+ ✓ tests/unit/min-wage-p1-261124.test.ts (13 tests) 40ms
+ ✓ tests/unit/rules-review-readings.test.ts (12 tests) 83ms
+ ✓ tests/unit/severance-links-g4-261126.test.ts (8 tests) 45ms
+ ✓ tests/unit/contract-check-under5.test.ts (7 tests) 48ms
+ ✓ tests/unit/publication-date.test.ts (3 tests) 38ms
+ ✓ tests/unit/workplace-card-file.test.ts (16 tests) 50ms
+ ✓ tests/unit/md-hwpx-golden.test.ts (4 tests) 33ms
+ ✓ tests/unit/rules-review.test.ts (21 tests) 36ms
+ ✓ tests/unit/md-hwpx-hangul-render.test.ts (29 tests) 33ms
+ ✓ tests/unit/ai-source-finder-route.test.ts (6 tests) 39ms
+ ✓ tests/unit/result-block-leave-pay.test.ts (38 tests) 94ms
+ ✓ tests/unit/next-config-console.test.ts (2 tests) 37ms
+ ✓ tests/unit/calc-retirement-tax.test.ts (60 tests) 66ms
+ ✓ tests/unit/laws-whole-doc-and-addenda.test.ts (9 tests) 28ms
+ ✓ tests/unit/pay-check-sync.test.ts (4 tests) 95ms
+ ✓ tests/unit/chat-calc-rounding.test.ts (6 tests) 33ms
+ ✓ tests/unit/tools-registry.test.ts (6 tests) 33ms
+ ✓ tests/unit/contract-write-history-selection.test.ts (3 tests) 26ms
+ ✓ tests/unit/extract-text.test.ts (11 tests) 127ms
+ ✓ tests/unit/laws-format.test.ts (12 tests) 19ms
+ ✓ tests/unit/service-completion.test.ts (20 tests) 30ms
+ ✓ tests/unit/roster-parse.test.ts (11 tests) 25ms
+ ✓ tests/unit/result-block-shutdown-allowance.test.ts (31 tests) 25ms
+ ✓ tests/unit/hwpx-header-check.test.ts (5 tests) 31ms
+ ✓ tests/unit/tool-history-removal.test.ts (30 tests) 29ms
+ ✓ tests/unit/leave-roster-terms.test.ts (20 tests) 26ms
+ ✓ tests/unit/markdown-path.test.ts (4 tests) 25ms
+ ✓ tests/unit/chat-finish-reasons.test.ts (14 tests) 22ms
+ ✓ tests/unit/calc-severance.test.ts (13 tests) 22ms
+ ✓ tests/unit/result-block-midyear-settlement.test.ts (18 tests) 25ms
+ ✓ tests/unit/calc-wage-delay-interest.test.ts (37 tests) 22ms
+ ✓ tests/unit/laws-allowlist.test.ts (11 tests) 23ms
+ ✓ tests/unit/search-observation.test.ts (6 tests) 25ms
+ ✓ tests/unit/workplace-card-identity.test.ts (6 tests) 23ms
+ ✓ tests/unit/sanction-faq-contract.test.ts (8 tests) 23ms
+ ✓ tests/unit/exit-calc.test.ts (16 tests) 19ms
+ ✓ tests/unit/result-block-contractor-check.test.ts (20 tests) 21ms
+ ✓ tests/unit/tool-history.test.ts (12 tests) 22ms
+ ✓ tests/unit/contract-write-history.test.ts (18 tests) 31ms
+ ✓ tests/unit/result-block-daily-worker-tax.test.ts (17 tests) 22ms
+ ✓ tests/unit/rules-review-plain.test.ts (7 tests) 21ms
+ ✓ tests/unit/nosa-council-graph-view.test.ts (10 tests) 21ms
+ ✓ tests/unit/cite-check.test.ts (7 tests) 19ms
+ ✓ tests/unit/semantic-check.test.ts (10 tests) 20ms
+ ✓ tests/unit/calc-notice-pay.test.ts (18 tests) 19ms
+ ✓ tests/unit/contract-write-design.test.ts (28 tests) 17ms
+ ✓ tests/unit/leave-promotion-month-end.test.ts (20 tests) 17ms
+ ✓ tests/unit/chat-output-contracts.test.ts (10 tests) 19ms
+ ✓ tests/unit/ai-source-items.test.ts (4 tests) 18ms
+ ✓ tests/unit/extract-map.test.ts (15 tests) 20ms
+ ✓ tests/unit/a2a-endpoint-contract.test.ts (13 tests) 19ms
+ ✓ tests/unit/result-block-attendance-rate.test.ts (30 tests) 19ms
+ ✓ tests/unit/tool-history-quota.test.ts (12 tests) 18ms
+ ✓ tests/unit/middleware-pending-tools.test.ts (4 tests) 19ms
+ ✓ tests/unit/md-hwpx-header-edit.test.ts (6 tests) 17ms
+ ✓ tests/unit/source-self-scrape.test.ts (23 tests) 51ms
+ ✓ tests/unit/leave-promotion-validation.test.ts (14 tests) 17ms
+ ✓ tests/unit/wage-rounding.test.ts (17 tests) 16ms
+ ✓ tests/unit/rules-review-crosscheck.test.ts (13 tests) 17ms
+ ✓ tests/unit/rates.test.ts (11 tests) 16ms
+ ✓ tests/unit/global-theme-tokens.test.ts (13 tests) 18ms
+ ✓ tests/unit/launch-navigation.test.ts (8 tests) 28ms
+ ✓ tests/unit/result-block-ordinary-wage-check.test.ts (11 tests) 17ms
+ ✓ tests/unit/sitemap-covers-pages.test.ts (4 tests) 39ms
+ ✓ tests/unit/tools-groups.test.ts (7 tests) 17ms
+ ✓ tests/unit/blog-authored-style.test.ts (10 tests) 22ms
+ ✓ tests/unit/user-situation-evidence.test.ts (12 tests) 16ms
+ ✓ tests/unit/subscribe-sources.test.ts (6 tests) 63ms
+ ✓ tests/unit/k-labor-sanction-format.test.ts (12 tests) 14ms
+ ✓ tests/unit/judgment-reason.test.ts (30 tests) 16ms
+ ✓ tests/unit/connector-guide.test.ts (8 tests) 20ms
+ ✓ tests/unit/nosa-council-grievance.test.ts (5 tests) 15ms
+ ✓ tests/unit/contract-write-part.test.ts (20 tests) 14ms
+ ✓ tests/unit/contract-write-state.test.ts (17 tests) 16ms
+ ✓ tests/unit/search-zero-hit-log.test.ts (4 tests) 14ms
+ ✓ tests/unit/result-block-wage-delay-interest.test.ts (11 tests) 14ms
+ ✓ tests/unit/sanction-visible-evidence.test.ts (4 tests) 11ms
+ ✓ tests/unit/editorial-brand.test.ts (4 tests) 21ms
+ ✓ tests/unit/pay-check-wording.test.ts (8 tests) 25ms
+ ✓ tests/unit/decisions-query.test.ts (32 tests) 14ms
+stderr | tests/unit/browser-tool-usage.test.ts > local tool usage > reports no handoff for invalid identifiers and missing or broken GA
+Tool usage measurement unavailable
+
+ ✓ tests/unit/browser-tool-usage.test.ts (7 tests) 12ms
+ ✓ tests/unit/exit-employer-dates.test.ts (23 tests) 14ms
+ ✓ tests/unit/interp-fake-date.test.ts (10 tests) 13ms
+ ✓ tests/unit/leave-legal-boundaries.test.ts (6 tests) 15ms
+ ✓ tests/unit/exit-employer-checkbox-labels.test.ts (3 tests) 16ms
+ ✓ tests/unit/conversation-query.test.ts (15 tests) 26ms
+ ✓ tests/unit/laws-diff.test.ts (8 tests) 13ms
+ ✓ tests/unit/decision-date.test.ts (20 tests) 9ms
+ ✓ tests/unit/nhis-report-form.test.ts (10 tests) 14ms
+ ✓ tests/unit/result-block-retirement-tax.test.ts (7 tests) 11ms
+ ✓ tests/unit/nhis-prefill.test.ts (11 tests) 10ms
+ ✓ tests/unit/calc-weekly-holiday.test.ts (10 tests) 10ms
+ ✓ tests/unit/tool-kit-date-year.test.ts (3 tests) 9ms
+ ✓ tests/unit/faq-static-params.test.ts (4 tests) 12ms
+ ✓ tests/unit/header-logo-size.test.ts (5 tests) 11ms
+ ✓ tests/unit/interpretation-search-both-tables.test.ts (7 tests) 10ms
+ ✓ tests/unit/contact-accessibility.test.ts (9 tests) 13ms
+ ✓ tests/unit/p3-leave-usage-hourly-261125.test.ts (9 tests) 10ms
+ ✓ tests/unit/procedure-flow.test.ts (7 tests) 9ms
+ ✓ tests/unit/laws-url-state.test.ts (7 tests) 10ms
+ ✓ tests/unit/duties-select.test.ts (3 tests) 9ms
+ ✓ tests/unit/theme.test.ts (3 tests) 9ms
+ ✓ src/lib/search/__tests__/source-contracts.test.ts (7 tests) 9ms
+ ✓ tests/unit/gov-tools.test.ts (6 tests) 10ms
+ ✓ tests/unit/count-input-validation.test.ts (20 tests) 9ms
+ ✓ tests/unit/decisions-metadata.test.ts (7 tests) 9ms
+ ✓ tests/unit/lawgo-cgmexpc-link.test.ts (7 tests) 8ms
+ ✓ tests/unit/blog-summary-html.test.ts (4 tests) 9ms
+ ✓ tests/unit/tool-kit-won-input.test.ts (15 tests) 8ms
+ ✓ tests/unit/rate-limit.test.ts (4 tests) 9ms
+ ✓ tests/unit/exit-estimate-blockers.test.ts (6 tests) 7ms
+ ✓ tests/unit/rules-check-pdf.test.ts (5 tests) 10ms
+ ✓ tests/unit/sanction-select-copy.test.ts (1 test) 8ms
+ ✓ tests/unit/reason-pick.test.ts (9 tests) 8ms
+ ✓ tests/unit/share-presentation.test.ts (3 tests) 8ms
+ ✓ tests/unit/admin-search-count.test.ts (2 tests) 6ms
+ ✓ tests/unit/audit-rendering-contracts.test.ts (3 tests) 9ms
+ ✓ tests/unit/laws-floor-note.test.ts (3 tests) 7ms
+ ✓ tests/unit/ai-guidance-boundaries.test.ts (3 tests) 7ms
+ ✓ tests/unit/chat-evidence-manifest.test.ts (1 test) 8ms
+ ✓ tests/unit/calculation-usage-retry.test.ts (1 test) 7ms
+ ✓ tests/unit/dup-article-no.test.ts (1 test) 7ms
+ ✓ tests/unit/table-header-color.test.ts (1 test) 8ms
+ ✓ tests/unit/duties-stair.test.ts (4 tests) 7ms
+ ✓ tests/unit/k-labor-remote.test.ts (5 tests) 17ms
+ ✓ tests/unit/holding-summary-preservation.test.ts (2 tests) 7ms
+ ✓ tests/unit/pre-question-prompt.test.ts (4 tests) 8ms
+ ✓ tests/unit/exit-employer-last-day-note.test.ts (3 tests) 7ms
+ ✓ tests/unit/severance-clean-url-alias.test.ts (4 tests) 6ms
+ ✓ tests/unit/comparison-table-style.test.ts (1 test) 6ms
+ ✓ tests/unit/holiday-pay-kakao-sdk.test.ts (2 tests) 6ms
+ ✓ tests/unit/law-source-url.test.ts (1 test) 6ms
+ ✓ tests/unit/public-source-url.test.ts (1 test) 6ms
+ ✓ tests/unit/min-wage-unit-switch.test.ts (2 tests) 6ms
+ ↓ tests/unit/nhis-forms-sample.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/rules-review-tesseract-real.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/rules-review-pdf-real.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/office-xlsx-excel-oracle.test.ts (4 tests | 4 skipped)
+ ↓ tests/unit/rules-review-ocr-real.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/rules-review-real.test.ts (1 test | 1 skipped)
+ ↓ tests/unit/office-xlsx-private-real.test.ts (3 tests | 3 skipped)
+ ✓ tests/unit/howto-pages.test.ts (18 tests) 103ms
+ ✓ tests/unit/calc-retirement-tax-unify.test.ts (41 tests) 116319ms
+     ✓ 전수 — 국세청 DATEDIF 식 = 엔진 = 계산기(마지막 근무일 그대로)  115818ms
+     ✓ 6,280칸  302ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > general leave alone cannot satisfy an anchored rule
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > reference to a different article cannot supply evidence
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > reference-only body has no independent scheme evidence
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > bracket title and spacing preserve the same article
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > square title preserves the same article
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ python tests/unit/laws-matcher-parity.test.ts:22:45
+ ❯ tests/unit/laws-matcher-parity.test.ts:28:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > 부정문 시나리오 — 리뷰어 재현 문장 전부 TS·파이썬 같은 판정
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ tests/unit/laws-matcher-parity.test.ts:38:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  tests/unit/laws-matcher-parity.test.ts > synthetic Python/TypeScript technical parity > normalizes middle-dot variants identically without adding legal synonyms
+Error: spawnSync python3 EACCES
+ ❯ pythonAll tests/unit/laws-matcher-parity.test.ts:20:21
+
+ ❯ python tests/unit/laws-matcher-parity.test.ts:22:45
+ ❯ tests/unit/laws-matcher-parity.test.ts:47:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for stable equal amount
+AssertionError: expected '7cc5245d15da07742d2477ee379e4a65848fe…' to be 'bea83b09441f754c22a5795f7b31f9a454eed…' // Object.is equality
+
+Expected: "bea83b09441f754c22a5795f7b31f9a454eed96356c68d69f12347a931c49b6a"
+Received: "7cc5245d15da07742d2477ee379e4a65848fed83fd89b79daf1188a6acda96e8"
+
+ ❯ tests/unit/prose-rewrite.test.ts:106:62
+    104|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+    105|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    106|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    107|   });
+    108| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for stable prefix
+AssertionError: expected '655e11545b8bf07e04130168bbe76ce88df4f…' to be '29b8b63161aabef9cc61bdf02003d3ea524b9…' // Object.is equality
+
+Expected: "29b8b63161aabef9cc61bdf02003d3ea524b9c70135a2bcdcbf679995d98b775"
+Received: "655e11545b8bf07e04130168bbe76ce88df4ff3736230a9f275b27459ace8a14"
+
+ ❯ tests/unit/prose-rewrite.test.ts:106:62
+    104|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+    105|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    106|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    107|   });
+    108| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for stable suffix
+AssertionError: expected '1c682e4a47454d61e1050c092a6f6b0f0cec2…' to be 'dc11344768f5b4417e49fe217d779df9ecc15…' // Object.is equality
+
+Expected: "dc11344768f5b4417e49fe217d779df9ecc15b8032753b70ea4c557b2309d1b6"
+Received: "1c682e4a47454d61e1050c092a6f6b0f0cec2978d743a28fe7751db238300d1e"
+
+ ❯ tests/unit/prose-rewrite.test.ts:106:62
+    104|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+    105|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    106|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    107|   });
+    108| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/13]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for move and respell
+AssertionError: expected '140036cf3abfbe3a171e46e0926aa34365ccb…' to be '29ce90b86a0ab34952ad89179d18a4ba0688c…' // Object.is equality
+
+Expected: "29ce90b86a0ab34952ad89179d18a4ba0688cd41cee4b9f1be72e30ceb434957"
+Received: "140036cf3abfbe3a171e46e0926aa34365ccb24bbfd15e4d978f2c4c5bfb2fb3"
+
+ ❯ tests/unit/prose-rewrite.test.ts:106:62
+    104|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+    105|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    106|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    107|   });
+    108| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/13]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for unique but different occurrence
+AssertionError: expected '6d5f56a41e42527c145223961c9e6a2da44a4…' to be '25faefe3079e00e50629ad06b02165efa56ef…' // Object.is equality
+
+Expected: "25faefe3079e00e50629ad06b02165efa56ef589f7fe7455f252f55ff93b6da9"
+Received: "6d5f56a41e42527c145223961c9e6a2da44a4c0ebff46a5c0a688ee04787d320"
+
+ ❯ tests/unit/prose-rewrite.test.ts:106:62
+    104|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+    105|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    106|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    107|   });
+    108| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/13]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > minimal amount lists > decision 4 in both directions
+AssertionError: expected [ { kind: 'removed', …(5) } ] to deeply equal [ { kind: 'removed', …(3) } ]
+
+- Expected
++ Received
+
+@@ -1,8 +1,27 @@
+  [
+    {
++     "ambiguous": true,
+      "before": "…액 1,000원, 간식비 지급액 1000원",
++     "candidates": [
++       {
++         "end": 13,
++         "excerpt": "식대 지급액 1,000원, 간식비 지급액 1000원",
++         "line": 1,
++         "side": "before",
++         "start": 7,
++         "value": "1,000원",
++       },
++       {
++         "end": 28,
++         "excerpt": "…액 1,000원, 간식비 지급액 1000원",
++         "line": 1,
++         "side": "before",
++         "start": 23,
++         "value": "1000원",
++       },
++     ],
+      "kind": "removed",
+      "line": {
+        "after": null,
+        "before": 1,
+      },
+
+ ❯ tests/unit/prose-rewrite.test.ts:137:44
+    135|       const removed = side === 'before';
+    136|       const result = removed ? run(many, few) : run(few, many);
+    137|       expect(result.items.numbers.changes).toEqual([{
+       |                                            ^
+    138|         kind: removed ? 'removed' : 'added', line: { before: removed ?…
+    139|         [side]: excerpt.trim(), value: { [side]: literal },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/13]⎯
+
+
+ Test Files  2 failed | 403 passed | 7 skipped (412)
+      Tests  13 failed | 8502 passed | 22 skipped | 2 todo (8539)
+   Start at  21:48:51
+   Duration  121.38s (transform 114.08s, setup 0ms, import 437.42s, tests 677.64s, environment 225ms)
+
+JSON report written to D:/Users/iceam/dev/_wt/toego-next/evaluation/impl_7_unit.json

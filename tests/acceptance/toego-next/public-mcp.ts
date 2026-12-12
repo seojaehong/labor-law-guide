@@ -3,14 +3,27 @@ export interface Finding {
   line: number
   column: number
 }
+export interface Occurrence {
+  side: "before" | "after"
+  line: number
+  start: number
+  end: number
+  value: string
+  excerpt: string
+}
+export interface Candidate extends Occurrence {
+  companionChanges?: Array<{ before: Occurrence, after: Occurrence }>
+}
 export interface AmountChange {
   literal: string
   // Zero-based offset of the reported amount on its own side, or null if unresolved.
   offset: number | null
+  ambiguous?: true
+  candidates?: Candidate[]
 }
 export interface PublicQA {
   check(tool: "check_norms", prose: string): Promise<{ comma: Finding[] }>
-  compare(tool: "check_rewrite", before: string, after: string): Promise<{
+  compare(tool: "check_rewrite", before: string, after: string, observeChange?: (change: Record<string, unknown>) => void): Promise<{
     added: AmountChange[]
     removed: AmountChange[]
   }>
@@ -27,16 +40,14 @@ export interface PublicQA {
     merges: { before: Record<string, unknown>, after: Record<string, unknown> }
   }>
 }
-declare global {
-  var qaSpecMcp: PublicQA | undefined
-  var qaBaselineMcp: PublicQA | undefined
-}
+// 전역 이름(qaSpecMcp·qaBaselineMcp)은 다른 수락 묶음(k-labor-remote-xlsx)도 다른 타입으로 선언한다 — 여기서는 지역 타입으로 읽는다
+const qaGlobals = globalThis as unknown as { qaSpecMcp?: PublicQA, qaBaselineMcp?: PublicQA }
 export function mcp(): PublicQA {
-  if (!globalThis.qaSpecMcp) throw new Error("Missing public MCP transport in Vitest setup")
-  return globalThis.qaSpecMcp
+  if (!qaGlobals.qaSpecMcp) throw new Error("Missing public MCP transport in Vitest setup")
+  return qaGlobals.qaSpecMcp
 }
 
 export function baselineMcp(): PublicQA {
-  if (!globalThis.qaBaselineMcp) throw new Error("Missing 43b51d78 public MCP transport")
-  return globalThis.qaBaselineMcp
+  if (!qaGlobals.qaBaselineMcp) throw new Error("Missing 43b51d78 public MCP transport")
+  return qaGlobals.qaBaselineMcp
 }

@@ -1,0 +1,50 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/toego-next
+
+ ❯ tests/unit/prose-rewrite.test.ts (108 tests | 2 failed | 106 skipped) 90ms
+     × preserves both baseline outputs for explanation moved past another list 82ms
+     × preserves both baseline outputs for explanation moved before the list 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for explanation moved past another list
+AssertionError: expected '7a7dfa143603789f5f59433c558dc4809e296…' to be '3c6b4a35009c482dbab9cfeb391f8ae2ac738…' // Object.is equality
+
+Expected: "3c6b4a35009c482dbab9cfeb391f8ae2ac7380b1d6fe7704c826417168bf875e"
+Received: "7a7dfa143603789f5f59433c558dc4809e296f03fc698c7fdd6d6ad3bf4acb61"
+
+ ❯ tests/unit/prose-rewrite.test.ts:100:62
+     98|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+     99|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    100|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    101|   });
+    102| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/prose-rewrite.test.ts > closed amount history > preserves both baseline outputs for explanation moved before the list
+AssertionError: expected '9f2380dd47dd61df99de61e7f7c52d400d460…' to be 'f1945e874bb79e23d0adc5c1e16ffa38a4cd3…' // Object.is equality
+
+Expected: "f1945e874bb79e23d0adc5c1e16ffa38a4cd3116fdab133e17f23199cafd0004"
+Received: "9f2380dd47dd61df99de61e7f7c52d400d460a44b7a99d25f177daa0ea63f054"
+
+ ❯ tests/unit/prose-rewrite.test.ts:100:62
+     98|   it.each(cases)('preserves both baseline outputs for %s', (label, man…
+     99|     const bytes = JSON.stringify([run(many, few), run(few, many)]);
+    100|     expect(createHash('sha256').update(bytes).digest('hex')).toBe(base…
+       |                                                              ^
+    101|   });
+    102| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 106 skipped (108)
+   Start at  13:02:47
+   Duration  3.67s (transform 1.45s, setup 0ms, import 2.94s, tests 90ms, environment 0ms)
+

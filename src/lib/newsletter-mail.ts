@@ -137,8 +137,7 @@ export async function sendWelcomeEmail(opts: {
         <li>실무 체크리스트</li>
       </ul>
       <p>
-        <strong>발송 일정</strong>: 매일 아침 9시(KST)<br>
-        <strong>첫 메일</strong>: 내일 아침
+        다음 뉴스레터부터 이 이메일 주소로 보내드립니다.
       </p>
       <p>첫 메일이 스팸함에 들어갔으면 \"스팸 아님\" 표시 부탁드려요.</p>
       <p style="text-align:center">
@@ -160,7 +159,7 @@ export async function sendWelcomeEmail(opts: {
     from: FROM,
     replyTo: REPLY_TO,
     to: opts.to,
-    subject: '[오늘의 일] 구독 시작 — 내일 아침부터 보내드려요',
+    subject: '[오늘의 일] 뉴스레터 구독을 시작합니다',
     html,
     headers: listUnsubscribeHeaders(opts.unsubscribeToken),
   }));
