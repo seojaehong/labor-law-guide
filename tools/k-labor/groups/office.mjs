@@ -623,7 +623,7 @@ export const REMOTE_POLICY =
 const b64In = (what) => z.string().max(REMOTE_OFFICE_MAX_BASE64_CHARS).describe(`${what} 파일 바이트(base64, 디코드 후 ${REMOTE_IN} 이하)`);
 
 /** base64 → 바이트. 크기 검사(원격 정책). zip 실제 해제 상한·작업량은 엔진이 REMOTE_OFFICE_LIMITS 로 본다. 오류면 {ok:false, code, error} */
-function decodeRemoteInput(b64) {
+export function decodeRemoteInput(b64) {
   const s = String(b64 ?? '').replace(/\s+/g, '');
   if (!s) return { ok: false, code: 'BAD_BASE64', error: 'base64 를 주세요.' };
   if (s.length % 4 !== 0 || !B64_RE.test(s)) return { ok: false, code: 'BAD_BASE64', error: 'base64 형식이 아닙니다.' };

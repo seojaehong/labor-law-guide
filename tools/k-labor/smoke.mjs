@@ -226,6 +226,11 @@ const ANN = {
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
   ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision', 'get_three_tier_comparison', 'get_law_hierarchy', 'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
+  // payroll 묶음 — 계산·점검은 읽기 전용, 엑셀을 만드는 도구는 새 파일을 쓴다(원본은 안 건드림). 모두 이 PC 안에서만
+  ...Object.fromEntries(['check_payroll_ledger_xlsx', 'check_payroll_ledger_xlsx_bytes', 'calc_store_pay', 'settle_retirees', 'parse_payroll_remarks']
+    .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }])),
+  ...Object.fromEntries(['transfer_payroll_xlsx', 'transfer_payroll_xlsx_bytes', 'prepare_payroll_month_xlsx', 'prepare_payroll_month_xlsx_bytes', 'fix_payroll_formulas_xlsx', 'fix_payroll_formulas_xlsx_bytes', 'make_insurance_report_xlsx', 'make_insurance_report_xlsx_bytes']
+    .map((n) => [n, { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }])),
 };
 // 커넥터 디렉터리 심사 — 빠진 도구 없이 전부 title 과 네 칸이 있다
 {
