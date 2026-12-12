@@ -15,7 +15,7 @@ import { withToolUsage, type UsageCode } from '@/lib/usage/server';
 import { MAX_MCP_BODY_BYTES, MAX_MCP_TOOL_ELEMENTS, createMcpIpLimiter, mcpError, readMcpJson } from '@/lib/mcp/request-boundary';
 import { registerRemoteFiles, remoteFilesTools } from '../../../../../tools/k-labor/lib/remote-files.mjs';
 import { docFilesConfig, noteOidcToken, type DocFilesConfig } from '@/lib/mcp/doc-files';
-import { verifyAccessToken, wwwAuthenticate } from '@/lib/mcp/oauth';
+import { accessTokenClaims, verifyAccessToken, wwwAuthenticate } from '@/lib/mcp/oauth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -28,7 +28,8 @@ const publicTools = new Set<string>(REMOTE_TOOLS);
 const registeredTools = new Set<string>([...REMOTE_TOOLS, ...sanctionTools, ...remoteFilesTools, 'mcp']);
 const fileTools = new Set<string>(remoteFilesTools);
 
-type Files = { cfg: DocFilesConfig; sub: string };
+// clientName = 앱이 로그인(동적 등록) 때 밝힌 이름. 쪽 그림을 보여 주는 방식 고르기에만 쓴다(tools/k-labor/lib/agent-display.mjs).
+type Files = { cfg: DocFilesConfig; sub: string; clientName?: string };
 
 export async function POST(request: Request) {
   const path = new URL(request.url).pathname;
@@ -36,14 +37,14 @@ export async function POST(request: Request) {
   if (path === '/api/mcp/files') {
     const cfg = docFilesConfig();
     if (!cfg) return mcpError(404, -32000, 'Not found');
-    const sub = verifyAccessToken(cfg.oauth, request.headers.get('authorization'));
-    if (!sub) {
+    const claims = accessTokenClaims(cfg.oauth, request.headers.get('authorization'));
+    if (!claims) {
       const res = mcpError(401, -32001, 'Login required');
       res.headers.set('www-authenticate', wwwAuthenticate(cfg.oauth, request.headers.has('authorization') ? 'invalid_token' : undefined));
       return res;
     }
     noteOidcToken(request);
-    files = { cfg, sub };
+    files = { cfg, sub: claims.sub, clientName: claims.clientName };
   } else if (path !== '/api/mcp/mcp') {
     return mcpError(404, -32000, 'Not found');
   }
@@ -98,7 +99,7 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
       maxToolInputElements: MAX_MCP_TOOL_ELEMENTS,
       instructions: files
         ? '원격 노동 계산·계약서 점검 도구와 문서 도구입니다. 문서는 doc_upload_link 로 받은 링크에 올린 뒤 fileId 로 읽고 고칩니다. ' +
-          '올린 파일은 서울 리전 비공개 저장소에 로그인한 사람별로 두고 1시간 뒤 지웁니다.'
+          'doc_preview 는 쪽 그림을 앱에 맞춰(대화 안 뷰어·그림·편집기 링크) 보여 줍니다. 올린 파일은 서울 리전 비공개 저장소에 로그인한 사람별로 두고 1시간 뒤 지웁니다.'
         : '원격 노동 계산·계약서 점검 도구입니다. 입력은 서버로 전송되지만 저장하지 않습니다.',
     },
   );
@@ -115,8 +116,12 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
     if (authorized) registerSanction(registry, { fetchCases: fetchSanctionCases });
     // 고객 파일 도구는 로그인한 /api/mcp/files 에만 — 저장 칸은 로그인 식별자로 나뉜다.
     if (files) {
-      const { cfg, sub } = files;
-      registerRemoteFiles(registry, { storage: cfg.storage, runJob: cfg.runJob, siteUrl: cfg.siteUrl, sub: () => sub });
+      const { cfg, sub, clientName } = files;
+      registerRemoteFiles(registry, {
+        storage: cfg.storage, runJob: cfg.runJob, siteUrl: cfg.siteUrl, sub: () => sub,
+        // 대화 안 뷰어(ui://) 화면은 진짜 서버에 등록한다 — registry 는 도구만 중계한다
+        resources: server, clientName: () => clientName,
+      });
     }
     await server.connect(transport);
     const response = await transport.handleRequest(request, { parsedBody: data });

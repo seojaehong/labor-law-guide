@@ -85,6 +85,7 @@ export function memoryStorage(host = 'storage.test', now = () => Date.now()) {
     return { url: `https://${host}/${key}?${q}`, expiresAt: new Date(exp).toISOString() };
   };
   return {
+    host,
     objects,
     async put(key, bytes) { objects.set(key, { bytes, at: now() }); },
     async signPut(key, { ttlSec, bytes }) { return { ...sign(key, ttlSec, { put: '1' }), headers: { 'content-length': String(bytes) } }; },
