@@ -62,7 +62,8 @@ const mockDrf = http.createServer((req, res) => {
 });
 await new Promise((ok) => mockDrf.listen(0, '127.0.0.1', ok));
 const MOCK_BASE = `http://127.0.0.1:${mockDrf.address().port}/DRF`;
-const mockEnv = { ...process.env, LLG_DRF_BASE: MOCK_BASE, LAW_OC: MOCK_OC };
+// K_LABOR_WORKDIR = doc_import 작업 폴더 — 저장소를 어지르지 않게 임시 폴더로
+const mockEnv = { ...process.env, LLG_DRF_BASE: MOCK_BASE, LAW_OC: MOCK_OC, K_LABOR_WORKDIR: fs.mkdtempSync(path.join(os.tmpdir(), 'k-labor-files-')) };
 
 const target = process.argv[2] || fileURLToPath(new URL('./dist/server.mjs', import.meta.url));
 const extra = process.argv.slice(3);
@@ -223,6 +224,11 @@ const ANN = {
   make_docx_from_markdown_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   extract_docx: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   extract_docx_bytes: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  // files 묶음(문서 작업대) — 가져오기는 주소에서 받을 수 있어 바깥을 부르고, 읽기·쪽 그림·고치기는 새 파일 쓰기
+  doc_import: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  doc_read: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  doc_preview: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  doc_replace: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   // law 묶음 — 읽기 전용, 법제처(외부)를 부른다
   ...Object.fromEntries(['search_laws', 'list_law_forms', 'get_article_history', 'search_precedents', 'get_precedent', 'search_interpretations', 'get_interpretation', 'search_admin_rules', 'get_admin_rule', 'check_citations', 'get_law_articles', 'get_upcoming_changes', 'verify_law_citations', 'search_decisions', 'get_decision', 'get_three_tier_comparison', 'get_law_hierarchy', 'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
@@ -235,7 +241,7 @@ const ANN = {
 }
 // 이 판에서 더한 도구 8개 + 사이트 도구 7개(groups/more) — 「대신·대행·대리」도 함께 막는다
 const NOSA_TOOLS = ['assess_labor_council', 'check_council_meeting', 'make_labor_council_forms', 'make_council_meeting_docs', 'make_council_election_docs', 'check_council_rules', 'record_council_history', 'export_council_vault', 'import_council_minutes', 'make_council_rules_comparison'];
-const NEW_TOOLS = ['calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance', 'calc_annual_leave', 'settle_leave_on_exit', 'calc_retirement_tax', 'list_employer_duties', 'make_hwpx_from_markdown', 'stamp_exhibit_pdf', 'edit_hwpx_text', 'read_hwp_as_markdown', 'fill_hwp_form', 'patch_hwp_from_markdown', 'check_prose', 'check_norms', 'check_semantic', 'check_rhetoric', 'check_rewrite', 'list_hr_forms', 'check_hr_form', 'make_hr_form', 'inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx', 'extract_pptx', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'make_docx_from_markdown', 'make_docx_from_markdown_bytes', 'extract_docx', 'extract_docx_bytes', 'make_tbm_pptx', 'make_tbm_pptx_bytes', 'make_broadcast_pptx', 'make_broadcast_pptx_bytes', 'make_education_pptx', 'make_education_pptx_bytes', ...MORE_TOOLS, ...NOSA_TOOLS];
+const NEW_TOOLS = ['calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance', 'calc_annual_leave', 'settle_leave_on_exit', 'calc_retirement_tax', 'list_employer_duties', 'make_hwpx_from_markdown', 'stamp_exhibit_pdf', 'edit_hwpx_text', 'read_hwp_as_markdown', 'fill_hwp_form', 'patch_hwp_from_markdown', 'check_prose', 'check_norms', 'check_semantic', 'check_rhetoric', 'check_rewrite', 'list_hr_forms', 'check_hr_form', 'make_hr_form', 'inspect_xlsx', 'extract_xlsx_rows', 'fill_xlsx_template', 'make_xlsx_from_spec', 'inspect_xlsx_bytes', 'extract_xlsx_rows_bytes', 'fill_xlsx_template_bytes', 'make_xlsx_from_spec_bytes', 'make_meeting_pptx', 'extract_pptx', 'make_meeting_pptx_bytes', 'extract_pptx_bytes', 'make_docx_from_markdown', 'make_docx_from_markdown_bytes', 'extract_docx', 'extract_docx_bytes', 'make_tbm_pptx', 'make_tbm_pptx_bytes', 'make_broadcast_pptx', 'make_broadcast_pptx_bytes', 'make_education_pptx', 'make_education_pptx_bytes', 'doc_import', 'doc_read', 'doc_preview', 'doc_replace', ...MORE_TOOLS, ...NOSA_TOOLS];
 const NEW_WORDS = [...WORDS, '대신', '대행', '대리'];
 const bannedNew = (s) => (banned ? banned.bannedHits(s, NEW_WORDS) : []);
 // 공식 서식 칸 이름(「대리인」 등, banned.FORM_FIELD_NAMES)을 그대로 받거나 찍는 도구 — 칸 이름만 걸지 않는다(D5 261126)
@@ -773,6 +779,20 @@ if (tools.includes('make_hwpx_from_markdown')) {
     const pt = await callNew('patch_hwp_from_markdown', { file: mh.file.path, markdownFile: path.join(dir, 'edit.md'), outFile: path.join(dir, 'patch.hwpx') });
     check(`docs 되쓰기 applied ${pt.applied} skipped ${pt.skipped?.length}`, pt.ok && pt.applied === 1 && pt.skipped.length === 0 && pt.changes?.addedLines === 1);
   }
+}
+
+// ── files 묶음 ── docs 가 만든 hwpx → 가져오기 → 찾아 바꾸기 → 읽기 → 쪽 그림(설치본 그대로)
+if (tools.includes('doc_replace') && tools.includes('make_hwpx_from_markdown')) {
+  const dir = path.join(tmp, 'files');
+  const src = await callNew('make_hwpx_from_markdown', { markdown: '# 가상 백서\n\n본문 【센터】 첫 문단.\n\n| 항목 | 내용 |\n|---|---|\n| 담당 | 【센터】 운영팀 |', preset: 'internal', outDir: dir });
+  const im = src.ok ? await callNew('doc_import', { path: src.file.path, name: '가져옴' }) : {};
+  check(`files 가져오기 ${im.kind} ${im.bytes}B`, im.ok && im.kind === 'hwpx' && fs.existsSync(im.file));
+  const rp = im.ok ? await callNew('doc_replace', { file: im.file, replacements: [{ find: '【센터】', replace: '' }], recolor: { allNonBlack: true } }) : {};
+  check(`files 찾아 바꾸기 ${rp.counts?.[0]?.replaced}곳 · 다시 열림`, rp.ok && rp.counts?.[0]?.replaced === 2 && rp.reopened === true);
+  const rd = rp.ok ? await callNew('doc_read', { file: rp.outFile }) : {};
+  check('files 읽기 — 바꾼 글자 없음', rd.ok && !fs.readFileSync(rd.outFile, 'utf8').includes('센터'));
+  const pv = rp.ok ? await callNew('doc_preview', { file: rp.outFile }) : {};
+  check(`files 쪽 그림 ${pv.files?.length}/${pv.pageCount}쪽 ${pv.files?.[0]?.endsWith('.png') ? 'PNG' : 'SVG'}`, pv.ok && pv.files?.length === pv.pageCount && pv.pageCount > 0);
 }
 
 // ── office 묶음 ── 합성 사양 → xlsx(make) → 구조 보기(inspect) · 같은 이름 거절
