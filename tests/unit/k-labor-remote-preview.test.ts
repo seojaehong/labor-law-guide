@@ -1,7 +1,7 @@
 // 원격 doc_preview — 앱에 따라 대화 안 뷰어(MCP Apps)·그림 블록·편집기 링크로 보여 준다. 작업자·저장소는 가짜.
 import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { registerRemoteFiles, PREVIEW_MAX_PAGES } from '../../tools/k-labor/lib/remote-files.mjs';
+import { registerRemoteFiles, PREVIEW_MAX_PAGES, PREVIEW_BATCH_PAGES } from '../../tools/k-labor/lib/remote-files.mjs';
 import { memoryStorage, userScope } from '../../tools/k-labor/lib/doc-links.mjs';
 import { CLIENT_RULES, chooseDisplay, displayFor } from '../../tools/k-labor/lib/agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, previewViewHtml } from '../../tools/k-labor/lib/preview-view.mjs';
@@ -95,6 +95,31 @@ describe('원격 doc_preview', () => {
     expect(jobs[0]).toMatchObject({ op: 'doc.preview' });
     expect((jobs[0].outputUrls as string[]).length).toBe(PREVIEW_MAX_PAGES);
     expect(fetchImpl).not.toHaveBeenCalled();
+    // 뷰어가 스크롤하며 더 받을 범위
+    expect(r.structuredContent!.viewer).toEqual({ morePagesTool: 'doc_preview_pages', batch: PREVIEW_BATCH_PAGES, maxPages: 7 });
+  });
+  it('doc_preview_pages: 뷰어 전용(visibility app) — 다음 쪽 묶음의 서명 주소를 structuredContent 로', async () => {
+    const { s, fileId, jobs } = await setup('Claude');
+    expect(s.tools.doc_preview_pages.cfg._meta).toEqual({ ui: { resourceUri: PREVIEW_VIEW_URI, visibility: ['app'] } });
+    const r = await s.tools.doc_preview_pages.h({ fileId, pages: [6, 7] });
+    const t = text(r);
+    expect(t).toMatchObject({ ok: true, pageCount: 7, pagesShown: [6, 7] });
+    expect(r.content[0].text).not.toMatch(/https:/); // 글에는 주소를 싣지 않는다
+    const pages = r.structuredContent!.pages as { page: number; url: string }[];
+    expect(pages.map((p) => p.page)).toEqual([6, 7]);
+    expect(pages[0].url).toContain(`/files/${userScope('alice')}/`);
+    expect(jobs.at(-1)).toMatchObject({ op: 'doc.preview', args: { pages: [6, 7] } });
+    expect((jobs.at(-1)!.outputUrls as string[]).length).toBe(2);
+    const other = await s.tools.doc_preview_pages.h({ fileId: `${crypto.randomUUID()}.hwp`, pages: [1] });
+    expect(other.structuredContent).toMatchObject({ ok: false });
+  });
+  it('뷰어 HTML: 스크롤로 더 받기·크게 보기·만료 주소 다시 받기', () => {
+    const html = previewViewHtml();
+    expect(html).toContain("request('tools/call'");
+    expect(html).toContain('ui/request-display-mode');
+    expect(html).toContain('ui/notifications/host-context-changed');
+    expect(html).toContain('IntersectionObserver');
+    expect(html).toContain('img.onerror');
   });
   it('image(view 로 고를 때만): PNG 그림 블록을 싣는다', async () => {
     const { s, fileId } = await setup('Claude Code');

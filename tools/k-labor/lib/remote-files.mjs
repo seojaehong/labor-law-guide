@@ -19,9 +19,13 @@ import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
 
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
-export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
+export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview', 'doc_preview_pages'];
 /** doc_preview 한 번에 그리는 쪽 수(작업자 상한 20 보다 작게 — 대화에 싣는 양을 줄인다) */
 export const PREVIEW_MAX_PAGES = 5;
+/** 뷰어가 스크롤하며 더 받아 올 때(doc_preview_pages) 한 번에 그리는 쪽 수 */
+export const PREVIEW_BATCH_PAGES = 8;
+/** 뷰어로 넘겨 볼 수 있는 쪽 수 상한(긴 문서는 앞부분만 — 더 보려면 편집기·내려받기) */
+export const PREVIEW_DOC_MAX_PAGES = 300;
 /** image 방식에서 도구 결과에 싣는 그림 합계 상한(Vercel 응답 4.5MB 안, base64 로 1.34배) */
 export const PREVIEW_INLINE_MAX_BYTES = 3 * 1024 * 1024;
 /** 작업자 기본 입력 상한(JOB_MAX_INPUT_BYTES)과 맞춘다 */
@@ -301,7 +305,7 @@ export function registerRemoteFiles(server, ctx) {
       title: '문서 쪽 그림 보기',
       description:
         `올린 파일·결과 파일(fileId)의 쪽을 그림으로 보여 준다(한 번에 ${PREVIEW_MAX_PAGES}쪽까지, pages 로 고른다). 파일은 고치지 않는다. ` +
-        '보여 주는 방식은 앱에 맞춰 정한다: 대화 안 뷰어를 그리는 앱은 뷰어로, 그 밖의 앱은 쪽 그림 링크(pageImages, 10분)와 ' +
+        '보여 주는 방식은 앱에 맞춰 정한다: 대화 안 뷰어를 그리는 앱은 뷰어로(뷰어에서는 사용자가 스크롤해 나머지 쪽을 보고 「크게 보기」로 넓힐 수 있다 — pages 를 나눠 여러 번 부를 필요 없다), 그 밖의 앱은 쪽 그림 링크(pageImages, 10분)와 ' +
         '일의 무늬 편집기 링크(editorUrl, 한글)·내려받기 링크로 준다 — 그때는 사용자에게 그 링크를 보여 주면 된다. 글 요약은 늘 함께 준다. ' +
         '한글 쪽 그림은 나눔고딕으로 그려 한글 프로그램과 줄바꿈이 다를 수 있다.',
       inputSchema: {
@@ -321,26 +325,10 @@ export function registerRemoteFiles(server, ctx) {
       const links = await resultLinks({ storage: ctx.storage, key: f.key, name: a.name ?? '결과', kind: f.kind, bytes: f.bytes, siteUrl: ctx.siteUrl });
       const base = { ok: true, fileId: f.id, kind: f.kind, fileName, display, app, ...links, retentionMinutes: RESULT_RETENTION_SEC / 60 };
 
-      const s = scope();
-      const count = a.pages?.length ?? PREVIEW_MAX_PAGES;
-      const shot = crypto.randomUUID();
-      const keys = Array.from({ length: count }, (_, i) => `files/${s}/${shot}-p${i + 1}`);
-      const [input, ...outs] = await Promise.all([
-        ctx.storage.signGet(f.key, { ttlSec: JOB_INPUT_TTL_SEC }),
-        ...keys.map((k) => ctx.storage.signPutForWorker(k, { ttlSec: JOB_OUTPUT_TTL_SEC })),
-      ]);
-      const r = await ctx.runJob({ op: 'doc.preview', inputUrl: input.url, outputUrls: outs.map((o) => o.url), args: a.pages ? { pages: a.pages } : {} });
-      if (!r?.ok) return previewFail(workerMessage(r), { code: r?.code ?? 'WORKER_ERROR', ...links }, 'internal_error');
-      const data = r.data ?? {};
-      const outputs = Array.isArray(r.outputs) ? r.outputs : [];
-      const drawn = (Array.isArray(data.pages) ? data.pages : []).slice(0, outputs.length);
-      // 그리지 않은 칸의 서명 PUT 은 쓰이지 않는다 — 혹시 남은 것은 보관 시간 청소가 지운다
-      // 쪽 그림 링크 수명: 뷰어는 편집기와 같은 15분, 링크로 건네는 경우는 내려받기와 같은 10분(개인정보가 담긴 그림이라 짧게)
       const ttlSec = display === 'app' ? EDITOR_TTL_SEC : DOWNLOAD_TTL_SEC;
-      const pages = await Promise.all(drawn.map(async (page, i) => {
-        const g = await ctx.storage.signGet(keys[i], { ttlSec });
-        return { page, key: keys[i], url: g.url, contentType: outputs[i]?.contentType ?? 'image/png', bytes: outputs[i]?.bytes ?? 0 };
-      }));
+      const shot = await drawPages(f, a.pages, PREVIEW_MAX_PAGES, ttlSec);
+      if (shot.fail) return previewFail(workerMessage(shot.fail), { code: shot.fail?.code ?? 'WORKER_ERROR', ...links }, 'internal_error');
+      const { data, drawn, pages } = shot;
       // 없는 쪽 번호는 작업자가 건너뛴다 — 무엇을 건너뛰었는지 알려 다음 부름에서 고치게 한다
       const skippedPages = a.pages ? [...new Set(a.pages)].filter((p) => !drawn.includes(p)) : [];
       const summary = {
@@ -383,8 +371,60 @@ export function registerRemoteFiles(server, ctx) {
       const structured = {
         ...summary,
         pages: pages.map((p) => ({ page: p.page, url: p.url, contentType: p.contentType })),
+        // 뷰어가 스크롤하며 doc_preview_pages 로 더 받아 올 범위
+        viewer: { morePagesTool: 'doc_preview_pages', batch: PREVIEW_BATCH_PAGES, maxPages: Math.min(data.pageCount ?? 0, PREVIEW_DOC_MAX_PAGES) },
       };
       return previewOut(summary, [], structured);
+    },
+  );
+
+  /**
+   * 작업자에게 쪽 그림을 맡기고 서명 GET 주소를 붙여 돌려준다. doc_preview 와 뷰어 전용 doc_preview_pages 가 함께 쓴다.
+   * 돌려줌 { data, drawn:[쪽 번호], pages:[{page,key,url,contentType,bytes}] } 또는 { fail: 작업자 응답 }
+   */
+  async function drawPages(f, want, max, ttlSec) {
+    const s = scope();
+    const count = want?.length ?? max;
+    const shot = crypto.randomUUID();
+    const keys = Array.from({ length: count }, (_, i) => `files/${s}/${shot}-p${i + 1}`);
+    const [input, ...outs] = await Promise.all([
+      ctx.storage.signGet(f.key, { ttlSec: JOB_INPUT_TTL_SEC }),
+      ...keys.map((k) => ctx.storage.signPutForWorker(k, { ttlSec: JOB_OUTPUT_TTL_SEC })),
+    ]);
+    const r = await ctx.runJob({ op: 'doc.preview', inputUrl: input.url, outputUrls: outs.map((o) => o.url), args: want ? { pages: want } : {} });
+    if (!r?.ok) return { fail: r };
+    const data = r.data ?? {};
+    const outputs = Array.isArray(r.outputs) ? r.outputs : [];
+    const drawn = (Array.isArray(data.pages) ? data.pages : []).slice(0, outputs.length);
+    // 그리지 않은 칸의 서명 PUT 은 쓰이지 않는다 — 혹시 남은 것은 보관 시간 청소가 지운다
+    // 쪽 그림 링크 수명: 뷰어는 편집기와 같은 15분, 링크로 건네는 경우는 내려받기와 같은 10분(개인정보가 담긴 그림이라 짧게)
+    const pages = await Promise.all(drawn.map(async (page, i) => {
+      const g = await ctx.storage.signGet(keys[i], { ttlSec });
+      return { page, key: keys[i], url: g.url, contentType: outputs[i]?.contentType ?? 'image/png', bytes: outputs[i]?.bytes ?? 0 };
+    }));
+    return { data, drawn, pages };
+  }
+
+  // 뷰어 전용 — 사용자가 뷰어에서 스크롤하면 뷰어가 다음 쪽 묶음을 직접 부른다. 모델에게는 보이지 않는다(visibility app).
+  server.registerTool(
+    'doc_preview_pages',
+    {
+      title: '쪽 그림 더 받기(뷰어 전용)',
+      description: `대화 안 쪽 그림 뷰어가 스크롤할 때 부르는 도구. 한 번에 ${PREVIEW_BATCH_PAGES}쪽. 모델은 doc_preview 를 쓴다.`,
+      inputSchema: {
+        fileId: z.string().max(80),
+        pages: z.array(z.number().int().min(1).max(PREVIEW_DOC_MAX_PAGES)).min(1).max(PREVIEW_BATCH_PAGES),
+      },
+      annotations: READS,
+      _meta: { ui: { resourceUri: PREVIEW_VIEW_URI, visibility: ['app'] } },
+    },
+    async (a) => {
+      const f = await mine(a.fileId);
+      if (f.error) return previewFail(f.error);
+      const shot = await drawPages(f, a.pages, PREVIEW_BATCH_PAGES, EDITOR_TTL_SEC);
+      if (shot.fail) return previewFail(workerMessage(shot.fail), { code: shot.fail?.code ?? 'WORKER_ERROR' }, 'internal_error');
+      const summary = { ok: true, fileId: f.id, pageCount: shot.data.pageCount, pagesShown: shot.drawn };
+      return previewOut(summary, [], { ...summary, pages: shot.pages.map((p) => ({ page: p.page, url: p.url, contentType: p.contentType })) });
     },
   );
 
