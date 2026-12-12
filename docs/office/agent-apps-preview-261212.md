@@ -1,16 +1,24 @@
 # 에이전트 앱별 연결과 한글 미리보기 (261212)
 
-목표: 문서 도구(`/api/mcp/files`, 로그인)를 쓰는 앱마다 **쪽 그림을 대화 안에서 보여 줄 수 있으면 보여 주고, 못 하면 일의 무늬 편집기 링크로 넘긴다.**
+목표: 문서 도구(`/api/mcp/files`, 로그인)를 쓰는 앱마다 **쪽 그림을 대화 안에서 보여 줄 수 있으면 뷰어로 보여 주고, 못 하면 쪽 그림 링크와 일의 무늬 편집기 링크를 건넨다. 글 요약은 늘 함께 준다.**
 
 ## 결론
 
 | 방식 | 언제 | 무엇이 나가나 |
 |---|---|---|
 | `app` 대화 안 뷰어 | MCP Apps 를 그리는 앱(Claude 웹·데스크톱·휴대폰, ChatGPT, VS Code Copilot, Cursor 2.6+, Goose, M365 Copilot) | 도구 `_meta.ui.resourceUri = ui://k-labor/doc-preview.html`, 결과 `structuredContent.pages[].url`(서명 GET 15분). 뷰어에서 쪽 넘기기·편집기 열기·내려받기 |
-| `link` 편집기 링크 | 그 밖의 앱 전부, **이름을 모르는 앱 포함**(Claude Code, Codex CLI, Gemini CLI, Windsurf, Zed, JetBrains, Cline, Le Chat, Perplexity …) | 쪽 그림을 만들지 않는다. 한글이면 `editorUrl`(일의 무늬 편집기), 아니면 `downloadUrl` |
+| `link` 쪽 그림 링크 + 편집기 링크 | 그 밖의 앱 전부, **이름을 모르는 앱 포함**(Claude Code, Codex CLI, Gemini CLI, Windsurf, Zed, JetBrains, Cline, Le Chat, Perplexity …) | `pageImages[].imageUrl`(서명 GET 10분) + 한글이면 `editorUrl`(15분), 아니면 `downloadUrl`(10분) |
 | `image` 그림 블록 | **자동으로는 고르지 않는다.** `view:"image"` 로 부를 때만 | PNG `image` 블록(합계 3MB 까지, 넘으면 link) |
 
 그림 블록을 자동 방식에서 뺀 이유: 그림 블록을 **사용자 화면에** 보여 준다고 문서로 약속한 앱이 없다. Claude Code 는 모델만 본다고 적혀 있고, ChatGPT·Claude 데스크톱·Cursor 는 화면에 안 뜨거나 빈 값이 된다는 보고가 있다. 사용자가 봐야 하는 것은 MCP Apps 로, 그 밖에는 링크로 준다.
+
+## 개인정보 — 링크·그림이 곧 유출 경로
+
+- 서명 주소 수명: 쪽 그림 링크 10분(뷰어는 15분) · 내려받기 10분 · 편집기 15분. 파일은 1시간 뒤 지운다(올릴 때 본인 칸 청소 + 매일 cron). 버킷 1일 삭제는 뒤처리일 뿐이다.
+- 뷰어용 그림 주소는 `structuredContent` 에만 싣는다(규격상 모델 문맥에 넣지 않음). 글 요약에는 넣지 않는다.
+- 편집기 링크는 서명 주소를 `#` 뒤에 둬 사이트 서버 기록·Referer 에 남지 않는다(#405).
+- 그림 바이트를 대화에 싣는 `image` 방식은 자동으로 고르지 않는다.
+- 저장 키에 고객 파일 이름을 넣지 않는다(`files/<사람 칸 해시>/<무작위>`).
 
 ## 앱 판정
 
@@ -19,6 +27,11 @@
 - 스스로 밝힌 이름이라 믿을 값은 아니다. 틀려도 보여 주는 방식만 바뀔 뿐 권한·저장 칸에는 영향이 없다.
 - MCP Apps 를 그리는 앱은 판정이 link 여도 도구 `_meta` 를 보고 뷰어를 띄운다. 그때 뷰어는 쪽 그림 없이 편집기 버튼만 보인다. 판정이 틀린 경우의 안전망이다.
 - 다음 규격판(2026-07-28)은 요청마다 `params._meta["io.modelcontextprotocol/clientCapabilities"]` 를 싣는다. 그 값이 오면 이름보다 그 값을 먼저 보도록 바꾼다(후속 작업).
+
+## 지원 단계
+
+- **1차**(안내 맨 위, 배포 뒤 실제 시험 대상): Claude(웹·데스크톱·휴대폰), ChatGPT, Claude Code, Cursor, VS Code Copilot, Codex CLI
+- **2차**(연결 방법만 조사, 화면에서 접어 둠): Goose, Gemini CLI, Windsurf, Cline, Zed. JetBrains·Le Chat·Perplexity·Gemini 앱·Copilot Studio 는 안내에 싣지 않았다.
 
 ## 앱별 표 (조사 261212)
 
@@ -54,6 +67,12 @@ stdio 만 되거나 OAuth 가 없는 앱은 `npx mcp-remote https://yellowenvelo
   - 보기 → 앱: `ui/initialize`, `ui/notifications/initialized`, `ui/open-link`, `ui/notifications/size-changed`
   - 앱 → 보기: `ui/notifications/tool-result`, `ui/resource-teardown`
 - 뷰어는 SDK(`@modelcontextprotocol/ext-apps`) 없이 손으로 짰다. 외부 스크립트·글꼴이 없고, 그림은 `<img>` 로만 받는다. CSP 는 저장소 호스트(`resourceDomains`)만 연다.
+
+## S3·OIDC 와의 관계 (261212 적용)
+
+- 신뢰 정책 `aud` = `https://vercel.com/seojaehongs-projects`. #405 코드(`s3-storage.mjs` `webIdentityCredentials`)는 `@vercel/oidc-aws-credentials-provider` 를 쓰지 않고, 함수 요청의 `x-vercel-oidc-token`(없으면 `VERCEL_OIDC_TOKEN`)을 그대로 STS `AssumeRoleWithWebIdentity` 에 보낸다. 따로 audience 를 정하지 않으므로 팀 발급자 토큰의 기본 aud 와 맞춘다. `sts.amazonaws.com` 은 쓰지 않는다.
+- `sub` 는 운영 배포로 고정(`…:environment:production`). 미리보기 시험이 필요하면 역할과 폴더(`files-preview/`)를 따로 판다.
+- 리전: 코드는 `AWS_REGION` 을 읽지 않는다. `DOC_FILES_REGION`(기본 `ap-northeast-2`)으로 S3 호스트와 STS 서울 엔드포인트(`sts.ap-northeast-2.amazonaws.com`)를 정한다. Vercel 에는 `DOC_FILES_REGION=ap-northeast-2` 를 명시해 둔다.
 
 ## S3 와의 관계
 

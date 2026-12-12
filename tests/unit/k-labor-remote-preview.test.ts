@@ -104,16 +104,21 @@ describe('원격 doc_preview', () => {
     expect(imgs).toHaveLength(1);
     expect(imgs[0]).toMatchObject({ mimeType: 'image/png', data: PNG.toString('base64') });
   });
-  it('link(모르는 앱·Claude Code): 작업자를 부르지 않고 편집기 링크만', async () => {
+  it('link(모르는 앱·Claude Code): 쪽 그림 링크(10분) + 편집기 링크, 그림 바이트는 싣지 않는다', async () => {
     for (const name of [undefined, 'Claude Code']) {
-      const { s, jobs, fileId } = await setup(name);
+      const { s, jobs, fileId, fetchImpl } = await setup(name);
       const r = await s.tools.doc_preview.h({ fileId });
       const t = text(r);
       expect(t.display).toBe('link');
       expect(t.editorUrl).toContain('/hwp-editor#open=');
-      expect(t.note).toContain('편집기');
-      expect(jobs).toHaveLength(0);
+      expect(t.pageImages.map((p: { page: number }) => p.page)).toEqual([1, 2]);
+      expect(t.pageImages[0].imageUrl).toContain(`/files/${userScope('alice')}/`);
+      expect(t.pageImagesExpireInMinutes).toBe(10);
+      expect(t.note).toContain('pageImages');
+      expect(jobs).toHaveLength(1);
       expect(r.content).toHaveLength(1);
+      expect(r.structuredContent).toBeUndefined();
+      expect(fetchImpl).not.toHaveBeenCalled();
     }
   });
   it('link + pdf: 편집기 링크 대신 내려받기 링크', async () => {
@@ -144,6 +149,26 @@ describe('원격 doc_preview', () => {
     const r = await s.tools.doc_preview.h({ fileId: `${crypto.randomUUID()}.hwp` });
     expect(text(r).ok).toBe(false);
     expect(r.structuredContent).toMatchObject({ ok: false });
+  });
+});
+
+describe('fileId 는 주민번호 가림에 걸리지 않는다', () => {
+  it('숫자 칸이 주민번호 모양인 fileId 도 그대로 돌려준다', async () => {
+    const storage = memoryStorage();
+    const s = fakeServer();
+    registerRemoteFiles(s, { storage, runJob: async () => ({}), sub: () => 'alice' });
+    // 「9b070246-5991-…」는 가림 규칙이 주민번호로 읽던 모양
+    const fileId = '9b070246-5991-4565-9189-f1da18ebe336.hwp';
+    await storage.put(`files/${userScope('alice')}/${fileId}`, new Uint8Array(3));
+    const r = text(await s.tools.doc_download_link.h({ fileId }));
+    expect(r.ok).toBe(true);
+    expect(r.fileId).toBe(fileId);
+  });
+  it('fileId 가 아닌 값은 그대로 가린다', async () => {
+    const s = fakeServer();
+    registerRemoteFiles(s, { storage: memoryStorage(), runJob: async () => ({}), sub: () => 'alice' });
+    const r = (await s.tools.doc_download_link.h({ fileId: '900101-1234567' })).content[0].text!;
+    expect(r).not.toContain('900101-1234567');
   });
 });
 

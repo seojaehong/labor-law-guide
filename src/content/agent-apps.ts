@@ -10,6 +10,8 @@ export type PreviewIn = 'viewer' | 'link';
 
 export type AgentApp = {
   id: string;
+  /** 1 = 1차 지원(안내·시험 대상) · 2 = 조사만 한 앱(화면에서는 접어 둔다) */
+  tier: 1 | 2;
   name: string;
   /** 연결하는 곳(한 줄) */
   where: string;
@@ -25,6 +27,7 @@ export type AgentApp = {
 export const AGENT_APPS: AgentApp[] = [
   {
     id: 'claude',
+    tier: 1,
     name: 'Claude (웹·데스크톱·휴대폰)',
     where: '설정 → 커넥터 → 사용자 지정 커넥터 추가',
     steps: ['이름은 「일의 무늬 문서」, 주소는 위 주소를 붙여 넣습니다.', '추가하면 로그인 창이 뜹니다. 이메일로 온 6자리 코드를 넣습니다.', '휴대폰 앱은 웹·데스크톱에서 추가한 커넥터를 그대로 씁니다.'],
@@ -33,6 +36,7 @@ export const AGENT_APPS: AgentApp[] = [
   },
   {
     id: 'chatgpt',
+    tier: 1,
     name: 'ChatGPT',
     where: '설정 → 앱과 커넥터 → 고급 → 개발자 모드 켜기 → 앱 만들기',
     steps: ['주소를 넣고 인증은 OAuth 로 둡니다.', '로그인 창에서 이메일 코드를 넣습니다.'],
@@ -40,14 +44,16 @@ export const AGENT_APPS: AgentApp[] = [
     note: '개발자 모드는 요금제·워크스페이스 관리자 설정에 따라 보이지 않을 수 있습니다.',
   },
   {
-    id: 'vscode',
-    name: 'VS Code (GitHub Copilot)',
-    where: '.vscode/mcp.json 또는 사용자 설정',
-    code: `{\n  "servers": {\n    "k-labor-files": { "type": "http", "url": "${FILES_MCP_URL}" }\n  }\n}`,
-    preview: 'viewer',
+    id: 'claude-code',
+    tier: 1,
+    name: 'Claude Code',
+    where: '터미널',
+    code: `claude mcp add --transport http k-labor-files ${FILES_MCP_URL}\n# 그다음 Claude Code 안에서 /mcp → k-labor-files → 로그인`,
+    preview: 'link',
   },
   {
     id: 'cursor',
+    tier: 1,
     name: 'Cursor',
     where: '~/.cursor/mcp.json',
     code: `{\n  "mcpServers": {\n    "k-labor-files": { "url": "${FILES_MCP_URL}" }\n  }\n}`,
@@ -55,28 +61,32 @@ export const AGENT_APPS: AgentApp[] = [
     note: '대화 안 뷰어는 Cursor 2.6 이상에서 보입니다. 안 보이면 doc_preview 결과의 편집기 링크를 엽니다.',
   },
   {
-    id: 'goose',
-    name: 'Goose',
-    where: 'goose configure → 원격 확장 추가(Streamable HTTP)',
-    code: `extensions:\n  k-labor-files:\n    type: streamable_http\n    uri: ${FILES_MCP_URL}`,
+    id: 'vscode',
+    tier: 1,
+    name: 'VS Code (GitHub Copilot)',
+    where: '.vscode/mcp.json 또는 사용자 설정',
+    code: `{\n  "servers": {\n    "k-labor-files": { "type": "http", "url": "${FILES_MCP_URL}" }\n  }\n}`,
     preview: 'viewer',
   },
   {
-    id: 'claude-code',
-    name: 'Claude Code',
-    where: '터미널',
-    code: `claude mcp add --transport http k-labor-files ${FILES_MCP_URL}\n# 그다음 Claude Code 안에서 /mcp → k-labor-files → 로그인`,
-    preview: 'link',
-  },
-  {
     id: 'codex',
+    tier: 1,
     name: 'Codex CLI',
     where: '~/.codex/config.toml',
     code: `[mcp_servers.k-labor-files]\nurl = "${FILES_MCP_URL}"\n\n# 그다음: codex mcp login k-labor-files`,
     preview: 'link',
   },
   {
+    id: 'goose',
+    tier: 2,
+    name: 'Goose',
+    where: 'goose configure → 원격 확장 추가(Streamable HTTP)',
+    code: `extensions:\n  k-labor-files:\n    type: streamable_http\n    uri: ${FILES_MCP_URL}`,
+    preview: 'viewer',
+  },
+  {
     id: 'gemini-cli',
+    tier: 2,
     name: 'Gemini CLI',
     where: '~/.gemini/settings.json',
     code: `{\n  "mcpServers": {\n    "k-labor-files": { "httpUrl": "${FILES_MCP_URL}" }\n  }\n}\n// 그다음: /mcp auth k-labor-files`,
@@ -84,6 +94,7 @@ export const AGENT_APPS: AgentApp[] = [
   },
   {
     id: 'windsurf',
+    tier: 2,
     name: 'Windsurf',
     where: '~/.codeium/windsurf/mcp_config.json',
     code: `{\n  "mcpServers": {\n    "k-labor-files": { "serverUrl": "${FILES_MCP_URL}" }\n  }\n}`,
@@ -91,6 +102,7 @@ export const AGENT_APPS: AgentApp[] = [
   },
   {
     id: 'cline',
+    tier: 2,
     name: 'Cline',
     where: 'cline_mcp_settings.json',
     code: `{\n  "mcpServers": {\n    "k-labor-files": { "type": "streamableHttp", "url": "${FILES_MCP_URL}" }\n  }\n}`,
@@ -98,6 +110,7 @@ export const AGENT_APPS: AgentApp[] = [
   },
   {
     id: 'zed',
+    tier: 2,
     name: 'Zed',
     where: 'settings.json',
     code: `"context_servers": {\n  "k-labor-files": { "url": "${FILES_MCP_URL}" }\n}`,
@@ -107,5 +120,5 @@ export const AGENT_APPS: AgentApp[] = [
 
 export const PREVIEW_LABEL: Record<PreviewIn, string> = {
   viewer: '대화 안에서 쪽 그림을 넘겨 봅니다',
-  link: '일의 무늬 편집기 링크로 엽니다',
+  link: '쪽 그림 링크와 일의 무늬 편집기 링크를 받습니다',
 };

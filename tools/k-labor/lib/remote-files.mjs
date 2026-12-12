@@ -37,11 +37,15 @@ const FILE_ID = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})
 const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 
-/** 문자열은 주민번호 모양을 가린다. 단 서명 주소(…Url)는 건드리지 않는다 — 가리면 링크가 깨진다 */
+/**
+ * 문자열은 주민번호 모양을 가린다. 단 서명 주소(…Url)와 서버가 만든 fileId 는 건드리지 않는다 — 가리면 링크·id 가 깨진다.
+ * (UUID 의 숫자 칸이 주민번호 모양으로 읽혀 약 1% 의 fileId 가 「9b******-*******-…」로 가려지던 문제. fileId 는 무작위 값이라 개인정보가 아니다)
+ */
+const keepAsIs = (k, v) => /url$/i.test(k) || (/fileid$/i.test(k) && parseFileId(v) !== null);
 function out(obj, failureCode = 'invalid_request') {
   return {
     ...(obj?.ok === false ? { [toolFailure]: failureCode } : {}),
-    content: [{ type: 'text', text: JSON.stringify(obj, (k, v) => (typeof v === 'string' && !/url$/i.test(k) ? mask(v) : v), 2) }],
+    content: [{ type: 'text', text: JSON.stringify(obj, (k, v) => (typeof v === 'string' && !keepAsIs(k, v) ? mask(v) : v), 2) }],
   };
 }
 const fail = (error, extra = {}, code = 'invalid_request') => out({ ok: false, error, ...extra }, code);
@@ -297,13 +301,13 @@ export function registerRemoteFiles(server, ctx) {
       title: '문서 쪽 그림 보기',
       description:
         `올린 파일·결과 파일(fileId)의 쪽을 그림으로 보여 준다(한 번에 ${PREVIEW_MAX_PAGES}쪽까지, pages 로 고른다). 파일은 고치지 않는다. ` +
-        '보여 주는 방식은 앱에 맞춰 정한다: 대화 안 뷰어를 그리는 앱은 뷰어로, 그림을 보이는 앱은 그림으로, 둘 다 못 하는 앱은 ' +
-        '일의 무늬 편집기 링크(한글)·내려받기 링크로 준다 — 그때는 사용자에게 editorUrl 을 보여 주면 된다. ' +
+        '보여 주는 방식은 앱에 맞춰 정한다: 대화 안 뷰어를 그리는 앱은 뷰어로, 그 밖의 앱은 쪽 그림 링크(pageImages, 10분)와 ' +
+        '일의 무늬 편집기 링크(editorUrl, 한글)·내려받기 링크로 준다 — 그때는 사용자에게 그 링크를 보여 주면 된다. 글 요약은 늘 함께 준다. ' +
         '한글 쪽 그림은 나눔고딕으로 그려 한글 프로그램과 줄바꿈이 다를 수 있다.',
       inputSchema: {
         fileId: z.string().max(80).describe('fileId 또는 resultFileId'),
         pages: z.array(z.number().int().min(1).max(10_000)).min(1).max(PREVIEW_MAX_PAGES).optional().describe(`그릴 쪽 번호(1부터, 기본 앞 ${PREVIEW_MAX_PAGES}쪽)`),
-        view: z.enum(['auto', ...DISPLAY_MODES]).optional().describe('보여 주는 방식(기본 auto = 앱에 맞춤). app 뷰어 · image 그림 · link 링크만'),
+        view: z.enum(['auto', ...DISPLAY_MODES]).optional().describe('보여 주는 방식(기본 auto = 앱에 맞춤). app 뷰어 · link 쪽 그림 링크+편집기 링크 · image 그림 블록(모델이 직접 볼 때)'),
         name: z.string().max(200).optional().describe('화면·내려받기에 붙일 이름'),
       },
       annotations: { ...READS, idempotentHint: false },
@@ -316,14 +320,6 @@ export function registerRemoteFiles(server, ctx) {
       const fileName = downloadName(a.name ?? '결과', f.kind);
       const links = await resultLinks({ storage: ctx.storage, key: f.key, name: a.name ?? '결과', kind: f.kind, bytes: f.bytes, siteUrl: ctx.siteUrl });
       const base = { ok: true, fileId: f.id, kind: f.kind, fileName, display, app, ...links, retentionMinutes: RESULT_RETENTION_SEC / 60 };
-
-      // 그림을 못 보이는 앱 — 쪽 그림을 만들지 않는다(작업자·저장소를 쓰지 않고 대화도 채우지 않는다)
-      if (display === 'link') {
-        const note = links.editorUrl
-          ? '이 앱은 대화 안에 쪽 그림을 보여 주지 못합니다. editorUrl 을 열면 일의 무늬 편집기에서 바로 봅니다.'
-          : '이 앱은 대화 안에 쪽 그림을 보여 주지 못합니다. downloadUrl 로 내려받아 여세요.';
-        return previewOut({ ...base, note });
-      }
 
       const s = scope();
       const count = a.pages?.length ?? PREVIEW_MAX_PAGES;
@@ -339,8 +335,10 @@ export function registerRemoteFiles(server, ctx) {
       const outputs = Array.isArray(r.outputs) ? r.outputs : [];
       const drawn = (Array.isArray(data.pages) ? data.pages : []).slice(0, outputs.length);
       // 그리지 않은 칸의 서명 PUT 은 쓰이지 않는다 — 혹시 남은 것은 보관 시간 청소가 지운다
+      // 쪽 그림 링크 수명: 뷰어는 편집기와 같은 15분, 링크로 건네는 경우는 내려받기와 같은 10분(개인정보가 담긴 그림이라 짧게)
+      const ttlSec = display === 'app' ? EDITOR_TTL_SEC : DOWNLOAD_TTL_SEC;
       const pages = await Promise.all(drawn.map(async (page, i) => {
-        const g = await ctx.storage.signGet(keys[i], { ttlSec: EDITOR_TTL_SEC });
+        const g = await ctx.storage.signGet(keys[i], { ttlSec });
         return { page, key: keys[i], url: g.url, contentType: outputs[i]?.contentType ?? 'image/png', bytes: outputs[i]?.bytes ?? 0 };
       }));
       const summary = { ...base, pageCount: data.pageCount, pagesShown: pages.map((p) => p.page), ...(data.note ? { note: data.note } : {}) };
@@ -362,7 +360,20 @@ export function registerRemoteFiles(server, ctx) {
         return previewOut(summary, images);
       }
 
-      // app — 뷰어가 structuredContent.pages 의 서명 주소로 그림을 받는다. 모델에게는 주소 없이 요약만 준다
+      // link — 대화 안에 그림을 못 그리는 앱(터미널 등). 쪽 그림 링크와 편집기·내려받기 링크를 글로 준다
+      if (display === 'link') {
+        const note = links.editorUrl
+          ? '이 앱은 대화 안에 쪽 그림을 그리지 못합니다. pageImages 의 링크로 쪽 그림을, editorUrl 로 일의 무늬 편집기에서 문서를 엽니다.'
+          : '이 앱은 대화 안에 쪽 그림을 그리지 못합니다. pageImages 의 링크로 쪽 그림을 보고, downloadUrl 로 내려받습니다.';
+        return previewOut({
+          ...summary,
+          pageImages: pages.map((p) => ({ page: p.page, imageUrl: p.url })),
+          pageImagesExpireInMinutes: ttlSec / 60,
+          note: [note, data.note].filter(Boolean).join(' '),
+        });
+      }
+
+      // app — 뷰어가 structuredContent.pages 의 서명 주소로 그림을 받는다. 글 요약에는 주소를 넣지 않는다
       const structured = {
         ...summary,
         pages: pages.map((p) => ({ page: p.page, url: p.url, contentType: p.contentType })),
