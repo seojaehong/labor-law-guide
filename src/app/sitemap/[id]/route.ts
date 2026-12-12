@@ -107,6 +107,7 @@ async function buildStaticAndBlogSitemap(): Promise<SitemapEntry[]> {
     { url: `${SITE_URL}/news`, lastModified: latestNewsDate, changeFrequency: 'daily', priority: 0.8 },
     { url: `${SITE_URL}/blog`, lastModified: latestBlogDate, changeFrequency: 'weekly', priority: 0.85 },
     { url: `${SITE_URL}/contact`, lastModified: CONTACT_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.75 },
+    { url: `${SITE_URL}/subscribe`, lastModified: clampToNow(new Date('2026-12-09T00:00:00.000Z')), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE_URL}/tools`, lastModified: new Date('2026-04-29T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.85 },
     { url: `${SITE_URL}/laws`, lastModified: new Date('2026-10-04T00:00:00.000Z'), changeFrequency: 'daily', priority: 0.9 },
     { url: `${SITE_URL}/ai-tools`, lastModified: new Date('2026-11-03T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.7 },
