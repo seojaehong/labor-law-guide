@@ -4,6 +4,7 @@
 //   doc_read          올린 파일을 마크다운으로 읽는다(길면 offset 으로 나눠 받는다).
 //   doc_replace       찾아 바꾸기·글자색 바꾸기. 결과는 새 fileId 로 남고, 내려받기 링크와(한글이면) 일의 무늬 편집기 링크를 준다.
 //   doc_download_link 올린 파일·결과 파일의 링크를 다시 받는다(링크가 만료됐을 때).
+//   doc_preview       쪽 그림. 앱에 따라 대화 안 뷰어(MCP Apps)·그림 블록·편집기 링크 중 하나로 보여 준다(lib/agent-display.mjs).
 //
 // 무거운 일은 서울 Lambda 작업자(convert-worker /jobs)가 하고, 이 파일은 서명 주소만 만든다. 같은 엔진(doc-jobs)이라 PC 판과 결과 바이트가 같다.
 // ★ 사람마다 저장 칸이 다르다(files/<로그인 식별자 해시>/…). 다른 사람의 fileId 로는 내 칸에 닿지 않는다.
@@ -13,10 +14,16 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { mask, toolFailure } from './common.mjs';
-import { DOWNLOAD_TTL_SEC, RESULT_RETENTION_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
+import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
+import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
+import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
 
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
-export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link'];
+export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
+/** doc_preview 한 번에 그리는 쪽 수(작업자 상한 20 보다 작게 — 대화에 싣는 양을 줄인다) */
+export const PREVIEW_MAX_PAGES = 5;
+/** image 방식에서 도구 결과에 싣는 그림 합계 상한(Vercel 응답 4.5MB 안, base64 로 1.34배) */
+export const PREVIEW_INLINE_MAX_BYTES = 3 * 1024 * 1024;
 /** 작업자 기본 입력 상한(JOB_MAX_INPUT_BYTES)과 맞춘다 */
 export const REMOTE_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 export const UPLOAD_TTL_SEC = 15 * 60;
@@ -90,12 +97,18 @@ function workerFail(r, extra = {}) {
 
 /**
  * @param {*} server McpServer(또는 registerTool 을 가진 얇은 중계)
+ *   ctx.resources: registerResource 를 가진 진짜 McpServer(대화 안 뷰어 ui:// 화면 등록). 없으면 뷰어를 싣지 않는다.
+ *   ctx.clientName: 로그인한 앱이 밝힌 이름(쪽 그림을 보여 주는 방식 고르기에만 쓴다).
+ *   ctx.fetchImpl: image 방식에서 쪽 그림 바이트를 받을 때(시험용).
  * @param {{
  *   storage: { signPut, signPutForWorker, signGet, head, deleteObject, sweep? },
  *   runJob: (body: object) => Promise<any>,
  *   sub: () => string | undefined,
  *   siteUrl?: string,
  *   maxUploadBytes?: number,
+ *   resources?: { registerResource: Function },
+ *   clientName?: () => string | undefined,
+ *   fetchImpl?: typeof fetch,
  * }} ctx
  */
 export function registerRemoteFiles(server, ctx) {
@@ -246,4 +259,130 @@ export function registerRemoteFiles(server, ctx) {
       return out({ ok: true, fileId: f.id, kind: f.kind, bytes: f.bytes, fileName: downloadName(a.name ?? '결과', f.kind), ...links });
     },
   );
+
+  // ── 쪽 그림 ──────────────────────────────────────────────────────────────────────────
+  // 대화 안 뷰어 화면(MCP Apps). 그림은 저장소 서명 주소로만 받는다 — CSP 에 저장소 호스트만 연다.
+  const storageOrigin = ctx.storage.host ? `https://${ctx.storage.host}` : null;
+  const uiMeta = {
+    ui: {
+      csp: { resourceDomains: storageOrigin ? [storageOrigin] : [], connectDomains: [] },
+      prefersBorder: true,
+      ...(ctx.siteUrl ? { domain: claudeUiDomain(`${new URL(ctx.siteUrl).origin}/api/mcp/files`) } : {}),
+    },
+  };
+  if (ctx.resources?.registerResource) {
+    ctx.resources.registerResource(
+      'doc-preview-view',
+      PREVIEW_VIEW_URI,
+      {
+        title: '쪽 그림 뷰어',
+        description: 'doc_preview 결과를 대화 안에서 넘겨 보는 화면',
+        mimeType: MCP_APP_MIME,
+        _meta: uiMeta,
+      },
+      async () => ({
+        contents: [{
+          uri: PREVIEW_VIEW_URI,
+          mimeType: MCP_APP_MIME,
+          text: previewViewHtml(),
+          _meta: uiMeta,
+        }],
+      }),
+    );
+  }
+
+  server.registerTool(
+    'doc_preview',
+    {
+      title: '문서 쪽 그림 보기',
+      description:
+        `올린 파일·결과 파일(fileId)의 쪽을 그림으로 보여 준다(한 번에 ${PREVIEW_MAX_PAGES}쪽까지, pages 로 고른다). 파일은 고치지 않는다. ` +
+        '보여 주는 방식은 앱에 맞춰 정한다: 대화 안 뷰어를 그리는 앱은 뷰어로, 그림을 보이는 앱은 그림으로, 둘 다 못 하는 앱은 ' +
+        '일의 무늬 편집기 링크(한글)·내려받기 링크로 준다 — 그때는 사용자에게 editorUrl 을 보여 주면 된다. ' +
+        '한글 쪽 그림은 나눔고딕으로 그려 한글 프로그램과 줄바꿈이 다를 수 있다.',
+      inputSchema: {
+        fileId: z.string().max(80).describe('fileId 또는 resultFileId'),
+        pages: z.array(z.number().int().min(1).max(10_000)).min(1).max(PREVIEW_MAX_PAGES).optional().describe(`그릴 쪽 번호(1부터, 기본 앞 ${PREVIEW_MAX_PAGES}쪽)`),
+        view: z.enum(['auto', ...DISPLAY_MODES]).optional().describe('보여 주는 방식(기본 auto = 앱에 맞춤). app 뷰어 · image 그림 · link 링크만'),
+        name: z.string().max(200).optional().describe('화면·내려받기에 붙일 이름'),
+      },
+      annotations: { ...READS, idempotentHint: false },
+      _meta: { ui: { resourceUri: PREVIEW_VIEW_URI } },
+    },
+    async (a) => {
+      const f = await mine(a.fileId);
+      if (f.error) return previewFail(f.error);
+      const { id: app, display } = chooseDisplay(a.view, ctx.clientName?.());
+      const fileName = downloadName(a.name ?? '결과', f.kind);
+      const links = await resultLinks({ storage: ctx.storage, key: f.key, name: a.name ?? '결과', kind: f.kind, bytes: f.bytes, siteUrl: ctx.siteUrl });
+      const base = { ok: true, fileId: f.id, kind: f.kind, fileName, display, app, ...links, retentionMinutes: RESULT_RETENTION_SEC / 60 };
+
+      // 그림을 못 보이는 앱 — 쪽 그림을 만들지 않는다(작업자·저장소를 쓰지 않고 대화도 채우지 않는다)
+      if (display === 'link') {
+        const note = links.editorUrl
+          ? '이 앱은 대화 안에 쪽 그림을 보여 주지 못합니다. editorUrl 을 열면 일의 무늬 편집기에서 바로 봅니다.'
+          : '이 앱은 대화 안에 쪽 그림을 보여 주지 못합니다. downloadUrl 로 내려받아 여세요.';
+        return previewOut({ ...base, note });
+      }
+
+      const s = scope();
+      const count = a.pages?.length ?? PREVIEW_MAX_PAGES;
+      const shot = crypto.randomUUID();
+      const keys = Array.from({ length: count }, (_, i) => `files/${s}/${shot}-p${i + 1}`);
+      const [input, ...outs] = await Promise.all([
+        ctx.storage.signGet(f.key, { ttlSec: JOB_INPUT_TTL_SEC }),
+        ...keys.map((k) => ctx.storage.signPutForWorker(k, { ttlSec: JOB_OUTPUT_TTL_SEC })),
+      ]);
+      const r = await ctx.runJob({ op: 'doc.preview', inputUrl: input.url, outputUrls: outs.map((o) => o.url), args: a.pages ? { pages: a.pages } : {} });
+      if (!r?.ok) return previewFail(workerMessage(r), { code: r?.code ?? 'WORKER_ERROR', ...links }, 'internal_error');
+      const data = r.data ?? {};
+      const outputs = Array.isArray(r.outputs) ? r.outputs : [];
+      const drawn = (Array.isArray(data.pages) ? data.pages : []).slice(0, outputs.length);
+      // 그리지 않은 칸의 서명 PUT 은 쓰이지 않는다 — 혹시 남은 것은 보관 시간 청소가 지운다
+      const pages = await Promise.all(drawn.map(async (page, i) => {
+        const g = await ctx.storage.signGet(keys[i], { ttlSec: EDITOR_TTL_SEC });
+        return { page, key: keys[i], url: g.url, contentType: outputs[i]?.contentType ?? 'image/png', bytes: outputs[i]?.bytes ?? 0 };
+      }));
+      const summary = { ...base, pageCount: data.pageCount, pagesShown: pages.map((p) => p.page), ...(data.note ? { note: data.note } : {}) };
+
+      if (display === 'image') {
+        const total = pages.reduce((n, p) => n + p.bytes, 0);
+        const pngs = pages.filter((p) => p.contentType === 'image/png');
+        if (total > PREVIEW_INLINE_MAX_BYTES || !pngs.length) {
+          return previewOut({ ...summary, display: 'link', note: '쪽 그림이 커서 대화에 싣지 않았습니다. editorUrl(한글) 또는 downloadUrl 로 보세요.' });
+        }
+        const fetchImpl = ctx.fetchImpl ?? fetch;
+        const images = [];
+        for (const p of pngs) {
+          const res = await fetchImpl(p.url, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+          if (!res?.ok) continue;
+          images.push({ type: 'image', data: Buffer.from(await res.arrayBuffer()).toString('base64'), mimeType: 'image/png' });
+        }
+        if (!images.length) return previewOut({ ...summary, display: 'link', note: '쪽 그림을 가져오지 못했습니다. editorUrl(한글) 또는 downloadUrl 로 보세요.' });
+        return previewOut(summary, images);
+      }
+
+      // app — 뷰어가 structuredContent.pages 의 서명 주소로 그림을 받는다. 모델에게는 주소 없이 요약만 준다
+      const structured = {
+        ...summary,
+        pages: pages.map((p) => ({ page: p.page, url: p.url, contentType: p.contentType })),
+      };
+      return previewOut(summary, [], structured);
+    },
+  );
+
+  function workerMessage(r) {
+    const known = { PREVIEW_UNAVAILABLE: '이 파일은 쪽 그림을 만들 수 없습니다(워드·파워포인트·엑셀은 작업자에 LibreOffice 가 있어야 합니다).', TIMEOUT: '쪽 그림이 제한 시간을 넘었습니다. pages 로 쪽 수를 줄여 보세요.' };
+    return known[r?.code] ?? r?.message ?? '쪽 그림을 만들지 못했습니다.';
+  }
+}
+
+/** doc_preview 결과 — 글(JSON 요약)과 그림 블록, 뷰어용 structuredContent */
+function previewOut(obj, images = [], structured) {
+  const r = out(obj);
+  return { ...r, content: [...r.content, ...images], ...(structured ? { structuredContent: structured } : {}) };
+}
+function previewFail(error, extra = {}, code = 'invalid_request') {
+  const r = fail(error, extra, code);
+  return { ...r, structuredContent: { ok: false, error } };
 }

@@ -201,9 +201,11 @@ export function issueAuthCode(cfg: OAuthConfig, r: AuthRequest, email: string, n
   return u.toString();
 }
 
-function tokens(cfg: OAuthConfig, sub: string, client: string, now: number) {
+// cn = 클라이언트가 동적 등록 때 스스로 밝힌 이름(client_name). 믿을 값이 아니다 — 쪽 그림을 어떻게 보여 줄지 고르는 데만 쓴다.
+function tokens(cfg: OAuthConfig, sub: string, client: string, now: number, clientName?: string) {
+  const cn = clientName ? clientName.slice(0, 100) : undefined;
   return {
-    access_token: seal(cfg.secret, 'access', { s: sub, sc: SCOPE, aud: resourceUrl(cfg) }, ACCESS_TTL_SEC, now),
+    access_token: seal(cfg.secret, 'access', { s: sub, sc: SCOPE, aud: resourceUrl(cfg), ...(cn ? { cn } : {}) }, ACCESS_TTL_SEC, now),
     token_type: 'Bearer',
     expires_in: ACCESS_TTL_SEC,
     refresh_token: seal(cfg.secret, 'refresh', { s: sub, c: client }, REFRESH_TTL_SEC, now),
@@ -214,7 +216,8 @@ function tokens(cfg: OAuthConfig, sub: string, client: string, now: number) {
 /** 토큰 끝점(form 값). 돌려줌 = 토큰 응답 또는 { error } */
 export function exchangeToken(cfg: OAuthConfig, form: Record<string, string | undefined>, now = Date.now()) {
   const clientId = form.client_id;
-  if (!unseal(cfg.secret, 'client', clientId)) return err('invalid_client', '등록되지 않은 클라이언트입니다.');
+  const registered = unseal<{ r: string[]; n?: string }>(cfg.secret, 'client', clientId);
+  if (!registered) return err('invalid_client', '등록되지 않은 클라이언트입니다.');
   const client = sha(clientId!);
   if (form.grant_type === 'authorization_code') {
     const c = unseal<{ s: string; c: string; r: string; p: string }>(cfg.secret, 'code', form.code, now);
@@ -224,23 +227,28 @@ export function exchangeToken(cfg: OAuthConfig, form: Record<string, string | un
     if (!/^[A-Za-z0-9._~-]{43,128}$/.test(v) || b64u(crypto.createHash('sha256').update(v).digest()) !== c.p) {
       return err('invalid_grant', 'code_verifier 가 맞지 않습니다.');
     }
-    return tokens(cfg, c.s, client, now);
+    return tokens(cfg, c.s, client, now, registered.n);
   }
   if (form.grant_type === 'refresh_token') {
     const r = unseal<{ s: string; c: string }>(cfg.secret, 'refresh', form.refresh_token, now);
     if (!r || r.c !== client) return err('invalid_grant', 'refresh token 이 없거나 만료됐습니다.');
-    return tokens(cfg, r.s, client, now);
+    return tokens(cfg, r.s, client, now, registered.n);
   }
   return err('unsupported_grant_type', 'authorization_code 또는 refresh_token 만 받습니다.');
 }
 
-/** Authorization: Bearer … → sub, 아니면 null */
-export function verifyAccessToken(cfg: OAuthConfig, authorization: string | null, now = Date.now()): string | null {
+/** Authorization: Bearer … → { sub, clientName? }, 아니면 null */
+export function accessTokenClaims(cfg: OAuthConfig, authorization: string | null, now = Date.now()): { sub: string; clientName?: string } | null {
   const m = /^Bearer ([A-Za-z0-9_.-]{20,8192})$/.exec(authorization ?? '');
   if (!m) return null;
-  const t = unseal<{ s: string; sc: string; aud: string }>(cfg.secret, 'access', m[1], now);
+  const t = unseal<{ s: string; sc: string; aud: string; cn?: string }>(cfg.secret, 'access', m[1], now);
   if (!t || t.sc !== SCOPE || t.aud !== resourceUrl(cfg) || typeof t.s !== 'string') return null;
-  return t.s;
+  return { sub: t.s, ...(typeof t.cn === 'string' && t.cn ? { clientName: t.cn } : {}) };
+}
+
+/** Authorization: Bearer … → sub, 아니면 null */
+export function verifyAccessToken(cfg: OAuthConfig, authorization: string | null, now = Date.now()): string | null {
+  return accessTokenClaims(cfg, authorization, now)?.sub ?? null;
 }
 
 /** 401 응답의 WWW-Authenticate — 클라이언트가 이 값을 보고 로그인을 시작한다(MCP 인가 규격) */
