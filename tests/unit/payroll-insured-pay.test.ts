@@ -1,0 +1,147 @@
+// 상실신고 보수총액 합산 — 합성 월별 임금대장만 쓴다(가상 이름·주민번호, 실제 사람 없음).
+import { describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
+import { healthMonthsInYear, monthsBetween, sumInsuredPay, type PayLedger } from '@/lib/payroll/insured-pay';
+import { makeInsuranceReport } from '@/lib/payroll/insurance-report';
+import { registerPayroll } from '../../tools/k-labor/groups/payroll.mjs';
+import { toBytes } from './payroll-fixtures';
+
+const REPORTS = { pensionLossCode: 'PL', healthLossCode: 'HL', lossReasonCode: 'EL', lossReasonText: '합성 사유' }; // 시험용 가짜 코드
+const LEDGER = { sheet: '급여대장', headerRow: 1, fields: { nonTaxable: ['식대', '차량유지비'] } };
+
+async function roster(): Promise<Uint8Array> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('직원현황');
+  ws.addRow(['이름', '주민번호', '입사일', '퇴사일', '월급', '4대보험']);
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  ws.addRow(['퇴사1', '880808-2000005', d('2025-03-02'), d('2026-11-15'), 2_600_000, '유']);
+  ws.addRow(['퇴사2', '920202-2000006', d('2026-11-01'), d('2026-11-20'), 1_800_000, '유']);
+  return toBytes(wb);
+}
+
+/** 귀속 달마다 한 파일: 번호·이름·기본급·식대·차량유지비·지급합계 + 합계 줄 */
+async function ledger(period: string): Promise<PayLedger> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('급여대장');
+  ws.addRow(['번호', '이름', '기본급', '식대', '차량유지비', '지급합계']);
+  const rows: [string, number, number, number][] = [];
+  if (period === '2025-03') rows.push(['퇴사1', 2_000_000, 0, 0]); // 2일 입사 — 이달은 건강보험 부과 달이 아니다
+  else if (period >= '2025-04' && period <= '2026-11') rows.push(['퇴사1', 2_500_000, 200_000, 100_000]);
+  if (period === '2026-11') rows.push(['퇴사2(단시간)', 1_900_000, 100_000, 0]); // 별칭으로 적힌 줄
+  rows.push(['기존1', 3_000_000, 200_000, 0]);
+  rows.forEach(([n, base, meal, car], i) => ws.addRow([i + 1, n, base, meal, car, base + meal + car]));
+  ws.addRow(['합계', null, 0, 0, 0, rows.reduce((a, [, b, m, c]) => a + b + m + c, 0)]);
+  return { period, bytes: await toBytes(wb) };
+}
+async function ledgers(skip: string[] = []): Promise<PayLedger[]> {
+  return Promise.all(monthsBetween('2025-03', '2026-11').filter((p) => !skip.includes(p)).map(ledger));
+}
+const SITE = { reports: REPORTS, aliasMap: { '퇴사2(단시간)': '퇴사2' } };
+async function sheet(bytes: Uint8Array) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(Buffer.from(bytes) as unknown as ArrayBuffer);
+  return wb.getWorksheet('서식')!;
+}
+
+describe('건강보험 근무(부과)개월수', () => {
+  it('1일 취득은 그달부터, 아니면 다음 달부터, 상실일 전날이 속한 달까지', () => {
+    expect(healthMonthsInYear('2025-03-02', '2026-11-16', 2026)).toBe(11);
+    expect(healthMonthsInYear('2025-03-02', '2026-11-16', 2025)).toBe(9); // 4~12월
+    expect(healthMonthsInYear('2025-03-01', '2026-11-16', 2025)).toBe(10); // 1일 취득은 3월부터
+    expect(healthMonthsInYear('2026-11-01', '2026-11-21', 2026)).toBe(1);
+    expect(healthMonthsInYear('2026-11-03', '2026-11-21', 2026)).toBe(0); // 같은 달 상실 — 부과 달 없음
+    expect(healthMonthsInYear('2026-02-10', '2026-07-01', 2026)).toBe(4); // 3~6월(상실일 전날이 6월 30일)
+  });
+});
+
+describe('보수총액 합산', () => {
+  it('보수 = 지급합계 − 비과세 칸, 고용·산재는 그해 전부, 건강은 1일이 아닌 입사 달을 뺀다', async () => {
+    const s = await sumInsuredPay(await ledgers(), LEDGER, [{ name: '퇴사1', hireDate: '2025-03-02', lossDate: '2026-11-16' }]);
+    const t = s.totals['퇴사1'];
+    expect([t.thisYear, t.healthThisYear, t.thisYearMonths]).toEqual([11 * 2_500_000, 11 * 2_500_000, 11]);
+    expect([t.prevYear, t.healthPrevYear, t.prevYearMonths]).toEqual([2_000_000 + 9 * 2_500_000, 9 * 2_500_000, 9]);
+    expect(t.months[0]).toEqual({ period: '2025-03', pay: 2_000_000, nonTaxable: 0, insured: 2_000_000 });
+    expect(t.months[1]).toEqual({ period: '2025-04', pay: 2_800_000, nonTaxable: 300_000, insured: 2_500_000 });
+    expect(t.missingPeriods).toEqual([]);
+    expect(s.basis).toMatch(/식대·차량유지비/);
+    expect(s.basis).toMatch(/제69조/);
+  });
+
+  it('근무기간 중 대장이 빠진 달이 있으면 그해 합계를 비운다(다른 해는 그대로)', async () => {
+    const s = await sumInsuredPay(await ledgers(['2026-05']), LEDGER, [{ name: '퇴사1', hireDate: '2025-03-02', lossDate: '2026-11-16' }]);
+    const t = s.totals['퇴사1'];
+    expect(t.thisYear).toBeUndefined();
+    expect(t.prevYear).toBe(2_000_000 + 9 * 2_500_000);
+    expect(t.missingPeriods).toEqual(['2026-05']);
+    expect(s.warnings.map((w) => w.code)).toContain('LEDGER_MISSING_MONTHS');
+  });
+
+  it('머리를 못 찾으면 그 달을 읽지 못했다고 알린다', async () => {
+    const s = await sumInsuredPay([await ledger('2026-11')], { sheet: '급여대장', headerRow: 1, fields: { pay: ['없는칸'] } }, [{ name: '퇴사2', hireDate: '2026-11-01', lossDate: '2026-11-21' }]);
+    expect(s.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(['LEDGER_FIELDS', 'LEDGER_MISSING_MONTHS']));
+    expect(s.totals['퇴사2'].thisYear).toBeUndefined();
+  });
+});
+
+describe('상실신고서에 이어 붙이기', () => {
+  it('임금대장을 주면 퇴사자마다 보수총액·근무개월수를 채우고 근거를 돌려준다', async () => {
+    const r = await makeInsuranceReport(await roster(), null, { sheet: '직원현황', headerRow: 1 }, {
+      kind: 'loss', period: '2026-11', site: SITE, ledgers: await ledgers(), ledgerConfig: LEDGER,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.needs).toEqual([]);
+    const ws = await sheet(r.bytes);
+    // 퇴사1: K 건강 해당연도·L 개월·M 건강 전년도·N 개월 / R·S 고용 / U·V 산재
+    expect([ws.getCell('K2').value, ws.getCell('L2').value, ws.getCell('M2').value, ws.getCell('N2').value]).toEqual([27_500_000, 11, 22_500_000, 9]);
+    expect([ws.getCell('R2').value, ws.getCell('S2').value, ws.getCell('U2').value, ws.getCell('V2').value]).toEqual([27_500_000, 24_500_000, 27_500_000, 24_500_000]);
+    // 퇴사2: 별칭 줄을 찾아 1,900,000(지급합계 2,000,000 − 식대 100,000), 1일 취득이라 건강 1개월
+    expect([ws.getCell('A3').value, ws.getCell('K3').value, ws.getCell('L3').value, ws.getCell('R3').value, ws.getCell('M3').value]).toEqual(['퇴사2', 1_900_000, 1, 1_900_000, null]);
+    expect(r.payTotals?.byName['퇴사1'].source).toBe('ledger');
+    expect(r.payTotals?.basis).toMatch(/비과세/);
+  });
+
+  it('totals 로 준 값이 임금대장 합산보다 먼저다', async () => {
+    const r = await makeInsuranceReport(await roster(), null, { sheet: '직원현황', headerRow: 1 }, {
+      kind: 'loss', period: '2026-11', names: ['퇴사1'], site: SITE, ledgers: await ledgers(), ledgerConfig: LEDGER,
+      totals: { 퇴사1: { thisYear: 1_000, thisYearMonths: 1, prevYear: 2_000, prevYearMonths: 2 } },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect((await sheet(r.bytes)).getCell('K2').value).toBe(1_000);
+    expect(r.payTotals?.byName['퇴사1'].source).toBe('given');
+  });
+
+  it('대장이 빠진 달이 있으면 칸을 비우고 어느 달인지 묻는다', async () => {
+    const r = await makeInsuranceReport(await roster(), null, { sheet: '직원현황', headerRow: 1 }, {
+      kind: 'loss', period: '2026-11', names: ['퇴사1'], site: SITE, ledgers: await ledgers(['2026-05']), ledgerConfig: LEDGER,
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.needs.join()).toMatch(/2026-05/);
+    expect((await sheet(r.bytes)).getCell('K2').value).toBeNull();
+  });
+
+  it('ledgerConfig 없이 임금대장만 주면 거절한다', async () => {
+    const r = await makeInsuranceReport(await roster(), null, { sheet: '직원현황', headerRow: 1 }, { kind: 'loss', period: '2026-11', ledgers: [await ledger('2026-11')] });
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('도구 — 임금대장 base64 를 받아 채운다', () => {
+  it('make_insurance_report_xlsx_bytes', async () => {
+    const tools = new Map<string, (a: Record<string, unknown>) => Promise<{ content: { text: string }[] }>>();
+    registerPayroll({ registerTool: (n: string, _c: unknown, h: never) => tools.set(n, h) });
+    const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
+    const ls = (await ledgers()).filter((l) => l.period >= '2026-01').map((l) => ({ base64: b64(l.bytes), period: l.period }));
+    const out = (await tools.get('make_insurance_report_xlsx_bytes')!({
+      rosterBase64: b64(await roster()), kind: 'loss', period: '2026-11', roster: { sheet: '직원현황', headerRow: 1 }, site: SITE, ledger: LEDGER, ledgers: ls,
+    })).content[0].text;
+    expect(out).not.toMatch(/8808082000005|880808-2000005/);
+    const j = JSON.parse(out);
+    expect(j.ok).toBe(true);
+    expect(j.payTotals.byName['퇴사1'].thisYear).toBe(27_500_000);
+    // 2025년 대장을 안 줬으니 전년도는 비우고 묻는다
+    expect(j.needs.join()).toMatch(/전년도/);
+  });
+});

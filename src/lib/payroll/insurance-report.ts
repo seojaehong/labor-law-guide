@@ -10,6 +10,7 @@ import type { Warning } from '../office/types';
 import type { SiteConfig } from './config';
 import { matchHeaders } from './read';
 import { addDaysIso, num, toIsoDate } from './values';
+import { sumInsuredPay, type InsuredPayTotals, type PayLedger, type PayLedgerConfig } from './insured-pay';
 
 export type InsuranceReportKind = 'acquisition' | 'loss';
 export type RosterField = 'name' | 'rrn' | 'hireDate' | 'leaveDate' | 'pay' | 'insured' | 'nationality' | 'visa' | 'englishName';
@@ -41,6 +42,9 @@ export interface PayTotals {
   thisYearMonths?: number;
   prevYear?: number;
   prevYearMonths?: number;
+  /** 건강보험 칸만 따로(없으면 thisYear·prevYear) */
+  healthThisYear?: number;
+  healthPrevYear?: number;
 }
 
 export interface InsuranceReportOptions {
@@ -50,7 +54,11 @@ export interface InsuranceReportOptions {
   /** 이름을 주면 그 사람만(날짜가 그달이 아니면 경고) */
   names?: string[];
   site?: SiteConfig;
+  /** 이름별 보수총액을 직접 줄 때 — 임금대장 합산보다 먼저 쓴다 */
   totals?: Record<string, PayTotals>;
+  /** 상실신고: 월별 임금대장(귀속 달별). 주면 퇴사자마다 보수총액·근무개월수를 더해 채운다 */
+  ledgers?: PayLedger[];
+  ledgerConfig?: PayLedgerConfig;
   /** 양식 시트 이름(기본 「서식」) */
   sheet?: string;
   /** 첫 자료 행(기본 취득 3, 상실 2) */
@@ -70,7 +78,7 @@ export interface ReportEntry {
 }
 
 export type InsuranceReportResult =
-  | { ok: true; kind: InsuranceReportKind; bytes: Uint8Array; entries: ReportEntry[]; skipped: { name: string; reason: string }[]; needs: string[]; warnings: Warning[] }
+  | { ok: true; kind: InsuranceReportKind; bytes: Uint8Array; entries: ReportEntry[]; skipped: { name: string; reason: string }[]; needs: string[]; warnings: Warning[]; payTotals?: { basis: string; byName: Record<string, InsuredPayTotals & { source: 'ledger' | 'given' }> } }
   | { ok: false; code: string; message: string; warnings: Warning[] };
 
 // ── 양식 칸(정보연계센터 전자신고용 엑셀, 2026 확인본)
@@ -183,6 +191,18 @@ export async function makeInsuranceReport(
   const entries: ReportEntry[] = [];
   const cells: { col: string; value: string | number | null }[][] = [];
   const missingCfg = new Set<string>();
+  const lossOf = (leaveDate: string) => ((cfg.leaveDateMeans ?? 'lastWorkDay') === 'lastWorkDay' ? addDaysIso(leaveDate, 1) : leaveDate);
+  let ledgerTotals: Record<string, InsuredPayTotals> = {};
+  let payTotals: { basis: string; byName: Record<string, InsuredPayTotals & { source: 'ledger' | 'given' }> } | undefined;
+  if (!acq && opts.ledgers?.length) {
+    if (!opts.ledgerConfig) return { ok: false, code: 'INVALID_ARGS', message: '임금대장(ledgers)을 주면 ledgerConfig(sheet·headerRow)도 있어야 합니다.', warnings };
+    const people = picked.filter((p) => p.leaveDate && !opts.totals?.[p.name]).map((p) => ({ name: p.name, hireDate: p.hireDate, lossDate: lossOf(p.leaveDate!) }));
+    const s = await sumInsuredPay(opts.ledgers, opts.ledgerConfig, people, { aliasMap: opts.site?.aliasMap }, limits);
+    warnings.push(...s.warnings);
+    ledgerTotals = s.totals;
+    payTotals = { basis: s.basis, byName: {} };
+    for (const [n, t] of Object.entries(s.totals)) payTotals.byName[n] = { ...t, source: 'ledger' };
+  }
   const cfgVal = (k: keyof NonNullable<SiteConfig['reports']>, label: string) => {
     const v = rep[k];
     if (v === undefined || v === null || v === '') missingCfg.add(label);
@@ -231,15 +251,20 @@ export async function makeInsuranceReport(
     } else {
       if (!p.leaveDate) { skipped.push({ name: p.name, reason: '퇴사일을 읽지 못했습니다.' }); continue; }
       if (wanted && !inPeriod(p.leaveDate, opts.period)) notes.push(`퇴사일(${p.leaveDate})이 ${opts.period} 이 아닙니다.`);
-      const lossDate = (cfg.leaveDateMeans ?? 'lastWorkDay') === 'lastWorkDay' ? addDaysIso(p.leaveDate, 1) : p.leaveDate;
+      const lossDate = lossOf(p.leaveDate);
       const hiredAge = b && p.hireDate ? ageOn(b.birth, p.hireDate) : null;
       const lossAge = b ? ageOn(b.birth, lossDate) : null;
       // 60세 이상에 입사했으면 연금 취득이 없었고, 재직 중 60세가 되면 그때 이미 상실했다
       const pension = !(hiredAge !== null && hiredAge >= 60) && !(lossAge !== null && lossAge > 60);
       if (!pension) notes.push('국민연금은 60세 도달·60세 이후 입사로 취득이 없거나 이미 상실했다고 보아 연금 칸을 비웠습니다.');
       if (lossAge === 60) notes.push('상실일 즈음 만 60세 — 국민연금 60세 도달 상실과 겹치는지 확인해 주세요.');
-      const t = opts.totals?.[p.name];
-      if (!t || t.thisYear === undefined) needs.push(`${p.name}: 해당연도 보수총액(건강·고용·산재)이 없어 칸을 비웠습니다 — 임금대장 합계를 주세요.`);
+      const given = opts.totals?.[p.name];
+      const fromLedger = ledgerTotals[p.name];
+      const t: PayTotals | undefined = given ?? fromLedger;
+      if (given && payTotals) payTotals.byName[p.name] = { ...given, months: [], missingPeriods: [], source: 'given' };
+      if (!t || t.thisYear === undefined) needs.push(`${p.name}: 해당연도 보수총액(건강·고용·산재)이 없어 칸을 비웠습니다 — ${fromLedger?.missingPeriods.length ? `임금대장이 빠진 달(${fromLedger.missingPeriods.join(', ')})을 넣어 주세요.` : '임금대장(ledgers) 또는 합계(totals)를 주세요.'}`);
+      if (fromLedger && !given && fromLedger.thisYear !== undefined && !fromLedger.months.some((m) => m.period.startsWith(lossDate.slice(0, 4)))) notes.push('해당연도 임금대장에 이 사람 줄이 없어 보수총액이 0입니다 — 이름(별칭)을 확인해 주세요.');
+      if (fromLedger && !given && fromLedger.thisYearMonths === 0) notes.push('건강보험 부과 달이 없어(1일이 아닌 입사 후 같은 달 퇴사 등) 건강보험 근무개월수가 0입니다.');
       if (t && t.thisYear !== undefined && t.thisYearMonths === undefined) needs.push(`${p.name}: 건강보험 해당연도 근무개월수가 없습니다.`);
       const d = ymd(lossDate);
       const sameMonthFirst = !!p.hireDate && p.hireDate.endsWith('-01') && p.hireDate.slice(0, 7) === lossDate.slice(0, 7);
@@ -249,7 +274,7 @@ export async function makeInsuranceReport(
       const row: { col: string; value: string | number | null }[] = [
         { col: LOSS.name, value: p.name }, { col: LOSS.rrn, value: p.rrn },
         { col: LOSS.hDate, value: d }, { col: LOSS.hCode, value: cfgVal('healthLossCode', '건강보험 상실부호(healthLossCode)') },
-        { col: LOSS.hThis, value: t?.thisYear ?? null }, { col: LOSS.hThisM, value: t?.thisYearMonths ?? null }, { col: LOSS.hPrev, value: t?.prevYear ?? null }, { col: LOSS.hPrevM, value: t?.prevYearMonths ?? null },
+        { col: LOSS.hThis, value: t?.healthThisYear ?? t?.thisYear ?? null }, { col: LOSS.hThisM, value: t?.thisYearMonths ?? null }, { col: LOSS.hPrev, value: t?.healthPrevYear ?? t?.prevYear ?? null }, { col: LOSS.hPrevM, value: t?.prevYearMonths ?? null },
         { col: LOSS.eDate, value: d }, { col: LOSS.eCode, value: cfgVal('lossReasonCode', '고용보험 상실사유구분코드(lossReasonCode)') }, { col: LOSS.eDetail, value: rep.lossReasonText ?? '' },
         { col: LOSS.eThis, value: t?.thisYear ?? null }, { col: LOSS.ePrev, value: t?.prevYear ?? null },
         { col: LOSS.iDate, value: d }, { col: LOSS.iThis, value: t?.thisYear ?? null }, { col: LOSS.iPrev, value: t?.prevYear ?? null },
@@ -291,5 +316,5 @@ export async function makeInsuranceReport(
     bytes = new Uint8Array(await wb.xlsx.writeBuffer());
   }
   warnings.push({ code: 'NOT_SUBMITTED', message: '신고서 파일만 만들었습니다. 공단 제출(EDI·정보연계센터)은 하지 않았습니다 — 내용을 확인한 뒤 직접 접수해 주세요.' });
-  return { ok: true, kind: opts.kind, bytes, entries, skipped, needs, warnings };
+  return { ok: true, kind: opts.kind, bytes, entries, skipped, needs, warnings, ...(payTotals ? { payTotals } : {}) };
 }
