@@ -161,7 +161,6 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   // 보이는 기본 프리셋(editorial·consulting)만 — 결론 제목(입력에서 센 수) · 대책 뒤 점수 · 특수 장. 숨김 프리셋·미지정은 빈 값(출력 그대로)
   const cd = isConclusionDesign(D);
   const meetingDay = s.actualMeetingDate ?? s.meetingDate ?? s.basisDate;
-  // 보이는 기본 프리셋의 머리줄 회의일은 회의일 장과 같은 판정(실제 → 예정, 기준일은 쓰지 않음). 숨김·미지정은 종전 그대로
   const metaLine = `위험성평가 회의 결과 안내  ·  ${s.cycle}  ·  ${cd ? meetingDateOf(s).meta : `회의 ${meetingDay}`}`;
   const footLeft = `${s.site}  ·  위험성평가 결과 공유`;
   const footRight = (no: number) => `데이터 기준 ${s.basisDate} · 확정 v${(s.status as { version: number }).version} · ${BROADCAST_TEMPLATE_VERSION}   ${no}`;

@@ -12,6 +12,7 @@ import { REVIEW_PROTOCOL_VERSION, joinParagraphs, makeReview, type LegacyReviewB
 import { createEditorRunner } from '@/lib/toego/editor-runner';
 import ReviewPanel from './ReviewPanel';
 import type { HwpKind } from '@/lib/hwp/hwp-doc';
+import { allowedHosts, parseOpenLink, stripOpenLink, type OpenLink } from '@/lib/hwp/open-link';
 
 /** public/hwp-editor/ 의 편집기(rhwp-studio). 같은 출처라 next.config 의 SAMEORIGIN 헤더로 iframe 에 뜬다 */
 const STUDIO_URL = `/hwp-editor/index.${studioVersion}.html?chrome=embed&lang=ko`;
@@ -92,23 +93,31 @@ export default function HwpEditorClient() {
     return editorRef.current;
   };
 
-  const openDocument = async (file: File | 'blank') => {
+  /** file: 고른 파일, 'blank': 새 문서, OpenLink: 문서 도구가 준 「편집기에서 열기」 링크(서명된 내려받기 주소) */
+  const openDocument = async (file: File | 'blank' | OpenLink) => {
     setMsg(null);
     setBusy(editorRef.current ? 'open' : 'engine');
+    const fromLink = typeof file === 'object' && 'url' in file;
     try {
-      const { sniffKind, hasViewText, MAX_EDIT_BYTES } = await import('@/lib/hwp/hwp-doc');
+      const { sniffKind, hasViewText, editLimitBytesHere, tooBigMessage } = await import('@/lib/hwp/hwp-doc');
+      const limit = editLimitBytesHere();
       let bytes: Uint8Array;
-      const fileName = file === 'blank' ? NEW_DOCUMENT_NAME : file.name;
+      let fileName = file === 'blank' ? NEW_DOCUMENT_NAME : file.name;
       if (file === 'blank') {
         const template = await fetch('/hwp-editor/blank.hwpx');
         if (!template.ok) throw new Error('새 문서를 열지 못했습니다. 다시 시도해 주세요.');
         bytes = new Uint8Array(await template.arrayBuffer());
+      } else if (fromLink) {
+        const { fetchLinkBytes } = await import('@/lib/hwp/open-link');
+        bytes = await fetchLinkBytes(file.url, limit, tooBigMessage(limit));
       } else {
-        if (file.size > MAX_EDIT_BYTES) throw new Error('파일은 20MB 이하만 엽니다');
+        if (file.size > limit) throw new Error(tooBigMessage(limit));
         bytes = new Uint8Array(await file.arrayBuffer());
       }
       const k = sniffKind(bytes);
       if (!k) throw new Error('한글(hwp·hwpx) 파일 형식이 아닙니다');
+      // 링크에 이름이 없거나 확장자가 맞지 않으면 파일 형식으로 이름을 붙인다
+      if (fromLink && !fileName.toLowerCase().endsWith(`.${k}`)) fileName = `링크로 받은 문서.${k}`;
       const viewText = hasViewText(bytes);
 
       const editor = await getEditor();
@@ -117,8 +126,9 @@ export default function HwpEditorClient() {
         if (ctx.isDirty && !window.confirm('지금 문서에 저장하지 않은 수정이 있습니다. 버리고 다른 문서를 열까요?')) return;
       }
       setBusy('open');
-      // 원본 바이트는 넘기지 않고 사본을 넘긴다 — 원본 파일은 그대로다
-      const r = await editor.loadFile(bytes.slice(), fileName, { skipUnsavedGuard: true });
+      // @rhwp/editor 의 전달 모듈이 사본을 떠서 넘기므로 여기서는 더 복사하지 않는다(큰 파일에서 메모리 한 벌을 아낀다).
+      // 고른 파일 자체는 바뀌지 않는다
+      const r = await editor.loadFile(bytes, fileName, { skipUnsavedGuard: true });
       recordBrowserToolUsage('hwp-editor', 'ok');
       setDocumentVersion(n => n + 1);
       setGenre('general');
@@ -126,7 +136,8 @@ export default function HwpEditorClient() {
       setName(fileName); setKind(k); setPageCount(r.pageCount); setBlocked(viewText);
       setMsg(viewText
         ? { kind: 'error', text: `${fileName} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 이 형식의 기록을 다시 쓰지 못해 한글이 저장본을 거부하기 때문입니다. 보기와 글자 복사만 됩니다` }
-        : { kind: 'info', text: file === 'blank' ? '새 문서를 열었습니다. 본문을 누르고 글을 붙여 넣으세요.' : `${fileName} — ${r.pageCount}쪽을 열었습니다. 편집기 안을 눌러 고치세요` });
+        : { kind: 'info', text: file === 'blank' ? '새 문서를 열었습니다. 본문을 누르고 글을 붙여 넣으세요.'
+          : `${fileName} — ${r.pageCount}쪽을 열었습니다${fromLink ? '(링크로 받은 사본)' : ''}. 편집기 안을 눌러 고치세요` });
       const frame = editor.element.contentWindow as (Window & { llgReviewV2?: ReviewBridge; llgReview?: LegacyReviewBridge }) | null;
       const modern = frame?.llgReviewV2;
       if (modern && modern.protocolVersion === REVIEW_PROTOCOL_VERSION) {
@@ -150,6 +161,17 @@ export default function HwpEditorClient() {
       setMsg({ kind: 'error', text: e instanceof Error && e.message ? e.message : '문서를 열지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다' });
     } finally { setBusy(''); }
   };
+
+  // 「편집기에서 열기」 링크로 들어왔으면 바로 연다. 서명 주소는 주소창에서 먼저 지운다
+  useEffect(() => {
+    const parsed = parseOpenLink(window.location.hash, allowedHosts(process.env.NEXT_PUBLIC_HWP_OPEN_HOSTS));
+    if (!parsed) return;
+    stripOpenLink(window.location, window.history);
+    if (parsed.ok) void openDocument(parsed.link);
+    else setMsg({ kind: 'error', text: parsed.error });
+    // 처음 한 번만 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onSave = async (target: HwpKind) => {
     if (!editorRef.current || blocked) return;

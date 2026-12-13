@@ -1,0 +1,46 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+ ❯ tests/unit/k-labor-office.test.ts (70 tests | 1 failed | 69 skipped) 36ms
+   × preserves meeting facts through the four MCP snapshot schemas 33ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/k-labor-office.test.ts > preserves meeting facts through the four MCP snapshot schemas
+AssertionError: make_meeting_pptx: expected { site: '현장', cycle: '1', …(6) } to deeply equal { site: '현장', cycle: '1', …(6) }
+
+- Expected
++ Received
+
+@@ -4,11 +4,10 @@
+        {
+          "participantCount": 0,
+          "role": "운전원",
+        },
+      ],
+-     "workerRepresentativeParticipated": null,
+    },
+    "basisDate": "2026-11-20",
+    "cycle": "1",
+    "hazards": [
+      {
+
+ ❯ tests/unit/k-labor-office.test.ts:72:40
+     70|     const cfg = cfgs.get(tool) as Cfg & { inputSchema: { snapshot: { p…
+     71|     const schema = cfg.inputSchema.snapshot;
+     72|     expect(schema.parse(sample), tool).toEqual(sample);
+       |                                        ^
+     73|     expect(schema.safeParse({ ...sample, attendees: { actual: [{ role:…
+     74|   }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 69 skipped (70)
+   Start at  22:54:32
+   Duration  8.15s (transform 2.31s, setup 0ms, import 7.03s, tests 36ms, environment 0ms)
+

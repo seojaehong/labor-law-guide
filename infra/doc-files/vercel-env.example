@@ -1,0 +1,23 @@
+# 원격 파일 도구(Vercel labor-law-guide, Production). 아래가 모두 있어야 /api/mcp/files 가 켜진다.
+# 실제 비밀값은 Vercel 환경변수에만 넣는다 — 이 파일에 쓰지 않는다. 이름별 설명은 README.md 4절.
+# 주석은 값 옆에 붙이지 않는다(그대로 붙여 넣으면 값에 섞인다).
+
+# 32자 이상 무작위(openssl rand -base64 48)
+MCP_OAUTH_SECRET=
+# 로그인 허용 이메일, 쉼표로. '@회사.kr' 은 그 도메인 전체. 비우면 아무도 로그인 못 한다
+DOC_FILES_ALLOWED_EMAILS=
+DOC_FILES_BUCKET=k-labor-docs-752308549009-apne2
+DOC_FILES_REGION=ap-northeast-2
+# 편집기가 링크로 열어도 되는 저장소 호스트. 빌드 때 들어가므로 넣은 뒤 재배포
+NEXT_PUBLIC_HWP_OPEN_HOSTS=k-labor-docs-752308549009-apne2.s3.ap-northeast-2.amazonaws.com
+# 서울 Lambda 함수 URL(끝 / 없이)과 작업자 CONVERT_TOKEN 과 같은 값
+DOC_WORKER_URL=
+DOC_WORKER_TOKEN=
+# RESEND_API_KEY, CRON_SECRET 는 이미 있다
+
+# 자격 증명 — 둘 중 하나만
+# 방식 1(권장): Vercel OIDC 로 맡는 IAM 역할 = 스택 출력 RoleArn
+DOC_FILES_ROLE_ARN=
+# 방식 2: IAM 사용자 접근 키(방식 1을 쓰면 넣지 않는다)
+# DOC_FILES_ACCESS_KEY_ID=
+# DOC_FILES_SECRET_ACCESS_KEY=

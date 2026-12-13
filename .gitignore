@@ -89,6 +89,9 @@ artifacts/
 
 # convert-worker (도커 빌드 안에서만 설치)
 /tools/convert-worker/node_modules/
+# 배포 때 tools/k-labor/dist 에서 복사해 넣는 묶음
+/tools/convert-worker/office/
+/tools/convert-worker/files/
 # 퇴고 체험 브라우저 묶음(scripts/build-toego-browser.mjs 가 predev·prebuild 때 엔진에서 만든다)
 /src/lib/toego/engine.bundle.mjs
 /public/toego-editor-worker.js

@@ -63,6 +63,8 @@ export interface ListCol {
    * 그 칸 글이 앞 행에서 끝났고 나눈 줄 수 안에 들 때만, 아니면 「(이어서)」만. 없으면 이어지는 행의 이 칸은 비운다(종전)
    */
   carry?: boolean;
+  /** Repeat the identifying value on each fragment of a hazard review row. */
+  repeat?: boolean;
 }
 export interface ListCell {
   text: string;
@@ -308,6 +310,29 @@ export class DeckWorkloadError extends Error {
   readonly code = 'WORKLOAD_TOO_LARGE' as const;
 }
 
+/** Split cells to a common line budget, preserving the row identity in both table renderers. */
+export function splitRowAtLines(spec: ListSpec, row: ListRow, per: number[], maxLines: number, context = spec.code): ListRow[] {
+  const out: ListRow[] = [];
+  const rest = row.cells.map(c => c.text);
+  do {
+    if (out.length >= MAX_SPLIT_ROWS) throw new DeckWorkloadError(`${context}: ${shortId(row.id)} 한 행의 글이 ${MAX_SPLIT_ROWS}행으로 나눠도 다 들지 않는다 — 일부만 싣지 않고 멈췄다, 입력에서 줄여 주세요`);
+    const cells = row.cells.map((c, i) => {
+      if (out.length && !rest[i]) {
+        if (spec.cols[i].repeat) return out[0].cells[i];
+        if (spec.cols[i].carry) {
+          const label = `${c.text} ${CARRY_MARK}`;
+          return { ...c, text: takeLines(label, per[i], maxLines)[1] ? CARRY_MARK : label };
+        }
+      }
+      const [text, remaining] = takeLines(rest[i], per[i], maxLines);
+      rest[i] = remaining;
+      return { ...c, text };
+    });
+    out.push({ id: row.id, cells });
+  } while (rest.some(Boolean));
+  return out;
+}
+
 /**
  * 한 행만으로 본문 높이(roomPx)를 넘는 행 — 칸마다 글을 본문 높이에 드는 줄 수만큼씩 잘라(낱말 경계) 여러 행으로 나눈다.
  * 나눈 행은 같은 id 이고(근거 anchor 그대로), 다 실은 칸은 빈 글이다. 이으면 원문 — 말줄임 없음. 나눌 수 없으면 [row] 그대로.
@@ -320,23 +345,7 @@ export function splitTallRow(d: DeckDesign, s: DesignScale, spec: ListSpec, row:
   const per = spec.cols.map((_, i) => capacityOf(s.x(L.textW[i]), s.pt(m.px), 1));
   // 줄 수를 줄이면 행이 더 늘어난다 — 처음(가장 큰 줄 수)에 상한을 넘으면 어느 줄 수로도 다 싣지 못한다
   for (let maxLines = Math.max(1, Math.floor(roomPx / (LINE_H * m.px))); maxLines >= 1; maxLines--) {
-    const out: ListRow[] = [];
-    const rest = row.cells.map((c) => c.text);
-    while (rest.some((t) => t)) {
-      if (out.length >= MAX_SPLIT_ROWS) throw new DeckWorkloadError(`${spec.code}(${d.id}): ${shortId(row.id)} 한 행의 글이 ${MAX_SPLIT_ROWS}행으로 나눠도 다 들지 않는다 — 일부만 싣지 않고 멈췄다, 입력에서 줄여 주세요`);
-      const cont = out.length > 0;
-      const cells = row.cells.map((c, i) => {
-        // carry 칸 — 앞 행에서 글이 끝났으면 원문 + 「(이어서)」(줄 수 안에 들 때), 아니면 「(이어서)」만
-        if (cont && spec.cols[i]?.carry && !rest[i]) {
-          const label = `${c.text} ${CARRY_MARK}`;
-          return { ...c, text: takeLines(label, per[i], maxLines)[1] ? CARRY_MARK : label };
-        }
-        const [h, r] = takeLines(rest[i], per[i], maxLines);
-        rest[i] = r;
-        return { ...c, text: h };
-      });
-      out.push({ id: row.id, cells });
-    }
+    const out = splitRowAtLines(spec, row, per, maxLines, `${spec.code}(${d.id})`);
     if (out.every((r) => listLayout(d, s, spec, [r]).total <= roomPx)) return out;
   }
   return [row];
