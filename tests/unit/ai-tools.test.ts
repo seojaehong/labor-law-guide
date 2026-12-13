@@ -94,7 +94,8 @@ describe('AI 연결 도구 목록', () => {
     expect(fs.readFileSync('tools/k-labor/server.mjs', 'utf8')).toContain(`const VERSION = '${pkg.version}';`);
     expect(srv.packages).toHaveLength(1);
     expect(srv.packages[0]).toMatchObject({ registryType: 'npm', identifier: p.npm, version: pkg.version, transport: { type: 'stdio' } });
-    expect(srv.remotes).toBeUndefined();
+    // 원격판은 /api/mcp/mcp 하나(무인증). 레지스트리에도 같은 주소를 알린다 — server-card 와 같은 값
+    expect(srv.remotes).toEqual([{ type: 'streamable-http', url: p.remote }]);
   });
 
   it('server-card.json 은 목록에서 만든 것과 같다', () => {

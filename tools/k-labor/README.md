@@ -1,9 +1,37 @@
 # k-labor — 노동 업무 도구 (Korea Labor Tools)
 
-4대보험 신고서·근로계약서·노동 계산기·취업규칙 점검을 [일의 무늬](https://yellowenvelope.kr)가 만든 그대로 **내 PC 의 AI(Claude Code·Claude Desktop 등)** 에서 쓰도록 한 패키지로 묶은 로컬 MCP 서버입니다.
+급여·퇴직금·연차·세금 계산, 근로계약서·취업규칙 점검, 4대보험 신고서와 노사협의회 서류를 **AI 대화에서 바로** 쓰는 MCP 서버입니다. [일의 무늬](https://yellowenvelope.kr)가 사이트의 계산·점검 도구에 쓰는 엔진을 그대로 묶었습니다.
 도구는 **묶음(group)** 단위로 들어 있고, 필요한 묶음만 켤 수 있습니다. 묶음은 앞으로 늘어납니다.
 
 npm [`k-labor`](https://www.npmjs.com/package/k-labor) · 공식 MCP 레지스트리 이름 `io.github.seojaehong/k-labor` · 도구 안내 https://yellowenvelope.kr/ai-tools
+
+### 이런 분께, 이런 질문에
+
+| 누가 | 이렇게 물어보세요 |
+|---|---|
+| 급여·인사 담당자 | 「이번 달 중간에 퇴사한 직원 월급 일할계산 해 줘」 · 「퇴직금이랑 퇴직소득세 같이 계산해 줘」 |
+| 작은 회사 사업주 | 「우리 회사 상시 근로자 수가 몇 명이고, 그 규모에서 지켜야 할 의무가 뭐야?」 · 「이 근로계약서에 빠진 항목 점검해 줘」 |
+| 노무 실무자 | 「취업규칙 최종 개정일 뒤에 시행된 법 개정 중 반영 안 된 것 찾아 줘」 · 「노사협의회 근로자위원 선거 서류 만들어 줘」 |
+| 일하는 사람 | 「시급 10,500원이면 최저임금 넘어?」 · 「남은 연차 수당 얼마야?」 |
+
+같은 계산을 AI 없이 하려면 [일의 무늬 계산·점검 도구](https://yellowenvelope.kr/tools)에서 바로 쓸 수 있습니다.
+
+### In English
+
+k-labor brings Korean labor law tools into your AI assistant: prorated monthly pay, severance and retirement income tax, annual leave and leave pay, minimum wage checks, regular-worker headcount and employer duties, employment contract review, work-rules revisions against current law, NHIS (4대보험) report forms and labor-management council paperwork. It is built for HR and payroll staff, small-business owners and labor practitioners in Korea. Tool output is in Korean. Use it locally with `npx -y k-labor mcp`, or connect without installing at `https://yellowenvelope.kr/api/mcp/mcp` (see below). Guide: https://yellowenvelope.kr/ai-tools
+
+---
+
+## 🌐 설치 없이 주소로 연결 (원격)
+
+```
+https://yellowenvelope.kr/api/mcp/mcp
+```
+
+- **claude.ai** — 설정 → 커넥터 → 커스텀 커넥터 추가에 위 주소를 넣습니다. 토큰·로그인이 없습니다.
+- **Claude Code** — `claude mcp add --transport http k-labor https://yellowenvelope.kr/api/mcp/mcp`
+- 원격판에는 이 PC 의 파일을 읽거나 쓰지 않고 이름·주민등록번호 칸이 없는 도구만 있습니다: 계산기(`calc`, 육아기 단축 급여 제외)·`leave`·`tax`·`duties`·근로계약서 설계·점검·노사협의회 확인 두 가지·서식 목록·오피스 문서(base64). 4대보험 신고서·취업규칙 점검·파일을 쓰는 도구는 아래 PC 설치판에서 씁니다.
+- 입력은 서버로 전송되지만 저장하지 않습니다.
 
 ---
 
