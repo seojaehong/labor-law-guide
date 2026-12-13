@@ -9,12 +9,13 @@
 // 무거운 일은 서울 Lambda 작업자(convert-worker /jobs)가 하고, 이 파일은 서명 주소만 만든다. 같은 엔진(doc-jobs)이라 PC 판과 결과 바이트가 같다.
 // ★ 사람마다 저장 칸이 다르다(files/<로그인 식별자 해시>/…). 다른 사람의 fileId 로는 내 칸에 닿지 않는다.
 // ★ 고객 파일 이름은 키에 넣지 않는다. 형식(확장자)만 fileId 끝에 붙는다.
-// ★ 보관 1시간 — 올릴 때마다 그 사람 칸을 쓸고, 하루 한 번 크론이 전체를, 버킷 수명 규칙(1일)이 안전망으로 지운다.
+// ★ 보관 — 1시간이 지난 파일부터 지우고, 늦어도 하루 안에 모두 지운다. 지우는 때: 올릴 때마다 그 사람 칸을 쓸고,
+//   하루 한 번 크론이 전체를, 버킷 수명 규칙(모든 객체 1일 만료)이 상한으로. 그래서 「1시간 뒤 바로 지운다」고 약속하지 않는다.
 // ★ 주민등록번호 모양 입력은 작업자(doc-jobs)가 거절한다. 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 쓰지 않는다.
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { mask, toolFailure } from './common.mjs';
-import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
+import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, RETENTION_MAX_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
 import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
 import { COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts, pickMismatches } from './replace-counts.mjs';
@@ -147,7 +148,7 @@ export function registerRemoteFiles(server, ctx) {
       description:
         `한글(hwp·hwpx)·워드·파워포인트·엑셀·pdf 를 올릴 서명 링크를 준다. 받은 uploadUrl 로 파일 바이트를 HTTP PUT 하고(headers 그대로), ` +
         `끝나면 fileId 로 doc_read·doc_replace 를 부른다. 예: curl -X PUT -H "content-length: <bytes>" --data-binary @파일 "<uploadUrl>". ` +
-        `bytes 는 파일 크기와 정확히 같아야 올라간다. 상한 ${MB(maxUpload)}, 링크 ${UPLOAD_TTL_SEC / 60}분, 파일 보관 ${RESULT_RETENTION_SEC / 60}분. ` +
+        `bytes 는 파일 크기와 정확히 같아야 올라간다. 상한 ${MB(maxUpload)}, 링크 ${UPLOAD_TTL_SEC / 60}분, 파일은 ${RESULT_RETENTION_SEC / 60}분 동안 보관을 약속하고 그 뒤로 지우며, 늦어도 ${RETENTION_MAX_SEC / 3600}시간 안에 모두 지워진다. ` +
         '파일은 서울 리전 비공개 저장소에 로그인한 사람별 칸으로 들어가고 다른 사람은 열 수 없다.',
       inputSchema: {
         name: z.string().min(1).max(200).describe('파일 이름(확장자로 형식을 정한다: .hwp .hwpx .docx .pptx .xlsx .pdf)'),
@@ -161,7 +162,7 @@ export function registerRemoteFiles(server, ctx) {
       if (a.bytes > maxUpload) return fail(`${MB(maxUpload)} 를 넘는 파일은 받지 않습니다.`);
       const fileId = newId(kind);
       const s = scope();
-      // 이 사람 칸의 오래된 파일을 먼저 지운다(크론이 하루 한 번이라 1시간 보관을 여기서 지킨다). 실패해도 올림은 막지 않는다.
+      // 이 사람 칸의 1시간 지난 파일을 먼저 지운다(크론은 하루 한 번). 실패해도 올림은 막지 않는다.
       if (ctx.storage.sweep) await ctx.storage.sweep(`files/${s}/`, RESULT_RETENTION_SEC).catch(() => {});
       const put = await ctx.storage.signPut(keyOf(s, fileId), { ttlSec: UPLOAD_TTL_SEC, bytes: a.bytes });
       return out({
@@ -266,7 +267,7 @@ export function registerRemoteFiles(server, ctx) {
       title: '문서 링크 다시 받기',
       description:
         `올린 파일·결과 파일(fileId)의 내려받기 링크(${DOWNLOAD_TTL_SEC / 60}분)를 다시 준다. 한글이면 일의 무늬 편집기 링크도 준다. ` +
-        `파일은 ${RESULT_RETENTION_SEC / 60}분 뒤 지워진다.`,
+        `보관은 ${RESULT_RETENTION_SEC / 60}분까지 약속하고, 그 뒤로 지우며 늦어도 ${RETENTION_MAX_SEC / 3600}시간 안에 모두 지워진다.`,
       inputSchema: {
         fileId: z.string().max(80).describe('fileId 또는 resultFileId'),
         name: z.string().max(200).optional().describe('내려받을 때 붙일 이름'),
