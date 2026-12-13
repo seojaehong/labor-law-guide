@@ -1,6 +1,7 @@
 import { publicMetadata } from '@/lib/public-metadata';
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
+import { notFound } from 'next/navigation';
 import { supabaseServer } from '@/lib/supabase-server';
 
 import { SITE_URL } from '@/lib/constants';
@@ -23,6 +24,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category } = await params;
   const decoded = decodeURIComponent(category);
+  if (!BLOG_CATEGORIES.includes(decoded)) notFound();
 
   return publicMetadata({
     title: `${decoded} — 글`,
@@ -86,6 +88,8 @@ export default async function BlogCategoryPage({
 }: { params: Promise<{ category: string }>; searchParams: Promise<{ page?: string }> }) {
   const { category } = await params;
   const decoded = decodeURIComponent(category);
+  // 목록에 없는 카테고리는 빈 페이지를 200으로 돌려주던 soft-404였다 — 404로 돌린다.
+  if (!BLOG_CATEGORIES.includes(decoded)) notFound();
   const page = Math.max(1, parseInt((await searchParams).page || '1', 10) || 1);
 
   const { articles, total } = await getCategoryPage(decoded, page);
