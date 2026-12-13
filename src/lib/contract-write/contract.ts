@@ -385,6 +385,8 @@ export function reviewWritten(form: WriteForm, design: DesignResult): WrittenRev
     .filter((f) => {
       // 1주 15시간 미만은 주휴일 자체가 없어 「특정했는가」를 물을 수 없다 — 작성 단계라 해당 없음(근로기준법 제18조 제3항)
       if (f.rule_code === 'REST-DAY' && f.status === 'needs_data' && under15) return false;
+      // 작성 폼은 나이를 묻지 않고 성인 계약만 만든다 — 연소자 여부 「미기재」(#428 에서 미상과 아님을 가른 것)는 손볼 항목이 아니다
+      if (f.rule_code === 'MINOR-WORKER' && f.status === 'needs_data') return false;
       if (f.rule_code === 'FIXED-TERM-2Y' && f.status === 'risk') return true;
       return f.status === 'violation' || f.status === 'needs_data' || (f.status === 'risk' && f.severity !== 'minor' && f.severity !== 'info');
     })
