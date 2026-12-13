@@ -1,0 +1,12 @@
+{
+  "CORSRules": [
+    {
+      "ID": "hwp-editor-get",
+      "AllowedOrigins": ["https://yellowenvelope.kr"],
+      "AllowedMethods": ["GET", "HEAD"],
+      "AllowedHeaders": ["*"],
+      "ExposeHeaders": ["Content-Length", "Content-Type", "ETag"],
+      "MaxAgeSeconds": 600
+    }
+  ]
+}

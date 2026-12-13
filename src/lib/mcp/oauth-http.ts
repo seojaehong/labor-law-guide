@@ -27,7 +27,7 @@ export function loginPage({ step, request, challenge, clientName, message }: {
       ? `${who}${note}<form method="post" action="/api/oauth/authorize">${hidden('req', request)}
           <label for="email">이메일</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254">
           <button type="submit">로그인 코드 받기</button></form>
-          <p class="fine">올린 파일은 서울 리전 비공개 저장소에 로그인한 사람별로 두고 1시간 뒤 지웁니다.</p>`
+          <p class="fine">올린 파일은 서울 리전 비공개 저장소에 로그인한 사람별로 두고, 1시간이 지나면 지우기 시작해 늦어도 하루 안에 모두 지웁니다.</p>`
       : `${who}${note}<form method="post" action="/api/oauth/authorize">${hidden('req', request)}${hidden('ch', challenge)}
           <label for="code">메일로 받은 6자리 코드</label><input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required maxlength="6">
           <button type="submit">확인</button></form>`;

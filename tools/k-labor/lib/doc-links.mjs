@@ -6,7 +6,7 @@
 //   편집기 링크의 `#name=` 에만 쓴다.
 // - 편집기 링크는 서명 주소를 `#` 뒤에 넣는다 — 브라우저가 사이트 서버로 보내지 않아 접속 기록·Referer 에 남지 않고,
 //   편집기는 읽자마자 주소창에서 지운다(src/lib/hwp/open-link.ts).
-// - 결과 파일은 보관 시간(1시간)이 지나면 지운다. 그 안에는 같은 resultFileId 로 링크를 다시 받을 수 있다.
+// - 결과 파일은 보관 시간(1시간)이 지나면 지우기 시작한다(늦어도 버킷 수명 규칙 1일 안에 모두). 1시간 안에는 같은 resultFileId 로 링크를 다시 받을 수 있다.
 // - 편집기가 열 수 있는 크기(데스크톱 64MB, 휴대폰 32MB — src/lib/hwp/limits.ts)를 넘으면 편집기 링크를 주지 않는다.
 //
 // 서명은 저장소에 따라 다르므로 StorageAdapter.signGet 을 받는다(설계 §8-1: S3 서울 / Supabase 서울 / 지금 Supabase).
@@ -17,6 +17,8 @@ import { MAX_EDIT_BYTES, MAX_EDIT_BYTES_SMALL } from '@/lib/hwp/limits';
 export const DOWNLOAD_TTL_SEC = 10 * 60;
 export const EDITOR_TTL_SEC = 15 * 60;
 export const RESULT_RETENTION_SEC = 60 * 60;
+/** 늦어도 이 안에는 지워진다 — S3 버킷 수명 규칙(모든 객체 1일 만료). 앱 청소(올릴 때·하루 한 번 크론)가 못 지운 것의 상한 */
+export const RETENTION_MAX_SEC = 24 * 60 * 60;
 export const EDITOR_PATH = '/hwp-editor';
 const HANGUL = new Set(['hwp', 'hwpx']);
 

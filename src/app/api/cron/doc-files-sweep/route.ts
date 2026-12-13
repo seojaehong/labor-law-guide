@@ -1,4 +1,5 @@
-// 원격 파일 도구의 보관 시간(1시간)이 지난 파일을 지운다. Vercel 크론이 부른다(vercel.json). 버킷 수명 규칙(1일)은 이것이 멈췄을 때의 안전망.
+// 원격 파일 도구의 보관 시간(1시간)이 지난 파일을 지운다. Vercel 크론이 하루 한 번 부른다(vercel.json — Hobby 요금제는 하루 한 번까지).
+// 버킷 수명 규칙(모든 객체 1일 만료)이 상한이라, 크론이 멈춰도 늦어도 하루 안에는 지워진다. Pro 요금제면 매시("0 * * * *")로 바꿔 1시간에 가깝게 지울 수 있다.
 import { NextResponse } from 'next/server';
 import { docFilesConfig, noteOidcToken } from '@/lib/mcp/doc-files';
 import { RESULT_RETENTION_SEC } from '../../../../../tools/k-labor/lib/doc-links.mjs';
