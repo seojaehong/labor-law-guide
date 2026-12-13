@@ -11,6 +11,19 @@ npm [`k-labor`](https://www.npmjs.com/package/k-labor) · 공식 MCP 레지스�
 
 Node.js 20 이상만 있으면 됩니다.
 
+### 다른 AI 에이전트 앱에 붙이기 (`setup`)
+
+쓰는 앱 이름을 주면 붙여 넣을 명령·설정을 보여 줍니다(사이트 /ai-tools 와 같은 자료). 설정 파일은 바꾸지 않습니다.
+
+```sh
+npx -y k-labor setup                    # 앱 목록
+npx -y k-labor setup hermes             # Hermes Agent(에르메스) — 문서 도구 주소(로그인)
+npx -y k-labor setup openclaw --local   # PC 설치판(npx)으로
+npx -y k-labor setup 듀엣                # 한글 이름·dots 같은 별칭도 됩니다
+```
+
+앱: Claude(웹·데스크톱·휴대폰) · ChatGPT(dots) · Claude Code · Cursor · VS Code · Codex CLI · Claude Duet · Hermes Agent · OpenClaw · Meta Muse, 시험 전: Goose · Gemini CLI · Windsurf · Cline · Zed. 앱마다 한글 미리보기가 보이는 모양은 `docs/office/agent-apps-preview-261212.md` 에 있습니다.
+
 ### Claude Code
 
 ```bash
@@ -298,7 +311,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 |---|---|
 | `doc_import` | `path`(이 PC·채팅 첨부 경로) · `url`(https, 서명 링크 포함) · `base64`(메일·드라이브 커넥터가 준 내용) 중 하나를 받아 작업 폴더(`K_LABOR_WORKDIR`, 없으면 `./k-labor-work`)에 둡니다. 형식은 확장자가 아니라 내용으로 가립니다. 64MB 까지 |
 | `doc_read` | hwp·hwpx·pdf(kordoc), docx·pptx·xlsx(저장소 오피스 엔진)를 마크다운 파일로. 본문은 응답에 싣지 않습니다 |
-| `doc_preview` | 쪽마다 PNG(한 번에 20쪽). 한글 = rhwp 조판 + `@napi-rs/canvas`, pdf = pdf.js, 오피스 = 이 PC 에 LibreOffice 가 있을 때 pdf 로 바꿔서 |
+| `doc_preview` | 쪽마다 PNG(한 번에 20쪽). 한글 = rhwp 조판 + `@napi-rs/canvas`, pdf = pdf.js, 오피스 = 이 PC 에 LibreOffice 가 있을 때 pdf 로 바꿔서. `images: n` 을 주면 앞 n 쪽(최대 4, 합쳐 약 900KB)을 결과에 그림으로도 실어 대화 화면에서 바로 봅니다(기본 0) |
 | `doc_pdf` | 한글(hwp·hwpx)을 쪽 그대로 그린 보기용 pdf. 한글 파일을 못 여는 화면에서 보여 줄 때만 씁니다(글꼴이 바뀐 근사본이고, 그 사실을 pdf 문서 정보에 남김). `doc_replace` 에 `previewPdf:true` 를 주면 결과 옆에 같이 씁니다 |
 | `doc_replace` | 모든 자리 찾아 바꾸기(표 안 포함) + 글자색 한꺼번에 바꾸기(`recolor: {from:["#FF0000","#00B050"]}` 또는 `{allNonBlack:true}` → 검정). hwp 는 형식 변환 없이 hwp 그대로 바로 고칩니다(글자 모양 색·문단 글자만 바꾸고 다른 흐름은 바이트 그대로, 고치기 전후 쪽 수를 `pages` 로 알림). 바로 고칠 수 없는 hwp(암호·배포용·전자 서명 등)는 hwpx 로 옮겨 고친 뒤 hwp 로 다시 쓰고, 그 사실과 쪽 수·요약정보 변화를 `warnings` 에 적습니다. `saveAs:"hwpx"` 면 hwpx 로 냅니다 |
 

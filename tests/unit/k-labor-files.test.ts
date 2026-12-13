@@ -272,6 +272,16 @@ describe.skipIf(!HAS || !CANVAS)('files — 쪽 그림', () => {
     for (const f of r.files) expect(fs.readFileSync(f).subarray(1, 4).toString('latin1')).toBe('PNG');
     expect(r.note).toMatch(/나눔고딕/);
   });
+  it('images 를 주면 앞쪽 그림이 결과에 실린다(기본은 파일만)', async () => {
+    const t = tools.find((x) => x.name === 'doc_preview')! as unknown as { handler: (a: object) => Promise<{ content: { type: string; data?: string; text?: string }[] }> };
+    const raw = await t.handler({ file: files.hwpx, outDir: p('pages-img'), images: 1 });
+    const imgs = raw.content.filter((c) => c.type === 'image');
+    expect(imgs).toHaveLength(1);
+    expect(Buffer.from(imgs[0].data!, 'base64').subarray(1, 4).toString('latin1')).toBe('PNG');
+    expect(JSON.parse(raw.content[0].text!).shownPages).toEqual([1]);
+    const none = await t.handler({ file: files.hwpx, outDir: p('pages-none') });
+    expect(none.content.some((c) => c.type === 'image')).toBe(false);
+  });
   it('없는 쪽은 거절, 같은 폴더에 다시 그리면 덮어쓰지 않음', async () => {
     expect((await call('doc_preview', { file: files.hwpx, pages: [99] })).error).toMatch(/없는 쪽/);
     expect((await call('doc_preview', { file: files.hwpx, outDir: p('pages') })).ok).toBe(false);
