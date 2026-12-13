@@ -282,7 +282,7 @@ export default function FaqClient({ initialFaqs, categoryCounts, totalCount, ini
                   <button
                     onClick={() => setExpandedId(expandedId === faq.id ? null : faq.id)}
                     aria-expanded={expandedId === faq.id}
-                    aria-controls={expandedId === faq.id ? `faq-answer-${faq.id}` : undefined}
+                    aria-controls={`faq-answer-${faq.id}`}
                     className="flex w-full items-start gap-3 p-5 text-left"
                   >
                     <span className="mt-0.5 shrink-0 text-sm font-bold" style={{ color: 'var(--color-accent)' }}>Q</span>
@@ -306,16 +306,15 @@ export default function FaqClient({ initialFaqs, categoryCounts, totalCount, ini
                       {faq.unified_category}
                     </Link>
                   )}
-                  {expandedId === faq.id && (
-                    <div id={`faq-answer-${faq.id}`} className="border-t px-5 py-4" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--grey-50)' }}>
+                  {/* 답변은 늘 DOM에 두고 hidden으로만 접는다 — 펼칠 때만 그리면 첫 HTML에 답이 없어 검색·AI 답변이 못 읽는다. */}
+                  <div id={`faq-answer-${faq.id}`} hidden={expandedId !== faq.id} className="border-t px-5 py-4" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--grey-50)' }}>
                       <div className="flex gap-3">
                         <span className="mt-0.5 shrink-0 text-sm font-bold" style={{ color: 'var(--color-success-ink)' }}>A</span>
                         <div className="whitespace-pre-line text-[14px] leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
                           {faq.answer}
                         </div>
                       </div>
-                    </div>
-                  )}
+                  </div>
                 </div>
               ))}
             </div>

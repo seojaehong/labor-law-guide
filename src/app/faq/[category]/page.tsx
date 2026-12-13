@@ -1,8 +1,14 @@
 import { publicMetadata } from '@/lib/public-metadata';
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { supabaseServer } from '@/lib/supabase-server';
 import { SITE_URL } from '@/lib/constants';
 import { FAQ_CATEGORIES, slugToCategory, categoryToSlug } from '@/lib/faq-categories';
+
+// 없는 카테고리 주소가 빈 목록으로 200을 돌려주던 soft-404를 막는다.
+function isFaqCategory(cat: string): boolean {
+  return (FAQ_CATEGORIES as readonly string[]).includes(cat);
+}
 import FaqClient from '../FaqClient';
 
 export const revalidate = 3600;
@@ -15,6 +21,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category: slug } = await params;
   const category = slugToCategory(slug);
+  if (!isFaqCategory(category)) notFound();
 
   return publicMetadata({
     title: `${category} FAQ — 노동법 질문과 답변`,
@@ -34,6 +41,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
 export default async function FaqCategoryPage({ params }: { params: Promise<{ category: string }> }) {
   const { category: slug } = await params;
   const category = slugToCategory(slug);
+  if (!isFaqCategory(category)) notFound();
 
   const [faqResult, countResult] = await Promise.all([
     supabaseServer.rpc('get_faq_by_category', {

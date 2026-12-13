@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { PENDING_TOOLS } from '@/content/tools-registry'
+import { FAQ_CATEGORIES } from '@/lib/faq-categories'
+import { isBlogCategory } from '@/lib/blog-categories'
 
 const ASSET_FILE_REGEX = /\.[^/]+$/
 
@@ -40,6 +42,22 @@ const LEGACY_CATEGORY_TO_REASON: Record<string, string> = {
   probation: 'probation',                     // 수습해고
   embezzlement: 'embezzlement',               // 횡령/배임
   discrimination: 'discrimination',           // 차별시정
+}
+
+// 없는 FAQ·글 카테고리 주소(/faq/없는값, /blog/category/없는값)를 404 로 끊는다(2026-12-13).
+// 페이지의 notFound() 는 메타데이터가 스트리밍되면서 응답이 200 + noindex 로 나간다(미리보기 실측).
+// 목록이 정해져 있으니 여기서 판정한다. 잘못된 퍼센트 인코딩도 없는 주소로 본다.
+function isUnknownCategoryPath(pathname: string): boolean {
+  const m = pathname.replace(/\/+$/, '').match(/^\/(faq|blog\/category)\/([^/]+)$/)
+  if (!m) return false
+  let value: string
+  try {
+    value = decodeURIComponent(m[2])
+  } catch {
+    return true
+  }
+  if (m[1] === 'faq') return !(FAQ_CATEGORIES as readonly string[]).includes(value)
+  return !isBlogCategory(value)
 }
 
 export function middleware(request: NextRequest) {
@@ -93,6 +111,16 @@ export function middleware(request: NextRequest) {
       status: 404,
       headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
     })
+  }
+
+  if (isUnknownCategoryPath(pathname)) {
+    // 없는 경로로 넘겨 사이트의 404 화면을 그대로 쓴다(상태도 404).
+    const target = request.nextUrl.clone()
+    target.pathname = '/__unknown-category'
+    target.search = ''
+    const response = NextResponse.rewrite(target, { status: 404 })
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return response
   }
 
   // Markdown content negotiation: rewrite to dedicated markdown renderer.
