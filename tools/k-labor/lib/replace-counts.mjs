@@ -72,6 +72,19 @@ export function countMismatches(replacements = [], counts, crossRun = []) {
   return out;
 }
 
+/** 작업자가 보낸 불일치 목록에서 정한 칸만 남긴다 — 문서 본문 같은 다른 칸은 넘기지 않는다 */
+export function pickMismatches(list) {
+  if (!Array.isArray(list)) return [];
+  const num = (n) => (Number.isSafeInteger(n) ? n : null);
+  return list.slice(0, 1000).map((m) => ({
+    find: typeof m?.find === 'string' ? m.find : '',
+    expected: num(m?.expected),
+    found: num(m?.found),
+    replaced: num(m?.replaced),
+    ...(num(m?.crossRun) ? { crossRun: num(m.crossRun) } : {}),
+  }));
+}
+
 const short = (s) => {
   const t = String(s ?? '');
   return t.length > 40 ? `${t.slice(0, 40)}…` : t;

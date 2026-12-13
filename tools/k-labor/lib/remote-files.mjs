@@ -17,7 +17,7 @@ import { mask, toolFailure } from './common.mjs';
 import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
 import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
-import { COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts } from './replace-counts.mjs';
+import { COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts, pickMismatches } from './replace-counts.mjs';
 
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
 export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
@@ -98,7 +98,11 @@ function workerFail(r, extra = {}) {
     TIMEOUT: '작업이 제한 시간을 넘었습니다.',
   };
   // 예상 횟수가 어긋난 거절은 작업자 잘못이 아니라 요청과 문서가 다른 것 — 항목마다 예상·찾은 수를 그대로 싣는다
-  if (r?.code === COUNT_MISMATCH) return fail(r.message ?? '바꾼 수가 예상과 다르거나 남은 자리 경고가 있어 고치지 않았습니다.', { code: COUNT_MISMATCH, mismatches: r.details?.mismatches ?? [], ...extra });
+  // 작업자 응답의 글·칸을 그대로 넘기지 않는다 — 정한 칸만 골라 우리 문구로 다시 만든다
+  if (r?.code === COUNT_MISMATCH) {
+    const mismatches = pickMismatches(r.details?.mismatches);
+    return fail(mismatches.length ? countMismatchMessage(mismatches) : '바꾼 수가 예상과 다르거나 남은 자리 경고가 있어 고치지 않았습니다.', { code: COUNT_MISMATCH, mismatches, ...extra });
+  }
   return fail(known[r?.code] ?? r?.message ?? '문서 작업에 실패했습니다.', { code: r?.code ?? 'WORKER_ERROR', ...extra }, 'internal_error');
 }
 

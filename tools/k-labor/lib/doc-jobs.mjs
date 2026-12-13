@@ -110,10 +110,13 @@ export async function docPdfJob(bytes, { title } = {}) {
 export async function docReplaceJob(bytes, { replacements, recolor, saveAs, previewPdf = false, title } = {}) {
   if (argsLookLikeRrn({ replacements })) return fail('INVALID_ARGS', RRN_STOP);
   if (!replacements?.length && !recolor) return fail('INVALID_ARGS', 'replacements 나 recolor 중 하나는 주세요.');
-  try {
-    validateReplacements(replacements ?? []);
-  } catch (e) {
-    return fail('INVALID_ARGS', msg(e));
+  // 문자열 검사는 예상 횟수를 준 요청에만 — 주지 않은 호출은 master 와 같게 둔다
+  if (hasExpectedCounts(replacements)) {
+    try {
+      validateReplacements(replacements ?? []);
+    } catch (e) {
+      return fail('INVALID_ARGS', msg(e));
+    }
   }
   const badCounts = badExpectedCounts(replacements);
   if (badCounts.length) return fail('INVALID_ARGS', `expectedCount 는 1 이상의 정수로 주세요: ${badCounts.join(', ')}`);

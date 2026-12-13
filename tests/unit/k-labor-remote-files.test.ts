@@ -180,6 +180,12 @@ describe('원격 파일 도구 — 사람별 칸·링크(가짜 작업자)', () 
     expect(no.error).toContain('예상 2곳 · 찾음 3곳');
     expect(objects()).toBe(2);
 
+    // 작업자가 정하지 않은 칸(문서 본문 등)을 실어 보내도 넘기지 않는다
+    reply = { ok: false, code: 'COUNT_MISMATCH', message: 'BODY_SECRET_77 본문', details: { kind: 'hwpx', mismatches: [{ ...mismatches[0], textBefore: 'BODY_SECRET_77' }] } };
+    const forged = await call(s.tools, 'doc_replace', { fileId: up.fileId, replacements });
+    expect(forged).toMatchObject({ ok: false, code: 'COUNT_MISMATCH', mismatches });
+    expect(JSON.stringify(forged)).not.toContain('BODY_SECRET_77');
+
     // expectedCount 를 모르는 옛 작업자가 다 바꿔 올렸으면 창구가 다시 맞춰 보고 결과를 지운다
     reply = { ok: true, data: { kind: 'hwpx', outKind: 'hwpx', counts: [{ find: '갑', replaced: 3 }], reopened: true }, output: { bytes: 10 } };
     const old = await call(s.tools, 'doc_replace', { fileId: up.fileId, replacements });
