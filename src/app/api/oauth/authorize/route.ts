@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   const r = checkAuthorize(cfg.oauth, q);
   if ('fatal' in r) return loginPage({ step: 'error', message: r.fatal });
   if ('redirectError' in r) return Response.redirect(r.redirectError, 302);
-  return loginPage({ step: 'email', request: sealRequest(cfg.oauth, r.ok), clientName: r.ok.clientName });
+  return loginPage({ step: 'email', request: sealRequest(cfg.oauth, r.ok), clientName: r.ok.clientName, redirectUri: r.ok.redirectUri });
 }
 
 export async function POST(request: Request) {
@@ -39,19 +39,19 @@ export async function POST(request: Request) {
 
   if (!f.ch) {
     const email = String(f.email ?? '').trim().toLowerCase();
-    if (!emailAllowed(cfg.oauth, email)) return loginPage({ step: 'email', request: f.req, clientName: req.clientName, message: NOT_ALLOWED });
+    if (!emailAllowed(cfg.oauth, email)) return loginPage({ step: 'email', request: f.req, clientName: req.clientName, redirectUri: req.redirectUri, message: NOT_ALLOWED });
     const { code, challenge } = issueEmailChallenge(cfg.oauth, email, f.req);
     try {
       await sendLoginCode(email, code, req.clientName);
     } catch {
-      return loginPage({ step: 'email', request: f.req, clientName: req.clientName, message: '메일을 보내지 못했습니다. 잠시 뒤 다시 해 보세요.' });
+      return loginPage({ step: 'email', request: f.req, clientName: req.clientName, redirectUri: req.redirectUri, message: '메일을 보내지 못했습니다. 잠시 뒤 다시 해 보세요.' });
     }
-    return loginPage({ step: 'code', request: f.req, challenge, clientName: req.clientName, message: `${email} 로 코드를 보냈습니다.` });
+    return loginPage({ step: 'code', request: f.req, challenge, clientName: req.clientName, redirectUri: req.redirectUri, message: `${email} 로 코드를 보냈습니다.` });
   }
 
   if (!attempt(f.ch)) return loginPage({ step: 'error', message: '코드를 너무 많이 틀렸습니다. 처음부터 다시 연결하세요.' });
   const email = checkEmailChallenge(cfg.oauth, f.ch, f.code, f.req);
-  if (!email) return loginPage({ step: 'code', request: f.req, challenge: f.ch, clientName: req.clientName, message: '코드가 맞지 않거나 만료됐습니다.' });
+  if (!email) return loginPage({ step: 'code', request: f.req, challenge: f.ch, clientName: req.clientName, redirectUri: req.redirectUri, message: '코드가 맞지 않거나 만료됐습니다.' });
   if (!emailAllowed(cfg.oauth, email)) return loginPage({ step: 'error', message: NOT_ALLOWED });
   return new Response(null, { status: 302, headers: { location: issueAuthCode(cfg.oauth, req, email), 'cache-control': 'no-store' } });
 }

@@ -5,6 +5,7 @@ import {
   oauthConfig, seal, unseal, registerClient, checkAuthorize, sealRequest, issueEmailChallenge, checkEmailChallenge,
   issueAuthCode, exchangeToken, verifyAccessToken, emailAllowed, okRedirect, subjectOf, createAttemptCounter, wwwAuthenticate,
 } from '@/lib/mcp/oauth';
+import { formActionSource, loginPage } from '@/lib/mcp/oauth-http';
 
 const sent = vi.hoisted(() => [] as { to: string; subject: string; text: string }[]);
 vi.mock('resend', () => ({
@@ -119,6 +120,29 @@ describe('토큰', () => {
   });
 });
 
+describe('로그인 화면 CSP', () => {
+  const csp = (r: Response) => r.headers.get('content-security-policy')!;
+
+  it('돌아갈 주소의 origin 을 form-action 에 더하고 나머지 CSP 는 그대로 둔다', () => {
+    const r = loginPage({ step: 'code', request: 'r', challenge: 'c', redirectUri: 'https://app.example.com/cb?x=1' });
+    expect(csp(r)).toBe("default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://app.example.com; frame-ancestors 'none'; base-uri 'none'");
+    expect(csp(loginPage({ step: 'email', request: 'r', redirectUri: 'http://localhost:3333/callback' }))).toContain("form-action 'self' http://localhost:3333;");
+  });
+
+  it('주소가 없거나 오류 화면이면 self 만', () => {
+    expect(csp(loginPage({ step: 'code', request: 'r', challenge: 'c' }))).toContain("form-action 'self';");
+    expect(csp(loginPage({ step: 'error', message: 'x', redirectUri: 'https://app.example.com/cb' }))).toContain("form-action 'self';");
+  });
+
+  it('앱 스킴은 스킴만, 이상한 값은 버린다', () => {
+    expect(formActionSource('myapp://oauth/cb')).toBe('myapp:');
+    expect(formActionSource('com.example.app:/cb')).toBe('com.example.app:');
+    expect(formActionSource('not a url')).toBeUndefined();
+    expect(formActionSource('https://a.example/cb; script-src *')).toBe('https://a.example');
+    expect(formActionSource(undefined)).toBeUndefined();
+  });
+});
+
 describe('경로(설정을 켠 채로, 네트워크 없이)', () => {
   const ENV = {
     MCP_OAUTH_SECRET: SECRET, DOC_FILES_ALLOWED_EMAILS: 'nosa@example.kr', DOC_FILES_BUCKET: 'k-labor-doc-files-test',
@@ -154,7 +178,10 @@ describe('경로(설정을 켠 채로, 네트워크 없이)', () => {
     expect(denied).toContain('로그인할 수 없습니다');
     expect(sent).toHaveLength(0);
 
-    const codePage = await (await post({ req: reqTok, email: 'nosa@example.kr' })).text();
+    const codeRes = await post({ req: reqTok, email: 'nosa@example.kr' });
+    // 코드 확인 뒤 claude.ai 로 302 하므로 form-action 이 그 origin 을 허락해야 한다(아니면 브라우저가 막아 화면이 멈춘다)
+    expect(codeRes.headers.get('content-security-policy')).toContain("form-action 'self' https://claude.ai;");
+    const codePage = await codeRes.text();
     expect(sent[0].to).toBe('nosa@example.kr');
     const mailed = /로그인 코드: (\d{6})/.exec(sent[0].text)![1];
     const ch = /name="ch" value="([^"]+)"/.exec(codePage)![1].replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
