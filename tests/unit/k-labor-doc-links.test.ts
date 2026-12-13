@@ -76,13 +76,13 @@ describe('원격판 결과 링크', () => {
     const { storage, key } = await setup('hwp');
     const token = `${'a'.repeat(40)}.${'b'.repeat(43)}`;
     const save = { fileId: `${newFileId()}.hwpx`, token, expiresAt: new Date().toISOString() };
-    const r = await resultLinks({ storage, key, name: 'a.hwp', kind: 'hwp', bytes: MB, siteUrl: SITE, save });
+    const r = await resultLinks({ storage, key, name: '보고서.hwp', kind: 'hwp', bytes: MB, siteUrl: SITE, save });
     expect(r.saveFileId).toBe(save.fileId);
     expect(r.saveNote).toContain('대화로 보내기');
     expect(r.embedUrl!.startsWith(`${SITE}${EMBED_PATH}#open=`)).toBe(true);
     for (const url of [r.editorUrl!, r.embedUrl!]) {
       const parsed = parseOpenLink(new URL(url).hash, ['storage.test']);
-      expect(parsed).toMatchObject({ ok: true, link: { name: 'a.hwp', save: token } });
+      expect(parsed).toMatchObject({ ok: true, link: { name: '보고서.hwp', save: token } });
     }
     // 모양이 다른 표는 편집기가 버린다(서버가 어차피 거절하지만 화면에 버튼을 띄우지 않게)
     const bad = parseOpenLink(new URL(editorLink(SITE, 'https://storage.test/x', 'a.hwp', { save: 'nope' })).hash, ['storage.test']);

@@ -149,8 +149,12 @@ export function registerRemoteFiles(server, ctx) {
       expiresAt: new Date(Date.now() + SAVE_TTL_SEC * 1000).toISOString(),
     };
   };
-  const linksFor = (key, name, kind, bytes) =>
-    resultLinks({ storage: ctx.storage, key, name, kind, bytes, siteUrl: ctx.siteUrl, save: saveSlot(kind) });
+  /** 결과 링크. embedUrl(대화 안 뷰어 편집 화면)은 doc_preview 만 쓰므로 나머지 도구에서는 뺀다 */
+  const linksFor = async (key, name, kind, bytes, { embed = false } = {}) => {
+    const links = await resultLinks({ storage: ctx.storage, key, name, kind, bytes, siteUrl: ctx.siteUrl, save: saveSlot(kind) });
+    if (!embed) delete links.embedUrl;
+    return links;
+  };
 
   /** 내 칸에 있는 파일인지 확인하고 크기를 돌려준다 */
   async function mine(fileId) {
@@ -278,7 +282,7 @@ export function registerRemoteFiles(server, ctx) {
         return fail(`이름의 확장자(${f.kind})와 실제 형식(${data.kind})이 달라 결과를 남기지 않았습니다. 올바른 확장자로 다시 올려 주세요.`);
       }
       const bytes = r.output?.bytes ?? data.bytes ?? 0;
-      const { embedUrl: _embed, ...links } = await linksFor(outKey, a.name ?? '결과', outKind, bytes);
+      const links = await linksFor(outKey, a.name ?? '결과', outKind, bytes);
       return out({ ok: true, fileId: f.id, resultFileId, ...data, bytes, ...links, retentionMinutes: RESULT_RETENTION_SEC / 60 });
     },
   );
@@ -299,7 +303,7 @@ export function registerRemoteFiles(server, ctx) {
     async (a) => {
       const f = await mine(a.fileId);
       if (f.error) return fail(f.error);
-      const { embedUrl: _embed, ...links } = await linksFor(f.key, a.name ?? '결과', f.kind, f.bytes);
+      const links = await linksFor(f.key, a.name ?? '결과', f.kind, f.bytes);
       return out({ ok: true, fileId: f.id, kind: f.kind, bytes: f.bytes, fileName: downloadName(a.name ?? '결과', f.kind), ...links });
     },
   );
@@ -361,7 +365,7 @@ export function registerRemoteFiles(server, ctx) {
       if (f.error) return previewFail(f.error);
       const { id: app, display } = chooseDisplay(a.view, ctx.clientName?.());
       const fileName = downloadName(a.name ?? '결과', f.kind);
-      const { embedUrl, ...links } = await linksFor(f.key, a.name ?? '결과', f.kind, f.bytes);
+      const { embedUrl, ...links } = await linksFor(f.key, a.name ?? '결과', f.kind, f.bytes, { embed: true });
       const base = { ok: true, fileId: f.id, kind: f.kind, fileName, display, app, ...links, retentionMinutes: RESULT_RETENTION_SEC / 60 };
 
       const s = scope();

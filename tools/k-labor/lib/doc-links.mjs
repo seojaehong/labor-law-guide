@@ -53,6 +53,10 @@ export function downloadName(name, kind) {
  * 편집기 링크. 사이트 주소는 https 여야 한다(로컬 개발용 http://localhost 만 예외)
  * save = 「대화로 보내기」 저장 표(서명 토큰). 있으면 `#save=` 로 붙고, 편집기가 고친 hwpx 를 그 표의 fileId 로 올린다.
  * path = EDITOR_PATH(새 창) 또는 EMBED_PATH(대화 안 뷰어)
+ * @param {string} siteUrl
+ * @param {string} signedUrl
+ * @param {string} name
+ * @param {{ save?: string, path?: string }} [opts]
  */
 export function editorLink(siteUrl, signedUrl, name, { save, path = EDITOR_PATH } = {}) {
   const site = new URL(siteUrl);
@@ -68,7 +72,8 @@ export function editorLink(siteUrl, signedUrl, name, { save, path = EDITOR_PATH 
  * 결과 파일의 링크들. 한글(hwp·hwpx)이고 편집기 한도 안이면 편집기 링크를 더한다.
  * save = { fileId, token, expiresAt } 「대화로 보내기」 자리(remote-files 가 만든다). 있으면 편집기 링크에 표를 싣고
  *   saveFileId(편집기에서 보내면 생길 fileId)와 embedUrl(대화 안 뷰어용 편집 화면)을 더한다.
- * @returns {{ downloadUrl, downloadExpiresAt, editorUrl?, editorExpiresAt?, editorNote?, embedUrl?, saveFileId?, saveExpiresAt?, saveNote? }}
+ * @param {{ storage: any, key: string, name: string, kind: string, bytes: number, siteUrl?: string, save?: { fileId: string, token: string, expiresAt: string } | null }} args
+ * @returns {Promise<{ downloadUrl: string, downloadExpiresAt: string, editorUrl?: string, editorExpiresAt?: string, editorNote?: string, embedUrl?: string, saveFileId?: string, saveExpiresAt?: string, saveNote?: string }>}
  */
 export async function resultLinks({ storage, key, name, kind, bytes, siteUrl, save }) {
   const fileName = downloadName(name, kind);
