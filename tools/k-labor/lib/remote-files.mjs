@@ -18,6 +18,7 @@ import { mask, toolFailure } from './common.mjs';
 import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, RETENTION_MAX_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
 import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
+import { COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts, pickMismatches } from './replace-counts.mjs';
 
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
 export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
@@ -97,6 +98,12 @@ function workerFail(r, extra = {}) {
     OUTPUT_TOO_LARGE: '결과 파일이 작업 상한을 넘습니다.',
     TIMEOUT: '작업이 제한 시간을 넘었습니다.',
   };
+  // 예상 횟수가 어긋난 거절은 작업자 잘못이 아니라 요청과 문서가 다른 것 — 항목마다 예상·찾은 수를 그대로 싣는다
+  // 작업자 응답의 글·칸을 그대로 넘기지 않는다 — 정한 칸만 골라 우리 문구로 다시 만든다
+  if (r?.code === COUNT_MISMATCH) {
+    const mismatches = pickMismatches(r.details?.mismatches);
+    return fail(mismatches.length ? countMismatchMessage(mismatches) : '바꾼 수가 예상과 다르거나 남은 자리 경고가 있어 고치지 않았습니다.', { code: COUNT_MISMATCH, mismatches, ...extra });
+  }
   return fail(known[r?.code] ?? r?.message ?? '문서 작업에 실패했습니다.', { code: r?.code ?? 'WORKER_ERROR', ...extra }, 'internal_error');
 }
 
@@ -202,12 +209,14 @@ export function registerRemoteFiles(server, ctx) {
       description:
         '올린 파일(fileId)에서 글자를 찾아 바꾸거나 글자색을 바꾼다. 원본은 그대로 두고 결과를 새 fileId(resultFileId)로 남긴다. ' +
         'hwp 는 형식 변환 없이 바로 고친다(saveAs:"hwpx" 면 hwpx 로). 고친 파일을 다시 열어 본 뒤에만 성공으로 낸다. ' +
+        'expectedCount를 준 항목은 엔진이 바꾼 수가 예상과 같고 남은 자리 경고(crossRun)가 없어야 한다. 어긋나면 결과를 쓰지 않고 mismatches를 돌려준다. ' +
         '결과에 downloadUrl(내려받기)과, 한글이면 editorUrl(일의 무늬 편집기에서 바로 열기)이 붙는다 — 사용자에게 그 링크를 보여 주면 된다. 링크가 만료되면 doc_download_link.',
       inputSchema: {
         fileId: z.string().max(80).describe('고칠 파일의 fileId'),
         replacements: z.array(z.object({
           find: z.string().min(1).max(500),
           replace: z.string().max(2000),
+          expectedCount: z.number().int().min(1).max(EXPECTED_COUNT_MAX).optional().describe('예상 치환 횟수. 바꾼 수가 다르거나 해당 항목에 crossRun 경고가 있으면 거절한다'),
         })).max(200).optional().describe('찾아 바꾸기 목록'),
         recolor: z.object({
           from: z.array(z.string().regex(/^#?[0-9A-Fa-f]{6}$/)).max(20).optional(),
@@ -234,8 +243,16 @@ export function registerRemoteFiles(server, ctx) {
       const r = await ctx.runJob({ op: 'doc.replace', inputUrl: input.url, outputUrl: output.url, args });
       if (!r?.ok) return workerFail(r);
       const data = r.data ?? {};
-      if (data.outKind && data.outKind !== outKind) {
-        await ctx.storage.deleteObject(outKey).catch(() => {});
+      const checked = hasExpectedCounts(a.replacements);
+      const mismatches = checked ? countMismatches(a.replacements, data.counts, data.crossRun) : [];
+      if (mismatches.length || (data.outKind && data.outKind !== outKind)) {
+        try {
+          await ctx.storage.deleteObject(outKey);
+        } catch {
+          return fail('결과 삭제를 시도했지만 실패했습니다. 저장소에 결과 파일이 남아 있을 수 있습니다.',
+            { code: mismatches.length ? 'COUNT_MISMATCH_CLEANUP_FAILED' : 'OUTPUT_CLEANUP_FAILED', mismatches }, 'internal_error');
+        }
+        if (mismatches.length) return fail(countMismatchMessage(mismatches), { code: COUNT_MISMATCH, mismatches });
         return fail(`이름의 확장자(${f.kind})와 실제 형식(${data.kind})이 달라 결과를 남기지 않았습니다. 올바른 확장자로 다시 올려 주세요.`);
       }
       const bytes = r.output?.bytes ?? data.bytes ?? 0;

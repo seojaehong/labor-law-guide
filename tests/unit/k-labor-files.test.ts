@@ -232,6 +232,60 @@ describe.skipIf(!HAS)('files — 찾아 바꾸기·글자색', () => {
     expect(r.crossRun).toEqual([{ find: '【센터】', left: 1 }]);
     expect(r.recolored?.['#FF0000']).toBe(1);
   });
+  it('expectedCount: 찾은 수가 맞으면 지금과 같은 결과, 다르면 아무 파일도 쓰지 않고 항목마다 예상·찾은 수', async () => {
+    // hwpx — 【센터】 는 3곳(표 안 포함)
+    const same = await call('doc_replace', { file: files.hwpx, replacements: [{ find: '【센터】', replace: '' }], outFile: p('예상-없음.hwpx') });
+    const ok = await call('doc_replace', { file: files.hwpx, replacements: [{ find: '【센터】', replace: '', expectedCount: 3 }], outFile: p('예상-맞음.hwpx') });
+    expect(ok.ok, ok._raw).toBe(true);
+    expect(ok.counts).toEqual([{ find: '【센터】', replaced: 3 }]);
+    expect(ok.sha256).toBe(same.sha256);
+    const many = await call('doc_replace', { file: files.hwpx, replacements: [{ find: '【센터】', replace: '', expectedCount: 1 }, { find: '없는글자', replace: 'x' }], outFile: p('예상-hwpx.hwpx') });
+    expect(many.ok, many._raw).toBe(false);
+    expect(many.code).toBe('COUNT_MISMATCH');
+    expect(many.mismatches).toEqual([{ find: '【센터】', expected: 1, found: 3, replaced: 3 }]);
+    expect(many.error).toMatch(/예상 1곳 · 찾음 3곳/);
+    expect(fs.existsSync(p('예상-hwpx.hwpx'))).toBe(false);
+    // 하나만 어긋나도 다른 항목까지 모두 쓰지 않는다
+    const mixed = await call('doc_replace', { file: files.hwpx, replacements: [{ find: '【센터】', replace: '', expectedCount: 3 }, { find: '없는글자', replace: 'x', expectedCount: 1 }], outFile: p('예상-섞임.hwpx') });
+    expect(mixed.ok, mixed._raw).toBe(false);
+    expect(mixed.mismatches).toEqual([{ find: '없는글자', expected: 1, found: 0, replaced: 0 }]);
+    expect(fs.existsSync(p('예상-섞임.hwpx'))).toBe(false);
+    // hwp — 바로 고치는 경로와 hwpx 로 옮겨 고치는 경로 모두
+    for (const saveAs of [undefined, 'hwpx']) {
+      const out = p(`예상-hwp-${saveAs ?? 'hwp'}.${saveAs ?? 'hwp'}`);
+      const h = await call('doc_replace', { file: files.hwp, replacements: [{ find: '【센터】', replace: '[센터]', expectedCount: 2 }], ...(saveAs ? { saveAs } : {}), outFile: out });
+      expect(h.ok, h._raw).toBe(false);
+      expect(h.code).toBe('COUNT_MISMATCH');
+      expect(h.mismatches).toEqual([{ find: '【센터】', expected: 2, found: 3, replaced: 3 }]);
+      expect(fs.existsSync(out)).toBe(false);
+      const h3 = await call('doc_replace', { file: files.hwp, replacements: [{ find: '【센터】', replace: '[센터]', expectedCount: 3 }], ...(saveAs ? { saveAs } : {}), outFile: out });
+      expect(h3.ok, h3._raw).toBe(true);
+    }
+    // docx — 3곳 중 1곳이 런 경계에 걸쳐 있다: 3을 예상해도 2곳만 바뀌므로 거절, 2를 예상하면 찾은 수가 3이라 거절
+    for (const expectedCount of [3, 2]) {
+      const out = p(`예상-docx-${expectedCount}.docx`);
+      const d = await call('doc_replace', { file: files.docx, replacements: [{ find: '【센터】', replace: '', expectedCount }], outFile: out });
+      expect(d.ok, d._raw).toBe(false);
+      expect(d.mismatches).toEqual([{ find: '【센터】', expected: expectedCount, found: 3, replaced: 2, crossRun: 1 }]);
+      expect(d.error).toMatch(/글자 모양 경계에 걸쳐 바꾸지 못함/);
+      expect(fs.existsSync(out)).toBe(false);
+    }
+    // xlsx·pptx — 맞으면 고침, 다르면 거절
+    const x = await call('doc_replace', { file: files.xlsx, replacements: [{ find: '【센터】', replace: '센터', expectedCount: 1 }], outFile: p('예상.xlsx') });
+    expect(x.ok, x._raw).toBe(true);
+    const x2 = await call('doc_replace', { file: files.xlsx, replacements: [{ find: '【센터】', replace: '센터', expectedCount: 5 }], outFile: p('예상-틀림.xlsx') });
+    expect(x2.mismatches).toEqual([{ find: '【센터】', expected: 5, found: 1, replaced: 1 }]);
+    expect(fs.existsSync(p('예상-틀림.xlsx'))).toBe(false);
+    const pp = await call('doc_replace', { file: files.pptx, replacements: [{ find: '가상 사업장', replace: '시험 사업장' }] });
+    const pp2 = await call('doc_replace', { file: files.pptx, replacements: [{ find: '가상 사업장', replace: '시험 사업장', expectedCount: pp.counts[0].replaced + 1 }], outFile: p('예상-틀림.pptx') });
+    expect(pp2.ok, pp2._raw).toBe(false);
+    expect(pp2.mismatches[0]).toMatchObject({ expected: pp.counts[0].replaced + 1, found: pp.counts[0].replaced });
+    expect(fs.existsSync(p('예상-틀림.pptx'))).toBe(false);
+    // 1 이상의 정수가 아니면 거절
+    const bad = await call('doc_replace', { file: files.hwpx, replacements: [{ find: '【센터】', replace: '', expectedCount: 0 }] });
+    expect(bad.ok).toBe(false);
+    expect(bad.error).toMatch(/expectedCount/);
+  }, 60_000);
   it('pptx·xlsx: 고치고 다시 열림', async () => {
     const x = await call('doc_replace', { file: files.xlsx, replacements: [{ find: '【센터】', replace: '센터' }] });
     expect(x.ok, x._raw).toBe(true);
