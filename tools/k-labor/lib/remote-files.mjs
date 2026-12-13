@@ -14,9 +14,13 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { mask, toolFailure } from './common.mjs';
 import { DOWNLOAD_TTL_SEC, RESULT_RETENTION_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
+import { INLINE_IMAGE_BUDGET, registerDocViewer, viewerToolMeta } from './doc-viewer.mjs';
 
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
-export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link'];
+export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
+/** 원격 doc_preview 가 한 번에 그리는 기본 쪽 수(작업자 상한 20) */
+export const REMOTE_PREVIEW_DEFAULT_PAGES = 6;
+const HANGUL_KINDS = new Set(['hwp', 'hwpx']);
 /** 작업자 기본 입력 상한(JOB_MAX_INPUT_BYTES)과 맞춘다 */
 export const REMOTE_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 export const UPLOAD_TTL_SEC = 15 * 60;
@@ -96,6 +100,7 @@ function workerFail(r, extra = {}) {
  *   sub: () => string | undefined,
  *   siteUrl?: string,
  *   maxUploadBytes?: number,
+ *   fetchImpl?: typeof fetch,
  * }} ctx
  */
 export function registerRemoteFiles(server, ctx) {
@@ -246,4 +251,97 @@ export function registerRemoteFiles(server, ctx) {
       return out({ ok: true, fileId: f.id, kind: f.kind, bytes: f.bytes, fileName: downloadName(a.name ?? '결과', f.kind), ...links });
     },
   );
+
+  server.registerTool(
+    'doc_preview',
+    {
+      title: '문서 쪽 그림 보기 — 대화 안 미리보기',
+      description:
+        '올린 파일·결과 파일(fileId)을 쪽 그림(PNG)으로 그려 대화 안에서 보여 준다. 한글(hwp·hwpx)은 한글 프로그램 없이 쪽 모양대로 그린다. ' +
+        '대화 안 뷰어(MCP Apps)를 지원하는 앱은 넘겨 보는 화면을 띄우고, 아니면 앞쪽 몇 쪽(images, 기본 2)이 결과에 그림으로 실린다. ' +
+        `쪽마다 그림 링크(${DOWNLOAD_TTL_SEC / 60}분)도 주므로, 그림을 못 보여 주는 앱에서는 링크나 editorUrl(일의 무늬 편집기)을 사용자에게 보여 주면 된다. ` +
+        '글꼴은 나눔고딕으로 바꿔 그려 한글 프로그램 화면과 줄바꿈·쪽 나눔이 다를 수 있다. 파일은 고치지 않는다.',
+      inputSchema: {
+        fileId: z.string().max(80).describe('doc_upload_link·doc_replace 가 준 fileId(또는 resultFileId)'),
+        pages: z.array(z.number().int().min(1).max(100_000)).min(1).max(20).optional().describe(`그릴 쪽 번호(1부터). 비우면 앞 ${REMOTE_PREVIEW_DEFAULT_PAGES}쪽`),
+        scale: z.number().min(0.5).max(3).optional().describe('배율(기본 1.5)'),
+        images: z.number().int().min(0).max(4).optional().describe('결과에 그림으로 함께 실을 앞쪽 수(기본 2). 합쳐 약 900KB 까지'),
+        name: z.string().max(200).optional().describe('화면·내려받기에 쓸 이름'),
+      },
+      annotations: WRITES,
+      _meta: viewerToolMeta(),
+    },
+    async (a) => {
+      const f = await mine(a.fileId);
+      if (f.error) return fail(f.error);
+      const s = scope();
+      const n = a.pages?.length ?? REMOTE_PREVIEW_DEFAULT_PAGES;
+      const base = crypto.randomUUID();
+      const keys = Array.from({ length: n }, (_, i) => `files/${s}/${base}.p${String(i + 1).padStart(3, '0')}.png`);
+      const [input, ...outs] = await Promise.all([
+        ctx.storage.signGet(f.key, { ttlSec: JOB_INPUT_TTL_SEC }),
+        ...keys.map((k) => ctx.storage.signPutForWorker(k, { ttlSec: JOB_OUTPUT_TTL_SEC })),
+      ]);
+      const args = { ...(a.pages ? { pages: a.pages } : {}), ...(a.scale ? { scale: a.scale } : {}) };
+      const r = await ctx.runJob({ op: 'doc.preview', inputUrl: input.url, outputUrls: outs.map((o) => o.url), args });
+      if (!r?.ok) return workerFail(r);
+      const data = r.data ?? {};
+      const drawn = Array.isArray(data.pages) ? data.pages : [];
+      const outputs = Array.isArray(r.outputs) ? r.outputs : [];
+      const pages = [];
+      for (let i = 0; i < drawn.length && i < keys.length; i++) {
+        const g = await ctx.storage.signGet(keys[i], { ttlSec: DOWNLOAD_TTL_SEC });
+        pages.push({ page: drawn[i], url: g.url, expiresAt: g.expiresAt, bytes: outputs[i]?.bytes ?? 0, contentType: outputs[i]?.contentType ?? 'image/png' });
+      }
+      // 그림 콘텐츠 — 앞쪽부터 예산 안에서. 실패해도 링크는 남는다
+      const want = a.images ?? 2;
+      const fetchImpl = ctx.fetchImpl ?? fetch;
+      const images = [];
+      let used = 0;
+      for (const p of pages) {
+        if (images.length >= want) break;
+        if (p.contentType !== 'image/png' || !p.bytes || used + p.bytes > INLINE_IMAGE_BUDGET) continue;
+        try {
+          const res = await fetchImpl(p.url, { signal: AbortSignal.timeout(20_000) });
+          if (!res.ok) continue;
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (used + buf.length > INLINE_IMAGE_BUDGET) continue;
+          used += buf.length;
+          images.push({ page: p.page, data: buf.toString('base64') });
+        } catch { /* 링크로 충분 */ }
+      }
+      const name = a.name ?? '문서';
+      const links = await resultLinks({ storage: ctx.storage, key: f.key, name, kind: f.kind, bytes: f.bytes, siteUrl: HANGUL_KINDS.has(f.kind) ? ctx.siteUrl : undefined });
+      const expiresAt = pages[0]?.expiresAt;
+      const res = out({
+        ok: true, fileId: f.id, kind: f.kind, via: data.via, pageCount: data.pageCount, note: data.note,
+        pages: pages.map(({ page, url, contentType }) => ({ page, url, contentType })), pagesExpiresAt: expiresAt,
+        ...(images.length ? { shownPages: images.map((i) => i.page) } : {}),
+        ...links,
+      });
+      for (const i of images) res.content.push({ type: 'image', data: i.data, mimeType: 'image/png' });
+      res.structuredContent = {
+        preview: {
+          name: downloadName(name, f.kind), kind: f.kind, pageCount: data.pageCount, note: data.note ?? '', expiresAt,
+          // 앞쪽은 content 의 image 칸(순번), 나머지는 서명 그림 주소 — 같은 바이트를 두 번 싣지 않게
+          pages: pages.map((p) => {
+            const k = images.findIndex((i) => i.page === p.page);
+            return k >= 0 ? { page: p.page, image: k } : { page: p.page, src: p.url };
+          }),
+          ...(links.editorUrl ? { editorUrl: links.editorUrl } : {}),
+          downloadUrl: links.downloadUrl,
+        },
+      };
+      return res;
+    },
+  );
+}
+
+/**
+ * 원격판 뷰어 자원 — 그림은 저장소 서명 주소로 읽으므로 그 호스트만 허용한다.
+ * 허용 목록 대리(observeRemoteResults)에는 자원 등록이 없으니 McpServer 를 바로 준다.
+ */
+export function registerRemoteFilesViewer(server, ctx) {
+  const host = ctx?.storage?.host;
+  return registerDocViewer(server, { resourceDomains: host ? [`https://${host}`] : [] });
 }

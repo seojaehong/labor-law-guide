@@ -13,7 +13,7 @@ import pkg from '../../../../../tools/k-labor/package.json';
 import { extractIp } from '@/lib/client-ip';
 import { withToolUsage, type UsageCode } from '@/lib/usage/server';
 import { MAX_MCP_BODY_BYTES, MAX_MCP_TOOL_ELEMENTS, createMcpIpLimiter, mcpError, readMcpJson } from '@/lib/mcp/request-boundary';
-import { registerRemoteFiles, remoteFilesTools } from '../../../../../tools/k-labor/lib/remote-files.mjs';
+import { registerRemoteFiles, registerRemoteFilesViewer, remoteFilesTools } from '../../../../../tools/k-labor/lib/remote-files.mjs';
 import { docFilesConfig, noteOidcToken, type DocFilesConfig } from '@/lib/mcp/doc-files';
 import { verifyAccessToken, wwwAuthenticate } from '@/lib/mcp/oauth';
 
@@ -117,6 +117,8 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
     if (files) {
       const { cfg, sub } = files;
       registerRemoteFiles(registry, { storage: cfg.storage, runJob: cfg.runJob, siteUrl: cfg.siteUrl, sub: () => sub });
+      // doc_preview 의 대화 안 뷰어(MCP Apps UI 자원). 자원 등록은 허용 목록 대리에 없어 서버에 바로 건다.
+      registerRemoteFilesViewer(server, { storage: cfg.storage });
     }
     await server.connect(transport);
     const response = await transport.handleRequest(request, { parsedBody: data });

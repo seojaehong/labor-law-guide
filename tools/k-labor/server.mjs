@@ -55,6 +55,7 @@ function usage() {
     '',
     '사용: k-labor mcp [--groups 묶음,묶음]',
     '      k-labor call <도구이름> <인자.json> [--groups 묶음]   (도구 하나를 셸에서 부른다, 결과 = stdout)',
+    '      k-labor setup [에이전트] [--remote|--local] [--files] [--json]   (에이전트별 연결 안내를 보여 준다, 설정 파일은 바꾸지 않음)',
     '      환경변수 LLG_MCP_GROUPS=묶음,묶음 도 됩니다(--groups 가 우선).',
     '',
     '묶음:',
@@ -64,6 +65,29 @@ function usage() {
 }
 
 const argv = process.argv.slice(2);
+
+// setup — 에이전트별 연결 안내(붙여 넣을 명령·설정). 사용자 기기의 설정 파일은 건드리지 않는다. 도구 등록보다 먼저 끝낸다.
+if (argv[0] === 'setup') {
+  const { AGENTS, findAgent, renderAgentList, renderSetup, setupFor } = await import('./lib/onboarding.mjs');
+  const rest = argv.slice(1);
+  const flag = (f) => rest.includes(f);
+  const gi = rest.findIndex((a) => a === '--groups' || a.startsWith('--groups='));
+  const groups = gi < 0 ? undefined : rest[gi].includes('=') ? rest[gi].split('=')[1] : rest[gi + 1];
+  const name = rest.find((a, i) => !a.startsWith('--') && !(gi >= 0 && i === gi + 1 && !rest[gi].includes('=')));
+  if (flag('--remote') && flag('--local')) { console.error('--remote 와 --local 중 하나만 주세요.'); process.exit(2); }
+  const mode = flag('--local') ? 'local' : flag('--remote') ? 'remote' : undefined;
+  if (!name) {
+    if (flag('--json')) {
+      console.log(JSON.stringify(AGENTS.map((a) => ({ id: a.id, name: a.name, aliases: a.aliases, remote: !!a.remote, local: !!a.local, verified: a.verified })), null, 2));
+    } else console.log(renderAgentList());
+    process.exit(0);
+  }
+  const agent = findAgent(name);
+  if (!agent) { console.error(`모르는 에이전트: ${name}\n\n${renderAgentList()}`); process.exit(2); }
+  const r = setupFor(agent, { mode, files: flag('--files'), groups });
+  console.log(flag('--json') ? JSON.stringify(r, null, 2) : renderSetup(r));
+  process.exit(r.ok ? 0 : 2);
+}
 let cmd = 'mcp';
 let groupsArg = process.env.LLG_MCP_GROUPS || '';
 let callTool = '';

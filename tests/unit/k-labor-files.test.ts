@@ -272,6 +272,18 @@ describe.skipIf(!HAS || !CANVAS)('files — 쪽 그림', () => {
     for (const f of r.files) expect(fs.readFileSync(f).subarray(1, 4).toString('latin1')).toBe('PNG');
     expect(r.note).toMatch(/나눔고딕/);
   });
+  it('결과에 앞쪽 그림이 실리고(대화 안 보기), 뷰어용 structuredContent·_meta 가 붙는다', async () => {
+    const t = tools.find((x) => x.name === 'doc_preview')! as unknown as { cfg: { _meta: { ui: { resourceUri: string } } }; handler: (a: object) => Promise<{ content: { type: string; data?: string; text?: string }[]; structuredContent: { preview: { pages: { page: number; image?: number }[]; pageCount: number } } }> };
+    expect(t.cfg._meta.ui.resourceUri).toBe('ui://k-labor/doc-viewer-v1.html');
+    const raw = await t.handler({ file: files.hwpx, outDir: p('pages-img'), images: 1 });
+    const imgs = raw.content.filter((c) => c.type === 'image');
+    expect(imgs).toHaveLength(1);
+    expect(Buffer.from(imgs[0].data!, 'base64').subarray(1, 4).toString('latin1')).toBe('PNG');
+    expect(JSON.parse(raw.content[0].text!).shownPages).toEqual([1]);
+    expect(raw.structuredContent.preview.pages).toEqual([{ page: 1, image: 0 }]);
+    const none = await t.handler({ file: files.hwpx, outDir: p('pages-none'), images: 0 });
+    expect(none.content.some((c) => c.type === 'image')).toBe(false);
+  });
   it('없는 쪽은 거절, 같은 폴더에 다시 그리면 덮어쓰지 않음', async () => {
     expect((await call('doc_preview', { file: files.hwpx, pages: [99] })).error).toMatch(/없는 쪽/);
     expect((await call('doc_preview', { file: files.hwpx, outDir: p('pages') })).ok).toBe(false);

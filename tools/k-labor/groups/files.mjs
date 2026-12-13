@@ -14,6 +14,7 @@ import { DOC_KINDS, EXT, sniffKind } from '../lib/doc-desk.mjs';
 import { FONT_NOTE } from '../lib/doc-preview.mjs';
 import { RRN_STOP, docPdfJob, docPreviewJob, docReadJob, docReplaceJob } from '../lib/doc-jobs.mjs';
 import { argsLookLikeRrn, text, writeNew } from '../lib/common.mjs';
+import { b64, pickInline, registerDocViewer, viewerToolMeta } from '../lib/doc-viewer.mjs';
 
 export const filesLocalOnly = ['doc_import', 'doc_read', 'doc_preview', 'doc_replace', 'doc_pdf'];
 export const filesTools = [...filesLocalOnly];
@@ -106,6 +107,8 @@ async function fetchHttps(url) {
 const safeName = (s) => String(s ?? '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '').slice(0, 120);
 
 export function registerFiles(server) {
+  // doc_preview 결과를 대화 안에서 넘겨 보는 화면(MCP Apps). 지원하지 않는 앱은 무시한다.
+  registerDocViewer(server);
   server.registerTool(
     'doc_import',
     {
@@ -192,14 +195,18 @@ export function registerFiles(server) {
       title: '문서 쪽 그림(PNG) 만들기',
       description:
         '쪽마다 PNG 를 새 파일로 쓴다(한 번에 20쪽까지). 한글(hwp·hwpx) = rhwp 조판, pdf = pdf.js, docx·pptx·xlsx = 이 PC 에 LibreOffice 가 있을 때 pdf 로 바꿔 그린다. ' +
+        '앞쪽 몇 쪽(images, 기본 2)은 결과에 그림으로도 실어 대화 화면에서 바로 보이게 한다 — 대화 안 뷰어(MCP Apps)를 지원하는 앱은 넘겨 보는 화면으로, 아니면 그림으로 보인다. ' +
+        '사용자에게 문서 모양을 보여 줄 때 쓰고, 그림을 받으면 사용자에게 그대로 보여 주거나 첨부한다. ' +
         `${FONT_NOTE} 그림 부품(@napi-rs/canvas)이 없으면 한글은 SVG 로만 쓴다. 파일은 고치지 않는다.`,
       inputSchema: {
         file: z.string().max(1000).describe('문서 경로'),
         pages: z.array(z.number().int().min(1).max(100_000)).max(20).optional().describe('쪽 번호(1부터, 비우면 앞 20쪽까지)'),
         scale: z.number().min(0.5).max(4).optional().describe('배율(기본 1.5)'),
         outDir: z.string().max(1000).optional().describe('그림 폴더(비우면 원본 옆 「이름.pages」)'),
+        images: z.number().int().min(0).max(4).optional().describe('결과에 그림으로 함께 실을 앞쪽 수(기본 2, 0 이면 파일만). 합쳐 약 900KB 까지'),
       },
       annotations: WRITES,
+      _meta: viewerToolMeta(),
     },
     async (a) => {
       const f = await readDoc(a.file);
@@ -217,7 +224,22 @@ export function registerFiles(server) {
         if (!writeNew(o, bytes)) return fail(`${EXISTS} (${o})`, { written: files });
         files.push(o);
       }
-      return text({ ok: true, file: f.path, kind: f.kind, via, pageCount: r.pageCount, files, ...(r.canvas ? {} : { warning: '그림 부품(@napi-rs/canvas)이 없어 SVG 로 썼습니다.' }), note: r.note });
+      const inline = pickInline(r.pages, { count: a.images ?? 2 });
+      const res = text({
+        ok: true, file: f.path, kind: f.kind, via, pageCount: r.pageCount, files,
+        ...(inline.picked.length ? { shownPages: inline.picked.map((p) => p.page) } : {}),
+        ...(inline.skipped.length ? { notShown: inline.skipped, notShownNote: '그림 예산(약 900KB)을 넘거나 PNG 가 아니어서 결과에 싣지 않은 쪽입니다. files 의 파일을 여세요.' } : {}),
+        ...(r.canvas ? {} : { warning: '그림 부품(@napi-rs/canvas)이 없어 SVG 로 썼습니다.' }), note: r.note,
+      });
+      for (const p of inline.picked) res.content.push({ type: 'image', data: b64(p.png), mimeType: 'image/png' });
+      res.structuredContent = {
+        preview: {
+          name: path.basename(f.path), kind: f.kind, pageCount: r.pageCount, note: r.note ?? '',
+          // 그림은 content 의 image 칸을 순번으로 가리킨다 — 같은 바이트를 두 번 싣지 않게
+          pages: inline.picked.map((p, i) => ({ page: p.page, image: i })),
+        },
+      };
+      return res;
     },
   );
 

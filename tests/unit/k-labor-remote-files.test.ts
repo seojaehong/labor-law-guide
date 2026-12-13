@@ -4,12 +4,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { registerRemoteFiles, remoteFilesTools, parseFileId, kindFromName, workerClient, READ_CHUNK_CHARS } from '../../tools/k-labor/lib/remote-files.mjs';
+import { registerRemoteFiles, registerRemoteFilesViewer, remoteFilesTools, parseFileId, kindFromName, workerClient, READ_CHUNK_CHARS } from '../../tools/k-labor/lib/remote-files.mjs';
 import { memoryStorage, userScope } from '../../tools/k-labor/lib/doc-links.mjs';
 import { runJob } from '../../tools/convert-worker/jobs.mjs';
 import { filesModulePath, loadConfig } from '../../tools/convert-worker/core.mjs';
 
-type Tool = { cfg: { title: string; description: string; annotations: object }; h: (a: object) => Promise<{ content: { text: string }[] }> };
+type Tool = { cfg: { title: string; description: string; annotations: object; _meta?: Record<string, unknown> }; h: (a: object) => Promise<{ content: { type?: string; text: string; data?: string; mimeType?: string }[]; structuredContent?: { preview: { pages: { page: number; src?: string; image?: number }[]; editorUrl?: string; downloadUrl?: string; pageCount?: number } } }> };
 function fakeServer() {
   const tools: Record<string, Tool> = {};
   return { tools, registerTool(name: string, cfg: Tool['cfg'], h: Tool['h']) { tools[name] = { cfg, h }; } };
@@ -61,7 +61,7 @@ function loopbackStorage() {
 const workerReady = existsSync(filesModulePath());
 
 describe('원격 파일 도구 — 등록', () => {
-  it('네 도구, 제목·설명·annotations, 금지어 없음', () => {
+  it('다섯 도구, 제목·설명·annotations, 금지어 없음', () => {
     const s = fakeServer();
     registerRemoteFiles(s, { storage: memoryStorage(), runJob: async () => ({}), sub: () => 'u' });
     expect(Object.keys(s.tools)).toEqual(remoteFilesTools);
@@ -145,6 +145,50 @@ describe('원격 파일 도구 — 사람별 칸·링크(가짜 작업자)', () 
     expect(wf).toMatchObject({ ok: false, code: 'INPUT_FETCH_FAILED' });
     expect(wf.error).toContain('올린 파일을 가져오지 못했습니다');
   });
+  it('쪽 그림 미리보기 — 서명 그림 링크, 앞 2쪽은 그림 콘텐츠, 뷰어용 structuredContent, 한글이면 편집기 링크', async () => {
+    const storage = memoryStorage();
+    const png = (n: number) => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, n]);
+    const bodies: Record<string, unknown>[] = [];
+    const s = fakeServer();
+    registerRemoteFiles(s, {
+      storage, sub: () => 'alice', siteUrl: 'https://yellowenvelope.kr',
+      runJob: async (body: object) => {
+        const b = body as { outputUrls: string[] };
+        bodies.push(b as Record<string, unknown>);
+        for (let i = 0; i < 3; i++) await storage.put(new URL(b.outputUrls[i]).pathname.slice(1), png(i + 1));
+        return { ok: true, data: { kind: 'hwp', via: 'hwp', pageCount: 9, pages: [1, 2, 3], note: '글꼴' }, outputs: [1, 2, 3].map(() => ({ bytes: 5, contentType: 'image/png' })) };
+      },
+      fetchImpl: (async (url: string) => new Response(storage.objects.get(new URL(url).pathname.slice(1))!.bytes)) as unknown as typeof fetch,
+    });
+    expect(s.tools.doc_preview.cfg._meta).toMatchObject({ ui: { resourceUri: 'ui://k-labor/doc-viewer-v1.html' } });
+    const up = await call(s.tools, 'doc_upload_link', { name: 'r.hwp', bytes: 5 });
+    await storage.put(`files/${userScope('alice')}/${up.fileId}`, new Uint8Array(5));
+    const raw = await s.tools.doc_preview.h({ fileId: up.fileId, name: '취업규칙' });
+    const r = JSON.parse(raw.content[0].text);
+    expect(r.ok).toBe(true);
+    expect((bodies[0].outputUrls as string[]).length).toBe(6); // 기본 앞 6쪽
+    expect((bodies[0].outputUrls as string[]).every((u) => u.includes(`/files/${userScope('alice')}/`))).toBe(true);
+    expect(r.pages.map((p: { page: number }) => p.page)).toEqual([1, 2, 3]);
+    expect(r.shownPages).toEqual([1, 2]);
+    expect(raw.content.filter((c) => c.type === 'image').map((c) => c.mimeType)).toEqual(['image/png', 'image/png']);
+    const pv = raw.structuredContent!.preview;
+    expect(pv.pages[0]).toEqual({ page: 1, image: 0 });
+    expect(pv.pages[1]).toEqual({ page: 2, image: 1 });
+    expect(pv.pages[2].src!.startsWith('https://storage.test/files/')).toBe(true);
+    expect(pv.editorUrl!.startsWith('https://yellowenvelope.kr/hwp-editor#open=')).toBe(true);
+    expect(pv.pageCount).toBe(9);
+    // 쪽을 주면 그 수만큼만 출력 주소를 만든다, images:0 이면 그림 콘텐츠 없음
+    const r2 = await s.tools.doc_preview.h({ fileId: up.fileId, pages: [2, 5, 7], images: 0 });
+    expect((bodies[1].outputUrls as string[]).length).toBe(3);
+    expect(bodies[1].args).toEqual({ pages: [2, 5, 7] });
+    expect(r2.content.some((c) => c.type === 'image')).toBe(false);
+  });
+  it('원격 뷰어 자원 — 저장소 호스트만 그림 허용', async () => {
+    const res: { read: () => Promise<{ contents: { _meta: { ui: { csp: { resourceDomains: string[] } } } }[] }> }[] = [];
+    const server = { registerResource: (_n: string, _u: string, _m: object, read: never) => res.push({ read }) };
+    expect(registerRemoteFilesViewer(server, { storage: { host: 'k-labor-docs-1-apne2.s3.ap-northeast-2.amazonaws.com' } })).toBe(true);
+    expect((await res[0].read()).contents[0]._meta.ui.csp.resourceDomains).toEqual(['https://k-labor-docs-1-apne2.s3.ap-northeast-2.amazonaws.com']);
+  });
   it('workerClient — /jobs 로 Bearer, 닿지 않으면 우리말 실패', async () => {
     const seen: { url: string; auth: string }[] = [];
     const ok = workerClient({ url: 'https://worker.example/any', token: 't', fetchImpl: (async (url: string, init: RequestInit) => {
@@ -195,6 +239,17 @@ describe.skipIf(!workerReady)('원격 파일 도구 — 진짜 작업자와 왕�
     }
   });
 
+  it('hwpx 쪽 그림 — 작업자가 PNG 를 저장소에 쓰고 결과에 그림이 실린다', { timeout: 120_000 }, async () => {
+    const { up } = await upload('sample-rules.hwpx');
+    const raw = await tools.doc_preview.h({ fileId: up.fileId, pages: [1], images: 1 });
+    const r = JSON.parse(raw.content[0].text);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(r.pages).toHaveLength(1);
+    const img = raw.content.find((c) => c.type === 'image')!;
+    expect(Buffer.from(img.data!, 'base64').subarray(0, 4).toString('hex')).toBe('89504e47');
+    const key = [...st.objects.keys()].find((k) => k.endsWith('.p001.png'))!;
+    expect(st.objects.get(key)!.subarray(0, 4).toString('hex')).toBe('89504e47');
+  });
   it('hwp 고치기 — 결과가 저장소에 남고 sha256 이 맞는다, 원본은 그대로', { timeout: 120_000 }, async () => {
     const { up, bytes } = await upload('sample-rules.hwp');
     const r = await call(tools, 'doc_replace', { fileId: up.fileId, replacements: [{ find: '제', replace: '第' }], recolor: { allNonBlack: true } });

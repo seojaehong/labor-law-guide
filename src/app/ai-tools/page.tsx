@@ -5,6 +5,7 @@ import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import { AI_TOOLS, type AiTool } from '@/content/ai-tools';
 import ConnectGuide from './ConnectGuide';
+import AgentRoutes from './AgentRoutes';
 
 // 261124 — 이름을 「AI 연결」 하나로 맞췄다(종전 AI 연결 도구·AI 도구·연결 도구·AI에 연결해서 쓰기).
 export const metadata: Metadata = publicMetadata({
@@ -201,7 +202,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     ),
   },
   { q: '요금이 있나요?', a: '연결과 서식 만들기는 무료입니다. 팩스·문자는 이용자 본인의 팝빌 계정 요금이 듭니다.' },
-  { q: '어떤 AI 에서 되나요?', a: 'MCP 를 지원하는 도구에서 씁니다. Claude Code, Claude Desktop, claude.ai 커스텀 커넥터 등입니다.' },
+  { q: '어떤 AI 에서 되나요?', a: 'MCP 를 지원하는 앱에서 씁니다. Claude(웹·데스크톱·Claude Code), ChatGPT, Hermes Agent, OpenClaw, Cursor, VS Code, Gemini CLI 등입니다. 앱별 방법은 아래 「개발자용」에 있습니다.' },
 ];
 
 /** 개발자용 — 명령줄·패키지 이름·설정 파일. 닫힌 채 시작한다(261124, 첫 사용자는 실무자). */
@@ -246,6 +247,8 @@ function DeveloperGuide() {
             ))}
           </div>
         </section>
+
+        <AgentRoutes />
 
         <section aria-labelledby="dev-routes">
           <h3 id="dev-routes" className="text-base font-semibold" style={ink}>AI 별 연결 방법</h3>
