@@ -16,6 +16,10 @@ import { makeEducationPptx } from '../../src/lib/office/pptx/education';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { dedupeSlideShapeIds } from '../../src/lib/office/pptx/shape-ids';
 import { education, meetingFinal, meetingPre, tbm } from './office-pptx-decks.fixture';
+import { INITIAL, buildContract } from '@/app/tools/contract-check/formState';
+import { keepFormOnlyFields } from '@/app/tools/contract-check/extractMap';
+import { checkContract } from '@/lib/contract-check/engine';
+import { normalize } from '@/lib/contract-check/normalize';
 
 type Handler = (a: Record<string, unknown>) => Promise<{ content: { text: string }[] }>;
 function handlers(register: (s: unknown) => void): Map<string, Handler> {
@@ -73,6 +77,24 @@ describe('#428 1·2 check_contract — 미상을 「아님」으로 확정하지
   it('범위 안 값(주 5.5일·0원 항목)은 그대로 점검한다', async () => {
     const r = await call(check, { contract: { work_time: { days_per_week: 5.5 }, wage: { monthly_total: 0 } } });
     expect(r.ok).toBe(true);
+  });
+});
+
+describe('#428 1 근로계약서 점검 화면 — 만 18세 미만 칸', () => {
+  const minorFinding = (minor: '' | 'yes' | 'no') => {
+    const [c] = normalize([buildContract({ ...INITIAL, minor })]);
+    return checkContract(c).find((f) => f.rule_code === 'MINOR-WORKER')!;
+  };
+  it('답에 따라 is_minor 를 싣고, 모르면 자료 필요', () => {
+    expect(buildContract({ ...INITIAL, minor: 'yes' }).employee?.is_minor).toBe(true);
+    expect(buildContract({ ...INITIAL, minor: 'no' }).employee?.is_minor).toBe(false);
+    expect(buildContract(INITIAL).employee?.is_minor).toBeNull();
+    expect(minorFinding('yes').status).toBe('risk');
+    expect(minorFinding('no').status).toBe('ok');
+    expect(minorFinding('').status).toBe('needs_data');
+  });
+  it('사진 자동 입력이 고른 답을 지우지 않는다', () => {
+    expect(keepFormOnlyFields({ ...INITIAL, minor: 'no' }, { ...INITIAL }).minor).toBe('no');
   });
 });
 
