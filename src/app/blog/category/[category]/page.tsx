@@ -2,6 +2,7 @@ import { publicMetadata } from '@/lib/public-metadata';
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
+import { BLOG_CATEGORIES, isBlogCategory } from '@/lib/blog-categories';
 import { supabaseServer } from '@/lib/supabase-server';
 
 import { SITE_URL } from '@/lib/constants';
@@ -15,7 +16,6 @@ import type { BlogArticle } from '../../page';
 export const dynamic = 'force-dynamic';
 export const dynamicParams = true;
 
-const BLOG_CATEGORIES = ['노동법', '판례분석', '뉴스해설', '뉴스브리핑', '실무가이드'];
 
 export async function generateStaticParams() {
   return BLOG_CATEGORIES.map((cat) => ({ category: cat }));
@@ -24,7 +24,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category } = await params;
   const decoded = decodeURIComponent(category);
-  if (!BLOG_CATEGORIES.includes(decoded)) notFound();
+  if (!isBlogCategory(decoded)) notFound();
 
   return publicMetadata({
     title: `${decoded} — 글`,
@@ -89,7 +89,7 @@ export default async function BlogCategoryPage({
   const { category } = await params;
   const decoded = decodeURIComponent(category);
   // 목록에 없는 카테고리는 빈 페이지를 200으로 돌려주던 soft-404였다 — 404로 돌린다.
-  if (!BLOG_CATEGORIES.includes(decoded)) notFound();
+  if (!isBlogCategory(decoded)) notFound();
   const page = Math.max(1, parseInt((await searchParams).page || '1', 10) || 1);
 
   const { articles, total } = await getCategoryPage(decoded, page);
