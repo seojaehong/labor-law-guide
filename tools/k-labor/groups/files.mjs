@@ -256,7 +256,7 @@ export function registerFiles(server) {
         'hwp 는 형식 변환 없이 hwp 그대로 바로 고친다(글자 모양 색·문단 글자만 바꾸고 나머지 바이트는 그대로, 쪽 수를 pages 로 맞춰 봄). ' +
         '바로 고칠 수 없는 hwp 는 hwpx 로 옮겨 고친 뒤 hwp 로 다시 쓰고 그 사실과 쪽 수·요약정보 변화를 warnings 에 적는다. saveAs:"hwpx" 면 hwpx 로 낸다. ' +
         '변경 내용 추적·배포용 hwp 는 고치지 않고 이유를 돌려준다. 글자 모양이 갈라진 곳에 걸쳐 못 바꾼 글자는 crossRun 에, 바꾼 수는 counts 에 적는다. ' +
-        '찾을 글자마다 expectedCount(바꿀 자리 수)를 주면, 찾은 수가 하나라도 다를 때 아무것도 쓰지 않고 항목마다 예상·찾은 수(mismatches)를 돌려준다 — 몇 곳만 바꾸려는데 같은 글자가 더 있을 때 쓴다. ' +
+        'expectedCount를 준 항목은 엔진이 바꾼 수가 예상과 같고 남은 자리 경고(crossRun)가 없어야 한다. 어긋나면 결과를 쓰지 않고 mismatches를 돌려준다. ' +
         '결과 파일을 다시 열어 확인한 뒤 ok 를 낸다. 한글 파일을 열 수 없는 화면에서 보여 줘야 하면 previewPdf:true 로 보기용 pdf 를 옆에 함께 쓴다(previewFile).',
       inputSchema: {
         file: z.string().max(1000).describe('문서 경로(hwp·hwpx·docx·pptx·xlsx)'),
@@ -264,7 +264,7 @@ export function registerFiles(server) {
           .array(z.object({
             find: z.string().min(1).max(2000),
             replace: z.string().max(4000),
-            expectedCount: z.number().int().min(1).max(EXPECTED_COUNT_MAX).optional().describe('찾을 것으로 예상하는 자리 수. 찾은 수가 다르면 파일을 쓰지 않고 거절한다(비우면 확인 없이 모든 자리)'),
+            expectedCount: z.number().int().min(1).max(EXPECTED_COUNT_MAX).optional().describe('예상 치환 횟수. 바꾼 수가 다르거나 해당 항목에 crossRun 경고가 있으면 거절한다'),
           }))
           .max(500)
           .optional()

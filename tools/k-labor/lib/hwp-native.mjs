@@ -9,7 +9,6 @@
 // ★ 못 하는 문서(암호·배포용·DRM·전자서명·읽을 수 없는 기록)는 NativeUnsupported 를 던진다. 부르는 쪽이 대체 경로를 고른다.
 // 근거: 한글과컴퓨터 「한글 문서 파일 구조 5.0」(공개 문서) 레코드·글자 모양 배치. 다른 라이브러리는 쓰지 않는다.
 import zlib from 'node:zlib';
-import { countOf, validateReplacements } from './replace-counts.mjs';
 
 export class NativeUnsupported extends Error {}
 
@@ -263,6 +262,7 @@ function paragraphs(recs) {
 const u16s = (d) => { const a = new Uint16Array(d.length >> 1); const v = new DataView(d.buffer, d.byteOffset, d.byteLength); for (let i = 0; i < a.length; i++) a[i] = v.getUint16(i * 2, true); return a; };
 const fromU16 = (a) => { const o = new Uint8Array(a.length * 2); const v = new DataView(o.buffer); a.forEach((c, i) => v.setUint16(i * 2, c, true)); return o; };
 const str = (a) => { let s = ''; for (let i = 0; i < a.length; i += 4096) s += String.fromCharCode(...a.subarray(i, i + 4096)); return s; };
+const countOf = (s, f) => { let n = 0; for (let i = s.indexOf(f); i >= 0; i = s.indexOf(f, i + f.length)) n++; return n; };
 
 /** 문단 글자를 글자 조각(조종 문자·글자 모양 경계 사이)으로 자른다 */
 function segmentsOf(chars, bounds) {
@@ -300,16 +300,6 @@ function patchU32s(rec, stride, fields, map) {
   rec.data = d;
 }
 
-function paragraphRuns(recs, p) {
-  const chars = u16s(recs[p.text].data);
-  const csd = p.cs !== undefined ? recs[p.cs].data : new Uint8Array(0);
-  const csv = new DataView(csd.buffer, csd.byteOffset, csd.byteLength);
-  const bounds = new Set();
-  for (let o = 0; o + 8 <= csd.length; o += 8) bounds.add(csv.getUint32(o, true));
-  const segs = segmentsOf(chars, bounds);
-  return { chars, segs };
-}
-
 /** 흐름 하나(풀린 기록)의 찾아 바꾸기. 돌려줌 { recs, counts[], before:[], after:[], joined, lenChanged } */
 function replaceInRecords(recs, replacements) {
   const counts = replacements.map(() => 0);
@@ -319,7 +309,12 @@ function replaceInRecords(recs, replacements) {
   let lenChanged = 0;
   for (const p of paragraphs(recs)) {
     if (p.text === undefined) continue;
-    const { chars, segs } = paragraphRuns(recs, p);
+    const chars = u16s(recs[p.text].data);
+    const csd = p.cs !== undefined ? recs[p.cs].data : new Uint8Array(0);
+    const csv = new DataView(csd.buffer, csd.byteOffset, csd.byteLength);
+    const bounds = new Set();
+    for (let o = 0; o + 8 <= csd.length; o += 8) bounds.add(csv.getUint32(o, true));
+    const segs = segmentsOf(chars, bounds);
     const changes = [];
     const newSegs = [];
     for (const [a, b] of segs) {
@@ -370,12 +365,10 @@ const hex6 = (c) => String(c).replace(/^#/, '').toUpperCase();
 /**
  * hwp 를 바로 고친다. replacements: [{find, replace}], recolor: {from:[#RRGGBB], to, allNonBlack}
  * 돌려줌 { bytes, counts, crossRun, recolored, textBefore, textAfter, changedStreams[], warnings[] }
- * @param {Uint8Array} bytes
- * @param {import('./replace-counts.mjs').EditOptions} [options]
  */
 export function editHwpNative(bytes, { replacements = [], recolor } = {}) {
-  validateReplacements(replacements);
   for (const r of replacements) {
+    if (!r.find) throw new Error('찾을 글자가 비었습니다');
     if ([...r.find, ...(r.replace ?? '')].some((ch) => ch.charCodeAt(0) < 32)) throw new Error(`찾을·바꿀 글자에 줄바꿈·탭 같은 조종 문자를 넣을 수 없습니다: ${r.find}`);
   }
   const cfb = readCfb(bytes);
@@ -402,7 +395,8 @@ export function editHwpNative(bytes, { replacements = [], recolor } = {}) {
   if (!sections.length) throw new NativeUnsupported('본문(BodyText) 흐름이 없습니다');
   if (replacements.length) {
     for (const name of sections) {
-      const recs = parseRecords(unpack(cfb.streams.get(name)));
+      const raw = unpack(cfb.streams.get(name));
+      const recs = parseRecords(raw);
       const r = replaceInRecords(recs, replacements);
       r.counts.forEach((c, i) => { counts[i] += c; });
       before.push(...r.before);
@@ -424,13 +418,8 @@ export function editHwpNative(bytes, { replacements = [], recolor } = {}) {
   }
   const joinedAfter = joined.join('\n');
   const crossRun = replacements
-    .map(r => {
-      const left = r.replace?.includes(r.find) ? 0 : countOf(joinedAfter, r.find);
-      // A match wholly inside a rewritten segment isn't a split run.
-      const local = left && r.expectedCount !== undefined ? after.reduce((n, t) => n + countOf(t, r.find), 0) : 0;
-      return { find: r.find, left: left - local };
-    })
-    .filter(x => x.left > 0);
+    .map((r) => ({ find: r.find, left: r.replace?.includes(r.find) ? 0 : countOf(joinedAfter, r.find) }))
+    .filter((x) => x.left > 0);
 
   // 글자색 — DocInfo 의 글자 모양
   let recolored = null;

@@ -6,7 +6,6 @@
 //   saveAs:"hwpx" 는 kordoc 으로 서식 그대로 hwpx 로 옮겨 고치고, hwp 로 내야 하면 다시 HWP 5.x 로 쓰며 손실을 돌려준다.
 // ★ 원칙: 덜 된 것을 ok 로 내지 않는다. 런 경계를 넘어 못 바꾼 글자·남은 글자·변환 손실은 전부 돌려준다.
 import JSZip from 'jszip';
-import { CountMismatch, countOf, hasExpectedCounts, remaining, validateReplacements } from './replace-counts.mjs';
 import { DEFAULT_LIMITS, extractDocx, extractPptx, extractXlsxRows, inspectXlsx } from '@/lib/office';
 import { loadKordoc, readHangul, sanitizeReason } from './hangul-kordoc.mjs';
 import { NativeUnsupported, editHwpNative } from './hwp-native.mjs';
@@ -144,11 +143,11 @@ const TEXT_PARTS = {
   xlsx: { files: (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n), tag: 't' },
 };
 const tagRe = (tag) => new RegExp(`(<${tag}(?:\\s[^>]*)?>)([\\s\\S]*?)(</${tag}>)`, 'g');
+const countOf = (s, f) => { let n = 0; for (let i = s.indexOf(f); i >= 0; i = s.indexOf(f, i + f.length)) n++; return n; };
+
 /** 마디 안의 글자 조각(마디 안 태그 — hp:tab·hp:lineBreak 등 — 사이)마다 fn 을 부른다 */
-function mapTextNodes(xml, tag, fn, needle) {
+function mapTextNodes(xml, tag, fn) {
   return xml.replace(tagRe(tag), (all, open, inner, close) => {
-    // Only skip literal misses when XML decoding cannot change the text.
-    if (needle && !inner.includes(needle) && !inner.includes('&')) return all;
     const parts = inner.split(/(<[^>]+>)/);
     let changed = false;
     const out = parts.map((p) => {
@@ -163,12 +162,12 @@ function mapTextNodes(xml, tag, fn, needle) {
 }
 
 /** 모든 마디의 글자(문서 순서) — 런 경계를 넘는 글자 찾기와 주민번호 대조에 쓴다 */
-async function nodeTexts(zip, { files, tag }, checkXml = false) {
+async function nodeTexts(zip, kind) {
+  const { files, tag } = TEXT_PARTS[kind];
   const names = Object.keys(zip.files).filter(files).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const per = [];
   for (const n of names) {
     const xml = await zip.file(n).async('string');
-    if (checkXml && xml.lastIndexOf('<') > xml.lastIndexOf('>')) throw new Error('XML 태그가 닫히지 않았습니다.');
     const segs = [];
     mapTextNodes(xml, tag, (t) => { segs.push(t); return null; });
     per.push(segs);
@@ -216,35 +215,22 @@ async function recolorZip(zip, kind, { from, to, allNonBlack }) {
   return changed;
 }
 
-// Keep the previous read as the next input. Only the real editor produces
-// mutations, including conversions. Never use XML run counts as the input.
-async function checkedEdits(bytes, kind, replacements, apply) {
-  let before = (await readAsMarkdown(bytes, kind)).markdown;
-  const counts = [];
-  const crossRun = [];
-  let result;
-  for (const [index, item] of replacements.entries()) {
-    const { find, expectedCount: expected } = item;
-    const found = countOf(before, find);
-    const last = index === replacements.length - 1;
-    result = await apply(item, last, found);
-    const after = result.bytes ? (await readAsMarkdown(result.bytes, result.outKind ?? kind)).markdown : before;
-    const left = remaining(before, after, item, found, result.physical);
-    const replaced = Math.max(0, found - left);
-    const identity = replacements.some((r, i) => r.find === find && i !== index) ? { index } : {};
-    counts.push({ find, replaced, ...identity });
-    if (left) crossRun.push({ find, left, ...identity });
-    if (expected !== undefined && (found !== expected || left)) {
-      throw new CountMismatch([{ find, expected, found, replaced, ...(left ? { crossRun: left } : {}) }], counts);
-    }
-    before = after;
+/**
+ * 찾아 바꾸기 + 글자색 바꾸기. 원본 형식 그대로의 바이트를 돌려준다(hwp 는 아래 editDocument 가 감싼다).
+ * replacements: [{find, replace}] — 모든 자리. recolor: {from:[#RRGGBB], to?, allNonBlack?}
+ */
+export async function editZipDocument(bytes, kind, { replacements = [], recolor, fixedDate } = {}) {
+  if (!TEXT_PARTS[kind]) throw new Error(`${kind} 는 고칠 수 없는 형식입니다`);
+  for (const r of replacements) {
+    if (!r.find) throw new Error('찾을 글자가 비었습니다');
+    if (/[\r\n]/.test(r.find) || /[\r\n]/.test(r.replace ?? '')) throw new Error(`찾을·바꿀 글자에 줄바꿈을 넣을 수 없습니다: ${r.find}`);
   }
-  return { ...result, counts, crossRun };
-}
-
-async function replaceNodes(zip, names, tag, replacements) {
+  if (recolor) for (const c of [...(recolor.from ?? []), ...(recolor.to ? [recolor.to] : [])]) if (!HEX.test(c)) throw new Error(`색은 #RRGGBB 꼴로 주세요: ${c}`);
+  const zip = await JSZip.loadAsync(bytes);
+  const { tag } = TEXT_PARTS[kind];
+  const before = await nodeTexts(zip, kind);
   const counts = replacements.map(() => 0);
-  for (const n of names) {
+  for (const n of before.names) {
     const x = await zip.file(n).async('string');
     const y = mapTextNodes(x, tag, (t) => {
       let s = t;
@@ -253,69 +239,25 @@ async function replaceNodes(zip, names, tag, replacements) {
         if (c) { counts[i] += c; s = s.split(r.find).join(r.replace ?? ''); }
       });
       return s === t ? null : s;
-    }, replacements.length === 1 ? replacements[0].find : undefined);
+    });
     if (y !== x) zip.file(n, y, { date: zip.files[n].date, createFolders: false });
   }
-  return counts;
-}
-
-/**
- * 찾아 바꾸기 + 글자색 바꾸기. 원본 형식 그대로의 바이트를 돌려준다(hwp 는 아래 editDocument 가 감싼다).
- * replacements: [{find, replace}] — 모든 자리. recolor: {from:[#RRGGBB], to?, allNonBlack?}
- * @param {Uint8Array} bytes
- * @param {string} kind
- * @param {import('./replace-counts.mjs').EditOptions & {fixedDate?: Date}} [options]
- */
-export async function editZipDocument(bytes, kind, { replacements = [], recolor, fixedDate } = {}) {
-  if (!TEXT_PARTS[kind]) throw new Error(`${kind} 는 고칠 수 없는 형식입니다`);
-  validateReplacements(replacements);
-  for (const r of replacements) {
-    if (/[\r\n]/.test(r.find) || /[\r\n]/.test(r.replace ?? '')) throw new Error(`찾을·바꿀 글자에 줄바꿈을 넣을 수 없습니다: ${r.find}`);
-  }
-  if (recolor) for (const c of [...(recolor.from ?? []), ...(recolor.to ? [recolor.to] : [])]) if (!HEX.test(c)) throw new Error(`색은 #RRGGBB 꼴로 주세요: ${c}`);
-  const checked = hasExpectedCounts(replacements);
-  const zip = await JSZip.loadAsync(bytes);
-  const targets = { ...TEXT_PARTS[kind] };
-  if (checked && kind === 'docx') {
-    const standard = targets.files;
-    targets.files = n => standard(n) || /^word\/[A-Za-z0-9_]*(?:header|footer)\d*\.xml$/.test(n);
-  }
-  if (checked && kind === 'xlsx') {
-    targets.tag = '(?:[\\w.-]+:)?t';
-    targets.files = n => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/[^/]+\.xml$/.test(n);
-  }
-  const before = await nodeTexts(zip, targets, checked);
-  const finish = async () => {
-    const recolored = recolor ? await recolorZip(zip, kind, recolor) : null;
-    const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: kind === 'hwpx' ? 'application/hwp+zip' : undefined });
-    return { bytes: kind === 'hwpx' ? await storeMimetype(out, fixedDate) : out, recolored };
-  };
-  let result;
-  if (checked) {
-    result = await checkedEdits(bytes, kind, replacements, async (item, last, found) => {
-      const [physical] = found ? await replaceNodes(zip, before.names, targets.tag, [item]) : [0];
-      if (last) return { ...await finish(), physical };
-      if (!physical || item.find === item.replace) return { physical };
-      // Intermediate snapshots need not pay for deflate on every step.
-      let snapshot = await zip.generateAsync({ type: 'uint8array' });
-      if (snapshot.length > DEFAULT_LIMITS.maxInputBytes) snapshot = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
-      return { bytes: snapshot, physical };
-    });
-  } else {
-    const counts = await replaceNodes(zip, before.names, targets.tag, replacements);
-    const after = await nodeTexts(zip, targets);
-    const joinedAfter = after.per.map(segs => segs.join('')).join('\n');
-    const crossRun = replacements
-      .map(r => ({ find: r.find, left: r.replace?.includes(r.find) ? 0 : countOf(joinedAfter, r.find) }))
-      .filter(x => x.left > 0);
-    result = { ...await finish(), counts: replacements.map((r, i) => ({ find: r.find, replaced: counts[i] })), crossRun, after };
-  }
-  const after = result.after ?? await nodeTexts(zip, targets);
+  const after = await nodeTexts(zip, kind);
+  // 런(글자 모양) 경계를 넘어 한 마디 안에서는 못 찾은 글자 — 문단 안에서 이어 붙인 글자로 센다
+  const joinedAfter = after.per.map((segs) => segs.join('')).join('\n');
+  const crossRun = replacements
+    .map((r, i) => ({ find: r.find, left: r.replace?.includes(r.find) ? 0 : countOf(joinedAfter, r.find), i }))
+    .filter((x) => x.left > 0)
+    .map(({ find, left }) => ({ find, left }));
+  const recolored = recolor ? await recolorZip(zip, kind, recolor) : null;
+  const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: kind === 'hwpx' ? 'application/hwp+zip' : undefined });
+  // hwpx 는 mimetype 이 첫 항목·무압축이어야 한글이 연다 — JSZip 은 원래 순서를 지키고, 압축 방식은 아래에서 맞춘다
+  const fixed = kind === 'hwpx' ? await storeMimetype(out, fixedDate) : out;
   return {
-    bytes: result.bytes,
-    counts: result.counts,
-    crossRun: result.crossRun,
-    recolored: result.recolored,
+    bytes: fixed,
+    counts: replacements.map((r, i) => ({ find: r.find, replaced: counts[i] })),
+    crossRun,
+    recolored,
     textBefore: before.per.flat().join('\n'),
     textAfter: after.per.flat().join('\n'),
   };
@@ -354,27 +296,6 @@ export async function editDocument(bytes, kind, { replacements, recolor, saveAs,
   let converted = false;
   const outKind = saveAs ?? kind;
   if (outKind !== kind && !(kind === 'hwp' && outKind === 'hwpx') && !(kind === 'hwpx' && outKind === 'hwp')) throw new Error(`${kind} 를 ${outKind} 로는 저장하지 않습니다`);
-  if (hasExpectedCounts(replacements) && (kind === 'hwp' || outKind === 'hwp')) {
-    validateReplacements(replacements);
-    let current = bytes;
-    let currentKind = kind;
-    let usedConversion = false;
-    let textBefore;
-    const losses = [];
-    const result = await checkedEdits(bytes, kind, replacements, async ({ find, replace }, last) => {
-      const step = await editDocument(current, currentKind, {
-        replacements: [{ find, replace }], recolor: last ? recolor : undefined, saveAs: last || saveAs === 'hwpx' ? saveAs : undefined, hwpMode,
-      });
-      textBefore ??= step.textBefore;
-      current = step.bytes;
-      currentKind = step.outKind;
-      usedConversion ||= step.converted;
-      warnings.push(...step.warnings);
-      losses.push(...step.losses);
-      return { ...step, physical: step.counts[0].replaced };
-    });
-    return { ...result, textBefore, converted: usedConversion, native: result.native && !usedConversion, warnings: [...new Set(warnings)], losses };
-  }
   if (kind === 'hwp' && outKind === 'hwp' && hwpMode === 'native') {
     try {
       const r = editHwpNative(bytes, { replacements, recolor });

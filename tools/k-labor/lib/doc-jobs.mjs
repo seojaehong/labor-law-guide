@@ -3,7 +3,7 @@
 //   같은 함수·같은 묶음이라 같은 입력이면 같은 결과가 나온다(결과 파일 sha256 으로 대조).
 // 돌려줌: 성공 {ok:true, …} · 실패 {ok:false, code, error, …}
 //   code = UNSUPPORTED_INPUT(문서 아님·pdf 고치기·변경 추적 hwp) · INVALID_ARGS(주민번호 모양·빈 요청·없는 쪽)
-//          · COUNT_MISMATCH(찾은 수가 expectedCount 와 다름 — 결과 바이트를 내지 않음)
+//          · COUNT_MISMATCH(바꾼 수 불일치 또는 crossRun 경고 — 결과 바이트를 내지 않음)
 //          · PRESERVATION_LOSS(서식 그대로 못 옮김) · WRITE_FAILED(고친 파일이 다시 안 열림·새 주민번호 모양) · PREVIEW_UNAVAILABLE
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 파일의 글에 쓰지 않는다.
 import crypto from 'node:crypto';
@@ -11,7 +11,7 @@ import { DOC_KINDS, EXT, editDocument, hwpHasViewText, readAsMarkdown, sniffKind
 import { FONT_NOTE, PREVIEW_PDF_NOTE, hangulPageCount, officeToPdf, renderHangulPages, renderHangulPdf, renderPdfPages } from './doc-preview.mjs';
 import { diffHwpStreams } from './hwp-native.mjs';
 import { argsLookLikeRrn, newRrnNumbers } from './common.mjs';
-import { COUNT_BASIS, COUNT_MISMATCH, badExpectedCounts, CountMismatch, hasExpectedCounts, validateReplacements } from './replace-counts.mjs';
+import { COUNT_MISMATCH, badExpectedCounts, countMismatchMessage, countMismatches, hasExpectedCounts, identifyCounts, validateReplacements } from './replace-counts.mjs';
 
 export { DOC_KINDS, EXT, FONT_NOTE, PREVIEW_PDF_NOTE, sniffKind };
 export const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
@@ -100,7 +100,7 @@ export async function docPdfJob(bytes, { title } = {}) {
 
 /**
  * 찾아 바꾸기·글자색 바꾸기. 고친 바이트를 다시 열어 확인한 뒤에만 ok.
- * replacements[i].expectedCount(선택) — 그 글자를 찾을 것으로 예상하는 수. 하나라도 어긋나면 결과 바이트 없이
+ * replacements[i].expectedCount(선택) — 엔진이 바꿀 것으로 예상하는 수. 수가 다르거나 해당 항목에 crossRun 경고가 있으면 결과 바이트 없이
  *   {ok:false, code:'COUNT_MISMATCH', mismatches:[{find, expected, found, replaced, crossRun?}], counts} 를 돌려준다(어디에도 쓰지 않음).
  * 돌려줌 {ok, kind, outKind, bytes, counts, recolored?, crossRun?, crossRunNote?, notFound?, method?, converted?, pages?, losses?, warnings?, reopened, sha256, preview?}
  * preview(한글 결과, previewPdf 를 켰을 때) = {ok, bytes, pageCount, note, sha256} 또는 {ok:false, error}
@@ -128,16 +128,20 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs, prev
   try {
     r = await editDocument(bytes, k.kind, { replacements: replacements ?? [], recolor: rc, saveAs });
   } catch (e) {
-    if (e instanceof CountMismatch) return fail(COUNT_MISMATCH, e.message, { kind: k.kind, mismatches: e.mismatches, counts: e.counts });
     const m = msg(e);
     return fail(/서식 그대로/.test(m) ? 'PRESERVATION_LOSS' : 'INVALID_ARGS', m, { kind: k.kind });
+  }
+  if (hasExpectedCounts(replacements)) {
+    r.counts = identifyCounts(r.counts);
+    const mismatches = countMismatches(replacements, r.counts, r.crossRun);
+    if (mismatches.length) return fail(COUNT_MISMATCH, countMismatchMessage(mismatches), { kind: k.kind, mismatches, counts: r.counts });
   }
   if (newRrnNumbers(r.textBefore, r.textAfter)) return fail('WRITE_FAILED', '고친 결과에 주민등록번호 모양의 숫자가 새로 생겨 쓰지 않았습니다.', { kind: k.kind });
   // 다시 열어 확인 — 열리지 않는 파일을 ok 로 내지 않는다
   let reopened = true;
   try {
     if ((await sniffKind(r.bytes)) !== r.outKind) reopened = false;
-    else if (!hasExpectedCounts(replacements)) await readAsMarkdown(r.bytes, r.outKind, { maxRows: 5 });
+    else await readAsMarkdown(r.bytes, r.outKind, { maxRows: 5 });
   } catch {
     reopened = false;
   }
@@ -166,7 +170,6 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs, prev
     outKind: r.outKind,
     bytes: r.bytes,
     counts: r.counts,
-    ...(hasExpectedCounts(replacements) ? { countBasis: COUNT_BASIS } : {}),
     ...(r.recolored ? { recolored: r.recolored } : {}),
     ...(r.crossRun.length ? { crossRun: r.crossRun, crossRunNote: '글자 모양이 갈라진 곳에 걸쳐 있어 바꾸지 못한 글자입니다. 한글·오피스에서 직접 고치세요.' } : {}),
     ...(missed.length ? { notFound: missed } : {}),

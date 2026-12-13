@@ -52,7 +52,7 @@
 | `doc_import_url` | `url` | `fileId`, `kind`, `bytes`, `sha256` | 작업자가 받는다. 형식은 내용으로 판정 |
 | ✓ `doc_read` | `fileId`, `offset?`, `maxRows?` | 마크다운 본문 3만 자씩, 더 있으면 `nextOffset` | 길면 나눠 받는다 |
 | `doc_preview` | `fileId`, `pages?`, `scale?` | 쪽마다 PNG 링크(최대 20쪽), `pageCount`, `via` | hwp·hwpx=rhwp, pdf=pdfjs, docx·pptx·xlsx=LibreOffice→pdf |
-| ✓ `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?`, `previewPdf?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl`, 한글이면 `editorUrl`·`editorNote` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf). `replacements[i].expectedCount` 를 주면 항목 적용 직전의 찾은 수가 다르거나 모두 바꿀 수 없을 때 `COUNT_MISMATCH`·`mismatches` 로 거절. 창구는 `find`(같은 검색어가 반복되면 요청의 0부터 시작하는 `index`도 사용)와 정수 `replaced`를 재검증. 불일치 결과의 삭제 실패 시 `COUNT_MISMATCH_CLEANUP_FAILED`로 잔존 가능성을 알리고 링크를 주지 않음. 보기용 pdf 는 `previewPdf:true` 일 때만 |
+| ✓ `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?`, `previewPdf?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl`, 한글이면 `editorUrl`·`editorNote` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf). `replacements[i].expectedCount` 를 주면 엔진이 바꾼 수가 예상과 다르거나 해당 검색어에 남은 자리 경고가 있을 때 `COUNT_MISMATCH`·`mismatches` 로 거절. 창구는 `find`(같은 검색어가 반복되면 요청의 0부터 시작하는 `index`도 사용)와 정수 `replaced`를 재검증. 불일치 결과의 삭제 실패 시 `COUNT_MISMATCH_CLEANUP_FAILED`로 잔존 가능성을 알리고 링크를 주지 않음. 보기용 pdf 는 `previewPdf:true` 일 때만 |
 | ✓ `doc_download_link` | `fileId`, `name?` | `downloadUrl`(GET, 수명 10분), 한글이면 `editorUrl`(수명 15분) | 다시 받기(보관 1시간 안) |
 | `doc_pdf` | `fileId` | 보기용 pdf 링크 | 편집기 링크를 못 쓸 때만(글꼴이 바뀐 근사본) |
 
