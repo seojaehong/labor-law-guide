@@ -145,6 +145,57 @@ describe('원격 파일 도구 — 사람별 칸·링크(가짜 작업자)', () 
     expect(wf).toMatchObject({ ok: false, code: 'INPUT_FETCH_FAILED' });
     expect(wf.error).toContain('올린 파일을 가져오지 못했습니다');
   });
+  it('expectedCount — 작업자에 그대로 넘기고, 작업자 거절은 mismatches 를 싣고, 맞춰 보지 못한 결과는 지운다', async () => {
+    const storage = memoryStorage();
+    const bodies: Record<string, unknown>[] = [];
+    let reply: Record<string, unknown> = {};
+    const s = fakeServer();
+    registerRemoteFiles(s, {
+      storage, sub: () => 'alice',
+      runJob: async (body: object) => {
+        const b = body as Record<string, unknown>;
+        bodies.push(b);
+        // 실패 응답이면 작업자는 결과를 올리지 않는다
+        if (reply.ok) await storage.put(new URL(String(b.outputUrl)).pathname.slice(1), new Uint8Array(10));
+        return reply;
+      },
+    });
+    const up = await call(s.tools, 'doc_upload_link', { name: 'r.hwpx', bytes: 5 });
+    await storage.put(`files/${userScope('alice')}/${up.fileId}`, new Uint8Array(5));
+    const objects = () => [...storage.objects.keys()].length;
+    const replacements = [{ find: '갑', replace: '을', expectedCount: 2 }];
+
+    // 맞으면 지금과 같은 결과
+    reply = { ok: true, data: { kind: 'hwpx', outKind: 'hwpx', counts: [{ find: '갑', replaced: 2 }], reopened: true }, output: { bytes: 10 } };
+    const ok = await call(s.tools, 'doc_replace', { fileId: up.fileId, replacements });
+    expect(ok.ok).toBe(true);
+    expect(bodies.at(-1)).toMatchObject({ op: 'doc.replace', args: { replacements } });
+    expect(objects()).toBe(2);
+
+    // 작업자가 COUNT_MISMATCH 로 거절 — 항목마다 예상·찾은 수를 그대로
+    const mismatches = [{ find: '갑', expected: 2, found: 3, replaced: 3 }];
+    reply = { ok: false, code: 'COUNT_MISMATCH', message: '찾은 수가 예상(expectedCount)과 달라 아무것도 고치지 않았습니다(결과 파일을 쓰지 않음). 「갑」 예상 2곳 · 찾음 3곳.', details: { kind: 'hwpx', mismatches } };
+    const no = await call(s.tools, 'doc_replace', { fileId: up.fileId, replacements });
+    expect(no).toMatchObject({ ok: false, code: 'COUNT_MISMATCH', mismatches });
+    expect(no.error).toContain('예상 2곳 · 찾음 3곳');
+    expect(objects()).toBe(2);
+
+    // expectedCount 를 모르는 옛 작업자가 다 바꿔 올렸으면 창구가 다시 맞춰 보고 결과를 지운다
+    reply = { ok: true, data: { kind: 'hwpx', outKind: 'hwpx', counts: [{ find: '갑', replaced: 3 }], reopened: true }, output: { bytes: 10 } };
+    const old = await call(s.tools, 'doc_replace', { fileId: up.fileId, replacements });
+    expect(old).toMatchObject({ ok: false, code: 'COUNT_MISMATCH', mismatches });
+    expect(old.resultFileId).toBeUndefined();
+    expect(objects()).toBe(2);
+    // 바꾼 수를 돌려주지 않는 결과도 맞춰 볼 수 없으니 남기지 않는다
+    reply = { ok: true, data: { kind: 'hwpx', outKind: 'hwpx', reopened: true }, output: { bytes: 10 } };
+    const blind = await call(s.tools, 'doc_replace', { fileId: up.fileId, replacements });
+    expect(blind).toMatchObject({ ok: false, code: 'COUNT_MISMATCH' });
+    expect(objects()).toBe(2);
+    // expectedCount 가 없으면 지금처럼(바꾼 수를 맞춰 보지 않는다)
+    const free = await call(s.tools, 'doc_replace', { fileId: up.fileId, replacements: [{ find: '갑', replace: '을' }] });
+    expect(free.ok).toBe(true);
+    expect(objects()).toBe(3);
+  });
   it('workerClient — /jobs 로 Bearer, 닿지 않으면 우리말 실패', async () => {
     const seen: { url: string; auth: string }[] = [];
     const ok = workerClient({ url: 'https://worker.example/any', token: 't', fetchImpl: (async (url: string, init: RequestInit) => {
@@ -206,5 +257,21 @@ describe.skipIf(!workerReady)('원격 파일 도구 — 진짜 작업자와 왕�
     expect(st.objects.get(`files/${userScope('alice')}/${up.fileId}`)!.equals(bytes)).toBe(true);
     const again = await call(tools, 'doc_read', { fileId: r.resultFileId });
     expect(again.markdown).toContain('第');
+  });
+
+  it('expectedCount — 맞으면 고치고, 다르면 저장소에 결과가 생기지 않는다', { timeout: 120_000 }, async () => {
+    const { up } = await upload('sample-rules.hwpx');
+    const first = await call(tools, 'doc_replace', { fileId: up.fileId, replacements: [{ find: '제', replace: '第' }] });
+    expect(first.ok, JSON.stringify(first)).toBe(true);
+    const n = first.counts[0].replaced as number;
+    expect(n).toBeGreaterThan(0);
+    expect(first.crossRun).toBeUndefined(); // 견본에 글자 모양 경계에 걸친 「제」 가 없어야 찾은 수 = 바꾼 수
+    const ok = await call(tools, 'doc_replace', { fileId: up.fileId, replacements: [{ find: '제', replace: '第', expectedCount: n }] });
+    expect(ok.ok, JSON.stringify(ok)).toBe(true);
+    expect(ok.sha256).toBe(first.sha256);
+    const before = st.objects.size;
+    const no = await call(tools, 'doc_replace', { fileId: up.fileId, replacements: [{ find: '제', replace: '第', expectedCount: n + 1 }] });
+    expect(no).toMatchObject({ ok: false, code: 'COUNT_MISMATCH', mismatches: [{ find: '제', expected: n + 1, found: n, replaced: n }] });
+    expect(st.objects.size).toBe(before);
   });
 });

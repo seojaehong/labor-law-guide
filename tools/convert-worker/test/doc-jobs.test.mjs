@@ -126,6 +126,31 @@ describe('POST /jobs — 문서 작업대 op', { skip }, () => {
     });
   }
 
+  // expectedCount — 맞으면 없을 때와 같은 결과(PC 판과도 같음), 다르면 422 COUNT_MISMATCH 이고 PUT 이 없다
+  for (const [name, key] of [['sample-rules.hwpx', 'rules.hwpx'], ['sample-rules.hwp', 'rules.hwp']]) {
+    test(`doc.replace ${name} expectedCount — 맞으면 같은 결과, 다르면 PUT 없이 422`, { timeout: 120_000 }, async () => {
+      const plain = await job(w.url, { op: 'doc.replace', inputUrl: `${st.base}/in/${key}`, outputUrl: `${st.base}/out/${key}.plain`, args: ARGS });
+      assert.equal(plain.status, 200, JSON.stringify(plain.json));
+      const n = plain.json.data.counts[0].replaced;
+      assert.ok(n > 0);
+      assert.equal(plain.json.data.crossRun, undefined, '견본에 글자 모양 경계에 걸친 「제」 가 없어야 찾은 수 = 바꾼 수');
+      const args = { ...ARGS, replacements: [{ ...ARGS.replacements[0], expectedCount: n }] };
+      const ok = await job(w.url, { op: 'doc.replace', inputUrl: `${st.base}/in/${key}`, outputUrl: `${st.base}/out/${key}.expected`, args });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.equal(ok.json.output.sha256, plain.json.output.sha256);
+      assert.equal(pcReplace(name, args).sha256, ok.json.output.sha256, '같은 입력 → PC 와 같은 결과 파일');
+      const before = st.puts.length;
+      const wrong = { ...ARGS, replacements: [{ ...ARGS.replacements[0], expectedCount: n + 1 }] };
+      const no = await job(w.url, { op: 'doc.replace', inputUrl: `${st.base}/in/${key}`, outputUrl: `${st.base}/out/${key}.wrong`, args: wrong });
+      assert.equal(no.status, 422, JSON.stringify(no.json));
+      assert.equal(no.json.code, 'COUNT_MISMATCH');
+      assert.deepEqual(no.json.details.mismatches, [{ find: '제', expected: n + 1, found: n, replaced: n }]);
+      assert.match(no.json.message, new RegExp(`예상 ${n + 1}곳 · 찾음 ${n}곳`));
+      assert.equal(st.puts.length, before);
+      assert.equal(st.objects.has(`/out/${key}.wrong`), false);
+    });
+  }
+
   test('doc.read — outputUrl 이 없으면 data.markdown, 있으면 .md 를 PUT', async () => {
     const a = await job(w.url, { op: 'doc.read', inputUrl: `${st.base}/in/rules.hwpx` });
     assert.equal(a.status, 200, JSON.stringify(a.json));

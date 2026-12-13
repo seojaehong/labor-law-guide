@@ -52,7 +52,7 @@
 | `doc_import_url` | `url` | `fileId`, `kind`, `bytes`, `sha256` | 작업자가 받는다. 형식은 내용으로 판정 |
 | ✓ `doc_read` | `fileId`, `offset?`, `maxRows?` | 마크다운 본문 3만 자씩, 더 있으면 `nextOffset` | 길면 나눠 받는다 |
 | `doc_preview` | `fileId`, `pages?`, `scale?` | 쪽마다 PNG 링크(최대 20쪽), `pageCount`, `via` | hwp·hwpx=rhwp, pdf=pdfjs, docx·pptx·xlsx=LibreOffice→pdf |
-| ✓ `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?`, `previewPdf?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl`, 한글이면 `editorUrl`·`editorNote` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf). 보기용 pdf 는 `previewPdf:true` 일 때만 |
+| ✓ `doc_replace` | `fileId`, `replacements?`, `recolor?`, `saveAs?`, `previewPdf?` | `counts`, `crossRun`, `recolored`, `pages`, `losses`, `warnings`, `sha256`, `resultFileId`, `downloadUrl`, 한글이면 `editorUrl`·`editorNote` | 로컬판과 같은 거절 규칙(주민번호 모양·변경 추적·배포용·pdf). `replacements[i].expectedCount` 를 주면 찾은 수가 다를 때 결과를 남기지 않고 `COUNT_MISMATCH`·`mismatches` 로 거절(창구가 작업자 결과를 한 번 더 맞춰 봄). 보기용 pdf 는 `previewPdf:true` 일 때만 |
 | ✓ `doc_download_link` | `fileId`, `name?` | `downloadUrl`(GET, 수명 10분), 한글이면 `editorUrl`(수명 15분) | 다시 받기(보관 1시간 안) |
 | `doc_pdf` | `fileId` | 보기용 pdf 링크 | 편집기 링크를 못 쓸 때만(글꼴이 바뀐 근사본) |
 

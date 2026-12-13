@@ -17,6 +17,7 @@ import { mask, toolFailure } from './common.mjs';
 import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
 import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
+import { COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts } from './replace-counts.mjs';
 
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
 export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
@@ -96,6 +97,8 @@ function workerFail(r, extra = {}) {
     OUTPUT_TOO_LARGE: '결과 파일이 작업 상한을 넘습니다.',
     TIMEOUT: '작업이 제한 시간을 넘었습니다.',
   };
+  // 예상 횟수가 어긋난 거절은 작업자 잘못이 아니라 요청과 문서가 다른 것 — 항목마다 예상·찾은 수를 그대로 싣는다
+  if (r?.code === COUNT_MISMATCH) return fail(r.message ?? '찾은 수가 예상(expectedCount)과 달라 고치지 않았습니다.', { code: COUNT_MISMATCH, mismatches: r.details?.mismatches ?? [], ...extra });
   return fail(known[r?.code] ?? r?.message ?? '문서 작업에 실패했습니다.', { code: r?.code ?? 'WORKER_ERROR', ...extra }, 'internal_error');
 }
 
@@ -201,12 +204,14 @@ export function registerRemoteFiles(server, ctx) {
       description:
         '올린 파일(fileId)에서 글자를 찾아 바꾸거나 글자색을 바꾼다. 원본은 그대로 두고 결과를 새 fileId(resultFileId)로 남긴다. ' +
         'hwp 는 형식 변환 없이 바로 고친다(saveAs:"hwpx" 면 hwpx 로). 고친 파일을 다시 열어 본 뒤에만 성공으로 낸다. ' +
+        '찾을 글자마다 expectedCount(바꿀 자리 수)를 주면, 찾은 수가 하나라도 다를 때 결과를 남기지 않고 항목마다 예상·찾은 수(mismatches)를 돌려준다 — 몇 곳만 바꾸려는데 같은 글자가 더 있을 때 쓴다. ' +
         '결과에 downloadUrl(내려받기)과, 한글이면 editorUrl(일의 무늬 편집기에서 바로 열기)이 붙는다 — 사용자에게 그 링크를 보여 주면 된다. 링크가 만료되면 doc_download_link.',
       inputSchema: {
         fileId: z.string().max(80).describe('고칠 파일의 fileId'),
         replacements: z.array(z.object({
           find: z.string().min(1).max(500),
           replace: z.string().max(2000),
+          expectedCount: z.number().int().min(1).max(EXPECTED_COUNT_MAX).optional().describe('찾을 것으로 예상하는 자리 수. 찾은 수가 다르면 결과를 남기지 않고 거절한다(비우면 확인 없이 모든 자리)'),
         })).max(200).optional().describe('찾아 바꾸기 목록'),
         recolor: z.object({
           from: z.array(z.string().regex(/^#?[0-9A-Fa-f]{6}$/)).max(20).optional(),
@@ -236,6 +241,14 @@ export function registerRemoteFiles(server, ctx) {
       if (data.outKind && data.outKind !== outKind) {
         await ctx.storage.deleteObject(outKey).catch(() => {});
         return fail(`이름의 확장자(${f.kind})와 실제 형식(${data.kind})이 달라 결과를 남기지 않았습니다. 올바른 확장자로 다시 올려 주세요.`);
+      }
+      // 예상 횟수를 줬으면 작업자가 낸 수를 한 번 더 맞춰 본다 — expectedCount 를 모르는 옛 작업자가 다 바꾼 결과를 남기지 않는다
+      if (hasExpectedCounts(a.replacements)) {
+        const mismatches = countMismatches(a.replacements, data.counts, data.crossRun);
+        if (mismatches.length) {
+          await ctx.storage.deleteObject(outKey).catch(() => {});
+          return fail(countMismatchMessage(mismatches), { code: COUNT_MISMATCH, mismatches });
+        }
       }
       const bytes = r.output?.bytes ?? data.bytes ?? 0;
       const links = await resultLinks({ storage: ctx.storage, key: outKey, name: a.name ?? '결과', kind: outKind, bytes, siteUrl: ctx.siteUrl });

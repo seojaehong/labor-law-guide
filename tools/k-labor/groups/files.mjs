@@ -14,6 +14,7 @@ import { DOC_KINDS, EXT, sniffKind } from '../lib/doc-desk.mjs';
 import { FONT_NOTE } from '../lib/doc-preview.mjs';
 import { RRN_STOP, docPdfJob, docPreviewJob, docReadJob, docReplaceJob } from '../lib/doc-jobs.mjs';
 import { argsLookLikeRrn, text, writeNew } from '../lib/common.mjs';
+import { COUNT_MISMATCH, EXPECTED_COUNT_MAX } from '../lib/replace-counts.mjs';
 
 export const filesLocalOnly = ['doc_import', 'doc_read', 'doc_preview', 'doc_replace', 'doc_pdf'];
 export const filesTools = [...filesLocalOnly];
@@ -255,10 +256,19 @@ export function registerFiles(server) {
         'hwp 는 형식 변환 없이 hwp 그대로 바로 고친다(글자 모양 색·문단 글자만 바꾸고 나머지 바이트는 그대로, 쪽 수를 pages 로 맞춰 봄). ' +
         '바로 고칠 수 없는 hwp 는 hwpx 로 옮겨 고친 뒤 hwp 로 다시 쓰고 그 사실과 쪽 수·요약정보 변화를 warnings 에 적는다. saveAs:"hwpx" 면 hwpx 로 낸다. ' +
         '변경 내용 추적·배포용 hwp 는 고치지 않고 이유를 돌려준다. 글자 모양이 갈라진 곳에 걸쳐 못 바꾼 글자는 crossRun 에, 바꾼 수는 counts 에 적는다. ' +
+        '찾을 글자마다 expectedCount(바꿀 자리 수)를 주면, 찾은 수가 하나라도 다를 때 아무것도 쓰지 않고 항목마다 예상·찾은 수(mismatches)를 돌려준다 — 몇 곳만 바꾸려는데 같은 글자가 더 있을 때 쓴다. ' +
         '결과 파일을 다시 열어 확인한 뒤 ok 를 낸다. 한글 파일을 열 수 없는 화면에서 보여 줘야 하면 previewPdf:true 로 보기용 pdf 를 옆에 함께 쓴다(previewFile).',
       inputSchema: {
         file: z.string().max(1000).describe('문서 경로(hwp·hwpx·docx·pptx·xlsx)'),
-        replacements: z.array(z.object({ find: z.string().min(1).max(2000), replace: z.string().max(4000) })).max(500).optional().describe('찾아 바꾸기(모든 자리)'),
+        replacements: z
+          .array(z.object({
+            find: z.string().min(1).max(2000),
+            replace: z.string().max(4000),
+            expectedCount: z.number().int().min(1).max(EXPECTED_COUNT_MAX).optional().describe('찾을 것으로 예상하는 자리 수. 찾은 수가 다르면 파일을 쓰지 않고 거절한다(비우면 확인 없이 모든 자리)'),
+          }))
+          .max(500)
+          .optional()
+          .describe('찾아 바꾸기(모든 자리)'),
         recolor: z
           .object({
             from: z.array(z.string().regex(/^#?[0-9A-Fa-f]{6}$/)).max(50).optional().describe('바꿀 글자색(#RRGGBB). 예 ["#FF0000","#00B050"]'),
@@ -278,7 +288,8 @@ export function registerFiles(server) {
       const f = await readDoc(a.file);
       if (typeof f === 'string') return fail(f);
       const r = await docReplaceJob(f.bytes, { replacements: a.replacements, recolor: a.recolor, saveAs: a.saveAs, previewPdf: a.previewPdf ?? false, title: path.basename(a.outFile || f.path) });
-      if (!r.ok) return fail(r.error, omit(r, ['ok', 'code', 'error']));
+      // 예상 횟수가 어긋나면 결과 파일을 만들지 않는다(code·mismatches 로 항목마다 예상·찾은 수)
+      if (!r.ok) return fail(r.error, { ...(r.code === COUNT_MISMATCH ? { code: r.code } : {}), ...omit(r, ['ok', 'code', 'error']) });
       const w = writeOut(r.bytes, { outFile: a.outFile, src: f.path, tag: 'edited', ext: EXT[r.outKind] });
       if (w.error) {
         // 기본은 원본과 같은 형식이라, hwp 원본을 outFile .hwpx 로 내려면 saveAs 를 함께 줘야 한다
