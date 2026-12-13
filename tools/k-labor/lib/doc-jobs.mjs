@@ -11,7 +11,7 @@ import { DOC_KINDS, EXT, editDocument, hwpHasViewText, readAsMarkdown, sniffKind
 import { FONT_NOTE, PREVIEW_PDF_NOTE, hangulPageCount, officeToPdf, renderHangulPages, renderHangulPdf, renderPdfPages } from './doc-preview.mjs';
 import { diffHwpStreams } from './hwp-native.mjs';
 import { argsLookLikeRrn, newRrnNumbers } from './common.mjs';
-import { COUNT_MISMATCH, badExpectedCounts, countMismatchMessage, countMismatches } from './replace-counts.mjs';
+import { COUNT_MISMATCH, badExpectedCounts, CountMismatch } from './replace-counts.mjs';
 
 export { DOC_KINDS, EXT, FONT_NOTE, PREVIEW_PDF_NOTE, sniffKind };
 export const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
@@ -104,6 +104,8 @@ export async function docPdfJob(bytes, { title } = {}) {
  *   {ok:false, code:'COUNT_MISMATCH', mismatches:[{find, expected, found, replaced, crossRun?}], counts} 를 돌려준다(어디에도 쓰지 않음).
  * 돌려줌 {ok, kind, outKind, bytes, counts, recolored?, crossRun?, crossRunNote?, notFound?, method?, converted?, pages?, losses?, warnings?, reopened, sha256, preview?}
  * preview(한글 결과, previewPdf 를 켰을 때) = {ok, bytes, pageCount, note, sha256} 또는 {ok:false, error}
+ * @param {Uint8Array} bytes
+ * @param {import('./replace-counts.mjs').EditOptions & {saveAs?: string, previewPdf?: boolean, title?: string}} [options]
  */
 export async function docReplaceJob(bytes, { replacements, recolor, saveAs, previewPdf = false, title } = {}) {
   if (argsLookLikeRrn({ replacements })) return fail('INVALID_ARGS', RRN_STOP);
@@ -121,12 +123,10 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs, prev
   try {
     r = await editDocument(bytes, k.kind, { replacements: replacements ?? [], recolor: rc, saveAs });
   } catch (e) {
+    if (e instanceof CountMismatch) return fail(COUNT_MISMATCH, e.message, { kind: k.kind, mismatches: e.mismatches, counts: e.counts });
     const m = msg(e);
     return fail(/서식 그대로/.test(m) ? 'PRESERVATION_LOSS' : 'INVALID_ARGS', m, { kind: k.kind });
   }
-  // 예상 횟수 — 어긋나면 고친 바이트를 버리고 항목마다 예상·찾은 수를 돌려준다
-  const mismatches = countMismatches(replacements, r.counts, r.crossRun);
-  if (mismatches.length) return fail(COUNT_MISMATCH, countMismatchMessage(mismatches), { kind: k.kind, mismatches, counts: r.counts });
   if (newRrnNumbers(r.textBefore, r.textAfter)) return fail('WRITE_FAILED', '고친 결과에 주민등록번호 모양의 숫자가 새로 생겨 쓰지 않았습니다.', { kind: k.kind });
   // 다시 열어 확인 — 열리지 않는 파일을 ok 로 내지 않는다
   let reopened = true;

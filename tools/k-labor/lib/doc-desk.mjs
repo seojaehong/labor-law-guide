@@ -6,6 +6,7 @@
 //   saveAs:"hwpx" 는 kordoc 으로 서식 그대로 hwpx 로 옮겨 고치고, hwp 로 내야 하면 다시 HWP 5.x 로 쓰며 손실을 돌려준다.
 // ★ 원칙: 덜 된 것을 ok 로 내지 않는다. 런 경계를 넘어 못 바꾼 글자·남은 글자·변환 손실은 전부 돌려준다.
 import JSZip from 'jszip';
+import { hasExpectedCounts, planReplacements } from './replace-counts.mjs';
 import { DEFAULT_LIMITS, extractDocx, extractPptx, extractXlsxRows, inspectXlsx } from '@/lib/office';
 import { loadKordoc, readHangul, sanitizeReason } from './hangul-kordoc.mjs';
 import { NativeUnsupported, editHwpNative } from './hwp-native.mjs';
@@ -215,20 +216,70 @@ async function recolorZip(zip, kind, { from, to, allNonBlack }) {
   return changed;
 }
 
-/**
- * 찾아 바꾸기 + 글자색 바꾸기. 원본 형식 그대로의 바이트를 돌려준다(hwp 는 아래 editDocument 가 감싼다).
- * replacements: [{find, replace}] — 모든 자리. recolor: {from:[#RRGGBB], to?, allNonBlack?}
- */
-export async function editZipDocument(bytes, kind, { replacements = [], recolor, fixedDate } = {}) {
-  if (!TEXT_PARTS[kind]) throw new Error(`${kind} 는 고칠 수 없는 형식입니다`);
-  for (const r of replacements) {
-    if (!r.find) throw new Error('찾을 글자가 비었습니다');
-    if (/[\r\n]/.test(r.find) || /[\r\n]/.test(r.replace ?? '')) throw new Error(`찾을·바꿀 글자에 줄바꿈을 넣을 수 없습니다: ${r.find}`);
+// Keep exact XML ranges so that counting and writing use the same runs.
+// Flush on both opening and closing boundaries, including nested tables.
+const BREAKS = /^(?:w:(?:p|tc|tab|br|cr|drawing|txbxContent)|a:(?:p|tc|br)|p:(?:sp|graphicFrame)|hp:(?:p|tc|tab|lineBreak|tbl|subList)|si|c|is|rPh)$/;
+function scanRuns(xml, tag, shared, refs) {
+  const groups = [];
+  let runs;
+  let index = -1;
+  let field;
+  let sharedCell = false;
+  let inline = false;
+  let phonetic = false;
+  for (const token of xml.matchAll(/<!--[\s\S]*?-->|<[^>]*>|[^<]+/g)) {
+    const raw = token[0];
+    if (raw.startsWith('<')) {
+      const name = /^<\/?([^\s/>]+)/.exec(raw)?.[1];
+      const open = !raw.startsWith('</') && !raw.endsWith('/>');
+      if (BREAKS.test(name)) runs = undefined;
+      if (name === 'si' && !raw.startsWith('</')) index++;
+      if (name === 'c') sharedCell = open && /\st\s*=\s*["']s["']/.test(raw);
+      if (name === 'is') inline = open;
+      if (name === 'rPh') phonetic = open;
+      if (name === tag || name === 'v') field = open ? name : undefined;
+    } else if (field === 'v' && sharedCell && /^\s*\d+\s*$/.test(raw)) {
+      const id = Number(raw);
+      refs.set(id, (refs.get(id) ?? 0) + 1);
+    } else if (field === tag && !phonetic && (tag !== 't' || shared || inline)) {
+      if (!runs) {
+        runs = [];
+        groups.push({ runs, weight: shared ? refs.get(index) ?? 0 : 1 });
+      }
+      const text = unesc(raw);
+      runs.push({ start: token.index, end: token.index + raw.length, original: text, text });
+    }
   }
-  if (recolor) for (const c of [...(recolor.from ?? []), ...(recolor.to ? [recolor.to] : [])]) if (!HEX.test(c)) throw new Error(`색은 #RRGGBB 꼴로 주세요: ${c}`);
-  const zip = await JSZip.loadAsync(bytes);
-  const { tag } = TEXT_PARTS[kind];
-  const before = await nodeTexts(zip, kind);
+  return groups;
+}
+
+async function checkedZipReplacements(zip, names, tag, replacements) {
+  const refs = new Map();
+  const parts = [];
+  // Scan sheets before shared strings; unused definitions have weight zero.
+  const sharedName = 'xl/sharedStrings.xml';
+  const ordered = names.filter(n => n !== sharedName);
+  if (names.includes(sharedName)) ordered.push(sharedName);
+  for (const name of ordered) {
+    const xml = await zip.file(name).async('string');
+    const groups = scanRuns(xml, tag, name === sharedName, refs);
+    parts.push({ name, xml, groups });
+  }
+  const plan = planReplacements(parts.flatMap(p => p.groups), replacements);
+  for (const { name, xml, groups } of parts) {
+    let start = 0;
+    const chunks = [];
+    for (const { runs } of groups) for (const r of runs) {
+      if (r.original === r.text) continue;
+      chunks.push(xml.slice(start, r.start), esc(r.text));
+      start = r.end;
+    }
+    if (start) zip.file(name, chunks.join('') + xml.slice(start), { date: zip.files[name].date, createFolders: false });
+  }
+  return plan;
+}
+
+async function uncheckedZipReplacements(zip, kind, before, tag, replacements) {
   const counts = replacements.map(() => 0);
   for (const n of before.names) {
     const x = await zip.file(n).async('string');
@@ -249,14 +300,38 @@ export async function editZipDocument(bytes, kind, { replacements = [], recolor,
     .map((r, i) => ({ find: r.find, left: r.replace?.includes(r.find) ? 0 : countOf(joinedAfter, r.find), i }))
     .filter((x) => x.left > 0)
     .map(({ find, left }) => ({ find, left }));
+  return { counts: replacements.map((r, i) => ({ find: r.find, replaced: counts[i] })), crossRun, after };
+}
+
+/**
+ * 찾아 바꾸기 + 글자색 바꾸기. 원본 형식 그대로의 바이트를 돌려준다(hwp 는 아래 editDocument 가 감싼다).
+ * replacements: [{find, replace}] — 모든 자리. recolor: {from:[#RRGGBB], to?, allNonBlack?}
+ * @param {Uint8Array} bytes
+ * @param {string} kind
+ * @param {import('./replace-counts.mjs').EditOptions & {fixedDate?: Date}} [options]
+ */
+export async function editZipDocument(bytes, kind, { replacements = [], recolor, fixedDate } = {}) {
+  if (!TEXT_PARTS[kind]) throw new Error(`${kind} 는 고칠 수 없는 형식입니다`);
+  for (const r of replacements) {
+    if (!r.find) throw new Error('찾을 글자가 비었습니다');
+    if (/[\r\n]/.test(r.find) || /[\r\n]/.test(r.replace ?? '')) throw new Error(`찾을·바꿀 글자에 줄바꿈을 넣을 수 없습니다: ${r.find}`);
+  }
+  if (recolor) for (const c of [...(recolor.from ?? []), ...(recolor.to ? [recolor.to] : [])]) if (!HEX.test(c)) throw new Error(`색은 #RRGGBB 꼴로 주세요: ${c}`);
+  const zip = await JSZip.loadAsync(bytes);
+  const { tag } = TEXT_PARTS[kind];
+  const before = await nodeTexts(zip, kind);
+  const result = hasExpectedCounts(replacements)
+    ? await checkedZipReplacements(zip, before.names, tag, replacements)
+    : await uncheckedZipReplacements(zip, kind, before, tag, replacements);
+  const after = result.after ?? await nodeTexts(zip, kind);
   const recolored = recolor ? await recolorZip(zip, kind, recolor) : null;
   const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', mimeType: kind === 'hwpx' ? 'application/hwp+zip' : undefined });
   // hwpx 는 mimetype 이 첫 항목·무압축이어야 한글이 연다 — JSZip 은 원래 순서를 지키고, 압축 방식은 아래에서 맞춘다
   const fixed = kind === 'hwpx' ? await storeMimetype(out, fixedDate) : out;
   return {
     bytes: fixed,
-    counts: replacements.map((r, i) => ({ find: r.find, replaced: counts[i] })),
-    crossRun,
+    counts: result.counts,
+    crossRun: result.crossRun,
     recolored,
     textBefore: before.per.flat().join('\n'),
     textAfter: after.per.flat().join('\n'),

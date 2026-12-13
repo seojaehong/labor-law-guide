@@ -246,7 +246,12 @@ export function registerRemoteFiles(server, ctx) {
       if (hasExpectedCounts(a.replacements)) {
         const mismatches = countMismatches(a.replacements, data.counts, data.crossRun);
         if (mismatches.length) {
-          await ctx.storage.deleteObject(outKey).catch(() => {});
+          try {
+            await ctx.storage.deleteObject(outKey);
+          } catch {
+            return fail('찾은 수가 예상과 달라 결과 삭제를 시도했지만 실패했습니다. 저장소에 결과 파일이 남아 있을 수 있습니다.',
+              { code: 'COUNT_MISMATCH_CLEANUP_FAILED', mismatches }, 'internal_error');
+          }
           return fail(countMismatchMessage(mismatches), { code: COUNT_MISMATCH, mismatches });
         }
       }

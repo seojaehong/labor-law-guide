@@ -1,11 +1,13 @@
 // 찾아 바꾸기 예상 횟수 확인 — 의존성 없는 순수 함수.
 //   PC 판·원격 작업자(doc-jobs)가 쓰기 전에 거르고, 원격 도구(remote-files)가 작업자 결과를 한 번 더 맞춰 본다
 //   (예상 횟수를 모르는 옛 작업자가 다 바꿔 버린 결과를 남기지 않으려고).
-// 규칙: replacements[i].expectedCount 가 있는 항목만 본다.
-//   찾은 수 = 바꾼 수(counts[i].replaced) + 글자 모양 경계에 걸쳐 못 바꾼 수(crossRun 의 left).
-//   바꾼 수와 찾은 수가 둘 다 예상과 같아야 통과 — 몇 자리는 못 바꾸고 남았거나, 문서에 예상보다 많거나 적으면 거절한다.
+// Local checks use the input runs of each step. Remote checks validate the worker report.
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 파일의 글에 쓰지 않는다.
 
+/**
+ * @typedef {{find: string, replace: string, expectedCount?: number}} Replacement
+ * @typedef {{replacements?: Replacement[], recolor?: {from?: string[], to?: string, allNonBlack?: boolean}}} EditOptions
+ */
 export const COUNT_MISMATCH = 'COUNT_MISMATCH';
 /** expectedCount 상한(도구 입력 상한과 같게) */
 export const EXPECTED_COUNT_MAX = 100_000;
@@ -20,27 +22,79 @@ export function badExpectedCounts(replacements = []) {
 /** 예상 횟수를 준 항목이 하나라도 있나 */
 export const hasExpectedCounts = (replacements = []) => (replacements ?? []).some((r) => r && r.expectedCount !== undefined);
 
-/**
- * 예상과 어긋난 항목. counts 는 replacements 와 같은 순서의 [{find, replaced}], crossRun 은 [{find, left}].
- * 돌려줌 [{find, expected, found, replaced, crossRun?}] — 없으면 []
- * counts 가 없거나 길이가 다르면(결과를 맞춰 볼 수 없으면) 예상을 준 항목을 모두 어긋난 것으로 낸다(found: null).
- */
+export class CountMismatch extends Error {
+  constructor(mismatches, counts) {
+    super(countMismatchMessage(mismatches));
+    this.mismatches = mismatches;
+    this.counts = counts;
+  }
+}
+
+// Each group is one paragraph or cell. A shared string has one physical
+// representation, but each referencing cell contributes to the count.
+export function planReplacements(groups, replacements) {
+  const counts = [];
+  const crossRun = [];
+  const mismatches = [];
+  for (const { find, replace, expectedCount } of replacements) {
+    let found = 0;
+    let left = 0;
+    let replaced = 0;
+    for (const { runs, weight = 1 } of groups) {
+      if (!weight) continue;
+      const text = runs.length === 1 ? runs[0].text : runs.map(r => r.text).join('');
+      let pos = text.indexOf(find);
+      if (pos < 0) continue;
+      // Walk non-overlapping logical matches, including hits beginning in
+      // one run and ending in another (even if a run-local hit overlaps).
+      let run = 0;
+      let end = runs[0].text.length;
+      for (; pos >= 0; pos = text.indexOf(find, pos + find.length)) {
+        while (pos >= end) end += runs[++run].text.length;
+        found += weight;
+        if (pos + find.length > end) left += weight;
+      }
+      // Simulate the existing run-local editor for the next item's input.
+      for (const part of runs) {
+        const pieces = part.text.split(find);
+        if (pieces.length === 1) continue;
+        replaced += (pieces.length - 1) * weight;
+        part.text = pieces.join(replace ?? '');
+      }
+    }
+    const identity = replacements.some((r, i) => r.find === find && i !== counts.length) ? { index: counts.length } : {};
+    counts.push({ find, replaced: expectedCount === undefined ? replaced : found - left, ...identity });
+    if (left) crossRun.push({ find, left, ...identity });
+    if (expectedCount !== undefined && (found !== expectedCount || left || replaced !== expectedCount)) {
+      mismatches.push({ find, expected: expectedCount, found, replaced: found - left, ...(left ? { crossRun: left } : {}) });
+    }
+  }
+  if (mismatches.length) throw new CountMismatch(mismatches, counts);
+  return { counts, crossRun };
+}
+
+// Validate the worker's report by search term, never by array position.
+// Repeated terms need an item index to distinguish sequential operations.
 export function countMismatches(replacements = [], counts, crossRun = []) {
-  const left = new Map();
-  // 같은 찾을 글자가 두 번 와도 남은 수는 한 문서에서 센 같은 값이라 더하지 않는다
-  for (const c of crossRun ?? []) if (c && typeof c.find === 'string' && !left.has(c.find)) left.set(c.find, Number(c.left) || 0);
-  const comparable = Array.isArray(counts) && counts.length === (replacements ?? []).length;
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  const items = replacements ?? [];
+  const comparable = Array.isArray(counts) && counts.length === items.length &&
+    counts.every(c => typeof c?.find === 'string' && valid(c.replaced)) &&
+    Array.isArray(crossRun) && crossRun.every(c => typeof c?.find === 'string' && valid(c.left));
   const out = [];
-  (replacements ?? []).forEach((r, i) => {
-    if (!r || r.expectedCount === undefined) return;
-    if (!comparable) {
-      out.push({ find: r.find, expected: r.expectedCount, found: null, replaced: null });
+  items.forEach(({ find, expectedCount: expected }, i) => {
+    if (expected === undefined) return;
+    const matches = comparable ? counts.filter(c => c.find === find) : [];
+    const repeated = items.filter(r => r.find === find).length > 1;
+    const rows = repeated ? matches.filter(c => c.index === i) : matches;
+    if (rows.length !== 1) {
+      out.push({ find, expected, found: null, replaced: null });
       return;
     }
-    const replaced = Number(counts[i]?.replaced) || 0;
-    const stuck = left.get(r.find) ?? 0;
+    const { replaced } = rows[0];
+    const stuck = crossRun.find(c => c.find === find && (!repeated || c.index == null || c.index === i))?.left ?? 0;
     const found = replaced + stuck;
-    if (replaced !== r.expectedCount || found !== r.expectedCount) out.push({ find: r.find, expected: r.expectedCount, found, replaced, ...(stuck ? { crossRun: stuck } : {}) });
+    if (replaced !== expected || found !== expected) out.push({ find, expected, found, replaced, ...(stuck ? { crossRun: stuck } : {}) });
   });
   return out;
 }

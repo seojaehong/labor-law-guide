@@ -60,3 +60,17 @@ describe('replace-counts — 예상 횟수 맞춰 보기', () => {
     expect(m).not.toMatch(/포괄|대신|대행|대리|지도/);
   });
 });
+
+it('rejects non-integer worker values without coercion or substitution by another find', () => {
+  const items = [{ find: 'A', replace: 'X', expectedCount: 1 }];
+  for (const replaced of [true, '1', 1.5, -1, null]) {
+    expect(countMismatches(items, [{ find: 'A', replaced }])).toEqual([{ find: 'A', expected: 1, found: null, replaced: null }]);
+  }
+  expect(countMismatches(items, [{ find: 'B', replaced: 1 }])).toHaveLength(1);
+});
+
+it('uses the request index for duplicate terms only and rejects ambiguous replies', () => {
+  const items = [{ find: 'A', replace: 'AA', expectedCount: 1 }, { find: 'A', replace: 'X', expectedCount: 2 }];
+  expect(countMismatches(items, [{ find: 'A', index: 1, replaced: 2 }, { find: 'A', index: 0, replaced: 1 }])).toEqual([]);
+  expect(countMismatches(items, [{ find: 'A', replaced: 1 }, { find: 'A', replaced: 2 }])).toHaveLength(2);
+});

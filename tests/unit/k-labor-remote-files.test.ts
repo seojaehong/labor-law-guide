@@ -275,3 +275,43 @@ describe.skipIf(!workerReady)('원격 파일 도구 — 진짜 작업자와 왕�
     expect(st.objects.size).toBe(before);
   });
 });
+
+describe('expectedCount — worker reply validation', () => {
+  async function simulate(counts: { find: string; replaced: unknown }[], failedDelete = false) {
+    const storage = memoryStorage();
+    if (failedDelete) storage.deleteObject = async () => { throw new Error('503 SECRET'); };
+    const s = fakeServer();
+    registerRemoteFiles(s, {
+      storage, sub: () => 'alice',
+      runJob: async (body: object) => {
+        const { outputUrl } = body as { outputUrl: string };
+        await storage.put(new URL(outputUrl).pathname.slice(1), new Uint8Array(10));
+        return { ok: true, data: { counts, outKind: 'hwpx' } };
+      },
+    });
+    const { fileId } = await call(s.tools, 'doc_upload_link', { name: 'r.hwpx', bytes: 5 });
+    await storage.put(`files/${userScope('alice')}/${fileId}`, new Uint8Array(5));
+    const replacements = [{ find: 'A', replace: 'X', expectedCount: 1 }, { find: 'B', replace: 'Y' }];
+    const reply = await call(s.tools, 'doc_replace', { fileId, replacements });
+    return { reply, objects: storage.objects.size };
+  }
+
+  it.each([2, true, '1', 1.5])('matches by find and rejects invalid or unexpected counts (%s)', async replaced => {
+    const { reply, objects } = await simulate([{ find: 'B', replaced: 1 }, { find: 'A', replaced }]);
+    expect(reply).toMatchObject({ ok: false, code: 'COUNT_MISMATCH', mismatches: [{ find: 'A' }] });
+    expect(reply.downloadUrl).toBeUndefined();
+    expect(objects).toBe(1);
+  });
+
+  it('accepts a valid reordered result', async () => {
+    expect((await simulate([{ find: 'B', replaced: 2 }, { find: 'A', replaced: 1 }])).reply.ok).toBe(true);
+  });
+
+  it('reports possible residue if deletion fails', async () => {
+    const { reply, objects } = await simulate([{ find: 'A', replaced: 2 }, { find: 'B', replaced: 1 }], true);
+    expect(objects).toBe(2);
+    expect(reply).toMatchObject({ ok: false, code: 'COUNT_MISMATCH_CLEANUP_FAILED', mismatches: [{ find: 'A', found: 2 }] });
+    expect(reply.error).toMatch(/남아 있을 수/);
+    expect(JSON.stringify(reply)).not.toMatch(/쓰지 않음|아무것도 고치지|SECRET|downloadUrl/);
+  });
+});

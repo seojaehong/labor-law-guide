@@ -9,6 +9,7 @@
 // ★ 못 하는 문서(암호·배포용·DRM·전자서명·읽을 수 없는 기록)는 NativeUnsupported 를 던진다. 부르는 쪽이 대체 경로를 고른다.
 // 근거: 한글과컴퓨터 「한글 문서 파일 구조 5.0」(공개 문서) 레코드·글자 모양 배치. 다른 라이브러리는 쓰지 않는다.
 import zlib from 'node:zlib';
+import { hasExpectedCounts, planReplacements } from './replace-counts.mjs';
 
 export class NativeUnsupported extends Error {}
 
@@ -300,6 +301,38 @@ function patchU32s(rec, stride, fields, map) {
   rec.data = d;
 }
 
+function paragraphRuns(recs, p) {
+  const chars = u16s(recs[p.text].data);
+  const csd = p.cs !== undefined ? recs[p.cs].data : new Uint8Array(0);
+  const csv = new DataView(csd.buffer, csd.byteOffset, csd.byteLength);
+  const bounds = new Set();
+  for (let o = 0; o + 8 <= csd.length; o += 8) bounds.add(csv.getUint32(o, true));
+  const segs = segmentsOf(chars, bounds);
+  return { chars, segs };
+}
+
+function checkedHwpReplacements(sections, replacements) {
+  const groups = [];
+  for (const recs of sections) {
+    for (const p of paragraphs(recs)) {
+      if (p.text === undefined) continue;
+      const { chars, segs } = paragraphRuns(recs, p);
+      let runs;
+      let end;
+      for (const [a, b] of segs) {
+        // Formatting boundaries are transparent, control characters are not.
+        if (end !== a) {
+          runs = [];
+          groups.push({ runs });
+        }
+        runs.push({ text: str(chars.subarray(a, b)) });
+        end = b;
+      }
+    }
+  }
+  return planReplacements(groups, replacements);
+}
+
 /** 흐름 하나(풀린 기록)의 찾아 바꾸기. 돌려줌 { recs, counts[], before:[], after:[], joined, lenChanged } */
 function replaceInRecords(recs, replacements) {
   const counts = replacements.map(() => 0);
@@ -309,12 +342,7 @@ function replaceInRecords(recs, replacements) {
   let lenChanged = 0;
   for (const p of paragraphs(recs)) {
     if (p.text === undefined) continue;
-    const chars = u16s(recs[p.text].data);
-    const csd = p.cs !== undefined ? recs[p.cs].data : new Uint8Array(0);
-    const csv = new DataView(csd.buffer, csd.byteOffset, csd.byteLength);
-    const bounds = new Set();
-    for (let o = 0; o + 8 <= csd.length; o += 8) bounds.add(csv.getUint32(o, true));
-    const segs = segmentsOf(chars, bounds);
+    const { chars, segs } = paragraphRuns(recs, p);
     const changes = [];
     const newSegs = [];
     for (const [a, b] of segs) {
@@ -365,6 +393,8 @@ const hex6 = (c) => String(c).replace(/^#/, '').toUpperCase();
 /**
  * hwp 를 바로 고친다. replacements: [{find, replace}], recolor: {from:[#RRGGBB], to, allNonBlack}
  * 돌려줌 { bytes, counts, crossRun, recolored, textBefore, textAfter, changedStreams[], warnings[] }
+ * @param {Uint8Array} bytes
+ * @param {import('./replace-counts.mjs').EditOptions} [options]
  */
 export function editHwpNative(bytes, { replacements = [], recolor } = {}) {
   for (const r of replacements) {
@@ -393,10 +423,12 @@ export function editHwpNative(bytes, { replacements = [], recolor } = {}) {
   let lenChanged = 0;
   const sections = [...cfb.streams.keys()].filter((k) => /^BodyText\/Section\d+$/.test(k)).sort((a, b) => Number(a.slice(16)) - Number(b.slice(16)));
   if (!sections.length) throw new NativeUnsupported('본문(BodyText) 흐름이 없습니다');
+  const records = name => parseRecords(unpack(cfb.streams.get(name)));
+  const checked = hasExpectedCounts(replacements) ? new Map(sections.map(name => [name, records(name)])) : null;
+  const plan = checked && checkedHwpReplacements(checked.values(), replacements);
   if (replacements.length) {
     for (const name of sections) {
-      const raw = unpack(cfb.streams.get(name));
-      const recs = parseRecords(raw);
+      const recs = checked?.get(name) ?? records(name);
       const r = replaceInRecords(recs, replacements);
       r.counts.forEach((c, i) => { counts[i] += c; });
       before.push(...r.before);
@@ -417,7 +449,7 @@ export function editHwpNative(bytes, { replacements = [], recolor } = {}) {
     if (lenChanged) warnings.push(`글자 수가 바뀐 문단 ${lenChanged}개는 줄 나눔 위치만 옮겼습니다. 한글에서 열어 줄바꿈·쪽 나눔을 확인하세요.`);
   }
   const joinedAfter = joined.join('\n');
-  const crossRun = replacements
+  const crossRun = plan?.crossRun ?? replacements
     .map((r) => ({ find: r.find, left: r.replace?.includes(r.find) ? 0 : countOf(joinedAfter, r.find) }))
     .filter((x) => x.left > 0);
 
@@ -452,7 +484,7 @@ export function editHwpNative(bytes, { replacements = [], recolor } = {}) {
   const out = changed.length ? writeCfb(cfb) : bytes;
   return {
     bytes: out,
-    counts: replacements.map((r, i) => ({ find: r.find, replaced: counts[i] })),
+    counts: plan?.counts ?? replacements.map((r, i) => ({ find: r.find, replaced: counts[i] })),
     crossRun,
     recolored,
     textBefore: before.join('\n'),
