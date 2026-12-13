@@ -44,6 +44,7 @@ const fail = (code: NonNullable<DocxExtractResult['code']>, reason: string): Doc
 });
 
 function decodeXml(s: string): string {
+  if (!s.includes('&')) return s;
   return s
     .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
@@ -70,6 +71,11 @@ function* tokens(xml: string): Generator<Tok> {
     const close = raw[0] === '/';
     const self = !close && raw.endsWith('/');
     const body = close ? raw.slice(1) : self ? raw.slice(0, -1) : raw;
+    // Plain runs account for most tokens in long documents.
+    if (body === 'w:r' || body === 'w:t' || body === 'w:p') {
+      yield { name: body, attrs: '', close, self };
+      continue;
+    }
     const sp = body.search(/[\s/]/);
     const name = sp < 0 ? body.trim() : body.slice(0, sp);
     yield { name, attrs: sp < 0 ? '' : body.slice(sp), close, self };

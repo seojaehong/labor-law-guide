@@ -8,6 +8,19 @@ import { editHwpNative } from '../../tools/k-labor/lib/hwp-native.mjs';
 
 async function archive(files: Record<string, string>) {
   const zip = new JSZip();
+  // Supply the package metadata required by the actual doc_read engines.
+  const section = 'Contents/section0.xml';
+  if (files[section]) {
+    files['Contents/header.xml'] = '<hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head"/>';
+    files[section] = '<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">' + files[section] + '</hs:sec>';
+  }
+  const sheets = Object.keys(files).filter(n => n.startsWith('xl/worksheets/'));
+  if (sheets.length) {
+    files['xl/workbook.xml'] = '<workbook><sheets>' + sheets.map((_, i) =>
+      `<sheet name="S${i + 1}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets></workbook>';
+    files['xl/_rels/workbook.xml.rels'] = '<Relationships>' + sheets.map((n, i) =>
+      `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${n.slice(3)}"/>`).join('') + '</Relationships>';
+  }
   for (const [name, xml] of Object.entries(files)) zip.file(name, xml);
   return zip.generateAsync({ type: 'uint8array' });
 }
@@ -20,10 +33,11 @@ const formats = [
 const ab = { find: 'AB', replace: 'X', expectedCount: 1 };
 
 describe.each(formats)('expectedCount $kind', ({ kind, name, ns, run, cell }) => {
-  const p = (...parts: string[]) => `<${ns}:p>${parts.map(t => `<${ns}:${run}><${ns}:t>${t}</${ns}:t></${ns}:${run}>`).join('')}</${ns}:p>`;
-  const bytes = (xml: string) => archive({ [name]: xml,
-    ...(kind === 'pptx' ? { 'ppt/presentation.xml': '' } : {}),
-    ...(kind === 'hwpx' ? { 'Contents/header.xml': '' } : {}) });
+  const paragraph = (...parts: string[]) => `<${ns}:p>${parts.map(t => `<${ns}:${run}><${ns}:t>${t}</${ns}:t></${ns}:${run}>`).join('')}</${ns}:p>`;
+  const p = (...parts: string[]) => kind === 'pptx' ? `<p:sp><p:txBody>${paragraph(...parts)}</p:txBody></p:sp>` : paragraph(...parts);
+  const bytes = (xml: string) => archive(kind === 'pptx'
+    ? { [name]: '<p:sld>' + xml + '</p:sld>', 'ppt/presentation.xml': '<p:presentation/>' }
+    : { [name]: xml });
 
   it('counts split matches even when replacement contains the search text', async () => {
     const r = await docReplaceJob(await bytes(p('SECRET AB ', 'A', 'B')), { replacements: [{ ...ab, replace: 'AB!' }], previewPdf: true });
@@ -34,7 +48,13 @@ describe.each(formats)('expectedCount $kind', ({ kind, name, ns, run, cell }) =>
   });
 
   it('respects paragraph and cell or shape boundaries', async () => {
-    const separate = ['AB', 'A', 'B'].map(t => `<${cell}>${p(t)}</${cell}>`).join('');
+    const cells = ['AB', 'A', 'B'].map((t, i) => {
+      if (kind === 'pptx') return p(t);
+      if (kind === 'hwpx') return `<hp:tc><hp:subList>${p(t)}</hp:subList><hp:cellAddr colAddr="${i}" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>`;
+      return `<${cell}>${p(t)}</${cell}>`;
+    }).join('');
+    const separate = kind === 'hwpx' ? `<hp:p><hp:run><hp:tbl rowCnt="1" colCnt="3"><hp:tr>${cells}</hp:tr></hp:tbl></hp:run></hp:p>`
+      : kind === 'docx' ? `<w:tbl><w:tr>${cells}</w:tr></w:tbl>` : cells;
     const r = await editZipDocument(await bytes(separate + p('A') + p('B')), kind, { replacements: [ab] });
     expect(r.crossRun).toEqual([]);
     expect(r.counts).toEqual([{ find: 'AB', replaced: 1 }]);
@@ -78,7 +98,6 @@ it('native HWP does not count a newly formed match as a missed run', () => {
 it.each(['s', 'inlineStr'])('counts XLSX cells instead of %s definitions', async type => {
   const cell = type === 's' ? '<v>0</v>' : '<is><t>ACME</t></is>';
   const input = await archive({
-    'xl/workbook.xml': '<workbook/>',
     'xl/sharedStrings.xml': '<sst><si><t>ACME</t></si><si><t>unused</t></si></sst>',
     'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${[2, 3].map(i => `<row r="${i}"><c r="A${i}" t="${type}">${cell}</c></row>`).join('')}</sheetData></worksheet>`,
   });
@@ -99,7 +118,7 @@ it('treats tabs as match boundaries but still edits the text after them in HWPX'
 });
 
 it('counts every occurrence in a shared string on each worksheet', async () => {
-  const sheet = "<worksheet><sheetData><row><c t='s'><v>1</v></c></row></sheetData></worksheet>";
+  const sheet = "<worksheet><sheetData><row r='1'><c r='A1' t='s'><v>1</v></c></row></sheetData></worksheet>";
   const input = await archive({
     'xl/sharedStrings.xml': '<sst><si/><si><t>AB AB</t></si></sst>',
     'xl/worksheets/sheet1.xml': sheet,

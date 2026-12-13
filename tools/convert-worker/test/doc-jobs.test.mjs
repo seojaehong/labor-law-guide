@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 
 import { filesModulePath, loadConfig } from '../core.mjs';
@@ -26,7 +26,7 @@ const cli = join(repo, 'tools', 'k-labor', 'dist', 'server.mjs');
 let skip = existsSync(filesModulePath()) ? false : `k-labor/files 묶음 없음(${filesModulePath()}) — node tools/k-labor/build.mjs`;
 if (!skip) {
   try {
-    await import(filesModulePath()).then((m) => m.docKind(new Uint8Array(fixture('sample-rules.hwpx'))));
+    await import(pathToFileURL(filesModulePath()).href).then((m) => m.docKind(new Uint8Array(fixture('sample-rules.hwpx'))));
   } catch (e) {
     skip = `k-labor/files 를 부르지 못함(kordoc 설치?): ${e?.message ?? e}`;
   }

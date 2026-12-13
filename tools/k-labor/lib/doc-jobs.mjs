@@ -11,7 +11,7 @@ import { DOC_KINDS, EXT, editDocument, hwpHasViewText, readAsMarkdown, sniffKind
 import { FONT_NOTE, PREVIEW_PDF_NOTE, hangulPageCount, officeToPdf, renderHangulPages, renderHangulPdf, renderPdfPages } from './doc-preview.mjs';
 import { diffHwpStreams } from './hwp-native.mjs';
 import { argsLookLikeRrn, newRrnNumbers } from './common.mjs';
-import { COUNT_MISMATCH, badExpectedCounts, CountMismatch } from './replace-counts.mjs';
+import { COUNT_BASIS, COUNT_MISMATCH, badExpectedCounts, CountMismatch, hasExpectedCounts, validateReplacements } from './replace-counts.mjs';
 
 export { DOC_KINDS, EXT, FONT_NOTE, PREVIEW_PDF_NOTE, sniffKind };
 export const RRN_STOP = '입력에 주민등록번호 모양의 숫자가 있어 멈췄습니다. 이 도구는 주민등록번호를 받지 않습니다.';
@@ -110,6 +110,11 @@ export async function docPdfJob(bytes, { title } = {}) {
 export async function docReplaceJob(bytes, { replacements, recolor, saveAs, previewPdf = false, title } = {}) {
   if (argsLookLikeRrn({ replacements })) return fail('INVALID_ARGS', RRN_STOP);
   if (!replacements?.length && !recolor) return fail('INVALID_ARGS', 'replacements 나 recolor 중 하나는 주세요.');
+  try {
+    validateReplacements(replacements ?? []);
+  } catch (e) {
+    return fail('INVALID_ARGS', msg(e));
+  }
   const badCounts = badExpectedCounts(replacements);
   if (badCounts.length) return fail('INVALID_ARGS', `expectedCount 는 1 이상의 정수로 주세요: ${badCounts.join(', ')}`);
   if (recolor && !recolor.allNonBlack && !recolor.from?.length) return fail('INVALID_ARGS', 'recolor 에 from 색이나 allNonBlack:true 를 주세요.');
@@ -132,7 +137,7 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs, prev
   let reopened = true;
   try {
     if ((await sniffKind(r.bytes)) !== r.outKind) reopened = false;
-    else await readAsMarkdown(r.bytes, r.outKind, { maxRows: 5 });
+    else if (!hasExpectedCounts(replacements)) await readAsMarkdown(r.bytes, r.outKind, { maxRows: 5 });
   } catch {
     reopened = false;
   }
@@ -161,6 +166,7 @@ export async function docReplaceJob(bytes, { replacements, recolor, saveAs, prev
     outKind: r.outKind,
     bytes: r.bytes,
     counts: r.counts,
+    ...(hasExpectedCounts(replacements) ? { countBasis: COUNT_BASIS } : {}),
     ...(r.recolored ? { recolored: r.recolored } : {}),
     ...(r.crossRun.length ? { crossRun: r.crossRun, crossRunNote: '글자 모양이 갈라진 곳에 걸쳐 있어 바꾸지 못한 글자입니다. 한글·오피스에서 직접 고치세요.' } : {}),
     ...(missed.length ? { notFound: missed } : {}),

@@ -17,7 +17,7 @@ import { mask, toolFailure } from './common.mjs';
 import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
 import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
-import { COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts } from './replace-counts.mjs';
+import { COUNT_BASIS, COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts } from './replace-counts.mjs';
 
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
 export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
@@ -82,7 +82,9 @@ export function workerClient({ url, token, fetchImpl = fetch, timeoutMs = 150_00
       return { ok: false, code: 'WORKER_UNREACHABLE', message: '문서 작업 서버에 닿지 못했습니다. 잠시 뒤 다시 해 보세요.' };
     }
     try {
-      return await res.json();
+      const reply = await res.json();
+      if (reply?.ok && body.op === 'doc.replace') return { ...reply, op: body.op };
+      return reply;
     } catch {
       return { ok: false, code: 'WORKER_BAD_REPLY', message: `문서 작업 서버 응답을 읽지 못했습니다(${res.status}).` };
     }
@@ -238,22 +240,20 @@ export function registerRemoteFiles(server, ctx) {
       const r = await ctx.runJob({ op: 'doc.replace', inputUrl: input.url, outputUrl: output.url, args });
       if (!r?.ok) return workerFail(r);
       const data = r.data ?? {};
-      if (data.outKind && data.outKind !== outKind) {
-        await ctx.storage.deleteObject(outKey).catch(() => {});
-        return fail(`이름의 확장자(${f.kind})와 실제 형식(${data.kind})이 달라 결과를 남기지 않았습니다. 올바른 확장자로 다시 올려 주세요.`);
-      }
-      // 예상 횟수를 줬으면 작업자가 낸 수를 한 번 더 맞춰 본다 — expectedCount 를 모르는 옛 작업자가 다 바꾼 결과를 남기지 않는다
-      if (hasExpectedCounts(a.replacements)) {
-        const mismatches = countMismatches(a.replacements, data.counts, data.crossRun);
-        if (mismatches.length) {
-          try {
-            await ctx.storage.deleteObject(outKey);
-          } catch {
-            return fail('찾은 수가 예상과 달라 결과 삭제를 시도했지만 실패했습니다. 저장소에 결과 파일이 남아 있을 수 있습니다.',
-              { code: 'COUNT_MISMATCH_CLEANUP_FAILED', mismatches }, 'internal_error');
-          }
-          return fail(countMismatchMessage(mismatches), { code: COUNT_MISMATCH, mismatches });
+      const checked = hasExpectedCounts(a.replacements);
+      // Both /jobs envelopes and direct docReplaceJob results need the
+      // extraction contract. A legacy worker only reports physical edits.
+      const legacy = (r.op === 'doc.replace' || data.sha256 != null) && data.countBasis !== COUNT_BASIS;
+      const mismatches = checked ? countMismatches(a.replacements, legacy ? undefined : data.counts, data.crossRun) : [];
+      if (mismatches.length || (data.outKind && data.outKind !== outKind)) {
+        try {
+          await ctx.storage.deleteObject(outKey);
+        } catch {
+          return fail('결과 삭제를 시도했지만 실패했습니다. 저장소에 결과 파일이 남아 있을 수 있습니다.',
+            { code: mismatches.length ? 'COUNT_MISMATCH_CLEANUP_FAILED' : 'OUTPUT_CLEANUP_FAILED', mismatches }, 'internal_error');
         }
+        if (mismatches.length) return fail(countMismatchMessage(mismatches), { code: COUNT_MISMATCH, mismatches });
+        return fail(`이름의 확장자(${f.kind})와 실제 형식(${data.kind})이 달라 결과를 남기지 않았습니다. 올바른 확장자로 다시 올려 주세요.`);
       }
       const bytes = r.output?.bytes ?? data.bytes ?? 0;
       const links = await resultLinks({ storage: ctx.storage, key: outKey, name: a.name ?? '결과', kind: outKind, bytes, siteUrl: ctx.siteUrl });

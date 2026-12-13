@@ -1,7 +1,7 @@
 // 찾아 바꾸기 예상 횟수 확인 — 의존성 없는 순수 함수.
 //   PC 판·원격 작업자(doc-jobs)가 쓰기 전에 거르고, 원격 도구(remote-files)가 작업자 결과를 한 번 더 맞춰 본다
 //   (예상 횟수를 모르는 옛 작업자가 다 바꿔 버린 결과를 남기지 않으려고).
-// Local checks use the input runs of each step. Remote checks validate the worker report.
+// Local checks use successive doc_read snapshots. Remote checks validate the worker report.
 // ★ 공개 문구 금지어 + 포괄·대신·대행·대리·지도를 이 파일의 글에 쓰지 않는다.
 
 /**
@@ -30,47 +30,41 @@ export class CountMismatch extends Error {
   }
 }
 
-// Each group is one paragraph or cell. A shared string has one physical
-// representation, but each referencing cell contributes to the count.
-export function planReplacements(groups, replacements) {
-  const counts = [];
-  const crossRun = [];
-  const mismatches = [];
-  for (const { find, replace, expectedCount } of replacements) {
-    let found = 0;
-    let left = 0;
-    let replaced = 0;
-    for (const { runs, weight = 1 } of groups) {
-      if (!weight) continue;
-      const text = runs.length === 1 ? runs[0].text : runs.map(r => r.text).join('');
-      let pos = text.indexOf(find);
-      if (pos < 0) continue;
-      // Walk non-overlapping logical matches, including hits beginning in
-      // one run and ending in another (even if a run-local hit overlaps).
-      let run = 0;
-      let end = runs[0].text.length;
-      for (; pos >= 0; pos = text.indexOf(find, pos + find.length)) {
-        while (pos >= end) end += runs[++run].text.length;
-        found += weight;
-        if (pos + find.length > end) left += weight;
-      }
-      // Simulate the existing run-local editor for the next item's input.
-      for (const part of runs) {
-        const pieces = part.text.split(find);
-        if (pieces.length === 1) continue;
-        replaced += (pieces.length - 1) * weight;
-        part.text = pieces.join(replace ?? '');
-      }
-    }
-    const identity = replacements.some((r, i) => r.find === find && i !== counts.length) ? { index: counts.length } : {};
-    counts.push({ find, replaced: expectedCount === undefined ? replaced : found - left, ...identity });
-    if (left) crossRun.push({ find, left, ...identity });
-    if (expectedCount !== undefined && (found !== expectedCount || left || replaced !== expectedCount)) {
-      mismatches.push({ find, expected: expectedCount, found, replaced: found - left, ...(left ? { crossRun: left } : {}) });
-    }
+export const COUNT_BASIS = 'doc_read-v1';
+
+export function validateReplacements(items) {
+  if (!Array.isArray(items) || items.some(r => typeof r?.find !== 'string' || !r.find || (r.replace != null && typeof r.replace !== 'string'))) {
+    throw new Error('찾을 글자와 바꿀 글자는 문자열로 주세요. 찾을 글자는 비울 수 없습니다.');
   }
-  if (mismatches.length) throw new CountMismatch(mismatches, counts);
-  return { counts, crossRun };
+}
+
+export function countOf(text, find) {
+  if (typeof find !== 'string' || !find) throw new Error('찾을 글자는 빈 문자열일 수 없습니다.');
+  let n = 0;
+  for (let i = text.indexOf(find); i >= 0; i = text.indexOf(find, i + find.length)) n++;
+  return n;
+}
+
+// A run-local match may overlap the leftmost literal match ("a" + "aa").
+// Compare the actual edit with the intended one in that ambiguous case.
+// A new match created at a join ("abb" -> "ab") is not an unedited position.
+export function remaining(before, after, item, found, physical) {
+  const { find } = item;
+  const replace = item.replace ?? '';
+  const left = countOf(after, find);
+  if (!found) return left;
+  if (replace.includes(find)) {
+    const intended = before.split(find).join(replace);
+    const created = countOf(intended, find);
+    if (left !== created) return Math.abs(left - created);
+    if (find !== replace && after === before) return found;
+    return after === intended && find !== replace ? 0 : Math.abs(found - physical);
+  }
+  if (left) return after === before.split(find).join(replace) ? 0 : left;
+  const period = (find + find).indexOf(find, 1);
+  if (period < find.length && before.includes(find + find.slice(-period)) &&
+      after !== before.split(find).join(replace)) return 1;
+  return 0;
 }
 
 // Validate the worker's report by search term, never by array position.
@@ -78,21 +72,23 @@ export function planReplacements(groups, replacements) {
 export function countMismatches(replacements = [], counts, crossRun = []) {
   const valid = n => Number.isSafeInteger(n) && n >= 0;
   const items = replacements ?? [];
+  const terms = new Set(items.map(r => r.find));
+  const repeated = new Set(items.filter((r, i) => items.findIndex(t => t.find === r.find) !== i).map(r => r.find));
+  const matches = c => typeof c?.find === 'string' && terms.has(c.find) && (c.index == null || (valid(c.index) && items[c.index]?.find === c.find));
   const comparable = Array.isArray(counts) && counts.length === items.length &&
-    counts.every(c => typeof c?.find === 'string' && valid(c.replaced)) &&
-    Array.isArray(crossRun) && crossRun.every(c => typeof c?.find === 'string' && valid(c.left));
+    counts.every(c => matches(c) && valid(c.replaced) && (!repeated.has(c.find) || c.index != null)) &&
+    new Set(counts.map(c => repeated.has(c.find) ? c.index : c.find)).size === items.length &&
+    Array.isArray(crossRun) && crossRun.every(c => matches(c) && valid(c.left));
   const out = [];
   items.forEach(({ find, expectedCount: expected }, i) => {
     if (expected === undefined) return;
-    const matches = comparable ? counts.filter(c => c.find === find) : [];
-    const repeated = items.filter(r => r.find === find).length > 1;
-    const rows = repeated ? matches.filter(c => c.index === i) : matches;
+    const rows = comparable ? counts.filter(c => c.find === find && (!repeated.has(find) || c.index === i)) : [];
     if (rows.length !== 1) {
       out.push({ find, expected, found: null, replaced: null });
       return;
     }
     const { replaced } = rows[0];
-    const stuck = crossRun.find(c => c.find === find && (!repeated || c.index == null || c.index === i))?.left ?? 0;
+    const stuck = crossRun.reduce((sum, c) => sum + (c.find === find && (c.index == null || c.index === i) ? c.left : 0), 0);
     const found = replaced + stuck;
     if (replaced !== expected || found !== expected) out.push({ find, expected, found, replaced, ...(stuck ? { crossRun: stuck } : {}) });
   });
