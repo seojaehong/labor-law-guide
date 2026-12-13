@@ -12,8 +12,11 @@
 
 export const OPEN_PARAM = 'open';
 export const NAME_PARAM = 'name';
+/** 「대화로 보내기」 표(문서 도구가 서명, src/lib/mcp/doc-save.ts). 서버가 확인하므로 여기서는 모양만 본다 */
+export const SAVE_PARAM = 'save';
+export const SAVE_TOKEN_SHAPE = /^[A-Za-z0-9_-]{10,1500}\.[A-Za-z0-9_-]{20,100}$/;
 
-export type OpenLink = { url: URL; name: string };
+export type OpenLink = { url: URL; name: string; save?: string };
 export type OpenLinkParse = { ok: true; link: OpenLink } | { ok: false; error: string };
 
 export const LINK_ERRORS = {
@@ -52,7 +55,11 @@ export function parseOpenLink(hash: string, hosts: readonly string[]): OpenLinkP
     return { ok: false, error: LINK_ERRORS.badUrl };
   }
   url.hash = '';
-  return { ok: true, link: { url, name: safeFileName(params.get(NAME_PARAM)) ?? '' } };
+  const save = params.get(SAVE_PARAM);
+  return {
+    ok: true,
+    link: { url, name: safeFileName(params.get(NAME_PARAM)) ?? '', ...(save && SAVE_TOKEN_SHAPE.test(save) ? { save } : {}) },
+  };
 }
 
 /** 주소창에서 링크 조각을 지운다 — 서명 주소가 방문 기록·북마크·화면 공유에 남지 않게 */

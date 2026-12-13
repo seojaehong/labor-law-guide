@@ -96,6 +96,12 @@ Resources:
             AllowedHeaders: ['*']
             ExposedHeaders: [Content-Length, Content-Type, ETag]
             MaxAge: 600
+          # 편집기 「대화로 보내기」 — 서명 PUT(크기를 서명에 넣음)으로 고친 문서를 올린다(src/lib/hwp/save-back.ts)
+          - AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedMethods: [PUT]
+            AllowedHeaders: [content-type]
+            ExposedHeaders: [ETag]
+            MaxAge: 600
 
   # 있는 버킷에도 붙일 수 있다 — TLS 아닌 접근 거부. (이 버킷에 다른 정책이 생기면 그 문장과 합쳐서 관리한다)
   DocFilesBucketPolicy:

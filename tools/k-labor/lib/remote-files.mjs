@@ -6,6 +6,10 @@
 //   doc_download_link 올린 파일·결과 파일의 링크를 다시 받는다(링크가 만료됐을 때).
 //   doc_preview       쪽 그림. 앱에 따라 대화 안 뷰어(MCP Apps)·그림 블록·편집기 링크 중 하나로 보여 준다(lib/agent-display.mjs).
 //
+// 「대화로 보내기」 — 한글 링크를 줄 때마다 그 사람 칸에 빈 자리 하나(saveFileId, .hwpx)와 그 자리만 쓸 수 있는 서명 표를 만든다.
+//   표는 편집기 링크의 # 뒤에 실리고, 편집기가 저장할 때 /api/doc-files/save 에 표를 내고 그 자리의 서명 PUT 을 받아 올린다.
+//   그래서 고친 문서가 같은 칸의 새 fileId 로 돌아와 doc_read·doc_preview·doc_replace 로 이어 다룬다(ctx.signSave 가 있을 때만).
+//
 // 무거운 일은 서울 Lambda 작업자(convert-worker /jobs)가 하고, 이 파일은 서명 주소만 만든다. 같은 엔진(doc-jobs)이라 PC 판과 결과 바이트가 같다.
 // ★ 사람마다 저장 칸이 다르다(files/<로그인 식별자 해시>/…). 다른 사람의 fileId 로는 내 칸에 닿지 않는다.
 // ★ 고객 파일 이름은 키에 넣지 않는다. 형식(확장자)만 fileId 끝에 붙는다.
@@ -15,11 +19,13 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { mask, toolFailure } from './common.mjs';
-import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, RETENTION_MAX_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
+import { DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, RESULT_RETENTION_SEC, RETENTION_MAX_SEC, SAVE_TTL_SEC, downloadName, resultLinks, userScope } from './doc-links.mjs';
 import { DISPLAY_MODES, chooseDisplay } from './agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, claudeUiDomain, previewViewHtml } from './preview-view.mjs';
 import { COUNT_MISMATCH, EXPECTED_COUNT_MAX, countMismatchMessage, countMismatches, hasExpectedCounts, pickMismatches } from './replace-counts.mjs';
 
+/** 뷰어 안에 편집 화면(/doc-edit)을 띄울 앱 — next.config 의 frame-ancestors(src/lib/hwp/embed-frame.ts)에 그 앱 화면 출처를 연 것만 */
+export const EMBED_APPS = new Set(['claude', 'chatgpt']);
 export const REMOTE_FILE_KINDS = ['hwp', 'hwpx', 'docx', 'pptx', 'xlsx', 'pdf'];
 export const remoteFilesTools = ['doc_upload_link', 'doc_read', 'doc_replace', 'doc_download_link', 'doc_preview'];
 /** doc_preview 한 번에 그리는 쪽 수(작업자 상한 20 보다 작게 — 대화에 싣는 양을 줄인다) */
@@ -121,7 +127,9 @@ function workerFail(r, extra = {}) {
  *   resources?: { registerResource: Function },
  *   clientName?: () => string | undefined,
  *   fetchImpl?: typeof fetch,
+ *   signSave?: (p: { scope: string, fileId: string }, ttlSec: number) => string,
  * }} ctx
+ *   ctx.signSave: 「대화로 보내기」 표 서명(src/lib/mcp/doc-save.ts). 없으면 편집기 저장은 내려받기만 된다.
  */
 export function registerRemoteFiles(server, ctx) {
   const maxUpload = ctx.maxUploadBytes ?? REMOTE_UPLOAD_MAX_BYTES;
@@ -131,6 +139,19 @@ export function registerRemoteFiles(server, ctx) {
     if (!s) throw new Error('로그인이 필요합니다');
     return userScope(s);
   };
+  /** 「대화로 보내기」 자리 — 한글 파일의 편집기 링크에만. 자리는 표가 쓰기 전까지 저장소에 아무것도 만들지 않는다 */
+  const saveSlot = (kind) => {
+    if (!ctx.signSave || (kind !== 'hwp' && kind !== 'hwpx')) return undefined;
+    const fileId = newId('hwpx');
+    return {
+      fileId,
+      token: ctx.signSave({ scope: scope(), fileId }, SAVE_TTL_SEC),
+      expiresAt: new Date(Date.now() + SAVE_TTL_SEC * 1000).toISOString(),
+    };
+  };
+  const linksFor = (key, name, kind, bytes) =>
+    resultLinks({ storage: ctx.storage, key, name, kind, bytes, siteUrl: ctx.siteUrl, save: saveSlot(kind) });
+
   /** 내 칸에 있는 파일인지 확인하고 크기를 돌려준다 */
   async function mine(fileId) {
     const f = parseFileId(fileId);
@@ -210,7 +231,8 @@ export function registerRemoteFiles(server, ctx) {
         '올린 파일(fileId)에서 글자를 찾아 바꾸거나 글자색을 바꾼다. 원본은 그대로 두고 결과를 새 fileId(resultFileId)로 남긴다. ' +
         'hwp 는 형식 변환 없이 바로 고친다(saveAs:"hwpx" 면 hwpx 로). 고친 파일을 다시 열어 본 뒤에만 성공으로 낸다. ' +
         'expectedCount를 준 항목은 엔진이 바꾼 수가 예상과 같고 남은 자리 경고(crossRun)가 없어야 한다. 어긋나면 결과를 쓰지 않고 mismatches를 돌려준다. ' +
-        '결과에 downloadUrl(내려받기)과, 한글이면 editorUrl(일의 무늬 편집기에서 바로 열기)이 붙는다 — 사용자에게 그 링크를 보여 주면 된다. 링크가 만료되면 doc_download_link.',
+        '결과에 downloadUrl(내려받기)과, 한글이면 editorUrl(일의 무늬 편집기에서 바로 열기)이 붙는다 — 사용자에게 그 링크를 보여 주면 된다. 링크가 만료되면 doc_download_link. ' +
+        'saveFileId 가 붙으면 사용자가 편집기에서 「대화로 보내기」를 누른 뒤 그 fileId 로 고친 문서를 이어 읽을 수 있다.',
       inputSchema: {
         fileId: z.string().max(80).describe('고칠 파일의 fileId'),
         replacements: z.array(z.object({
@@ -256,7 +278,7 @@ export function registerRemoteFiles(server, ctx) {
         return fail(`이름의 확장자(${f.kind})와 실제 형식(${data.kind})이 달라 결과를 남기지 않았습니다. 올바른 확장자로 다시 올려 주세요.`);
       }
       const bytes = r.output?.bytes ?? data.bytes ?? 0;
-      const links = await resultLinks({ storage: ctx.storage, key: outKey, name: a.name ?? '결과', kind: outKind, bytes, siteUrl: ctx.siteUrl });
+      const { embedUrl: _embed, ...links } = await linksFor(outKey, a.name ?? '결과', outKind, bytes);
       return out({ ok: true, fileId: f.id, resultFileId, ...data, bytes, ...links, retentionMinutes: RESULT_RETENTION_SEC / 60 });
     },
   );
@@ -277,7 +299,7 @@ export function registerRemoteFiles(server, ctx) {
     async (a) => {
       const f = await mine(a.fileId);
       if (f.error) return fail(f.error);
-      const links = await resultLinks({ storage: ctx.storage, key: f.key, name: a.name ?? '결과', kind: f.kind, bytes: f.bytes, siteUrl: ctx.siteUrl });
+      const { embedUrl: _embed, ...links } = await linksFor(f.key, a.name ?? '결과', f.kind, f.bytes);
       return out({ ok: true, fileId: f.id, kind: f.kind, bytes: f.bytes, fileName: downloadName(a.name ?? '결과', f.kind), ...links });
     },
   );
@@ -285,9 +307,11 @@ export function registerRemoteFiles(server, ctx) {
   // ── 쪽 그림 ──────────────────────────────────────────────────────────────────────────
   // 대화 안 뷰어 화면(MCP Apps). 그림은 저장소 서명 주소로만 받는다 — CSP 에 저장소 호스트만 연다.
   const storageOrigin = ctx.storage.host ? `https://${ctx.storage.host}` : null;
+  // 뷰어 안 편집은 사이트의 /doc-edit 를 iframe 으로 띄운다 — 그 출처만 frameDomains 에 연다(편집기 코드는 사이트 출처에서 돈다)
+  const siteOrigin = ctx.siteUrl && ctx.signSave ? new URL(ctx.siteUrl).origin : null;
   const uiMeta = {
     ui: {
-      csp: { resourceDomains: storageOrigin ? [storageOrigin] : [], connectDomains: [] },
+      csp: { resourceDomains: storageOrigin ? [storageOrigin] : [], connectDomains: [], ...(siteOrigin ? { frameDomains: [siteOrigin] } : {}) },
       prefersBorder: true,
       ...(ctx.siteUrl ? { domain: claudeUiDomain(`${new URL(ctx.siteUrl).origin}/api/mcp/files`) } : {}),
     },
@@ -321,7 +345,8 @@ export function registerRemoteFiles(server, ctx) {
         `올린 파일·결과 파일(fileId)의 쪽을 그림으로 보여 준다(한 번에 ${PREVIEW_MAX_PAGES}쪽까지, pages 로 고른다). 파일은 고치지 않는다. ` +
         '보여 주는 방식은 앱에 맞춰 정한다: 대화 안 뷰어를 그리는 앱은 뷰어로, 그 밖의 앱은 쪽 그림 링크(pageImages, 10분)와 ' +
         '일의 무늬 편집기 링크(editorUrl, 한글)·내려받기 링크로 준다 — 그때는 사용자에게 그 링크를 보여 주면 된다. 글 요약은 늘 함께 준다. ' +
-        '한글 쪽 그림은 나눔고딕으로 그려 한글 프로그램과 줄바꿈이 다를 수 있다.',
+        '한글 쪽 그림은 나눔고딕으로 그려 한글 프로그램과 줄바꿈이 다를 수 있다. ' +
+        '한글이면 saveFileId 가 붙는다 — 사용자가 편집기(뷰어 안 「여기서 고치기」 또는 editorUrl)에서 「대화로 보내기」를 누르면 고친 문서가 그 fileId 로 올라오므로, 보냈다고 하면 그 fileId 로 doc_read 한다.',
       inputSchema: {
         fileId: z.string().max(80).describe('fileId 또는 resultFileId'),
         pages: z.array(z.number().int().min(1).max(10_000)).min(1).max(PREVIEW_MAX_PAGES).optional().describe(`그릴 쪽 번호(1부터, 기본 앞 ${PREVIEW_MAX_PAGES}쪽)`),
@@ -336,7 +361,7 @@ export function registerRemoteFiles(server, ctx) {
       if (f.error) return previewFail(f.error);
       const { id: app, display } = chooseDisplay(a.view, ctx.clientName?.());
       const fileName = downloadName(a.name ?? '결과', f.kind);
-      const links = await resultLinks({ storage: ctx.storage, key: f.key, name: a.name ?? '결과', kind: f.kind, bytes: f.bytes, siteUrl: ctx.siteUrl });
+      const { embedUrl, ...links } = await linksFor(f.key, a.name ?? '결과', f.kind, f.bytes);
       const base = { ok: true, fileId: f.id, kind: f.kind, fileName, display, app, ...links, retentionMinutes: RESULT_RETENTION_SEC / 60 };
 
       const s = scope();
@@ -392,9 +417,11 @@ export function registerRemoteFiles(server, ctx) {
       }
 
       // app — 뷰어가 structuredContent.pages 의 서명 주소로 그림을 받는다. 글 요약에는 주소를 넣지 않는다
+      // embedUrl(뷰어 안 편집) — 편집 화면이 iframe 으로 뜰 수 있게 열어 둔 앱(EMBED_APPS)에만 준다. 그 밖의 앱은 새 창 편집기 버튼만
       const structured = {
         ...summary,
         pages: pages.map((p) => ({ page: p.page, url: p.url, contentType: p.contentType })),
+        ...(embedUrl && EMBED_APPS.has(app) ? { embedUrl } : {}),
       };
       return previewOut(summary, [], structured);
     },

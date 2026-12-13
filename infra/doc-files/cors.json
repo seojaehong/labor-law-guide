@@ -7,6 +7,14 @@
       "AllowedHeaders": ["*"],
       "ExposeHeaders": ["Content-Length", "Content-Type", "ETag"],
       "MaxAgeSeconds": 600
+    },
+    {
+      "ID": "hwp-editor-save-put",
+      "AllowedOrigins": ["https://yellowenvelope.kr"],
+      "AllowedMethods": ["PUT"],
+      "AllowedHeaders": ["content-type"],
+      "ExposeHeaders": ["ETag"],
+      "MaxAgeSeconds": 600
     }
   ]
 }

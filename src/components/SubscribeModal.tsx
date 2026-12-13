@@ -24,7 +24,7 @@ import { rememberSubscribePrompt, shouldShowSubscribePrompt } from '@/lib/subscr
 
 const DELAY_MS = 20_000;
 const SCROLL_AT = 0.4;
-const MUTED = ['/newsletter', '/subscribe', '/admin', '/hwp-editor'];
+const MUTED = ['/newsletter', '/subscribe', '/admin', '/hwp-editor', '/doc-edit'];
 
 export default function SubscribeModal() {
   const pathname = usePathname();

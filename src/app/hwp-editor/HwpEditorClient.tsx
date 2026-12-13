@@ -3,7 +3,7 @@
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Download, FilePlus2, FileUp, MonitorSmartphone } from 'lucide-react';
+import { Download, FilePlus2, FileUp, MonitorSmartphone, Send } from 'lucide-react';
 import type { RhwpEditor } from '@rhwp/editor';
 import { EDITOR_REVIEW, type ToegoGenre } from '../tools/toego/copy';
 import studioVersion from '@/lib/toego/studio-version.json';
@@ -42,7 +42,8 @@ function download(bytes: Uint8Array, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export default function HwpEditorClient() {
+/** embedded = 대화 안 뷰어가 iframe 으로 띄운 편집 화면(/doc-edit). 머리말·바닥글·다른 파일 열기를 빼고 편집과 「대화로 보내기」만 둔다 */
+export default function HwpEditorClient({ embedded = false }: { embedded?: boolean } = {}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Promise<RhwpEditor> | null>(null);
@@ -52,8 +53,11 @@ export default function HwpEditorClient() {
   const [kind, setKind] = useState<HwpKind | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [blocked, setBlocked] = useState(false);
-  const [busy, setBusy] = useState<'' | 'engine' | 'open' | 'save'>('');
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [busy, setBusy] = useState<'' | 'engine' | 'open' | 'save' | 'send'>('');
+  const [panelOpen, setPanelOpen] = useState(!embedded);
+  /** 「대화로 보내기」 표 — 문서 도구 링크로 연 문서에만 있다. 다른 파일을 열면 버린다(엉뚱한 문서가 대화로 가지 않게) */
+  const [saveToken, setSaveToken] = useState<string | null>(null);
+  const [sentFileId, setSentFileId] = useState<string | null>(null);
   const runner = useRef<ReturnType<typeof createEditorRunner> | null>(null);
   const [engine, setEngine] = useState<'loading' | 'ready' | 'error'>('loading');
   const [engineAttempt, setEngineAttempt] = useState(0);
@@ -134,6 +138,8 @@ export default function HwpEditorClient() {
       setGenre('general');
       setIsNewDocument(file === 'blank');
       setName(fileName); setKind(k); setPageCount(r.pageCount); setBlocked(viewText);
+      setSaveToken(fromLink ? (file as OpenLink).save ?? null : null);
+      setSentFileId(null);
       setMsg(viewText
         ? { kind: 'error', text: `${fileName} — 변경 내용 추적 또는 배포용 문서라 저장은 막아 두었습니다. 이 형식의 기록을 다시 쓰지 못해 한글이 저장본을 거부하기 때문입니다. 보기와 글자 복사만 됩니다` }
         : { kind: 'info', text: file === 'blank' ? '새 문서를 열었습니다. 본문을 누르고 글을 붙여 넣으세요.'
@@ -205,13 +211,41 @@ export default function HwpEditorClient() {
     } finally { setBusy(''); }
   };
 
+  /** 고친 문서를 hwpx 로 문서 도구의 같은 사람 칸에 올린다. 대화 안 뷰어 안이면 뷰어에 fileId 를 알린다 */
+  const onSend = async () => {
+    if (!editorRef.current || blocked || !saveToken) return;
+    setBusy('send'); setMsg(null);
+    try {
+      const editor = await editorRef.current;
+      const ctx = await editor.commands.context();
+      if (ctx.passwordProtected) {
+        setMsg({ kind: 'error', text: '암호가 걸린 문서입니다. 이 편집기는 암호를 다시 걸지 못해 암호 없는 사본이 나가므로 보내기를 막았습니다. 한글에서 저장하세요' });
+        return;
+      }
+      const { editedName } = await import('@/lib/hwp/hwp-doc');
+      const { sendToConversation, notifyHost } = await import('@/lib/hwp/save-back');
+      const fileName = editedName(name, 'hwpx');
+      const { fileId } = await sendToConversation(saveToken, await editor.exportHwpx());
+      setSentFileId(fileId);
+      const told = embedded && notifyHost(fileId, fileName);
+      setMsg({ kind: 'info', text: told
+        ? `${fileName} 을 대화로 보냈습니다. 대화에서 이어서 다룹니다. 다시 보내면 마지막 저장본으로 바뀝니다`
+        : `${fileName} 을 대화로 보냈습니다. 대화로 돌아가 보냈다고 알리면 이어서 읽습니다(fileId ${fileId}). 다시 보내면 마지막 저장본으로 바뀝니다` });
+      await editor.notifySaved(fileName).catch(() => {});
+      recordBrowserToolUsage('hwp-editor', 'ok');
+    } catch (e) {
+      recordBrowserToolUsage('hwp-editor', 'error');
+      setMsg({ kind: 'error', text: (e as Error).message || '대화로 보내지 못했습니다' });
+    } finally { setBusy(''); }
+  };
+
   const label = busy === 'engine' ? '처음 한 번 편집기(약 5MB)를 받는 중…' : busy === 'open' ? '여는 중…' : name ? '다른 파일 열기' : 'hwp·hwpx 파일 열기';
   const newDocumentButton = <button type="button" className="he-btn" onClick={() => openDocument('blank')} disabled={!!busy}><FilePlus2 size={16} aria-hidden /> 새 문서로 시작</button>;
 
   return (
-    <main className="he">
+    <main className={embedded ? 'he is-embedded' : 'he'}>
       <div className="he-wrap">
-        <header className="he-hero">
+        {!embedded && <header className="he-hero">
           <p className="he-eyebrow"><Link href="/tools">계산·점검 도구</Link> · 한글 문서</p>
           <h1 className="he-h1">한글 문서 편집기</h1>
           <p className="he-lead">hwp·hwpx 문서를 브라우저에서 열어 쪽 모양 그대로 글자를 고치고 내려받습니다. 한글 프로그램이 없어도 됩니다. 글자만 찾아 바꾸려면 <Link href="/tools/hwp">한글 문서 열기·고치기</Link>가 더 빠릅니다.</p>
@@ -222,7 +256,7 @@ export default function HwpEditorClient() {
             <li>파일을 처음 열 때 편집기 엔진(약 5MB)을 받습니다. 문서는 이 브라우저에서 편집합니다. 자동 저장과 자동 복구를 끄는 설정을 적용할 수 없으면 편집 중 초안이 브라우저에 남을 수 있습니다.</li>
           </ul>
           <p className="he-mobile"><MonitorSmartphone size={16} aria-hidden /> 화면이 좁으면 편집이 불편합니다. 고치는 일은 데스크톱 브라우저를 권합니다.</p>
-        </header>
+        </header>}
 
         <section className="he-bar">
           <input ref={fileRef} type="file" accept=".hwp,.hwpx" hidden onChange={e => {
@@ -230,13 +264,16 @@ export default function HwpEditorClient() {
             e.target.value = '';
             if (file) void openDocument(file);
           }} />
-          <button className="he-btn he-btn-primary" onClick={() => fileRef.current?.click()} disabled={!!busy}><FileUp size={16} /> {label}</button>
-          {newDocumentButton}
+          {!embedded && <button className="he-btn he-btn-primary" onClick={() => fileRef.current?.click()} disabled={!!busy}><FileUp size={16} /> {label}</button>}
+          {!embedded && newDocumentButton}
+          {embedded && !kind && <span className="he-file" role="status">{busy ? '편집기를 준비하고 있습니다…' : '문서를 기다리는 중'}</span>}
           {kind && <>
             <span className="he-file">{name} · {pageCount}쪽</span>
             <span className="sp" />
-            <button className="he-btn he-btn-primary" onClick={() => onSave('hwpx')} disabled={!!busy || blocked}><Download size={15} /> hwpx 로 저장</button>
-            {!isNewDocument && <button className="he-btn" onClick={() => onSave('hwp')} disabled={!!busy || blocked} title={HWP_WARNING}><Download size={15} /> hwp 로 저장</button>}
+            {saveToken && <button className="he-btn he-btn-primary" onClick={onSend} disabled={!!busy || blocked}
+              title="고친 문서를 hwpx 로 대화에 돌려보냅니다"><Send size={15} /> {busy === 'send' ? '보내는 중…' : sentFileId ? '다시 보내기' : '대화로 보내기'}</button>}
+            <button className={saveToken ? 'he-btn' : 'he-btn he-btn-primary'} onClick={() => onSave('hwpx')} disabled={!!busy || blocked}><Download size={15} /> hwpx 로 저장</button>
+            {!isNewDocument && !embedded && <button className="he-btn" onClick={() => onSave('hwp')} disabled={!!busy || blocked} title={HWP_WARNING}><Download size={15} /> hwp 로 저장</button>}
           </>}
           {!panelOpen && <button className="he-btn" onClick={() => setPanelOpen(true)}>{EDITOR_REVIEW.open}</button>}
         </section>
@@ -245,7 +282,7 @@ export default function HwpEditorClient() {
         <div className={'he-stage' + (panelOpen ? ' with-review' : '')}>
           <section className="he-frame" aria-label="한글 문서 편집 영역">
             <div ref={hostRef} className="he-host" />
-            {!kind && (
+            {!kind && !embedded && (
               <div className="he-empty">
                 {newDocumentButton}
                 <p role="status">{busy ? '편집기를 준비하고 있습니다…' : '다른 곳의 글을 붙여 넣어 퇴고할 수 있습니다.'}</p>
@@ -257,12 +294,13 @@ export default function HwpEditorClient() {
             genre={genre} onGenre={setGenre} onClose={() => setPanelOpen(false)} />}
         </div>
 
-        <footer className="he-foot">
+        {embedded && <p className="he-foot">편집기: 오픈소스 <a href="https://github.com/edwardkim/rhwp" target="_blank" rel="noreferrer">rhwp</a>(MIT). 쪽 나눔과 글꼴은 한컴 한글과 다르게 보일 수 있습니다.</p>}
+        {!embedded && <footer className="he-foot">
           편집기는 오픈소스 <a href="https://github.com/edwardkim/rhwp" target="_blank" rel="noreferrer">rhwp</a>(<a href="/hwp-editor/LICENSE-rhwp.txt" target="_blank">MIT</a>)의 rhwp-studio 를 이 사이트에서 빌드해 씁니다.
           글꼴은 Noto Sans KR(<a href="/hwp-editor/fonts/OFL-NotoSansKR.txt" target="_blank">SIL OFL 1.1</a>)·Noto Serif KR(<a href="/hwp-editor/fonts/OFL-NotoSerifKR.txt" target="_blank">SIL OFL 1.1</a>)입니다.
           빌드 방식은 <a href="https://github.com/pblsketch/openoffice" target="_blank" rel="noreferrer">이음오피스</a>(Apache-2.0)를 참고했습니다.
           본 제품은 한글과컴퓨터의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
-        </footer>
+        </footer>}
       </div>
     </main>
   );

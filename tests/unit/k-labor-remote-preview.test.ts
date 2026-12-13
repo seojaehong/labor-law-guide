@@ -5,6 +5,7 @@ import { registerRemoteFiles, PREVIEW_MAX_PAGES } from '../../tools/k-labor/lib/
 import { memoryStorage, userScope } from '../../tools/k-labor/lib/doc-links.mjs';
 import { CLIENT_RULES, chooseDisplay, displayFor } from '../../tools/k-labor/lib/agent-display.mjs';
 import { MCP_APP_MIME, PREVIEW_VIEW_URI, previewViewHtml } from '../../tools/k-labor/lib/preview-view.mjs';
+import { readSaveToken, signSaveToken } from '../../src/lib/mcp/doc-save';
 import { accessTokenClaims, checkAuthorize, checkEmailChallenge, exchangeToken, issueAuthCode, issueEmailChallenge, oauthConfig, registerClient, sealRequest, verifyAccessToken } from '../../src/lib/mcp/oauth';
 
 type Result = { content: { type: string; text?: string; data?: string; mimeType?: string }[]; structuredContent?: Record<string, unknown> };
@@ -20,13 +21,14 @@ function fakeServer() {
 }
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 
-async function setup(clientName?: string, kind = 'hwp') {
+async function setup(clientName?: string, kind = 'hwp', withSave = false) {
   const storage = memoryStorage('k-labor-docs-test-apne2.s3.ap-northeast-2.amazonaws.com');
   const jobs: Record<string, unknown>[] = [];
   const s = fakeServer();
   const fetchImpl = vi.fn(async () => new Response(PNG, { status: 200 }));
   registerRemoteFiles(s, {
     storage, sub: () => 'alice', siteUrl: 'https://yellowenvelope.kr', resources: s, clientName: () => clientName, fetchImpl: fetchImpl as unknown as typeof fetch,
+    ...(withSave ? { signSave: (p: { scope: string; fileId: string }, ttl: number) => signSaveToken(SAVE_SECRET, p, ttl) } : {}),
     runJob: async (body: object) => {
       const b = body as { op: string; outputUrls: string[]; args: { pages?: number[] } };
       jobs.push(b);
@@ -40,6 +42,7 @@ async function setup(clientName?: string, kind = 'hwp') {
   return { s, storage, jobs, fetchImpl, fileId: up.fileId as string };
 }
 const text = (r: Result) => JSON.parse(r.content[0].text!);
+const SAVE_SECRET = 'k'.repeat(40);
 
 describe('앱 판정', () => {
   it('앱 이름 → 보여 주는 방식', () => {
@@ -143,6 +146,40 @@ describe('원격 doc_preview', () => {
     expect(t.error).toContain('쪽 그림을 만들 수 없습니다');
     expect(t.editorUrl).toContain('/hwp-editor#open=');
     expect(r.structuredContent).toMatchObject({ ok: false });
+  });
+  it('대화로 보내기: 한글이면 saveFileId 와 그 자리만 쓰는 표, 뷰어 안 편집은 Claude·ChatGPT 에만', async () => {
+    const { s, fileId } = await setup('Claude', 'hwp', true);
+    const v = s.resources['doc-preview-view'];
+    expect((v.cfg._meta as { ui: { csp: { frameDomains?: string[] } } }).ui.csp.frameDomains).toEqual(['https://yellowenvelope.kr']);
+    const r = await s.tools.doc_preview.h({ fileId });
+    const t = text(r);
+    expect(t.saveFileId).toMatch(/^[0-9a-f-]{36}\.hwpx$/);
+    expect(t.embedUrl).toBeUndefined();
+    const embed = r.structuredContent!.embedUrl as string;
+    expect(embed).toMatch(/^https:\/\/yellowenvelope\.kr\/doc-edit#open=/);
+    const token = new URLSearchParams(new URL(embed).hash.slice(1)).get('save');
+    expect(readSaveToken(SAVE_SECRET, token)).toEqual({ scope: userScope('alice'), fileId: t.saveFileId });
+    expect(new URLSearchParams(new URL(t.editorUrl).hash.slice(1)).get('save')).toBe(token);
+    // 링크를 받는 앱(Claude Code)은 새 창 편집기의 보내기만 — 뷰어 안 편집 주소는 없다
+    const code = await setup('Claude Code', 'hwp', true);
+    const rc = await code.s.tools.doc_preview.h({ fileId: code.fileId });
+    expect(text(rc).saveFileId).toBeTruthy();
+    expect(rc.structuredContent).toBeUndefined();
+    const cur = await setup('Cursor', 'hwp', true);
+    expect((await cur.s.tools.doc_preview.h({ fileId: cur.fileId })).structuredContent!.embedUrl).toBeUndefined();
+    // 표 서명이 없으면(설정 전) 지금처럼 — 자리도 frameDomains 도 없다
+    const plain = await setup('Claude');
+    expect(text(await plain.s.tools.doc_preview.h({ fileId: plain.fileId })).saveFileId).toBeUndefined();
+    expect(JSON.stringify(plain.s.resources['doc-preview-view'].cfg._meta)).not.toContain('frameDomains');
+  });
+  it('뷰어는 편집 화면의 보내기 알림을 그 iframe·사이트 출처에서만 받고 대화에 전한다', () => {
+    const html = previewViewHtml();
+    expect(html).toContain("e.source === frame.contentWindow");
+    expect(html).toContain('e.origin === embedOrigin');
+    expect(html).toContain("'k-labor/doc-saved'");
+    expect(html).toContain("'ui/update-model-context'");
+    expect(html).toContain("'ui/message'");
+    expect(html).toContain('{12}\\.hwpx$/');
   });
   it('남의 fileId 는 거절', async () => {
     const { s } = await setup('Claude');
