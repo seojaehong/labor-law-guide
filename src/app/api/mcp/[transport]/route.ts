@@ -99,7 +99,7 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
       maxToolInputElements: MAX_MCP_TOOL_ELEMENTS,
       instructions: files
         ? '원격 노동 계산·계약서 점검 도구와 문서 도구입니다. 문서는 doc_upload_link 로 받은 링크에 올린 뒤 fileId 로 읽고 고칩니다. ' +
-          'doc_preview 는 쪽 그림을 앱에 맞춰(대화 안 뷰어·그림·편집기 링크) 보여 줍니다. 올린 파일은 서울 리전 비공개 저장소에 로그인한 사람별로 두고 1시간 뒤 지웁니다.'
+          'doc_preview 는 쪽 그림을 앱에 맞춰(대화 안 뷰어·그림·편집기 링크) 보여 줍니다. 올린 파일은 서울 리전 비공개 저장소에 로그인한 사람별로 두고, 1시간이 지나면 지우기 시작해 늦어도 하루 안에 모두 지웁니다.'
         : '원격 노동 계산·계약서 점검 도구입니다. 입력은 서버로 전송되지만 저장하지 않습니다.',
     },
   );
