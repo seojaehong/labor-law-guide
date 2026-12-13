@@ -1,0 +1,31 @@
+toego browser engine: D:\Users\iceam\dev\_wt\llg-d1\src\lib\toego\engine.bundle.mjs (297489 bytes)
+toego editor worker: D:\Users\iceam\dev\_wt\llg-d1\public\toego-editor-worker.ec8d804b1839fdf0.js (298859 bytes)
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+················x··
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/client-usage-outcomes.test.ts > preserves HWP save rejection and counts the failed save
+Error: Control missing from rendered component
+ ❯ tests/unit/client-usage-outcomes.test.ts:74:23
+     72|   return (predicate: (element: ReactElement<Props>) => boolean) => {
+     73|     const found = tree.find(predicate);
+     74|     if (!found) throw new Error('Control missing from rendered compone…
+       |                       ^
+     75|     return found.props;
+     76|   };
+ ❯ tests/unit/client-usage-outcomes.test.ts:125:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 18 passed (19)
+   Start at  23:15:53
+   Duration  4.12s (transform 2.26s, setup 0ms, import 3.32s, tests 2.35s, environment 1ms)
+

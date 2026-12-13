@@ -1,0 +1,580 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.10 D:/Users/iceam/dev/_wt/llg-d1
+
+Estimating resolution as 224
+Estimating resolution as 224
+stderr | tests/unit/case-annotation-rendering.test.ts > case detail path > handles incomplete encoding in a route parameter before the database lookup
+Invalid case path { stage: 'decode', pathBytes: 439 }
+
+stderr | tests/unit/case-annotation-rendering.test.ts > case detail path > handles incomplete encoding in a route parameter before the database lookup
+Invalid case path { stage: 'decode', pathBytes: 439 }
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 0 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 1 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_RE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 2 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_GRADE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 3 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_ONCE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 4 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 5 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULES_NOT_ARRAY)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 6 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(PACK_NOT_OBJECT)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 7 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(CHECK_UTTER)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 8 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_GENRES)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 9 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_ID_DUP)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 10 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_FIX)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 11 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(TABLE)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 12 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_EMPTY)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 깨진 팩 13 은 건너뛰고 범용 팩은 돈다
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RULE_FLAGS)
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 점검 중 멈춘 팩은 그 팩만 빼고 PACK_RUNTIME — 다른 팩 결과는 남는다
+[check_prose] 2번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > 같은 이름의 팩은 뒤의 것을 뺀다
+[check_prose] 2번째 팩 건너뜀: 같은 이름의 팩이 앞에 있습니다
+
+stderr | tests/unit/prose-check.test.ts > 팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고정 코드만 남긴다 > PROSE_PACK_DIR — 절대 경로만, BOM 은 벗기고, 깨진 JSON 은 건너뛰고, 없는 폴더는 PACK_DIR_MISSING
+[check_prose] 팩 파일 2번째를 읽지 못했습니다(JSON)
+[check_prose] PROSE_PACK_DIR 는 절대 경로여야 합니다 — 범용 팩만 씁니다
+[check_prose] PROSE_PACK_DIR 폴더가 없습니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > 점검 중 멈춘 팩이 상한을 먼저 채워도 살아남은 팩의 걸림은 실린다
+[check_prose] 1번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > PROSE_PACK_DIR 에서 팩을 하나도 못 읽으면(빈 폴더) PACK_DIR_EMPTY
+[check_prose] PROSE_PACK_DIR 에서 읽은 팩이 없습니다 — 범용 팩만 씁니다
+[check_prose] PROSE_PACK_DIR 에서 읽은 팩이 없습니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/prose-check.test.ts > 3차 보정 — 캐시·상한·빈 일치·방언·진단 표시 > withheld 는 끝까지 살아남은 팩으로 정한다
+[check_prose] 2번째로 읽은 팩이 점검 중 멈춰 뺐습니다
+
+·································x··················································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································-······························stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: annual-leave-edges.test
+annual-leave-edges: 4건 통과
+
+·stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: annual-leave.crosscheck
+annual-leave.crosscheck: 8건 TS=PY 일치
+
+··stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-advanced.test
+leave-advanced: 9건 통과 (출근율 4 · 비례부여 3 · 시효가드 2)
+
+·········stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-adversarial.test
+leave-adversarial: 15건 통과 (검수 지적 + 자체 발견 + 경계값)
+
+···stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-guardrails.test
+leave-guardrails: 10건 통과 (제우스 출시 게이트)
+
+····stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-ledger.crosscheck
+leave-ledger.crosscheck: 7건 통과 (근로기준과-5802 실사례 79일·62일·26일 포함)
+
+·····stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-settlement-textbook.test
+  ✅ 교재 (가) · 2024-07-01 입사 → 2025-07-31 퇴사 → 입사일 기준 26일
+  ✅ 교재 ② · 2024-07-01 입사 → 2025-06-30 퇴사 → 입사일 기준 11일
+  ✅ 교재 ③ · 2024-07-01 입사 → 2025-01-31 퇴사 → 입사일 기준 6일
+  ✅ 교재 ③ · 재산정 규정이 있으면 6일로 내려간다
+  ✅ 교재 ③ · 재산정 규정이 없으면 13.5일을 그대로 준다
+  ✅ 미입력을 0 으로 읽지 않는다 — 입사일·퇴사일만 넣으면 확정하지 않는다
+  ✅ 0 을 직접 넣은 것은 미입력과 다르게 계산한다
+  ✅ 1년 이상 근속 · 신법 시기 → 첫해 11일을 날짜로 포함한다(묻지 않는다)
+  ✅ 1년 미만 근속은 묻지 않고 항상 월차를 포함한다
+leave-settlement-textbook: 10건 통과 (최영우 산정 예 (가)·②·③ + 미입력/월차 경계)
+
+······stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-usage.test
+leave-usage: 8건 통과
+
+·················stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-workspaces.test
+  ✅ 사업장이 없으면 빈 목록이고 활성도 없다
+  ✅ 만들면 그것이 활성이 된다
+  ✅ 이름이 빈 사업장은 만들지 않는다
+  ✅ 자문사 여러 개를 오갈 수 있다
+  ✅ 없는 사업장으로는 전환되지 않는다
+  ✅ 이름을 바꿀 수 있고 빈 이름으로는 안 바뀐다
+  ✅ 기본은 기억하지 않는다 — 명부가 sessionStorage 에만 있다
+  ✅ 기억하기를 켜면 명부가 localStorage 로 옮겨지고 세션에서 지워진다
+  ✅ 기억하기를 끄면 다시 세션으로 돌아오고 브라우저에서 지워진다
+  ✅ 사업장 목록·역할에는 사람 정보가 없다
+  ✅ 쓰기는 덮어쓰기다 — 앞의 목록이 남지 않는다
+  ✅ 타이핑 중간 상태가 쌓이지 않는다 (홍 → 홍길 → 홍길동)
+  ✅ 같은 사람이 두 줄이면 하나로, 동명이인은 입사일로 갈린다
+  ✅ 형식이 깨진 것은 버린다
+  ✅ 허용한 칸만 저장 — 주민번호·생년월일·주소·연락처는 버린다
+  ✅ 계약 조건이 없는 사람은 terms 칸 자체가 없다 (옛 형식 그대로)
+  ✅ 저장된 계약 조건이 손상돼 있으면 그 칸만 버린다
+  ✅ 연차 화면이 명부를 통째로 덮어써도 계약서에서 넣은 조건은 남는다
+  ✅ 이름이나 입사일이 바뀐 사람은 새 사람이다 — 이전 조건을 물려받지 않는다
+  ✅ setMembers 가 돌려준 값과 저장소에서 다시 읽은 값이 같다 (연차 화면 「저장됨」 표시)
+  ✅ upsertMember — 같은 사람이면 조건을 새 값으로 바꾸고, 없으면 더한다
+  ✅ upsertMember — 형식이 깨진 사람은 넣지 않는다
+  ✅ upsertMember 도 기본은 sessionStorage 에만 쓴다
+  ✅ 기억하기를 켜고 꺼도 계약 조건이 따라간다
+  ✅ updateWorkspace — 대표자·5명 이상 여부를 넣고, 대표자를 비우면 그 칸을 지운다
+  ✅ 기억하기 꺼진 사업장의 대표자명은 localStorage 원문 어디에도 없다
+  ✅ 대표자명도 기억하기를 켜면 localStorage 로, 끄면 sessionStorage 로 옮겨진다
+  ✅ 사업장을 지우거나 전부 지우면 두 저장소에 details 가 없다
+  ✅ 사업장 선택 칸 — 없어도 읽고, 모르는 값이면 그 칸만 버리고 사업장은 지킨다
+  ✅ 목록에 남은 옛 ownerName 칸은 읽지 않는다(이 브랜치에서만 생긴 값)
+  ✅ 이미 기억된 명부(옛 형식)가 키 그대로 읽힌다
+  ✅ 저장된 값이 손상돼 있어도 터지지 않는다
+  ✅ 사업장마다 명부가 따로다
+  ✅ 사업장을 지우면 명부도 양쪽 저장소에서 사라진다
+  ✅ 활성 사업장을 지우면 남은 것으로 넘어간다
+  ✅ 전부 지우기 — 목록·역할·명부가 모두 사라진다 (공용 PC 비상 버튼)
+  ✅ 역할은 두 값만 받는다
+  ✅ 바뀔 때 같은 탭에 알린다
+  ✅ 서버 전송 코드가 없다
+  ✅ 명부를 localStorage 에 쓰는 것은 remember 를 거쳐야만 가능하다
+leave-workspaces: 40건 통과 (사업장 분리·저장소 전환·덮어쓰기·개인정보 최소화·사업장 카드 계약 조건)
+
+·······stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 서식이 실제 xlsx 로 만들어지고 다시 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식을 그대로 올리면 예시 3명이 잡힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식을 받자마자 그대로 올려도 읽지 못한 줄이 0건
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 안내는 둘째 시트에 있고 첫 시트에 섞이지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식의 제목·안내 줄이 직원으로 잡히지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 대장값은 null 로 남는다 (0 이 되지 않는다)
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 서식으로 계산한 값이 근로기준법 제60조와 맞는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 중간 열이 비어도 열 위치가 밀리지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 열 이름이 달라도 매핑으로 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 엑셀 날짜 셀(Date)이 UTC 날짜로 읽힌다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 제목줄이 없는 파일도 첫 사람을 잃지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 첫 직원의 날짜 오타가 그 사람만 문제로 남고 제목 오판을 만들지 않는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 빈 줄과 완전히 빈 시트를 구분한다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ 수식 셀은 계산값으로 읽는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+  ✅ '미확인' 같은 글자는 0 이 아니라 원문으로 남는다
+
+stdout | tests/unit/leave-source.test.ts > SafeClaw original assertions: leave-xlsx-roundtrip.test
+leave-xlsx-roundtrip: 16건 통과 (실제 xlsx 바이트 왕복 — 서식·열밀림·날짜셀·빈칸)
+
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] 2번째 팩 건너뜀: 오류 1건(RE_COMPILE)
+
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] PROSE_PACK_DIR 는 절대 경로여야 합니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/docs-tool.test.ts > docs 묶음 — check_prose > 깨진 팩·상대 경로는 건너뛰고 고정 코드만 알린다(오류 글에 팩 내용이 없다)
+[check_prose] PROSE_PACK_DIR 폴더가 없습니다 — 범용 팩만 씁니다
+
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > reads a text PDF and never offers original-file application
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > rejects short cover rather than silently dropping it
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | tests/unit/rules-check-pdf-runtime.test.ts > rules PDF real parser boundary > rejects blank page rather than silently dropping it
+Warning: UnknownErrorException: Ensure that the `standardFontDataUrl` API parameter is provided.
+
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > a different pack claiming the embedded name makes the folder incomplete
+[check_prose] 1번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다
+
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > a different pack claiming the embedded name makes the folder incomplete
+[check_prose] 1번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다
+
+stderr | tests/unit/toego-batch.test.ts > runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사는 키를 줄 때만 > 비공개 팩에 그 절이 없거나 깨졌거나 규칙이 비었으면 그 검사만 불완전(식 원문은 싣지 않는다)
+[check_semantic] 팩의 semantic 절을 쓰지 못했습니다: 오류 1건(RE_COMPILE)
+[check_rhetoric] 팩의 rhetoric 절을 쓰지 못했습니다: 오류 1건(RULE_SHAPE)
+
+·······························································································································································································-···················································································································································································································································································································································································································································································································································································································································································································································································································································································································-----·························································································································································································································································································································································································-·········································stdout | tests/unit/toego-public-matching.test.ts > bounds work on a punctuation-free paragraph made from many short lines
+short-line public rhetoric chars=90042 ms=202.80
+
+··············································································stdout | tests/unit/toego-public-matching.test.ts > scans the 298889-character unpunctuated specimen within the long-input budget
+public rhetoric chars=298889 ms=221.68
+
+······································································································································································stdout | tests/unit/hwp-editor-toego.test.ts > 편집 문서의 퇴고 > 167,000자 한 문단의 마침표 500곳을 같은 위치 대응표로 변환한다
+chars=167000 cards=500 engineMs=387 mappingMs=10
+
+··············································-··········································································································································································································································································································································································---··································································································································································································[zero-hit] type=nlrc q=해고
+stderr | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[tool-usage] write unavailable
+
+·················································································································································································································stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[contract-check/extract] rate limit global cc_all 1 true
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > IP당 일 5회 초과면 429 + 직접 입력 안내(상담 안내 없음)
+[contract-check/extract] rate limit ip cc:5aee46aee65f9451d8dc7283fc50d69f 6 false
+
+stdout | tests/unit/extract-route.test.ts > POST /api/tools/contract-check/extract > 전역 일일 캡을 넘기면 429이고 IP 카운터를 올리지 않는다
+[contract-check/extract] rate limit global cc_all 301 false
+
+··································································································································stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 토큰으로 통과하면 통행증을 돌려주고, 다음 쪽은 통행증만으로 확인 없이 읽는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 토큰으로 통과하면 통행증을 돌려주고, 다음 쪽은 통행증만으로 확인 없이 읽는다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 읽지 못한 쪽(422)에도 통행증을 싣는다 — 첫 쪽이 실패해도 다음 쪽에서 토큰을 다시 받지 않게
+[rules-review/ocr] sonnet unreadable
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 고쳐 쓴 통행증·만료된 통행증·다른 키로 만든 통행증은 403
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 자동 확인은 묶음당 한 번 — 통과하면 10분 통행증 > 통행증이 있어도 쪽 단위 하루 한도는 그대로 센다
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠가 읽으면 그대로 돌려준다 — 온도 값은 보내지 않는다
+[rules-review/ocr] haiku ok
+
+····stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(판독 불가 표시) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(출력이 잘림) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(글자가 거의 없음) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 결과가 모자라면(거절) 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 호출이 실패해도 소넷으로 다시 읽는다
+[rules-review/ocr] haiku error 404
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 하이쿠 호출이 실패해도 소넷으로 다시 읽는다
+[rules-review/ocr] sonnet ok
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 호출이 실패하면 503 — 502·504 는 앞단(Cloudflare)이 제 화면으로 바꿔 내용이 사라진다
+[rules-review/ocr] haiku error 400
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 호출이 실패하면 503 — 502·504 는 앞단(Cloudflare)이 제 화면으로 바꿔 내용이 사라진다
+[rules-review/ocr] error Error 400
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 둘 다 못 읽으면 422
+[rules-review/ocr] sonnet unreadable
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 전용 키 → 정밀 점검 키 → 기본 키 순으로 고른다(기본 키는 작업공간 미지정이라 400 이 날 수 있다)
+[rules-review/ocr] haiku ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 스캔 쪽 읽기 > 전용 키 → 정밀 점검 키 → 기본 키 순으로 고른다(기본 키는 작업공간 미지정이라 400 이 날 수 있다)
+[rules-review/ocr] haiku ok
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠는 20초·재시도 없이, 소넷은 남은 시간만 — 둘을 합쳐도 55초를 넘지 않는다
+[rules-review/ocr] haiku error null
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠는 20초·재시도 없이, 소넷은 남은 시간만 — 둘을 합쳐도 55초를 넘지 않는다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 곧바로 덜 읽어도 소넷 시간은 전체 예산 안이다
+[rules-review/ocr] sonnet ok
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] sonnet skipped unreadable
+
+stderr | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] haiku error null
+
+stdout | tests/unit/rules-review-ocr-route.test.ts > 시간 예산 — maxDuration(60초) 안에 JSON 이 나가야 한다(504 는 앞단이 본문·통행증을 지운다) > 하이쿠가 예산을 거의 다 쓰면 소넷을 부르지 않는다 — 덜 읽음은 422, 호출 실패는 503, 둘 다 통행증을 싣는다
+[rules-review/ocr] sonnet skipped haiku_failed
+
+stderr | tests/unit/decision-export-markers.test.ts > case detail marks summary and detail as AI and references as plain data
+Case lookup failed { stage: 'related', pathBytes: 18, upstreamStatus: null, code: null }
+
+stderr | tests/unit/decision-export-markers.test.ts > the 「공식 원문 미확인」 note after a private source link is screen-only, not export text
+Case lookup failed { stage: 'related', pathBytes: 18, upstreamStatus: null, code: null }
+
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] rate limit skipped: supabase env missing
+
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] rate limit skipped: supabase env missing
+
+···········································································································································································································································································································································································································································································································································································stdout | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records exhausted judgments with billable output and preserves the comparison response
+[work-rules-precise] done 1 1 0 0
+
+stderr | tests/unit/web-api-tool-usage.test.ts > web tool usage boundaries > records a failed lookup even though the legacy response is HTTP 200
+[workplace] lookup failed upstream
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+···············································································································································································································································································································································································································································································································································································································································································································--·················································································stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] stream error { msg: '출력 길이 제한으로 답변이 중단되었습니다. 표시된 내용은 미완료 답변입니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex MAX_TOKENS from success
+[chat] timing_ms {
+  emb: 5,
+  search: 7,
+  ctxReady: 9,
+  done: 31,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] timing_ms {
+  emb: 0,
+  search: 1,
+  ctxReady: 1,
+  done: 4,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex SAFETY from success
+[chat] stream error { msg: '제공자의 콘텐츠 제한으로 답변이 완료되지 않았습니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes vertex STOP from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 2,
+  done: 3,
+  promptChars: 1777,
+  answerChars: 155
+}
+[chat] round_summary {
+  r1: { len: 156, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 155,
+  hasContent: true,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 5, msg: 'synthetic startup failure' }
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] stream error { msg: '출력 길이 제한으로 답변이 중단되었습니다. 표시된 내용은 미완료 답변입니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic max_tokens from success
+[chat] timing_ms {
+  emb: 2,
+  search: 3,
+  ctxReady: 3,
+  done: 21,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+···stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 1, msg: 'synthetic startup failure' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 1,
+  done: 2,
+  promptChars: 1777,
+  answerChars: 0
+}
+[chat] round_summary {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 0,
+  hasContent: false,
+  hasCitation: false
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic refusal from success
+[chat] stream error { msg: '제공자의 콘텐츠 제한으로 답변이 완료되지 않았습니다.' }
+[chat] empty answer body {
+  r1: { len: 0, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  question: '합성 질문',
+  assembledLen: 0,
+  topFaqCount: 0
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] 해설 글 검색 실패 — 이 컨텍스트 없이 진행 { msg: 'db.from is not a function' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] retrieval {
+  nlrc: { status: 'noembed', via: 'none', rows: 0, ms: 0 },
+  interp: { status: 'noembed', rows: 0, ms: 0 },
+  court: { status: 'noembed', rows: 0, ms: 0 },
+  laws: { status: '0rows', rows: 0, ms: 0 }
+}
+
+stderr | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] Vertex 실패 → Anthropic 폴백 { afterMs: 0, msg: 'synthetic startup failure' }
+
+stdout | tests/unit/chat-completion-route.test.ts > full chat route distinguishes anthropic end_turn from success
+[chat] timing_ms {
+  emb: 1,
+  search: 1,
+  ctxReady: 2,
+  done: 3,
+  promptChars: 1777,
+  answerChars: 155
+}
+[chat] round_summary {
+  r1: { len: 156, tcs: 0 },
+  r2: { ran: false, len: 0, tcs: 0 },
+  assembled: 155,
+  hasContent: true,
+  hasCitation: false
+}
+
+stderr | tests/unit/browser-tool-usage.test.ts > local tool usage > reports no handoff for invalid identifiers and missing or broken GA
+Tool usage measurement unavailable
+
+········································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································-··································································································································································································································································································································································································································································································································································································································································································································································································································································································································································································------------
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/client-usage-outcomes.test.ts > preserves HWP save rejection and counts the failed save
+Error: Control missing from rendered component
+ ❯ tests/unit/client-usage-outcomes.test.ts:74:23
+     72|   return (predicate: (element: ReactElement<Props>) => boolean) => {
+     73|     const found = tree.find(predicate);
+     74|     if (!found) throw new Error('Control missing from rendered compone…
+       |                       ^
+     75|     return found.props;
+     76|   };
+ ❯ tests/unit/client-usage-outcomes.test.ts:125:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 416 passed | 7 skipped (424)
+      Tests  1 failed | 8760 passed | 25 skipped | 2 todo (8788)
+   Start at  23:41:29
+   Duration  541.21s (transform 94.27s, setup 0ms, import 553.08s, tests 1108.97s, environment 341ms)

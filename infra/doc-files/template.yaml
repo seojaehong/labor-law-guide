@@ -1,0 +1,185 @@
+# 원격 문서 도구 저장소 권한 — S3 서울(ap-northeast-2) 버킷에 닿는 IAM 역할(Vercel OIDC) 또는 IAM 사용자.
+# ★ 이 파일은 만들어 두기만 했다. 실제로 만드는 것은 AWS 계정 주인이 README.md 순서대로 한다.
+# ★ 버킷은 이미 있다(261212, k-labor-docs-752308549009-apne2 — 공개 차단·SSE-S3·모든 객체 1일 만료). 그래서 기본값은
+#   CreateBucket=false 로 버킷을 만들지 않고, 있는 버킷에 TLS 강제 정책과 접근 주체(역할 또는 사용자)만 붙인다.
+#   CORS 는 CloudFormation 으로 기존 버킷에 붙일 수 없어 cors.json 을 CLI 로 넣는다(README 2절).
+#
+#   aws cloudformation deploy --region ap-northeast-2 --template-file infra/doc-files/template.yaml \
+#     --stack-name k-labor-doc-files --capabilities CAPABILITY_NAMED_IAM \
+#     --parameter-overrides CredentialMode=oidc
+AWSTemplateFormatVersion: '2010-09-09'
+Description: k-labor 원격 문서 도구 — 서울 버킷 접근 권한(Vercel OIDC 역할 또는 IAM 사용자) + TLS 강제
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: k-labor-docs-752308549009-apne2
+    Description: 고객 파일 버킷(서울). 이미 있는 버킷 이름
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'
+  CreateBucket:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: 버킷을 새로 만들 때만 true(지금 버킷은 이미 있다)
+  CredentialMode:
+    Type: String
+    AllowedValues: [oidc, user]
+    Default: oidc
+    Description: oidc = Vercel OIDC 로 맡는 역할(장기 키 없음, 권장) / user = IAM 사용자(접근 키는 콘솔에서 따로 만든다)
+  TeamSlug:
+    Type: String
+    Default: seojaehongs-projects
+    Description: Vercel 팀 슬러그(oidc 일 때만 쓴다)
+  ProjectName:
+    Type: String
+    Default: labor-law-guide
+    Description: Vercel 프로젝트 이름(oidc 일 때만 쓴다)
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: 이 계정에 oidc.vercel.com/<팀> 공급자가 이미 있으면 false(oidc 일 때만)
+  AllowedOrigin:
+    Type: String
+    Default: https://yellowenvelope.kr
+    Description: 버킷을 새로 만들 때 CORS 에 넣을 사이트 주소(기존 버킷은 cors.json)
+
+Conditions:
+  MakeBucket: !Equals [!Ref CreateBucket, 'true']
+  UseOidc: !Equals [!Ref CredentialMode, oidc]
+  UseUser: !Equals [!Ref CredentialMode, user]
+  MakeProvider: !And [!Condition UseOidc, !Equals [!Ref CreateOidcProvider, 'true']]
+
+Resources:
+  VercelOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: !Sub 'https://oidc.vercel.com/${TeamSlug}'
+      ClientIdList:
+        - !Sub 'https://vercel.com/${TeamSlug}'
+
+  # 새로 만들 때만. 지금 버킷과 같은 설정(공개 차단·SSE-S3+버킷 키·모든 객체 1일 만료·미완료 멀티파트 1일)
+  DocFilesBucket:
+    Type: AWS::S3::Bucket
+    Condition: MakeBucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: true
+      LifecycleConfiguration:
+        Rules:
+          # 앱은 1시간이 지난 파일부터 지운다. 이 규칙은 늦어도 하루 안에 모두 지우는 상한(S3 최소 단위가 1일)
+          - Id: expire-1d
+            Status: Enabled
+            Prefix: ''
+            ExpirationInDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Ref AllowedOrigin]
+            AllowedMethods: [GET, HEAD]
+            AllowedHeaders: ['*']
+            ExposedHeaders: [Content-Length, Content-Type, ETag]
+            MaxAge: 600
+
+  # 있는 버킷에도 붙일 수 있다 — TLS 아닌 접근 거부. (이 버킷에 다른 정책이 생기면 그 문장과 합쳐서 관리한다)
+  DocFilesBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BucketName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !Sub 'arn:aws:s3:::${BucketName}'
+              - !Sub 'arn:aws:s3:::${BucketName}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # 방식 1(권장) — Vercel OIDC 로 맡는 역할. 이 프로젝트의 운영(production) 배포만 맡을 수 있다.
+  DocFilesRole:
+    Type: AWS::IAM::Role
+    Condition: UseOidc
+    Properties:
+      RoleName: !Sub 'k-labor-doc-files-${ProjectName}'
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument: !Sub |
+        {
+          "Version": "2012-10-17",
+          "Statement": [{
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::${AWS::AccountId}:oidc-provider/oidc.vercel.com/${TeamSlug}" },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": { "StringEquals": {
+              "oidc.vercel.com/${TeamSlug}:aud": "https://vercel.com/${TeamSlug}",
+              "oidc.vercel.com/${TeamSlug}:sub": "owner:${TeamSlug}:project:${ProjectName}:environment:production"
+            } }
+          }]
+        }
+      ManagedPolicyArns:
+        - !Ref DocFilesAccessPolicy
+
+  # 방식 2 — IAM 사용자. 접근 키는 만들지 않는다(키가 스택 출력·기록에 남지 않게 콘솔에서 따로 만든다).
+  DocFilesUser:
+    Type: AWS::IAM::User
+    Condition: UseUser
+    Properties:
+      UserName: !Sub 'k-labor-doc-files-${ProjectName}'
+      ManagedPolicyArns:
+        - !Ref DocFilesAccessPolicy
+
+  # 두 방식 공통 최소 권한 — 버킷의 files/ 접두어에 올림·받기·지우기 + files/ 목록(청소용). 서명 URL 도 이 권한으로 만든다.
+  DocFilesAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: !Sub 'k-labor-doc-files-access-${ProjectName}'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: ObjectsUnderFiles
+            Effect: Allow
+            Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+            Resource: !Sub 'arn:aws:s3:::${BucketName}/files/*'
+          - Sid: ListFilesPrefix
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !Sub 'arn:aws:s3:::${BucketName}'
+            Condition:
+              StringLike:
+                s3:prefix: ['files/*']
+
+Outputs:
+  BucketName:
+    Value: !Ref BucketName
+    Description: Vercel DOC_FILES_BUCKET
+  RoleArn:
+    Condition: UseOidc
+    Value: !GetAtt DocFilesRole.Arn
+    Description: Vercel DOC_FILES_ROLE_ARN
+  UserName:
+    Condition: UseUser
+    Value: !Ref DocFilesUser
+    Description: 이 사용자의 접근 키를 콘솔에서 만들어 DOC_FILES_ACCESS_KEY_ID·DOC_FILES_SECRET_ACCESS_KEY 에 넣는다
+  StorageHost:
+    Value: !Sub '${BucketName}.s3.${AWS::Region}.amazonaws.com'
+    Description: 작업자 ALLOWED_STORAGE_HOSTS 에 덧붙일 값 = Vercel NEXT_PUBLIC_HWP_OPEN_HOSTS
