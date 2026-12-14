@@ -144,7 +144,7 @@ const callTool = async (name, args) => {
 };
 
 // 사이트 도구 8개 — 도구마다 smoke-more/<이름>.mjs 가 엔진 단위 시험의 기대값으로 부른다(callNew·check)
-const MORE_TOOLS = ['calc_midyear_settlement', 'calc_daily_worker_tax', 'check_ordinary_wage', 'calc_wage_delay_interest', 'calc_attendance_rate', 'check_contractor', 'check_monthly_pay', 'calc_childcare_reduction_pay'];
+const MORE_TOOLS = ['calc_midyear_settlement', 'calc_daily_worker_tax', 'check_ordinary_wage', 'calc_wage_delay_interest', 'calc_attendance_rate', 'check_contractor', 'check_monthly_pay', 'calc_childcare_reduction_pay', 'calc_parental_leave_pay'];
 const ANN = {
   design_contract_wage: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   check_contract: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
