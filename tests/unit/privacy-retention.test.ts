@@ -75,3 +75,19 @@ describe('삭제 크론 인증', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('비슷한 질문 묶음 보유기간', () => {
+  const plan = retentionPlan(NOW);
+  it('같은 사람 두 번 세지 않기 기록은 90일, 묶음은 마지막 질문 후 1년', () => {
+    expect(plan.filter((p) => p.table === 'question_cluster_hits')).toEqual([
+      { table: 'question_cluster_hits', column: 'created_at', before: daysAgo(90) },
+    ]);
+    expect(plan.filter((p) => p.table === 'question_clusters')).toEqual([
+      { table: 'question_clusters', column: 'last_asked_at', before: daysAgo(365) },
+    ]);
+  });
+  it('처리방침 표에 두 기록이 적혀 있다', () => {
+    const tables = RETENTION.flatMap((r) => (r.table ? r.table.split('·') : []));
+    expect(tables).toEqual(expect.arrayContaining(['question_clusters', 'question_cluster_hits']));
+  });
+});
