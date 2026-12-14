@@ -1,7 +1,7 @@
 // 공공데이터포털 「고용노동부_노동포털 질의회시_AI친화 학습데이터」(15167750) CSV 를 admin_interpretations 에 더한다.
 //
-//   node --experimental-strip-types scripts/import-moel-qna-15167750.mjs --csv <내려받은.csv>            # 미리보기(쓰기·유료 호출 없음)
-//   node --experimental-strip-types scripts/import-moel-qna-15167750.mjs --csv <내려받은.csv> --apply    # 임베딩 만들고 넣기
+//   node --env-file=.env.local --experimental-strip-types scripts/import-moel-qna-15167750.mjs --csv <내려받은.csv>            # 미리보기(쓰기·유료 호출 없음)
+//   node --env-file=.env.local --experimental-strip-types scripts/import-moel-qna-15167750.mjs --csv <내려받은.csv> --apply    # 임베딩 만들고 넣기
 //
 // - 이용허락범위 제한 없음(2026-12-14 데이터셋 페이지 확인). 행마다 source_path·original_url 로 출처를 남긴다.
 // - 사이트 두 표(admin_interpretations·molab_interpretations)에 같은 문서번호가 있으면 넣지 않는다.
@@ -13,7 +13,7 @@ import { parseArgs } from 'node:util';
 import { createClient } from '@supabase/supabase-js';
 import { decodeCsvBytes, parseCsv, planImport, docNumberNorm, MOEL_QNA_DATASET } from '../src/lib/same-question/moel-qna-dataset.ts';
 
-const help = 'Usage: node --experimental-strip-types scripts/import-moel-qna-15167750.mjs --csv <file> [--apply] [--limit N]';
+const help = 'Usage: node --env-file=.env.local --experimental-strip-types scripts/import-moel-qna-15167750.mjs --csv <file> [--apply] [--limit N]';
 
 async function readAll(db, table, column) {
   const out = [];
