@@ -901,9 +901,8 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
     expect(v.body).toContain('[회답]');
     expect(v.text).toContain('질의·회시 원문');
   });
-
   it('E2 1500자에서 잘린 질의 요약을 숨기고 잘린 뒤 원문까지 보존한다', async () => {
-    expect(f2.summary).toHaveLength(1500);
+    expect(space(f2.holding_points.split('【질 의】')[1]!).startsWith(space(f2.summary))).toBe(true);
 
     const v = await inspect(f2);
 
@@ -919,6 +918,7 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     expectLead(v, firstF2);
   });
+
 
   it('E3 summary 안의 회답을 찾아 원래 한 칸을 그대로 유지한다', async () => {
     const v = await inspect(f3);
