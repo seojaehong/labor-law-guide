@@ -3,9 +3,12 @@
 // /api/mcp/files: 같은 도구 + 고객 파일 도구(올림·읽기·고치기·링크). 로그인(OAuth) 필수 — 토큰이 없으면 401 과 함께
 //   WWW-Authenticate 로 로그인 위치를 알려 주고, 클라이언트(Claude 등)가 연결할 때 로그인 화면을 띄운다.
 //   환경변수가 다 있을 때만 켜진다(src/lib/mcp/doc-files.ts). 없으면 404 — 지금 동작 그대로.
+// 상위 진입점 보기: /api/mcp/hub 또는 두 주소 뒤에 ?view=hub — 공개 도구 37개를 진입점 3개(labor_calc·labor_check·labor_office)로 묶어
+//   도구 목록 토큰을 줄인다(tools/k-labor/hub.mjs). 예전 낱개 이름으로 온 호출도 진입점으로 바꿔 그대로 돈다. 기본 보기는 지금 그대로.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { observeRemoteResults, registerRemote, REMOTE_TOOLS } from '../../../../../tools/k-labor/remote.mjs';
+import { HUB_TOOLS, registerRemoteHub, rewriteLegacyCall } from '../../../../../tools/k-labor/hub.mjs';
 import { registerSanction, sanctionTools } from '../../../../../tools/k-labor/groups/sanction.mjs';
 import { fetchSanctionCases } from '@/lib/sanction-cases';
 import { sanctionAuthorized } from '@/lib/sanction-token';
@@ -25,14 +28,17 @@ export const maxDuration = 60;
 
 const retryAfterSeconds = createMcpIpLimiter();
 const publicTools = new Set<string>(REMOTE_TOOLS);
-const registeredTools = new Set<string>([...REMOTE_TOOLS, ...sanctionTools, ...remoteFilesTools, 'mcp']);
+const hubTools = new Set<string>(HUB_TOOLS);
+const registeredTools = new Set<string>([...REMOTE_TOOLS, ...HUB_TOOLS, ...sanctionTools, ...remoteFilesTools, 'mcp']);
 const fileTools = new Set<string>(remoteFilesTools);
 
 // clientName = 앱이 로그인(동적 등록) 때 밝힌 이름. 쪽 그림을 보여 주는 방식 고르기에만 쓴다(tools/k-labor/lib/agent-display.mjs).
 type Files = { cfg: DocFilesConfig; sub: string; clientName?: string };
 
 export async function POST(request: Request) {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const hub = path === '/api/mcp/hub' || url.searchParams.get('view') === 'hub';
   let files: Files | null = null;
   if (path === '/api/mcp/files') {
     const cfg = docFilesConfig();
@@ -45,7 +51,7 @@ export async function POST(request: Request) {
     }
     noteOidcToken(request);
     files = { cfg, sub: claims.sub, clientName: claims.clientName };
-  } else if (path !== '/api/mcp/mcp') {
+  } else if (path !== '/api/mcp/mcp' && path !== '/api/mcp/hub') {
     return mcpError(404, -32000, 'Not found');
   }
   const usageOptions = { startedAt: performance.now(), signal: request.signal, registeredMcpTools: registeredTools };
@@ -76,22 +82,33 @@ export async function POST(request: Request) {
     return recordRejection(mcpError(500, -32603, 'Internal error'), 'internal_error');
   }
   if (!data || typeof data !== 'object' || !('method' in data) || data.method !== 'tools/call' || !('id' in data)) {
-    const response = await dispatch(request, data, authorized, files);
+    const response = await dispatch(request, data, authorized, files, hub);
     return response.ok ? response : recordRejection(response, response.status >= 500 ? 'internal_error' : 'invalid_request');
   }
-  const params = 'params' in data ? data.params : undefined;
+  // 상위 진입점 보기에서 예전 낱개 이름으로 온 호출은 진입점 호출로 바꾼다
+  const rewritten = hub && 'params' in data ? rewriteLegacyCall(data.params) : null;
+  const body = rewritten ? Object.assign({}, data, { params: rewritten }) : data;
+  const params = 'params' in body ? body.params : undefined;
   const name = params && typeof params === 'object' && 'name' in params ? params.name : undefined;
-  const allowed = typeof name === 'string' && (publicTools.has(name) || (authorized && sanctionTools.includes(name)) || (files !== null && fileTools.has(name)));
-  return withToolUsage(allowed ? name : 'mcp', 'mcp', async (usage) => {
+  const allowed = typeof name === 'string' && ((hub ? hubTools.has(name) : publicTools.has(name)) || (authorized && sanctionTools.includes(name)) || (files !== null && fileTools.has(name)));
+  // 진입점 호출은 안쪽 도구 이름으로 센다 — 낱개 보기와 같은 표에서 도구별 호출 수를 비교하게
+  const inner = allowed && hubTools.has(name as string) ? innerToolName(params) : undefined;
+  return withToolUsage(inner ?? (allowed ? name as string : 'mcp'), 'mcp', async (usage) => {
     // The SDK can return HTTP 200 when it rejects a call before the handler.
     let failure: UsageCode | null = 'invalid_request';
-    const response = await dispatch(request, data, authorized, files, (code) => { failure = code; });
+    const response = await dispatch(request, body, authorized, files, hub, (code) => { failure = code; });
     if (response.ok && failure) usage.setOutcome('error', failure);
     return response;
   }, usageOptions);
 }
 
-async function dispatch(request: Request, data: unknown, authorized: boolean, files: Files | null, onResult?: (code: UsageCode | null) => void) {
+function innerToolName(params: unknown) {
+  const args = params && typeof params === 'object' && 'arguments' in params ? params.arguments : undefined;
+  const tool = args && typeof args === 'object' && 'tool' in args ? args.tool : undefined;
+  return typeof tool === 'string' && publicTools.has(tool) ? tool : undefined;
+}
+
+async function dispatch(request: Request, data: unknown, authorized: boolean, files: Files | null, hub: boolean, onResult?: (code: UsageCode | null) => void) {
   // 요청마다 분리한다. SDK의 입력 요소 상한은 기본값이 무제한이므로 반드시 지정한다.
   const server = new McpServer(
     { name: 'k-labor', version: pkg.version },
@@ -111,7 +128,8 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
   });
   try {
     const registry = onResult ? observeRemoteResults(server, onResult) : server;
-    registerRemote(registry);
+    if (hub) registerRemoteHub(registry);
+    else registerRemote(registry);
     // 양정 사례는 1차에 우리만 — 토큰이 맞을 때만 등록한다(REMOTE_TOOLS 밖).
     if (authorized) registerSanction(registry, { fetchCases: fetchSanctionCases });
     // 고객 파일 도구는 로그인한 /api/mcp/files 에만 — 저장 칸은 로그인 식별자로 나뉜다.
