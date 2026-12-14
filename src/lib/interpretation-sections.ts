@@ -1,57 +1,83 @@
-type Sections = Record<'inquiry' | 'answer' | 'reason' | 'body', string>;
+import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
 
-const heading = /(?:【|\[)\s*(질\s*의(?:\s*요\s*지)?|회\s*[시답]|이\s*유)\s*(\d*)\s*(?:】|\])/g;
+function withoutSourceLink(text: string): string {
+  return text.replace(/(?:^|\r?\n)[ \t]*---[ \t]*\r?\n\s*>[ \t]*\[원문 링크\]\([^\s()]+\)\s*$/u, '');
+}
 
-function splitField(text: string, fallback: keyof Sections): Sections {
-  const parts: Sections = { inquiry: '', answer: '', reason: '', body: '' };
-  let key = fallback;
-  let start = 0;
-  for (const match of text.matchAll(heading)) {
-    parts[key] += text.slice(start, match.index);
-    key = match[1].startsWith('질') ? 'inquiry' : match[1].startsWith('회') ? 'answer' : 'reason';
-    if (parts[key]) parts[key] += '\n\n';
-    // Keep numbered labels with their paragraphs when regrouping interleaved Q&A.
-    start = match.index + (match[2] ? 0 : match[0].length);
+function normalize(text: string): string {
+  return text.replace(/\s+/gu, ' ').trim();
+}
+
+// Only the excerpt uses parsed text. Never serialize it back into a source field.
+function visibleText(node: DefaultTreeAdapterMap['node']): string {
+  if ('value' in node) return node.value;
+  if (!('childNodes' in node) || /^(script|style|iframe|object|svg|math|form)$/.test(node.nodeName)) return '';
+  const text = node.childNodes.map(visibleText).join('');
+  return /^(br|div|p|tr|td|th|li|h[1-6])$/.test(node.nodeName) ? '\n' + text + '\n' : text;
+}
+
+const answerHeading = /^[^\S\r\n]*(?:【[ \t]*회[ \t]*[시답][ \t]*\d*[ \t]*】|\[[ \t]*회[ \t]*[시답][ \t]*\d*[ \t]*\])(?=\s|$)/mu;
+const sectionStart = /^[^\S\r\n]*(?:【|\[)\s*(?:질\s*의(?:\s*요\s*지)?|회\s*[시답]|이\s*유)\s*\d*\s*(?:】|\])/mu;
+
+function adminCandidate(summary: string, detail: string, sameText: boolean): string {
+  for (const field of [detail, summary]) {
+    const match = answerHeading.exec(field);
+    if (match) return field.slice(match.index + match[0].length);
   }
-  parts[key] += text.slice(start);
-  return parts;
+  // Do not promote a question or a document header when the answer is ambiguous.
+  if (sameText || sectionStart.test(summary) || sectionStart.test(detail) || /(?:【|\[)\s*회\s*[시답]/u.test(detail)) return '';
+  return detail;
 }
 
-function mergeText(current: string, incoming: string): string {
-  const a = current.trim().replace(/\s+/g, ' ');
-  const b = incoming.trim().replace(/\s+/g, ' ');
-  // Some summaries stop mid-sentence at the storage limit.
-  if (a.startsWith(b)) return current.trim();
-  if (b.startsWith(a)) return incoming.trim();
-  return current.trim() + '\n\n' + incoming.trim();
-}
+const closing = new Map([
+  ['(', ')'], ['（', '）'], ['[', ']'], ['“', '”'], ['‘', '’'],
+  ['「', '」'], ['『', '』'], ['"', '"'],
+]);
 
-export function interpretationSections(summary: string, detail: string, collectedBody: string): Sections {
-  const answer = detail.trim().replace(/(?:^|\n)(?:[ \t]*---\s*)?[ \t]*>\s*\[원문 링크\]\([^\r\n]+\)$/, '').trim();
-  const sections = splitField(summary, 'inquiry');
-  const fields = [
-    splitField(answer === summary.trim() ? '' : answer, 'answer'),
-    splitField(collectedBody, 'body'),
-  ];
-  for (const field of fields) {
-    for (const key of ['inquiry', 'answer', 'reason', 'body'] as const) {
-      sections[key] = mergeText(sections[key], field[key]);
+export function firstAnswerSentence(candidate: string): string {
+  const plain = /[<&]/.test(candidate) ? visibleText(parseFragment(candidate)) : candidate;
+  const text = plain.trim().replace(/^(?:\d{1,2}[.)](?!\d)|[가나다라마바사아자차카타파하]\.|○(?!○)|-(?!\d)|[①-⑳❑])\s*/u, '');
+  const nextHeading = text.search(sectionStart);
+  const limit = nextHeading < 0 ? text.length : nextHeading;
+  const stack: string[] = [];
+  for (let i = 0; i < limit; i++) {
+    const char = text[i];
+    if (char === stack[stack.length - 1]) {
+      stack.pop();
+      continue;
+    }
+    // A double quote can abbreviate the year in an older citation, e.g. "96.6.29.
+    if (char === '"' && /^"\d{2}\.\s*\d{1,2}\.\s*\d{1,2}/.test(text.slice(i, i + 16))) continue;
+    const close = closing.get(char);
+    if (close) stack.push(close);
+    if (stack.length) continue;
+    if (char === '○' && text[i - 1] !== '○' && /\s/.test(text[i + 1])) return '';
+    if (char === '\n' && /^[ \t]*(?:\d{1,2}[.)]|[가나다라마바사아자차카타파하]\.|-)\s/u.test(text.slice(i + 1))) return '';
+    if (char === '.' && /[다음임함됨요]/u.test(text[i - 1]) && (i + 1 === text.length || /\s/u.test(text[i + 1]))) {
+      const sentence = normalize(text.slice(0, i + 1));
+      const length = Array.from(sentence).length;
+      return length >= 20 && length <= 300 ? sentence : '';
     }
   }
-  return sections;
+  return '';
 }
 
-export function firstAnswerSentence(answer: string): string {
-  const text = answer
-    .replace(/<(script|style|iframe|object|svg|math|form)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '')
-    .replace(/<br\s*\/?>|<\/(?:p|div|tr|li)>/gi, '\n')
-    .replace(/<\/?[a-z][^>]*(?:>|$)/gi, '')
-    .trim()
-    .replace(/^(?:【|\[)\s*회\s*[시답]\s*\d+\s*(?:】|\])\s*/, '')
-    .replace(/^(?:(?:\d+[.)](?!\d)|[가나다라마바사아자차카타파하]\.|○(?!○)|[❑①-⑳-])\s*)+/, '');
-  // A doubled circle can mask a name. Only a single circle starts another bullet.
-  const paragraph = text.split(/(?<!○)○(?!○)/, 1)[0];
-  const sentence = paragraph.match(/^[\s\S]*?[다음임함됨요]\./)?.[0] ?? paragraph.split(/\r?\n/, 1)[0];
-  const lead = sentence.replace(/\s+/g, ' ').trim();
-  return lead.length > 160 ? lead.slice(0, 160) + '…' : lead;
+// Admin rows omit collectedBody. MOLAB can have a null full_text and still has a dedicated answer.
+export function interpretationSections(summary: string, detail: string, collectedBody?: string | null) {
+  const inquiry = withoutSourceLink(summary);
+  const answer = withoutSourceLink(detail);
+  const body = withoutSourceLink(collectedBody ?? '');
+  const q = normalize(inquiry);
+  const a = normalize(answer);
+  const full = normalize(body);
+  const candidate = collectedBody === undefined ? adminCandidate(inquiry, answer, a === q) : answer;
+  // Prefer the original full text, then the inquiry on a normalized tie (as on master).
+  const hideInquiry = full.includes(q) || (a.length > q.length && a.includes(q));
+  const hideAnswer = full.includes(a) || q.includes(a);
+  return {
+    lead: firstAnswerSentence(candidate),
+    inquiry: hideInquiry ? '' : inquiry,
+    answer: hideAnswer ? '' : answer,
+    body: full ? body : '',
+  };
 }
