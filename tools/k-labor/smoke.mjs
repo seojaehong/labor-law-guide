@@ -432,6 +432,11 @@ if (tools.includes('calc_take_home_pay')) {
   const last = await callTool('calc_take_home_pay', { pay: 3_000_000, date: '2027-02-28' });
   const after = await callTool('calc_take_home_pay', { pay: 3_000_000, date: '2027-03-01' });
   check(`take_home 2027-02-28 계산·2027-03-01 멈춤(${after.error})`, last.ok === true && after.ok === false && /2027-03-01/.test(after.error ?? ''));
+  // 세후 → 세전 역산 — 세후 380만원(2027-01-01, 본인 1명) → 세전 4,548,620원, 실수령액 정확히 380만원
+  const rv = await callTool('calc_take_home_pay', { targetTakeHome: 3_800_000, date: '2027-01-01' });
+  check(`take_home 역산 380만 → ${rv.reverse?.pay}`, rv.ok === true && rv.reverse?.pay === 4_548_620 && rv.reverse?.exact === true && rv.result?.takeHome === 3_800_000);
+  const both = await callTool('calc_take_home_pay', { pay: 3_000_000, targetTakeHome: 2_500_000, date: '2027-01-01' });
+  check('take_home pay·targetTakeHome 둘 다 넣으면 오류', both.ok === false);
 }
 if (tools.includes('calc_notice_pay')) {
   const n = await callTool('calc_notice_pay', { unit: 'month', amount: 2_156_880, weeklyHours: 40, dailyHours: 8, hireDate: '2025-01-02', dismissalDate: '2026-11-30', noticed: false });

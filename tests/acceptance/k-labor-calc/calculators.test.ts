@@ -300,6 +300,18 @@ describe("calc_take_home_pay", () => {
   it("T0", async () => {
     await assertInvalid(() => tools().call("calc_take_home_pay", {"pay":null,"meal":0,"otherNonTax":0,"family":10,"children":0,"ratio":100,"npsExempt":true,"employmentExempt":true,"date":"2026-11-01"}));
   });
+  it("R1 세후 380만원 → 세전 4,548,620원(역산)", async () => {
+    const r = await tools().call("calc_take_home_pay", {"targetTakeHome":3800000,"family":1,"date":"2027-01-01"});
+    expect(r.isError).toBe(false);
+    expect(r.data.ok).not.toBe(false);
+    assertField(r, "reverse.pay", 4548620);
+    assertField(r, "reverse.exact", true);
+    assertField(r, "result.takeHome", 3800000);
+  });
+  it("R0 pay·targetTakeHome 둘 다 비우면 오류", async () => {
+    const r = await tools().call("calc_take_home_pay", {"family":1,"date":"2027-01-01"});
+    expect(r.data.ok).toBe(false);
+  });
 });
 
 describe("calc_notice_pay", () => {
