@@ -14,6 +14,7 @@ import DecisionExportBar from '@/components/decision-detail/DecisionExportBar';
 import { exportAttrs, type ExportMeta } from '@/lib/decision-export';
 import { publicSourceUrl } from '@/lib/public-source-url';
 import { unwrapSourceAnnotations } from '@/lib/legal-display-text';
+import { firstAnswerSentence, interpretationSections } from '@/lib/interpretation-sections';
 import {
   ArrowLeft,
   Calendar,
@@ -142,6 +143,11 @@ export async function generateMetadata({
   });
 }
 
+// Keep list labels in visible and copied text. Markdown counters are not text nodes.
+function preserveListLabels(text: string): string {
+  return text.replace(/^([ \t]*)(?:(\d+)([.)])|([-*]))(?=[ \t])/gm, '$1$2\\$3$4');
+}
+
 export default async function InterpretationDetailPage({
   params,
 }: {
@@ -159,9 +165,11 @@ export default async function InterpretationDetailPage({
   const summary = unwrapSourceAnnotations(getPreferredSummary(item));
   const detail = unwrapSourceAnnotations(getPreferredDetail(item));
   const collectedBody = item.collected_body ? unwrapSourceAnnotations(item.collected_body) : '';
+  const { inquiry, answer, reason, body } = interpretationSections(summary, detail, collectedBody);
+  const lead = firstAnswerSentence(answer);
   const dateStr = formatDecisionDate(item.decision_date);
   const pageUrl = `${SITE_URL}/interpretations/${encodeURIComponent(item.id)}`;
-  const showDetail = Boolean(detail && detail !== summary);
+  const showDetailNotice = Boolean(detail && detail !== summary);
   // 질의·회시 요약은 화면이 「수집 내용」「저장된 요약」으로 밝힌 글자다(AI 정리라는 표시가 없다).
   // 요약이라 원문으로는 내보내지 않고, 별도 수집 본문이 있을 때만 text_kind 를 원문으로 둔다.
   const exportMeta: ExportMeta = {
@@ -257,58 +265,80 @@ export default async function InterpretationDetailPage({
                 {item.title}
               </h1>
 
+              {lead && (
+                <section className="editorial-summary">
+                  <h2 className="mb-2 text-sm font-bold" style={{ color: 'var(--color-accent-ink)' }}>
+                    노동부 답변 요지
+                  </h2>
+                  <p data-testid="interp-lead" className="t-body" style={{ color: 'var(--color-text-primary)' }}>
+                    {lead}
+                  </p>
+                </section>
+              )}
+
               <TagRow keywordsMatched={item.keywords_matched} />
             </header>
 
             <div className="editorial-source"><OfficialSourceLink urls={[item.original_url,item.url]} /></div>
 
-            <p className="mb-4 text-sm" style={{ color: 'var(--grey-700)' }}>수집 내용입니다. 전문 여부와 구획·문단·표의 원형 보존은 확인되지 않았으며, 앞뒤 누락이나 단어 공백 손상이 있을 수 있습니다. 원문 출처와 대조하세요.</p>
-
             <DecisionExportBar
               meta={exportMeta}
-              hasSections={Boolean(summary || showDetail || item.collected_body)}
-              hasSummary={Boolean(summary || showDetail)}
+              hasSections={Boolean(inquiry || answer || reason || body)}
+              hasSummary={Boolean(inquiry || answer)}
             />
 
-            {summary && (
+            {inquiry && (
               <section className="editorial-evidence">
                 <h2 className="text-[15px] font-bold mb-3" style={{ color: 'var(--color-text-primary)' }}>
-                  질의·요약 (수집 내용)
+                  질의
                 </h2>
                 <div
-                  className="editorial-evidence-body"
+                  className="editorial-evidence-body [&_p]:whitespace-pre-line"
                   {...exportAttrs('section summary', '질의 요지', false)}
                 >
-                  <CollectedSourceBody text={summary} anchorScope="interpretation-inquiry" />
+                  <CollectedSourceBody text={preserveListLabels(inquiry)} anchorScope="interpretation-inquiry" />
                 </div>
               </section>
             )}
 
-            {showDetail && (
+            {answer && (
               <section className="editorial-evidence">
                 <h2 className="text-[15px] font-bold mb-3" style={{ color: 'var(--color-text-primary)' }}>
-                  회시·판단 요약 (수집 내용)
+                  회시
                 </h2>
                 <div
-                  className="editorial-evidence-body"
+                  className="editorial-evidence-body [&_p]:whitespace-pre-line"
+                  {...exportAttrs('section summary', '회시 요지', false)}
                 >
-                  <p className="mb-3 text-sm">저장된 요약입니다. HTML 형식은 안전하게 표시하지만 잘린 내용을 복구하거나 전문임을 보증하지 않습니다. 별도 수집 본문이 있으면 아래에서 확인하세요.</p>
-                  <div {...exportAttrs('section summary', '회시 요지', false)}>
-                    <CollectedSourceBody text={detail} anchorScope="interpretation-answer" />
-                  </div>
+                  <CollectedSourceBody text={preserveListLabels(answer)} anchorScope="interpretation-answer" />
                 </div>
               </section>
             )}
 
+            {reason && (
+              <section className="editorial-evidence">
+                <h2 className="text-[15px] font-bold mb-3" style={{ color: 'var(--color-text-primary)' }}>
+                  이유
+                </h2>
+                <div className="editorial-evidence-body" {...exportAttrs('section', '이유', false)}>
+                  <CollectedSourceBody text={reason} anchorScope="interpretation-reason" />
+                </div>
+              </section>
+            )}
 
-
-            {item.collected_body ? <section className="editorial-evidence" id="collected-source-body">
+            {body && <section className="editorial-evidence" id="collected-source-body">
               <h2 className="text-[15px] font-bold mb-3">별도로 확보한 수집 본문</h2>
-              <p className="mb-3 text-sm">위 요약과 별도로 저장된 본문입니다. 원본 완전성·구획 보존은 미확인입니다. HTML의 실행 요소는 표시하지 않습니다.</p>
               <div {...exportAttrs('section', '본문', false)}>
-                <CollectedSourceBody text={collectedBody} anchorScope="interpretation-body"/>
+                <CollectedSourceBody text={body} anchorScope="interpretation-body"/>
               </div>
-            </section> : null}
+            </section>}
+
+            <details className="mb-4 space-y-3 text-sm" style={{ color: 'var(--grey-700)' }}>
+              <summary className="cursor-pointer">일부 내용이 빠졌을 수 있어요. 원문과 대조하세요.</summary>
+              <p>수집 내용입니다. 전문 여부와 구획·문단·표의 원형 보존은 확인되지 않았으며, 앞뒤 누락이나 단어 공백 손상이 있을 수 있습니다. 원문 출처와 대조하세요.</p>
+              {showDetailNotice && <p>저장된 요약입니다. HTML 형식은 안전하게 표시하지만 잘린 내용을 복구하거나 전문임을 보증하지 않습니다. 별도 수집 본문이 있으면 아래에서 확인하세요.</p>}
+              {item.collected_body && <p>위 요약과 별도로 저장된 본문입니다. 원본 완전성·구획 보존은 미확인입니다. HTML의 실행 요소는 표시하지 않습니다.</p>}
+            </details>
 
             {related.length > 0 && (
               <section className="mt-10 pt-8" style={{ borderTop: '1px solid var(--color-border)' }}>
