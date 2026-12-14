@@ -26,26 +26,44 @@ export default function SubscribeImpression({
     if (!el || typeof IntersectionObserver === 'undefined') return;
 
     let sent = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    /**
+     * 🔴 GA4 가 아직 안 떴으면 보냈다고 치지 않는다.
+     * layout.tsx 의 gtag 은 strategy="lazyOnload" 라 window load 뒤에야 붙는다.
+     * 종전 코드는 gtag 확인 **전에** sent=true 와 disconnect() 를 해서, 상자가 먼저 보이면
+     * 그 노출이 **영구히 유실**됐다. 한 번뿐인 기회를 로딩 순서에 걸면 분모가 조용히 샌다.
+     * 떠 있지 않으면 잠시 뒤 다시 본다 — 10번(약 5초)까지만, 그 뒤엔 조용히 포기한다.
+     */
+    const fire = (slugPath: string, tries = 0) => {
+      try {
+        const gtag = (window as Window & { gtag?: (...a: unknown[]) => void }).gtag;
+        if (typeof gtag === 'function') {
+          gtag('event', 'subscribe_prompt_shown', { source, page_path: slugPath });
+          sent = true;
+          return;
+        }
+      } catch {
+        return; // 계측 실패가 화면을 막지 않는다
+      }
+      if (tries < 10) timer = setTimeout(() => fire(slugPath, tries + 1), 500);
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (!entry.isIntersecting || sent) continue;
-          sent = true;
           observer.disconnect();
-          try {
-            const gtag = (window as Window & { gtag?: (...a: unknown[]) => void }).gtag;
-            if (typeof gtag === 'function') {
-              gtag('event', 'subscribe_prompt_shown', { source, page_path: slug ?? '' });
-            }
-          } catch {
-            // 계측 실패가 화면을 막지 않는다
-          }
+          fire(slug ?? '');
         }
       },
       { threshold: 0.5 },
     );
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
   }, [source, slug]);
 
   return <span ref={box} aria-hidden="true" />;
