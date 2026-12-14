@@ -4,6 +4,12 @@
 //   보기 → 앱: ui/initialize(요청) → ui/notifications/initialized
 //   앱 → 보기: ui/notifications/tool-result(params = 도구 결과) — 여기서 쪽 그림 주소를 읽는다
 //   보기 → 앱: ui/open-link(편집기·내려받기 링크 열기), ui/notifications/size-changed(높이)
+//   보기 → 앱: ui/request-display-mode(「여기서 고치기」 때 전체 화면 요청 — 앱이 거절하면 그대로),
+//             ui/update-model-context·ui/message(편집 화면이 「대화로 보내기」를 마치면 새 fileId 를 대화에 전한다)
+//
+// 뷰어 안 편집: structuredContent.embedUrl(사이트의 /doc-edit#open=…&save=…)을 iframe 으로 띄운다. 편집기 코드는 사이트 출처에서 돌고
+//   (도구 _meta.ui.csp.frameDomains 에 사이트 출처만 연다), 저장이 끝나면 postMessage {type:'k-labor/doc-saved', fileId, name} 를 보낸다.
+//   뷰어는 그 iframe·사이트 출처에서 온 알림만 받는다.
 // ★ 외부 스크립트·글꼴을 쓰지 않는다. 그림은 저장소의 서명 주소(<img>)로만 받으므로 CSP 의 resourceDomains 에 저장소 호스트만 둔다.
 // ★ 서명 주소는 화면에 글자로 찍지 않는다(복사·화면 공유로 새지 않게). 버튼으로만 연다.
 
@@ -44,6 +50,7 @@ export function previewViewHtml() {
   button:disabled { opacity: .4; cursor: default; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .note { margin-top: 8px; }
+  .edit { display: block; width: 100%; height: min(85vh, 900px); min-height: 560px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
 </style>
 </head>
 <body>
@@ -58,7 +65,9 @@ export function previewViewHtml() {
   </div>
   <img id="img" class="page" alt="" hidden>
   <div class="actions">
-    <button id="editor" class="primary" hidden>일의 무늬 편집기에서 열기</button>
+    <button id="here" class="primary" hidden>여기서 고치기</button>
+    <button id="back" hidden>쪽 그림 보기</button>
+    <button id="editor" hidden>새 창 편집기에서 열기</button>
     <button id="download" hidden>내려받기</button>
   </div>
   <p class="sub note" id="note"></p>
@@ -66,7 +75,8 @@ export function previewViewHtml() {
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  let nextId = 1, pages = [], at = 0, links = {};
+  let nextId = 1, pages = [], at = 0, links = {}, frame = null, embedOrigin = '';
+  const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.hwpx$/;
   const pending = new Map();
   const send = (msg) => window.parent.postMessage({ jsonrpc: '2.0', ...msg }, '*');
   const request = (method, params) => new Promise((resolve, reject) => {
@@ -94,10 +104,14 @@ export function previewViewHtml() {
     if (s.ok === false) { $('name').textContent = '쪽 그림을 만들지 못했습니다'; $('note').textContent = String(s.error || ''); resize(); return; }
     pages = Array.isArray(s.pages) ? s.pages.filter((p) => p && typeof p.url === 'string' && /^https:/.test(p.url)) : [];
     at = 0;
-    links = { editor: s.editorUrl, download: s.downloadUrl };
+    links = { editor: s.editorUrl, download: s.downloadUrl, embed: s.embedUrl };
     $('name').textContent = String(s.fileName || '문서');
     $('meta').textContent = s.pageCount ? '전체 ' + s.pageCount + '쪽 중 ' + pages.length + '쪽' : '';
     $('editor').hidden = !(typeof links.editor === 'string' && /^https:/.test(links.editor));
+    let embedOk = false;
+    try { embedOk = typeof links.embed === 'string' && new URL(links.embed).protocol === 'https:'; } catch (e) {}
+    $('here').hidden = !embedOk;
+    $('editor').className = embedOk ? '' : 'primary';
     $('download').hidden = !(typeof links.download === 'string' && /^https:/.test(links.download));
     $('note').textContent = String(s.note || '');
     show();
@@ -107,9 +121,47 @@ export function previewViewHtml() {
   $('prev').onclick = () => { if (at > 0) { at--; show(); } };
   $('next').onclick = () => { if (at < pages.length - 1) { at++; show(); } };
   $('editor').onclick = () => open(links.editor);
+  // 뷰어 안 편집 — 쪽 그림 자리에 편집 화면을 띄운다. 처음 한 번만 만들고(다시 만들면 고친 것이 사라진다) 쪽 그림과 오간다
+  function showEditor(on) {
+    $('img').hidden = on || !pages.length;
+    $('prev').hidden = on; $('next').hidden = on; $('pos').hidden = on;
+    $('here').hidden = on; $('back').hidden = !on;
+    if (frame) frame.hidden = !on;
+    resize();
+  }
+  $('here').onclick = () => {
+    if (!frame) {
+      embedOrigin = new URL(links.embed).origin;
+      frame = document.createElement('iframe');
+      frame.className = 'edit';
+      frame.title = '한글 문서 편집';
+      frame.referrerPolicy = 'no-referrer';
+      frame.src = links.embed;
+      $('img').after(frame);
+    }
+    showEditor(true);
+    request('ui/request-display-mode', { mode: 'fullscreen' }).catch(() => {});
+  };
+  $('back').onclick = () => showEditor(false);
+  // 편집 화면이 「대화로 보내기」를 마쳤다 — 새 fileId 를 대화에 전한다(모델 맥락 + 사용자 메시지)
+  function saved(fileId, name) {
+    const label = String(name || '고친 문서').slice(0, 120);
+    $('note').textContent = label + ' 을 대화로 보냈습니다. fileId: ' + fileId;
+    request('ui/update-model-context', {
+      content: [{ type: 'text', text: '사용자가 편집기에서 고친 문서를 보냈다. fileId ' + fileId + ' 로 doc_read·doc_preview·doc_replace 를 부를 수 있다.' }],
+      structuredContent: { savedFileId: fileId, fileName: label },
+    }).catch(() => {});
+    request('ui/message', { role: 'user', content: { type: 'text', text: '편집기에서 고친 문서를 보냈어요(fileId: ' + fileId + '). 이어서 봐 주세요.' } })
+      .catch(() => { $('note').textContent += ' — 대화에 보냈다고 적으면 이어서 읽습니다.'; });
+  }
   $('download').onclick = () => open(links.download);
 
   window.addEventListener('message', (e) => {
+    if (frame && e.source === frame.contentWindow) {
+      const d = e.data;
+      if (e.origin === embedOrigin && d && d.type === 'k-labor/doc-saved' && typeof d.fileId === 'string' && FILE_ID.test(d.fileId)) saved(d.fileId, d.name);
+      return;
+    }
     if (e.source !== window.parent) return;
     const m = e.data;
     if (!m || m.jsonrpc !== '2.0') return;

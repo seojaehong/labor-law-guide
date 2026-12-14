@@ -41,10 +41,11 @@ AWS·Vercel 계정 작업은 계정 주인이 한다(요금·권한이 생기는
 | 누가 | 무엇을 | 필요한 규칙 |
 |---|---|---|
 | 「일의 무늬」 편집기(`https://yellowenvelope.kr/hwp-editor`) | 서명 GET 주소로 파일을 받아 연다(브라우저) | **GET·HEAD**, Origin `https://yellowenvelope.kr` |
+| 편집기 「대화로 보내기」(`/hwp-editor`·`/doc-edit`) | `/api/doc-files/save` 가 준 서명 PUT(크기 서명)으로 고친 hwpx 를 올린다(브라우저) | **PUT**(`content-type`), Origin `https://yellowenvelope.kr` |
 | 에이전트 | 서명 PUT 주소로 올린다(셸·코드 실행 — 브라우저 아님) | 필요 없음(CORS 는 브라우저만 검사한다) |
 | 작업자(Lambda) | 서명 GET·PUT 주소로 읽고 쓴다(서버) | 필요 없음 |
 
-지금 넣을 규칙은 `cors.json`(GET·HEAD 만):
+지금 넣을 규칙은 `cors.json`(GET·HEAD + 「대화로 보내기」 PUT):
 
 ```bash
 aws s3api put-bucket-cors --region ap-northeast-2 \
@@ -52,7 +53,7 @@ aws s3api put-bucket-cors --region ap-northeast-2 \
 aws s3api get-bucket-cors --region ap-northeast-2 --bucket k-labor-docs-752308549009-apne2
 ```
 
-나중에 **브라우저에서 바로 올리는 화면**을 만들 때만 PUT 규칙을 더한다(지금 코드에는 없다). `content-length` 는 브라우저가 스스로 붙이는 머리줄이라 허용 목록에 넣지 않아도 되고, 파일 형식을 보내려면 `content-type` 만 허용한다. 서명 PUT 은 `content-length` 를 서명에 넣으므로 브라우저가 보낼 파일 크기와 `bytes` 가 정확히 같아야 한다:
+PUT 규칙(`hwp-editor-save-put`)은 편집기 「대화로 보내기」가 쓴다 — 넣기 전에는 그 버튼이 「저장소에 올리지 못했습니다」로 끝나고, 내려받기는 그대로 된다. `content-length` 는 브라우저가 스스로 붙이는 머리줄이라 허용 목록에 넣지 않아도 되고, 파일 형식을 보내려면 `content-type` 만 허용한다. 서명 PUT 은 `content-length` 를 서명에 넣으므로 브라우저가 보낼 파일 크기와 `bytes` 가 정확히 같아야 한다:
 
 ```json
 {

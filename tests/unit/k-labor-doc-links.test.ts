@@ -1,7 +1,7 @@
 // 원격판 결과 링크 — 편집기 링크가 /hwp-editor 의 링크 읽기와 맞물리는지, 고객 파일 이름이 저장소 키에 안 들어가는지.
 import { describe, expect, it } from 'vitest';
 import {
-  DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, downloadName, editorLink, fileObjectKey, memoryStorage, newFileId, resultLinks, userScope,
+  DOWNLOAD_TTL_SEC, EDITOR_TTL_SEC, EMBED_PATH, downloadName, editorLink, fileObjectKey, memoryStorage, newFileId, resultLinks, userScope,
 } from '../../tools/k-labor/lib/doc-links.mjs';
 import { parseOpenLink } from '@/lib/hwp/open-link';
 import { MAX_EDIT_BYTES, MAX_EDIT_BYTES_SMALL } from '@/lib/hwp/limits';
@@ -70,6 +70,30 @@ describe('원격판 결과 링크', () => {
     const { storage, key } = await setup('xlsx');
     const r = await resultLinks({ storage, key, name: 'a.xlsx', kind: 'xlsx', bytes: MB, siteUrl: SITE });
     expect(Object.keys(r).sort()).toEqual(['downloadExpiresAt', 'downloadUrl']);
+  });
+
+  it('보내기 자리가 있으면 표를 # 뒤에 싣고, 대화 안 편집 주소와 saveFileId 를 준다', async () => {
+    const { storage, key } = await setup('hwp');
+    const token = `${'a'.repeat(40)}.${'b'.repeat(43)}`;
+    const save = { fileId: `${newFileId()}.hwpx`, token, expiresAt: new Date().toISOString() };
+    const r = await resultLinks({ storage, key, name: '보고서.hwp', kind: 'hwp', bytes: MB, siteUrl: SITE, save });
+    expect(r.saveFileId).toBe(save.fileId);
+    expect(r.saveNote).toContain('대화로 보내기');
+    expect(r.embedUrl!.startsWith(`${SITE}${EMBED_PATH}#open=`)).toBe(true);
+    for (const url of [r.editorUrl!, r.embedUrl!]) {
+      const parsed = parseOpenLink(new URL(url).hash, ['storage.test']);
+      expect(parsed).toMatchObject({ ok: true, link: { name: '보고서.hwp', save: token } });
+    }
+    // 모양이 다른 표는 편집기가 버린다(서버가 어차피 거절하지만 화면에 버튼을 띄우지 않게)
+    const bad = parseOpenLink(new URL(editorLink(SITE, 'https://storage.test/x', 'a.hwp', { save: 'nope' })).hash, ['storage.test']);
+    expect(bad).toMatchObject({ ok: true });
+    expect(bad?.ok && bad.link.save).toBeFalsy();
+    // 한글이 아니거나 편집기 한도를 넘으면 자리도 주지 않는다
+    const xlsx = await resultLinks({ storage, key, name: 'a.xlsx', kind: 'xlsx', bytes: MB, siteUrl: SITE, save });
+    expect(xlsx.saveFileId).toBeUndefined();
+    const huge = await resultLinks({ storage, key, name: 'a.hwpx', kind: 'hwpx', bytes: MAX_EDIT_BYTES + 1, siteUrl: SITE, save });
+    expect(huge.saveFileId).toBeUndefined();
+    expect(() => editorLink(SITE, 'https://storage.test/x', 'a.hwp', { path: '/admin' })).toThrow();
   });
 
   it('사이트·서명 주소는 https 만', () => {

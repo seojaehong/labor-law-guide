@@ -20,6 +20,10 @@ export const RESULT_RETENTION_SEC = 60 * 60;
 /** 늦어도 이 안에는 지워진다 — S3 버킷 수명 규칙(모든 객체 1일 만료). 앱 청소(올릴 때·하루 한 번 크론)가 못 지운 것의 상한 */
 export const RETENTION_MAX_SEC = 24 * 60 * 60;
 export const EDITOR_PATH = '/hwp-editor';
+/** 대화 안 뷰어(MCP Apps)가 iframe 으로 띄우는 편집 화면 — 머리말·바닥글 없이 편집기만. 이 경로만 정한 앱 화면 안에 뜰 수 있다(next.config) */
+export const EMBED_PATH = '/doc-edit';
+/** 「대화로 보내기」 저장 표의 수명 — 편집하는 동안 쓰므로 편집기 링크(15분)보다 길다. 표는 그 사람 칸의 정해 둔 fileId 하나만 쓸 수 있다 */
+export const SAVE_TTL_SEC = 2 * 60 * 60;
 const HANGUL = new Set(['hwp', 'hwpx']);
 
 /** 로그인한 사람마다 다른 저장소 칸. 로그인 식별자(sub)를 그대로 쓰지 않고 해시한다 */
@@ -45,21 +49,33 @@ export function downloadName(name, kind) {
   return `${base}.${kind}`;
 }
 
-/** 편집기 링크. 사이트 주소는 https 여야 한다(로컬 개발용 http://localhost 만 예외) */
-export function editorLink(siteUrl, signedUrl, name) {
+/**
+ * 편집기 링크. 사이트 주소는 https 여야 한다(로컬 개발용 http://localhost 만 예외)
+ * save = 「대화로 보내기」 저장 표(서명 토큰). 있으면 `#save=` 로 붙고, 편집기가 고친 hwpx 를 그 표의 fileId 로 올린다.
+ * path = EDITOR_PATH(새 창) 또는 EMBED_PATH(대화 안 뷰어)
+ * @param {string} siteUrl
+ * @param {string} signedUrl
+ * @param {string} name
+ * @param {{ save?: string, path?: string }} [opts]
+ */
+export function editorLink(siteUrl, signedUrl, name, { save, path = EDITOR_PATH } = {}) {
   const site = new URL(siteUrl);
   const local = site.protocol === 'http:' && (site.hostname === 'localhost' || site.hostname === '127.0.0.1');
   if (site.protocol !== 'https:' && !local) throw new Error('사이트 주소는 https 여야 합니다');
   if (new URL(signedUrl).protocol !== 'https:') throw new Error('서명 주소는 https 여야 합니다');
-  const hash = new URLSearchParams({ open: signedUrl, name });
-  return `${site.origin}${EDITOR_PATH}#${hash.toString()}`;
+  if (path !== EDITOR_PATH && path !== EMBED_PATH) throw new Error('편집기 경로가 이상합니다');
+  const hash = new URLSearchParams({ open: signedUrl, name, ...(save ? { save } : {}) });
+  return `${site.origin}${path}#${hash.toString()}`;
 }
 
 /**
  * 결과 파일의 링크들. 한글(hwp·hwpx)이고 편집기 한도 안이면 편집기 링크를 더한다.
- * @returns {{ downloadUrl, downloadExpiresAt, editorUrl?, editorExpiresAt?, editorNote? }}
+ * save = { fileId, token, expiresAt } 「대화로 보내기」 자리(remote-files 가 만든다). 있으면 편집기 링크에 표를 싣고
+ *   saveFileId(편집기에서 보내면 생길 fileId)와 embedUrl(대화 안 뷰어용 편집 화면)을 더한다.
+ * @param {{ storage: any, key: string, name: string, kind: string, bytes: number, siteUrl?: string, save?: { fileId: string, token: string, expiresAt: string } | null }} args
+ * @returns {Promise<{ downloadUrl: string, downloadExpiresAt: string, editorUrl?: string, editorExpiresAt?: string, editorNote?: string, embedUrl?: string, saveFileId?: string, saveExpiresAt?: string, saveNote?: string }>}
  */
-export async function resultLinks({ storage, key, name, kind, bytes, siteUrl }) {
+export async function resultLinks({ storage, key, name, kind, bytes, siteUrl, save }) {
   const fileName = downloadName(name, kind);
   const dl = await storage.signGet(key, { ttlSec: DOWNLOAD_TTL_SEC, downloadName: fileName });
   const out = { downloadUrl: dl.url, downloadExpiresAt: dl.expiresAt };
@@ -70,8 +86,14 @@ export async function resultLinks({ storage, key, name, kind, bytes, siteUrl }) 
   }
   // 편집기는 파일을 fetch 로 받으므로 Content-Disposition 은 붙이지 않는다
   const ed = await storage.signGet(key, { ttlSec: EDITOR_TTL_SEC });
-  out.editorUrl = editorLink(siteUrl, ed.url, fileName);
+  out.editorUrl = editorLink(siteUrl, ed.url, fileName, { save: save?.token });
   out.editorExpiresAt = ed.expiresAt;
+  if (save?.token && save.fileId) {
+    out.embedUrl = editorLink(siteUrl, ed.url, fileName, { save: save.token, path: EMBED_PATH });
+    out.saveFileId = save.fileId;
+    out.saveExpiresAt = save.expiresAt;
+    out.saveNote = '편집기에서 「대화로 보내기」를 누르면 고친 문서가 saveFileId(hwpx)로 올라온다. 사용자가 보냈다고 하면 그 fileId 로 doc_read·doc_preview·doc_replace 를 부른다. 다시 보내면 같은 fileId 를 마지막 저장본으로 덮어쓴다. 보내기 전에는 그 fileId 로 읽으면 「파일이 없습니다」가 나온다.';
+  }
   out.editorNote = bytes > MAX_EDIT_BYTES_SMALL
     ? `휴대폰에서는 ${MAX_EDIT_BYTES_SMALL / 1048576}MB 까지만 열려 컴퓨터 브라우저에서 여세요. 링크는 ${EDITOR_TTL_SEC / 60}분 뒤 만료됩니다.`
     : `링크는 ${EDITOR_TTL_SEC / 60}분 뒤 만료됩니다. 만료되면 doc_download_link 로 다시 받으세요.`;

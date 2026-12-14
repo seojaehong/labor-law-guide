@@ -16,6 +16,7 @@ import { MAX_MCP_BODY_BYTES, MAX_MCP_TOOL_ELEMENTS, createMcpIpLimiter, mcpError
 import { registerRemoteFiles, remoteFilesTools } from '../../../../../tools/k-labor/lib/remote-files.mjs';
 import { docFilesConfig, noteOidcToken, type DocFilesConfig } from '@/lib/mcp/doc-files';
 import { accessTokenClaims, verifyAccessToken, wwwAuthenticate } from '@/lib/mcp/oauth';
+import { signSaveToken } from '@/lib/mcp/doc-save';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -121,6 +122,8 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
         storage: cfg.storage, runJob: cfg.runJob, siteUrl: cfg.siteUrl, sub: () => sub,
         // 대화 안 뷰어(ui://) 화면은 진짜 서버에 등록한다 — registry 는 도구만 중계한다
         resources: server, clientName: () => clientName,
+        // 「대화로 보내기」 표 — 편집기가 고친 문서를 이 사람 칸의 새 fileId 로 올린다(/api/doc-files/save)
+        signSave: (p: { scope: string; fileId: string }, ttlSec: number) => signSaveToken(cfg.oauth.secret, p, ttlSec),
       });
     }
     await server.connect(transport);

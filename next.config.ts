@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { embedFrameAncestors } from "./src/lib/hwp/embed-frame";
 
 const nextConfig: NextConfig = {
   images: {
@@ -65,11 +66,23 @@ const nextConfig: NextConfig = {
       // 한글 편집기(rhwp-studio, public/hwp-editor/)는 /hwp-editor 페이지 안 iframe 으로 뜬다.
       // 위의 DENY 가 걸리면 편집기가 안 뜨므로, 이 정적 파일들에만 같은 출처 iframe 을 허용한다.
       // 🔴 위 항목보다 뒤에 둔다 — 같은 헤더 키는 뒤 항목이 이긴다. `:path+` 라 /hwp-editor 페이지 자체는 DENY 그대로다.
+      // 대화 안 뷰어(MCP Apps)가 /doc-edit 를 띄우면 그 안의 편집기 iframe 도 앱 화면 아래에 놓인다 — frame-ancestors 는 모든 조상을 보므로
+      // 편집기 정적 파일에도 같은 앱 출처를 연다(src/lib/hwp/embed-frame.ts). 정적 파일에는 로그인·사용자 값이 없다.
+      // frame-ancestors 가 있으면 브라우저는 X-Frame-Options 를 보지 않는다(HTML 표준). SAMEORIGIN 은 frame-ancestors 를 모르는 옛 브라우저용.
       {
         source: '/hwp-editor/:path+',
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy', value: embedFrameAncestors() },
+        ],
+      },
+      // 대화 안 편집 화면 — 이 경로만 정한 앱 화면 안에 뜰 수 있다. 위의 DENY 는 frame-ancestors 가 있어 무시된다(옛 브라우저는 계속 막는다)
+      {
+        source: '/doc-edit',
+        headers: [
+          { key: 'Content-Security-Policy', value: embedFrameAncestors() },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'Cache-Control', value: 'no-store' },
         ],
       },
       {

@@ -103,3 +103,12 @@
   /* Leave room for the focused card below the panel header in landscape. */
   .he-review { max-height: 100dvh; }
 }
+
+/* 대화 안 뷰어 iframe 안(/doc-edit) — 머리말 없이 막대와 편집 영역만 */
+.he.is-embedded { min-height: 100vh; }
+.he.is-embedded .he-wrap { padding: 8px 8px 12px; max-width: none; }
+.he.is-embedded .he-foot { margin-top: 8px; font-size: 12px; }
+/* 사이트 공통 머리줄·바닥글은 대화 안에서는 숨긴다(루트 레이아웃이 모든 쪽에 그린다) */
+body:has(.he.is-embedded) .editorial-nav,
+body:has(.he.is-embedded) .editorial-footer,
+body:has(.he.is-embedded) .editorial-skip-link { display: none !important; }
