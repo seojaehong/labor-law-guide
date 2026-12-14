@@ -9,6 +9,20 @@ vi.hoisted(() => {
 
 import InterpretationDetailPage, { generateMetadata } from '@/app/interpretations/[id]/page';
 import { blockMarkdown } from '@/lib/interpretation-block-copy';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { unlinkSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  buildSummaryText,
+  collectNodeText,
+  splitExportBlocks,
+  toJsonl,
+  toMarkdown,
+  type ExportMeta,
+  type ExportNode,
+} from '@/lib/decision-export';
+import { blockCopyText } from '@/lib/interpretation-block-copy';
 
 const f2 = {"id": "근로개선지도1과-977", "title": "파업시 약정 유급휴일의 임금지급 여부 질의", "doc_number": "근로개선지도1과-977", "decision_date": "2010-07-21", "keywords_matched": null, "summary": "서울지방고용노동청 서울남부지청\n\n수신자 고용노동부장관(근로기준과장)\n\n제목 파업시 약정유급휴일의 임금지급 여부 질의\n\n------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n\nA사업장 단체협약 및 취업규칙은 토요일을 유급휴일로 정하고 있으면서도 파업 시 임금지급 여부, 조건 등 별도의 구체적 지급조건의 정함이 없는 상황에서, A사업장 노조가 파업에 돌입하여 조합원 개인별로 파업에 전일참여, 부분참여 등의 현상이 혼재되어 진행된 경우, 사용자에게 약정 유급휴일로 정한 토요일에 대한 유급수당 지급 의무가 있는지 여부(이러한 약정유급휴일에 대한 급여 지급이 파업의 적버성 여부에 따라 달라지는 것인지 여부 포함)에 대하여 질의 하오니 회신하여 주시기 바랍니다.\n\n가. 1설 : 단체협약이나 취업규칙에 적법 및 불법 파업시 유급휴일 임금 지급 제한 조건이 없으므로 임금을 지급해야 한다는 견해\n\n나. 2설 : 적법 파업의 경우, 주휴일 임금을 지급하듯이 약정휴일도 임금을 지급하지만, 불법 파업의 경우, 해당주의 주휴일 임금을 지급할 필요가 없으므로 약정휴일도 소정근로일수 개근여부에 따라 임금지급 여부를 결정해야 한다는 견해\n\n다. 3설 : 사례별로 검토하여 아래 &quot;사례1&quot;은 적법 및 불법 파업 모두, 임금을 지급할 필요가 없으나 나머지의 경우는 임금을 지급해야 한다는 견해\n\n라. 4설 : 사례별로 검토하여 &quot;3설&quot;을 지지하되, &quot;사례2&quot;의 경우, 불법 파업은 파업에 연속적 참여 의사가 있다고 볼 수 있어 임금을 지급하기 어렵다는 견해\n\n마. 5설 : 적법 및 불법 파업여부와 관계없이 임금지급계산기간의 출근률에 따라 일할 계산하여 임금을 지급해야 한다는 견해\n\n바. 6설 : 단협 체결시의 당사자의 의사에 따라 노사가 결정해야 하고 최종적으로는 법원의 판결에 따라야 한다는 견해\n\n사. 지청의견 : 1설\n\n------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n\n※사례 예시\n\n구분\n\n7.5(월)\n\n7.6(화)\n\n7.7(수)\n\n7.8(목)\n\n7.9(금)\n\n7.10(토)\n\n7.11(일)\n\n7.12(월)\n\n사례1\n\n전일\n\n전일\n\n전일\n\n전일\n\n전일\n\n?\n\n공제\n\n전일\n\n사례2\n\n-\n\n-\n\n-\n\n-\n\n전일\n\n?\n\n공제\n\n전일\n\n사례3\n\n전일\n\n부분\n\n부분\n\n전일\n\n부분\n\n?\n\n공제\n\n전일\n\n사례4\n", "holding_points": "【질 의】\n서울지방고용노동청 서울남부지청\n\n수신자 고용노동부장관(근로기준과장)\n\n제목 파업시 약정유급휴일의 임금지급 여부 질의\n\n------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n\nA사업장 단체협약 및 취업규칙은 토요일을 유급휴일로 정하고 있으면서도 파업 시 임금지급 여부, 조건 등 별도의 구체적 지급조건의 정함이 없는 상황에서, A사업장 노조가 파업에 돌입하여 조합원 개인별로 파업에 전일참여, 부분참여 등의 현상이 혼재되어 진행된 경우, 사용자에게 약정 유급휴일로 정한 토요일에 대한 유급수당 지급 의무가 있는지 여부(이러한 약정유급휴일에 대한 급여 지급이 파업의 적버성 여부에 따라 달라지는 것인지 여부 포함)에 대하여 질의 하오니 회신하여 주시기 바랍니다.\n\n가. 1설 : 단체협약이나 취업규칙에 적법 및 불법 파업시 유급휴일 임금 지급 제한 조건이 없으므로 임금을 지급해야 한다는 견해\n\n나. 2설 : 적법 파업의 경우, 주휴일 임금을 지급하듯이 약정휴일도 임금을 지급하지만, 불법 파업의 경우, 해당주의 주휴일 임금을 지급할 필요가 없으므로 약정휴일도 소정근로일수 개근여부에 따라 임금지급 여부를 결정해야 한다는 견해\n\n다. 3설 : 사례별로 검토하여 아래 &quot;사례1&quot;은 적법 및 불법 파업 모두, 임금을 지급할 필요가 없으나 나머지의 경우는 임금을 지급해야 한다는 견해\n\n라. 4설 : 사례별로 검토하여 &quot;3설&quot;을 지지하되, &quot;사례2&quot;의 경우, 불법 파업은 파업에 연속적 참여 의사가 있다고 볼 수 있어 임금을 지급하기 어렵다는 견해\n\n마. 5설 : 적법 및 불법 파업여부와 관계없이 임금지급계산기간의 출근률에 따라 일할 계산하여 임금을 지급해야 한다는 견해\n\n바. 6설 : 단협 체결시의 당사자의 의사에 따라 노사가 결정해야 하고 최종적으로는 법원의 판결에 따라야 한다는 견해\n\n사. 지청의견 : 1설\n\n------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------\n\n※사례 예시\n\n구분\n\n7.5(월)\n\n7.6(화)\n\n7.7(수)\n\n7.8(목)\n\n7.9(금)\n\n7.10(토)\n\n7.11(일)\n\n7.12(월)\n\n사례1\n\n전일\n\n전일\n\n전일\n\n전일\n\n전일\n\n?\n\n공제\n\n전일\n\n사례2\n\n-\n\n-\n\n-\n\n-\n\n전일\n\n?\n\n공제\n\n전일\n\n사례3\n\n전일\n\n부분\n\n부분\n\n전일\n\n부분\n\n?\n\n공제\n\n전일\n\n사례4\n\n전일\n\n-\n\n-\n\n전일\n\n-\n\n?\n\n공제\n\n전일\n\n사례5\n\n전일\n\n전일\n\n전일\n\n전일\n\n-\n\n?\n\n공제\n\n전일\n\n사례6\n\n-\n\n부분\n\n-\n\n-\n\n부분\n\n?\n\n불가\n\n부분\n\n※ 보수 규정\n\n제5조(보수계산기간) 보수의 계산기간은 당해월 초일부터 말일까지의 1개월로 한다. 다만, 근태에 관련된 보수의 계산은 전월 초일부터 전월 말일까지로 한다.\n\n제7조(보수의 일할계산기준) 보수의 원액을 일수로 계산하는 경우에는 보수의 해당월 일수분의 1을 기준으로 한다.\n\n제14조(전근기간중의 보수)\n① 유계결근 기간중에는 기본급만 지급한다.\n② 무계결근 기간과 연중 15일을 초과한 유계결근 기간 중에는 보수를 지급하지 아니한다.\n\n제14조의2(지참 및 무단조퇴의 영향) 취업규칙 제19조의 규정에 따라 지참과 무단 조퇴의 월간 누계가 3회 이상일 경우에는 매3회를 단위로 기본급의 해당월 원력일수분의 1을 감액한다.\n\n※ 단협 및 취업규칙\n\n단협 제57조(휴일) 공사는 다음과 같이 유급휴일을 정한다.\n1. 주휴일·토요일, 2. 법정공휴일, 3. 임시공휴일, 4. 노조창립일, 5. 회사창립일\n\n취업규칙 제20조(휴일) 공사의 휴일은 다음 각호와 같이 정하고 이를 유급으로 한다.\n1. 주휴일 및 토요일\n2. 국경일 중 3·1절, 광복절, 개천절\n3. 공휴일(신정, 설날연휴, 근로자의 날, 석가탄신일, 언린이날, 현충일, 추석절 연휴, 성탄절)\n4. 기념일(회사창립일, 노동조합창립일)\n\n【회 시】\n서울 지방 고용노동청 서울 남부 지청\n\n수신자 고용노동부장관(근로기준과장)\n\n제목 파업시 약정유급휴일의 임금지급 여부 질의\n\n단체협약이나 취업규칙에 적법 및 불법 파업시 유급휴일 임금 지급제한 조건이 없으므로 임금을 지급해야 함.\n\n근로시간면제자로 지정되지 않은 비전임 상집간부 및 대의원에게 고정적, 주기적으로 매주 근무시간 중 3시간씩의 노조활동을 유급으로 부여하는 것은 법에 위반된다\n\n노사협의회는 그 조직과 운영에 관한 규정을 제정하고, 협의회를 설치한 날로부터 15일 이내에 관할 지방고용노동관서의 장에게 제출하여야 한다\n\n.txt12 {\nfont-family: Dotum;\nfont-size: 11px;\ncolor: #444444;\nline-height: 16px;\n}\n.txt13 {\nfont-family: Dotum;\nfont-size: 11px;\ncolor: #898989;\nline-height: 16px;\n}\n\n이용약관\n\n개인정보취급방침\n\n이메일주소 무단수집금지\n\n한국공인노무사회 사업자등록번호 : 107-82-04526 ｜ 분쟁조정기관표시 : 전자거래분쟁조정위원회\n\n(우 : 07222) 서울특별시 영등포구 선유로54길 17 (영등포구 당산동6가 344-9) 5층, 6층\n전화 : 02-6293-6101(代), 02-6293-6119(전산팀) ｜ 팩스 : 02-786-6113", "url": null, "original_url": null};
 const f1 = {"id": "근로복지과-2485", "title": "임금이 아닌 경영성과금의 경우 퇴직연금제도 부담금 납부가능 여부 등", "doc_number": "근로복지과-2485", "decision_date": "2013-07-17", "keywords_matched": ["행정해석", "임금", "임금"], "summary": "1. 회사의 경영성과에 따라 지급여부 및 지급액이 결정되는 경영성과금(인센티브)을 확정기여형(DC형)의 사용자 부담금으로 추가 납부 가능하다는 행정해석(퇴직급여보장팀-3846, 2006.10.12.)이 있는데\n - 확정급여형(DB형)과 확정기여형(DC형)을 모두 도입하여 임직원들에게 선택할 수 있도록 제도를 운영하는 경우에도 동 행정해석을 적용할 수 있는지 아니면 DC형 제도를 도입한 경우에만 적용되는 것인지\n 2. 확정급여형(DB형), 확정기여형(DC형) 및 혼합형 퇴직연금제도를 모두 설정한 사업장에서 DB형과 DC형 규약에서 정한 급여수준을 혼합형 퇴직연금 규약에서 달리 정할 수 있는지\n 3. 확정기여형(DC형)에서 한명의 근로자가 복수의 퇴직연금사업자에게 DC형으로 가입할 수 있는지", "holding_points": "【질 의】\n 1. 회사의 경영성과에 따라 지급여부 및 지급액이 결정되는 경영성과금(인센티브)을 확정기여형(DC형)의 사용자 부담금으로 추가 납부 가능하다는 행정해석(퇴직급여보장팀-3846, 2006.10.12.)이 있는데\n - 확정급여형(DB형)과 확정기여형(DC형)을 모두 도입하여 임직원들에게 선택할 수 있도록 제도를 운영하는 경우에도 동 행정해석을 적용할 수 있는지 아니면 DC형 제도를 도입한 경우에만 적용되는 것인지\n 2. 확정급여형(DB형), 확정기여형(DC형) 및 혼합형 퇴직연금제도를 모두 설정한 사업장에서 DB형과 DC형 규약에서 정한 급여수준을 혼합형 퇴직연금 규약에서 달리 정할 수 있는지\n 3. 확정기여형(DC형)에서 한명의 근로자가 복수의 퇴직연금사업자에게 DC형으로 가입할 수 있는지\n 【회 시】\n 1. 회사의 경영성과에 따라 지급여부 및 지급액이 결정되는 소위 경영성과금은 근로자에게 직접 지급하더라도 특별한 사정이 없는 한 임금으로 보기 어려우므로, 이를 근로자에게 직접 지급하든(DB형) 부담금 형태로 납부하든(DC형) 근로자 수급권 측면에서는 문제가 없을 것입니다.\n - 그러므로 확정급여형(DB형) 및 확정기여형(DC형) 제도 중 어느 하나를 가입자가 자유로이 선택할 수 있도록 설정되어 있고, 정기적으로 납부해야 하는 부담금 이외에 별도로 경영성과금 등을 부담금으로 추가 납부할 수 있다는 사항을 퇴직연금규약에 명시한 경우라면\n - 퇴직급여 제도를 선택하는 것과 함께 경영성과금의 지급방법도 선택하는 것으로 볼 수 있으므로 상기 행정해석은 확정기여형(DC형) 제도를 도입한 경우에만 적용되는 것은 아닙니다.\n 2. 근로자퇴직급여 보장법 제6조에 따라 가입자에 대해 둘 이상의 퇴직연금제도를 설정코자 하는 경우에는 DB형 및 DC형에 동시에 가입하면서 각각의 규약에서 정한 급여수준에 혼합비율을 정하는 것에 불과하므로\n - 혼합형의 급여와 부담금 수준은 DB형 및 DC형에서 설정하고 있는 급여 및 부담금 수준과 동일하게 정하여야 할 것입니다.\n 3. 퇴직급여의 안정적인 축적(연간 임금총액의 12분의 1 이상 납부여부 확인) 및 원천징수 의무자(퇴직연금사업자)의 업무처리 등을 고려할 때 가입자별로 하나의 퇴직연금사업자를 선택하는 것이 바람직함을 알려드립니다.\n 육아기 근로시간 단축 근로자의 연차유급휴가 부여 \n 어린이급식관리지원센터의 운영을 위탁하는 경우, 위탁계약기간에 맞추어 3년의 기간을 정하여 근로계약을 한 경우라면 2년을 초과하여 기간제근로자로 사용할 수 있다\n---\n> [원문 링크](https://ilabor.co.kr/main/sub04_02_01.php?sid=16345)", "url": null, "original_url": null};
@@ -1478,5 +1492,330 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
     expect(excluded.body).toContain(overLimit);
     expect(excluded.body).toContain(next);
     expect(excluded.body).not.toContain('…');
+  });
+});
+
+describe('행정해석 상세 · v3 보정', () => {
+  let master: typeof InterpretationDetailPage | undefined;
+
+  async function loadMaster() {
+    const dir = 'app/interpretations/[id]';
+    const name = `${dir}/qa-master-${randomUUID()}.tsx`;
+    const file = resolve('src', name);
+    const source = execFileSync('git', [
+      'show',
+      `bdd38fdd:src/${dir}/page.tsx`,
+    ]);
+
+    writeFileSync(file, source, { flag: 'wx' });
+
+    try {
+      return (await vi.importActual<{
+        default: typeof InterpretationDetailPage;
+      }>(`@/${name}`)).default;
+    } finally {
+      unlinkSync(file);
+    }
+  }
+
+  function node(n: Node): ExportNode {
+    if ('value' in n) {
+      return {
+        nodeType: 3,
+        nodeName: '#text',
+        nodeValue: n.value,
+        childNodes: [],
+      };
+    }
+
+    if (!('tagName' in n)) {
+      return {
+        nodeType: 8,
+        nodeName: '#comment',
+        nodeValue: null,
+        childNodes: [],
+      };
+    }
+
+    return {
+      nodeType: 1,
+      nodeName: n.tagName.toUpperCase(),
+      nodeValue: null,
+      childNodes: n.childNodes.map(node),
+      getAttribute: key => attr(n, key) ?? null,
+    };
+  }
+
+  function blocks(v: View, omit?: Element) {
+    return v.elements
+      .filter(e => e !== omit && role(e) !== undefined && !v.closed(e))
+      .map(e => ({
+        title: heading(e) ?? '',
+        roles: role(e)!.split(/\s+/u),
+        isAi: attr(e, 'data-export-ai') === 'true',
+        text: collectNodeText(node(e)),
+      }));
+  }
+
+  function output(row: Row, parts: ReturnType<typeof blocks>) {
+    const meta: ExportMeta = {
+      id: row.id,
+      kind: 'interpretation',
+      title: row.title,
+      court: '고용노동부',
+      date: row.decision_date,
+      sourceUrl: row.url,
+      caseNumber: 'case_number' in row
+        ? row.case_number
+        : row.doc_number,
+      pageUrl: expectedSearch(row).metadata.alternates.canonical,
+      textKind: '원문',
+    };
+
+    const split = splitExportBlocks(parts);
+    const { sections, summary, summaryOnly } = split;
+
+    const md = toMarkdown(
+      meta,
+      sections,
+      summaryOnly,
+      new Date('2026-12-14T00:00:00Z'),
+    );
+
+    const jsonl = toJsonl(meta, sections, summary);
+    const copy = summary ? buildSummaryText(meta, summary) : null;
+
+    return { parts, split, md, jsonl, copy };
+  }
+
+  async function* pairs() {
+    master ??= await loadMaster();
+
+    for (const row of rows) {
+      active = row;
+
+      const base = view(renderToStaticMarkup(await master({
+        params: Promise.resolve({ id: row.id }),
+      })));
+
+      const current = await inspect(row);
+
+      const q = base.sections.find(e => heading(e) === questionRole[1]);
+      const a = base.sections.find(e => heading(e) === answerRole[1]);
+      const kept = current.sections.find(e => heading(e) === answerRole[1]);
+
+      // B5'(a): omit only a genuinely redundant admin question.
+      const omit =
+        'summary' in row &&
+        q && a && kept &&
+        content(q) &&
+        content(a).includes(content(q)) &&
+        content(kept).includes(content(q)) &&
+        !current.sections.some(e => heading(e) === questionRole[1]) &&
+        !current.range(0, start(kept)).includes(content(q)) &&
+        !current.range(end(kept), current.html.length).includes(content(q))
+          ? q
+          : undefined;
+
+      yield {
+        row,
+        current,
+        expected: output(row, blocks(base, omit)),
+        actual: output(row, blocks(current)),
+      };
+    }
+  }
+
+  it('V1 일곱 행의 내보내기 칸과 요지 구성이 기준판과 같다', async () => {
+    for await (const { row, current, expected, actual } of pairs()) {
+      for (const q of current.quotes) {
+        expect.soft(
+          current.leads.some(l => contains(l, q) || contains(q, l)),
+          row.id,
+        ).toBe(true);
+      }
+
+      // B5'(b): only the lead quote may be an additional block.
+      const parts = actual.parts.filter(
+        p => p.roles.join(' ') !== 'quote',
+      );
+
+      expect.soft(parts, row.id).toStrictEqual(expected.parts);
+
+      // Pass quotes through the real splitter to detect export leakage.
+      expect.soft(actual.split, row.id).toStrictEqual(expected.split);
+    }
+  });
+
+  it('V2 일곱 행의 Markdown과 JSONL 전체가 기준판과 같다', async () => {
+    for await (const { row, expected, actual } of pairs()) {
+      expect.soft(actual.md, row.id).toBe(expected.md);
+      expect.soft(actual.jsonl, row.id).toBe(expected.jsonl);
+    }
+  });
+
+  it('V3 요지 복사 글을 유지하고 두 molab 행의 JSONL 요지도 보존한다', async () => {
+    for await (const { row, current, expected, actual } of pairs()) {
+      expect.soft(actual.copy, row.id).toBe(expected.copy);
+
+      if (row !== f5 && row !== bonus) continue;
+
+      const a: { summary: unknown } = JSON.parse(actual.jsonl);
+      const b: { summary: unknown } = JSON.parse(expected.jsonl);
+
+      expect.soft(
+        current.tag('button').some(e => content(e).includes('요지 복사')),
+        row.id,
+      ).toBe(true);
+
+      expect.soft(actual.copy?.trim(), row.id).toBeTruthy();
+      expect.soft(a.summary, row.id).toBeTruthy();
+      expect.soft(a.summary, row.id).toStrictEqual(b.summary);
+    }
+  });
+
+  it('V4 블록 복사는 목록 번호를 살리고 복사 제외 글과 화면낭독기용 글을 뺀다', () => {
+    const v = view(
+      '<div data-export="section summary"><ol start="3">'
+      + '<li>첫째<span data-export-skip>복사</span></li>'
+      + '<li><span class="sr-only">설명</span>둘째</li></ol></div>',
+    );
+
+    const el = node(v.sections[0]!);
+    const expected = collectNodeText(el);
+
+    expect(expected).toBe('3. 첫째\n4. 둘째');
+    expect(blockCopyText(el)).toBe(expected);
+  });
+
+  it('V5 질의나 본문이 회시를 통째로 포함해도 회시 칸과 내보내기를 유지한다', async () => {
+    const answer =
+      '해당 기간의 실제 근무 기록을 확인하여 지급 여부를 판단합니다.';
+
+    const longer =
+      `먼저 아래 문장을 확인합니다.\n${answer}\n추가 자료도 확인합니다.`;
+
+    for (const row of [
+      {
+        ...f4,
+        summary: longer,
+        holding_points: answer,
+      },
+      {
+        ...f5,
+        inquiry_summary: '적용 기준을 알려 주세요.',
+        answer_summary: answer,
+        full_text: longer,
+      },
+    ]) {
+      const v = await inspect(row);
+
+      const cells = v.sections.filter(e =>
+        heading(e) === answerRole[1] && !v.closed(e),
+      );
+
+      expect.soft(cells.map(content), row.id).toEqual([answer]);
+      expect.soft(cells.map(role), row.id).toEqual([answerRole[0]]);
+
+      const { sections, summary } = splitExportBlocks(blocks(v));
+
+      expect.soft(
+        sections.filter(s => s.title === answerRole[1]).map(s => s.text),
+        row.id,
+      ).toEqual([answer]);
+
+      expect.soft(summary?.text, row.id).toContain(answer);
+    }
+  });
+
+  it('V6 위험한 후보 여섯 개는 억제하고 F1·F5의 lead는 보이는 회시 안에 있다', async () => {
+    const phrase =
+      '해당 사업장의 근로자에게는 정해진 수당을 지급합니다.';
+
+    const other =
+      '구체적인 근무 기록을 별도로 확인한 뒤 개별적으로 판단할 사항임';
+
+    const molab = (answer_summary: string): Row => ({
+      ...f5,
+      answer_summary,
+      full_text: '',
+    });
+
+    const cases: [string, Row][] = [
+      [
+        '주석',
+        {
+          ...f4,
+          summary: '수당 지급 기준은 무엇인가요?',
+          holding_points: `<!--\n[회시]\n${phrase}\n-->\n${other}`,
+        },
+      ],
+      [
+        '질의 속 인용',
+        {
+          ...f4,
+          summary: `[질의]\n종전 답변을 인용합니다. “\n[회답] ${phrase}\n”`,
+          holding_points: other,
+        },
+      ],
+      [
+        '작은따옴표',
+        molab("이 경우 '통상 지급하는 수당'의 범위를 다시 확인합니다."),
+      ],
+      [
+        '꺾쇠',
+        molab('근로계약에 따라 <A사> 소속 근로자에게 수당을 지급합니다.'),
+      ],
+      [
+        '항목',
+        molab('지급 여부는 해당 규정에 첨부된 별표 다. 항의 기준으로 판단합니다.'),
+      ],
+      [
+        '질의 반복',
+        {
+          ...f5,
+          inquiry_summary: `종전 안내입니다. ${phrase} 맞나요?`,
+          answer_summary: `${phrase} 둘째 문장입니다.`,
+          full_text: '',
+        },
+      ],
+    ];
+
+    for (const [label, row] of cases) {
+      const v = await inspect(row);
+
+      expect.soft(v.leads.length, label).toBe(0);
+      expect.soft(v.quotes.length, label).toBe(0);
+      expect.soft(v.text, label).not.toContain('회시 첫 문장');
+    }
+
+    for (const row of [f1, f5]) {
+      const v = await inspect(row);
+
+      const answers = v.sections.filter(e =>
+        heading(e) === answerRole[1] && !v.closed(e),
+      );
+
+      expect.soft(answers.length, row.id).toBe(1);
+      expect.soft(v.leads.length, row.id).toBe(1);
+      expect.soft(v.quotes.length, row.id).toBe(1);
+
+      for (const q of v.quotes) {
+        const text = content(q);
+
+        expect.soft(text, row.id).toBeTruthy();
+        expect.soft(v.closed(q), row.id).toBe(false);
+
+        expect.soft(
+          v.leads.some(l => contains(l, q) || contains(q, l)),
+          row.id,
+        ).toBe(true);
+
+        expect.soft(
+          answers.some(a => content(a).includes(text)),
+          row.id,
+        ).toBe(true);
+      }
+    }
   });
 });
