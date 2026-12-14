@@ -7,14 +7,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { supabaseServer } from '@/lib/supabase-server';
 import { SITE_URL } from '@/lib/constants';
-import { formatDecisionDate, getPreferredSummary, getPreferredDetail } from '@/components/decision-detail/utils';
+import { formatDecisionDate } from '@/components/decision-detail/utils';
 import { decisionDate } from '@/lib/decision-date';
 import TagRow from '@/components/decision-detail/TagRow';
 import BlockCopyButton from '@/components/decision-detail/BlockCopyButton';
 import DecisionExportBar from '@/components/decision-detail/DecisionExportBar';
 import { exportAttrs, type ExportMeta } from '@/lib/decision-export';
 import { publicSourceUrl } from '@/lib/public-source-url';
-import { unwrapSourceAnnotations } from '@/lib/legal-display-text';
 import { interpretationSections } from '@/lib/interpretation-sections';
 import {
   ArrowLeft,
@@ -158,13 +157,11 @@ export default async function InterpretationDetailPage({
 
   const related = await getRelatedInterpretations(item.id, item.keywords_matched);
   // 수집 글자에 남은 law_cite 주석을 걷어 낸 글자를 화면과 복사·내려받기에 함께 쓴다.
-  const summary = unwrapSourceAnnotations(getPreferredSummary(item));
-  const detail = unwrapSourceAnnotations(getPreferredDetail(item));
-  const collectedBody = item.collected_body ? unwrapSourceAnnotations(item.collected_body) : item.collected_body;
-  const { lead, inquiry, answer, body } = interpretationSections(summary, detail, collectedBody);
+  const { lead, inquiry, answer, body, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
+    ? { inquiry_summary: item.summary, answer_summary: item.holding_points, full_text: item.collected_body }
+    : item);
   const dateStr = formatDecisionDate(item.decision_date);
   const pageUrl = `${SITE_URL}/interpretations/${encodeURIComponent(item.id)}`;
-  const showDetailNotice = Boolean(detail && detail !== summary);
   // 질의·회시 요약은 화면이 「수집 내용」「저장된 요약」으로 밝힌 글자다(AI 정리라는 표시가 없다).
   // 요약이라 원문으로는 내보내지 않고, 별도 수집 본문이 있을 때만 text_kind 를 원문으로 둔다.
   const exportMeta: ExportMeta = {
@@ -180,14 +177,14 @@ export default async function InterpretationDetailPage({
   };
 
   const copySource = {
-    docNumber: item.doc_number,
+    docNumber: exportMeta.caseNumber,
     date: item.decision_date,
     url: exportMeta.sourceUrl ?? pageUrl,
   };
   const leadHeading = '회시 첫 문장';
   const inquiryHeading = '질의·요약 (수집 내용)';
-  const answerHeading = '회시·판단 요약 (수집 내용)';
-  const bodyHeading = !inquiry && !answer && summary && detail ? '질의·회시 원문' : '별도로 확보한 수집 본문';
+  const answerHeading = answerExportTitle === '질의 요지' ? '질의·회시 요약 (수집 내용)' : '회시·판단 요약 (수집 내용)';
+  const bodyHeading = '별도로 확보한 수집 본문';
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -272,10 +269,10 @@ export default async function InterpretationDetailPage({
 
               {lead && (
                 <section className="editorial-summary">
-                  <h2 className="mb-2 flex items-center justify-between gap-2 text-sm font-bold" style={{ color: 'var(--color-accent-ink)' }}>
-                    {leadHeading}
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <h2 className="min-w-0 text-sm font-bold" style={{ color: 'var(--color-accent-ink)' }}>{leadHeading}</h2>
                     <BlockCopyButton heading={leadHeading} {...copySource} />
-                  </h2>
+                  </div>
                   <p data-testid="interp-lead" className="t-body" style={{ color: 'var(--color-text-primary)' }} {...exportAttrs('quote', leadHeading, false)}>
                     {lead}
                   </p>
@@ -302,10 +299,10 @@ export default async function InterpretationDetailPage({
 
             {inquiry && (
               <section className="editorial-evidence">
-                <h2 className="flex items-center justify-between gap-2 text-[15px] font-bold mb-3" style={{ color: 'var(--color-text-primary)' }}>
-                  {inquiryHeading}
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{inquiryHeading}</h2>
                   <BlockCopyButton heading={inquiryHeading} {...copySource} />
-                </h2>
+                </div>
                 <div
                   className="editorial-evidence-body"
                   {...exportAttrs('section summary', '질의 요지', false)}
@@ -317,13 +314,15 @@ export default async function InterpretationDetailPage({
 
             {answer && (
               <section className="editorial-evidence">
-                <h2 className="flex items-center justify-between gap-2 text-[15px] font-bold mb-3" style={{ color: 'var(--color-text-primary)' }}>
-                  {answerHeading}
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{answerHeading}</h2>
                   <BlockCopyButton heading={answerHeading} {...copySource} />
-                </h2>
+                </div>
                 <div
                   className="editorial-evidence-body"
-                  {...exportAttrs('section summary', '회시 요지', false)}
+                  {...(answerExportTitle
+                    ? exportAttrs('section summary', answerExportTitle, false)
+                    : { 'data-block-copy': '' })}
                 >
                   <CollectedSourceBody text={answer} anchorScope="interpretation-answer" />
                 </div>
@@ -331,10 +330,10 @@ export default async function InterpretationDetailPage({
             )}
 
             {body && <section className="editorial-evidence" id="collected-source-body">
-              <h2 className="flex items-center justify-between gap-2 text-[15px] font-bold mb-3">
-                {bodyHeading}
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <h2 className="min-w-0 text-[15px] font-bold">{bodyHeading}</h2>
                 <BlockCopyButton heading={bodyHeading} {...copySource} />
-              </h2>
+              </div>
               <div {...exportAttrs('section', '본문', false)}>
                 <CollectedSourceBody text={body} anchorScope="interpretation-body"/>
               </div>
