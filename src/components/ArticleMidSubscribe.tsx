@@ -1,4 +1,5 @@
 import SubscribeForm from './SubscribeForm';
+import SubscribeImpression from './SubscribeImpression';
 
 /**
  * 글 본문 **중간**에 놓는 구독 상자(#403). 띄우는 게 아니라 동선에 둔다 —
@@ -27,6 +28,9 @@ export default function ArticleMidSubscribe({ slug }: { slug: string }) {
         노동뉴스와 바뀐 법을 하루 한 번 정리해 보내 드립니다. 언제든 해지하실 수 있습니다.
       </p>
       <SubscribeForm source="article-mid" sourceSlug={slug} variant="compact" />
+      {/* 🔴 이 상자가 실제로 보인 횟수를 센다 — 분모가 없으면 자리별 비교가 불가능하다.
+          팝업은 뜨는 순간 세지만, 이 상자는 거기까지 읽은 사람만 보므로 분모가 다르다. */}
+      <SubscribeImpression source="article-mid" slug={slug} />
     </aside>
   );
 }
