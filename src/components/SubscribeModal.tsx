@@ -25,13 +25,33 @@ import { rememberSubscribePrompt, shouldShowSubscribePrompt } from '@/lib/subscr
 const DELAY_MS = 20_000;
 const SCROLL_AT = 0.4;
 const MUTED = ['/newsletter', '/subscribe', '/admin', '/hwp-editor'];
+// 🔴 데일리 브리핑 글에서는 팝업을 끈다(#403 투트랙). 그 글에는 본문 중간 상자가 들어가므로
+//    둘이 같은 화면에서 겹치면 자리별 숫자가 섞여 **어느 입구가 통했는지 못 가른다.**
+//    「읽는 걸 가리지 않는 입구」를 재는 쪽이 이 글들이다.
+const MUTED_PREFIX = ['/blog/daily-'];
+
+/** 팝업이 **떴다**를 GA4 에 한 번 남긴다 — 분모가 없으면 전환을 영영 못 잰다(2026-12-14).
+ *  가입(분자)은 DB 에 남지만 노출(분모)은 아무 데도 없었다. 1,000번 떠서 1명인지
+ *  10번 떠서 1명인지 구분이 안 되던 자리다. GA4 는 이미 붙어 있어 새로 깔 것이 없다. */
+function trackPromptShown(path: string): void {
+  try {
+    const gtag = (window as Window & { gtag?: (...a: unknown[]) => void }).gtag;
+    if (typeof gtag === 'function') {
+      gtag('event', 'subscribe_prompt_shown', { source: 'popup', page_path: path });
+    }
+  } catch {
+    // 계측 실패가 팝업을 막지 않는다
+  }
+}
 
 export default function SubscribeModal() {
   const pathname = usePathname();
   const [openFor, setOpenFor] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const muted = !pathname || MUTED.some((p) => pathname === p || pathname.startsWith(p + '/'));
+  const muted = !pathname
+    || MUTED.some((p) => pathname === p || pathname.startsWith(p + '/'))
+    || MUTED_PREFIX.some((p) => pathname.startsWith(p));
   if (openFor !== null && openFor !== pathname) setOpenFor(null);
   const open = !muted && openFor === pathname;
 
@@ -48,6 +68,7 @@ export default function SubscribeModal() {
     const fire = () => {
       if (done || !shouldShowSubscribePrompt()) return;
       done = true;
+      trackPromptShown(pathname);
       setOpenFor(pathname);
     };
 
