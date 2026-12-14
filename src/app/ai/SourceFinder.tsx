@@ -267,13 +267,13 @@ export default function SourceFinder() {
               {sameOthers !== null && (
                 <p className="mt-2 text-[15px]" style={{ color: 'var(--color-text-primary)' }}>
                   {sameOthers > 0
-                    ? <>이 질문과 비슷한 질문을 한 사람이 <strong>{sameOthers.toLocaleString('ko-KR')}명</strong> 더 있어요.</>
-                    : '이 질문은 여기서 처음 나왔어요.'}
+                    ? <>이 질문과 비슷한 질문을 한 사람이 <strong>{sameOthers.toLocaleString('ko-KR')}명</strong> 더 있습니다.</>
+                    : '이 질문은 여기서 처음 나왔습니다.'}
                 </p>
               )}
               {interpCount > 0 && (
                 <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--grey-700)' }}>
-                  비슷한 질문에 고용노동부가 답한 내용은 위 「행정해석」 {interpCount}건입니다. 회신일 당시 법 기준이라 지금과 다를 수 있어요.
+                  비슷한 질문에 고용노동부가 답한 내용은 위 「행정해석」 {interpCount}건입니다. 회신일 당시 법 기준이라 지금과 다를 수 있습니다.
                 </p>
               )}
               <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--grey-700)' }}>
@@ -281,7 +281,7 @@ export default function SourceFinder() {
                 <a href={MINWON_FASTCOUNSEL_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" style={{ color: 'var(--color-accent-ink)' }}>
                   빠른인터넷상담<ExternalLink size={12} className="ml-1 inline align-[-1px]" aria-hidden="true" /><span className="sr-only"> (고용노동부, 새 창)</span>
                 </a>
-                에서 다른 사람들의 상담도 직접 찾아볼 수 있어요.{minwonHint ? ` 검색창에 「${minwonHint}」를 넣어 보세요.` : ''}
+                에서 다른 사람들의 상담도 직접 찾아볼 수 있습니다.{minwonHint ? ` 검색창에 「${minwonHint}」를 넣어 보세요.` : ''}
               </p>
               <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
                 다른 사람의 질문 내용은 보여 주지 않고 숫자만 셉니다. 같은 사람은 한 번만 셉니다.
