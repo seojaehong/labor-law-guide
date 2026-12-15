@@ -309,7 +309,7 @@ export default async function InterpretationDetailPage({
                   className="editorial-evidence-body"
                   {...(answerExportTitle
                     ? exportAttrs('section summary', answerExportTitle, false)
-                    : { 'data-block-copy': '' })}
+                    : exportAttrs('quote', answerHeading, false))}
                 >
                   <CollectedSourceBody text={answer} anchorScope="interpretation-answer" />
                 </div>

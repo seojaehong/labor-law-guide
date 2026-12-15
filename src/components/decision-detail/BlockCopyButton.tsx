@@ -12,7 +12,7 @@ export default function BlockCopyButton(props: Props) {
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   async function copy(event: MouseEvent<HTMLButtonElement>) {
-    const el = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-export], [data-block-copy]');
+    const el = event.currentTarget.closest('section')?.querySelector<HTMLElement>('[data-export]');
     try {
       const text = el && blockCopyText(el);
       if (!text?.trim()) throw new Error('Empty interpretation block');
