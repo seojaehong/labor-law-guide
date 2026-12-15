@@ -157,7 +157,7 @@ export default async function InterpretationDetailPage({
 
   const related = await getRelatedInterpretations(item.id, item.keywords_matched);
   // 수집 글자에 남은 law_cite 주석을 걷어 낸 글자를 화면과 복사·내려받기에 함께 쓴다.
-  const { lead, inquiry, answer, body, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
+  const { inquiry, answer, body, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
     ? { inquiry_summary: item.summary, answer_summary: item.holding_points, full_text: item.collected_body }
     : item);
   const dateStr = formatDecisionDate(item.decision_date);
@@ -181,7 +181,6 @@ export default async function InterpretationDetailPage({
     date: item.decision_date,
     url: exportMeta.sourceUrl ?? pageUrl,
   };
-  const leadHeading = '회시 첫 문장';
   const inquiryHeading = '질의·요약 (수집 내용)';
   const answerHeading = answerExportTitle === '질의 요지' ? '질의·회시 요약 (수집 내용)' : '회시·판단 요약 (수집 내용)';
   const bodyHeading = '별도로 확보한 수집 본문';
@@ -266,18 +265,6 @@ export default async function InterpretationDetailPage({
               >
                 {item.title}
               </h1>
-
-              {lead && (
-                <section className="editorial-summary">
-                  <div className="mb-2 flex items-start justify-between gap-2">
-                    <h2 className="min-w-0 text-sm font-bold" style={{ color: 'var(--color-accent-ink)' }}>{leadHeading}</h2>
-                    <BlockCopyButton heading={leadHeading} {...copySource} />
-                  </div>
-                  <p data-testid="interp-lead" className="t-body" style={{ color: 'var(--color-text-primary)' }} {...exportAttrs('quote', leadHeading, false)}>
-                    {lead}
-                  </p>
-                </section>
-              )}
 
               <TagRow keywordsMatched={item.keywords_matched} />
             </header>
