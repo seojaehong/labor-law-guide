@@ -25,7 +25,8 @@ if os.path.exists(_env_path):
                 _k, _v = _line.split('=', 1)
                 os.environ.setdefault(_k.strip(), _v.strip())
 
-SUPABASE_URL = 'https://mewqgevgdgghhatqtuos.supabase.co'
+# 서울 리전 이전 때 GitHub 시크릿 SUPABASE_URL 로 바꿀 수 있게 한다. 비어 있으면 기존 싱가포르 프로젝트.
+SUPABASE_URL = os.environ.get('SUPABASE_URL') or 'https://mewqgevgdgghhatqtuos.supabase.co'
 SUPABASE_KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
 OPENAI_KEY = os.environ.get('OPENAI_API_KEY', '')
 
