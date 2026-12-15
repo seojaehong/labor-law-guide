@@ -26,6 +26,20 @@ const EXISTS = '이미 있는 파일은 덮어쓰지 않습니다. 다른 이름
 /** 한 파일 상한 — 91쪽 hwp·25MB hwpx 가 들어가게 넉넉히 */
 export const FILES_MAX_BYTES = 64 * 1024 * 1024;
 const MB = (n) => `${Math.round(n / 1024 / 1024)}MB`;
+/** doc_preview 결과에 그림으로 실을 쪽 — 앞쪽부터, 쪽 수(count)와 합계 바이트(약 900KB) 안에서. 넘친 쪽은 skipped */
+export const INLINE_IMAGE_BUDGET = 900 * 1024;
+export function pickInline(pages, count, budget = INLINE_IMAGE_BUDGET) {
+  const picked = [];
+  const skipped = [];
+  let used = 0;
+  for (const p of pages) {
+    if (picked.length >= count) break;
+    if (!p.png || used + p.png.length > budget) { skipped.push(p.page); continue; }
+    used += p.png.length;
+    picked.push(p);
+  }
+  return { picked, skipped };
+}
 /** 결과에서 몇 칸을 뺀 사본 */
 const omit = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 const sha256 = (u8) => crypto.createHash('sha256').update(u8).digest('hex');
@@ -193,12 +207,14 @@ export function registerFiles(server) {
       title: '문서 쪽 그림(PNG) 만들기',
       description:
         '쪽마다 PNG 를 새 파일로 쓴다(한 번에 20쪽까지). 한글(hwp·hwpx) = rhwp 조판, pdf = pdf.js, docx·pptx·xlsx = 이 PC 에 LibreOffice 가 있을 때 pdf 로 바꿔 그린다. ' +
+        '사용자가 대화 화면에서 문서 모양을 보고 싶어 하면 images 로 앞쪽 몇 쪽을 결과에 그림으로도 싣는다(기본 0 — 그림은 대화 기록·모델로 넘어가므로 필요할 때만). ' +
         `${FONT_NOTE} 그림 부품(@napi-rs/canvas)이 없으면 한글은 SVG 로만 쓴다. 파일은 고치지 않는다.`,
       inputSchema: {
         file: z.string().max(1000).describe('문서 경로'),
         pages: z.array(z.number().int().min(1).max(100_000)).max(20).optional().describe('쪽 번호(1부터, 비우면 앞 20쪽까지)'),
         scale: z.number().min(0.5).max(4).optional().describe('배율(기본 1.5)'),
         outDir: z.string().max(1000).optional().describe('그림 폴더(비우면 원본 옆 「이름.pages」)'),
+        images: z.number().int().min(0).max(4).optional().describe('결과에 PNG 그림으로도 실을 앞쪽 수(기본 0 = 파일만). 합쳐 약 900KB 까지'),
       },
       annotations: WRITES,
     },
@@ -218,7 +234,15 @@ export function registerFiles(server) {
         if (!writeNew(o, bytes)) return fail(`${EXISTS} (${o})`, { written: files });
         files.push(o);
       }
-      return text({ ok: true, file: f.path, kind: f.kind, via, pageCount: r.pageCount, files, ...(r.canvas ? {} : { warning: '그림 부품(@napi-rs/canvas)이 없어 SVG 로 썼습니다.' }), note: r.note });
+      const inline = pickInline(r.pages, a.images ?? 0);
+      const res = text({
+        ok: true, file: f.path, kind: f.kind, via, pageCount: r.pageCount, files,
+        ...(inline.picked.length ? { shownPages: inline.picked.map((p) => p.page) } : {}),
+        ...(inline.skipped.length ? { notShown: inline.skipped, notShownNote: '그림 예산(약 900KB)을 넘거나 PNG 가 아니어서 결과에 싣지 않은 쪽입니다. files 의 파일을 여세요.' } : {}),
+        ...(r.canvas ? {} : { warning: '그림 부품(@napi-rs/canvas)이 없어 SVG 로 썼습니다.' }), note: r.note,
+      });
+      for (const p of inline.picked) res.content.push({ type: 'image', data: Buffer.from(p.png).toString('base64'), mimeType: 'image/png' });
+      return res;
     },
   );
 
