@@ -1,0 +1,21 @@
+# /etc/systemd/system/law-proxy.service
+[Unit]
+Description=법제처 Open API 국내 중계 (k-labor 원격판용)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+EnvironmentFile=/etc/law-proxy.env
+# 레포 위치는 서버1의 실제 경로로 바꾼다
+WorkingDirectory=/home/ubuntu/labor-law-guide
+ExecStart=/usr/bin/env node tools/law-proxy/server.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

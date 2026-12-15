@@ -2,7 +2,8 @@
 // ★ OC(이용자 ID)는 env LAW_OC 에서 읽고, 없으면 ~/.claude/.env 의 LAW_OC= 줄을 본다. 기본값은 두지 않는다.
 //   값은 코드·README·응답 어디에도 쓰지 않는다(법제처 응답의 「법령상세링크」에도 OC 가 들어 있어 옮기지 않는다).
 // ★ 법제처는 해외 IP 와 등록하지 않은 IP·도메인을 막는다(응답: 「사용자 정보 검증에 실패하였습니다」).
-//   원격판은 국내 리전(Vercel icn1)에서 돌려야 한다.
+//   원격판(Vercel sin1)은 직접 부르지 않고 국내 고정 IP 중계(tools/law-proxy)를 거친다 — env LAW_PROXY_URL·LAW_PROXY_TOKEN.
+//   중계 방식에서는 OC 가 중계 서버에만 있다. 이 쪽은 OC 를 보내지도, 홈 폴더 .env 를 읽지도 않는다(261212).
 // 파서(parse*·articles·compare·versionAt)는 네트워크와 떼어 두었다 — tests/fixtures/laws/drf 의 고정 응답으로 시험한다.
 // 비교 방식은 scripts/laws/diff_law_versions.py 를 옮겼다: 두 판의 전문을 조문키 단위로 글자 비교한다.
 //   본문 API 의 「조문변경여부」는 새로 생긴 조문을 놓쳐서(2026-10-04 실측, 근로기준법 제44조의4) 쓰지 않는다.
@@ -16,10 +17,33 @@ const base = () => (process.env.LLG_DRF_BASE || DRF_BASE).replace(/\/+$/, '');
 
 export const DRF_SOURCE = '법제처 국가법령정보 Open API(시행일 법령)';
 
-/** OC — env LAW_OC, 없으면 ~/.claude/.env 의 LAW_OC 줄. 없으면 null(기본값 없음) */
+/** 국내 고정 IP 중계 — LAW_PROXY_URL(https, 끝 / 없이)과 LAW_PROXY_TOKEN 이 둘 다 있을 때만 켠다. 하나만 있으면 설정 오류 */
+export function lawProxy() {
+  const url = (process.env.LAW_PROXY_URL || '').trim().replace(/\/+$/, '');
+  const token = (process.env.LAW_PROXY_TOKEN || '').trim();
+  if (!url && !token) return null;
+  if (!url || !token) throw new DrfError('proxy-config', '법제처 중계 설정이 덜 됐습니다(LAW_PROXY_URL 과 LAW_PROXY_TOKEN 을 함께 넣어 주세요).');
+  let u;
+  try { u = new URL(url); } catch { throw new DrfError('proxy-config', '법제처 중계 주소(LAW_PROXY_URL)가 올바른 주소가 아닙니다.'); }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) {
+    throw new DrfError('proxy-config', '법제처 중계 주소(LAW_PROXY_URL)는 https 여야 합니다(토큰이 평문으로 나가지 않게).');
+  }
+  return { url, token };
+}
+
+/** 법제처를 부를 준비가 됐는가 — 중계가 켜졌거나 OC 가 있다 */
+export function lawReady() {
+  try { if (lawProxy()) return true; } catch { return false; }
+  return Boolean(lawOc());
+}
+
+/** OC — env LAW_OC, 없으면 ~/.claude/.env 의 LAW_OC 줄. 없으면 null(기본값 없음).
+ *  중계 설정(LAW_PROXY_URL)이 있으면 홈 폴더 파일은 보지 않는다 — 원격판에서 서버 홈 폴더를 읽지 않게 */
 export function lawOc() {
   const v = (process.env.LAW_OC || '').trim();
   if (v) return v;
+  if ((process.env.LAW_PROXY_URL || '').trim()) return null;
   try {
     for (const line of fs.readFileSync(path.join(os.homedir(), '.claude/.env'), 'utf8').split(/\r?\n/)) {
       const m = line.match(/^\s*LAW_OC\s*=\s*(.*)$/);
@@ -45,20 +69,33 @@ export const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 /** GET → JSON. 응답 바이트를 utf-8 로 직접 푼다(셸 파이프를 거치지 않는다). 빈 응답·연결 오류는 다시 시도한다.
  * law 묶음(lib/law-open.mjs)도 이것으로 부른다 */
 export async function getJson(endpoint, params, { oc, tries = 3, timeoutMs = 20_000 } = {}) {
-  const key = oc ?? lawOc();
-  if (!key) throw new DrfError('no-oc', NO_OC_MESSAGE);
-  const u = new URL(`${base()}/${endpoint}`);
-  for (const [k, v] of Object.entries({ OC: key, type: 'JSON', ...params })) if (v != null && v !== '') u.searchParams.set(k, String(v));
+  // 중계 방식: OC 를 싣지 않고 중계 서버에 토큰만 보낸다. 직접 부르라고 oc 를 넘긴 경우(시험)는 직접 부른다
+  const proxy = oc ? null : lawProxy();
+  const key = proxy ? null : oc ?? lawOc();
+  if (!proxy && !key) throw new DrfError('no-oc', NO_OC_MESSAGE);
+  if (!/^[A-Za-z]+\.do$/.test(endpoint)) throw new DrfError('endpoint', `법제처 요청 이름이 올바르지 않습니다: ${endpoint}`);
+  const u = new URL(proxy ? `${proxy.url}/DRF/${endpoint}` : `${base()}/${endpoint}`);
+  for (const [k, v] of Object.entries({ ...(key ? { OC: key } : {}), type: 'JSON', ...params })) {
+    if (k === 'OC' && proxy) continue;
+    if (v != null && v !== '') u.searchParams.set(k, String(v));
+  }
+  const init = proxy ? { headers: { authorization: `Bearer ${proxy.token}` } } : {};
+  const where = proxy ? '법제처 중계 서버' : '법제처';
   let last = null;
   for (let i = 0; i < tries; i++) {
     if (i) await new Promise((ok) => setTimeout(ok, 800 * i));
     let body;
     try {
-      const res = await fetch(u, { signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetch(u, { ...init, signal: AbortSignal.timeout(timeoutMs) });
       body = new TextDecoder('utf-8').decode(await res.arrayBuffer());
-      if (!res.ok) { last = new DrfError('http', `법제처 응답 ${res.status}`); continue; }
+      if (proxy && (res.status === 401 || res.status === 403)) throw new DrfError('proxy-auth', '법제처 중계 서버가 요청을 거절했습니다(LAW_PROXY_TOKEN 확인).');
+      if (proxy && res.status === 429) { last = new DrfError('proxy-limit', '법제처 중계 서버의 분당 한도를 넘었습니다. 잠시 뒤 다시 시도해 주세요.'); continue; }
+      if (!res.ok) { last = new DrfError('http', `${where} 응답 ${res.status}`); continue; }
     } catch (e) {
-      last = new DrfError('network', `법제처에 닿지 못했습니다(${e instanceof Error ? e.name : 'error'}). 국외 망에서는 법제처가 응답하지 않습니다.`);
+      if (e instanceof DrfError) throw e;
+      last = new DrfError('network', proxy
+        ? `법제처 중계 서버에 닿지 못했습니다(${e instanceof Error ? e.name : 'error'}).`
+        : `법제처에 닿지 못했습니다(${e instanceof Error ? e.name : 'error'}). 국외 망에서는 법제처가 응답하지 않습니다.`);
       continue;
     }
     if (!body.trim()) { last = new DrfError('empty', '법제처가 빈 응답을 줬습니다.'); continue; }
