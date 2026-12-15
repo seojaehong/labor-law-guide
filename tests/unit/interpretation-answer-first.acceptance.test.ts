@@ -170,8 +170,6 @@ function view(html: string) {
   const range = (from: number, to: number) =>
     visible(html.slice(from, to));
 
-  const lead = leads[0];
-
   return {
     html,
     tag,
@@ -184,10 +182,6 @@ function view(html: string) {
     body,
     range,
     text: content(doc),
-    before: lead ? range(0, start(lead)) : '',
-    rest: lead
-      ? visible(html.slice(0, start(lead)) + ' ' + html.slice(end(lead)))
-      : content(doc),
   };
 }
 
@@ -213,38 +207,6 @@ function inOrder(s: string, ...parts: string[]): void {
     expect(index, needle).toBeGreaterThanOrEqual(cursor);
     cursor = index + needle.length;
   }
-}
-
-function expectLead(v: View, expected: string): void {
-  expect(v.leads).toHaveLength(1);
-
-  const lead = v.leads[0]!;
-  const quotes = v.quotes.filter(q =>
-    contains(lead, q) || contains(q, lead),
-  );
-
-  expect(quotes).toHaveLength(1);
-
-  const quote = quotes[0]!;
-
-  expect(v.closed(lead)).toBe(false);
-  expect(v.closed(quote)).toBe(false);
-  expect(content(quote)).toBe(space(expected));
-
-  expect(v.sections.some(section =>
-    contains(section, quote) || contains(quote, section),
-  )).toBe(false);
-
-  expect(v.range(0, end(lead))).toContain('회시 첫 문장');
-}
-
-function expectNoLead(v: View): void {
-  expect(v.leads).toHaveLength(0);
-  expect(v.quotes).toHaveLength(0);
-  expect(v.text).not.toContain('회시 첫 문장');
-  expect(v.tag('button').some(button =>
-    attr(button, 'aria-label') === '회시 첫 문장 복사',
-  )).toBe(false);
 }
 
 function sourceLines(row: Row): string[] {
@@ -289,38 +251,37 @@ function expectSections(
 function blockButtons(v: View): Element[] {
   return v.tag('button').filter(button => {
     const label = attr(button, 'aria-label');
-    return label !== undefined && label.endsWith(' 복사');
+
+    return content(button) === '복사' ||
+      (
+        label !== undefined &&
+        label.endsWith(' 복사') &&
+        !['전문 복사', '요지 복사', '인용 형식 복사', '선택 복사']
+          .includes(label)
+      );
   });
 }
 
-function expectCopyButtons(
-  v: View,
-  expectedSectionCount: number,
-  hasLead: boolean,
-): void {
+function expectCopyButtons(v: View): void {
+  const sections = v.sections.filter(section => !v.closed(section));
   const buttons = blockButtons(v);
-  const expectedCount = expectedSectionCount + Number(hasLead);
 
-  expect(v.sections).toHaveLength(expectedSectionCount);
-  expect(v.leads).toHaveLength(Number(hasLead));
-  expect(buttons).toHaveLength(expectedCount);
+  expect(sections.length).toBeGreaterThan(0);
+  expect(buttons).toHaveLength(sections.length);
 
-  const labels = buttons.map(button => attr(button, 'aria-label')!);
+  const labels = buttons.map(button => attr(button, 'aria-label'));
 
-  expect(new Set(labels).size).toBe(expectedCount);
+  expect(new Set(labels).size).toBe(sections.length);
 
   for (const button of buttons) {
     expect(content(button)).toBe('복사');
     expect(v.closed(button)).toBe(false);
+    expect(attr(button, 'aria-label')).toMatch(/^.+ 복사$/u);
   }
 
-  expect(labels.filter(label => label === '회시 첫 문장 복사'))
-    .toHaveLength(Number(hasLead));
-
-  for (const [i, section] of v.sections.entries()) {
-    const previous = i > 0 ? end(v.sections[i - 1]!) : 0;
+  for (const [i, section] of sections.entries()) {
+    const previous = i > 0 ? end(sections[i - 1]!) : 0;
     const candidates = buttons.filter(button =>
-      attr(button, 'aria-label') !== '회시 첫 문장 복사' &&
       start(button) >= previous &&
       end(button) <= start(section),
     );
@@ -433,10 +394,6 @@ const firstF1 = first(
   f1.holding_points.split('【회 시】')[1]!.trim(),
 ).slice(3);
 
-const firstF2 = space(
-  f2.holding_points.split('【회 시】')[1]!.trim().split('함.')[0]! + '함.',
-);
-
 const firstF3 = f3.summary.split('[회답] ')[1]!.split('있음.')[0]! + '있음.';
 const firstF4 = first(f4.holding_points);
 
@@ -447,130 +404,160 @@ const questionRole = ['section summary', '질의 요지'] as const;
 const answerRole = ['section summary', '회시 요지'] as const;
 const fullRole = ['section', '본문'] as const;
 
-describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
-  it('B1 확실한 첫 문장만 원문 그대로 인용 가능한 lead로 표시한다', async () => {
-    for (const [row, expected] of [
-      [f1, firstF1],
-      [f2, firstF2],
-      [f3, firstF3],
-      [f4, firstF4],
-    ] as const) {
-      expectLead(await inspect(row), expected);
-    }
+let master: typeof InterpretationDetailPage | undefined;
 
-    const answer = '해당 근로자에게는 약정한 유급휴일의 임금을 지급합니다.';
+async function loadMaster() {
+  const dir = 'app/interpretations/[id]';
+  const name = `${dir}/qa-master-${randomUUID()}.tsx`;
+  const file = resolve('src', name);
+  const source = execFileSync('git', [
+    'show',
+    `bdd38fdd:src/${dir}/page.tsx`,
+  ]);
 
-    for (const marker of [
-      '【회 시】',
-      '【회시】',
-      '【회 답】',
-      '[회답]',
-      '[ 회 시 ]',
-      '【회시1】',
-    ]) {
-      const row = {
-        ...f1,
-        summary: '별도로 확인할 질의 내용입니다.',
-        holding_points: `【질의】\n질의 원문을 보존합니다.\n  ${marker}\n${answer} 다음 문장입니다.`,
-      };
+  writeFileSync(file, source, { flag: 'wx' });
 
-      expectLead(await inspect(row), answer);
-    }
+  try {
+    return (await vi.importActual<{
+      default: typeof InterpretationDetailPage;
+    }>(`@/${name}`)).default;
+  } finally {
+    unlinkSync(file);
+  }
+}
 
-    for (const suffix of ['다.', '음.', '임.', '함.', '됨.', '요.']) {
-      const sentence = '이번 요청에 대한 회시의 결론을 충분히 설명한' + suffix;
+async function inspectMaster(row: Row): Promise<View> {
+  master ??= await loadMaster();
+  active = row;
 
-      const row = {
-        ...f5,
-        answer_summary: `${sentence} 둘째 문장은 포함하지 않습니다.`,
-        full_text: '',
-      };
+  return view(renderToStaticMarkup(await master({
+    params: Promise.resolve({ id: row.id }),
+  })));
+}
 
-      expectLead(await inspect(row), sentence);
-    }
+function node(n: Node): ExportNode {
+  if ('value' in n) {
+    return {
+      nodeType: 3,
+      nodeName: '#text',
+      nodeValue: n.value,
+      childNodes: [],
+    };
+  }
 
-    for (const marker of ['1.', '가.', '○', '-', '①']) {
-      const row = {
-        ...f5,
-        answer_summary: `${marker} ${answer}\n둘째 문장입니다.`,
-        full_text: '',
-      };
+  if (!('tagName' in n)) {
+    return {
+      nodeType: 8,
+      nodeName: '#comment',
+      nodeValue: null,
+      childNodes: [],
+    };
+  }
 
-      expectLead(await inspect(row), answer);
-    }
+  return {
+    nodeType: 1,
+    nodeName: n.tagName.toUpperCase(),
+    nodeValue: null,
+    childNodes: n.childNodes.map(node),
+    getAttribute: key => attr(n, key) ?? null,
+  };
+}
 
-    const nineteen = '가'.repeat(17) + '다.';
-    const twenty = '가'.repeat(18) + '다.';
-
-    expect(nineteen).toHaveLength(19);
-    expect(twenty).toHaveLength(20);
-
-    expectNoLead(await inspect({
-      ...f4,
-      holding_points: nineteen,
+function blocks(v: View, omit?: Element) {
+  return v.elements
+    .filter(e => e !== omit && role(e) !== undefined && !v.closed(e))
+    .map(e => ({
+      title: heading(e) ?? '',
+      roles: role(e)!.split(/\s+/u),
+      isAi: attr(e, 'data-export-ai') === 'true',
+      text: collectNodeText(node(e)),
     }));
+}
 
-    expectLead(await inspect({
-      ...f4,
-      holding_points: twenty,
-    }), twenty);
+function output(row: Row, parts: ReturnType<typeof blocks>) {
+  const meta: ExportMeta = {
+    id: row.id,
+    kind: 'interpretation',
+    title: row.title,
+    court: '고용노동부',
+    date: row.decision_date,
+    sourceUrl: row.url,
+    caseNumber: 'case_number' in row
+      ? row.case_number
+      : row.doc_number,
+    pageUrl: expectedSearch(row).metadata.alternates.canonical,
+    textKind: '원문',
+  };
 
-    for (const answer_summary of [
-      '',
-      '마침표 없이 계속 이어지는 회시 원문의 불완전한 문장',
-      '짧습니다.',
-      '해당 근로자의 근무 조건 및 임금에 대하여',
-      '해당 근로자의 계약 변경 절차 및 임금 관련',
-    ]) {
-      expectNoLead(await inspect({
-        ...f5,
-        answer_summary,
-        full_text: '',
-      }));
-    }
+  const split = splitExportBlocks(parts);
+  const { sections, summary, summaryOnly } = split;
 
-    const withoutBoundary = {
-      ...f5,
-      answer_summary: '이 사업장에 적용하는 별도의 기준이 있습니다.다음',
-      full_text: '',
-    };
+  const md = toMarkdown(
+    meta,
+    sections,
+    summaryOnly,
+    new Date('2026-12-14T00:00:00Z'),
+  );
 
-    expectNoLead(await inspect(withoutBoundary));
-  });
+  const jsonl = toJsonl(meta, sections, summary);
+  const copy = summary ? buildSummaryText(meta, summary) : null;
 
-  it('B2 제목 아래 lead가 전문 복사 단추와 본문보다 먼저 나온다', async () => {
-    const molab = {
-      ...f5,
-      answer_summary: '해당 근로자는 실제로 제공한 근로에 대한 임금을 받습니다.',
-      full_text: '',
-    };
+  return { parts, split, md, jsonl, copy };
+}
 
-    for (const row of [f1, f3, f4, molab]) {
+async function expectMasterExport(
+  row: Row,
+  current: View,
+  omitQuestion = false,
+): Promise<void> {
+  const base = await inspectMaster(row);
+  let omit: Element | undefined;
+
+  if (omitQuestion) {
+    expect('summary' in row, row.id).toBe(true);
+
+    const questions = base.sections.filter(e =>
+      heading(e) === questionRole[1],
+    );
+
+    const answers = base.sections.filter(e =>
+      heading(e) === answerRole[1],
+    );
+
+    expect(questions, row.id).toHaveLength(1);
+    expect(answers, row.id).toHaveLength(1);
+
+    expect(current.sections.some(e =>
+      heading(e) === questionRole[1],
+    ), row.id).toBe(false);
+
+    expect(current.sections.filter(e =>
+      heading(e) === answerRole[1] && !current.closed(e),
+    ), row.id).toHaveLength(1);
+
+    omit = questions[0]!;
+  }
+
+  const expected = output(row, blocks(base, omit));
+  const actual = output(row, blocks(current));
+
+  expect.soft(actual.parts, row.id).toStrictEqual(expected.parts);
+  expect.soft(actual.split, row.id).toStrictEqual(expected.split);
+  expect.soft(actual.md, row.id).toBe(expected.md);
+  expect.soft(actual.jsonl, row.id).toBe(expected.jsonl);
+  expect.soft(actual.copy, row.id).toBe(expected.copy);
+}
+
+describe('행정해석 상세 · 블록 복사 v4', () => {
+  it('L1 고정 자료 7행 모두 회시 첫 문장 요소와 폐기한 두 제목을 표시하지 않는다', async () => {
+    expect(rows).toHaveLength(7);
+
+    for (const row of rows) {
       const v = await inspect(row);
 
-      expect(v.tag('h1')).toHaveLength(1);
-      expect(v.leads).toHaveLength(1);
-      expect(v.sections.length).toBeGreaterThan(0);
-
-      const title = v.tag('h1')[0]!;
-      const lead = v.leads[0]!;
-      const copy = v.tag('button').find(button =>
-        content(button).includes('전문 복사'),
-      );
-
-      expect(content(title)).toContain(row.title);
-      expect(copy).toBeDefined();
-      expect(end(title)).toBeLessThanOrEqual(start(lead));
-      expect(end(lead)).toBeLessThanOrEqual(start(copy!));
-      expect(end(lead)).toBeLessThanOrEqual(start(v.sections[0]!));
-
-      const intervening = v.elements.filter(e =>
-        start(e) >= end(title) &&
-        end(e) <= start(lead) &&
-        (e.tagName === 'details' || role(e)?.includes('section')),
-      );
-
-      expect(intervening).toHaveLength(0);
+      expect.soft(v.leads, row.id).toHaveLength(0);
+      expect.soft(v.text, row.id).not.toContain('회시 첫 문장');
+      expect.soft(v.text, row.id).not.toContain('노동부 답변 요지');
     }
   });
 
@@ -578,42 +565,93 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
     const admin = await inspect(f1);
 
     expectSections(admin, [answerRole]);
-    once(admin.rest, questionF1);
+    once(admin.text, questionF1);
     expect(admin.body).toContain(questionF1);
     expect(admin.body).toContain(firstF1);
     expect(admin.body).toContain('【질 의】');
     expect(admin.body).toContain('【회 시】');
 
-    const molab = await inspect(f5);
+    for (const row of [f5, bonus]) {
+      const molab = await inspect(row);
 
-    expectSections(molab, [fullRole]);
-    expect(molab.text).toContain('질의·회시 원문');
-    expect(molab.body).toContain(space(f5.inquiry_summary));
-    expect(molab.body).toContain(space(f5.answer_summary));
+      expectSections(molab, [questionRole, answerRole, fullRole]);
+
+      expect(content(molab.sections[0]!))
+        .toContain(space(row.inquiry_summary));
+      expect(content(molab.sections[1]!))
+        .toContain(space(row.answer_summary));
+      expect(content(molab.sections[2]!))
+        .toContain(space(row.full_text));
+
+      await expectMasterExport(row, molab);
+    }
 
     const shared = '회사의 별도 지급 기준에 따른 임금의 처리 여부';
     const tail = '\n---\n> [원문 링크](https://example.org/source)';
 
-    for (const row of [
-      {
-        ...f4,
-        summary: shared + tail,
-        holding_points: `앞 문단\n${shared.replace('별도 지급', '별도   지급')}\n뒷 문단`,
-      },
-      {
-        ...f4,
-        summary: `앞 문단\n${shared}\n뒷 문단`,
-        holding_points: shared + tail,
-      },
-    ]) {
-      const v = await inspect(row);
+    const containedQuestion = {
+      ...f4,
+      summary: shared + tail,
+      holding_points: `앞 문단\n${shared.replace('별도 지급', '별도   지급')}\n뒷 문단`,
+    };
 
-      expect(v.sections).toHaveLength(1);
-      expect(v.body).toContain(shared);
-      expect(v.body).toContain('앞 문단');
-      expect(v.body).toContain('뒷 문단');
-      once(v.rest, shared);
-    }
+    const hidden = await inspect(containedQuestion);
+
+    expectSections(hidden, [answerRole]);
+    once(hidden.body, shared);
+    inOrder(hidden.body, '앞 문단', shared, '뒷 문단');
+
+    await expectMasterExport(containedQuestion, hidden, true);
+
+    const containedAnswer = {
+      ...f4,
+      summary: `앞 문단\n${shared}\n뒷 문단`,
+      holding_points: shared + tail,
+    };
+
+    const kept = await inspect(containedAnswer);
+
+    expectSections(kept, [questionRole, answerRole]);
+    expect(content(kept.sections[0]!)).toContain(space(containedAnswer.summary));
+    expect(content(kept.sections[1]!)).toContain(shared);
+
+    await expectMasterExport(containedAnswer, kept);
+
+    const renderedQuestion = {
+      ...f4,
+      summary: '<div>지급 조건 &amp; 신청 절차를 확인합니다.</div>',
+      holding_points: [
+        '<div>앞 문단</div>',
+        '<div>지급 조건 &#38; 신청 절차를 확인합니다.</div>',
+        '<div>뒷 문단</div>',
+      ].join('\n'),
+    };
+
+    const rendered = await inspect(renderedQuestion);
+
+    expectSections(rendered, [answerRole]);
+    inOrder(
+      rendered.body,
+      '앞 문단',
+      '지급 조건 & 신청 절차를 확인합니다.',
+      '뒷 문단',
+    );
+
+    const commentOnly = {
+      ...f4,
+      summary: shared,
+      holding_points: [
+        '<div>별도 회시의 첫 문단입니다.</div>',
+        `<!-- ${shared} -->`,
+        '<div>별도 회시의 마지막 문단입니다.</div>',
+      ].join('\n'),
+    };
+
+    const comment = await inspect(commentOnly);
+
+    expectSections(comment, [questionRole, answerRole]);
+    expect(content(comment.sections[0]!)).toContain(shared);
+    expect(content(comment.sections[1]!)).not.toContain(shared);
 
     const partial = {
       ...f5,
@@ -625,9 +663,12 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     const v = await inspect(partial);
 
-    expectSections(v, [answerRole, fullRole]);
-    expect(v.body).toContain(partial.answer_summary);
-    expect(v.body).toContain(space(partial.full_text));
+    expectSections(v, [questionRole, answerRole, fullRole]);
+    expect(content(v.sections[0]!)).toContain(partial.inquiry_summary);
+    expect(content(v.sections[1]!)).toContain(partial.answer_summary);
+    expect(content(v.sections[2]!)).toContain(space(partial.full_text));
+
+    await expectMasterExport(partial, v);
   });
 
   it('B4 모든 원천 칸의 글자 있는 10자 이상 줄을 보존하고 역슬래시를 새로 넣지 않는다', async () => {
@@ -671,9 +712,11 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     const cases = [
       [f1, [answerRole]],
-      [f3, [questionRole]],
+      [f2, [answerRole]],
       [f4, [questionRole, answerRole]],
-      [f5, [fullRole]],
+      [f5, [questionRole, answerRole, fullRole]],
+      [bonus, [questionRole, answerRole, fullRole]],
+      [numbered, [answerRole]],
       [distinctMolab, [questionRole, answerRole, fullRole]],
     ] as const;
 
@@ -686,14 +729,31 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
         expect(attr(section, 'data-export-ai')).toBe('false');
       }
 
-      for (const quote of v.quotes) {
-        expect(role(quote)).toBe('quote');
-        expect(v.closed(quote)).toBe(false);
-        expect(v.sections.some(section =>
-          contains(section, quote) || contains(quote, section),
-        )).toBe(false);
-      }
+      const answers = v.sections.filter(e =>
+        heading(e) === answerRole[1] && !v.closed(e),
+      );
+
+      expect(answers, row.id).toHaveLength(1);
+
+      await expectMasterExport(
+        row,
+        v,
+        row === f1 || row === f2 || row === numbered,
+      );
     }
+
+    const linkOnly = await inspect(f3);
+    const base = await inspectMaster(f3);
+
+    expect(linkOnly.sections.map(e => [role(e), heading(e)]))
+      .toEqual(base.sections.map(e => [role(e), heading(e)]));
+
+    for (const section of linkOnly.sections) {
+      expect(linkOnly.closed(section)).toBe(false);
+      expect(attr(section, 'data-export-ai')).toBe('false');
+    }
+
+    await expectMasterExport(f3, linkOnly);
 
     const v = await inspect(distinctMolab);
     const full = v.sections.find(e => heading(e) === '본문');
@@ -737,14 +797,45 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
       if (answer && answer !== summary) required.push(notices[1]);
       if ('full_text' in row && row.full_text) required.push(notices[2]);
 
+      expect(v.tag('h1'), row.id).toHaveLength(1);
       expect(v.sections.length, row.id).toBeGreaterThan(0);
 
+      const title = v.tag('h1')[0]!;
       const firstSection = v.sections[0]!;
-      const afterLead = v.leads[0] ? end(v.leads[0]) : 0;
-      const area = v.range(afterLead, start(firstSection));
+      const afterTitle = end(title);
+      const beforeBody = start(firstSection);
+
+      expect(afterTitle, row.id).toBeLessThan(beforeBody);
+
+      const area = v.range(afterTitle, beforeBody);
 
       expect(area, row.id).toContain(shortNotice);
       once(v.text, shortNotice);
+
+      const closedDetails = v.details.filter(d =>
+        attr(d, 'open') === undefined &&
+        start(d) >= afterTitle &&
+        end(d) <= beforeBody,
+      );
+
+      let publicArea = v.html.slice(afterTitle, beforeBody);
+
+      for (const detail of closedDetails.filter(d =>
+        !closedDetails.some(other => other !== d && contains(other, d)),
+      ).sort((a, b) => start(b) - start(a))) {
+        const from = start(detail) - afterTitle;
+        const to = end(detail) - afterTitle;
+        const summaryElement = v.tag('summary').find(e => contains(detail, e));
+        const summaryText = summaryElement
+          ? v.html.slice(start(summaryElement), end(summaryElement))
+          : '';
+
+        publicArea = publicArea.slice(0, from)
+          + summaryText
+          + publicArea.slice(to);
+      }
+
+      expect(visible(publicArea), row.id).toContain(shortNotice);
 
       for (const notice of required) {
         const locations = v.details.filter(d =>
@@ -755,16 +846,11 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
           .toBeGreaterThan(0);
 
         expect(locations.some(d =>
-          start(d) >= afterLead &&
-          end(d) <= start(firstSection),
+          start(d) >= afterTitle &&
+          end(d) <= beforeBody,
         ), row.id + ' ' + notice).toBe(true);
 
         expect(v.html, row.id).toContain(notice);
-      }
-
-      if (v.leads.length > 0) {
-        expect(v.before, row.id)
-          .not.toMatch(/수집 내용|HTML|구획|\.jsonl|내려받기/u);
       }
 
       if (!answer || answer === summary) {
@@ -779,14 +865,14 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
   it('B7 blockMarkdown의 모든 형식 글자와 보이는 블록별 복사 단추를 검사한다', async () => {
     expect(blockMarkdown({
-      heading: '회시 첫 문장',
-      text: ' \n  회시의 첫 문장입니다. \t\n ',
+      heading: '회시 요지',
+      text: ' \n  회시의 원문입니다. \t\n ',
       docNumber: '근로복지과-2485',
       date: '2013-07-17',
       url: 'https://example.org/source?id=1&kind=admin',
     })).toBe(
-      '### 회시 첫 문장\n\n'
-      + '회시의 첫 문장입니다.\n\n'
+      '### 회시 요지\n\n'
+      + '회시의 원문입니다.\n\n'
       + '> 출처: 근로복지과-2485 (2013-07-17) · https://example.org/source?id=1&kind=admin',
     );
 
@@ -827,13 +913,13 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
     );
 
     expect(blockMarkdown({
-      heading: '질의·회시 원문',
+      heading: '본문',
       text: ' \t\n ',
       docNumber: '',
       date: '',
       url: 'https://example.org/empty',
     })).toBe(
-      '### 질의·회시 원문\n\n\n\n> 출처:  · https://example.org/empty',
+      '### 본문\n\n\n\n> 출처:  · https://example.org/empty',
     );
 
     const distinct = {
@@ -848,18 +934,28 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
       holding_points: '',
     };
 
-    expectCopyButtons(await inspect(f1), 1, true);
-    expectCopyButtons(await inspect(f4), 2, true);
-    expectCopyButtons(await inspect(distinct), 3, true);
-    expectCopyButtons(await inspect(noAnswer), 1, false);
+    for (const row of [...rows, distinct, noAnswer]) {
+      const v = await inspect(row);
 
+      expectCopyButtons(v);
+
+      for (const section of v.sections.filter(e => !v.closed(e))) {
+        const el = node(section);
+
+        expect.soft(blockCopyText(el), row.id + ' ' + heading(section))
+          .toBe(collectNodeText(el));
+      }
+    }
+
+    const admin = await inspect(f1);
+    const separate = await inspect(f4);
     const duplicate = await inspect(f5);
+    const single = await inspect(noAnswer);
 
-    expectCopyButtons(duplicate, 1, false);
-
-    expect(blockButtons(duplicate).map(button =>
-      attr(button, 'aria-label'),
-    )).toEqual(['질의·회시 원문 복사']);
+    expect(blockButtons(admin)).toHaveLength(1);
+    expect(blockButtons(separate)).toHaveLength(2);
+    expect(blockButtons(duplicate)).toHaveLength(3);
+    expect(blockButtons(single)).toHaveLength(1);
   });
 
   it('B8 admin과 molab의 메타데이터 및 JSON-LD 객체 전체를 기준판과 동일하게 유지한다', async () => {
@@ -902,48 +998,61 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
   });
 
   it('E1 molab의 동일 질의와 회시를 각각 본문에 한 번만 표시한다', async () => {
-    const v = await inspect(f5);
+    for (const row of [f5, bonus]) {
+      const v = await inspect(row);
 
-    expectSections(v, [fullRole]);
+      expectSections(v, [questionRole, answerRole, fullRole]);
 
-    once(v.rest, f5.inquiry_summary);
-    once(v.rest, f5.answer_summary);
-    once(v.body, f5.inquiry_summary);
-    once(v.body, f5.answer_summary);
+      const inquiry = content(v.sections[0]!);
+      const answer = content(v.sections[1]!);
+      const full = content(v.sections[2]!);
 
-    expect(v.body).toContain('[질의요지]');
-    expect(v.body).toContain('[회답]');
-    expect(v.text).toContain('질의·회시 원문');
+      once(inquiry, row.inquiry_summary);
+      once(answer, row.answer_summary);
+      once(full, row.inquiry_summary);
+      once(full, row.answer_summary);
+
+      expect(full).toContain('[질의요지]');
+      expect(full).toContain('[회답]');
+      expect(full).toContain(space(row.full_text));
+
+      await expectMasterExport(row, v);
+    }
   });
+
   it('E2 1500자에서 잘린 질의 요약을 숨기고 잘린 뒤 원문까지 보존한다', async () => {
+    expect(f2.summary).toHaveLength(1500);
     expect(space(f2.holding_points.split('【질 의】')[1]!).startsWith(space(f2.summary))).toBe(true);
 
     const v = await inspect(f2);
 
     expectSections(v, [answerRole]);
 
-    once(v.rest, questionF2);
+    once(v.text, questionF2);
 
     expect(v.body).toContain('사례5');
     expect(v.body).toContain('사례6');
     expect(v.body).toContain('제14조의2(지참 및 무단조퇴의 영향)');
     expect(v.body).toContain('근로시간면제자로 지정되지 않은 비전임');
     expect(v.body).toContain('【회 시】');
-
-    expectLead(v, firstF2);
   });
-
 
   it('E3 summary 안의 회답을 찾아 원래 한 칸을 그대로 유지한다', async () => {
     const v = await inspect(f3);
+    const questions = v.sections.filter(e =>
+      heading(e) === questionRole[1],
+    );
 
-    expectLead(v, firstF3);
-    expectSections(v, [questionRole]);
+    expect(questions).toHaveLength(1);
+    expect(role(questions[0]!)).toBe(questionRole[0]);
+    expect(v.closed(questions[0]!)).toBe(false);
 
-    expect(v.body).toContain(space(f3.summary));
+    const inquiry = content(questions[0]!);
+
+    expect(inquiry).toContain(space(f3.summary));
 
     inOrder(
-      v.body,
+      inquiry,
       '[질의]',
       '선로의 유지보수 업무를 행하는',
       '[회답]',
@@ -951,13 +1060,13 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
       '따라서 귀사무소가 행하는',
     );
 
-    expect(v.body).not.toContain('원문 링크');
+    await expectMasterExport(f3, v);
   });
 
   it('E4 번호 붙은 질의와 회시의 원래 순서를 유지하고 첫 회시만 lead로 표시한다', async () => {
     const v = await inspect(numbered);
 
-    expect(v.sections).toHaveLength(1);
+    expectSections(v, [answerRole]);
 
     inOrder(
       v.body,
@@ -999,58 +1108,14 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     const synthetic = await inspect(row);
 
-    expectLead(synthetic, answer);
+    expectSections(synthetic, [questionRole, answerRole]);
 
     const answerBlock = synthetic.sections.find(e =>
-      content(e).includes('【회시1】'),
+      heading(e) === answerRole[1],
     );
 
     expect(answerBlock).toBeDefined();
     expect(content(answerBlock!)).toContain(space(row.holding_points));
-  });
-
-  it('E5 마침표 없는 문장과 다음 동그라미를 임의의 문장 끝으로 인정하지 않는다', async () => {
-    const v = await inspect(bonus);
-
-    expectNoLead(v);
-
-    expect(v.body).toContain('임금성을 인정할 수 있을 것임○ 그러나');
-    expect(v.body).toContain('임금으로 볼 수는 없는 것으로 봄이 타당하다고 사료됨');
-
-    const row = {
-      ...f5,
-      answer_summary: '○ 해당 근로자에게 적용할 수 있을 것임○ 그러나 별도 검토 필요',
-      full_text: '',
-    };
-
-    expectNoLead(await inspect(row));
-
-    const noSpace = {
-      ...f5,
-      answer_summary: '○ 해당 근로자에게 이 규정을 적용할 수 있음.○ 다음 설명',
-      full_text: '',
-    };
-
-    expectNoLead(await inspect(noSpace));
-    expectNoLead(await inspect(f5));
-  });
-
-  it('E6 첫 번호는 lead에서만 제거하고 회시 본문 내용은 유지한다', async () => {
-    const sentence = '근로자의 근무 조건에 따라 지급 여부를 판단합니다.';
-
-    const row = {
-      ...f4,
-      holding_points: `1. ${sentence}\n2. 추가 판단 기준은 별도로 확인합니다.`,
-    };
-
-    const v = await inspect(row);
-
-    expectLead(v, sentence);
-
-    expect(content(v.quotes[0]!)).not.toMatch(/^1\./u);
-    expect(v.body).toContain(sentence);
-    expect(v.body).toContain('추가 판단 기준은 별도로 확인합니다.');
-    expect(v.body).not.toContain('1\\.');
   });
 
   it('E7 회시가 비면 오류 없이 질의만 표시하고 lead를 만들지 않는다', async () => {
@@ -1069,7 +1134,6 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
     for (const row of cases) {
       const v = await inspect(row);
 
-      expectNoLead(v);
       expectSections(v, [questionRole]);
 
       const inquiry = 'summary' in row ? row.summary : row.inquiry_summary;
@@ -1104,8 +1168,6 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     expect(content(v.sections[0]!)).toContain(space(inquiry));
     expect(content(v.sections[1]!)).toContain(space(answer));
-
-    expectLead(v, first(answer));
   });
 
   it('E9 160자를 넘고 300자 이하인 첫 문장을 말줄임 없이 전부 보여 준다', async () => {
@@ -1120,30 +1182,30 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     const v = await inspect(row);
 
-    expectLead(v, sentence);
-    expect(content(v.quotes[0]!)).not.toContain('…');
+    expectSections(v, [questionRole, answerRole]);
+    expect(content(v.sections[1]!)).toContain(row.holding_points);
+    expect(content(v.sections[1]!)).not.toContain('…');
     expect(v.body).toContain('다음 문장은 별도로 남겨 둡니다.');
 
     expect(firstF4.length).toBeGreaterThan(160);
     expect(firstF4.length).toBeLessThanOrEqual(300);
 
-    expectLead(await inspect(f4), firstF4);
+    const original = await inspect(f4);
+
+    expectSections(original, [questionRole, answerRole]);
+    expect(content(original.sections[1]!)).toContain(firstF4);
+    expect(content(original.sections[1]!)).toContain(space(f4.holding_points));
   });
 
   it('E10 맨 끝의 원문 링크 전용 줄과 구분선을 본문에서 제거한다', async () => {
     for (const row of [f1, f3, numbered]) {
       const v = await inspect(row);
 
-      expect(v.body, row.id).not.toContain('원문 링크');
-      expect(v.body, row.id).not.toContain('https://ilabor.co.kr/');
-      expect(v.body, row.id).not.toContain('---');
-
-      for (const section of v.sections) {
-        const html = v.html.slice(start(section), end(section));
-
-        expect(html, row.id).not.toMatch(/<hr\b/i);
-        expect(html, row.id).not.toContain('https://ilabor.co.kr/');
-      }
+      await expectMasterExport(
+        row,
+        v,
+        row === f1 || row === numbered,
+      );
     }
 
     const row = {
@@ -1157,26 +1219,11 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     const v = await inspect(row);
 
-    expect(v.body).toContain('회시 원문의 마지막 문장은 반드시 보존합니다.');
-    expect(v.body).not.toContain('원문 링크');
-    expect(v.body).not.toContain('---');
-  });
+    expectSections(v, [questionRole, answerRole]);
+    expect(content(v.sections[1]!))
+      .toContain('회시 원문의 마지막 문장은 반드시 보존합니다.');
 
-  it('E11 질의 문장 중간의 [회답]을 머리표로 오인하지 않는다', async () => {
-    const inquiry = '신청서의 [회답] 지급 가능합니다. 문구가 맞나요?';
-
-    const row = {
-      ...f4,
-      summary: inquiry,
-      holding_points: '',
-    };
-
-    const v = await inspect(row);
-
-    expectNoLead(v);
-    expectSections(v, [questionRole]);
-    expect(content(v.sections[0]!)).toBe(inquiry);
-    once(v.body, '[회답]');
+    await expectMasterExport(row, v);
   });
 
   it('E12 회시 문장 중간의 [질의]를 원래 회시 칸에 보존한다', async () => {
@@ -1190,141 +1237,12 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     const v = await inspect(row);
 
-    expectLead(v, answer);
     expectSections(v, [questionRole, answerRole]);
 
     expect(content(v.sections[0]!)).toBe(row.summary);
     expect(content(v.sections[1]!)).toContain(row.holding_points);
     expect(content(v.sections[0]!)).not.toContain('[질의]');
     once(v.body, '[질의]');
-  });
-
-  it('E13 일자 뒤 문장 중간 머리표와 줄 맨 앞 회시 머리표를 구분한다', async () => {
-    const prefix = '일자 2010-08-17 보험적용부-1820';
-    const inquiry = '산재보험요율표의 업종 분류 적용 여부를 문의합니다.';
-    const answer = '산재보험요율표에 따른 사업의 종류를 확인해야 합니다.';
-
-    const inline = {
-      ...f4,
-      id: '보험적용부-1820',
-      doc_number: '보험적용부-1820',
-      summary: `${prefix} [질의] ${inquiry} [회시] ${answer}`,
-      holding_points: '',
-    };
-
-    const v = await inspect(inline);
-
-    expectNoLead(v);
-    expect(v.body).toContain(inline.summary);
-
-    const multiline = {
-      ...inline,
-      summary: `${prefix}\n[질의] ${inquiry}\n   [회시]\n${answer}`,
-    };
-
-    const w = await inspect(multiline);
-
-    expectLead(w, answer);
-    expect(content(w.quotes[0]!)).not.toContain('일자');
-    expect(w.body).toContain(space(multiline.summary));
-  });
-
-  it('E14 인용부호와 괄호 속 마침표에서 결론을 잘못 끊지 않는다', async () => {
-    const examples = [
-      '기존 “가능할 것임.”이라는 해석은 폐기됨.',
-      '기존 "가능할 것임."이라는 해석은 폐기됨.',
-      '기존 ‘가능할 것임.’이라는 해석은 폐기됨.',
-      '기존 「가능할 것임.」이라는 해석은 폐기됨.',
-      '기존 설명(지급이 가능함. 다만 조건이 있음.)은 폐기됨.',
-      '기존 “해당 조건을 충족함. 지급할 수 있음.”이라는 해석은 폐기됨.',
-      '기존 「적용할 수 있음.」이라는 설명을 변경합니다.',
-    ];
-
-    for (const sentence of examples) {
-      const row = {
-        ...f4,
-        holding_points: `${sentence} 다음 설명은 포함하지 않습니다.`,
-      };
-
-      const v = await inspect(row);
-
-      expectLead(v, sentence);
-      expect(v.body).toContain(sentence);
-    }
-  });
-
-  it('E15 띄어 쓴 날짜와 음수 기호를 목록 표지로 제거하지 않는다', async () => {
-    const date = '2006. 10. 12.부터 인정함.';
-    const negative = '-5도 이하일 때만 적용합니다.';
-    const extended = '-5도 이하일 때만 이 근무 기준을 적용합니다.';
-
-    expect(date).toHaveLength(20);
-    expect(negative.length).toBeLessThan(20);
-
-    expectLead(await inspect({
-      ...f4,
-      holding_points: `${date} 추가 설명입니다.`,
-    }), date);
-
-    const short = await inspect({
-      ...f4,
-      holding_points: negative,
-    });
-
-    expectNoLead(short);
-    expect(short.body).toContain(negative);
-
-    const long = await inspect({
-      ...f4,
-      holding_points: `${extended} 추가 설명입니다.`,
-    });
-
-    expectLead(long, extended);
-    expect(content(long.quotes[0]!)).toMatch(/^-5도/u);
-    expect(long.body).toContain(extended);
-  });
-
-  it('E16 도입구만 있거나 끝을 찾지 못한 경우 lead를 생략한다', async () => {
-    for (const answer of [
-      '가. 귀 질의1)에 대하여○ 둘 이상의 근로계약을 체결한 경우',
-      '가. 해당 사업장의 근로조건 변경에 대하여',
-      '가. 해당 사업장의 근로조건 변경과 관련',
-      '○ 근로계약의 효력에 대한 아래의 검토 내용',
-    ]) {
-      const row = {
-        ...f4,
-        holding_points: answer,
-      };
-
-      const v = await inspect(row);
-
-      expectNoLead(v);
-      expect(v.body).toContain(answer);
-    }
-  });
-
-  it('E17 HTML 태그를 제거하고 이름 있는 엔터티를 실제 글자로 복원한다', async () => {
-    const answer = '<div>기존 &quot;특별한 사정&quot;과 &hellip; 및 &acute; 기호를 확인합니다.</div>';
-    const expected = '기존 "특별한 사정"과 … 및 ´ 기호를 확인합니다.';
-
-    const row = {
-      ...f5,
-      answer_summary: answer,
-      full_text: '',
-    };
-
-    const v = await inspect(row);
-
-    expectLead(v, expected);
-
-    const quote = content(v.quotes[0]!);
-
-    expect(quote).not.toMatch(/&(?:quot|hellip|acute);/u);
-    expect(quote).not.toContain('<div>');
-    expect(quote).not.toContain('</div>');
-    expect(quote).toContain('"특별한 사정"');
-    expect(quote).toContain('…');
-    expect(quote).toContain('´');
   });
 
   it('E18 공백 정규화 뒤에도 글자 사이 공백이 다르면 두 칸을 모두 남긴다', async () => {
@@ -1348,9 +1266,11 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
 
     const normalized = await inspect(onlyWhitespace);
 
-    expect(normalized.sections).toHaveLength(1);
+    expectSections(normalized, [answerRole]);
     expect(normalized.body).toContain(onlyWhitespace.summary);
-    once(normalized.rest, onlyWhitespace.summary);
+    once(normalized.text, onlyWhitespace.summary);
+
+    await expectMasterExport(onlyWhitespace, normalized, true);
   });
 
   it('E19 동일한 원문 링크까지 들어 있는 두 칸을 한 칸으로 표시한다', async () => {
@@ -1366,17 +1286,43 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
     };
 
     const v = await inspect(row);
+    const base = await inspectMaster(row);
 
-    expectNoLead(v);
     expect(v.sections).toHaveLength(1);
     expect(v.closed(v.sections[0]!)).toBe(false);
 
-    once(v.rest, original);
     once(v.body, original);
 
-    expect(v.body).not.toContain('원문 링크');
-    expect(v.body).not.toContain('https://example.org/same');
-    expect(v.body).not.toContain('---');
+    const baseQuestion = base.sections.find(e =>
+      heading(e) === questionRole[1],
+    );
+
+    const baseAnswer = base.sections.find(e =>
+      heading(e) === answerRole[1],
+    );
+
+    if (baseQuestion && baseAnswer) {
+      expectSections(v, [answerRole]);
+      await expectMasterExport(row, v, true);
+    } else {
+      expect(v.sections.map(e => [role(e), heading(e)]))
+        .toEqual(base.sections.map(e => [role(e), heading(e)]));
+
+      await expectMasterExport(row, v);
+    }
+
+    const longer = {
+      ...row,
+      holding_points: `추가로 안내할 사항입니다.\n${text}`,
+    };
+
+    const contained = await inspect(longer);
+
+    expectSections(contained, [answerRole]);
+    once(contained.body, original);
+    expect(contained.body).toContain('추가로 안내할 사항입니다.');
+
+    await expectMasterExport(longer, contained, true);
   });
 
   it('E20 원문 링크 옆에 다른 글이 있는 줄은 삭제하지 않는다', async () => {
@@ -1429,165 +1375,9 @@ describe('행정해석 상세 · 답 먼저 + 블록 복사 v2', () => {
     expect(v.text).not.toContain('\\-');
     expect(v.body).not.toMatch(/\d+\\\.|\\-/u);
   });
-
-  it('E22 법제처 해석에도 기관명을 붙이지 않고 회시 첫 문장으로 표시한다', async () => {
-    const answer = '이 경우에는 해당 법률에서 정한 적용 요건을 확인해야 합니다.';
-
-    const row = {
-      ...f4,
-      id: '법제처12-0698',
-      doc_number: '법제처12-0698',
-      title: '관련 법령의 적용 범위에 관한 해석',
-      summary: '[질의] 해당 법령에 따른 적용 대상인지 문의합니다.',
-      holding_points: `【회 답】\n${answer}`,
-    };
-
-    const v = await inspect(row);
-
-    expectLead(v, answer);
-
-    const lead = v.leads[0]!;
-    const title = v.tag('h1')[0]!;
-
-    const area = v.range(end(title), end(lead));
-
-    expect(area).toContain('회시 첫 문장');
-    expect(area).not.toContain('노동부');
-    expect(area).not.toContain('노동부 답변 요지');
-
-    expect(blockButtons(v).filter(button =>
-      attr(button, 'aria-label') === '회시 첫 문장 복사',
-    )).toHaveLength(1);
-  });
-
-  it('E23 300자 첫 문장은 전부 표시하고 301자 첫 문장은 생략한다', async () => {
-    const atLimit = '가'.repeat(298) + '다.';
-    const overLimit = '나'.repeat(299) + '다.';
-    const next = '다음 문장은 별도로 본문에 남아 있어야 합니다.';
-
-    expect(atLimit).toHaveLength(300);
-    expect(overLimit).toHaveLength(301);
-
-    const included = await inspect({
-      ...f4,
-      holding_points: `1. ${atLimit} ${next}`,
-    });
-
-    expectLead(included, atLimit);
-
-    const quote = content(included.quotes[0]!);
-
-    expect(quote).toHaveLength(300);
-    expect(quote).not.toContain('…');
-    expect(quote).not.toContain(next);
-    expect(included.body).toContain(atLimit);
-    expect(included.body).toContain(next);
-
-    const excluded = await inspect({
-      ...f4,
-      holding_points: `1. ${overLimit} ${next}`,
-    });
-
-    expectNoLead(excluded);
-    expect(excluded.body).toContain(overLimit);
-    expect(excluded.body).toContain(next);
-    expect(excluded.body).not.toContain('…');
-  });
 });
 
 describe('행정해석 상세 · v3 보정', () => {
-  let master: typeof InterpretationDetailPage | undefined;
-
-  async function loadMaster() {
-    const dir = 'app/interpretations/[id]';
-    const name = `${dir}/qa-master-${randomUUID()}.tsx`;
-    const file = resolve('src', name);
-    const source = execFileSync('git', [
-      'show',
-      `bdd38fdd:src/${dir}/page.tsx`,
-    ]);
-
-    writeFileSync(file, source, { flag: 'wx' });
-
-    try {
-      return (await vi.importActual<{
-        default: typeof InterpretationDetailPage;
-      }>(`@/${name}`)).default;
-    } finally {
-      unlinkSync(file);
-    }
-  }
-
-  function node(n: Node): ExportNode {
-    if ('value' in n) {
-      return {
-        nodeType: 3,
-        nodeName: '#text',
-        nodeValue: n.value,
-        childNodes: [],
-      };
-    }
-
-    if (!('tagName' in n)) {
-      return {
-        nodeType: 8,
-        nodeName: '#comment',
-        nodeValue: null,
-        childNodes: [],
-      };
-    }
-
-    return {
-      nodeType: 1,
-      nodeName: n.tagName.toUpperCase(),
-      nodeValue: null,
-      childNodes: n.childNodes.map(node),
-      getAttribute: key => attr(n, key) ?? null,
-    };
-  }
-
-  function blocks(v: View, omit?: Element) {
-    return v.elements
-      .filter(e => e !== omit && role(e) !== undefined && !v.closed(e))
-      .map(e => ({
-        title: heading(e) ?? '',
-        roles: role(e)!.split(/\s+/u),
-        isAi: attr(e, 'data-export-ai') === 'true',
-        text: collectNodeText(node(e)),
-      }));
-  }
-
-  function output(row: Row, parts: ReturnType<typeof blocks>) {
-    const meta: ExportMeta = {
-      id: row.id,
-      kind: 'interpretation',
-      title: row.title,
-      court: '고용노동부',
-      date: row.decision_date,
-      sourceUrl: row.url,
-      caseNumber: 'case_number' in row
-        ? row.case_number
-        : row.doc_number,
-      pageUrl: expectedSearch(row).metadata.alternates.canonical,
-      textKind: '원문',
-    };
-
-    const split = splitExportBlocks(parts);
-    const { sections, summary, summaryOnly } = split;
-
-    const md = toMarkdown(
-      meta,
-      sections,
-      summaryOnly,
-      new Date('2026-12-14T00:00:00Z'),
-    );
-
-    const jsonl = toJsonl(meta, sections, summary);
-    const copy = summary ? buildSummaryText(meta, summary) : null;
-
-    return { parts, split, md, jsonl, copy };
-  }
-
   async function* pairs() {
     master ??= await loadMaster();
 
@@ -1725,97 +1515,6 @@ describe('행정해석 상세 · v3 보정', () => {
       ).toEqual([answer]);
 
       expect.soft(summary?.text, row.id).toContain(answer);
-    }
-  });
-
-  it('V6 위험한 후보 여섯 개는 억제하고 F1·F5의 lead는 보이는 회시 안에 있다', async () => {
-    const phrase =
-      '해당 사업장의 근로자에게는 정해진 수당을 지급합니다.';
-
-    const other =
-      '구체적인 근무 기록을 별도로 확인한 뒤 개별적으로 판단할 사항임';
-
-    const molab = (answer_summary: string): Row => ({
-      ...f5,
-      answer_summary,
-      full_text: '',
-    });
-
-    const cases: [string, Row][] = [
-      [
-        '주석',
-        {
-          ...f4,
-          summary: '수당 지급 기준은 무엇인가요?',
-          holding_points: `<!--\n[회시]\n${phrase}\n-->\n${other}`,
-        },
-      ],
-      [
-        '질의 속 인용',
-        {
-          ...f4,
-          summary: `[질의]\n종전 답변을 인용합니다. “\n[회답] ${phrase}\n”`,
-          holding_points: other,
-        },
-      ],
-      [
-        '작은따옴표',
-        molab("이 경우 '통상 지급하는 수당'의 범위를 다시 확인합니다."),
-      ],
-      [
-        '꺾쇠',
-        molab('근로계약에 따라 <A사> 소속 근로자에게 수당을 지급합니다.'),
-      ],
-      [
-        '항목',
-        molab('지급 여부는 해당 규정에 첨부된 별표 다. 항의 기준으로 판단합니다.'),
-      ],
-      [
-        '질의 반복',
-        {
-          ...f5,
-          inquiry_summary: `종전 안내입니다. ${phrase} 맞나요?`,
-          answer_summary: `${phrase} 둘째 문장입니다.`,
-          full_text: '',
-        },
-      ],
-    ];
-
-    for (const [label, row] of cases) {
-      const v = await inspect(row);
-
-      expect.soft(v.leads.length, label).toBe(0);
-      expect.soft(v.quotes.length, label).toBe(0);
-      expect.soft(v.text, label).not.toContain('회시 첫 문장');
-    }
-
-    for (const row of [f1, f5]) {
-      const v = await inspect(row);
-
-      const answers = v.sections.filter(e =>
-        heading(e) === answerRole[1] && !v.closed(e),
-      );
-
-      expect.soft(answers.length, row.id).toBe(1);
-      expect.soft(v.leads.length, row.id).toBe(1);
-      expect.soft(v.quotes.length, row.id).toBe(1);
-
-      for (const q of v.quotes) {
-        const text = content(q);
-
-        expect.soft(text, row.id).toBeTruthy();
-        expect.soft(v.closed(q), row.id).toBe(false);
-
-        expect.soft(
-          v.leads.some(l => contains(l, q) || contains(q, l)),
-          row.id,
-        ).toBe(true);
-
-        expect.soft(
-          answers.some(a => content(a).includes(text)),
-          row.id,
-        ).toBe(true);
-      }
     }
   });
 });
