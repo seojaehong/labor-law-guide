@@ -75,6 +75,19 @@ function decideLead(molab: boolean, inquiry: Field, answer: Field) {
   return suppress('no_sentence');
 }
 
+type TextNode = { nodeName: string; value?: string; childNodes?: TextNode[] };
+
+// Stored words with tags removed and entities decoded, but list numbers, spacing and link targets kept.
+function squash(text: string): string {
+  const parts: string[] = [];
+  const walk = (node: TextNode) => {
+    if (node.nodeName === '#text') parts.push(node.value ?? '');
+    else if (node.nodeName !== '#comment') node.childNodes?.forEach(walk);
+  };
+  walk(parseFragment(text) as unknown as TextNode);
+  return parts.join('').replace(/\s+/gu, ' ').trim();
+}
+
 function comparable(source: Field): string {
   return source.original === source.text ? source.visible : collectedSourceText(source.text);
 }
@@ -91,7 +104,9 @@ export function interpretationSections(row: Row) {
   const { molab, inquiry, answer } = fields(row);
   const identical = Boolean(answer.original && answer.original === inquiry.original);
   const question = molab ? '' : comparable(inquiry);
-  const duplicate = question && answer.visible.includes(question) && comparable(answer).includes(question);
+  // Rendered text alone drops list numbers, tag spacing and added notices, so the stored words must match too.
+  const duplicate = question && answer.visible.includes(question) && comparable(answer).includes(question)
+    && squash(answer.text).includes(squash(inquiry.text));
   const hideInquiry = !molab && (identical || duplicate);
   // Master exported byte-identical fields once, under the inquiry title.
   const answerExportTitle = identical ? (molab ? null : '질의 요지') : '회시 요지';

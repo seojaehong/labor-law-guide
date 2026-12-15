@@ -35,9 +35,12 @@ describe('whole interpretation fields', () => {
   });
 
   it('compares rendered text and removes only terminal source links from the comparison', () => {
-    const detail = '앞 문단\n\n**절차** &amp; 확인\n\n뒷 문단';
+    const detail = '앞 문단\n\n절차 &amp; 확인\n\n뒷 문단';
     const summary = '절차 & 확인' + footer;
     expect(interpretationSections(admin(detail, summary)).inquiry).toBe('');
+    // Markdown emphasis changes the stored words, so both fields stay (삼각검수 3바퀴).
+    const emphasized = '앞 문단\n\n**절차** &amp; 확인\n\n뒷 문단';
+    expect(interpretationSections(admin(emphasized, summary)).inquiry).toBe(summary);
     const note = summary + ' (단, 시행일 이후 폐지)';
     expect(interpretationSections(admin(detail, note)).inquiry).toBe(note);
   });
@@ -149,4 +152,17 @@ it('preserves spacing inside a verbatim block, removing only blank lines around 
   };
   expect(blockCopyText(el)).toBe('  첫째  \n\n   둘째  ');
   expect(blockCopyText({ ...el, textContent: value })).toBe('  첫째  \n\n   둘째  ');
+});
+
+it('보이는 글은 같아도 저장된 글자가 다른 질의 칸은 숨기지 않는다(삼각검수 3바퀴)', () => {
+  const cases: Array<[string, string]> = [
+    ['2024. 10.12.부터 수당을 지급해야 합니까?', '2025. 10.12.부터 수당을 지급해야 합니까?'],
+    ['회신 자료 (공식 원문 미확인)', '[회신 자료](https://ilabor.co.kr/abc)'],
+    ['상여금을 지급 합니다.', '상여금을 <strong>지급</strong>합니다.'],
+  ];
+  for (const [summary, holding] of cases) {
+    expect(interpretationSections(admin(holding, summary)).inquiry).toBe(summary);
+  }
+  const summary = '상여금을 지급해야 하나요?';
+  expect(interpretationSections(admin('【질 의】\n' + summary + '\n【회 시】\n지급 대상임.', summary)).inquiry).toBe('');
 });
