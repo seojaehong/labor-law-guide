@@ -174,7 +174,17 @@ export default function SubscribeModal() {
         </h2>
 
         {/* 폼은 기존 것을 그대로 쓴다 — 동의 문구·검증·first-touch 수집이 이미 들어 있다. */}
-        <SubscribeForm source="popup" variant="compact" />
+        {/* 🔴 2026-12-15 재홍님 요청으로 `sourceSlug` 를 붙였다. 왜 —
+            팝업으로 들어온 가입 2건이 `source_slug` 가 **비어 있어 어느 화면에서 눌렀는지 모른다.**
+            글 하단·판정례 하단은 글 번호가 찍히는데 팝업만 안 찍혔다. 그래서 ChatGPT 에서
+            유입된 첫 가입(12-14)이 **어느 글을 보고 왔는지 끝내 알 수 없다.**
+            넣는 값은 글 번호가 아니라 **경로 그대로**다(`/blog/daily-20261215-01`, `/`).
+            팝업은 글이 아닌 화면에서도 뜨므로 글 번호로는 다 담기지 않는다.
+            앞의 `/` 가 「이건 경로지 글 번호가 아니다」를 스스로 말하게 한다 — 나중에 집계할 때
+            article-footer 의 슬러그와 **같은 칸에서 섞이지 않는다.**
+            쿼리스트링은 들어가지 않는다(`usePathname` 이 경로만 준다) — 남의 검색어·토큰이
+            실려 오는 길을 열지 않는다. */}
+        <SubscribeForm source="popup" sourceSlug={pathname ?? undefined} variant="compact" />
 
         <button
           type="button"

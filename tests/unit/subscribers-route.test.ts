@@ -174,6 +174,37 @@ describe('POST /api/subscribers single opt-in', () => {
     );
   });
 
+  // 2026-12-15 — 팝업 가입이 `source_slug` 에 **경로**를 보내기 시작했다. 종전에는 이 칸이
+  // `source_slug ?? null` 로 길이 검사 없이 통과했다. 아래 셋은 **고치기 전 코드에서 실패한다.**
+  it('trims an over-long source_slug instead of storing it whole', async () => {
+    results(null);
+    const long = '/blog/' + 'a'.repeat(400);
+
+    await POST(request({ source: 'popup', source_slug: long }));
+
+    const saved = query.insert.mock.calls[0][0] as { source_slug: string };
+    expect(saved.source_slug).toHaveLength(120);
+    expect(saved.source_slug).toBe(long.slice(0, 120));
+  });
+
+  it('stores a non-string source_slug as null', async () => {
+    results(null);
+
+    await POST(request({ source: 'popup', source_slug: { nested: 'object' } }));
+
+    expect(query.insert).toHaveBeenCalledWith(expect.objectContaining({ source_slug: null }));
+  });
+
+  it('keeps a normal popup path intact', async () => {
+    results(null);
+
+    await POST(request({ source: 'popup', source_slug: '/blog/daily-20261215-01' }));
+
+    expect(query.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ source_slug: '/blog/daily-20261215-01' }),
+    );
+  });
+
   it.each([
     { email: 'not-an-email' },
     { consent_text: '' },

@@ -13,6 +13,11 @@ const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 2026-10-04 또치 지적으로 범위를 줄였다 — 클라이언트가 **origin+pathname 만** 보낸다
 // (쿼리스트링은 first-touch.ts 에서 버린다. 남의 검색어·토큰이 실려 올 수 있다).
 // 서버에서도 길이를 300/80 으로 낮춰 두 겹으로 막는다. **필요 없는 것은 받지 않는다.**
+//
+// 🔴 2026-12-15 `source_slug` 도 이 함수를 타게 했다. 종전에는 `source_slug ?? null` 이라
+//    **클라이언트가 보낸 값이 길이 검사 없이 그대로 DB 로 갔다.** 그 자리가 2026-12-15 부터
+//    팝업의 **경로**(`/blog/...`)를 받게 되어 길어질 수 있으므로 120자에서 자른다.
+//    문자열이 아니면 null 이 된다 — 이것도 종전에는 통과했다.
 const trim = (v: unknown, n: number) =>
   typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null;
 
@@ -84,7 +89,7 @@ export async function POST(req: Request) {
         // 발송 대상은 confirmed이면서 unsubscribed_at이 비어 있는 구독자다.
         unsubscribed_at: null,
         source: source!,
-        source_slug: source_slug ?? null,
+        source_slug: trim(source_slug, 120),
         referrer: trim(referrer, 300),
         utm_source: trim(utm_source, 80),
         utm_medium: trim(utm_medium, 80),
@@ -123,7 +128,7 @@ export async function POST(req: Request) {
       status: 'confirmed',
       confirmed_at: new Date().toISOString(),
       source,
-      source_slug: source_slug ?? null,
+      source_slug: trim(source_slug, 120),
       referrer: trim(referrer, 300),
       utm_source: trim(utm_source, 80),
       utm_medium: trim(utm_medium, 80),
