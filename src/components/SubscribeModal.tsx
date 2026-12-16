@@ -19,8 +19,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
+import SubscribeBanner from './SubscribeBanner';
 import SubscribeForm from './SubscribeForm';
-import { rememberSubscribePrompt, shouldShowSubscribePrompt } from '@/lib/subscribe-prompt';
+import { MOBILE_QUERY, rememberSubscribePrompt, shouldShowSubscribePrompt } from '@/lib/subscribe-prompt';
 
 const DELAY_MS = 20_000;
 const SCROLL_AT = 0.4;
@@ -28,12 +29,13 @@ const MUTED = ['/newsletter', '/subscribe', '/admin', '/hwp-editor'];
 
 export default function SubscribeModal() {
   const pathname = usePathname();
-  const [openFor, setOpenFor] = useState<string | null>(null);
+  const [openFor, setOpenFor] = useState<{ pathname: string; mobile: boolean } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const muted = !pathname || MUTED.some((p) => pathname === p || pathname.startsWith(p + '/'));
-  if (openFor !== null && openFor !== pathname) setOpenFor(null);
-  const open = !muted && openFor === pathname;
+  if (openFor && openFor.pathname !== pathname) setOpenFor(null);
+  const open = !muted && openFor?.pathname === pathname;
+  const isMobile = openFor?.mobile;
 
   const close = useCallback(() => {
     rememberSubscribePrompt(false);
@@ -48,7 +50,7 @@ export default function SubscribeModal() {
     const fire = () => {
       if (done || !shouldShowSubscribePrompt()) return;
       done = true;
-      setOpenFor(pathname);
+      setOpenFor({ pathname, mobile: window.matchMedia(MOBILE_QUERY).matches });
     };
 
     const timer = window.setTimeout(fire, DELAY_MS);
@@ -67,7 +69,7 @@ export default function SubscribeModal() {
   // 네이티브 dialog가 뒷 화면을 비활성화하고 키보드 초점을 창 안에 둔다.
   useEffect(() => {
     const element = dialog.current;
-    if (!open || !element) return;
+    if (!open || isMobile || !element) return;
     const previous = document.activeElement;
     if (typeof element.showModal !== 'function') return;
     element.showModal();
@@ -76,9 +78,10 @@ export default function SubscribeModal() {
       element.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
     };
-  }, [open]);
+  }, [open, isMobile]);
 
   if (!open) return null;
+  if (isMobile) return <SubscribeBanner onClose={close} />;
 
   return (
     <dialog

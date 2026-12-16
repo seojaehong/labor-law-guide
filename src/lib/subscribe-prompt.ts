@@ -1,3 +1,5 @@
+export const MOBILE_QUERY = '(max-width: 639px)';
+
 const KEY = 'nl_modal_v1';
 const SUBSCRIBED = 'subscribed';
 const QUIET_MS = 14 * 86_400_000;
