@@ -66,10 +66,11 @@ export default function SubscribeModal() {
     };
   }, [muted, pathname]);
 
-  // 다른 폼(홈·글 하단 등)에서 구독하면 떠 있는 안내를 거둔다. 안내 자신의 폼은 성공 문구를 보여야 하므로 남긴다.
+  // 다른 폼(홈·글 하단 등)에서 구독하면 떠 있는 모바일 띠를 거둔다. 안내 자신의 폼은 성공 문구를 보여야 하므로 남긴다.
   useEffect(() => {
     const onSubscribed = (e: Event) => {
-      if ((e as CustomEvent<string>).detail !== 'popup') setOpenFor(null);
+      // 모바일 띠만 거둔다 — PC 창은 master 처럼 열린 채 둔다.
+      if ((e as CustomEvent<string>).detail !== 'popup') setOpenFor((prev) => (prev?.mobile ? null : prev));
     };
     window.addEventListener(SUBSCRIBED_EVENT, onSubscribed);
     return () => window.removeEventListener(SUBSCRIBED_EVENT, onSubscribed);
