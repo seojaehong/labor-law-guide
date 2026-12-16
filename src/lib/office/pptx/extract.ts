@@ -38,12 +38,12 @@ function decodeXml(s: string): string {
 }
 
 /** <a:p> 단락마다 한 줄, <a:br/> 은 줄바꿈 */
-function paragraphsText(xml: string): string {
+function paragraphsText(xml: string, softBreak = '\n'): string {
   const paras = xml.match(/<a:p>[\s\S]*?<\/a:p>|<a:p\s[\s\S]*?<\/a:p>/g) ?? [];
   return paras
     .map((p) =>
       (p.match(/<a:t>[\s\S]*?<\/a:t>|<a:t\s[^>]*>[\s\S]*?<\/a:t>|<a:br\b[^>]*\/>/g) ?? [])
-        .map((t) => (t.startsWith('<a:br') ? '\n' : decodeXml(t.replace(/^<a:t\b[^>]*>/, '').replace(/<\/a:t>$/, ''))))
+        .map((t) => (t.startsWith('<a:br') ? softBreak : decodeXml(t.replace(/^<a:t\b[^>]*>/, '').replace(/<\/a:t>$/, ''))))
         .join(''),
     )
     .join('\n');
@@ -54,7 +54,7 @@ function attr(xml: string, tag: string, name: string): string {
   return m ? decodeXml(m[1]) : '';
 }
 
-function parseShapes(xml: string): PptxShape[] {
+function parseShapes(xml: string, softBreak: string): PptxShape[] {
   const out: PptxShape[] = [];
   for (const m of xml.match(/<p:(sp|graphicFrame|pic)\b[\s\S]*?<\/p:\1>/g) ?? []) {
     const shape: PptxShape = { id: attr(m, 'p:cNvPr', 'id'), name: attr(m, 'p:cNvPr', 'name') };
@@ -67,7 +67,7 @@ function parseShapes(xml: string): PptxShape[] {
       }
     } else if (m.startsWith('<p:sp')) {
       const body = m.match(/<p:txBody>[\s\S]*<\/p:txBody>/);
-      if (body) shape.text = paragraphsText(body[0]);
+      if (body) shape.text = paragraphsText(body[0], softBreak);
     }
     out.push(shape);
   }
@@ -99,7 +99,7 @@ async function readText(zip: Map<string, Uint8Array>, p: string): Promise<string
   return f ? utf8.decode(f) : null;
 }
 
-export async function extractPptx(bytes: Uint8Array, limits: Limits = DEFAULT_LIMITS): Promise<PptxExtractResult> {
+export async function extractPptx(bytes: Uint8Array, limits: Limits = DEFAULT_LIMITS, { softBreak = '\n' } = {}): Promise<PptxExtractResult> {
   if (!bytes || bytes.length === 0) return review('빈 바이트');
   if (bytes.length > limits.maxInputBytes) return { ok: false, code: 'INPUT_TOO_LARGE', reason: `입력이 ${limits.maxInputBytes} 바이트를 넘습니다.`, slides: [] };
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return review('zip(pptx) 형식이 아님');
@@ -125,7 +125,7 @@ export async function extractPptx(bytes: Uint8Array, limits: Limits = DEFAULT_LI
     for (const [i, sp] of slidePaths.entries()) {
       const xml = await readText(zip, sp);
       if (xml === null) return review(`장 파일이 없음: ${sp}`);
-      const slide: PptxSlide = { no: i + 1, shapes: parseShapes(xml) };
+      const slide: PptxSlide = { no: i + 1, shapes: parseShapes(xml, softBreak) };
       const dir = sp.slice(0, sp.lastIndexOf('/'));
       const file = sp.slice(sp.lastIndexOf('/') + 1);
       const rels = relsMap((await readText(zip, `${dir}/_rels/${file}.rels`)) ?? '');
