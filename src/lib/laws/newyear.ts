@@ -65,6 +65,10 @@ export type NewYearCard = Omit<NewYearModel['items'][number], 'events'> & {
   events: Pick<LawEvent, 'id' | 'law' | 'lawKind' | 'date' | 'promulgations'>[];
 };
 
+export function termsLine(terms: [string, string][]): string {
+  return `낱말 풀이: ${terms.map(([word, plain]) => `${word} — ${plain}`).join(' · ')}`;
+}
+
 export function copyNewYear(items: NewYearCard[]): string {
   return items.map(item => [
     item.title,
@@ -72,6 +76,7 @@ export function copyNewYear(items: NewYearCard[]): string {
     `해당: ${item.who}`,
     `할 일: ${item.action}`,
     ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []),
+    ...(item.terms?.length ? [termsLine(item.terms)] : []),
     ...item.events.map(e => citation(e.law, e.promulgations[0], e.date, e.lawKind)),
   ].join('\n')).join('\n\n');
 }

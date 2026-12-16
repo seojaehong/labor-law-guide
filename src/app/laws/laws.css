@@ -583,6 +583,10 @@
 .ny-tasks b { color: var(--lr-link-deep); font-weight: 600; }
 .ny-pending { font-size: 14px; margin-top: 14px; }
 .ny-pending b { display: inline-block; padding: 2px 8px; border-radius: 6px; margin-right: 4px; color: var(--lr-warn-deep); background: var(--lr-warn-soft); }
+.ny-terms { font-size: 13px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--lr-soft-2); display: grid; gap: 4px; }
+.ny-terms div { display: flex; gap: 8px; }
+.ny-terms dt { font-weight: 700; white-space: nowrap; }
+.ny-terms dd { margin: 0; color: var(--lr-body); }
 .ny-links a {
   max-width: 100%; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
   border-radius: 16px; font-size: 14px; color: var(--lr-link-deep); background: var(--lr-link-soft);

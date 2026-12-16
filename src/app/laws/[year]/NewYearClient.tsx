@@ -144,6 +144,13 @@ export default function NewYearClient({ year, checked, model, children }: Props)
               <p><b>할 일:</b> {item.action}</p>
             </div>
             {item.pending && <p className="ny-pending"><b>하위법령 확정 전</b> {item.pending}</p>}
+            {item.terms?.length ? (
+              <dl className="ny-terms">
+                {item.terms.map(([word, plain]) => (
+                  <div key={word}><dt>{word}</dt><dd>{plain}</dd></div>
+                ))}
+              </dl>
+            ) : null}
             <div className="ny-links">
               {item.events.map(e => (
                 <a key={e.id} href={`/laws?view=all&event=${encodeURIComponent(e.id)}`}>

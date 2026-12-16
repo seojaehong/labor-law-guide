@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { NEW_YEAR_AREA_LABEL, NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { SITE_URL } from '@/lib/constants';
 import { citation, fmtDate, lawGoUrl, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, copyNewYear } from '@/lib/laws/newyear';
+import { buildNewYear, copyNewYear, termsLine } from '@/lib/laws/newyear';
 import { extractPptx } from '@/lib/office/pptx/extract';
 import { makeNewYearPptx } from '@/lib/office/pptx/newyear';
 import { bannedHits } from '@/lib/tool-kit/banned';
@@ -70,7 +70,7 @@ describe('2027 annual deck', () => {
       const slides = deck.slides.filter(s => s.kind === 'item' && s.title === item.title);
       expect(slides.length).toBeGreaterThan(0);
       const text = slides.map(s => pages[s.index - 1]).join('\n');
-      for (const value of [item.title, fmtDate(item.date), ...item.points, item.who, item.action, item.pending]) {
+      for (const value of [item.title, fmtDate(item.date), ...item.points, item.who, item.action, item.pending, item.terms?.length ? termsLine(item.terms) : undefined]) {
         if (value) expect(text).toContain(value);
       }
       if (item.pending) expect(text).toContain('하위법령 확정 전');

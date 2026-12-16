@@ -41,6 +41,8 @@ export interface NewYearItem {
   action: string;
   /** 하위법령 미확정 등 단서. 있으면 화면에 「확정 전」 표시 */
   pending?: string;
+  /** 낱말 풀이 [낱말, 쉬운 뜻] — 낱말은 이 카드 글에 실제로 나와야 한다. 원문 문장은 고치지 않고 뜻만 덧붙인다 */
+  terms?: [string, string][];
 }
 
 export interface NewYearEdition {
@@ -90,6 +92,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '대통령령으로 정하는 업종·규모의 사업을 도급하는 도급인과 그 수급인',
         action: '2027년에 맺는 도급계약서에 임금비용 구분·매월 지급 조항을 넣을 수 있게 계약 양식을 준비하세요.',
         pending: '대상 업종·금액 규모·기간은 대통령령으로 정합니다.',
+        terms: [['도급인', '일을 다른 업체에 맡기는 쪽(흔히 원청)'], ['수급인', '일을 맡아서 하는 업체(흔히 하청)']],
       },
       {
         id: 'monthly-wage-report',
@@ -105,6 +108,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '고용보험·산재보험에 가입한 사업주',
         action: '급여 마감 일정에 매월 신고를 넣고, 2026년 보수총액 신고(3. 15.)도 일정에 올려 두세요.',
         pending: '신고 방법과 소득자료로 갈음하는 근로자 범위는 대통령령으로 정합니다.',
+        terms: [['노무제공자', '근로자는 아니지만 직접 일을 해 주고 대가를 받는 사람(보험설계사·택배기사 등)']],
       },
       {
         id: 'employment-insurance-income',
@@ -147,6 +151,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         ],
         who: '전자카드 의무가 있는 퇴직공제 가입 건설현장의 원수급인',
         action: '현장마다 단말기 설치·운영 상태나 앱 사용 방식을 점검해 두세요.',
+        terms: [['원수급인', '발주자에게서 공사를 처음 맡은 업체']],
       },
       {
         id: 'safe-workplace-committee',
@@ -173,6 +178,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         ],
         who: '모든 사업주와 도급인',
         action: '작업중지 요구를 받고 조치하고 작업을 다시 시작하는 절차와 기록 양식을 만들어 하청 근로자에게도 알리세요.',
+        terms: [['관계수급인', '여러 단계로 도급된 경우 각 단계에서 일을 맡은 업체 전부'], ['도급인', '일을 다른 업체에 맡기는 쪽(흔히 원청)']],
       },
       {
         id: 'repeat-fatality-penalty',
@@ -187,6 +193,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '모든 사업주(특히 건설·제조 등 고위험 업종)',
         action: '사망사고가 났던 공정과 같은 작업의 안전·보건조치 이행 상태를 점검하세요.',
         pending: '과징금 부과기준은 대통령령으로 정합니다.',
+        terms: [['과징금', '법을 어긴 사업자에게 행정기관이 매기는 돈(형벌인 벌금과는 다름)']],
       },
       {
         id: 'safety-cost-subcontract',
@@ -200,6 +207,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '건설공사 도급인·하도급 수급인, 대통령령으로 정하는 업종의 도급인',
         action: '하도급 계약서와 내역서에 산업안전보건관리비 항목을 넣으세요.',
         pending: '그 밖의 업종 도급인의 계상 의무는 2027. 10. 28. 시행이고, 대상 업종은 대통령령으로 정합니다.',
+        terms: [['산업안전보건관리비', '안전보건 조치에 쓰도록 따로 잡아 두는 비용'], ['계상', '비용을 계약 금액에 미리 넣어 잡는 것']],
       },
       {
         id: 'disability-quota',
@@ -211,6 +219,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         ],
         who: '장애인 고용의무가 있는 사업주',
         action: '2027년 장애인 고용 계획과 부담금 예산을 새 비율로 다시 계산하세요.',
+        terms: [['의무고용률', '전체 근로자 가운데 장애인을 고용해야 하는 비율']],
       },
       {
         id: 'annual-leave-hourly',
@@ -250,6 +259,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         ],
         who: '피보험자 평균 500명 이상 사업주',
         action: '2027년 하반기~2028년 상반기 정년·이직 예정자 명단과 서비스 제공 계획을 세우세요.',
+        terms: [['재취업지원서비스', '회사를 떠날 사람에게 진로 상담·재취업 교육·취업 알선 등을 제공하는 것'], ['피보험자', '고용보험에 가입된 사람']],
       },
       {
         id: 'sanjae-legal-aid',
