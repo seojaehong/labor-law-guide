@@ -2,6 +2,9 @@ import type { NewYearEdition } from '@/content/laws-newyear';
 import { rateOn } from '@/content/rates';
 import { citation, headlineOf, type LawEvent, type LawIndex } from './format';
 
+export const newYearDescription = (year: number) =>
+  `${year}년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.`;
+
 export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
   const { year } = edition;
   const warnings: string[] = [];

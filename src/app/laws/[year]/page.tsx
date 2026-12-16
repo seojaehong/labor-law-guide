@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { NEW_YEAR_EDITIONS, newYearEdition } from '@/content/laws-newyear';
 import { SITE_URL } from '@/lib/constants';
 import { fmtDate, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, type NewYearModel } from '@/lib/laws/newyear';
+import { buildNewYear, newYearDescription, type NewYearModel } from '@/lib/laws/newyear';
 import NewYearClient from './NewYearClient';
 import '../laws.css';
 
@@ -27,7 +27,7 @@ async function getEdition({ params }: Props) {
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { year } = await getEdition(props);
   const title = `${year}년 새해 달라지는 노동관계법령 | 일의 무늬`;
-  const description = `${year}년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.`;
+  const description = newYearDescription(year);
   const url = `${SITE_URL}/laws/${year}`;
   const image = SITE_URL + '/og/laws';
   return {
