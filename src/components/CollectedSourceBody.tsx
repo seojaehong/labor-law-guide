@@ -62,6 +62,14 @@ function sourceLineBreaks() {
   };
 }
 
+// Raw HTML, pipe tables and fences change block parsing: keep the plain Markdown path for them.
+export function canUseSourceLines(text: string): boolean {
+  return !/<[a-zA-Z/!]|^\s*\||^\s*(```|~~~)/mu.test(text);
+}
+
+// The default handler adds a "\n" text after <br>; copy/export already turn <br> into a newline.
+const breakOnly = { handlers: { break: () => ({ type: 'element' as const, tagName: 'br', properties: {}, children: [] }) } };
+
 // In source text, a leading "* " is a note mark and "-----" is a divider, not Markdown.
 export function escapeSourceLines(text: string): string {
   return text.replace(/^([*+]) /gmu, '\\$1 ').replace(/^([-=_*])(\1{2,}\s*)$/gmu, '\\$1$2');
@@ -71,7 +79,8 @@ const schema={tagNames:['p','br','div','span','strong','em','b','i','ul','ol','l
 function sourceOptions(anchorScope?: string, sourceLines?: boolean): Options {
  const prefix=anchorScope&&/^[a-z0-9-]+$/.test(anchorScope)?COLLECTED_ANCHOR_PREFIX+anchorScope+'-':COLLECTED_ANCHOR_PREFIX;
  const scopedSchema={...schema,clobberPrefix:prefix};
- return { remarkPlugins: sourceLines ? [remarkGfm, preserveListNumbers, sourceLineBreaks] : [remarkGfm, preserveListNumbers], rehypePlugins: [rehypeRaw, [rehypeSanitize, scopedSchema], [collectedSourceAnchors, {prefix}]] };
+ if (sourceLines) return { remarkPlugins: [remarkGfm, preserveListNumbers, sourceLineBreaks], remarkRehypeOptions: breakOnly, rehypePlugins: [rehypeRaw, [rehypeSanitize, scopedSchema], [collectedSourceAnchors, {prefix}]] };
+ return { remarkPlugins: [remarkGfm, preserveListNumbers], rehypePlugins: [rehypeRaw, [rehypeSanitize, scopedSchema], [collectedSourceAnchors, {prefix}]] };
 }
 
 // Compare sanitized Markdown text, including the label added to unverified links.
@@ -87,6 +96,7 @@ export function collectedSourceText(text: string): string {
 }
 
 /** Parse stored HTML as data, sanitize, then render an allowlisted tree. No raw DOM insertion. */
-export default function CollectedSourceBody({text,anchorScope,sourceLines}:{text:string;anchorScope?:string;sourceLines?:boolean}) {
+export default function CollectedSourceBody({text,anchorScope,sourceLines:wantLines}:{text:string;anchorScope?:string;sourceLines?:boolean}) {
+ const sourceLines = Boolean(wantLines) && canUseSourceLines(text);
  return <div className="reading-prose break-words [&_p]:mb-4 [&_li]:ml-4 [&_ul>li]:list-disc"><ReactMarkdown {...sourceOptions(anchorScope, sourceLines)} components={{ol:({children,start,reversed,type})=><ol start={start} reversed={reversed} type={type} style={{listStyleType:type==='a'?'lower-alpha':type==='A'?'upper-alpha':type==='i'?'lower-roman':type==='I'?'upper-roman':'decimal'}}>{children}</ol>,a:props=><SourceMarkdownLink {...props}/>,table:({children})=><div className="reading-table-scroll" role="region" aria-label="수집 본문 표" tabIndex={0}><table>{children}</table></div>}}>{sourceLines ? escapeSourceLines(text) : text}</ReactMarkdown></div>;
 }
