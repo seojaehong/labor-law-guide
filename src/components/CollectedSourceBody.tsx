@@ -11,20 +11,26 @@ import SourceMarkdownLink from './SourceMarkdownLink';
 // Markdown keeps only the list start. Recover each marker before conversion to HTML.
 function preserveListNumbers() {
   return (tree: Root, file: VFile) => {
-    const source = file.toString();
+    // Parser offsets skip a leading BOM, so drop it here too.
+    const source = file.toString().replace(/^﻿/u, '');
     function walk(node: Root | RootContent): void {
       if (node.type === 'list' && node.ordered) {
         let next = node.start ?? 1;
-        for (const item of node.children) {
+        const values = node.children.map((item) => {
           const offset = item.position?.start.offset;
           // CommonMark markers have at most nine digits and a delimiter.
           const marker = offset == null ? null : /^(\d+)[.)]/u.exec(source.slice(offset, offset + 10));
           const value = marker ? Number(marker[1]) : next;
-          if (value !== next) {
-            const data = item.data ??= {};
-            data.hProperties = { ...data.hProperties, value };
-          }
           next = value + 1;
+          return value;
+        });
+        // Number every item once any differs: raw HTML items can shift later automatic numbers.
+        const start = node.start ?? 1;
+        if (values.some((value, i) => value !== start + i)) {
+          node.children.forEach((item, i) => {
+            const data = item.data ??= {};
+            data.hProperties = { ...data.hProperties, value: values[i] };
+          });
         }
       }
       if ('children' in node) node.children.forEach(walk);
