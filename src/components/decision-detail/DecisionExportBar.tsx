@@ -237,7 +237,8 @@ export default function DecisionExportBar({
         variant="outline"
         size="sm"
         onPointerDown={() => {
-          pendingSelection.current = readSelection();
+          // 지금 선택이 없으면 더보기를 누를 때 잡아 둔 선택을 그대로 둔다.
+          pendingSelection.current = readSelection() ?? pendingSelection.current;
         }}
         onPointerCancel={() => {
           pendingSelection.current = null;
@@ -298,15 +299,22 @@ export default function DecisionExportBar({
               aria-expanded={expanded}
               aria-controls={moreId}
               aria-describedby={moreDescriptionId}
+              onPointerDown={() => {
+                // 본문을 드래그한 뒤 더보기를 누르는 순간 선택이 풀리는 브라우저가 있다 — 인용 복사가 쓰도록 잡아 둔다.
+                if (!expanded) pendingSelection.current = readSelection();
+              }}
               onClick={() => {
+                if (expanded) {
+                  setPicker(null);
+                  pendingSelection.current = null;
+                }
                 setExpanded(!expanded);
-                if (expanded) setPicker(null);
               }}
             >
               더보기
               <ChevronDown aria-hidden="true" className={expanded ? "rotate-180" : undefined}>
                 <desc id={moreDescriptionId}>
-                  {expanded ? "추가 복사·내려받기 도구 접기" : "요지 복사 등 추가 복사·내려받기 도구 펼치기"}
+                  {expanded ? "추가 복사·내려받기 도구 접기" : "추가 복사·내려받기 도구 펼치기"}
                 </desc>
               </ChevronDown>
             </Button>

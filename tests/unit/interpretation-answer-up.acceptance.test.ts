@@ -188,7 +188,7 @@ function pageSource(
   );
 }
 
-it('C4 행정해석에서 단추를 접고 DOM 순서를 유지한 채 회시를 먼저 표시한다', () => {
+it('C4 행정해석에서 단추를 접고 DOM 순서(질의→회시→본문)를 유지한다', () => {
   const source = pageSource('interpretations');
 
   // 주석이나 import에 포함된 낱말을 실제 JSX로 오인하지 않도록 구문을 읽는다.
@@ -253,28 +253,9 @@ it('C4 행정해석에서 단추를 접고 DOM 순서를 유지한 채 회시를
     'body',
   ]);
 
-  expect(cells.parent).toMatch(/\bflex\b/u);
-  expect(cells.parent).toMatch(
-    /\bflex-col\b|flexDirection\s*:\s*['"]column['"]/u,
-  );
-
-  // 회시 칸 자체에서 answerFirst가 참일 때 앞서는지 확인한다.
-  // 인라인 스타일과 같은 효과의 순서 클래스를 모두 허용한다.
-  const answer = cells.parts[1]!.replace(/\s+/gu, ' ');
-
-  const inline =
-    /\border\s*:\s*(?:\w+\.)?answerFirst\s*\?\s*-1\b/u;
-
-  const style =
-    /\banswerFirst\s*(?:\?|&&)\s*\(?\s*\{\s*order\s*:\s*-1\b/u;
-
-  const classes =
-    /\banswerFirst\s*(?:\?|&&)\s*['"\x60][^'"\x60]*(?:order-first\b|-order-1\b|order-\[-1\])/u;
-
-  expect(
-    [inline, style, classes].some(pattern => pattern.test(answer)),
-    '회시 칸에 answerFirst 조건부 표시 순서가 필요합니다.',
-  ).toBe(true);
+  // (보정 261216) CSS order 로 회시만 위로 올리는 검사는 뺐다 — 화면과 DOM 순서가 갈라져
+  // 드래그 인용에 보이지 않던 회시가 섞이는 결함(비평 1바퀴 Act on 1). 회시 위로는 다음 판에서 다시 설계.
+  expect(cells.parts[1]!).not.toMatch(/\border\s*:|order-first|-order-1|order-\[-1\]/u);
 });
 
 it('C5 판례와 노동위 상세에서는 compact를 사용하지 않는다', () => {

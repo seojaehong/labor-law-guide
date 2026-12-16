@@ -1453,8 +1453,11 @@ describe('행정해석 상세 · v3 보정', () => {
       const a: { summary: unknown } = JSON.parse(actual.jsonl);
       const b: { summary: unknown } = JSON.parse(expected.jsonl);
 
+      // (보정 261216, S3 단추 정리) 행정해석은 요지 복사를 「더보기」 안에 접어 둔다.
+      // 요지 복사 단추가 바로 있거나, 그것을 펼칠 접힌 더보기 단추가 있어야 한다.
       expect.soft(
-        current.tag('button').some(e => content(e).includes('요지 복사')),
+        current.tag('button').some(e => content(e) === '요지 복사'
+          || (content(e).startsWith('더보기') && e.attrs.some(a => a.name === 'aria-expanded' && a.value === 'false'))),
         row.id,
       ).toBe(true);
 
