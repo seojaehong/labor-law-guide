@@ -508,7 +508,7 @@ function EventCard({
   const step = detail?.steps.find((s) => s.id === e.id);
   const upcoming = e.date > today;
   const p = e.promulgations[0];
-  const cite = citation(e.law, p, e.date);
+  const cite = citation(e.law, p, e.date, e.lawKind);
 
   useEffect(() => {
     if (open && !detail) loadDetail(e.lawId).then(setDetail).catch(() => setErr(true));
@@ -584,7 +584,7 @@ function EventCard({
               </div>
 
               <div className="lr-why">
-                <b>{p ? `법률 제${p.no}호 · ${fmtDate(p.date)} 공포 · ${fmtDate(e.date)} 시행` : `${fmtDate(e.date)} 시행`}</b>
+                <b>{p ? `${e.lawKind} 제${p.no}호 ·${fmtDate(p.date)} 공포 · ${fmtDate(e.date)} 시행` : `${fmtDate(e.date)} 시행`}</b>
                 {e.promulgations.length > 1 && ` 외 ${e.promulgations.length - 1}건`}
                 <br />
                 {e.cause ? `「${e.cause}」 개정이유: ` : '개정이유(법제처): '}

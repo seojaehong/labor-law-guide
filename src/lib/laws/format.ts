@@ -209,7 +209,7 @@ export function lawCalItems(events: LawEvent[], opts: { promulgation?: boolean; 
       uid: e.id,
       date: e.date,
       summary: `[시행] ${e.short}: ${title}`,
-      description: `${e.changes.map((c) => `${c.article}${c.title ? `(${c.title})` : ''} ${c.kind}`).slice(0, 12).join(', ')}\n\n${citation(e.law, e.promulgations[0], e.date)}`,
+      description: `${e.changes.map((c) => `${c.article}${c.title ? `(${c.title})` : ''} ${c.kind}`).slice(0, 12).join(', ')}\n\n${citation(e.law, e.promulgations[0], e.date, e.lawKind)}`,
       url,
       alarmDays: 1,
     });
@@ -220,7 +220,7 @@ export function lawCalItems(events: LawEvent[], opts: { promulgation?: boolean; 
           uid: `${e.lawId}-${p.no}-p`,
           date: p.date,
           summary: `[공포] ${e.short} ${p.kind}(제${p.no}호), ${fmtDate(e.date)} 시행 예정`,
-          description: `${title}\n\n${citation(e.law, p, e.date)}`,
+          description: `${title}\n\n${citation(e.law, p, e.date, e.lawKind)}`,
           url,
         });
       }
