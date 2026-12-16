@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, ClipboardCopy, FileDown } from 'lucide-react';
 import { NEW_YEAR_AREA_LABEL, type NewYearArea } from '@/content/laws-newyear';
 import { copyRich, ddayLabel, download, fmtDate, todayKST } from '@/lib/laws/format';
-import { copyNewYear, type NewYearCard } from '@/lib/laws/newyear';
+import { copyNewYear, newYearDescription, type NewYearCard } from '@/lib/laws/newyear';
 import type { NewYearDeckModel } from '@/lib/office/pptx/newyear';
 import SubscribeButton from '../SubscribeButton';
 
@@ -84,7 +84,7 @@ export default function NewYearClient({ year, checked, model, children }: Props)
       <header className="lr-hero">
         <p className="lr-eyebrow">법제처 원문 기준 · {checked} 확인</p>
         <h1 className="lr-h1">{year}년 새해 달라지는 노동관계법령</h1>
-        <p className="lr-lead">{year}년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.</p>
+        <p className="lr-lead">{newYearDescription(year)}</p>
       </header>
       {rates.length > 0 && (
         <section className="ny-numbers">

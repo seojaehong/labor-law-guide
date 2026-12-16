@@ -6,7 +6,7 @@ import { SITE_URL } from '@/lib/constants';
 import { citation, fmtDate, lawGoUrl, type LawIndex } from '@/lib/laws/format';
 import { buildNewYear, copyNewYear, termsLine } from '@/lib/laws/newyear';
 import { extractPptx } from '@/lib/office/pptx/extract';
-import { makeNewYearPptx } from '@/lib/office/pptx/newyear';
+import { makeNewYearPptx, rateDelta } from '@/lib/office/pptx/newyear';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 const edition = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
@@ -37,10 +37,92 @@ describe('2027 annual deck', () => {
     const count = (kind: string) => kinds.filter(k => k === kind).length;
     for (const kind of ['overview', 'others', 'recap']) expect(count(kind)).toBeGreaterThanOrEqual(1);
     expect(count('item')).toBeGreaterThanOrEqual(15);
-    expect(kinds.join(' ')).toMatch(/^cover rates (overview )+(item )+(others )+(recap )+closing$/);
-    expect(pages).toHaveLength(3 + count('overview') + count('item') + count('others') + count('recap'));
+    expect(kinds.join(' ')).toMatch(/^cover rates (overview )+(divider (item )+)+(others )+(recap )+closing$/);
+    expect(pages).toHaveLength(3 + count('overview') + count('divider') + count('item') + count('others') + count('recap'));
     expect(deck.slides.map(s => s.index)).toEqual(pages.map((_, i) => i + 1));
     expect(deck.warnings).toEqual([]);
+  });
+
+  it('groups cards in area order, preserving the dates and order inside each area', () => {
+    const areas = Object.entries(NEW_YEAR_AREA_LABEL).filter(([area]) => model.items.some(i => i.area === area));
+    const dividers = deck.slides.filter(s => s.kind === 'divider');
+    expect(dividers).toHaveLength(areas.length);
+    areas.forEach(([area, label], i) => {
+      const items = model.items.filter(item => item.area === area);
+      const divider = dividers[i];
+      expect(divider.area).toBe(area);
+      for (const token of [String(i + 1).padStart(2, '0'), label, `${items.length}건`]) {
+        expect(pages[divider.index - 1]).toContain(token);
+      }
+      const cards = deck.slides.slice(divider.index, dividers[i + 1]?.index).filter(s => s.kind === 'item');
+      expect(cards.map(c => c.title)).toEqual(items.map(item => item.title));
+      for (const card of cards) {
+        expect(card.area).toBe(area);
+        expect(pages[card.index - 1]).toContain(label);
+      }
+    });
+  });
+
+  it('uses the actual counts, site address and page description on the cover', async () => {
+    for (const m of [model, { ...model, items: model.items.slice(0, 1), others: [], recap: [] }]) {
+      const [cover] = await readPages((await makeNewYearPptx(m, opts)).bytes);
+      for (const text of [`핵심 ${m.items.length}건`, `그 밖 ${m.others.length}건`, `지난 하반기 ${m.recap.length}건`,
+        `${new URL(SITE_URL).host}/laws/2027`, '2027년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.']) {
+        expect(cover).toContain(text);
+      }
+    }
+  });
+
+  it('shows only comparable rate changes in won and percentage points', () => {
+    expect(rateDelta('10,320원', '10,700원')).toBe('+380원');
+    expect(rateDelta('9.5%', '10%')).toBe('+0.5%p');
+    expect(rateDelta('10%', '9.8%')).toBe('−0.2%p');
+    expect(rateDelta('10,700원', '10,320원')).toBe('−380원');
+    for (const value of ['미정', '10%', '1,23원', '10원부터', null]) expect(rateDelta('1원', value)).toBeNull();
+    expect(rateDelta(null, '1원')).toBeNull();
+    for (const delta of ['+380원', '+0.5%p']) expect(section('rates')).toContain(delta);
+  });
+
+  it('keeps month columns chronological, including months with many entries', () => {
+    const timeline = section('overview');
+    const months = [...new Set(model.items.map(item => Number(item.date.slice(4, 6))))];
+    const headings = timeline.split('\n').filter(line => /^\d+월$/.test(line));
+    expect([...new Set(headings)]).toEqual(months.map(m => `${m}월`));
+    const positions = model.items.map(item => timeline.indexOf(item.title));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  });
+
+  it('limits slide inks and type sizes and reserves amber for the pending label', async () => {
+    const zip = await JSZip.loadAsync(deck.bytes);
+    const accents = new Set<string>();
+    const neutral = new Set(['000000', 'FFFFFF', '1F2320', '5F665F', 'DEDED6', 'F4F4EF']);
+    for (const { index, kind } of deck.slides) {
+      const xml = await zip.file(`ppt/slides/slide${index}.xml`)!.async('string');
+      for (const [, color] of xml.matchAll(/<a:srgbClr val="([\da-f]{6})"/gi)) {
+        if (!neutral.has(color)) accents.add(color);
+      }
+      for (const [run] of xml.matchAll(/<a:r>[\s\S]*?<\/a:r>/g)) {
+        if (run.includes('B26B00')) expect(run).toContain('하위법령 확정 전');
+      }
+      const sizes = new Set([...xml.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(m => Number(m[1])));
+      expect(sizes.size).toBeGreaterThan(0);
+      expect(sizes.size, `slide ${index}`).toBeLessThanOrEqual(4);
+      if (kind === 'item') expect(Math.min(...sizes)).toBeGreaterThanOrEqual(1200);
+    }
+    expect(accents).toEqual(new Set(['285E77', 'B26B00']));
+  });
+
+  it('continues an oversized right column without dropping words or sources', async () => {
+    const item = model.items[0];
+    const action = Array.from({ length: 45 }, (_, i) => `${i + 1} ${item.action}`).join(' ');
+    const long = await makeNewYearPptx({ ...model, items: [{ ...item, action }] }, opts);
+    const texts = await readPages(long.bytes);
+    const parts = long.slides.filter(s => s.kind === 'item').map(s => texts[s.index - 1]);
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) expect(part).toContain('출처:');
+    const chunks = parts.map(part => part.split('할 일\n')[1]?.split('\n')[0]).filter(Boolean);
+    expect(chunks.join(' ')).toBe(action);
+    expect(long.warnings.some(w => /\d+장/.test(w))).toBe(true);
   });
 
   it('includes both years, grouped overview, complete event tables and closing notes', () => {
