@@ -48,3 +48,4 @@ H1 제목, 사용자 입장 한 문단, 그다음 H2 넷을 이 순서로: `Sub-
 - [급여 일할계산기](./pay-proration.md) — `/tools/pay-proration`
 - [한글 편집기 퇴고 옆 칸](./hwp-editor-toego.md) — `/hwp-editor`
 - [퇴고 — 업무 문서 문체·맞춤법 점검](./toego.md) — `/tools/toego`
+- [새해 달라지는 노동관계법령](./laws-newyear.md) — `/laws/2027`

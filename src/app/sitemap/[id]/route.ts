@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/constants';
+import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { TOOLS } from '@/content/tools-registry';
 import { supabaseServer } from '@/lib/supabase-server';
 import { fetchAllRows } from '@/lib/supabase-paged';
@@ -110,6 +111,9 @@ async function buildStaticAndBlogSitemap(): Promise<SitemapEntry[]> {
     { url: `${SITE_URL}/subscribe`, lastModified: clampToNow(new Date('2026-12-09T00:00:00.000Z')), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE_URL}/tools`, lastModified: new Date('2026-04-29T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.85 },
     { url: `${SITE_URL}/laws`, lastModified: new Date('2026-10-04T00:00:00.000Z'), changeFrequency: 'daily', priority: 0.9 },
+    ...NEW_YEAR_EDITIONS.map(({ year, checked }): SitemapEntry => ({
+      url: `${SITE_URL}/laws/${year}`, lastModified: clampToNow(new Date(checked)), changeFrequency: 'monthly', priority: 0.85,
+    })),
     { url: `${SITE_URL}/ai-tools`, lastModified: new Date('2026-11-03T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE_URL}/gov-tools`, lastModified: new Date('2026-11-19T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE_URL}/howto/gov-login`, lastModified: new Date('2026-11-19T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.6 },

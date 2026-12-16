@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { newYearEdition } from '@/content/laws-newyear';
 import {
   CalendarDays, CalendarPlus, Check, ChevronDown, ClipboardCopy, Columns2, ExternalLink, FileSpreadsheet, Link2, Rows3, Search, ScrollText, ShieldCheck, X,
 } from 'lucide-react';
@@ -11,7 +12,7 @@ import SubscribeButton from './SubscribeButton';
 import { diffArticle, type Row } from '@/lib/laws/diff';
 import { readLawHash, writeLawUrl } from '@/lib/laws/url-state';
 import {
-  citation, compareTable, copyRich, ddayLabel, download, fmtDate, fmtShort, lawGoUrl, todayKST, toICS, weekday,
+  citation, compareTable, copyRich, ddayLabel, download, fmtDate, fmtShort, headlineOf, lawGoUrl, todayKST, toICS, weekday,
   type LawDetail, type LawEvent, type LawIndex, type RuleDetail, type StepChange,
 } from '@/lib/laws/format';
 
@@ -29,13 +30,6 @@ function loadDetail(lawId: string): Promise<LawDetail> {
   return detailCache.get(lawId)!;
 }
 
-function headlineOf(e: LawEvent): string {
-  if (e.headline) return e.headline;
-  if (e.cause) return `「${e.cause}」에 따라 함께 고쳐지는 조문`;
-  const first = e.summary.split(/(?<=[다임음])\.\s|(?<=것임)\.?\s/)[0];
-  return first.length > 90 ? `${first.slice(0, 88)}…` : first;
-}
-
 function useToast() {
   const [msg, setMsg] = useState<string | null>(null);
   const t = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -49,6 +43,9 @@ function useToast() {
 
 export default function LawsClient({ index }: { index: LawIndex }) {
   const [today, setToday] = useState(index.generated.replace(/-/g, ''));
+  const [urlReady, setUrlReady] = useState(false);
+  const year = Number(today.slice(0, 4));
+  const edition = urlReady && (newYearEdition(year + 1) ?? newYearEdition(year));
   const [view, setView] = useState<View>('upcoming');
   const [q, setQ] = useState('');
   const [laws, setLaws] = useState<string[]>([]);
@@ -63,7 +60,6 @@ export default function LawsClient({ index }: { index: LawIndex }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const [checking, setChecking] = useState(false);
-  const [urlReady, setUrlReady] = useState(false);
   const restoreScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeCheck = useCallback(() => setChecking(false), []);
 
@@ -281,6 +277,11 @@ export default function LawsClient({ index }: { index: LawIndex }) {
           <p className="lr-lead">시행 예정 개정 <b>{upcoming.length}건</b>의 시행일, 개정 내용과 관련 조문을 확인합니다. 취업규칙 관련 항목은 별도로 점검할 수 있습니다.</p>
           <p className="lr-review-note">법령 검수 전 · 개정 제목과 취업규칙 문안은 원문 대조와 전문가 검토가 필요합니다.</p>
           <div className="lr-hero-cta"><a className="lr-btn" href={listHref} onClick={returnToList}>개정 목록 보기</a></div>
+          {edition && (
+            <Link className="ny-banner" href={`/laws/${edition.year}`}>
+              {edition.year}년 새해 달라지는 노동관계법령 보기 →
+            </Link>
+          )}
         </header>
 
         {next && (
