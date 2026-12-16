@@ -114,6 +114,7 @@ export function interpretationSections(row: Row) {
     ...decideLead(molab, inquiry, answer),
     inquiry: hideInquiry ? '' : inquiry.original,
     answer: answer.original,
+    answerFirst: molab && !identical && Boolean(inquiry.original.trim() && answer.original.trim()),
     answerExportTitle,
     showDetailNotice: Boolean(answer.original && !identical),
     body: 'full_text' in row ? unwrapSourceAnnotations(row.full_text ?? '') : '',

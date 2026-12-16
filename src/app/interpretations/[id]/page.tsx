@@ -157,7 +157,7 @@ export default async function InterpretationDetailPage({
 
   const related = await getRelatedInterpretations(item.id, item.keywords_matched);
   // 수집 글자에 남은 law_cite 주석을 걷어 낸 글자를 화면과 복사·내려받기에 함께 쓴다.
-  const { inquiry, answer, body, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
+  const { inquiry, answer, body, answerFirst, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
     ? { inquiry_summary: item.summary, answer_summary: item.holding_points, full_text: item.collected_body }
     : item);
   const dateStr = formatDecisionDate(item.decision_date);
@@ -279,52 +279,55 @@ export default async function InterpretationDetailPage({
             </details>
 
             <DecisionExportBar
+              compact
               meta={exportMeta}
               hasSections={Boolean(inquiry || answer || body)}
               hasSummary={Boolean(inquiry || answer)}
             />
 
-            {inquiry && (
-              <section className="editorial-evidence">
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{inquiryHeading}</h2>
-                  <BlockCopyButton heading={inquiryHeading} {...copySource} />
-                </div>
-                <div
-                  className="editorial-evidence-body"
-                  {...exportAttrs('section summary', '질의 요지', false)}
-                >
-                  <CollectedSourceBody text={inquiry} anchorScope="interpretation-inquiry" />
-                </div>
-              </section>
-            )}
+            <div className="flex flex-col">
+              {inquiry && (
+                <section className="editorial-evidence">
+                  <div className="mb-3 flex items-start justify-between gap-2">
+                    <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{inquiryHeading}</h2>
+                    <BlockCopyButton heading={inquiryHeading} {...copySource} />
+                  </div>
+                  <div
+                    className="editorial-evidence-body"
+                    {...exportAttrs('section summary', '질의 요지', false)}
+                  >
+                    <CollectedSourceBody text={inquiry} anchorScope="interpretation-inquiry" />
+                  </div>
+                </section>
+              )}
 
-            {answer && (
-              <section className="editorial-evidence">
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{answerHeading}</h2>
-                  <BlockCopyButton heading={answerHeading} {...copySource} />
-                </div>
-                <div
-                  className="editorial-evidence-body"
-                  {...(answerExportTitle
-                    ? exportAttrs('section summary', answerExportTitle, false)
-                    : exportAttrs('quote', answerHeading, false))}
-                >
-                  <CollectedSourceBody text={answer} anchorScope="interpretation-answer" />
-                </div>
-              </section>
-            )}
+              {answer && (
+                <section className="editorial-evidence" style={{ order: answerFirst ? -1 : undefined }}>
+                  <div className="mb-3 flex items-start justify-between gap-2">
+                    <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{answerHeading}</h2>
+                    <BlockCopyButton heading={answerHeading} {...copySource} />
+                  </div>
+                  <div
+                    className="editorial-evidence-body"
+                    {...(answerExportTitle
+                      ? exportAttrs('section summary', answerExportTitle, false)
+                      : exportAttrs('quote', answerHeading, false))}
+                  >
+                    <CollectedSourceBody text={answer} anchorScope="interpretation-answer" />
+                  </div>
+                </section>
+              )}
 
-            {body && <section className="editorial-evidence" id="collected-source-body">
-              <div className="mb-3 flex items-start justify-between gap-2">
-                <h2 className="min-w-0 text-[15px] font-bold">{bodyHeading}</h2>
-                <BlockCopyButton heading={bodyHeading} {...copySource} />
-              </div>
-              <div {...exportAttrs('section', '본문', false)}>
-                <CollectedSourceBody text={body} anchorScope="interpretation-body"/>
-              </div>
-            </section>}
+              {body && <section className="editorial-evidence" id="collected-source-body">
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 text-[15px] font-bold">{bodyHeading}</h2>
+                  <BlockCopyButton heading={bodyHeading} {...copySource} />
+                </div>
+                <div {...exportAttrs('section', '본문', false)}>
+                  <CollectedSourceBody text={body} anchorScope="interpretation-body"/>
+                </div>
+              </section>}
+            </div>
 
             {related.length > 0 && (
               <section className="mt-10 pt-8" style={{ borderTop: '1px solid var(--color-border)' }}>
