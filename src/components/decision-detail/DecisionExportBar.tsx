@@ -237,8 +237,7 @@ export default function DecisionExportBar({
         variant="outline"
         size="sm"
         onPointerDown={() => {
-          // 지금 선택이 없으면 더보기를 누를 때 잡아 둔 선택을 그대로 둔다.
-          pendingSelection.current = readSelection() ?? pendingSelection.current;
+          pendingSelection.current = readSelection();
         }}
         onPointerCancel={() => {
           pendingSelection.current = null;
@@ -299,16 +298,9 @@ export default function DecisionExportBar({
               aria-expanded={expanded}
               aria-controls={moreId}
               aria-describedby={moreDescriptionId}
-              onPointerDown={() => {
-                // 본문을 드래그한 뒤 더보기를 누르는 순간 선택이 풀리는 브라우저가 있다 — 인용 복사가 쓰도록 잡아 둔다.
-                if (!expanded) pendingSelection.current = readSelection();
-              }}
               onClick={() => {
-                if (expanded) {
-                  setPicker(null);
-                  pendingSelection.current = null;
-                }
                 setExpanded(!expanded);
+                if (expanded) setPicker(null);
               }}
             >
               더보기
