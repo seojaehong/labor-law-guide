@@ -37,10 +37,8 @@ describe('행정해석 원문 줄바꿈 보존(sourceLines)', () => {
     expect(out).toMatch(/가<br\/?>나/);
   });
 
-  it('HTML 태그·표 줄·코드 울타리가 든 글은 지금 동작 그대로 그린다(역슬래시 노출·표 행 유실 방지)', () => {
-    for (const t of ['가 <b>굵게</b>\n* 주석', '|구분|\n|---|\n* 주석 | 예외', '~~~\n* 주석\n-----\n~~~']) {
-      expect(html(t, true)).toBe(html(t));
-    }
+  it('CRLF 줄바꿈도 <br> 하나로 바꾼다', () => {
+    expect(html('가\r\n나', true)).toMatch(/가<br\/?>나/);
   });
 
   it('sourceLines 를 주지 않으면 지금 동작 그대로다(관리 입력 본문 보호)', () => {

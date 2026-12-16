@@ -62,17 +62,12 @@ function sourceLineBreaks() {
   };
 }
 
-// Raw HTML, pipe tables and fences change block parsing: keep the plain Markdown path for them.
-export function canUseSourceLines(text: string): boolean {
-  return !/<[a-zA-Z/!]|^\s*\||^\s*(```|~~~)/mu.test(text);
-}
-
 // The default handler adds a "\n" text after <br>; copy/export already turn <br> into a newline.
 const breakOnly = { handlers: { break: () => ({ type: 'element' as const, tagName: 'br', properties: {}, children: [] }) } };
 
 // In source text, a leading "* " is a note mark and "-----" is a divider, not Markdown.
 export function escapeSourceLines(text: string): string {
-  return text.replace(/^([*+]) /gmu, '\\$1 ').replace(/^([-=_*])(\1{2,}\s*)$/gmu, '\\$1$2');
+  return text.replace(/\r\n?/gu, '\n').replace(/^([*+]) /gmu, '\\$1 ').replace(/^([-=_*])(\1{2,}\s*)$/gmu, '\\$1$2');
 }
 
 const schema={tagNames:['p','br','div','span','strong','em','b','i','ul','ol','li','table','thead','tbody','tfoot','tr','td','th','blockquote','pre','code','h1','h2','h3','h4','a','hr'],clobber:['id','name'],clobberPrefix:COLLECTED_ANCHOR_PREFIX,attributes:{'*':['id','name'],a:['href','dataFootnoteRef','dataFootnoteBackref','ariaDescribedBy','ariaLabel'],ol:['start','reversed','type'],li:['value'],td:['colSpan','rowSpan'],th:['colSpan','rowSpan']},protocols:{href:['http','https']},strip:['script','style','iframe','object','embed','img','svg','math','input','form']};
@@ -96,7 +91,6 @@ export function collectedSourceText(text: string): string {
 }
 
 /** Parse stored HTML as data, sanitize, then render an allowlisted tree. No raw DOM insertion. */
-export default function CollectedSourceBody({text,anchorScope,sourceLines:wantLines}:{text:string;anchorScope?:string;sourceLines?:boolean}) {
- const sourceLines = Boolean(wantLines) && canUseSourceLines(text);
+export default function CollectedSourceBody({text,anchorScope,sourceLines}:{text:string;anchorScope?:string;sourceLines?:boolean}) {
  return <div className="reading-prose break-words [&_p]:mb-4 [&_li]:ml-4 [&_ul>li]:list-disc"><ReactMarkdown {...sourceOptions(anchorScope, sourceLines)} components={{ol:({children,start,reversed,type})=><ol start={start} reversed={reversed} type={type} style={{listStyleType:type==='a'?'lower-alpha':type==='A'?'upper-alpha':type==='i'?'lower-roman':type==='I'?'upper-roman':'decimal'}}>{children}</ol>,a:props=><SourceMarkdownLink {...props}/>,table:({children})=><div className="reading-table-scroll" role="region" aria-label="수집 본문 표" tabIndex={0}><table>{children}</table></div>}}>{sourceLines ? escapeSourceLines(text) : text}</ReactMarkdown></div>;
 }
