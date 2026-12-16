@@ -11,6 +11,7 @@ import { listPages, pagedTitle, pickLayout } from './design/deck';
 import { koSlide } from './design/lang';
 import { takeLines } from './design/lists';
 import { capacityOf, textUnits } from './text-units';
+import type { DeckPalette } from './template';
 
 // Both buildNewYear() and the smaller, serializable page props satisfy this contract.
 type EventRow = Pick<NewYearModel['others'][number], 'id' | 'date' | 'law' | 'headline'>;
@@ -19,16 +20,19 @@ export type NewYearDeckModel = Pick<NewYearModel, 'rates' | 'warnings'> & {
   others: EventRow[];
   recap: EventRow[];
 };
-type Options = { year: number; checked: string; today?: string; design?: DesignId };
+export type NewYearOptions = {
+  year: number; checked: string; today?: string; design?: DesignId;
+  palette?: DeckPalette;
+  /** Reserved height at each edge, in EMU, before the breathing space. */
+  safe?: { top: number; bottom: number };
+};
 type SlideInfo = { index: number; kind: string; title: string; area?: NewYearArea };
 
-const c = {
+const defaults = {
   bg: 'FFFFFF', ink: '1F2320', sub: '5F665F', line: 'DEDED6',
   chip: 'F4F4EF', accent: '285E77', caution: 'B26B00',
 };
-const fontFace = '맑은 고딕';
 const margin = 0.6;
-const bottom = 6.98;
 // Fixed leading in points, including the Korean font's built-in line metrics.
 const pointLine = 22;
 const fieldLine = 19.2;
@@ -53,7 +57,7 @@ export function rateDelta(previous: string | null, current: string | null): stri
 }
 
 // PptxGenJS stamps core.xml and JSZip stamps every entry, including directories.
-async function writeDeck(pptx: PptxGenJS): Promise<Uint8Array> {
+async function writeDeck(pptx: PptxGenJS, accent: string): Promise<Uint8Array> {
   const zip = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
   const path = 'docProps/core.xml';
   const core = await zip.file(path)!.async('string');
@@ -63,7 +67,7 @@ async function writeDeck(pptx: PptxGenJS): Promise<Uint8Array> {
   const themePath = 'ppt/theme/theme1.xml';
   const theme = await zip.file(themePath)!.async('string');
   zip.file(themePath, theme.replace(/(<a:(?:accent[1-6]|hlink|folHlink)><a:srgbClr val=")\w{6}/g,
-    (_, prefix: string) => prefix + c.accent));
+    (_, prefix: string) => prefix + accent));
   // PptxGenJS turns newlines into paragraphs. Keep the title and glossary as
   // single rich paragraphs, with formatted soft breaks after their lead runs.
   for (const entry of zip.file(/^ppt\/slides\/slide\d+\.xml$/)) {
@@ -106,13 +110,22 @@ function column(blocks: [string, string][], width: number, pt: number, linePt: n
   return pages;
 }
 
-export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }: Options) {
+export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, palette, safe }: NewYearOptions) {
+  const c = palette ? { ...palette, chip: palette.soft, caution: defaults.caution } : defaults;
+  const fontFace = palette?.font ?? '맑은 고딕';
   const title = `${year}년 새해 달라지는 노동관계법령`;
   const checkedLine = `법제처 원문 기준 · ${checked} 확인`;
   const url = `${SITE_URL}/laws/${year}`;
   const pptx = new PptxGenJS();
   neutralDocProps(pptx, title);
-  const { W, S: s } = pickLayout(pptx, '16:9', true);
+  const { W, H, S: s } = pickLayout(pptx, '16:9', true);
+  const inset = (emu: number) => emu / 914400 + 0.16;
+  const down = safe ? Math.max(0, inset(safe.top) - 0.51) : 0;
+  const up = safe ? Math.max(0, 7 - (H - inset(safe.bottom))) : 0;
+  const bottom = 6.98 - up;
+  const loss = down + up;
+  const bodyHeight = 6.54 - 2.03 - loss;
+  if (bodyHeight < 1.8) throw new Error('회사 양식의 위아래 장식이 커서 본문을 배치할 공간이 없습니다.');
   const width = W - 2 * margin;
   const right = W - margin;
   const slides: SlideInfo[] = [];
@@ -135,48 +148,72 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
       text(value, x, y, w, 0.44, 12, { align: 'center', valign: 'middle', bold: true, color: c.accent });
     }
     if (kind !== 'cover' && kind !== 'divider') {
-      text(twoDigits(no), right - 0.55, 0.59, 0.55, 0.3, 12, { align: 'right', color: c.sub });
+      text(twoDigits(no), right - 0.55, 0.59 + down, 0.55, 0.3, 12, { align: 'right', color: c.sub });
       if (kind === 'item') {
-        text(checkedLine, right - 5.5, 0.59, 4.65, 0.3, 12, { align: 'right', color: c.sub });
+        text(checkedLine, right - 5.5, 0.59 + down, 4.65, 0.3, 12, { align: 'right', color: c.sub });
       } else {
-        text(title, margin, 0.59, width - 1, 0.3, 12, { color: c.sub });
-        text(heading, margin, 1.06, width, 0.62, 28, { bold: true });
-        line(margin, 1.89, width);
-        text(checkedLine, margin, 6.7, width, 0.3, 12, { color: c.sub });
+        text(title, margin, 0.59 + down, width - 1, 0.3, 12, { color: c.sub });
+        text(heading, margin, 1.06 + down, width, 0.62, 28, { bold: true });
+        line(margin, 1.89 + down, width);
+        text(checkedLine, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
       }
     }
     return { slide, no, text, chip, line };
   }
 
   const cover = page('cover', title);
-  cover.text('일의무늬', margin, 0.6, 3, 0.3, 12, { bold: true });
-  cover.text([{ text: `${year}년 새해 ` }, { text: '달라지는 노동관계법령' }], margin, 2.25, width, 2, 44, { bold: true, lineSpacingMultiple: 1.15 });
-  cover.text(newYearDescription(year), margin, 4.45, width, 0.46, 18, { color: c.sub });
+  const tight = loss > 2.1;
+  const coverY = tight ? 1.01 + down : Math.min(2.25 + down / 2, 3.12 - up);
+  cover.text('일의무늬', margin, 0.6 + down, 3, 0.3, 12, { bold: true });
+  cover.text([{ text: `${year}년 새해 ` }, { text: '달라지는 노동관계법령' }], margin, coverY, width, tight ? 1.65 : 2, tight ? 36 : 44, { bold: true, lineSpacingMultiple: 1.15 });
+  cover.text(newYearDescription(year), margin, coverY + (tight ? 1.68 : 2.2), width, 0.46, 18, { color: c.sub });
   [`핵심 ${model.items.length}건`, `그 밖 ${model.others.length}건`, `지난 하반기 ${model.recap.length}건`]
-    .forEach((label, i) => cover.chip(label, margin + i * 1.76, 5.25, i === 2 ? 2.16 : 1.62));
-  cover.text(`${checkedLine} · ${new URL(url).host}/laws/${year}`, margin, 6.7, width, 0.3, 12, { color: c.sub });
+    .forEach((label, i) => cover.chip(label, margin + i * 1.76, coverY + (tight ? 2.25 : 3), i === 2 ? 2.16 : 1.62));
+  cover.text(`${checkedLine} · ${new URL(url).host}/laws/${year}`, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
 
+  const compact = loss > 0;
   const ratePages = Math.max(1, Math.ceil(model.rates.length / 2));
   for (let i = 0; i < ratePages; i++) {
     const p = page('rates', pagedTitle('바뀌는 숫자', i, ratePages));
     const rates = model.rates.slice(i * 2, i * 2 + 2);
     const w = width / Math.max(1, rates.length) - 0.42;
-    if (rates.length === 2) p.line(W / 2, 2.23, 0, 3.86);
+    const start = 2.08 + down;
+    const continued: [string, string][] = [];
+    if (rates.length === 2) p.line(W / 2, 2.23 + down, 0, 3.86 - loss);
     rates.forEach(({ label, previous, current, note }, j) => {
       const x = j === 0 ? margin : W / 2 + 0.42;
-      p.text(label, x, 2.35, w, 0.52, 14, { bold: true });
-      if (previous) p.text(`${year - 1}년   ${previous}`, x, 3.04, w, 0.38, 14, { color: c.sub });
+      p.text(label, x, compact ? start : 2.35, w, compact ? 0.36 : 0.52, 14, { bold: true });
+      if (previous) p.text(`${year - 1}년   ${previous}`, x, compact ? start + 0.4 : 3.04, w, 0.38, 14, { color: c.sub });
       if (current) {
-        p.text(`${year}년`, x, 3.65, 1.05, 0.42, 14, { bold: true });
-        p.text(current, x + 1.06, 3.34, w - 1.06, 0.9, 40, { bold: true, color: c.accent });
+        p.text(`${year}년`, x, compact ? start + 1.09 : 3.65, 1.05, 0.42, 14, { bold: true });
+        p.text(current, x + 1.06, compact ? start + 0.78 : 3.34, w - 1.06, 0.9, 40, { bold: true, color: c.accent });
       }
       const change = rateDelta(previous, current);
-      if (change) p.chip(change, x, 4.38, 1.48);
-      if (wrapLines(note, capacityOf(w, 14, 1)) > 4 || (current && textUnits(current) > capacityOf(w - 1.06, 40, 1))) {
+      if (change) p.chip(change, compact ? x + w - 1.48 : x, compact ? start + 0.27 : 4.38, 1.48);
+      const noteHeight = compact ? Math.max(0, 2.7 - loss) : 1.37;
+      const perLine = capacityOf(w, 14, 1);
+      const lines = Math.floor(noteHeight / 0.33);
+      if (compact && wrapLines(note, perLine) > lines) {
+        const [head, tail] = lines ? takeLines(note, perLine, lines) : ['', note];
+        continued.push([label, tail]);
+        note = head;
+      }
+      if (wrapLines(note, perLine) > 4 || (current && textUnits(current) > capacityOf(w - 1.06, 40, 1))) {
         warnings.push(`${p.no}장 ${label} 칸의 글이 넘칠 수 있습니다.`);
       }
-      p.text(note, x, 5.17, w, 1.37, 14, { lineSpacingMultiple: 1.25 });
+      if (note || !compact) p.text(note, x, compact ? start + 1.76 : 5.17, w, noteHeight, 14, { lineSpacingMultiple: 1.25 });
     });
+    if (continued.length) {
+      for (const blocks of column(continued, width, 14, 24, bodyHeight, 0.4)) {
+        const next = page('rates', '바뀌는 숫자 (이어서)');
+        let y = 2.03 + down;
+        for (const { label, text, height } of blocks) {
+          next.text(label, margin, y, width, 0.4, 14, { bold: true });
+          next.text(text, margin, y + 0.4, width, height - 0.4, 14, { lineSpacing: 24 });
+          y += height + 0.09;
+        }
+      }
+    }
   }
 
   // The shared deadline timeline groups by day and adds weekdays. Here a column spans a month.
@@ -186,26 +223,27 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
     if (!months.has(month)) months.set(month, []);
     months.get(month)!.push(item);
   }
+  const perColumn = Math.min(4, Math.floor((4.16 - loss) / 1.02));
   const columns = [...months].sort(([a], [b]) => a.localeCompare(b)).flatMap(([month, cards]) =>
-    Array.from({ length: Math.ceil(cards.length / 4) }, (_, i) => ({
-      month, cards: cards.slice(i * 4, i * 4 + 4),
+    Array.from({ length: Math.ceil(cards.length / perColumn) }, (_, i) => ({
+      month, cards: cards.slice(i * perColumn, (i + 1) * perColumn),
     })));
   const overviewPages = Math.max(1, Math.ceil(columns.length / 3));
   for (let i = 0; i < overviewPages; i++) {
     const p = page('overview', pagedTitle('한눈에 보기', i, overviewPages));
     const cols = columns.slice(i * 3, i * 3 + 3);
     const step = (width + 0.32) / cols.length;
-    if (!cols.length) p.text('해당하는 개정이 없습니다.', margin, 2.1, width, 0.4, 14);
+    if (!cols.length) p.text('해당하는 개정이 없습니다.', margin, 2.1 + down, width, 0.4, 14);
     cols.forEach(({ month, cards }, j) => {
       const x = margin + j * step;
       const w = step - 0.32;
       if (cols[j - 1]?.month !== month) {
         const span = cols.slice(j).filter(col => col.month === month).length;
-        p.text(`${Number(month)}월`, x, 1.99, w, 0.36, 14, { color: c.accent, bold: true });
-        p.line(x, 2.42, step * span - 0.32);
+        p.text(`${Number(month)}월`, x, 1.99 + down, w, 0.36, 14, { color: c.accent, bold: true });
+        p.line(x, 2.42 + down, step * span - 0.32);
       }
       cards.forEach((item, k) => {
-        const y = 2.54 + k * 1.02;
+        const y = 2.54 + down + k * 1.02;
         p.text(NEW_YEAR_AREA_LABEL[item.area], x, y, w, 0.25, 12, { color: c.sub });
         p.text([
           { text: `${fmtDate(item.date)} · `, options: { color: c.accent, fontSize: 12, bold: true } },
@@ -227,7 +265,7 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
     // Balance long titles across two lines instead of orphaning the last verb.
     const titleWidth = textUnits(item.title) > width * 72 / 28 + 2 ? width * 0.76 : width;
     const titleLines = wrapLines(item.title, Math.floor(titleWidth * 72 / 28) + 1);
-    const top = 2.09 + (titleLines - 1) * 0.49;
+    const top = 2.09 + down + (titleLines - 1) * 0.49;
     const room = sourceTop - top - 0.14;
     const pointWidth = splitX - pointX - 0.17;
     const fieldWidth = right - fieldX;
@@ -240,21 +278,24 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
     if (count > 1) warnings.push(`${slides.length + 1}장 본문이 한 장을 넘어 이어서 싣습니다.`);
     for (let i = 0; i < count; i++) {
       const p = page('item', item.title, item.area);
-      p.chip(`${fmtDate(item.date)} 시행`, margin, 0.51, 2.13);
-      p.text(pagedTitle(NEW_YEAR_AREA_LABEL[item.area], i, count), margin + 2.35, 0.59, 4, 0.34, 12, { color: c.sub });
-      p.text(item.title, margin, 1.06, titleWidth, top - 1.26, 28, { bold: true, lineSpacing: 35 });
+      p.chip(`${fmtDate(item.date)} 시행`, margin, 0.51 + down, 2.13);
+      p.text(pagedTitle(NEW_YEAR_AREA_LABEL[item.area], i, count), margin + 2.35, 0.59 + down, 4, 0.34, 12, { color: c.sub });
+      p.text(item.title, margin, 1.06 + down, titleWidth, top - down - 1.26, 28, { bold: true, lineSpacing: 35 });
       p.line(margin, top - 0.2, width);
-      p.line(splitX, top, 0, room);
+      const single = safe && i > 0 && (!points[i] || !details[i]);
+      if (!single) p.line(splitX, top, 0, room);
       let y = top;
       const left = points[i] ?? [];
       const gap = blockGap(left, room, 0.44);
       for (const { label, text, height } of left) {
         p.text(label, margin, y, 0.45, 0.33, 14, { color: c.accent, bold: true, lineSpacing: pointLine });
-        p.text(text, pointX, y, pointWidth, height, 14, { lineSpacing: pointLine });
+        p.text(text, pointX, y, single ? right - pointX : pointWidth, height, 14, { lineSpacing: pointLine });
         y += height + gap;
       }
       y = top;
       const entries = details[i] ?? [];
+      const x = single ? margin : fieldX;
+      const w = single ? width : fieldWidth;
       const spacing = blockGap(entries, room, 0.25);
       for (const { label, text, height } of entries) {
         if (label === '낱말 풀이') {
@@ -262,10 +303,10 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
           const runs = text.split(/(낱말 풀이: | · | — )/).filter(Boolean).map(part => ({
             text: part, options: part === '낱말 풀이: ' ? { bold: true, color: c.accent, fontSize: 12 } : { bold: words.has(part) },
           }));
-          p.text(runs, fieldX, y, fieldWidth, height, 13, { lineSpacing: fieldLine });
+          p.text(runs, x, y, w, height, 13, { lineSpacing: fieldLine });
         } else {
-          p.text(label, fieldX, y, fieldWidth, 0.25, 12, { color: label === '하위법령 확정 전' ? c.caution : c.accent, bold: true });
-          p.text(text, fieldX, y + 0.25, fieldWidth, height - 0.25, 13, { lineSpacing: fieldLine });
+          p.text(label, x, y, w, 0.25, 12, { color: label === '하위법령 확정 전' ? c.caution : c.accent, bold: true });
+          p.text(text, x, y + 0.25, w, height - 0.25, 13, { lineSpacing: fieldLine });
         }
         y += height + spacing;
       }
@@ -283,9 +324,11 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
     if (!cards.length) continue;
     const label = NEW_YEAR_AREA_LABEL[area];
     const p = page('divider', label, area);
-    p.text(twoDigits(++chapter), margin, 1.26, width, 2.38, 116, { bold: true, color: c.accent });
-    p.text(label, margin, 3.83, width, 0.96, 44, { bold: true });
-    p.text(`${cards.length}건`, margin, 5.04, width, 0.51, 18, { color: c.sub });
+    const shift = Math.min(1.45 - up, Math.max(down - 0.75, (down - up) / 2));
+    const numberY = tight ? 0.51 + down : 1.26 + shift;
+    p.text(twoDigits(++chapter), margin, numberY, width, tight ? 1.82 : 2.38, tight ? 86 : 116, { bold: true, color: c.accent });
+    p.text(label, margin, 3.83 + shift, width, 0.96, 44, { bold: true });
+    p.text(`${cards.length}건`, margin, 5.04 + shift, width, 0.51, 18, { color: c.sub });
     cards.forEach(card);
   }
 
@@ -295,7 +338,7 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
   d.head.right = right / s.k;
   Object.assign(d.tokens.colors, { ink: c.ink, ink2: c.sub, rule: c.line, line: c.line, bg: c.bg });
   Object.assign(d.tokens.type, { body: 28, meta: 24 });
-  const box = { left: margin, right, top: 2.03, bottom: 6.54, titleShrunk: false, titleFits: true };
+  const box = { left: margin, right, top: 2.03 + down, bottom: 6.54 - up, titleShrunk: false, titleFits: true };
   for (const [kind, heading] of [['others', '그 밖의 개정'], ['recap', '지난 하반기 다시 보기']] as const) {
     const notes: string[] = [];
     const rowCount = model[kind].length;
@@ -314,16 +357,22 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked }
     for (const note of notes) warnings.push(`${pages[0].no}~${pages.at(-1)!.no}장 ${note}`);
   }
 
-  const closing = page('closing', '이 페이지에 싣지 않은 것');
-  let y = 2.17;
+  const closingTitle = '이 페이지에 싣지 않은 것';
+  let closing = page('closing', closingTitle);
+  let y = 2.17 + down;
   for (const line of newYearEdition(year)?.notIncluded ?? []) {
     const h = wrapLines(line, capacityOf(width - 0.4, 14, 1)) * 0.33;
+    if (loss && y + h > 5.3 - up && y > 2.17 + down) {
+      closing = page('closing', closingTitle + ' (이어서)');
+      y = 2.17 + down;
+    }
     closing.text(line, margin, y, width, h, 14, { bullet: true, lineSpacingMultiple: 1.25 });
     y += h + 0.22;
   }
-  if (y > 5.13) warnings.push(`${closing.no}장 맺음 글이 넘칠 수 있습니다.`);
-  closing.text('법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.', margin, 5.3, width, 0.44, 14, { bold: true });
-  closing.text(url, margin, 5.88, width, 0.44, 14, { hyperlink: { url }, color: c.accent });
+  if (loss && y > 5.3 - up) closing = page('closing', closingTitle + ' (이어서)');
+  if (!loss && y > 5.13) warnings.push(`${closing.no}장 맺음 글이 넘칠 수 있습니다.`);
+  closing.text('법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.', margin, 5.3 - up, width, 0.44, 14, { bold: true });
+  closing.text(url, margin, 5.88 - up, width, 0.44, 14, { hyperlink: { url }, color: c.accent });
 
-  return { bytes: await writeDeck(pptx), slides, warnings };
+  return { bytes: await writeDeck(pptx, c.accent), slides, warnings };
 }

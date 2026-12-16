@@ -3,6 +3,8 @@ import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
 import { describe, expect, it } from 'vitest';
 import { extractPptx } from '@/lib/office/pptx/extract';
+import { makeNewYearPptx, type NewYearDeckModel } from '@/lib/office/pptx/newyear';
+import { makeNewYearPptxWithTemplate } from '@/lib/office/pptx/newyear-template';
 import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/pptx/template';
 
 const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRfsAAAAASUVORK5CYII=';
@@ -51,6 +53,66 @@ async function read(bytes: Uint8Array) {
   return r;
 }
 
+describe('annual deck with a company template', () => {
+  const model: NewYearDeckModel = { items: [], others: [], recap: [], rates: [], warnings: [] };
+  const opts = { year: 2027, checked: '2026-12-16' };
+
+  it('uses the corrected brand accent, keeps links in that ink and imports no donor slides', async () => {
+    const z = await fixture();
+    const theme = 'ppt/theme/theme9.xml';
+    z.file(theme, (await xml(z, theme)).replace('FFF0BA', '795518'));
+    const donor = await pack(z);
+    const info = await read(donor);
+    const palette = paletteFromTemplate(info);
+    const expected = await makeNewYearPptx(model, { ...opts, palette, safe: { top: info.safeTop, bottom: info.safeBottom } });
+    const result = await makeNewYearPptxWithTemplate(model, opts, donor);
+    expect(result.level).toBe(2);
+    const zip = await JSZip.loadAsync(result.bytes);
+    const slides = zip.file(/^ppt\/slides\/slide\d+\.xml$/);
+    expect(slides).toHaveLength(expected.slides.length);
+    const body = (await Promise.all(slides.map(f => f.async('string')))).join('');
+    expect(body).toContain(palette.accent);
+    expect(body).not.toMatch(/DONOR_|285E77/);
+    expect(await xml(zip, 'ppt/theme/theme1.xml')).toContain('<a:hlink><a:srgbClr val="' + palette.accent + '"');
+    expect(zip.file(/^ppt\/media\/.+\.png$/)).toHaveLength(1);
+  });
+
+  it('does not reserve space for a 4:3 design that cannot be installed', async () => {
+    const donor = await pack(await fixture(false));
+    const result = await makeNewYearPptxWithTemplate(model, opts, donor);
+    const palette = paletteFromTemplate(await read(donor));
+    expect(result.level).toBe(1);
+    expect(result.warnings.join('')).toContain('비율');
+    expect(Buffer.from(result.bytes).equals((await makeNewYearPptx(model, { ...opts, palette })).bytes)).toBe(true);
+  });
+
+  it('returns the unmodified default deck and the reason for invalid files', async () => {
+    const broken = new Uint8Array([1, 2, 3]);
+    const r = await readTemplate(broken);
+    if (r.ok) throw Error('Expected invalid input');
+    const result = await makeNewYearPptxWithTemplate(model, opts, broken);
+    expect(result.level).toBe(0);
+    expect(result.warnings).toContain(r.reason);
+    expect(Buffer.from(result.bytes).equals((await makeNewYearPptx(model, opts)).bytes)).toBe(true);
+  });
+
+  it('takes the recurring header line hue when the theme is the stock Office palette', async () => {
+    const z = await JSZip.loadAsync(await slideTemplate(3, s => {
+      s.addShape('line', { x: 1, y: 0.6, w: 10, h: 0, line: { color: 'D0BA93' } });
+    }));
+    const theme = 'ppt/theme/theme1.xml';
+    z.file(theme, (await xml(z, theme)).replace('4472C4', '4F81BD').replace('44546A', '1F497D'));
+    const result = await makeNewYearPptxWithTemplate(model, opts, await pack(z));
+    expect(result.level).toBe(2);
+    const cover = await xml(await JSZip.loadAsync(result.bytes), 'ppt/slides/slide1.xml');
+    const accent = cover.match(/<a:srgbClr val="(\w{6})"\/><\/a:solidFill>[^<]*(?:<a:(?:latin|ea|cs) [^>]*\/>)*<\/a:rPr><a:t>핵심/)?.[1];
+    expect(accent).toBeDefined();
+    const [r, g, b] = accent!.match(/../g)!.map(v => parseInt(v, 16));
+    expect(r > g && g > b).toBe(true);
+    expect(contrast(accent!, 'FFFFFF')).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('company template', () => {
   it('follows master relationships and measures header, title and footer in EMU', async () => {
     const r = await read(await pack(await fixture()));
@@ -62,8 +124,8 @@ describe('company template', () => {
       { type: 'titleOnly', name: 'Heading', titleBox: { x: 123, y: 100000, cx: 6000000, cy: 600000 } },
       { type: 'blank', name: 'Brand' },
     ]);
-    expect(r.safeTop).toBe(700000);
-    expect(r.safeBottom).toBe(457200);
+    expect(r.safeTop).toBe(457200); // 로고 하단(0.5in) — 빈 제목 자리표시자는 우리 장에 보이지 않으므로 여백에서 뺀다
+    expect(r.safeBottom).toBe(0); // 쪽번호 자리표시자도 우리 장에 보이지 않는다
     expect(r.dark).toBe(false);
   });
 });
@@ -342,7 +404,7 @@ describe('recurring slide decorations', () => {
       donor.file(path, (await xml(donor, path)).replace('<p:sp>', group + '<p:sp>').replace('</p:spTree>', '</p:grpSp></p:spTree>'));
     }
     const data = await pack(donor);
-    expect((await read(data)).decor).toEqual([{ kind: 'line', count: 2, x: 100000, y: 450000, cx: 8000000, cy: 0 }]);
+    expect((await read(data)).decor).toEqual([{ kind: 'line', count: 2, x: 100000, y: 450000, cx: 8000000, cy: 0, stroke: '345678' }]);
     const out = await JSZip.loadAsync((await applyTemplate(await deck(), data)).bytes);
     const design = await xml(out, 'ppt/slideLayouts/slideLayout1.xml');
     expect(design).toContain('cx="8000000" cy="0"');

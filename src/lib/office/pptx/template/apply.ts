@@ -4,7 +4,7 @@ import { child, element, local, parse, presentation, relationships, relPath, rel
 import { inspect, sizeOf } from './read';
 import { hasDesign, imageTypes, layoutShape } from './decor';
 
-export interface TemplateOptions { layout?: 'auto' | string }
+export interface TemplateOptions { layout?: 'auto' | string; linkColor?: string }
 export interface TemplateResult { bytes: Uint8Array; warnings: string[]; level: 1 | 2 }
 
 const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -181,6 +181,13 @@ export async function applyTemplate(deckBytes: Uint8Array, templateBytes: Uint8A
   const types = await xml(zip, typesPath, 'Types');
   for (const path of ['ppt/slideMasters/', 'ppt/slideLayouts/', 'ppt/theme/']) zip.remove(path);
   types.children = types.children.filter(c => !c.attrs.PartName || zip.file(c.attrs.PartName.slice(1)));
+  if (opts.linkColor) {
+    const scheme = child(child(source.themeXml, 'themeElements'), 'clrScheme');
+    for (const name of ['hlink', 'folHlink']) {
+      const link = child(scheme, name);
+      if (link) link.children = [element('a:srgbClr', { val: opts.linkColor })];
+    }
+  }
   installDesign(zip, types, source, warnings, index);
   zip.file(typesPath, serialize(types));
   await connectSlides(zip, doc, layoutPath(index));

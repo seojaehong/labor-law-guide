@@ -27,10 +27,15 @@ function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-export function paletteFromTemplate(read: TemplateInfo): DeckPalette {
+export function paletteFromTemplate(read: TemplateInfo, preferHeader = false): DeckPalette {
   const { theme: { colors: c, fonts }, dark, notes, background: bg } = read;
   const pole = dark ? 'FFFFFF' : '000000';
-  const tint = mix(bg, c.accent1, 0.07);
+  // Stock Office themes often coexist with a custom, directly painted masthead.
+  const stock = (c.accent1 === '4F81BD' && c.dk2 === '1F497D') || (c.accent1 === '4472C4' && c.dk2 === '44546A');
+  const header = preferHeader && stock && read.decor.find(d =>
+    d.stroke && d.cx >= read.size.cx / 2 && d.y < read.size.cy / 4 && d.cy === 0 &&
+    Math.max(...rgb(d.stroke)) - Math.min(...rgb(d.stroke)) >= 24)?.stroke;
+  const tint = mix(bg, header || c.accent1, 0.07);
   const soft = contrast(pole, tint) >= 4.5 ? tint : mix(bg, dark ? '000000' : 'FFFFFF', 0.07);
   const fits = (color: string) => [bg, soft].every(surface => contrast(color, surface) >= 4.5);
   function text(role: string, color: string, fallback?: string) {
@@ -45,7 +50,7 @@ export function paletteFromTemplate(read: TemplateInfo): DeckPalette {
     return pole;
   }
   const ink = text('본문', dark ? c.lt1 : c.dk1);
-  const sub = text('보조', dark ? c.lt2 : c.dk2);
-  const accent = text('강조', c.accent1, dark ? c.lt2 : c.dk2);
+  const sub = text('보조', header ? mix(bg, ink, 0.65) : dark ? c.lt2 : c.dk2);
+  const accent = header ? text('강조', header) : text('강조', c.accent1, dark ? c.lt2 : c.dk2);
   return { ink, sub, accent, bg, soft, line: mix(bg, ink, 0.24), font: fonts.minorEa || fonts.minorLatin || '맑은 고딕' };
 }

@@ -147,7 +147,9 @@ export async function inspect(bytes: Uint8Array) {
   // Reserve edge bands across all layouts. Ignore full-page art and central content.
   let safeTop = 0;
   let safeBottom = 0;
-  for (const { box: { x, y, cx, cy } } of shapes) {
+  for (const { role, box: { x, y, cx, cy } } of shapes) {
+    // Empty placeholders (title, footer, slide number) never render on our slides.
+    if (role) continue;
     if (x + cx < 0 || x >= size.cx || y + cy < 0 || y >= size.cy) continue;
     if (y <= size.cy / 4 && y + cy <= size.cy / 2) safeTop = Math.max(safeTop, y + cy);
     if (y >= size.cy * 0.75) safeBottom = Math.max(safeBottom, size.cy - y);

@@ -99,6 +99,27 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       const file = resolve(OUT, `laws-newyear-${p.viewportSize()?.width}.pptx`);
       await ppt.saveAs(file);
       step('PPT 파일 크기(바이트)', /^[1-9]\d*$/, String(statSync(file).size));
+      const PptxGenJS = require('pptxgenjs') as typeof import('pptxgenjs').default;
+      const template = new PptxGenJS();
+      template.layout = 'LAYOUT_WIDE';
+      for (let i = 0; i < 3; i++) {
+        const slide = template.addSlide();
+        slide.addShape('line', { x: 1, y: 0.6, w: 11, h: 0, line: { color: '966E26' } });
+        slide.addText('합성 양식', { x: 1, y: 1, w: 3, h: 1 });
+      }
+      const buffer = Buffer.from(await template.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+      const [picker] = await Promise.all([
+        p.waitForEvent('filechooser'),
+        p.getByRole('button', { name: '우리 회사 양식으로 받기', exact: true }).click(),
+      ]);
+      const [company] = await Promise.all([
+        p.waitForEvent('download', { timeout: 60_000 }),
+        picker.setFiles({ name: 'sample.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer }),
+      ]);
+      step('회사 양식 다운로드 파일명', /^2027_새해_달라지는_노동관계법령_회사양식\.pptx$/, company.suggestedFilename());
+      const companyFile = resolve(OUT, `laws-newyear-company-${p.viewportSize()?.width}.pptx`);
+      await company.saveAs(companyFile);
+      step('회사 양식 파일 크기(바이트)', /^[1-9]\d*$/, String(statSync(companyFile).size));
       await group.getByRole('button', { name: '전체', exact: true }).click();
       step('전체로 복귀', new RegExp(`^${edition.items.length}$`), String(await cards.count()));
     },

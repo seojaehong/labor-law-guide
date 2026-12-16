@@ -7,6 +7,7 @@ export interface TemplateDecor extends TitleBox {
   /** DrawingML preset name, or "pic". Coordinates are EMU. */
   kind: string;
   count: number;
+  stroke?: string;
 }
 
 type Size = Pick<TitleBox, 'cx' | 'cy'>;
@@ -147,7 +148,12 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
         if (!fill) return;
         signature = kind + ':' + serialize(fill).replace(/\s+([<>])/g, '$1').toLowerCase();
       }
-      const candidate = { info: { ...box, kind, count: 1 }, signature, shape, media };
+      const info: TemplateDecor = { ...box, kind, count: 1 };
+      if (kind === 'line') {
+        const rgb = child(appearance(shape), 'srgbClr')?.attrs.val;
+        if (rgb && /^[\da-f]{6}$/i.test(rgb)) info.stroke = rgb.toUpperCase();
+      }
+      const candidate = { info, signature, shape, media };
       if (index === 0) first.push(candidate);
       else add(candidate, seen);
     });
