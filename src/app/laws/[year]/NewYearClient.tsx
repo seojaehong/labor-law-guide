@@ -2,21 +2,23 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ClipboardCopy } from 'lucide-react';
+import { ArrowRight, ClipboardCopy, FileDown } from 'lucide-react';
 import { NEW_YEAR_AREA_LABEL, type NewYearArea } from '@/content/laws-newyear';
-import { copyRich, ddayLabel, fmtDate, todayKST } from '@/lib/laws/format';
-import { copyNewYear, type NewYearCard, type NewYearModel } from '@/lib/laws/newyear';
+import { copyRich, ddayLabel, download, fmtDate, todayKST } from '@/lib/laws/format';
+import { copyNewYear, type NewYearCard } from '@/lib/laws/newyear';
+import type { NewYearDeckModel } from '@/lib/office/pptx/newyear';
 import SubscribeButton from '../SubscribeButton';
 
 type Props = {
   year: number;
   checked: string;
-  rates: NewYearModel['rates'];
-  items: NewYearCard[];
+  model: NewYearDeckModel;
   children: ReactNode;
 };
 
-export default function NewYearClient({ year, checked, rates, items, children }: Props) {
+export default function NewYearClient({ year, checked, model, children }: Props) {
+  const { rates, items } = model;
+  const [makingPpt, setMakingPpt] = useState(false);
   const [area, setArea] = useState<string | null>(null);
   const [today, setToday] = useState('');
   const [message, setMessage] = useState('');
@@ -61,6 +63,22 @@ export default function NewYearClient({ year, checked, rates, items, children }:
     toast(ok ? '출처와 함께 복사했습니다.' : '복사하지 못했습니다. 클립보드 권한을 확인해 주세요.');
   }
 
+  async function downloadPpt() {
+    setMakingPpt(true);
+    try {
+      const { makeNewYearPptx } = await import('@/lib/office/pptx/newyear');
+      const { bytes, warnings } = await makeNewYearPptx(model, { year, checked });
+      for (const warning of warnings) console.warn(`/laws/${year} PPT: ${warning}`);
+      download(`${year}_새해_달라지는_노동관계법령.pptx`, new Uint8Array(bytes),
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+    } catch (error) {
+      console.error('PPT download failed', error);
+      toast('PPT를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setMakingPpt(false);
+    }
+  }
+
   return (
     <>
       <header className="lr-hero">
@@ -90,9 +108,14 @@ export default function NewYearClient({ year, checked, rates, items, children }:
         <div className="ny-row">
           <h2 aria-live="polite">핵심 항목 {visible.length}건</h2>
           {items.length > 0 && (
-            <button className="lr-btn lr-btn-ghost" onClick={() => copy(items)} title="모든 분야의 핵심 항목 복사">
-              <ClipboardCopy size={16} aria-hidden />전체 복사
-            </button>
+            <div className="ny-row">
+              <button className="lr-btn lr-btn-ghost" onClick={() => copy(items)} title="모든 분야의 핵심 항목 복사">
+                <ClipboardCopy size={16} aria-hidden />전체 복사
+              </button>
+              <button className="lr-btn" onClick={downloadPpt} disabled={makingPpt} title="전체 항목을 담습니다">
+                <FileDown size={16} aria-hidden />{makingPpt ? '만드는 중…' : 'PPT로 받기'}
+              </button>
+            </div>
           )}
         </div>
         <div className="ny-areas" role="group" aria-label="분야">
