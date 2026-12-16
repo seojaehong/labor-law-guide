@@ -66,10 +66,12 @@ export default async function NewYearPage(props: Props) {
     ...item,
     events: item.events.map(({ id, law, lawKind, date, promulgations }) => ({ id, law, lawKind, date, promulgations })),
   }));
+  const eventRow = ({ id, law, date, headline }: NewYearModel['others'][number]) => ({ id, law, date, headline });
+  const model = { rates, items: cards, others: others.map(eventRow), recap: recap.map(eventRow), warnings };
   return (
     <div className="lr">
       <div className="lr-wrap ny-wrap">
-        <NewYearClient year={year} checked={checked} rates={rates} items={cards}>
+        <NewYearClient year={year} checked={checked} model={model}>
           <EventList title={`그 밖의 ${year}년 시행 개정 ${counts.others}건`} events={others} />
           <EventList title={`지난 하반기 다시 보기(${year - 1}년 7월~12월)`} events={recap} />
           {notIncluded.length > 0 && (

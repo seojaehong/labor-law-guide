@@ -5,7 +5,7 @@ import type { Page, Route, Request, ConsoleMessage, Dialog } from 'playwright';
 import { editorMarkers, hwpReviewJourney } from './hwp-editor-review.mts';
 import { interceptAnalytics, isAnalyticsBatch } from './analytics-wire.mts';
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { NEW_YEAR_AREA_LABEL, newYearEdition } from '../../../../src/content/laws-newyear.ts';
@@ -72,6 +72,9 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
     journey: async (p, step) => {
       const edition = newYearEdition(2027);
       if (!edition || !edition.items.length) throw new Error('2027년 판과 핵심 항목이 필요합니다.');
+      await p.addLocatorHandler(p.getByRole('dialog', { name: '오늘의 일 뉴스레터 안내' }), async dialog => {
+        await dialog.getByRole('button', { name: '안내 창 닫기' }).click();
+      });
       const cards = p.locator('article.ny-card');
       await cards.first().locator('.ny-when strong').waitFor();
       step('제목에 연도 표시', '2027년', await p.getByRole('heading', { level: 1 }).innerText());
@@ -88,6 +91,14 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       const actual = await cards.evaluateAll(nodes => nodes.map(n => n.id).sort());
       step('새로고침 후에도 선택한 분야의 항목만 표시', /^true$/, String(JSON.stringify(actual) === JSON.stringify(expected)));
       step('분야 선택 후 가로 넘침', /^false$/, String(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+      const [ppt] = await Promise.all([
+        p.waitForEvent('download', { timeout: 60_000 }),
+        p.getByRole('button', { name: 'PPT로 받기', exact: true }).click(),
+      ]);
+      step('PPT 다운로드 파일명', /^2027_새해_달라지는_노동관계법령\.pptx$/, ppt.suggestedFilename());
+      const file = resolve(OUT, `laws-newyear-${p.viewportSize()?.width}.pptx`);
+      await ppt.saveAs(file);
+      step('PPT 파일 크기(바이트)', /^[1-9]\d*$/, String(statSync(file).size));
       await group.getByRole('button', { name: '전체', exact: true }).click();
       step('전체로 복귀', new RegExp(`^${edition.items.length}$`), String(await cards.count()));
     },
