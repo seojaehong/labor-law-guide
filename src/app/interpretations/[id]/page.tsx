@@ -312,9 +312,9 @@ export default async function InterpretationDetailPage({
             )}
 
             {answer && (
-              <section className="editorial-evidence scroll-mt-24" id="interpretation-answer" tabIndex={-1}>
+              <section className="editorial-evidence" id="interpretation-answer" tabIndex={-1} aria-labelledby="interpretation-answer-heading" style={{ scrollMarginTop: 'var(--reading-anchor-offset)' }}>
                 <div className="mb-3 flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{answerHeading}</h2>
+                  <h2 id="interpretation-answer-heading" className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{answerHeading}</h2>
                   <BlockCopyButton heading={answerHeading} {...copySource} />
                 </div>
                 <div
