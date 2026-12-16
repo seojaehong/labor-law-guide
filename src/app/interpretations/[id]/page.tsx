@@ -160,6 +160,8 @@ export default async function InterpretationDetailPage({
   const { inquiry, answer, body, answerFirst, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
     ? { inquiry_summary: item.summary, answer_summary: item.holding_points, full_text: item.collected_body }
     : item);
+  // 법제처 원문을 받은 행정해석(molab)은 줄바꿈이 문단 구조라 그대로 보여 준다.
+  const sourceLines = 'collected_body' in item;
   const dateStr = formatDecisionDate(item.decision_date);
   const pageUrl = `${SITE_URL}/interpretations/${encodeURIComponent(item.id)}`;
   // 질의·회시 요약은 화면이 「수집 내용」「저장된 요약」으로 밝힌 글자다(AI 정리라는 표시가 없다).
@@ -306,7 +308,7 @@ export default async function InterpretationDetailPage({
                   className="editorial-evidence-body"
                   {...exportAttrs('section summary', '질의 요지', false)}
                 >
-                  <CollectedSourceBody text={inquiry} anchorScope="interpretation-inquiry" />
+                  <CollectedSourceBody text={inquiry} anchorScope="interpretation-inquiry" sourceLines={sourceLines} />
                 </div>
               </section>
             )}
@@ -323,7 +325,7 @@ export default async function InterpretationDetailPage({
                     ? exportAttrs('section summary', answerExportTitle, false)
                     : exportAttrs('quote', answerHeading, false))}
                 >
-                  <CollectedSourceBody text={answer} anchorScope="interpretation-answer" />
+                  <CollectedSourceBody text={answer} anchorScope="interpretation-answer" sourceLines={sourceLines} />
                 </div>
               </section>
             )}
