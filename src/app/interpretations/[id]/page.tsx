@@ -157,7 +157,7 @@ export default async function InterpretationDetailPage({
 
   const related = await getRelatedInterpretations(item.id, item.keywords_matched);
   // 수집 글자에 남은 law_cite 주석을 걷어 낸 글자를 화면과 복사·내려받기에 함께 쓴다.
-  const { inquiry, answer, body, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
+  const { inquiry, answer, body, answerFirst, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
     ? { inquiry_summary: item.summary, answer_summary: item.holding_points, full_text: item.collected_body }
     : item);
   const dateStr = formatDecisionDate(item.decision_date);
@@ -285,6 +285,17 @@ export default async function InterpretationDetailPage({
               hasSummary={Boolean(inquiry || answer)}
             />
 
+            {/* 질의·회시가 따로 저장된 글만 — 순서·복사 결과는 그대로 두고 회시로 건너뛰는 길만 준다 */}
+            {answerFirst && (
+              <a
+                href="#interpretation-answer"
+                className="mb-6 inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold"
+                style={{ color: 'var(--color-text-primary)', borderColor: 'var(--color-border)' }}
+              >
+                회시 바로 보기
+              </a>
+            )}
+
             {inquiry && (
               <section className="editorial-evidence">
                 <div className="mb-3 flex items-start justify-between gap-2">
@@ -301,7 +312,7 @@ export default async function InterpretationDetailPage({
             )}
 
             {answer && (
-              <section className="editorial-evidence">
+              <section className="editorial-evidence scroll-mt-24" id="interpretation-answer" tabIndex={-1}>
                 <div className="mb-3 flex items-start justify-between gap-2">
                   <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{answerHeading}</h2>
                   <BlockCopyButton heading={answerHeading} {...copySource} />
