@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { NEW_YEAR_EDITIONS, newYearEdition } from '@/content/laws-newyear';
+import { NEW_YEAR_AREA_LABEL, NEW_YEAR_EDITIONS, newYearEdition } from '@/content/laws-newyear';
 import { SITE_URL } from '@/lib/constants';
 import { fmtDate, type LawIndex } from '@/lib/laws/format';
 import { buildNewYear, newYearDescription, type NewYearModel } from '@/lib/laws/newyear';
@@ -71,7 +71,7 @@ export default async function NewYearPage(props: Props) {
   return (
     <div className="lr">
       <div className="lr-wrap ny-wrap">
-        <NewYearClient year={year} checked={checked} model={model}>
+        <NewYearClient year={year} checked={checked} model={model} areaLabels={NEW_YEAR_AREA_LABEL}>
           <EventList title={`그 밖의 ${year}년 시행 개정 ${counts.others}건`} events={others} />
           <EventList title={`지난 하반기 다시 보기(${year - 1}년 7월~12월)`} events={recap} />
           {notIncluded.length > 0 && (

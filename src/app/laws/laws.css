@@ -566,6 +566,13 @@
 .ny-rate p { font-size: 14px; line-height: 1.6; color: var(--lr-body); }
 .ny-core { margin: 32px 0; }
 .ny-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ny-template { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 12px; font-size: 13px; color: var(--lr-mute); }
+.ny-template button { order: 1; min-height: 44px; font-weight: 600; color: var(--lr-link-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ny-template button:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 680px) {
+  .ny-template { flex-direction: column; align-items: flex-start; text-wrap: pretty; }
+  .ny-template button { order: 0; }
+}
 .ny-areas, .ny-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .ny-areas .lr-chip { font-size: 14px; color: var(--lr-ink); box-shadow: var(--lr-shadow-1); }
 .ny-areas .lr-chip[aria-pressed='true'] { color: var(--lr-on-ink); }

@@ -1,0 +1,172 @@
+import { child, local, openTemplate, part, presentation, relationships, relType, resolve, TemplateError, type Element } from './package';
+import { luminance } from './palette';
+import { bounds, findDecor, type TemplateDecor } from './decor';
+
+const keys = ['dk1', 'lt1', 'dk2', 'lt2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'] as const;
+type Colors = Record<typeof keys[number], string>;
+export interface TemplateTheme {
+  colors: Colors;
+  fonts: { majorLatin: string; minorLatin: string; majorEa?: string; minorEa?: string };
+}
+export interface TitleBox { x: number; y: number; cx: number; cy: number }
+export interface TemplateLayout { name: string; type: string; titleBox?: TitleBox }
+export interface TemplateInfo {
+  ok: true;
+  theme: TemplateTheme;
+  size: { cx: number; cy: number };
+  masterCount: number;
+  layouts: TemplateLayout[];
+  decor: TemplateDecor[];
+  coverDecor: TemplateDecor[];
+  dark: boolean;
+  background: string;
+  safeTop: number;
+  safeBottom: number;
+  notes: string[];
+}
+export type TemplateRead = TemplateInfo | { ok: false; reason: string };
+
+export function sizeOf(doc: Element) {
+  const size = child(doc, 'sldSz')?.attrs;
+  const cx = Number(size?.cx);
+  const cy = Number(size?.cy);
+  if (![cx, cy].every(n => Number.isSafeInteger(n) && n > 0)) throw new TemplateError('쪽 크기를 확인할 수 없습니다.');
+  return { cx, cy };
+}
+
+function hex(node?: Element) {
+  const value = child(node, 'srgbClr')?.attrs.val ?? child(node, 'sysClr')?.attrs.lastClr;
+  return value && /^[\da-f]{6}$/i.test(value) ? value.toUpperCase() : undefined;
+}
+
+function themeOf(theme: Element): TemplateTheme {
+  const elements = child(theme, 'themeElements');
+  const scheme = child(elements, 'clrScheme');
+  const colors = {} as Colors;
+  for (const key of keys) {
+    const color = hex(child(scheme, key));
+    if (!color) throw new TemplateError('테마의 기본 색을 읽을 수 없습니다.');
+    colors[key] = color;
+  }
+  const fonts = child(elements, 'fontScheme');
+  const major = child(fonts, 'majorFont');
+  const minor = child(fonts, 'minorFont');
+  const face = (node: Element | undefined, name: string) => child(node, name)?.attrs.typeface?.trim() || '';
+  return { colors, fonts: {
+    majorLatin: face(major, 'latin'), minorLatin: face(minor, 'latin'),
+    majorEa: face(major, 'ea') || undefined, minorEa: face(minor, 'ea') || undefined,
+  } };
+}
+
+function backgroundOf(master: Element, colors: Colors, notes: string[]) {
+  const bg = child(child(master, 'cSld'), 'bg');
+  const fill = child(child(bg, 'bgPr'), 'solidFill') ?? child(bg, 'bgRef');
+  const scheme = child(fill, 'schemeClr');
+  const key = scheme?.attrs.val ?? 'bg1';
+  const mapped = child(master, 'clrMap')?.attrs[key] ?? (key === 'bg1' ? 'lt1' : key);
+  const direct = hex(fill);
+  const base = direct ?? (Object.hasOwn(colors, mapped) ? colors[mapped as keyof Colors] : colors.lt1);
+  if (bg && !fill) notes.push('단색 배경을 찾지 못해 테마의 기본 배경색을 사용했습니다.');
+  const transforms = (scheme ?? fill?.children[0])?.children ?? [];
+  return base.match(/../g)!.map(pair => {
+    let channel = parseInt(pair, 16);
+    for (const op of transforms) {
+      const n = Number(op.attrs.val) / 100000;
+      if (!Number.isFinite(n)) continue;
+      if (local(op) === 'shade' || local(op) === 'lumMod') channel *= n;
+      if (local(op) === 'lumOff') channel += 255 * n;
+      if (local(op) === 'tint') channel = channel * n + 255 * (1 - n);
+    }
+    return Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0');
+  }).join('').toUpperCase();
+}
+
+function boxes(root: Element) {
+  const tree = child(child(root, 'cSld'), 'spTree');
+  return (tree?.children ?? []).flatMap(shape => {
+    if (!['sp', 'pic', 'cxnSp', 'graphicFrame', 'grpSp'].includes(local(shape))) return [];
+    const nv = shape.children.find(node => local(node).startsWith('nv'));
+    const ph = child(child(nv, 'nvPr'), 'ph');
+    const role = ph ? ph.attrs.type || 'obj' : '';
+    if (ph && !['title', 'sldNum', 'dt', 'ftr', 'hdr'].includes(role)) return [];
+    const xf = child(child(shape, 'spPr') ?? child(shape, 'grpSpPr') ?? shape, 'xfrm');
+    const box = bounds(xf);
+    if (!box) return [];
+    return [{ role, box }];
+  });
+}
+
+function requiredRel(rels: Element[], kind: string, id?: string) {
+  const match = rels.find(r => relType(r) === kind && (!id || r.attrs.Id === id));
+  if (!match) throw new TemplateError('마스터와 양식의 연결 정보를 확인할 수 없습니다.');
+  return match;
+}
+
+export async function inspect(bytes: Uint8Array) {
+  const parts = await openTemplate(bytes);
+  const doc = part(parts, presentation, 'presentation');
+  const size = sizeOf(doc);
+  const masters = child(doc, 'sldMasterIdLst')?.children.filter(n => local(n) === 'sldMasterId') ?? [];
+  if (!masters.length) throw new TemplateError('슬라이드 마스터가 없습니다.');
+  const presentationRels = relationships(parts, presentation);
+  const masterPath = resolve(presentation, requiredRel(presentationRels, 'slideMaster', masters[0].attrs['r:id']));
+  const master = part(parts, masterPath, 'sldMaster');
+  const rels = relationships(parts, masterPath);
+  const themePath = resolve(masterPath, requiredRel(rels, 'theme'));
+  const themeXml = part(parts, themePath, 'theme');
+  const theme = themeOf(themeXml);
+  const notes: string[] = [];
+  const background = backgroundOf(master, theme.colors, notes);
+  const shapes = boxes(master);
+  const masterTitle = shapes.find(s => s.role === 'title')?.box;
+  const ids = child(master, 'sldLayoutIdLst')?.children.filter(n => local(n) === 'sldLayoutId') ?? [];
+  if (!ids.length || ids.length > parts.size) throw new TemplateError('사용할 수 있는 레이아웃이 없습니다.');
+  const paths = new Set<string>();
+  const layouts = ids.map(id => {
+    const rel = requiredRel(rels, 'slideLayout', id.attrs['r:id']);
+    const path = resolve(masterPath, rel);
+    if (paths.has(path)) throw new TemplateError('같은 레이아웃이 중복되어 있습니다.');
+    paths.add(path);
+    const xml = part(parts, path, 'sldLayout');
+    const name = child(xml, 'cSld')?.attrs.name || xml.attrs.matchingName || '';
+    const type = xml.attrs.type || 'cust';
+    const items = boxes(xml);
+    shapes.push(...items);
+    const titleBox = items.find(s => s.role === 'title')?.box ??
+      (child(child(xml, 'cSld'), 'spTree')?.children.some(s => child(child(child(s, 'nvSpPr'), 'nvPr'), 'ph')?.attrs.type === 'title')
+        ? masterTitle : undefined);
+    return { path, xml, rel, info: { name, type, titleBox } };
+  });
+  const slidePaths = new Set<string>();
+  for (const id of child(doc, 'sldIdLst')?.children ?? []) {
+    if (local(id) !== 'sldId') continue;
+    slidePaths.add(resolve(presentation, requiredRel(presentationRels, 'slide', id.attrs['r:id'])));
+  }
+  const { decor, coverDecor } = findDecor(parts, [...slidePaths], size);
+  for (const { info } of decor) shapes.push({ role: '', box: info });
+  // Reserve edge bands across all layouts. Ignore full-page art and central content.
+  let safeTop = 0;
+  let safeBottom = 0;
+  for (const { role, box: { x, y, cx, cy } } of shapes) {
+    // Empty placeholders (title, footer, slide number) never render on our slides.
+    if (role) continue;
+    if (x + cx < 0 || x >= size.cx || y + cy < 0 || y >= size.cy) continue;
+    if (y <= size.cy / 4 && y + cy <= size.cy / 2) safeTop = Math.max(safeTop, y + cy);
+    if (y >= size.cy * 0.75) safeBottom = Math.max(safeBottom, size.cy - y);
+  }
+  const info: TemplateInfo = {
+    ok: true, size, masterCount: masters.length, theme, background, safeTop, safeBottom, notes,
+    dark: luminance(background) < Math.sqrt(0.0525) - 0.05,
+    layouts: layouts.map(item => item.info),
+    decor: decor.map(c => c.info), coverDecor,
+  };
+  return { info, parts, masterPath, master, themePath, themeXml, layouts, decor };
+}
+
+export async function readTemplate(bytes: Uint8Array): Promise<TemplateRead> {
+  try {
+    return (await inspect(bytes)).info;
+  } catch (error) {
+    return { ok: false, reason: error instanceof TemplateError ? error.message : '양식의 XML을 읽을 수 없습니다. 파일을 다시 저장해 주세요.' };
+  }
+}
