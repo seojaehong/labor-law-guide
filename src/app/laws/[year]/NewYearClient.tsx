@@ -138,7 +138,7 @@ export default function NewYearClient({ year, checked, rates, items, children }:
         <div className="ny-row">
           <Link href="/laws">법령 개정 전체 보기 →</Link>
           <SubscribeButton laws={[]} rulesOnly={false} lawsOnly={false}
-            onDownload={() => location.assign('/laws/calendar.ics')} toast={toast} />
+            onDownload={(path) => location.assign(path)} toast={toast} />
         </div>
       </footer>
       {message && <div className="lr-toast" role="status">{message}</div>}
