@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { NEW_YEAR_EDITIONS, type NewYearEdition } from '@/content/laws-newyear';
 import { citation, headlineOf, type LawEvent, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, copyNewYear } from '@/lib/laws/newyear';
+import { buildNewYear, copyNewYear, termsLine } from '@/lib/laws/newyear';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 const edition: NewYearEdition = {
@@ -146,4 +146,23 @@ it('lists each edition once in the static sitemap chunk', async () => {
   const xml = await response.text();
   const years = [...xml.matchAll(/\/laws\/(\d+)<\/loc>/g)].map(match => Number(match[1]));
   expect(years).toEqual(NEW_YEAR_EDITIONS.map(edition => edition.year));
+});
+
+it('낱말 풀이는 그 카드 글에 실제로 나오는 낱말만 풀고, 복사 글에 한 줄로 붙는다', () => {
+  const real = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
+  const withTerms = real.items.filter(item => item.terms?.length);
+  expect(withTerms.length).toBeGreaterThanOrEqual(5);
+  for (const item of withTerms) {
+    const body = [item.title, ...item.points, item.who, item.action, item.pending ?? ''].join('\n');
+    for (const [word, plain] of item.terms!) {
+      expect(body, `${item.id}: ${word}`).toContain(word);
+      expect(plain.length).toBeGreaterThan(0);
+    }
+  }
+  expect(termsLine([['도급인', '일을 맡기는 사업주'], ['계상', '미리 넣어 잡는 것']]))
+    .toBe('낱말 풀이: 도급인 — 일을 맡기는 사업주 · 계상 — 미리 넣어 잡는 것');
+  const { items } = buildNewYear({ ...fixture, items: fixture.items.map((item, i) => i === 0 ? { ...item, terms: [['기준', '정해 둔 잣대']] as [string, string][] } : item) }, data);
+  const termed = items.find(i => i.id === fixture.items[0].id)!;
+  expect(copyNewYear([termed])).toContain('낱말 풀이: 기준 — 정해 둔 잣대');
+  expect(copyNewYear(items.filter(i => i !== termed))).not.toContain('낱말 풀이');
 });

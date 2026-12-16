@@ -3,7 +3,7 @@ import PptxGenJS from 'pptxgenjs';
 import { NEW_YEAR_AREA_LABEL, newYearEdition } from '@/content/laws-newyear';
 import { SITE_URL } from '@/lib/constants';
 import { citation, fmtDate, lawGoUrl } from '@/lib/laws/format';
-import type { NewYearCard, NewYearModel } from '@/lib/laws/newyear';
+import { termsLine, type NewYearCard, type NewYearModel } from '@/lib/laws/newyear';
 import { neutralDocProps } from './deck-common';
 import { getDeckDesign, shrinkToFit, type DesignId } from './design';
 import { linesOf } from './design/b3-geometry';
@@ -129,8 +129,9 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
     const available = bodyRoomFor(d, s, { title: item.title, grow: true }) - sourceH - 20;
     const fields = [['해당', item.who], ['할 일', item.action]];
     if (item.pending) fields.push(['하위법령 확정 전', item.pending]);
+    if (item.terms?.length) fields.push(['낱말 풀이', termsLine(item.terms).slice('낱말 풀이: '.length)]);
     const tasks = fields.flatMap(([label, text], i): CalloutPart[] => [
-      { text: `${label}: `, bold: true, tone: i === 2 ? 'caution' : 'accentText' },
+      { text: `${label}: `, bold: true, tone: label === '하위법령 확정 전' ? 'caution' : 'accentText' },
       { text, breakLine: i < fields.length - 1 },
     ]);
     const px = t.body + 4;
