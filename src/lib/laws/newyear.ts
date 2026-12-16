@@ -1,0 +1,77 @@
+import type { NewYearEdition } from '@/content/laws-newyear';
+import { rateOn } from '@/content/rates';
+import { citation, headlineOf, type LawEvent, type LawIndex } from './format';
+
+export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
+  const { year } = edition;
+  const warnings: string[] = [];
+  const rates = edition.rates.flatMap(({ key, format, label, note }) => {
+    const read = (y: number) => {
+      const date = `${y}-01-01`;
+      const rate = rateOn(key, date);
+      if (!rate) {
+        warnings.push(`${date} ${key} (${label}) 값이 없습니다.`);
+        return null;
+      }
+      return format === 'won'
+        ? `${rate.value.toLocaleString('ko-KR')}원`
+        : `${rate.value * 2 / 10_000}%`;
+    };
+    const previous = read(year - 1);
+    const current = read(year);
+    return previous || current ? [{ label, note, previous, current }] : [];
+  });
+
+  const byId = new Map(index.events.map(e => [e.id, e]));
+  function resolve(id: string): LawEvent {
+    const event = byId.get(id);
+    if (!event) throw new Error(`/laws/${year}: unknown event ${id}`);
+    return event;
+  }
+  function within(from: string, to: string) {
+    return (id: string): LawEvent => {
+      const event = resolve(id);
+      if (event.date < from || event.date > to) throw new Error(`/laws/${year}: ${id} is outside ${from}~${to}`);
+      return event;
+    };
+  }
+  const items = edition.items.map(item => {
+    const events = item.events.map(within(`${year}0101`, `${year}1231`));
+    if (!events.length) throw new Error(`/laws/${year}: no events for ${item.id}`);
+    return { ...item, events, date: events[0].date };
+  }).sort(byDate);
+  const used = new Set(edition.items.flatMap(i => i.events));
+  const inYear = index.events.filter(e => e.date >= `${year}0101` && e.date <= `${year}1231`);
+  const levels = { 법률: 0, 시행령: 1, 시행규칙: 2 };
+  const others = inYear.filter(e => !used.has(e.id))
+    .sort((a, b) => levels[a.level] - levels[b.level] || byDate(a, b) || a.law.localeCompare(b.law, 'ko'))
+    .map(withHeadline);
+  const recap = edition.recap.map(within(`${year - 1}0701`, `${year - 1}1231`)).sort(byDate).map(withHeadline);
+  const counts = { items: items.length, others: others.length, total: inYear.length };
+  return { rates, items, others, recap, counts, warnings };
+}
+
+function byDate(a: { date: string }, b: { date: string }) {
+  return a.date.localeCompare(b.date);
+}
+
+function withHeadline(event: LawEvent) {
+  return { ...event, headline: headlineOf(event) };
+}
+
+export type NewYearModel = ReturnType<typeof buildNewYear>;
+
+export type NewYearCard = Omit<NewYearModel['items'][number], 'events'> & {
+  events: Pick<LawEvent, 'id' | 'law' | 'lawKind' | 'date' | 'promulgations'>[];
+};
+
+export function copyNewYear(items: NewYearCard[]): string {
+  return items.map(item => [
+    item.title,
+    ...item.points.map(point => `• ${point}`),
+    `해당: ${item.who}`,
+    `할 일: ${item.action}`,
+    ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []),
+    ...item.events.map(e => citation(e.law, e.promulgations[0], e.date, e.lawKind)),
+  ].join('\n')).join('\n\n');
+}
