@@ -74,8 +74,11 @@ it('case detail marks summary and detail as AI and references as plain data', as
 
 it('interpretation detail exposes inquiry, answer and collected body sections', async () => {
   const html = renderToStaticMarkup(await InterpretationPage({ params: Promise.resolve({ id: 'ml_marker' }) }));
-  bar.forEach(label => expect(html).toContain(label));
-  expect(html).toContain('「[관련 행정해석] …」');
+  expect(html).toContain('전체 복사');
+  expect(html).toContain('더보기');
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).not.toContain('.jsonl 내려받기');
+  expect(html).not.toContain('「[관련 행정해석] …」');
   expect(html).toContain('data-export="section summary" data-export-title="질의 요지" data-export-ai="false"');
   expect(html).toContain('data-export="section summary" data-export-title="회시 요지" data-export-ai="false"');
   expect(html).toContain('data-export="section" data-export-title="본문" data-export-ai="false"');

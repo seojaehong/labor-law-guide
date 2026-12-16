@@ -279,6 +279,7 @@ export default async function InterpretationDetailPage({
             </details>
 
             <DecisionExportBar
+              compact
               meta={exportMeta}
               hasSections={Boolean(inquiry || answer || body)}
               hasSummary={Boolean(inquiry || answer)}
