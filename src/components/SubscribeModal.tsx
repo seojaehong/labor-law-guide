@@ -21,7 +21,7 @@ import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import SubscribeBanner from './SubscribeBanner';
 import SubscribeForm from './SubscribeForm';
-import { MOBILE_QUERY, rememberSubscribePrompt, shouldShowSubscribePrompt } from '@/lib/subscribe-prompt';
+import { MOBILE_QUERY, rememberSubscribePrompt, shouldShowSubscribePrompt, SUBSCRIBED_EVENT } from '@/lib/subscribe-prompt';
 
 const DELAY_MS = 20_000;
 const SCROLL_AT = 0.4;
@@ -65,6 +65,15 @@ export default function SubscribeModal() {
       window.removeEventListener('scroll', onScroll);
     };
   }, [muted, pathname]);
+
+  // 다른 폼(홈·글 하단 등)에서 구독하면 떠 있는 안내를 거둔다. 안내 자신의 폼은 성공 문구를 보여야 하므로 남긴다.
+  useEffect(() => {
+    const onSubscribed = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== 'popup') setOpenFor(null);
+    };
+    window.addEventListener(SUBSCRIBED_EVENT, onSubscribed);
+    return () => window.removeEventListener(SUBSCRIBED_EVENT, onSubscribed);
+  }, []);
 
   // 네이티브 dialog가 뒷 화면을 비활성화하고 키보드 초점을 창 안에 둔다.
   useEffect(() => {

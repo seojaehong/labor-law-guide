@@ -3,6 +3,8 @@ export const MOBILE_QUERY = '(max-width: 639px)';
 const KEY = 'nl_modal_v1';
 const SUBSCRIBED = 'subscribed';
 const QUIET_MS = 14 * 86_400_000;
+/** 어느 폼에서든 구독에 성공하면 보내는 창 이벤트. detail = 구독한 폼의 source. */
+export const SUBSCRIBED_EVENT = 'nl:subscribed';
 
 export function shouldShowSubscribePrompt(): boolean {
   try {
