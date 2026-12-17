@@ -522,6 +522,88 @@ const fixture = () => JSZip.loadAsync(readFileSync('tests/fixtures/office/newyea
 const pack = (z: JSZip) => z.generateAsync({ type: 'uint8array' });
 const slidePath = (i: number) => 'ppt/slides/slide' + i + '.xml';
 
+it('Eye 5 removes excluded painted text shapes but preserves original blank artwork', async () => {
+  const donor = await fixture();
+  const paths = ['ppt/slideLayouts/slideLayout1.xml', 'ppt/slideMasters/slideMaster1.xml', slidePath(1)];
+  for (const path of paths) {
+    const shape = (id: number, paint: string, value: string) =>
+      `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Label"/></p:nvSpPr><p:spPr>` +
+      '<a:xfrm><a:off x="9400000" y="6300000"/><a:ext cx="2000000" cy="300000"/></a:xfrm>' +
+      `<a:prstGeom prst="rect"/>${paint}</p:spPr><p:txBody><a:p><a:r><a:rPr sz="1000"/>` +
+      `<a:t>${value}</a:t></a:r></a:p></p:txBody></p:sp>`;
+    const fill = '<a:solidFill><a:srgbClr val="FFCC00"/></a:solidFill>';
+    donor.file(path, (await xml(donor, path)).replace('</p:spTree>',
+      shape(80, fill, 'Old project draft') + shape(81, '<a:ln>' + fill + '</a:ln>', 'Review draft') +
+      shape(82, fill, '') + '</p:spTree>'));
+  }
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor));
+  expect(result.level).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  for (const path of paths) {
+    const doc = parse(await xml(zip, path), path.includes('Master') ? 'sldMaster' : path.includes('Layout') ? 'sldLayout' : 'sld');
+    const blank = nodes(doc, 'sp').filter(s => nodes(child(s, 'spPr')!, 'srgbClr').some(c => c.attrs.val === 'FFCC00') &&
+      !nodes(s, 't').some(t => t.text.trim()));
+    expect(blank.map(s => nodes(s, 'cNvPr')[0].attrs.id), path).toEqual(['82']);
+  }
+});
+
+it('Eye 4 reuses the text over a decorative cover plaque for the subtitle exactly once', async () => {
+  const donor = await fixture();
+  const path = slidePath(1);
+  const plaque = (id: number, text: string) =>
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Plaque"/></p:nvSpPr>` +
+    '<p:spPr><a:xfrm><a:off x="700000" y="1650000"/><a:ext cx="5500000" cy="490000"/></a:xfrm>' +
+    (text ? '<a:noFill/>' : '<a:prstGeom prst="roundRect"/><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>') +
+    `</p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:rPr sz="1600"/><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp>`;
+  donor.file(path, (await xml(donor, path)).replace('</p:spTree>',
+    plaque(80, '') + plaque(81, 'Old subtitle') + '</p:spTree>'));
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor));
+  expect(result.level).toBe(3);
+  const { shapes } = visibleSlides(await inspect(result.bytes))[0];
+  const meta = shapes.filter(s => s.text.includes('법제처 원문 기준'));
+  expect(meta).toHaveLength(1);
+  expect(meta[0].text).toBe(`법제처 원문 기준 · ${opts.checked} 확인`);
+  expect(meta[0].y).toBe(1650000);
+  expect(shapes.find(s => s.name === 'Shape 80')).toBeDefined();
+  expect(shapes.find(s => s.text.includes('노동관계법령'))!.pt).toBeGreaterThan(meta[0].pt);
+});
+
+it('Eye 3 fits the item heading and its continuation number in the narrow title slot', async () => {
+  const donor = await fixture();
+  for (const i of [2, 3, 4]) {
+    donor.file(slidePath(i), (await xml(donor, slidePath(i))).replace('cx="10972800"', 'cx="6114180"'));
+  }
+  const item = { ...model.items[1], points: Array<string>(12).fill('상세한 내용입니다. '.repeat(12)) };
+  const result = await makeNewYearPptxWithTemplate({ ...model, items: [item] }, opts, await pack(donor));
+  expect(result.level).toBe(3);
+  const slides = visibleSlides(await inspect(result.bytes));
+  const parts = slides.filter(s => s.shapes.some(t => t.cx === 6114180 &&
+    (t.text.startsWith(item.title) || t.text.startsWith('핵심 개정'))));
+  expect(parts.length).toBeGreaterThan(1);
+  parts.forEach((s, i) => {
+    const title = s.shapes.find(t => t.cx === 6114180)!;
+    expect(title.text).toBe(`${item.title} (${i + 1}/${parts.length})`);
+    expect(title.pt).toBeLessThan(20);
+    expect(title.pt).toBeGreaterThanOrEqual(12);
+    expect(s.shapes.some(t => t.text === '개정 내용')).toBe(false);
+  });
+});
+
+it('Eye 2 ignores an empty unpainted layout text box below the header but respects the rule', async () => {
+  const donor = await JSZip.loadAsync(await synthetic());
+  const path = 'ppt/slideLayouts/slideLayout1.xml';
+  const shape = (id: number, y: number, paint: string) =>
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Frame"/><p:cNvSpPr txBox="1"/></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="400000" y="${y}"/><a:ext cx="11300000" cy="200000"/></a:xfrm>` +
+    `<a:prstGeom prst="rect"/>${paint}</p:spPr><p:txBody><a:p/></p:txBody></p:sp>`;
+  donor.file(path, (await xml(donor, path)).replace('</p:spTree>',
+    shape(80, 1100000, '<a:solidFill><a:srgbClr val="123456"/></a:solidFill>') +
+    shape(81, 2400000, '') + '</p:spTree>'));
+  const { safe } = inferFrames(await inspect(await pack(donor)));
+  expect(safe.y).toBeGreaterThan(1300000);
+  expect(safe.y).toBeLessThan(1500000);
+});
+
 it('uses the original title box for the cover hierarchy and closing address', async () => {
   const donor = await fixture();
   const original = await xml(donor, slidePath(1));
@@ -566,14 +648,22 @@ it('breaks a narrow title within one paragraph and reduces only supporting text 
   expect(+nodes(paragraphs[2], 'rPr')[0].attrs.sz).toBeLessThan(1120);
 });
 
-it('keeps a closing slide without a title free of generated text', async () => {
+it('Eye 1 centers a bold closing and address around the rule when the title is absent', async () => {
   const donor = await fixture();
-  donor.file(slidePath(5), (await xml(donor, slidePath(5))).replace(/<p:sp>[\s\S]*?<\/p:sp>/, ''));
+  const rule = '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="80" name="Rule"/></p:nvCxnSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="1000000" y="3429000"/><a:ext cx="10192000" cy="0"/></a:xfrm>' +
+    '<a:prstGeom prst="line"/></p:spPr></p:cxnSp>';
+  donor.file(slidePath(5), (await xml(donor, slidePath(5))).replace(/<p:sp>[\s\S]*?<\/p:sp>/, rule));
   const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor));
   expect(result.level).toBe(3);
-  const zip = await JSZip.loadAsync(result.bytes);
-  const last = zip.file(/^ppt\/slides\/slide\d+\.xml$/).length;
-  expect(await xml(zip, slidePath(last))).not.toMatch(/감사합니다|yellowenvelope/);
+  const last = visibleSlides(await inspect(result.bytes)).at(-1)!;
+  const [title, address] = last.shapes.filter(s => s.text);
+  expect(title?.text).toBe('감사합니다');
+  expect(nodes(title.node, 'rPr')[0].attrs.b).toBe('1');
+  expect(address.text).toBe('yellowenvelope.kr/laws/2027');
+  expect(title.y + title.cy).toBeLessThan(3429000);
+  expect(address.y).toBeGreaterThan(3429000);
+  expect(title.pt).toBeGreaterThan(address.pt);
 });
 
 it.each(['layout', 'theme', 'portrait'])('R1 falls back for a non-cloneable template (%s)', async kind => {

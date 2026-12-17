@@ -71,6 +71,12 @@ function appearance(shape: Element) {
   return paint(props, child(style, 'fillRef')) ?? line;
 }
 
+export function emptyTextBox(shape: Element) {
+  const body = child(shape, 'txBody');
+  return local(shape) === 'sp' && !!body && !hasText(body) &&
+    !appearance(shape) && !child(child(shape, 'spPr'), 'blipFill');
+}
+
 function visible(shape: Element) {
   const nv = shape.children.find(n => local(n).startsWith('nv'));
   return !child(child(nv, 'nvPr'), 'ph') && !['1', 'true'].includes(child(nv, 'cNvPr')?.attrs.hidden ?? '');

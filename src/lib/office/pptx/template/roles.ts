@@ -1,4 +1,4 @@
-import { bounds, fingerprint, walk } from './decor';
+import { bounds, emptyTextBox, fingerprint, walk } from './decor';
 import { child, local, part, relation, relationships, relType, resolve, TemplateError, type Element } from './package';
 import type { Source, TitleBox } from './read';
 
@@ -56,7 +56,7 @@ export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[
   });
 }
 
-type Slot = 'title' | 'band' | 'header' | 'page' | 'marker';
+type Slot = 'title' | 'subtitle' | 'band' | 'header' | 'page' | 'marker';
 export type Frame = { slide: Slide; keep: Set<Element>; slots: Map<Element, Slot>; layoutTitle?: Element };
 const biggest = (a: Shape, b: Shape) => b.pt - a.pt || b.cx - a.cx;
 
@@ -73,16 +73,26 @@ function bookend(slide: Slide, fixed: Set<string>, cover: boolean) {
   const title = texts.find(s => !/^\d{4}년?$/.test(s.text));
   if (title) slots.set(title.node, 'title');
   if (cover && !title) throw new TemplateError('표지 제목을 찾지 못했습니다.');
+  if (cover && title) {
+    // The background and its editable caption may be separate shapes in a group.
+    const subtitle = texts.find(s => s.y >= title.y + title.cy && s.cx >= title.cx * 0.5 &&
+      slide.shapes.some(bg => !bg.text && child(child(bg.node, 'spPr'), 'prstGeom')?.attrs.prst === 'roundRect' &&
+        bg.x <= s.x && bg.y <= s.y && bg.x + bg.cx >= s.x + s.cx && bg.y + bg.cy >= s.y + s.cy));
+    if (subtitle) slots.set(subtitle.node, 'subtitle');
+  }
   return { slide, keep, slots };
 }
 
 export function frameObstacles(source: Source, frame: Frame) {
-  const obstacles: TitleBox[] = frame.slide.shapes.filter(s => frame.keep.has(s.node) || frame.slots.has(s.node));
+  const obstacles: TitleBox[] = frame.slide.shapes.filter(s =>
+    frame.slots.has(s.node) || (frame.keep.has(s.node) && !emptyTextBox(s.node)));
   const layout = part(source.parts, frame.slide.layout, 'sldLayout');
   const master = part(source.parts, frame.slide.master, 'sldMaster');
   const visible = (xml: Element) => !['false', '0'].includes(xml.attrs.showMasterSp);
   for (const doc of [layout, ...(visible(layout) && visible(frame.slide.xml) ? [master] : [])]) {
-    walk(treeOf(doc), (_, box) => obstacles.push(box));
+    walk(treeOf(doc), (node, box) => {
+      if (!emptyTextBox(node)) obstacles.push(box);
+    });
   }
   return obstacles;
 }

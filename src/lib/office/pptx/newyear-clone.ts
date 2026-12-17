@@ -38,8 +38,9 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   const url = SITE_URL + '/laws/' + year;
   const meta = '법제처 원문 기준 · ' + checked + ' 확인';
   const count = '핵심 개정 ' + model.items.length + '건';
-  pages.push({ frame: cover, text: { title: '새해 달라지는\n노동관계법령' },
-    bookend: { year: String(year), subtitle: meta } });
+  const hasSubtitle = [...cover.slots.values()].includes('subtitle');
+  pages.push({ frame: cover, text: { title: '새해 달라지는\n노동관계법령', subtitle: meta },
+    bookend: { year: String(year), subtitle: hasSubtitle ? '' : meta } });
   pptx.addSlide();
 
   // All flow calculations are in points. Only the PptxGenJS boundary uses inches.
@@ -59,6 +60,11 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   const valueWidth = width - labelWidth - 26;
   const capacity = (w: number, pt: number) => Math.max(1, Math.floor(w / (pt * 1.06)));
   const accent = palette.base;
+  function bodyPage(text: SlotText & { title: string }) {
+    // Fit the complete heading, including the actual continuation suffix, in the original slot.
+    const maxPt = Math.floor((title.cx / emu - 16) / (textUnits(text.title) * 1.04) * 10) / 10;
+    pages.push({ frame: body, text, titlePt: maxPt < title.pt ? Math.max(12, maxPt) : undefined });
+  }
   function section(heading: string, subtitle: string, rows: Row[], marker: string, category = '', basis = '') {
     if (basis && wrapLines(basis, capacity(width, 12)) > 1) {
       rows.push({ label: '근거', value: basis });
@@ -66,16 +72,7 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     }
     const room = height - 4 - (basis ? 20 : 0);
     if (!rows.length) return;
-    const fits = textUnits(heading) * title.pt * 1.04 < title.cx / emu - (compact && !band ? 90 : 14);
-    const inBand = !fits && band && textUnits(heading) * band.pt * 1.04 < band.cx / emu - 90;
-    const short = category || heading;
-    const slots: SlotText = {
-      title: fits ? heading : short,
-      band: inBand ? heading : subtitle,
-      header: category || year + '년 노동관계법령', marker,
-    };
-    if (!fits && !inBand) rows.unshift({ label: '개정 내용', value: heading });
-    if (!band || inBand) rows.unshift({ label: '구분', value: subtitle });
+    if (!band) rows.unshift({ label: '구분', value: subtitle });
     type Line = Row & { h: number; size: number };
     const parts: Line[][] = [[]];
     let used = 0;
@@ -111,13 +108,9 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     }
     parts.forEach((lines, i) => {
       const page = addBodySlide();
-      const text = { ...slots, page: String(pages.length + 1) };
-      if (parts.length > 1) {
-        const suffix = '  (' + (i + 1) + '/' + parts.length + ')';
-        if (band) text.band += suffix;
-        else text.title += suffix;
-      }
-      pages.push({ frame: body, text });
+      const suffix = parts.length > 1 ? ` (${i + 1}/${parts.length})` : '';
+      bodyPage({ title: heading + suffix, band: subtitle, header: category || year + '년 노동관계법령',
+        marker, page: String(pages.length + 1) });
       const extra = Math.min(38, (room - sum(lines)) / lines.length);
       let y = top;
       function rule(weight: number, color: string) {
@@ -166,17 +159,15 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   }
   function canvas(heading: string, subtitle: string, marker: string, category = '') {
     const page = addBodySlide();
-    const fits = textUnits(heading) * title.pt * 1.04 < title.cx / emu - 14;
     const header = category || year + '년 노동관계법령';
     const label = category && ![...body.slots.values()].includes('header') ? category + '   ·   ' : '';
-    const details = fits ? label + subtitle : subtitle + '   ·   ' + heading;
+    // Wide cards can have a short section tab above a full-width headline band.
+    const useBand = !compact && band && category && textUnits(heading) * title.pt * 1.04 > title.cx / emu - 16;
+    const details = useBand ? subtitle + '   ·   ' + heading : label + subtitle;
     const extra = category && !band ? details : '';
     const inset = extra ? 0.12 : 0;
     const place = ([x, y, w, h]: Rect) => position([x, inset + y * (1 - inset), w, h * (1 - inset)]);
-    pages.push({ frame: body, text: {
-      title: fits ? heading : category || heading, header, marker, page: String(pages.length + 1),
-      band: details,
-    } });
+    bodyPage({ title: useBand ? category : heading, header, marker, page: String(pages.length + 1), band: details });
     function box(rect: Rect, color: string, name: string) {
       page.addShape('rect', { ...place(rect), objectName: name, fill: { color }, line: { transparency: 100 } });
     }
@@ -413,9 +404,18 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     { label: '원문 확인', value: '법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.' },
     { label: '일의무늬', value: url, link: url },
   ], 'Ⅳ');
-  pages.push({ frame: closing, text: { title: '감사합니다' },
-    bookend: { subtitle: `yellowenvelope.kr/laws/${year}` } });
-  pptx.addSlide();
+  const thanks = '감사합니다';
+  const address = `yellowenvelope.kr/laws/${year}`;
+  pages.push({ frame: closing, text: { title: thanks }, bookend: { subtitle: address } });
+  const last = pptx.addSlide();
+  if (!closing.slots.size) {
+    // Leave the center clear for a horizontal rule on a title-less closing.
+    const middle = info.size.cy / emu / 2;
+    const centered = { x: 0, w: info.size.cx / 914400, fontFace, color: palette.accent,
+      align: 'center' as const, valign: 'middle' as const, lang: 'ko-KR', margin: 0 };
+    last.addText(thanks, { ...centered, y: (middle - 56) / 72, h: 48 / 72, fontSize: 32, bold: true });
+    last.addText(address, { ...centered, y: (middle + 8) / 72, h: 24 / 72, fontSize: 14 });
+  }
 
   const content = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
   const excluded = new Set(labels.filter(label => !label.keep && !label.key).map(label => label.text));
