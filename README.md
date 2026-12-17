@@ -34,3 +34,5 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+Annual PPTX assets — deckkit SVGs from [Lucide (ISC)](src/lib/office/pptx/icons/licenses/lucide-LICENSE.txt) and [Tabler (MIT)](src/lib/office/pptx/icons/licenses/tabler-LICENSE.txt), and YE Deck Sans, a renamed [Pretendard subset (SIL OFL 1.1)](public/fonts/Pretendard-OFL.txt).

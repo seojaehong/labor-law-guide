@@ -236,3 +236,58 @@ export function calcTakeHomePay(input: TakeHomeInput, rates: TakeHomeRates): Tak
     takeHome: pay - deduction,
   };
 }
+
+/** 실수령액 → 월 급여(세전) 역산 결과 */
+export interface GrossForTakeHome {
+  /** 넣은 목표 실수령액 */
+  target: number;
+  /** 실수령액이 목표 이상이 되는 가장 작은 월 급여(원) */
+  gross: number;
+  /** 그 월 급여의 실수령액이 목표와 원 단위까지 같은지 */
+  exact: boolean;
+  /** 그 월 급여로 다시 계산한 결과(사이트·도구가 그대로 보여준다) */
+  result: Extract<TakeHomeResult, { status: 'ok' }>;
+}
+
+/**
+ * 실수령액 → 월 급여(세전). 식대·비과세·가족·비율 등 다른 입력은 그대로 두고 월 급여만 바꿔 찾는다.
+ *
+ * 왜 딱 떨어지나: 공제(4대보험·소득세·지방소득세)는 모두 10원 단위이고, 다른 입력이 같으면 월 급여가 1원 늘 때 줄지 않는다
+ * (요율 곱은 버림이라 단조, 상·하한도 단조, 간이세액표 칸도 급여가 늘면 줄지 않는다 — 시험이 표 전체를 훑어 확인한다).
+ * 그래서 실수령액은 월 급여 1원마다 많아야 1원 늘고 건너뛰는 금액이 없다. 실수령액이 목표 이상이 되는 가장 작은 월 급여에서는
+ * 실수령액이 목표와 정확히 같다.
+ *
+ * 찾는 법: 실수령액이 목표보다 적은 월 급여 L 에서 시작하면, L 과 L + (목표 − 실수령액(L)) 사이는 1원마다 많아야 1원씩 늘어
+ * 목표에 못 미친다. 그 끝으로 건너뛰기를 되풀이하면 처음 닿는 곳이 답이다(간이세액표 구간 경계에서 실수령액이 줄어도 맞다).
+ * 한 번 건너뛸 때마다 남은 차이가 대략 한 자릿수 비율로 줄어 수십 번 안에 끝난다.
+ */
+export function grossForTakeHome(target: number, input: Omit<TakeHomeInput, 'pay'>, rates: TakeHomeRates): GrossForTakeHome {
+  if (!isWon(target) || target === 0) throw new Error('실수령액을 원 단위로 넣어 주세요');
+  const meal = input.meal ?? 0;
+  const otherNonTax = input.otherNonTax ?? 0;
+  if (!isWon(meal)) throw new Error('식대를 확인해 주세요');
+  if (!isWon(otherNonTax)) throw new Error('그 밖의 비과세 금액을 확인해 주세요');
+  const nonTax = Math.min(meal, rates.mealNonTaxCap) + otherNonTax;
+  const top = TABLE_TOP + nonTax;
+  const at = (pay: number) => calcTakeHomePay({ ...input, pay }, rates);
+
+  const topResult = at(top);
+  if (topResult.status !== 'ok' || topResult.takeHome < target) {
+    throw new Error('실수령액이 너무 커서 간이세액표 범위(월 과세 급여 1,000만원) 안에서 월 급여를 찾을 수 없습니다');
+  }
+  // 공제가 0원보다 많으므로 월 급여 = 목표면 실수령액은 목표보다 적다. 비과세보다 적은 급여는 계산하지 않는다
+  let pay = Math.max(target, nonTax + 1);
+  let r: TakeHomeResult;
+  try {
+    r = at(pay);
+  } catch {
+    throw new Error('실수령액이 너무 적어 4대보험 하한을 빼고 남는 월 급여를 찾을 수 없습니다');
+  }
+  for (let i = 0; i < 1000; i += 1) {
+    if (r.status !== 'ok') break;
+    if (r.takeHome >= target) return { target, gross: pay, exact: r.takeHome === target, result: r };
+    pay += target - r.takeHome;
+    r = at(pay);
+  }
+  throw new Error('실수령액에 맞는 월 급여를 찾지 못했습니다');
+}

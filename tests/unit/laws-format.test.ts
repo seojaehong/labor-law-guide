@@ -84,6 +84,15 @@ describe('개정 캘린더', () => {
     expect(items.filter((i) => i.summary.startsWith('[공포]'))).toHaveLength(1);
   });
 
+  it('시행령 일정의 출처는 「대통령령 제N호」로 적는다(시행·공포 둘 다)', () => {
+    const items = lawCalItems([{ ...EV, lawKind: '대통령령' }], { promulgation: true });
+    expect(items).toHaveLength(2);
+    for (const i of items) {
+      expect(i.description).toContain('대통령령 제');
+      expect(i.description).not.toContain('법률 제');
+    }
+  });
+
   it('구독 캘린더 이름과 새로고침 주기', () => {
     const ics = icsCalendar(lawCalItems([EV]), '노동법 개정 일정');
     expect(ics).toContain('X-WR-CALNAME:노동법 개정 일정');

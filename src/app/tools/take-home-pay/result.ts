@@ -4,10 +4,10 @@
 // 기준일: takeHomeRatesOn 이 읽는 rates.ts 열 개 키의 checked(가장 이른 날~가장 늦은 날)와 간이세액표 개정일 상수에서만 만든다.
 // 간이세액표에는 확인일 상수가 없어 개정일만 적는다.
 import { rateOn, type RateKey } from '@/content/rates';
-import type { TakeHomeResult } from '@/lib/calc/take-home-pay';
+import type { GrossForTakeHome, TakeHomeResult } from '@/lib/calc/take-home-pay';
 import { WITHHOLDING_REVISION } from '@/lib/calc/wage-withholding-2026-02-27';
 import { STATUS_ESTIMATE, dotDate, lawLink, type ResultLink, type ResultView } from '@/components/tool-result/result-view';
-import { CONSEQUENCES, headline, items, won } from './copy';
+import { CONSEQUENCES, headline, items, reverseHeadline, won } from './copy';
 
 /** takeHomeRatesOn(src/lib/calc/take-home-pay.ts)이 읽는 키 — 시험이 그 소스와 맞춰 본다 */
 export const TAKE_HOME_RATE_KEYS: readonly RateKey[] = [
@@ -46,11 +46,12 @@ const NEXT: ResultLink[] = [
   { label: '급여 일할계산기', href: '/tools/pay-proration' },
 ];
 
-export function takeHomeView({ r, date }: { r: TakeHomeResult; date: string }): ResultView {
+/** reverse 를 주면 세후 → 세전 역산 결과 — 첫 문장과 첫 금액 칸이 찾은 월 급여(세전)다 */
+export function takeHomeView({ r, date, reverse }: { r: TakeHomeResult; date: string; reverse?: GrossForTakeHome }): ResultView {
   const lines = items(r).map((i) => `${i.label} ${i.amount} — ${i.basis}`);
   const base = {
     status: STATUS_ESTIMATE,
-    verdict: headline(r),
+    verdict: reverse ? [...reverseHeadline(reverse), ...headline(r)] : headline(r),
     warnings: CONSEQUENCES,
     basis: BASIS,
     asOf: takeHomeAsOf(date),
@@ -66,6 +67,7 @@ export function takeHomeView({ r, date }: { r: TakeHomeResult; date: string }): 
   return {
     ...base,
     amounts: [
+      ...(reverse ? [{ label: '필요한 월 급여(세전)', value: won(reverse.gross) }] : []),
       { label: '예상 실수령액', value: won(r.takeHome) },
       { label: '예상 공제 합계', value: won(r.deduction), note: lines },
     ],

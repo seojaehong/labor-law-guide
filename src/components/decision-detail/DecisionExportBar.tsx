@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { Copy, Download, FileText, ListChecks, Quote } from "lucide-react";
+import { ChevronDown, Copy, Download, FileText, ListChecks, Quote } from "lucide-react";
 import { Button } from "@/components/decisions-ui/button";
 import { Checkbox } from "@/components/decisions-ui/checkbox";
 import { copyRich, download } from "@/lib/laws/format";
@@ -125,15 +125,20 @@ export default function DecisionExportBar({
   hasSections,
   hasSummary,
   summaryUnavailableReason,
+  compact = false,
 }: {
   meta: ExportMeta;
   hasSections: boolean;
   hasSummary: boolean;
+  compact?: boolean;
   /** 요지 복사를 쓸 수 없을 때 그 까닭(단추의 title·설명으로 붙인다) */
   summaryUnavailableReason?: string;
 }) {
   const panelId = useId();
   const summaryReasonId = useId();
+  const moreId = useId();
+  const moreDescriptionId = useId();
+  const [expanded, setExpanded] = useState(false);
   const summaryReason = !hasSummary && summaryUnavailableReason ? summaryUnavailableReason : null;
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   const [picker, setPicker] = useState<PickItem[] | null>(null);
@@ -212,8 +217,68 @@ export default function DecisionExportBar({
     }
   };
 
+  const showActions = !compact || expanded;
+  const extraActions = showActions && (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={copySummary}
+        disabled={!hasSummary}
+        title={summaryReason ?? undefined}
+        aria-describedby={summaryReason ? summaryReasonId : undefined}
+      >
+        <FileText aria-hidden="true" />
+        요지 복사
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onPointerDown={() => {
+          pendingSelection.current = readSelection();
+        }}
+        onPointerCancel={() => {
+          pendingSelection.current = null;
+        }}
+        onPointerLeave={(event) => {
+          // 누른 채 버튼 밖으로 끌고 나간 때만 버린다 — 터치는 손을 뗀 뒤(click 앞)에도 pointerleave 가 온다.
+          if (event.buttons > 0) pendingSelection.current = null;
+        }}
+        onClick={copyCitation}
+      >
+        <Quote aria-hidden="true" />
+        인용 형식 복사
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={togglePicker}
+        disabled={!hasAny}
+        aria-expanded={picker !== null}
+        aria-controls={picker ? panelId : undefined}
+      >
+        <ListChecks aria-hidden="true" />
+        선택 복사
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => save("md")} disabled={!hasAny}>
+        <Download aria-hidden="true" />
+        .md 내려받기
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => save("jsonl")} disabled={!hasAny}>
+        <Download aria-hidden="true" />
+        .jsonl 내려받기
+      </Button>
+    </>
+  );
+
   return (
-    <div className="mb-6 min-w-0" data-export-skip="">
+    <div
+      className={compact ? "mb-6 min-w-0 text-foreground [&_[data-slot=button]]:min-h-[44px]" : "mb-6 min-w-0"}
+      data-export-skip=""
+    >
       <div
         role="toolbar"
         aria-label="복사·내려받기"
@@ -221,64 +286,42 @@ export default function DecisionExportBar({
       >
         <Button type="button" variant="outline" size="sm" onClick={copyFull} disabled={!hasSections}>
           <Copy aria-hidden="true" />
-          전문 복사
+          {compact ? "전체 복사" : "전문 복사"}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={copySummary}
-          disabled={!hasSummary}
-          title={summaryReason ?? undefined}
-          aria-describedby={summaryReason ? summaryReasonId : undefined}
-        >
-          <FileText aria-hidden="true" />
-          요지 복사
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onPointerDown={() => {
-            pendingSelection.current = readSelection();
-          }}
-          onPointerCancel={() => {
-            pendingSelection.current = null;
-          }}
-          onPointerLeave={(event) => {
-            // 누른 채 버튼 밖으로 끌고 나간 때만 버린다 — 터치는 손을 뗀 뒤(click 앞)에도 pointerleave 가 온다.
-            if (event.buttons > 0) pendingSelection.current = null;
-          }}
-          onClick={copyCitation}
-        >
-          <Quote aria-hidden="true" />
-          인용 형식 복사
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={togglePicker}
-          disabled={!hasAny}
-          aria-expanded={picker !== null}
-          aria-controls={picker ? panelId : undefined}
-        >
-          <ListChecks aria-hidden="true" />
-          선택 복사
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={() => save("md")} disabled={!hasAny}>
-          <Download aria-hidden="true" />
-          .md 내려받기
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={() => save("jsonl")} disabled={!hasAny}>
-          <Download aria-hidden="true" />
-          .jsonl 내려받기
-        </Button>
+        {compact ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="더보기"
+              aria-expanded={expanded}
+              aria-controls={moreId}
+              aria-describedby={moreDescriptionId}
+              onClick={() => {
+                setExpanded(!expanded);
+                if (expanded) setPicker(null);
+              }}
+            >
+              더보기
+              <ChevronDown aria-hidden="true" className={expanded ? "rotate-180" : undefined}>
+                <desc id={moreDescriptionId}>
+                  {expanded ? "추가 복사·내려받기 도구 접기" : "추가 복사·내려받기 도구 펼치기"}
+                </desc>
+              </ChevronDown>
+            </Button>
+            <div id={moreId} hidden={!expanded} className="flex basis-full flex-wrap gap-1.5">
+              {extraActions}
+            </div>
+          </>
+        ) : extraActions}
       </div>
-      <p className="mt-1.5 text-xs text-muted-foreground">
-        인용 형식 복사는 본문에서 드래그한 글자 앞에 「{CITATION_PREFIX[meta.kind]} …」 머리줄을 붙입니다.
-      </p>
-      {summaryReason ? (
+      {showActions && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          인용 형식 복사는 본문에서 드래그한 글자 앞에 「{CITATION_PREFIX[meta.kind]} …」 머리줄을 붙입니다.
+        </p>
+      )}
+      {showActions && summaryReason ? (
         <p id={summaryReasonId} className="mt-0.5 text-xs text-muted-foreground">
           요지 복사: {summaryReason}
         </p>

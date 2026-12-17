@@ -540,3 +540,94 @@
   .wr-privacy .short { display: inline; }
 }
 .wr-msg.user { scroll-margin-top: 88px; }
+
+/* Annual law changes */
+.ny-banner {
+  display: block; margin-top: 20px; padding: 15px 20px; border-radius: 12px;
+  background: var(--lr-link-soft); color: var(--lr-link-deep); font-weight: 600;
+}
+.ny-banner:hover, .ny-links a:hover, .ny-event:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.ny-wrap { max-width: 880px; }
+.ny-wrap h2 { font-size: 21px; font-weight: 700; line-height: 1.45; letter-spacing: -.02em; }
+.ny-wrap .lr-h1 { text-wrap: balance; }
+.ny-rates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin-top: 14px; }
+.ny-card, .ny-rate {
+  min-width: 0; border: 1px solid var(--lr-hair); background: var(--lr-canvas);
+  border-radius: 18px; padding: 24px; line-height: 1.7;
+}
+.ny-rate h3 { font-weight: 600; }
+.ny-value {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0;
+  font-variant-numeric: tabular-nums; color: var(--lr-body); font-size: 20px; line-height: 1.4;
+}
+.ny-value small { display: block; font-size: 13px; font-weight: 500; }
+.ny-value strong { font-size: 28px; letter-spacing: -.02em; color: var(--lr-link-deep); }
+.ny-value svg { align-self: flex-end; margin-bottom: 9px; }
+.ny-rate p { font-size: 14px; line-height: 1.6; color: var(--lr-body); }
+.ny-core { margin: 32px 0; }
+.ny-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ny-export { width: min(100%, 416px); }
+.ny-export fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+.ny-export label { cursor: pointer; font-size: 13px; color: var(--lr-mute); }
+.ny-export img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #d5dee2; }
+.ny-export span { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 6px; }
+.ny-export input { accent-color: var(--lr-link-deep); }
+.ny-export label:has(:checked) { color: var(--lr-link-deep); font-weight: 700; }
+.ny-export label:has(:checked) img { outline: 2px solid currentColor; }
+.ny-export .ny-row { justify-content: flex-end; }
+.ny-template { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 12px; font-size: 13px; color: var(--lr-mute); }
+.ny-template button { order: 1; min-height: 44px; font-weight: 600; color: var(--lr-link-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ny-template button:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 680px) {
+  .ny-template { flex-direction: column; align-items: flex-start; text-wrap: pretty; }
+  .ny-template button { order: 0; }
+}
+.ny-areas, .ny-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ny-areas .lr-chip { font-size: 14px; color: var(--lr-ink); box-shadow: var(--lr-shadow-1); }
+.ny-areas .lr-chip[aria-pressed='true'] { color: var(--lr-on-ink); }
+.ny-card { margin-top: 16px; padding: 22px 28px 26px; scroll-margin-top: 88px; }
+.ny-when { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.ny-when span { border-radius: 8px; padding: 5px 10px; background: var(--lr-soft-2); }
+.ny-when strong { color: var(--lr-link-deep); }
+.ny-card h3 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.45; margin-top: 14px; }
+.ny-points { list-style: disc; padding-left: 1.25em; margin-top: 10px; line-height: 1.75; }
+.ny-points li + li { margin-top: 4px; }
+.ny-points li::marker { color: var(--lr-hair-strong); }
+.ny-tasks { background: var(--lr-soft); padding: 14px 16px; margin-top: 18px; border-radius: 12px; font-size: 15px; }
+.ny-tasks p { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 4px; }
+.ny-tasks p + p { margin-top: 6px; }
+.ny-tasks b { color: var(--lr-link-deep); font-weight: 600; }
+.ny-pending { font-size: 14px; margin-top: 14px; }
+.ny-pending b { display: inline-block; padding: 2px 8px; border-radius: 6px; margin-right: 4px; color: var(--lr-warn-deep); background: var(--lr-warn-soft); }
+.ny-terms { font-size: 13px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--lr-soft-2); display: grid; gap: 4px; }
+.ny-terms div { display: flex; gap: 8px; }
+.ny-terms dt { font-weight: 700; white-space: nowrap; }
+.ny-terms dd { margin: 0; color: var(--lr-body); }
+.ny-links a {
+  max-width: 100%; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
+  border-radius: 16px; font-size: 14px; color: var(--lr-link-deep); background: var(--lr-link-soft);
+}
+.ny-details { border-top: 1px solid var(--lr-hair); }
+.ny-details summary { padding: 20px 0; cursor: pointer; font-size: 17px; font-weight: 600; }
+.ny-details summary::marker { color: var(--lr-body); }
+.ny-event {
+  display: grid; grid-template-columns: 7em minmax(0, 1fr) minmax(0, 2fr); gap: 12px;
+  border-top: 1px solid var(--lr-hair); padding: 16px 0; font-size: 15px; line-height: 1.6;
+}
+.ny-event strong { color: var(--lr-link-deep); font-weight: 600; }
+.ny-exclusions { border-top: 1px solid var(--lr-hair); padding-top: 28px; font-size: 15px; }
+.ny-exclusions h2 { font-size: 17px; }
+.ny-wrap .lr-foot { margin-top: 32px; padding-top: 24px; }
+.ny-wrap .lr-foot .ny-row { margin-top: 16px; justify-content: flex-end; gap: 12px 20px; }
+.ny-wrap .lr-foot .ny-row > a { margin-right: auto; font-size: 15px; color: var(--lr-link-deep); }
+@media (min-width: 701px) { .ny-wrap .lr-sub-pop { top: auto; bottom: calc(100% + 8px); max-height: 75dvh; overflow-y: auto; } }
+@media (max-width: 600px) {
+  .ny-card, .ny-rate { padding: 16px; border-radius: 14px; }
+  .ny-card h3, .ny-wrap h2 { font-size: 19px; }
+  .ny-value { gap: 8px; font-size: 18px; }
+  .ny-value strong { font-size: 24px; }
+  .ny-tasks { padding: 12px; }
+  .ny-event { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .ny-areas { gap: 6px; }
+  .ny-areas .lr-chip { padding: 0 10px; }
+}

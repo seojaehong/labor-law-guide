@@ -3,19 +3,19 @@ import Link from "next/link";
 import { LeaveInput } from "@/components/leave/LeaveInput";
 
 export const metadata = {
-  title: "연차 일수 계산 | 일의 무늬",
+  title: "연차휴가 계산기 | 입사일 기준 발생 일수 | 일의 무늬",
   description:
     "이름과 입사일만 붙여넣으면 입사일 기준 연차 발생일수를 한 번에 계산합니다. 대장 값을 함께 넣으면 차이까지 대조합니다.",
   alternates: { canonical: "https://yellowenvelope.kr/tools/leave" },
   openGraph: {
-    title: "연차 일수 계산 | 일의 무늬",
+    title: "연차휴가 계산기 | 입사일 기준 발생 일수 | 일의 무늬",
     description: "이름과 입사일만 붙여넣으면 입사일 기준 연차 발생일수를 한 번에 계산합니다. 대장 값을 함께 넣으면 차이까지 대조합니다.",
     url: "https://yellowenvelope.kr/tools/leave",
     siteName: "일의 무늬",
     locale: "ko_KR",
     type: "website",
   },
-  twitter: { card: "summary", title: "연차 일수 계산 | 일의 무늬", description: "이름과 입사일만 붙여넣으면 입사일 기준 연차 발생일수를 한 번에 계산합니다. 대장 값을 함께 넣으면 차이까지 대조합니다." },
+  twitter: { card: "summary", title: "연차휴가 계산기 | 입사일 기준 발생 일수 | 일의 무늬", description: "이름과 입사일만 붙여넣으면 입사일 기준 연차 발생일수를 한 번에 계산합니다. 대장 값을 함께 넣으면 차이까지 대조합니다." },
 };
 
 export default function LeaveToolPage() {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import "@/components/editorial-navigation.css";
 import GlassNav from "@/components/GlassNav";
@@ -247,6 +248,8 @@ export default function RootLayout({
             </p>
           </div>
         </footer>
+        {/* Vercel Web Analytics — 대시보드에서 켜야 수집된다. 소셜 UTM 구분은 GA4로 본다. */}
+        <Analytics />
       </body>
     </html>
   );

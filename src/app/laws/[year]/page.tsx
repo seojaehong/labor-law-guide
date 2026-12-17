@@ -1,0 +1,87 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { NEW_YEAR_AREA_LABEL, NEW_YEAR_EDITIONS, newYearEdition } from '@/content/laws-newyear';
+import { SITE_URL } from '@/lib/constants';
+import { fmtDate, type LawIndex } from '@/lib/laws/format';
+import { buildNewYear, newYearDescription, type NewYearModel } from '@/lib/laws/newyear';
+import NewYearClient from './NewYearClient';
+import '../laws.css';
+
+type Props = { params: Promise<{ year: string }> };
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return NEW_YEAR_EDITIONS.map(({ year }) => ({ year: String(year) }));
+}
+
+async function getEdition({ params }: Props) {
+  const { year } = await params;
+  const edition = newYearEdition(Number(year));
+  if (!edition || String(edition.year) !== year) notFound();
+  return edition;
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { year } = await getEdition(props);
+  const title = `${year}년 새해 달라지는 노동관계법령 | 일의 무늬`;
+  const description = newYearDescription(year);
+  const url = `${SITE_URL}/laws/${year}`;
+  const image = SITE_URL + '/og/laws';
+  return {
+    title, description, alternates: { canonical: url },
+    openGraph: { title, description, url, type: 'website', locale: 'ko_KR',
+      images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
+  };
+}
+
+function EventList({ title, events }: { title: string; events: NewYearModel['others'] }) {
+  return (
+    <details className="ny-details">
+      <summary>{title}</summary>
+      {events.length === 0 && <p>해당하는 개정이 없습니다.</p>}
+      {events.map(e => (
+        <a className="ny-event" key={e.id} href={`/laws?view=all&event=${encodeURIComponent(e.id)}`}>
+          <span>{fmtDate(e.date)}</span>
+          <strong>{e.law}</strong>
+          <span>{e.headline}</span>
+        </a>
+      ))}
+    </details>
+  );
+}
+
+export default async function NewYearPage(props: Props) {
+  const edition = await getEdition(props);
+  const { year, checked, notIncluded } = edition;
+  const index = JSON.parse(readFileSync(path.join(process.cwd(), 'public/data/laws/index.json'), 'utf8')) as LawIndex;
+  const { rates, items, others, recap, counts, warnings } = buildNewYear(edition, index);
+  for (const warning of warnings) console.warn(`/laws/${year}: ${warning}`);
+
+  // Keep article changes and rule details out of the client payload.
+  const cards = items.map(item => ({
+    ...item,
+    events: item.events.map(({ id, law, lawKind, date, promulgations }) => ({ id, law, lawKind, date, promulgations })),
+  }));
+  const eventRow = ({ id, law, date, headline }: NewYearModel['others'][number]) => ({ id, law, date, headline });
+  const model = { rates, items: cards, others: others.map(eventRow), recap: recap.map(eventRow), warnings };
+  return (
+    <div className="lr">
+      <div className="lr-wrap ny-wrap">
+        <NewYearClient year={year} checked={checked} model={model} areaLabels={NEW_YEAR_AREA_LABEL}>
+          <EventList title={`그 밖의 ${year}년 시행 개정 ${counts.others}건`} events={others} />
+          <EventList title={`지난 하반기 다시 보기(${year - 1}년 7월~12월)`} events={recap} />
+          {notIncluded.length > 0 && (
+            <section className="ny-exclusions">
+              <h2>이 페이지에 싣지 않은 것</h2>
+              <ul className="ny-points">{notIncluded.map(line => <li key={line}>{line}</li>)}</ul>
+            </section>
+          )}
+        </NewYearClient>
+      </div>
+    </div>
+  );
+}

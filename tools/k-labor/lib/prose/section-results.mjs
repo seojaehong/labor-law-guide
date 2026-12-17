@@ -87,7 +87,14 @@ export function rhetoricFromSet(a, set, allowFull = false, makeRef) {
   try {
     const sec = sectionOr(set, 'rhetoric', compileRhetoricPack, 'check_rhetoric');
     if (sec.fail) return { ...sec.fail, track, ...named };
-    const r = checkRhetoric(a.text, { pack: sec.pack, track, source: set === PUBLIC_PACK_SET ? publicSource(a.text) : undefined });
+    // A slide has no reading order across shapes. Reset sentence context at each
+    // paragraph, but retain one document-wide hit cap and one set of references.
+    const r = { hits: [], chars: 0 };
+    for (const [i, text] of (a.paragraphs ?? [a.text]).entries()) {
+      const part = checkRhetoric(text, { pack: sec.pack, track, source: set === PUBLIC_PACK_SET ? publicSource(text) : undefined });
+      r.chars += part.chars;
+      for (const hit of part.hits) r.hits.push(a.paragraphs ? { ...hit, line: i + 1 } : hit);
+    }
     const counts = { A: 0, B: 0 };
     for (const h of r.hits) counts[h.grade === 'A' ? 'A' : 'B']++;
     // 500건을 넘으면 A 를 먼저 채우고 남는 칸에 B — 싣는 순서는 검사기가 낸 순서 그대로
