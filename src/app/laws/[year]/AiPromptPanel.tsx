@@ -19,14 +19,11 @@ const fields = [
 export default function AiPromptPanel(source: PromptSource) {
   const active = useNewYearPromo();
   const [target, setTarget] = useState<PromptTarget>('client');
-  const [client, setClient] = useState<CompanyInfo>({});
-  const [internal, setInternal] = useState<CompanyInfo>({});
+  const [company, setCompany] = useState<CompanyInfo>({});
   const [result, setResult] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
 
   if (!active || source.year !== NEWYEAR_PROMO.year || !source.model.items.length) return null;
   const guide = presentationGuide(target, source.year);
-  const company = target === 'client' ? client : internal;
-  const setCompany = target === 'client' ? setClient : setInternal;
   const summary = [company.industry?.trim(), company.headcount?.trim()].filter(Boolean).join(' · ')
     || (company.rules?.trim() ? '기존 규정·관행' : '');
 
