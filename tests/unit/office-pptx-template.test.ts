@@ -57,7 +57,8 @@ describe('annual deck with a company template', () => {
   const model: NewYearDeckModel = { items: [], others: [], recap: [], rates: [], warnings: [] };
   const opts = { year: 2027, checked: '2026-12-16' };
 
-  it('uses the corrected brand accent, keeps links in that ink and imports no donor slides', async () => {
+  // Only the clone path keeps slide artwork and fixed text. This one-slide fixture must fall back.
+  it('uses the corrected accent and excludes example text on fallback', async () => {
     const z = await fixture();
     const theme = 'ppt/theme/theme9.xml';
     z.file(theme, (await xml(z, theme)).replace('FFF0BA', '795518'));
@@ -67,6 +68,7 @@ describe('annual deck with a company template', () => {
     const expected = await makeNewYearPptx(model, { ...opts, palette, safe: { top: info.safeTop, bottom: info.safeBottom } });
     const result = await makeNewYearPptxWithTemplate(model, opts, donor);
     expect(result.level).toBe(2);
+    expect(result.warnings.join(' ')).toContain('본문틀');
     const zip = await JSZip.loadAsync(result.bytes);
     const slides = zip.file(/^ppt\/slides\/slide\d+\.xml$/);
     expect(slides).toHaveLength(expected.slides.length);
@@ -203,6 +205,7 @@ it('grafts only the brand, preserves our text and notes, and produces stable pac
   const z = await JSZip.loadAsync(bytes);
   await checkPackage(z, 'Brand');
   const all = (await Promise.all(Object.values(z.files).map(f => f.async('string')))).join('');
+  // applyTemplate is still the legacy graft. Clone retention is tested in office-pptx-clone.
   expect(all).not.toMatch(/DONOR_|OLD_|TargetMode="External"/);
   expect(all).toContain('FFF0BA');
   expect(all).toContain('223344');

@@ -1,4 +1,6 @@
 import type { TemplateInfo } from './read';
+import { child, type Element } from './package';
+import type { Shape } from './roles';
 
 export interface DeckPalette {
   ink: string;
@@ -25,6 +27,41 @@ export function contrast(a: string, b: string) {
   const x = luminance(a);
   const y = luminance(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+export function shapeColor(node: Element, info: TemplateInfo, stroke = false) {
+  const props = child(node, 'spPr');
+  const brush = stroke ? child(props, 'ln') : props;
+  // Gradient ribbons carry the brand at the first stop and fade into the paper.
+  const paint = child(brush, 'solidFill') ?? child(child(child(brush, 'gradFill'), 'gsLst'), 'gs');
+  if (child(paint?.children[0], 'alpha')?.attrs.val === '0') return;
+  const direct = child(paint, 'srgbClr')?.attrs.val;
+  if (direct && /^[a-f\d]{6}$/i.test(direct)) return direct.toUpperCase();
+  const key = child(paint, 'schemeClr')?.attrs.val;
+  const { colors } = info.theme;
+  if (key && Object.hasOwn(colors, key)) return colors[key as keyof typeof colors];
+}
+
+export function framePalette(info: TemplateInfo, repeated: Shape[]) {
+  function dominant(stroke: boolean) {
+    const counts = new Map<string, number>();
+    for (const { node, image } of repeated) {
+      const color = !image && shapeColor(node, info, stroke);
+      if (!color || Math.max(...rgb(color)) - Math.min(...rgb(color)) < 24) continue;
+      counts.set(color, (counts.get(color) ?? 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  }
+  const base = dominant(false) ?? dominant(true) ?? info.theme.colors.accent1;
+  const soft = mix(base, info.dark ? '000000' : 'FFFFFF', 0.86);
+  const line = mix(base, info.dark ? '000000' : 'FFFFFF', 0.53);
+  const pole = info.dark ? 'FFFFFF' : '000000';
+  const readable = (color: string) =>
+    [info.background, soft].every(bg => contrast(color, bg) >= 4.5) ? color : pole;
+  const shade = mix(base, '000000', 0.46);
+  const dark = contrast(shade, 'FFFFFF') >= 4.5 ? shade : mix(shade, '000000', 0.2);
+  const accent = readable(info.dark ? mix(base, 'FFFFFF', 0.58) : dark);
+  return { base, dark, accent, soft, line, ink: readable(info.dark ? 'FFFFFF' : '202226') };
 }
 
 export function paletteFromTemplate(read: TemplateInfo, preferHeader = false): DeckPalette {

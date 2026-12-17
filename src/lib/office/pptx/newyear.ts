@@ -1,3 +1,4 @@
+import { validateXml } from './template/package';
 import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
 import { NEW_YEAR_AREA_LABEL, newYearEdition, type NewYearArea } from '../../../content/laws-newyear';
@@ -17,6 +18,7 @@ import { drawNewYear, type NewYearStyle } from './newyear-styles';
 export type { NewYearStyle } from './newyear-styles';
 
 export const DECK_FONT = 'YE Deck Sans';
+export type AnnualFont = 'YE Deck Present' | 'YE Deck Square';
 
 // Both buildNewYear() and the smaller, serializable page props satisfy this contract.
 type EventRow = Pick<NewYearModel['others'][number], 'id' | 'date' | 'law' | 'headline'>;
@@ -62,7 +64,7 @@ export function rateDelta(previous: string | null, current: string | null): stri
   return `${delta < 0 ? '−' : delta > 0 ? '+' : ''}${amount}${a[3] === '%' ? '%p' : '원'}`;
 }
 
-async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['fonts']>) {
+export async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['fonts']>, family = DECK_FONT) {
   const pres = 'ppt/presentation.xml';
   const rels = 'ppt/_rels/presentation.xml.rels';
   const types = '[Content_Types].xml';
@@ -75,7 +77,7 @@ async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['fonts']
   zip.file(rels, (await zip.file(rels)!.async('string')).replace('</Relationships>', links.join('') + '</Relationships>'));
   zip.file(types, (await zip.file(types)!.async('string')).replace('<Default ',
     '<Default Extension="fntdata" ContentType="application/x-fontdata"/><Default '));
-  const list = `<p:embeddedFontLst><p:embeddedFont><p:font typeface="${DECK_FONT}" charset="-127"/>` +
+  const list = `<p:embeddedFontLst><p:embeddedFont><p:font typeface="${family}" charset="-127"/>` +
     '<p:regular r:id="rIdF1"/><p:bold r:id="rIdF2"/></p:embeddedFont></p:embeddedFontLst>';
   zip.file(pres, (await zip.file(pres)!.async('string'))
     .replace('<p:presentation ', '<p:presentation embedTrueTypeFonts="1" ')
@@ -83,7 +85,7 @@ async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['fonts']
 }
 
 // PptxGenJS stamps core.xml and JSZip stamps every entry, including directories.
-async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions['fonts']) {
+async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions['fonts'], family?: AnnualFont) {
   const zip = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
   const path = 'docProps/core.xml';
   const core = await zip.file(path)!.async('string');
@@ -93,9 +95,17 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
   const themePath = 'ppt/theme/theme1.xml';
   let theme = await zip.file(themePath)!.async('string');
   if (fonts) {
-    await embedFonts(zip, fonts);
-    theme = theme.replace(/<a:(latin|ea)\b[^>]*\/>/g, `<a:$1 typeface="${DECK_FONT}"/>`)
-      .replace(/<a:font script="Hang"[^>]*\/>/g, `<a:font script="Hang" typeface="${DECK_FONT}"/>`);
+    await embedFonts(zip, fonts, family);
+    if (family) {
+      const singleFace = (xml: string) => xml.replace(/typeface="[^"]*"/g, `typeface="${family}"`);
+      theme = singleFace(theme);
+      for (const entry of zip.file(/^ppt\/(?:(?:\w+Masters|slideLayouts)\/\w+|presentation)\.xml$/)) {
+        zip.file(entry.name, singleFace(await entry.async('string')));
+      }
+    } else {
+      theme = theme.replace(/<a:(latin|ea)\b[^>]*\/>/g, `<a:$1 typeface="${DECK_FONT}"/>`)
+        .replace(/<a:font script="Hang"[^>]*\/>/g, `<a:font script="Hang" typeface="${DECK_FONT}"/>`);
+    }
   }
   zip.file(themePath, theme.replace(/(<a:(?:accent[1-6]|hlink|folHlink)><a:srgbClr val=")\w{6}/g,
     (_, prefix: string) => prefix + accent));
@@ -105,6 +115,12 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
     const xml = await entry.async('string');
     const br = fonts ? '<a:br/>' : '<a:br><a:rPr lang="ko-KR"/></a:br>';
     let formatted = xml.replace(/(?:새해 |낱말 풀이: )<\/a:t><\/a:r>/g, match => match + br);
+    // PptxGenJS has no gradient fill option. Only replace the named header band.
+    if (xml.includes('name="AnnualBlueBand"')) {
+      formatted = formatted.replace(/(<p:cNvPr [^>]*name="AnnualBlueBand"[\s\S]*?)<a:solidFill>.*?<\/a:solidFill>/,
+        '$1<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="1E3A6E"/></a:gs>' +
+        '<a:gs pos="100000"><a:srgbClr val="DCE8F6"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill>');
+    }
     // PptxGenJS does not expose line spacing for table cells. Both header
     // and body of the annual tables use the 12 pt supporting size.
     if (fonts && xml.includes('<a:tbl>')) {
@@ -113,6 +129,7 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
     }
     if (formatted !== xml) zip.file(entry.name, formatted);
   }
+  await validateXml(zip);
   zip.forEach((_, entry) => { entry.date = new Date(stamp); });
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
@@ -195,7 +212,7 @@ type DeckInput = Omit<NewYearDeckModel, 'items'> & {
   items: (Omit<NewYearCard, 'action'> & { action: string | readonly string[] })[];
 };
 
-export async function makeNewYearPptx(input: DeckInput, opts: NewYearOptions) {
+export async function makeNewYearPptx(input: DeckInput, opts: NewYearOptions & { family?: AnnualFont }) {
   const model = {
     ...input,
     items: input.items.map(({ action, ...item }) => ({
@@ -209,8 +226,9 @@ export async function makeNewYearPptx(input: DeckInput, opts: NewYearOptions) {
   const title = `${opts.year}년 새해 달라지는 노동관계법령`;
   neutralDocProps(pptx, title);
   pptx.layout = 'LAYOUT_WIDE';
-  const { slides, warnings, accent } = drawNewYear(pptx, model, opts, title, opts.fonts ? DECK_FONT : '맑은 고딕', rateDelta);
-  return { bytes: await writeDeck(pptx, accent, opts.fonts), slides, warnings };
+  const face = opts.fonts ? opts.family ?? DECK_FONT : '맑은 고딕';
+  const { slides, warnings, accent } = drawNewYear(pptx, model, opts, title, face, rateDelta);
+  return { bytes: await writeDeck(pptx, accent, opts.fonts, opts.family), slides, warnings };
 }
 
 export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, palette, safe, fonts, artwork }: NewYearOptions) {

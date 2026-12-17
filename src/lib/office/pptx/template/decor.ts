@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { child, element, local, part, relationships, relType, resolve, serialize, type Element, type Parts } from './package';
+import { child, element, local, relation, relationships, relType, resolve, serialize, type Element, type Parts } from './package';
 import type { TitleBox } from './read';
 
 export interface TemplateDecor extends TitleBox {
@@ -81,16 +81,18 @@ export function hasDesign(root: Element): boolean {
   function decorated(shape: Element): boolean {
     if (!visible(shape)) return false;
     if (local(shape) === 'grpSp') return shape.children.some(decorated);
-    if (local(shape) === 'pic') return !!child(child(shape, 'blipFill'), 'blip')?.attrs['r:embed'];
+    if (local(shape) === 'pic') return !!relation(child(child(shape, 'blipFill'), 'blip'), 'embed');
     return ['sp', 'cxnSp'].includes(local(shape)) && !!appearance(shape) && !hasText(shape);
   }
   return !!child(child(child(slide, 'bg'), 'bgPr'), 'blipFill') || !!child(slide, 'spTree')?.children.some(decorated);
 }
 
 // Flatten ordinary groups so that their text and non-visual metadata never travel with a logo.
-function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, project = (b: TitleBox) => b) {
+export function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, project = (b: TitleBox) => b,
+  includePlaceholders = false) {
   for (const shape of tree.children) {
-    if (!visible(shape)) continue;
+    if (!visible(shape) && (!includePlaceholders ||
+      ['1', 'true'].includes(child(shape.children[0], 'cNvPr')?.attrs.hidden ?? ''))) continue;
     const group = local(shape) === 'grpSp';
     const xf = child(child(shape, group ? 'grpSpPr' : 'spPr'), 'xfrm');
     const box = bounds(xf);
@@ -106,12 +108,18 @@ function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, pro
     walk(shape, visit, b => project({
       x: box.x + Math.round((b.x - +off.x) * sx), y: box.y + Math.round((b.y - +off.y) * sy),
       cx: Math.round(b.cx * sx), cy: Math.round(b.cy * sy),
-    }));
+    }), includePlaceholders);
   }
 }
 
-export function findDecor(parts: Parts, paths: string[], size: Size) {
-  const hashes = new Map<string, string>();
+const fingerprints = new WeakMap<Uint8Array, string>();
+export function fingerprint(data: Uint8Array) {
+  const value = fingerprints.get(data) ?? bytesToHex(sha256(data));
+  fingerprints.set(data, value);
+  return value;
+}
+
+export function findDecor(parts: Parts, slides: { path: string; xml: Element }[], size: Size) {
   const first: Candidate[] = [];
   const last: Candidate[] = [];
   const groups = new Map<string, Candidate[]>();
@@ -127,9 +135,9 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
     } else if (!seen.has(match)) match.info.count++;
     seen.add(match ?? candidate);
   }
-  if (paths.length < 2) return { decor: [], coverDecor: [], closingDecor: [] };
-  paths.forEach((path, index) => {
-    const tree = child(child(part(parts, path, 'sld'), 'cSld'), 'spTree');
+  if (slides.length < 2) return { decor: [], coverDecor: [], closingDecor: [] };
+  slides.forEach(({ path, xml }, index) => {
+    const tree = child(child(xml, 'cSld'), 'spTree');
     if (!tree) return;
     const links = new Map(relationships(parts, path).filter(r => relType(r) === 'image').map(r => [r.attrs.Id, r]));
     const seen = new Set<Candidate>();
@@ -137,7 +145,7 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
       const { x, y, cx, cy } = box;
       if (!Object.values(box).every(Number.isSafeInteger) || (!cx && !cy) ||
           x + cx < 0 || x >= size.cx || y + cy < 0 || y >= size.cy ||
-          (index && index !== paths.length - 1 && !atEdge(box, size))) return;
+          (index && index !== slides.length - 1 && !atEdge(box, size))) return;
       if (hasText(shape) && !numberedMarker(shape, box, size)) return;
       const props = child(shape, 'spPr');
       const pic = local(shape) === 'pic';
@@ -146,15 +154,14 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
       let media: string | undefined;
       let signature: string;
       if (pic) {
-        const id = child(child(shape, 'blipFill'), 'blip')?.attrs['r:embed'];
+        const id = relation(child(child(shape, 'blipFill'), 'blip'), 'embed');
         const rel = id && links.get(id);
         if (!rel || !cx || !cy) return;
         media = resolve(path, rel);
         const data = parts.get(media);
         if (!data?.length || data.length > 2 * 1024 ** 2 || !/^ppt\/media\/[^/]+$/i.test(media) ||
             !imageTypes.has(media.split('.').pop()!.toLowerCase())) return;
-        signature = hashes.get(media) ?? bytesToHex(sha256(data));
-        hashes.set(media, signature);
+        signature = fingerprint(data);
       } else {
         const fill = appearance(shape);
         if (!fill) return;
@@ -168,22 +175,22 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
       const candidate = { info, signature, shape, media };
       if (index === 0) first.push(candidate);
       else {
-        if (index === paths.length - 1) last.push(candidate);
+        if (index === slides.length - 1) last.push(candidate);
         if (atEdge(box, size)) add(candidate, seen);
       }
     });
   });
 
   // Decide on the cover before including slide 1 in the frequency denominator.
-  const recurring = body.filter(c => c.info.count >= 2 && c.info.count * 2 >= paths.length - 1);
+  const recurring = body.filter(c => c.info.count >= 2 && c.info.count * 2 >= slides.length - 1);
   const shared = recurring.filter(c => first.some(f => matches(c, f, size)));
   const cover = shared.length * 2 < recurring.length ||
-    (paths.length > 2 && first.some(c => !atEdge(c.info, size)));
+    (slides.length > 2 && first.some(c => !atEdge(c.info, size)));
   if (!cover) {
     const seen = new Set<Candidate>();
     for (const c of first) if (atEdge(c.info, size)) add(c, seen);
   }
-  const total = paths.length - Number(cover);
+  const total = slides.length - Number(cover);
   const decor = body.filter(c => c.info.count >= 2 && c.info.count * 2 >= total).slice(0, 12);
   const coverDecor = cover ? first.slice(0, 12) : [];
   // A logo repeated throughout the body does not identify a matching closing photo.
