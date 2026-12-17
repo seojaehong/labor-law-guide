@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 const m = vi.hoisted(() => ({
   finish: vi.fn(), round: vi.fn(), faq: vi.fn(), laws: vi.fn(), nlrc: vi.fn(), court: vi.fn(), interp: vi.fn(), blog: vi.fn(),
   getSituation: vi.fn(), extractDelta: vi.fn(), upsertSituation: vi.fn(),
-  vertex: vi.fn(), anthropicOk: vi.fn(),
+  vertex: vi.fn(), anthropicOk: vi.fn(), sameQuestion: vi.fn(),
 }));
 vi.mock('@/lib/observations/service-completion', () => ({ startServiceObservation: () => ({ finish: m.finish }) }));
 vi.mock('@/lib/supabase', () => ({ supabase: {} }));
@@ -24,6 +24,7 @@ vi.mock('@/lib/chat/context/cases', () => ({ buildNlrcCasesContext: m.nlrc, buil
 vi.mock('@/lib/chat/context/interpretations', () => ({ buildInterpretationsContext: m.interp }));
 vi.mock('@/lib/chat/context/laws', () => ({ buildLawsContext: m.laws }));
 vi.mock('@/lib/chat/context/blog', () => ({ buildBlogSources: m.blog }));
+vi.mock('@/lib/same-question/record', () => ({ recordSameQuestion: m.sameQuestion }));
 import { POST } from '@/app/api/chat/route';
 import { SYSTEM_PROMPT } from '@/content/ai-knowledge';
 
@@ -48,6 +49,7 @@ beforeEach(() => {
     items: [{ type: 'CASE', id: 'n1', title: '판정례', href: '/decisions/n1' }] });
   m.court.mockResolvedValue(empty);
   m.interp.mockResolvedValue(empty);
+  m.sameQuestion.mockResolvedValue(null);
   m.blog.mockResolvedValue([{ type: 'BLOG', id: 'leave-guide', title: '연차휴가 해설', href: '/blog/leave-guide' }]);
   m.round.mockImplementation(async (controller: ReadableStreamDefaultController<Uint8Array>) => {
     controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ content: '요약 본문 [FAQ#123]' })}\n\n`));
@@ -116,4 +118,23 @@ it('시스템 프롬프트는 자료 정리 역할이고 상담·자문·노란�
   expect(SYSTEM_PROMPT).not.toMatch(/상담|자문|노란봉투|진단|대리/);
   expect(SYSTEM_PROMPT).toContain('제공된 자료');
   expect(SYSTEM_PROMPT).toContain('자료에 없');
+});
+
+it('비슷한 질문을 한 사람 수(나 말고)를 자료 목록과 같은 첫 묶음에 보낸다', async () => {
+  m.sameQuestion.mockResolvedValue({ clusterId: 9, askedCount: 4, others: 3 });
+  const out = frames(await (await post('연차휴가는 언제 생기나요?')).text());
+  const first = out.find(f => Array.isArray(f.sources));
+  expect(first?.sameQuestion).toEqual({ others: 3 });
+  // 묶음 번호는 화면에 보내지 않는다
+  expect(JSON.stringify(out)).not.toContain('clusterId');
+  expect(m.sameQuestion).toHaveBeenCalledTimes(1);
+  const [, args] = m.sameQuestion.mock.calls[0];
+  expect(args).toEqual(expect.objectContaining({ question: '연차휴가는 언제 생기나요?', embedding: [0] }));
+});
+
+it('질문 수를 못 세면 sameQuestion 없이 자료만 보낸다', async () => {
+  const out = frames(await (await post('연차휴가는 언제 생기나요?')).text());
+  const first = out.find(f => Array.isArray(f.sources));
+  expect(first).toBeDefined();
+  expect(first).not.toHaveProperty('sameQuestion');
 });

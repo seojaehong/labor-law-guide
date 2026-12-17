@@ -15,6 +15,9 @@ export function retentionPlan(now: Date): Step[] {
   return [
     { table: 'tool_usage_events', column: 'created_at', before: new Date(now.getTime() - 180 * 86_400_000).toISOString() },
     { table: 'chat_logs', column: 'created_at', before: cut('chat_logs') },
+    // 묶음을 지우면 방문자 기록(question_cluster_hits)도 외래키 ON DELETE CASCADE 로 같이 지워진다.
+    { table: 'question_clusters', column: 'last_asked_at', before: cut('question_clusters') },
+    { table: 'question_cluster_hits', column: 'created_at', before: cut('question_cluster_hits') },
     { table: 'user_situation', column: 'updated_at', before: cut('user_situation') },
     { table: 'chat_rate_limit', column: 'last_at', before: cut('chat_rate_limit') },
     // 피드백(work_rules_precise_feedback)은 외래키 ON DELETE CASCADE 로 같이 지워진다.

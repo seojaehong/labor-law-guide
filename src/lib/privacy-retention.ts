@@ -2,6 +2,8 @@
 // days: 기준 시각부터 지울 때까지의 일수. table 이 없는 항목은 DB 밖(메일함)이라 손으로 지운다.
 export const RETENTION = [
   { item: 'AI 질문 기록(질문 앞부분 500자, 세션 ID, IP 해시)', period: '90일', table: 'chat_logs', days: 90 },
+  { item: '비슷한 질문 묶음(이름·연락처 등을 지운 질문 앞부분 120자, 질문 수)', period: '마지막 비슷한 질문 후 1년', table: 'question_clusters', days: 365 },
+  { item: '같은 사람을 두 번 세지 않기 위한 기록(IP 해시를 한 번 더 해시한 값)', period: '90일', table: 'question_cluster_hits', days: 90 },
   { item: '대화 중 정리된 상황 정보(사업장 규모·근속·월급 등)', period: '마지막 대화 후 7일', table: 'user_situation', days: 7 },
   { item: '하루 이용 한도 기록(IP 해시)', period: '7일', table: 'chat_rate_limit', days: 7 },
   { item: '취업규칙 점검 기록(동의한 경우 본문 포함)', period: '1년', table: 'work_rules_precise_runs', days: 365 },

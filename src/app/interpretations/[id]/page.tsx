@@ -15,6 +15,7 @@ import DecisionExportBar from '@/components/decision-detail/DecisionExportBar';
 import { exportAttrs, type ExportMeta } from '@/lib/decision-export';
 import { publicSourceUrl } from '@/lib/public-source-url';
 import { interpretationSections } from '@/lib/interpretation-sections';
+import { datasetAttribution, MOEL_QNA_DATASET } from '@/lib/same-question/moel-qna-dataset';
 import {
   ArrowLeft,
   Calendar,
@@ -272,6 +273,12 @@ export default async function InterpretationDetailPage({
             </header>
 
             <div className="editorial-source"><OfficialSourceLink urls={[item.original_url,item.url]} /></div>
+            {datasetAttribution(item.original_url) && (
+              <p className="mb-2 text-sm" style={{ color: 'var(--grey-700)' }}>
+                출처: <a href={MOEL_QNA_DATASET.pageUrl} target="_blank" rel="noopener noreferrer" className="underline">{datasetAttribution(item.original_url)}</a>.
+                제공기관이 비식별 처리한 자료라 원문과 다를 수 있다고 밝혔습니다.
+              </p>
+            )}
 
             <details className="mb-4 space-y-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
               <summary className="cursor-pointer">수집한 글이라 원문과 다를 수 있어요. 원문과 대조하세요.</summary>
