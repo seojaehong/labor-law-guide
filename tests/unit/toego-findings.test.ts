@@ -23,10 +23,16 @@ it('#38 flags a missing separator only between parallel items', () => {
     '서면 경고, 감봉, 정직',
     '“경고 견책, 감봉, 정직”',
     '경고 견책, 감봉',
+    '입장료 이용료, 대관료, 사용료',
+    '기본 이용료, 대관료, 사용료',
+    '교통비 식비, 숙박비, 통신비',
   ].join('\n');
   const { punct } = checkNorms(text, { checks: ['punct'] });
-  expect(punct.counts).toEqual({ A: 0, B: 2 });
-  expect(punct.hits).toMatchObject([{ line: 1, word: '경고 견책' }, { line: 2, word: '견책 감봉' }]);
+  expect(punct.counts).toEqual({ A: 0, B: 4 });
+  expect(punct.hits).toMatchObject([
+    { line: 1, word: '경고 견책' }, { line: 2, word: '견책 감봉' },
+    { line: 8, word: '입장료 이용료' }, { line: 10, word: '교통비 식비' },
+  ]);
 });
 
 it('#46 limits awkward endings to the end of a list item', () => {
