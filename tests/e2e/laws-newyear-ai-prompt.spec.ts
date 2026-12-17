@@ -1,9 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { newYearEdition } from '../../src/content/laws-newyear';
+import { buildNewYear } from '../../src/lib/laws/newyear';
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date('2027-01-01T00:00:00+09:00') });
   await page.goto('/laws/2027');
   await expect(page.getByRole('region', { name: 'AI에게 맡기기' })).toBeVisible();
+});
+
+test('shows the legal basis on each of the 15 cards', async ({ page }) => {
+  const { items } = buildNewYear(newYearEdition(2027)!, JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')));
+  await expect(page.locator('article.ny-card')).toHaveCount(15);
+  for (const item of items) {
+    await expect(page.locator('#' + item.id).getByText('근거 ' + item.basisText, { exact: true })).toBeVisible();
+  }
 });
 
 test('keeps client and internal details separate in summaries and manual copies', async ({ page }) => {

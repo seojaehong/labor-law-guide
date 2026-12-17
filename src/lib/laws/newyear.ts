@@ -1,9 +1,29 @@
-import type { NewYearEdition } from '@/content/laws-newyear';
+import type { NewYearEdition, NewYearItem } from '@/content/laws-newyear';
 import { rateOn } from '@/content/rates';
 import { citation, headlineOf, type LawEvent, type LawIndex } from './format';
 
 export const newYearDescription = (year: number) =>
   `${year}년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.`;
+
+function formatBasis(item: NewYearItem, events: LawEvent[]): string {
+  if (!item.basis?.length) throw new Error(item.id + ': missing basis');
+  const laws = new Map<string, string[]>();
+  for (const { event, articles } of item.basis) {
+    const source = events.find(e => e.id === event);
+    if (!source || !articles.length) throw new Error(item.id + ': invalid basis for ' + event);
+    for (const article of articles) {
+      if (!source.changes.some(change => change.article === article)) {
+        throw new Error(item.id + ': unknown article ' + article + ' in ' + event);
+      }
+    }
+    laws.set(source.law, [...(laws.get(source.law) ?? []), ...articles]);
+  }
+  const entries = [...laws];
+  return entries.map(([law, articles], i) => {
+    const label = i === 1 && law === entries[0][0] + ' 시행령' ? '같은 법 시행령' : law;
+    return label + ' ' + articles.join('·');
+  }).join(', ');
+}
 
 export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
   const { year } = edition;
@@ -44,7 +64,7 @@ export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
   const items = edition.items.map(item => {
     const events = item.events.map(within(`${year}0101`, `${year}1231`));
     if (!events.length) throw new Error(`/laws/${year}: no events for ${item.id}`);
-    return { ...item, events, date: events[0].date };
+    return { ...item, basisText: formatBasis(item, events), events, date: events[0].date };
   }).sort(byDate);
   const used = new Set(edition.items.flatMap(i => i.events));
   const inYear = index.events.filter(e => e.date >= `${year}0101` && e.date <= `${year}1231`);
@@ -83,6 +103,7 @@ export function copyNewYear(items: NewYearCard[]): string {
     `할 일: ${item.action}`,
     ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []),
     ...(item.terms?.length ? [termsLine(item.terms)] : []),
+    '근거 조문: ' + item.basisText,
     ...item.events.map(e => citation(e.law, e.promulgations[0], e.date, e.lawKind)),
   ].join('\n')).join('\n\n');
 }

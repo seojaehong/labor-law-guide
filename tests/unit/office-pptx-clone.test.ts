@@ -139,6 +139,7 @@ for (const [label, path] of Object.entries(samples)) {
       }
       const item = model.items[i - 4];
       if (item) {
+        expect(texts[i - 1]).toContain(item.basisText);
         expect(named('적용 대상')).toHaveLength(1);
         expect(named('할 일')).toHaveLength(1);
         if (item.points.length === 1) {
@@ -360,6 +361,7 @@ it('11 checks all facts, IDs, namespaces and media on a fixed anonymous template
   expect(zip.file(/^ppt\/media\/[^/]+$/).map(f => f.name).sort()).toEqual([...media].sort());
   const text = compact(all.join(''));
   for (const item of model.items) {
+    expect(all.some(page => page.includes(item.title) && page.includes(item.basisText))).toBe(true);
     for (const value of [item.title, ...item.points, item.action, item.who, item.pending, ...item.terms?.flat() ?? []]) {
       if (value) expect(text).toContain(compact(value));
     }
@@ -502,6 +504,9 @@ it('splits one oversized action without dropping its tail or adding another chec
   expect(result.level).toBe(3);
   const zip = await JSZip.loadAsync(result.bytes);
   const pages = await Promise.all(zip.file(/^ppt\/slides\/slide\d+\.xml$/).map(f => f.async('string')));
+  const continued = pages.filter(p => p.includes('장기 점검') && !p.includes('시행일 전에 확인할 일'));
+  expect(continued.length).toBeGreaterThan(1);
+  for (const page of continued) expect(page).toContain(model.items[0].basisText);
   expect(pages.filter(p => p.includes('장기 점검')).length).toBeGreaterThan(2);
   expect(pages.join('').match(/마지막 문장/g)).toHaveLength(2);
   expect(pages.join('').match(/□/g)).toHaveLength(1);

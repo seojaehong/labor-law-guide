@@ -26,6 +26,7 @@ it('separates statutory deadlines from effective dates in the checklist', () => 
   expect(text).toContain('적용 여부·할 일·시행일·법정 기한·근거·원문 링크·담당·완료');
   expect(text).toMatch(/법정 기한이 명시되지 않으면.*빈칸/);
   expect(text).not.toContain('시행일 전까지');
+  expect(text).toContain('「근거」 열에는 「근거 조문」 값만');
 });
 
 it('omits missing current rates without misdating the previous value', () => {
@@ -46,6 +47,7 @@ describe.each(ids)('%s prompt', id => {
   });
 
   it('matches each original card and its own law index links', () => {
+    expect(text).toContain('항목마다 「근거 조문」');
     expect(edition.items).toHaveLength(15);
     const cards = text.split('■ 핵심 개정 15건\n')[1].split('\n\n출처: 일의무늬')[0].split('\n\n');
     expect(cards).toHaveLength(edition.items.length);
@@ -53,6 +55,7 @@ describe.each(ids)('%s prompt', id => {
       const card = cards.find(block => block.startsWith(item.title + '\n'));
       expect(card, item.id).toBeDefined();
       const lines = card!.split('\n');
+      expect(lines).toContain('근거 조문: ' + model.items.find(i => i.id === item.id)!.basisText);
       expect(lines.filter(line => line.startsWith('• '))).toEqual(item.points.map(point => '• ' + point));
       expect(lines).toContain(`해당: ${item.who}`);
       expect(lines).toContain(`할 일: ${item.action}`);

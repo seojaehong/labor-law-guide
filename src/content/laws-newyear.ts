@@ -31,6 +31,7 @@ export interface NewYearItem {
   area: NewYearArea;
   /** index.json 이벤트 id(법률ID-시행일). 첫 id 의 시행일이 카드 날짜다 */
   events: string[];
+  basis: { event: string; articles: string[] }[];
   /** 한 줄 제목 — 무엇이 바뀌나 */
   title: string;
   /** 바뀌는 내용 1~3줄(원문 기준) */
@@ -70,6 +71,10 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'risk-assessment-fine',
         area: 'safety',
         events: ['001766-20270101', '003786-20270101'],
+        basis: [
+          { event: '001766-20270101', articles: ['제175조'] },
+          { event: '003786-20270101', articles: ['별표 35'] },
+        ],
         title: '위험성평가 의무를 어기면 과태료가 붙습니다',
         points: [
           '위험성평가를 하지 않으면 1천만원 이하, 근로자를 참여시키지 않거나 근로자대표가 요구했는데 참여시키지 않은 경우, 평가 관련 사항을 근로자에게 알리지 않은 경우는 500만원 이하의 과태료 대상입니다.',
@@ -83,6 +88,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'contract-wage-split',
         area: 'wage',
         events: ['001872-20270101'],
+        basis: [{ event: '001872-20270101', articles: ['제44조의4'] }],
         title: '도급 사업에서 임금비용을 따로 떼어 매월 지급합니다',
         points: [
           '국가·지방자치단체·공공기관·지방공기업·출자출연기관과 그 밖의 도급인이 대통령령으로 정하는 업종·금액 규모·기간의 사업을 도급하면, 도급금액 중 수급인이 근로자에게 줄 임금에 해당하는 비용을 구분해 매월 지급해야 합니다.',
@@ -98,6 +104,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'monthly-wage-report',
         area: 'insurance',
         events: ['009589-20270101'],
+        basis: [{ event: '009589-20270101', articles: ['제16조의10'] }],
         title: '고용·산재보험 근로자 보수를 매월 신고합니다',
         points: [
           '사업주는 근로자의 월 보수와 근로 내용을 매월 근로복지공단에 신고해야 합니다. 예술인·노무제공자는 별도 기준을 따릅니다.',
@@ -114,6 +121,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'employment-insurance-income',
         area: 'insurance',
         events: ['001761-20270101'],
+        basis: [{ event: '001761-20270101', articles: ['제10조', '제18조'] }],
         title: '고용보험 적용 제외 기준이 근로시간에서 소득으로 바뀝니다',
         points: [
           '해당 사업에서 받는 보수가 대통령령으로 정하는 소득 기준에 못 미치는 근로자는 고용보험 적용에서 빠집니다.',
@@ -129,6 +137,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'foreign-worker-safety-training',
         area: 'safety',
         events: ['001766-20270108'],
+        basis: [{ event: '001766-20270108', articles: ['제31조의2', '제175조'] }],
         title: '외국인근로자를 채용하면 기초안전보건교육을 받게 해야 합니다',
         points: [
           '「외국인근로자의 고용 등에 관한 법률」에 따른 외국인근로자와, 취업활동 체류자격을 받은 외국인근로자 중 대통령령으로 정하는 사람을 채용할 때 공단 등 지정 기관의 기초안전보건교육을 이수하게 해야 합니다.',
@@ -143,6 +152,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'construction-e-card',
         area: 'employment',
         events: ['000120-20270108'],
+        basis: [{ event: '000120-20270108', articles: ['제13조', '제26조'] }],
         title: '건설현장 전자카드 단말기 설치 의무를 법률에 두고 과태료를 붙입니다',
         points: [
           '시행령에만 있던 전자카드 단말기 설치·운영 의무를 법률에 옮겼습니다. 전자카드 의무 사업장의 사업주(여러 차례 도급이면 원수급인)가 설치·운영해야 합니다.',
@@ -157,6 +167,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'safe-workplace-committee',
         area: 'safety',
         events: ['001766-20270128'],
+        basis: [{ event: '001766-20270128', articles: ['제7조의2', '제158조의2'] }],
         title: '산업안전보건법 위반 신고자에게 포상금을 줄 수 있습니다',
         points: [
           '고용노동부장관은 산업안전보건법령 위반을 신고한 사람에게 예산 범위에서 포상금을 지급할 수 있습니다.',
@@ -170,6 +181,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'work-stop-right',
         area: 'safety',
         events: ['001766-20270428'],
+        basis: [{ event: '001766-20270428', articles: ['제51조', '제52조'] }],
         title: '위험이 「우려되는」 경우에도 작업중지를 요구할 수 있습니다',
         points: [
           '근로자·근로자대표·명예산업안전감독관은 산업재해가 발생할 급박한 위험이 있거나 우려되는 경우 사업주에게 작업중지 등 조치를 요구할 수 있고, 사업주는 특별한 사유가 없으면 조치해야 합니다.',
@@ -184,6 +196,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'repeat-fatality-penalty',
         area: 'safety',
         events: ['001766-20270428'],
+        basis: [{ event: '001766-20270428', articles: ['제159조', '제161조의2'] }],
         title: '의무 위반으로 1년에 3명 이상 숨지면 과징금을 부과할 수 있습니다',
         points: [
           '안전·보건조치 의무를 어겨 발생한 산업재해로 최근 1년간 근로자 3명 이상이 사망하면 영업이익의 100분의 5 이내에서 과징금을 부과할 수 있습니다. 영업이익이 없거나 산정이 곤란한 경우 또는 산정액이 30억원 미만인 경우로서 대통령령으로 정하는 경우에는 30억원 이내입니다.',
@@ -199,6 +212,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'safety-cost-subcontract',
         area: 'safety',
         events: ['001766-20270428'],
+        basis: [{ event: '001766-20270428', articles: ['제72조'] }],
         title: '하도급 계약에도 산업안전보건관리비를 계상합니다',
         points: [
           '건설공사도급인이 하도급계약을 체결할 때에도 산업안전보건관리비를 도급금액에 계상해야 하고, 하도급 수급인도 사용명세서를 작성·보존해야 합니다(2027. 4. 28.).',
@@ -213,6 +227,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'disability-quota',
         area: 'employment',
         events: ['004626-20270101'],
+        basis: [{ event: '004626-20270101', articles: ['제25조'] }],
         title: '장애인 의무고용률이 3.3%로 오릅니다',
         points: [
           '민간 사업주의 장애인 의무고용률이 2027~2028년 1000분의 33, 2029년부터 1000분의 35입니다.',
@@ -225,6 +240,10 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'annual-leave-hourly',
         area: 'leave',
         events: ['001872-20270610', '014099-20270610'],
+        basis: [
+          { event: '001872-20270610', articles: ['제60조', '제61조'] },
+          { event: '014099-20270610', articles: ['제6조'] },
+        ],
         title: '연차를 시간 단위로 나눠 쓸 수 있습니다',
         points: [
           '근로자가 대통령령으로 정하는 시간 단위·일수 범위에서 연차를 나눠 청구하면 사용자는 주어야 합니다.',
@@ -239,6 +258,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'foreign-worker-housing',
         area: 'employment',
         events: ['009542-20270610'],
+        basis: [{ event: '009542-20270610', articles: ['제22조의2', '제25조'] }],
         title: '외국인근로자 숙소 기준이 「주거시설」로 넓어집니다',
         points: [
           '외국인근로자에게 주거시설을 제공하면 근로기준법의 기숙사 기준을 지키고, 가설건축물대장·건축물대장에 적힌 용도가 주거시설에 맞아야 합니다.',
@@ -252,6 +272,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'reemployment-service',
         area: 'employment',
         events: ['002237-20270701'],
+        basis: [{ event: '002237-20270701', articles: ['제14조의2'] }],
         title: '재취업지원서비스 의무 사업주가 500명 이상으로 넓어집니다',
         points: [
           '이직 예정자에게 재취업지원서비스를 제공해야 하는 사업주가 직전 연도 매월 말일 기준 고용보험 피보험자 수의 평균 1천명 이상에서 500명 이상(2027. 7. 1.~2029. 6. 30.), 300명 이상(2029. 7. 1.부터)으로 넓어집니다.',
@@ -265,6 +286,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         id: 'sanjae-legal-aid',
         area: 'insurance',
         events: ['001760-20270330'],
+        basis: [{ event: '001760-20270330', articles: ['제126조의2'] }],
         title: '사회취약계층의 산재 청구를 대리로 지원할 근거가 생깁니다',
         points: [
           '근로복지공단은 사회취약계층을 위해 변호사나 공인노무사가 보험급여 청구, 심사 청구, 재심사 청구를 대리하게 할 수 있습니다.',
