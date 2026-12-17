@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowRight, ClipboardCopy, FileDown } from 'lucide-react';
 import type { NewYearArea } from '@/content/laws-newyear';
 import { copyRich, ddayLabel, download, fmtDate, todayKST } from '@/lib/laws/format';
 import { copyNewYear, newYearDescription, type NewYearCard } from '@/lib/laws/newyear';
-import type { NewYearDeckModel } from '@/lib/office/pptx/newyear';
+import type { NewYearDeckModel, NewYearStyle } from '@/lib/office/pptx/newyear';
 import SubscribeButton from '../SubscribeButton';
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
 export default function NewYearClient({ year, checked, model, areaLabels, children }: Props) {
   const { rates, items } = model;
   const [makingPpt, setMakingPpt] = useState(false);
+  const [style, setStyle] = useState<NewYearStyle>('report');
   const template = useRef<HTMLInputElement>(null);
   const [area, setArea] = useState<string | null>(null);
   const [today, setToday] = useState('');
@@ -65,16 +67,36 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
     toast(ok ? '출처와 함께 복사했습니다.' : '복사하지 못했습니다. 클립보드 권한을 확인해 주세요.');
   }
 
+  async function deckFonts() {
+    async function load(weight: 'Regular' | 'Bold') {
+      const response = await fetch('/fonts/deck/YEDeckSans-' + weight + '.fntdata', { signal: AbortSignal.timeout(10_000) });
+      if (!response.ok) throw new Error('Font download failed: ' + response.status);
+      const buffer = await response.arrayBuffer();
+      const header = new DataView(buffer);
+      if (header.getUint32(0, true) !== buffer.byteLength || header.getUint16(34, true) !== 0x504c) {
+        throw new Error('Invalid EOT font');
+      }
+      return new Uint8Array(buffer);
+    }
+    try {
+      const [regular, bold] = await Promise.all([load('Regular'), load('Bold')]);
+      return { regular, bold };
+    } catch (error) {
+      console.warn('PPT font embedding unavailable', error);
+      return undefined;
+    }
+  }
+
   async function downloadPpt(file?: File) {
     if (file && !/\.pptx$/i.test(file.name)) return toast('.pptx 파일만 사용할 수 있습니다.');
     if (file && file.size > 30 * 1024 ** 2) return toast('30MB 이하의 PPTX 파일을 골라 주세요.');
     setMakingPpt(true);
     try {
-      const opts = { year, checked };
+      const opts = { year, checked, fonts: await deckFonts() };
       const result = file
         ? await (await import('@/lib/office/pptx/newyear-template')).makeNewYearPptxWithTemplate(
           model, opts, new Uint8Array(await file.arrayBuffer()))
-        : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, opts);
+        : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, { ...opts, style });
       const { bytes, warnings } = result;
       for (const warning of warnings) console.warn(`/laws/${year} PPT: ${warning}`);
       const suffix = file ? '_회사양식' : '';
@@ -122,13 +144,25 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
         <div className="ny-row">
           <h2 aria-live="polite">핵심 항목 {visible.length}건</h2>
           {items.length > 0 && (
-            <div className="ny-row">
-              <button className="lr-btn lr-btn-ghost" onClick={() => copy(items)} title="모든 분야의 핵심 항목 복사">
-                <ClipboardCopy size={16} aria-hidden />전체 복사
-              </button>
-              <button className="lr-btn" onClick={() => downloadPpt()} disabled={makingPpt} title="전체 항목을 담습니다">
-                <FileDown size={16} aria-hidden />{makingPpt ? '만드는 중…' : 'PPT로 받기'}
-              </button>
+            <div className="ny-export">
+              <fieldset disabled={makingPpt}>
+                <legend className="sr-only">PPT 스타일</legend>
+                {([['report', '보고서형'], ['toss', '카드형'], ['consulting', '컨설팅형']] as const).map(([value, name]) => (
+                  <label key={value}>
+                    <Image unoptimized src={`/newyear/${value}.png`} alt="" width={128} height={72} />
+                    <span><input type="radio" name="ppt-style" value={value} checked={style === value}
+                      onChange={() => setStyle(value)} />{name}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <div className="ny-row">
+                <button className="lr-btn lr-btn-ghost" onClick={() => copy(items)} title="모든 분야의 핵심 항목 복사">
+                  <ClipboardCopy size={16} aria-hidden />전체 복사
+                </button>
+                <button className="lr-btn" onClick={() => downloadPpt()} disabled={makingPpt} title="전체 항목을 담습니다">
+                  <FileDown size={16} aria-hidden />{makingPpt ? '만드는 중…' : 'PPT로 받기'}
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -1,9 +1,9 @@
 import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
-import { NEW_YEAR_AREA_LABEL, newYearEdition, type NewYearArea } from '@/content/laws-newyear';
-import { SITE_URL } from '@/lib/constants';
-import { citation, fmtDate, lawGoUrl } from '@/lib/laws/format';
-import { newYearDescription, termsLine, type NewYearCard, type NewYearModel } from '@/lib/laws/newyear';
+import { NEW_YEAR_AREA_LABEL, newYearEdition, type NewYearArea } from '../../../content/laws-newyear';
+import { SITE_URL } from '../../constants';
+import { citation, fmtDate, lawGoUrl } from '../../laws/format';
+import { newYearDescription, termsLine, type NewYearCard, type NewYearModel } from '../../laws/newyear';
 import { neutralDocProps } from './deck-common';
 import { getDeckDesign, type DesignId } from './design';
 import { wrapLines } from './design/b3-geometry';
@@ -11,7 +11,12 @@ import { listPages, pagedTitle, pickLayout } from './design/deck';
 import { koSlide } from './design/lang';
 import { takeLines } from './design/lists';
 import { capacityOf, textUnits } from './text-units';
-import type { DeckPalette } from './template';
+import type { DeckPalette, TitleBox } from './template';
+import { contrast } from './template/palette';
+import { drawNewYear, type NewYearStyle } from './newyear-styles';
+export type { NewYearStyle } from './newyear-styles';
+
+export const DECK_FONT = 'YE Deck Sans';
 
 // Both buildNewYear() and the smaller, serializable page props satisfy this contract.
 type EventRow = Pick<NewYearModel['others'][number], 'id' | 'date' | 'law' | 'headline'>;
@@ -22,7 +27,10 @@ export type NewYearDeckModel = Pick<NewYearModel, 'rates' | 'warnings'> & {
 };
 export type NewYearOptions = {
   year: number; checked: string; today?: string; design?: DesignId;
+  style?: NewYearStyle;
   palette?: DeckPalette;
+  fonts?: { regular: Uint8Array; bold: Uint8Array };
+  artwork?: { cover: TitleBox[]; closing: TitleBox[] };
   /** Reserved height at each edge, in EMU, before the breathing space. */
   safe?: { top: number; bottom: number };
 };
@@ -34,8 +42,6 @@ const defaults = {
 };
 const margin = 0.6;
 // Fixed leading in points, including the Korean font's built-in line metrics.
-const pointLine = 22;
-const fieldLine = 19.2;
 const splitX = 8.21;
 const pointX = margin + 0.5;
 const fieldX = splitX + 0.24;
@@ -56,8 +62,28 @@ export function rateDelta(previous: string | null, current: string | null): stri
   return `${delta < 0 ? '−' : delta > 0 ? '+' : ''}${amount}${a[3] === '%' ? '%p' : '원'}`;
 }
 
+async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['fonts']>) {
+  const pres = 'ppt/presentation.xml';
+  const rels = 'ppt/_rels/presentation.xml.rels';
+  const types = '[Content_Types].xml';
+  const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/font';
+  const links = (['regular', 'bold'] as const).map((style, i) => {
+    const target = 'fonts/font' + (i + 1) + '.fntdata';
+    zip.file('ppt/' + target, fonts[style]);
+    return '<Relationship Id="rIdF' + (i + 1) + '" Type="' + ns + '" Target="' + target + '"/>';
+  });
+  zip.file(rels, (await zip.file(rels)!.async('string')).replace('</Relationships>', links.join('') + '</Relationships>'));
+  zip.file(types, (await zip.file(types)!.async('string')).replace('<Default ',
+    '<Default Extension="fntdata" ContentType="application/x-fontdata"/><Default '));
+  const list = `<p:embeddedFontLst><p:embeddedFont><p:font typeface="${DECK_FONT}" charset="-127"/>` +
+    '<p:regular r:id="rIdF1"/><p:bold r:id="rIdF2"/></p:embeddedFont></p:embeddedFontLst>';
+  zip.file(pres, (await zip.file(pres)!.async('string'))
+    .replace('<p:presentation ', '<p:presentation embedTrueTypeFonts="1" ')
+    .replace(/<p:notesSz [^>]*\/>/, '$&' + list));
+}
+
 // PptxGenJS stamps core.xml and JSZip stamps every entry, including directories.
-async function writeDeck(pptx: PptxGenJS, accent: string): Promise<Uint8Array> {
+async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions['fonts']) {
   const zip = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
   const path = 'docProps/core.xml';
   const core = await zip.file(path)!.async('string');
@@ -65,15 +91,26 @@ async function writeDeck(pptx: PptxGenJS, accent: string): Promise<Uint8Array> {
   zip.file(path, core.replace(/(<dcterms:(?:created|modified)\b[^>]*>)[^<]*/g, `$1${stamp}`));
   // PowerPoint can substitute the theme color for followed and unvisited links.
   const themePath = 'ppt/theme/theme1.xml';
-  const theme = await zip.file(themePath)!.async('string');
+  let theme = await zip.file(themePath)!.async('string');
+  if (fonts) {
+    await embedFonts(zip, fonts);
+    theme = theme.replace(/<a:(latin|ea)\b[^>]*\/>/g, `<a:$1 typeface="${DECK_FONT}"/>`)
+      .replace(/<a:font script="Hang"[^>]*\/>/g, `<a:font script="Hang" typeface="${DECK_FONT}"/>`);
+  }
   zip.file(themePath, theme.replace(/(<a:(?:accent[1-6]|hlink|folHlink)><a:srgbClr val=")\w{6}/g,
     (_, prefix: string) => prefix + accent));
   // PptxGenJS turns newlines into paragraphs. Keep the title and glossary as
   // single rich paragraphs, with formatted soft breaks after their lead runs.
   for (const entry of zip.file(/^ppt\/slides\/slide\d+\.xml$/)) {
     const xml = await entry.async('string');
-    const formatted = xml.replace(/(?:새해 |낱말 풀이: )<\/a:t><\/a:r>/g,
-      match => match + '<a:br><a:rPr lang="ko-KR"/></a:br>');
+    const br = fonts ? '<a:br/>' : '<a:br><a:rPr lang="ko-KR"/></a:br>';
+    let formatted = xml.replace(/(?:새해 |낱말 풀이: )<\/a:t><\/a:r>/g, match => match + br);
+    // PptxGenJS does not expose line spacing for table cells. Both header
+    // and body of the annual tables use the 12 pt supporting size.
+    if (fonts && xml.includes('<a:tbl>')) {
+      formatted = formatted.replace(/<a:tc>[\s\S]*?<\/a:tc>/g, cell =>
+        cell.replace(/<a:pPr\b[^>]*>(?!<a:lnSpc>)/g, '$&<a:lnSpc><a:spcPts val="1500"/></a:lnSpc>'));
+    }
     if (formatted !== xml) zip.file(entry.name, formatted);
   }
   zip.forEach((_, entry) => { entry.date = new Date(stamp); });
@@ -86,18 +123,44 @@ function blockGap(blocks: Block[], room: number, max: number) {
   return Math.min(max, (room - used) / Math.max(1, blocks.length - 1));
 }
 
-function column(blocks: [string, string][], width: number, pt: number, linePt: number, room: number, labelHeight = 0) {
+// Rounded-up advances in em from the static Pretendard faces. The generic
+// estimator counts every Korean syllable as a full em and spaces as 0.55.
+function pretendardLines(text: string, capacity: number) {
+  const units = (word: string) => [...word].reduce((sum, ch) => sum +
+    (/[가-힣]/.test(ch) ? 0.865 : /[.,·:]/.test(ch) ? 0.26 : /[()「」]/.test(ch) ? 0.36 : /\d/.test(ch) ? 0.63 : 1), 0);
+  let lines = 0;
+  for (const paragraph of text.split('\n')) {
+    lines++;
+    let used = 0;
+    for (const word of paragraph.split(' ')) {
+      const w = units(word);
+      if (used && used + 0.252 + w > capacity) {
+        lines++;
+        used = 0;
+      }
+      used += (used ? 0.252 : 0) + w;
+      while (used > capacity) {
+        lines++;
+        used -= capacity;
+      }
+    }
+  }
+  return lines;
+}
+
+function column(blocks: [string, string][], width: number, pt: number, linePt: number, room: number, labelHeight = 0, embedded = false) {
   const perLine = Math.max(1, Math.floor(width * 72 / pt));
   const line = linePt / 72;
   const limit = Math.floor((room - labelHeight) / line);
   if (limit < 1) throw new Error('제목과 근거가 길어 본문을 배치할 공간이 없습니다.');
+  const measure = (s: string) => embedded ? pretendardLines(s, width * 72 / pt) : wrapLines(s, perLine);
   const pages: Block[][] = [[]];
   let used = 0;
   for (const [label, value] of blocks) {
     let rest = value;
     while (rest) {
-      const [text, tail] = wrapLines(rest, perLine) > limit ? takeLines(rest, perLine, limit) : [rest, ''];
-      const height = labelHeight + wrapLines(text, perLine) * line;
+      const [text, tail] = measure(rest) > limit ? takeLines(rest, perLine, limit) : [rest, ''];
+      const height = labelHeight + measure(text) * line;
       if (used && used + height > room) {
         pages.push([]);
         used = 0;
@@ -110,9 +173,52 @@ function column(blocks: [string, string][], width: number, pt: number, linePt: n
   return pages;
 }
 
-export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, palette, safe }: NewYearOptions) {
+// Fit a readable text column above, below or beside the actual artwork.
+function textArea(art: TitleBox[], width: number, height: number) {
+  const boxes = art.map(b => ({
+    left: b.x / 914400, top: b.y / 914400, right: (b.x + b.cx) / 914400, bottom: (b.y + b.cy) / 914400,
+  }));
+  const areas = [];
+  for (const x of [margin, ...boxes.map(b => b.right + 0.18)]) {
+    for (const y of [0.28, ...boxes.map(b => b.bottom + 0.18)]) {
+      if (x < margin || y < 0.28) continue;
+      const obstacles = boxes.filter(b => b.right > x && b.bottom > y);
+      const w = Math.min(width - margin, ...obstacles.filter(b => b.top < y + 2.95).map(b => b.left - 0.18)) - x;
+      const h = Math.min(height - 0.28, ...obstacles.filter(b => b.left < x + w).map(b => b.top - 0.18)) - y;
+      if (w >= 8.3 && h >= 2.95) areas.push({ x, y, w, h });
+    }
+  }
+  return areas.sort((a, b) => b.w * b.h - a.w * a.h)[0];
+}
+
+type DeckInput = Omit<NewYearDeckModel, 'items'> & {
+  items: (Omit<NewYearCard, 'action'> & { action: string | readonly string[] })[];
+};
+
+export async function makeNewYearPptx(input: DeckInput, opts: NewYearOptions) {
+  const model = {
+    ...input,
+    items: input.items.map(({ action, ...item }) => ({
+      ...item,
+      action: typeof action === 'string' ? action : action.length < 2 ? action.join('') :
+        action.map((step, i) => `${i + 1}. ${step}`).join('\n'),
+    })),
+  };
+  if (opts.palette || opts.safe || opts.artwork) return makeCompanyDeck(model, opts);
+  const pptx = new PptxGenJS();
+  const title = `${opts.year}년 새해 달라지는 노동관계법령`;
+  neutralDocProps(pptx, title);
+  pptx.layout = 'LAYOUT_WIDE';
+  const { slides, warnings, accent } = drawNewYear(pptx, model, opts, title, opts.fonts ? DECK_FONT : '맑은 고딕', rateDelta);
+  return { bytes: await writeDeck(pptx, accent, opts.fonts), slides, warnings };
+}
+
+export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, palette, safe, fonts, artwork }: NewYearOptions) {
   const c = palette ? { ...palette, chip: palette.soft, caution: defaults.caution } : defaults;
-  const fontFace = palette?.font ?? '맑은 고딕';
+  const fontFace = fonts ? DECK_FONT : palette?.font ?? '맑은 고딕';
+  const pointLine = fonts ? 17.5 : 22;
+  const fieldLine = fonts ? 17.5 : 19.2;
+  const fieldPt = fonts ? 14 : 13;
   const title = `${year}년 새해 달라지는 노동관계법령`;
   const checkedLine = `법제처 원문 기준 · ${checked} 확인`;
   const url = `${SITE_URL}/laws/${year}`;
@@ -128,6 +234,12 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
   if (bodyHeight < 1.8) throw new Error('회사 양식의 위아래 장식이 커서 본문을 배치할 공간이 없습니다.');
   const width = W - 2 * margin;
   const right = W - margin;
+  const surface = palette && c.bg !== 'FFFFFF'
+    ? ([c.ink, c.sub, c.accent].every(color => contrast(color, 'FFFFFF') >= 4.5) ? 'FFFFFF' : palette.soft)
+    : undefined;
+  const caution = fonts || artwork ? (contrast('995600', surface ?? c.bg) >= 4.5 ? '995600' : c.accent) : c.caution;
+  const bleed = 0.14;
+  const solidChip = palette && contrast(c.accent, 'FFFFFF') >= 4.5;
   const slides: SlideInfo[] = [];
   const warnings = [...model.warnings];
   const base = { fontFace, margin: 0, valign: 'top' as const, color: c.ink, paraSpaceAfter: 0 };
@@ -138,16 +250,23 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
     const no = slides.length + 1;
     slides.push({ index: no, kind, title: heading, area });
     function text(value: string | PptxGenJS.TextProps[], x: number, y: number, w: number, h: number, fontSize: number, options: PptxGenJS.TextPropsOptions = {}) {
-      slide.addText(value, { ...base, x, y, w, h, fontSize, ...options });
+      const pt = fonts ? (fontSize >= 28 ? 28 : fontSize > 12 ? 14 : 12) : fontSize;
+      slide.addText(value, { ...base, x, y, w, h, fontSize: pt, ...options,
+        ...(fonts ? { lineSpacing: pt * 1.25, lineSpacingMultiple: undefined } : {}) });
+    }
+    function panel(x: number, y: number, w: number, h: number, color = surface) {
+      if (color) slide.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color }, line: { transparency: 100 } });
     }
     function line(x: number, y: number, w: number, h = 0) {
       slide.addShape(pptx.ShapeType.line, { x, y, w, h, line: { color: c.line, width: 0.75 } });
     }
     function chip(value: string, x: number, y: number, w: number) {
-      slide.addShape(pptx.ShapeType.roundRect, { x, y, w, h: 0.44, rectRadius: 0.22, fill: { color: c.chip }, line: { color: c.chip, transparency: 100 } });
-      text(value, x, y, w, 0.44, 12, { align: 'center', valign: 'middle', bold: true, color: c.accent });
+      const filled = solidChip && kind === 'item';
+      const color = filled ? c.accent : c.chip;
+      slide.addShape(pptx.ShapeType.roundRect, { x, y, w, h: 0.44, rectRadius: 0.22, fill: { color }, line: { color, transparency: 100 } });
+      text(value, x, y, w, 0.44, 12, { align: 'center', valign: 'middle', bold: true, color: filled ? 'FFFFFF' : c.accent });
     }
-    if (kind !== 'cover' && kind !== 'divider') {
+    if (kind !== 'cover' && kind !== 'divider' && !(kind === 'closing' && artwork?.closing.length)) {
       text(twoDigits(no), right - 0.55, 0.59 + down, 0.55, 0.3, 12, { align: 'right', color: c.sub });
       if (kind === 'item') {
         text(checkedLine, right - 5.5, 0.59 + down, 4.65, 0.3, 12, { align: 'right', color: c.sub });
@@ -158,18 +277,28 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
         text(checkedLine, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
       }
     }
-    return { slide, no, text, chip, line };
+    return { slide, no, text, chip, line, panel };
+  }
+
+  function artArea(p: ReturnType<typeof page>, art: TitleBox[]) {
+    const free = textArea(art, W, H);
+    if (free) return free;
+    // Full-bleed art needs an opaque backing instead of text directly over a photo.
+    p.panel(0.36, 0.3, width + 0.48, 3.65, c.bg);
+    return { x: margin, y: 0.5, w: width, h: 3.25 };
   }
 
   const cover = page('cover', title);
   const tight = loss > 2.1;
-  const coverY = tight ? 1.01 + down : Math.min(2.25 + down / 2, 3.12 - up);
-  cover.text('일의무늬', margin, 0.6 + down, 3, 0.3, 12, { bold: true });
-  cover.text([{ text: `${year}년 새해 ` }, { text: '달라지는 노동관계법령' }], margin, coverY, width, tight ? 1.65 : 2, tight ? 36 : 44, { bold: true, lineSpacingMultiple: 1.15 });
-  cover.text(newYearDescription(year), margin, coverY + (tight ? 1.68 : 2.2), width, 0.46, 18, { color: c.sub });
+  const art = artwork?.cover.length ? artArea(cover, artwork.cover) : undefined;
+  const cx = art?.x ?? margin, cw = art?.w ?? width;
+  const coverY = art ? art.y + (art.h - 2.95) / 2 + 0.43 : tight ? 1.01 + down : Math.min(2.25 + down / 2, 3.12 - up);
+  cover.text('일의무늬', cx, art ? coverY - 0.43 : 0.6 + down, 3, 0.3, 12, { bold: true });
+  cover.text(art ? title : [{ text: `${year}년 새해 ` }, { text: '달라지는 노동관계법령' }], cx, coverY, cw, art ? 0.6 : tight ? 1.65 : 2, art ? 28 : tight ? 36 : 44, { bold: true, lineSpacingMultiple: 1.15 });
+  cover.text(newYearDescription(year), cx, coverY + (art ? 0.7 : fonts ? 1.27 : tight ? 1.68 : 2.2), cw, art ? 0.55 : 0.46, art ? 14 : 18, { color: c.sub });
   [`핵심 ${model.items.length}건`, `그 밖 ${model.others.length}건`, `지난 하반기 ${model.recap.length}건`]
-    .forEach((label, i) => cover.chip(label, margin + i * 1.76, coverY + (tight ? 2.25 : 3), i === 2 ? 2.16 : 1.62));
-  cover.text(`${checkedLine} · ${new URL(url).host}/laws/${year}`, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
+    .forEach((label, i) => cover.chip(label, cx + i * 1.76, coverY + (art ? 1.38 : fonts ? 1.98 : tight ? 2.25 : 3), i === 2 ? 2.16 : 1.62));
+  cover.text(`${checkedLine} · ${new URL(url).host}/laws/${year}`, cx, art ? coverY + 2.12 : 6.7 - up, cw, 0.3, 12, { color: c.sub });
 
   const compact = loss > 0;
   const ratePages = Math.max(1, Math.ceil(model.rates.length / 2));
@@ -182,11 +311,13 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
     if (rates.length === 2) p.line(W / 2, 2.23 + down, 0, 3.86 - loss);
     rates.forEach(({ label, previous, current, note }, j) => {
       const x = j === 0 ? margin : W / 2 + 0.42;
+      p.panel(x - bleed, start - 0.09, w + 2 * bleed, bodyHeight);
       p.text(label, x, compact ? start : 2.35, w, compact ? 0.36 : 0.52, 14, { bold: true });
       if (previous) p.text(`${year - 1}년   ${previous}`, x, compact ? start + 0.4 : 3.04, w, 0.38, 14, { color: c.sub });
       if (current) {
-        p.text(`${year}년`, x, compact ? start + 1.09 : 3.65, 1.05, 0.42, 14, { bold: true });
-        p.text(current, x + 1.06, compact ? start + 0.78 : 3.34, w - 1.06, 0.9, 40, { bold: true, color: c.accent });
+        const valueY = compact ? start + 0.78 : 3.34;
+        p.text(`${year}년`, x, fonts ? valueY + 0.21 : compact ? start + 1.09 : 3.65, 1.05, 0.42, 14, { bold: true });
+        p.text(current, x + 1.06, valueY, w - 1.06, 0.9, 40, { bold: true, color: c.accent });
       }
       const change = rateDelta(previous, current);
       if (change) p.chip(change, compact ? x + w - 1.48 : x, compact ? start + 0.27 : 4.38, 1.48);
@@ -223,7 +354,8 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
     if (!months.has(month)) months.set(month, []);
     months.get(month)!.push(item);
   }
-  const perColumn = Math.min(4, Math.floor((4.16 - loss) / 1.02));
+  const stepY = fonts ? 0.94 : 1.02;
+  const perColumn = Math.min(4, Math.floor((4.16 - loss) / stepY));
   const columns = [...months].sort(([a], [b]) => a.localeCompare(b)).flatMap(([month, cards]) =>
     Array.from({ length: Math.ceil(cards.length / perColumn) }, (_, i) => ({
       month, cards: cards.slice(i * perColumn, (i + 1) * perColumn),
@@ -231,7 +363,8 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
   const overviewPages = Math.max(1, Math.ceil(columns.length / 3));
   for (let i = 0; i < overviewPages; i++) {
     const p = page('overview', pagedTitle('한눈에 보기', i, overviewPages));
-    const cols = columns.slice(i * 3, i * 3 + 3);
+    const perPage = fonts ? Math.ceil(columns.length / overviewPages) : 3;
+    const cols = columns.slice(i * perPage, (i + 1) * perPage);
     const step = (width + 0.32) / cols.length;
     if (!cols.length) p.text('해당하는 개정이 없습니다.', margin, 2.1 + down, width, 0.4, 14);
     cols.forEach(({ month, cards }, j) => {
@@ -243,7 +376,8 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
         p.line(x, 2.42 + down, step * span - 0.32);
       }
       cards.forEach((item, k) => {
-        const y = 2.54 + down + k * 1.02;
+        const y = 2.54 + down + k * stepY;
+        p.panel(x - 0.09, y - 0.04, w + 0.18, stepY - 0.06);
         p.text(NEW_YEAR_AREA_LABEL[item.area], x, y, w, 0.25, 12, { color: c.sub });
         p.text([
           { text: `${fmtDate(item.date)} · `, options: { color: c.accent, fontSize: 12, bold: true } },
@@ -263,8 +397,8 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
     });
     const sourceTop = bottom - sources.reduce((sum, row) => sum + row.h, 0);
     // Balance long titles across two lines instead of orphaning the last verb.
-    const titleWidth = textUnits(item.title) > width * 72 / 28 + 2 ? width * 0.76 : width;
-    const titleLines = wrapLines(item.title, Math.floor(titleWidth * 72 / 28) + 1);
+    const titleWidth = fonts ? width : textUnits(item.title) > width * 72 / 28 + 2 ? width * 0.76 : width;
+    const titleLines = fonts ? pretendardLines(item.title, width * 72 / 28) : wrapLines(item.title, Math.floor(titleWidth * 72 / 28) + 1);
     const top = 2.09 + down + (titleLines - 1) * 0.49;
     const room = sourceTop - top - 0.14;
     const pointWidth = splitX - pointX - 0.17;
@@ -272,8 +406,8 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
     const fields: [string, string][] = [['해당', item.who], ['할 일', item.action]];
     if (item.pending) fields.push(['하위법령 확정 전', item.pending]);
     if (item.terms?.length) fields.push(['낱말 풀이', termsLine(item.terms)]);
-    const points = column(item.points.map((text, i) => [twoDigits(i + 1), text]), pointWidth, 14, pointLine, room);
-    const details = column(fields, fieldWidth, 13, fieldLine, room, 0.25);
+    const points = column(item.points.map((text, i) => [twoDigits(i + 1), text]), pointWidth, 14, pointLine, room, 0, !!fonts);
+    const details = column(fields, fieldWidth, fieldPt, fieldLine, room, 0.25, !!fonts);
     const count = Math.max(points.length, details.length);
     if (count > 1) warnings.push(`${slides.length + 1}장 본문이 한 장을 넘어 이어서 싣습니다.`);
     for (let i = 0; i < count; i++) {
@@ -283,10 +417,14 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
       p.text(item.title, margin, 1.06 + down, titleWidth, top - down - 1.26, 28, { bold: true, lineSpacing: 35 });
       p.line(margin, top - 0.2, width);
       const single = safe && i > 0 && (!points[i] || !details[i]);
-      if (!single) p.line(splitX, top, 0, room);
+      if (surface && !single) {
+        p.panel(margin - bleed, top - 0.09, splitX - margin + bleed / 2, room + 0.17);
+        p.panel(splitX + bleed / 2, top - 0.09, right - splitX + bleed / 2, room + 0.17);
+      } else if (single) p.panel(margin - bleed, top - 0.09, width + 2 * bleed, room + 0.17);
+      else p.line(splitX, top, 0, room);
       let y = top;
       const left = points[i] ?? [];
-      const gap = blockGap(left, room, 0.44);
+      const gap = blockGap(left, room, fonts ? 0.16 : 0.44);
       for (const { label, text, height } of left) {
         p.text(label, margin, y, 0.45, 0.33, 14, { color: c.accent, bold: true, lineSpacing: pointLine });
         p.text(text, pointX, y, single ? right - pointX : pointWidth, height, 14, { lineSpacing: pointLine });
@@ -305,7 +443,7 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
           }));
           p.text(runs, x, y, w, height, 13, { lineSpacing: fieldLine });
         } else {
-          p.text(label, x, y, w, 0.25, 12, { color: label === '하위법령 확정 전' ? c.caution : c.accent, bold: true });
+          p.text(label, x, y, w, 0.25, 12, { color: label === '하위법령 확정 전' ? caution : c.accent, bold: true });
           p.text(text, x, y + 0.25, w, height - 0.25, 13, { lineSpacing: fieldLine });
         }
         y += height + spacing;
@@ -325,10 +463,11 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
     const label = NEW_YEAR_AREA_LABEL[area];
     const p = page('divider', label, area);
     const shift = Math.min(1.45 - up, Math.max(down - 0.75, (down - up) / 2));
-    const numberY = tight ? 0.51 + down : 1.26 + shift;
-    p.text(twoDigits(++chapter), margin, numberY, width, tight ? 1.82 : 2.38, tight ? 86 : 116, { bold: true, color: c.accent });
-    p.text(label, margin, 3.83 + shift, width, 0.96, 44, { bold: true });
-    p.text(`${cards.length}건`, margin, 5.04 + shift, width, 0.51, 18, { color: c.sub });
+    const numberY = fonts ? 2.67 + shift : tight ? 0.51 + down : 1.26 + shift;
+    p.text(twoDigits(++chapter), margin, numberY, width, fonts ? 0.58 : tight ? 1.82 : 2.38, tight ? 86 : 116, { bold: true, color: c.accent });
+    if (fonts) p.line(margin, 3.35 + shift, width);
+    p.text(label, margin, (fonts ? 3.55 : 3.83) + shift, width, 0.96, 44, { bold: true });
+    p.text(`${cards.length}건`, margin, (fonts ? 4.3 : 5.04) + shift, width, 0.51, 18, { color: c.sub });
     cards.forEach(card);
   }
 
@@ -338,6 +477,7 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
   d.head.right = right / s.k;
   Object.assign(d.tokens.colors, { ink: c.ink, ink2: c.sub, rule: c.line, line: c.line, bg: c.bg });
   Object.assign(d.tokens.type, { body: 28, meta: 24 });
+  if (fonts) d.tokens.type.table = 24;
   const box = { left: margin, right, top: 2.03 + down, bottom: 6.54 - up, titleShrunk: false, titleFits: true };
   for (const [kind, heading] of [['others', '그 밖의 개정'], ['recap', '지난 하반기 다시 보기']] as const) {
     const notes: string[] = [];
@@ -352,16 +492,36 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
       ] },
       rows: model[kind].map(e => ({ id: e.id, cells: [{ text: fmtDate(e.date) }, { text: e.law, bold: true }, { text: e.headline }] })),
       emptyText: '해당하는 개정이 없습니다.', warnings: notes, overflow: [],
-      newPage: (i, total) => ({ ...page(kind, pagedTitle(heading, i, total)), box }),
+      newPage: (i, total) => {
+        const p = page(kind, pagedTitle(heading, i, total));
+        p.panel(margin - bleed, box.top - 0.07, width + 2 * bleed, bodyHeight + 0.14);
+        return { ...p, box };
+      },
     });
     for (const note of notes) warnings.push(`${pages[0].no}~${pages.at(-1)!.no}장 ${note}`);
   }
 
   const closingTitle = '이 페이지에 싣지 않은 것';
+  if (artwork?.closing.length) {
+    const closing = page('closing', closingTitle);
+    const { x, y, w, h } = artArea(closing, artwork.closing);
+    const lines = newYearEdition(year)?.notIncluded ?? [];
+    const rows = column(lines.map(line => ['', line]), w - 0.4, 12, 15, h - 1.13);
+    if (rows.length > 1) throw new Error('끝장 그림과 안내문을 함께 배치할 공간이 없습니다.');
+    closing.text(closingTitle, x, y, w, 0.54, 28, { bold: true });
+    let top = y + 0.65;
+    for (const row of rows[0]) {
+      closing.text(row.text, x, top, w, row.height, 12, { bullet: true, lineSpacing: 15 });
+      top += row.height + 0.09;
+    }
+    closing.text('법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.', x, y + h - 0.34, w - 3.6, 0.34, 12, { bold: true });
+    closing.text(url, x + w - 3.6, y + h - 0.34, 3.6, 0.34, 12, { hyperlink: { url }, color: c.accent, align: 'right' });
+    return { bytes: await writeDeck(pptx, c.accent, fonts), slides, warnings };
+  }
   let closing = page('closing', closingTitle);
   let y = 2.17 + down;
   for (const line of newYearEdition(year)?.notIncluded ?? []) {
-    const h = wrapLines(line, capacityOf(width - 0.4, 14, 1)) * 0.33;
+    const h = fonts ? pretendardLines(line, (width - 0.4) * 72 / 14) * 17.5 / 72 : wrapLines(line, capacityOf(width - 0.4, 14, 1)) * 0.33;
     if (loss && y + h > 5.3 - up && y > 2.17 + down) {
       closing = page('closing', closingTitle + ' (이어서)');
       y = 2.17 + down;
@@ -374,5 +534,5 @@ export async function makeNewYearPptx(model: NewYearDeckModel, { year, checked, 
   closing.text('법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.', margin, 5.3 - up, width, 0.44, 14, { bold: true });
   closing.text(url, margin, 5.88 - up, width, 0.44, 14, { hyperlink: { url }, color: c.accent });
 
-  return { bytes: await writeDeck(pptx, c.accent), slides, warnings };
+  return { bytes: await writeDeck(pptx, c.accent, fonts), slides, warnings };
 }

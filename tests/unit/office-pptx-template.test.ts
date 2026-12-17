@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
 import { describe, expect, it } from 'vitest';
 import { extractPptx } from '@/lib/office/pptx/extract';
-import { makeNewYearPptx, type NewYearDeckModel } from '@/lib/office/pptx/newyear';
+import { makeCompanyDeck, makeNewYearPptx, type NewYearDeckModel } from '@/lib/office/pptx/newyear';
 import { makeNewYearPptxWithTemplate } from '@/lib/office/pptx/newyear-template';
 import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/pptx/template';
 
@@ -86,14 +86,14 @@ describe('annual deck with a company template', () => {
     expect(Buffer.from(result.bytes).equals((await makeNewYearPptx(model, { ...opts, palette })).bytes)).toBe(true);
   });
 
-  it('returns the unmodified default deck and the reason for invalid files', async () => {
+  it('retains the original company fallback and the reason for invalid files', async () => {
     const broken = new Uint8Array([1, 2, 3]);
     const r = await readTemplate(broken);
     if (r.ok) throw Error('Expected invalid input');
     const result = await makeNewYearPptxWithTemplate(model, opts, broken);
     expect(result.level).toBe(0);
     expect(result.warnings).toContain(r.reason);
-    expect(Buffer.from(result.bytes).equals((await makeNewYearPptx(model, opts)).bytes)).toBe(true);
+    expect(Buffer.from(result.bytes).equals((await makeCompanyDeck(model, opts)).bytes)).toBe(true);
   });
 
   it('takes the recurring header line hue when the theme is the stock Office palette', async () => {
@@ -337,6 +337,53 @@ const brand = () => slideTemplate(4, (s, i) => {
 });
 
 describe('recurring slide decorations', () => {
+  it('uses a solid background on at least half of body slides, then the selected layout', async () => {
+    for (const n of [1, 2]) {
+      const donor = await slideTemplate(5, (s, i) => {
+        if (i && i <= n) s.background = { color: 'F3F2F1' };
+      });
+      const z = await JSZip.loadAsync(donor);
+      const path = 'ppt/slideLayouts/slideLayout1.xml';
+      z.file(path, (await xml(z, path)).replace(/<p:bg>.*?<\/p:bg>/, '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFEE"/></a:solidFill></p:bgPr></p:bg>'));
+      expect((await read(await pack(z))).background).toBe(n === 2 ? 'F3F2F1' : 'FFFFEE');
+    }
+  });
+
+  it('retains small numbered header geometry without its donor runs', async () => {
+    const donor = await slideTemplate(4, (s, i) => {
+      if (!i) return;
+      s.addText(['', 'Ⅰ', 'Ⅱ', 'Ⅲ'][i], { shape: 'diamond', x: 0.6, y: 0.35, w: 0.3, h: 0.3, fill: { color: 'AE7821' } });
+    });
+    expect((await read(donor)).decor).toMatchObject([{ kind: 'diamond', count: 3 }]);
+    const z = await JSZip.loadAsync((await applyTemplate(await deck(), donor)).bytes);
+    const slideLayout = await xml(z, 'ppt/slideLayouts/slideLayout1.xml');
+    expect(slideLayout).toContain('prst="diamond"');
+    expect(slideLayout).not.toMatch(/Ⅰ|Ⅱ|Ⅲ|회사명 기밀/);
+  });
+
+  it.each([true, false])('positions cover art under text and matches closing photos by bytes (same %s)', async same => {
+    const donor = await slideTemplate(5, (s, i) => {
+      if (!i || (i === 4 && same)) s.addImage({ data: logo, x: 0, y: 3.5, w: 13, h: 4, altText: 'DONOR_IMAGE' });
+      else s.addShape('line', { x: 1, y: 0.5, w: 10, h: 0, line: { color: '795518' } });
+    });
+    const result = await makeNewYearPptxWithTemplate({ items: [], rates: [], others: [], recap: [], warnings: [] },
+      { year: 2027, checked: '2026-12-16' }, donor);
+    const z = await JSZip.loadAsync(result.bytes);
+    const slides = z.file(/^ppt\/slides\/slide\d+\.xml$/);
+    for (const i of [1, slides.length]) {
+      const page = await xml(z, 'ppt/slides/slide' + i + '.xml');
+      expect(page.includes('<p:pic>')).toBe(i === 1 || same);
+      if (!page.includes('<p:pic>')) continue;
+      expect(page).toContain('y="3200400"');
+      expect(page.indexOf('<p:pic>')).toBeLessThan(page.indexOf('<p:txBody>'));
+      for (const [shape] of page.matchAll(/<p:sp>.*?<\/p:sp>/g)) {
+        const [, y, h] = shape.match(/<a:off x="\d+" y="(\d+)"\/><a:ext cx="\d+" cy="(\d+)"/)!;
+        expect(+y + +h).toBeLessThanOrEqual(3200400);
+      }
+      expect(page).not.toMatch(/DONOR_|회사명 기밀/);
+    }
+  });
+
   it('separates a distinct cover and identifies repeated logo bytes across different media paths', async () => {
     const r = await read(await brand());
     expect(r.decor).toMatchObject([

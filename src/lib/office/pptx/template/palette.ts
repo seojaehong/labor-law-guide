@@ -21,7 +21,7 @@ function mix(from: string, to: string, weight: number) {
   return rgb(from).map((c, i) => Math.round(c + (target[i] - c) * weight).toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
-function contrast(a: string, b: string) {
+export function contrast(a: string, b: string) {
   const x = luminance(a);
   const y = luminance(b);
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
