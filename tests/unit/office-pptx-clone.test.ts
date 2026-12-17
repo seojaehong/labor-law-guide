@@ -12,7 +12,7 @@ import TemplatePicker from '@/app/laws/[year]/TemplatePicker';
 import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { lawGoUrl, type LawIndex } from '@/lib/laws/format';
 import { buildNewYear } from '@/lib/laws/newyear';
-import { makeCompanyDeck } from '@/lib/office/pptx/newyear';
+import { embedFonts, makeCompanyDeck } from '@/lib/office/pptx/newyear';
 import { makeNewYearPptxWithTemplate, previewTemplate } from '@/lib/office/pptx/newyear-template';
 import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/pptx/template';
 import { child, local, parse, relPath, relType, resolve, validateXml, type Element } from '@/lib/office/pptx/template/package';
@@ -1098,4 +1098,177 @@ it('Real F respects a layout body inset over full-page artwork', async () => {
     '<p:spPr><a:xfrm><a:off x="600000" y="1240000"/><a:ext cx="10972800" cy="4000000"/></a:xfrm></p:spPr></p:sp>';
   z.file(layout, (await xml(z, layout)).replace('</p:spTree>', art + body + '</p:spTree>'));
   expect(inferFrames(await inspect(await pack(z))).safe.y).toBeGreaterThanOrEqual(1240000);
+});
+
+// Keep the original page numbers and EMU geometry, but generate all content locally.
+const emuBox = (x: number, y: number, w: number, h: number) =>
+  ({ x: x / 914400, y: y / 914400, w: w / 914400, h: h / 914400 });
+
+function reportDeck(cx: number, cy = 6858000) {
+  const p = new PptxGenJS();
+  p.defineLayout({ name: 'Report', width: cx / 914400, height: cy / 914400 });
+  p.layout = 'Report';
+  p.addSlide().addText('Cover', { x: 1, y: 2, w: 8, h: 1, fontSize: 36 });
+  return p;
+}
+
+async function reportZip(p: PptxGenJS, closing = { x: 1, y: 3, w: 8, h: 1, fontSize: 36 }) {
+  p.addSlide().addText('End', closing);
+  return JSZip.loadAsync(await p.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+}
+
+async function cloneReport(zip: JSZip, body: number, closing: number) {
+  const preview = await previewTemplate(await pack(zip));
+  expect(preview.choice).toEqual({ cover: 1, body, closing });
+  // Leave choice unset: a manual selection can succeed even when auto-detection fails.
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+  expect(result.level, result.warnings.join(' ')).toBe(3);
+  return { source: preview.source, frames: inferFrames(preview.source), pages: visibleSlides(await inspect(result.bytes)) };
+}
+
+// Other slides carry non-recurring content; the cleanest frame wins the tie.
+function reportDetail(s: PptxGenJS.Slide, n: number) {
+  s.addText('Detail ' + n, { x: 1, y: 2 + (n % 10) / 3, w: 5, h: 1, fontSize: 12 });
+}
+
+it('#471 r03 accepts a wide report over 30 MiB from embedded fonts', async () => {
+  const p = reportDeck(12192000);
+  for (let n = 2; n < 59; n++) {
+    const s = p.addSlide();
+    s.addText('Item ' + n, { ...emuBox(521264, 589764, 6969292, 374906), fontSize: 22 });
+    if (n !== 25) reportDetail(s, n);
+  }
+  const zip = await reportZip(p);
+  // Only the stored size matters: the donor's font streams are never installed.
+  await embedFonts(zip, { regular: Buffer.alloc(16 * 1024 ** 2), bold: Buffer.alloc(16 * 1024 ** 2) }, 'Example');
+  await cloneReport(zip, 25, 59);
+});
+
+it('#471 r06 bypasses a low layout title and finds the next usable layout', async () => {
+  const p = reportDeck(9906000);
+  p.defineSlideMaster({ title: 'Low', objects: [{ placeholder: { text: 'Item', options: {
+    name: 'caption', type: 'title', ...emuBox(1941645, 4800600, 5943600, 566738), fontSize: 20,
+  } } }] });
+  p.defineSlideMaster({ title: 'Contents' });
+  for (let n = 2; n < 62; n++) {
+    if ((n >= 17 && n <= 39) || n === 57) {
+      p.addSlide({ masterName: 'Low' }).addText('Example Ltd', {
+        ...emuBox(560513, 546388, 2916324, 402291), fontSize: 20,
+      });
+    } else if (n >= 40 && n <= 59) {
+      const s = p.addSlide();
+      const clean = n === 41;
+      s.addText('Item ' + n, { ...emuBox(clean ? 416497 : 434500, clean ? 453364 : 459152, 2916324, 402291), fontSize: 20 });
+      if (!clean) reportDetail(s, n);
+    } else p.addSlide({ masterName: 'Contents' });
+  }
+  const { frames } = await cloneReport(await reportZip(p), 41, 62);
+  expect(frames.title.y).toBe(453364);
+  expect(frames.safe.cy).toBeGreaterThan(6858000 / 2);
+});
+
+it('#471 r07 reads the layout title on a media-heavy custom landscape deck', async () => {
+  const p = reportDeck(9902825, 6854825);
+  p.defineSlideMaster({ title: 'Report', objects: [{ placeholder: { text: 'Item', options: {
+    name: 'heading', type: 'title', ...emuBox(714147, 100555, 8479294, 553371), fontSize: 28,
+  } } }] });
+  const image = 'data:image/png;base64,' + logoPng(8192).toString('base64');
+  for (let n = 2; n < 120; n++) {
+    const s = p.addSlide({ masterName: 'Report' });
+    s.addText('Item ' + n, { placeholder: 'heading', ...emuBox(692150, 146050, 8480425, 552450) });
+    if (n < 37) s.addImage({ data: image, x: 1, y: 2, w: 6, h: 3 });
+    else if (n !== 111) reportDetail(s, n);
+  }
+  const zip = await reportZip(p);
+  for (let n = 2; n < 120; n++) {
+    const path = slidePath(n);
+    zip.file(path, (await xml(zip, path)).replaceAll(' sz="2800"', ''));
+  }
+  const photo = logoPng(1018149);
+  for (const file of zip.file(/^ppt\/media\/[^/]+$/)) zip.file(file.name, photo);
+  const { frames, pages } = await cloneReport(zip, 111, 120);
+  expect(frames.body.slide.shapes.find(s => s.text === 'Item 111')).toMatchObject({ pt: 0 });
+  expect(frames.body.layoutTitle).toBeDefined();
+  expect(pages[1].shapes.find(s => s.text === '바뀌는 숫자')).toMatchObject({ x: 714147, y: 100555 });
+});
+
+it('#471 r09 recognizes a wide heading without an explicit point size on 4:3', async () => {
+  const p = reportDeck(9144000);
+  for (let n = 2; n < 42; n++) {
+    const s = p.addSlide();
+    const w = n < 7 ? 6167620 : 5566936;
+    s.addText('Item ' + n, emuBox(n < 7 ? 776210 : 824534, n < 7 ? 167406 : 181372, w, 369332));
+    s.addShape('rect', { ...emuBox(0, 698500, 9144000, 46038), fill: { color: '112233' } });
+    if (n !== 7) reportDetail(s, n);
+  }
+  const { frames } = await cloneReport(await reportZip(p), 7, 42);
+  expect(frames.title).toMatchObject({ x: 824534, y: 181372, pt: 0 });
+  expect(frames.safe.y).toBeGreaterThanOrEqual(698500 + 46038);
+});
+
+it('#471 r10 matches narrow auto-sized headings by anchor above repeated artwork', async () => {
+  const p = reportDeck(12192000);
+  const widths = [3963010, 4019702, 3143707, 3020263, 2762402, 3277210, 2486254];
+  for (let n = 2; n < 12; n++) {
+    const s = p.addSlide();
+    s.addShape('rect', { ...emuBox(0, 0, 12191695, 6858000), fill: { color: 'FFFFFF' } });
+    if (n < 5) continue;
+    for (const [y, h] of [[0, 857707], [6391656, 466344]]) {
+      s.addShape('rect', { ...emuBox(0, y, 12191695, h), fill: { color: 'DDEEFF' } });
+    }
+    s.addText('Item ' + n, { ...emuBox(457200, 476402, widths[n - 5], 333756), fontSize: 18, align: 'left' });
+    if (n !== 9) reportDetail(s, n);
+  }
+  const { frames, pages } = await cloneReport(await reportZip(p), 9, 12);
+  expect(frames.title.cx).toBe(2762402);
+  expect(pages[1].shapes.find(s => s.text === '바뀌는 숫자')!.cx).toBeGreaterThan(frames.title.cx);
+});
+
+it('#471 r11 inherits a body placeholder on the smaller unblocked layout', async () => {
+  const p = reportDeck(9906000);
+  for (const blocked of [true, false]) {
+    p.defineSlideMaster({ title: blocked ? 'Blocked' : 'Clear', objects: [
+      { placeholder: { text: 'Item', options: { name: 'heading', type: 'body', fontSize: 18,
+        ...emuBox(blocked ? 273600 : 273050, 389512, 5490040, 324327) } } },
+      ...(blocked ? [{ rect: { ...emuBox(273600, 3465513, 6671534, 2771775), fill: { color: '112233' } } }] : []),
+    ] });
+  }
+  const clear = [3, 4, 6, 20, 32];
+  const zipPaths: string[] = [];
+  for (let n = 2; n < 33; n++) {
+    if (!clear.includes(n) && (n < 10 || n === 19)) {
+      p.addSlide();
+      continue;
+    }
+    const s = p.addSlide({ masterName: clear.includes(n) ? 'Clear' : 'Blocked' });
+    s.addText('Item ' + n, { placeholder: 'heading' });
+    zipPaths.push(slidePath(n));
+    if (n !== 20) reportDetail(s, n);
+  }
+  const zip = await reportZip(p);
+  for (const path of zipPaths) {
+    zip.file(path, (await xml(zip, path)).replace(/<p:sp>[\s\S]*?<\/p:sp>/, shape =>
+      shape.replace(/<a:xfrm>.*?<\/a:xfrm>/, '').replaceAll(' sz="1800"', '')));
+  }
+  const { source, frames } = await cloneReport(zip, 20, 33);
+  expect(() => inferFrames(source, { cover: 1, body: 10, closing: 33 })).toThrow('안전 영역');
+  expect(frames.title).toMatchObject({ x: 273050, y: 389512, pt: 18 });
+  expect(child(child(frames.title.node, 'spPr'), 'xfrm')).toBeUndefined();
+});
+
+it('#471 r13 keeps item headings above the band and centers the closing', async () => {
+  const p = reportDeck(12192000);
+  for (let n = 2; n < 11; n++) {
+    const s = p.addSlide();
+    s.addText('Item ' + n, { ...emuBox(609600, 685800, 5334000, 431800), fontSize: 22, align: 'left' });
+    s.addText('Detail ' + n, { ...emuBox(609600, 1193800, 10972800, 279400), fontSize: 12 });
+    if (n !== 5) reportDetail(s, n);
+  }
+  const zip = await reportZip(p, { ...emuBox(660400, 558800, 10922000, 1016000), fontSize: 24 });
+  const { pages } = await cloneReport(zip, 5, 11);
+  const headings = pages.map(page => page.shapes.find(s => s.y === 685800)?.text);
+  for (const item of model.items) expect(headings).toContain(item.title);
+  const last = pages.at(-1)!.shapes.find(s => s.text === '감사합니다')!;
+  expect(last.x * 2 + last.cx).toBe(12192000);
+  expect(last.y).toBeGreaterThan(6858000 / 3);
 });
