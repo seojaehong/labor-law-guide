@@ -9,6 +9,7 @@ import { copyRich, ddayLabel, download, fmtDate, todayKST } from '@/lib/laws/for
 import { copyNewYear, newYearDescription, type NewYearCard } from '@/lib/laws/newyear';
 import type { NewYearDeckModel, NewYearStyle } from '@/lib/office/pptx/newyear';
 import SubscribeButton from '../SubscribeButton';
+import AiPromptPanel from './AiPromptPanel';
 
 type Props = {
   year: number;
@@ -179,6 +180,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
             <span id="ny-privacy">올린 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않습니다.</span>
           </div>
         )}
+        <AiPromptPanel year={year} checked={checked} model={model} />
         <div className="ny-areas" role="group" aria-label="분야">
           <button className="lr-chip" aria-pressed={!selected} onClick={() => choose()}>전체</button>
           {areas.map(a => (
