@@ -276,6 +276,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
               </button>
             </div>
             <h3>{item.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--lr-body)]">근거 {item.basisText}</p>
             <ul className="ny-points">{item.points.map(point => <li key={point}>{point}</li>)}</ul>
             <div className="ny-tasks">
               <p><b>해당:</b> {item.who}</p>

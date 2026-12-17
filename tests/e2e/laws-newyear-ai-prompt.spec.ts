@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { newYearEdition } from '../../src/content/laws-newyear';
+import { buildNewYear } from '../../src/lib/laws/newyear';
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
@@ -6,7 +9,15 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('region', { name: 'AI에게 맡기기' })).toBeVisible();
 });
 
-test('keeps client and internal details separate in summaries and manual copies', async ({ page }) => {
+test('shows the legal basis on each of the 15 cards', async ({ page }) => {
+  const { items } = buildNewYear(newYearEdition(2027)!, JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')));
+  await expect(page.locator('article.ny-card')).toHaveCount(15);
+  for (const item of items) {
+    await expect(page.locator('#' + item.id).getByText('근거 ' + item.basisText, { exact: true })).toBeVisible();
+  }
+});
+
+test('shares all three company fields across formats and isolates sender details', async ({ page }) => {
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   const panel = page.getByRole('region', { name: 'AI에게 맡기기' });
   const summary = panel.locator('summary');
@@ -20,21 +31,27 @@ test('keeps client and internal details separate in summaries and manual copies'
   await expect.soft(summary).toContainText('제조업 · 35명 입력됨');
   await expect(panel.getByText(/발표용 PPT/)).toBeVisible();
   await panel.getByRole('radio', { name: /사내 공지문/ }).check();
-  await expect(summary).not.toContainText('입력됨');
+  await expect(summary).toContainText('제조업 · 35명 입력됨');
   await copy.click();
-  await expect(manual).toHaveValue(/- 업종:\n- 상시 근로자 수:\n- 기존 규정·관행:\n/);
+  await expect(manual).toHaveValue(/- 업종: 제조업\n- 상시 근로자 수: 35명\n- 기존 규정·관행: 시차 출퇴근제 운영/);
+  await expect(manual).not.toHaveValue(/보내는 곳/);
   await summary.click();
+  await expect(panel.getByLabel('업종')).toHaveValue(' 제조업 ');
+  await expect(panel.getByLabel('상시 근로자 수')).toHaveValue('35명');
+  await expect(panel.getByLabel('기존 규정·관행')).toHaveValue('시차 출퇴근제 운영');
   await panel.getByLabel('업종').fill('서비스업');
   await summary.click();
   for (const name of [/관리자 교육 원고/, /할 일 점검표/]) {
     await panel.getByRole('radio', { name }).check();
-    await expect(summary).toContainText('서비스업 입력됨');
+    await expect(summary).toContainText('서비스업 · 35명 입력됨');
     await copy.click();
-    await expect(manual).toHaveValue(/- 업종: 서비스업\n- 상시 근로자 수:\n- 기존 규정·관행:\n/);
+    await expect(manual).toHaveValue(/- 업종: 서비스업\n- 상시 근로자 수: 35명\n- 기존 규정·관행: 시차 출퇴근제 운영/);
+    await expect(manual).not.toHaveValue(/보내는 곳/);
   }
   await panel.getByRole('radio', { name: /고객사 안내문/ }).check();
   await copy.click();
-  await expect(manual).toHaveValue(/- 업종: 제조업\n- 상시 근로자 수: 35명\n- 기존 규정·관행: 시차 출퇴근제 운영\n/);
+  await expect(manual).toHaveValue(/보내는 곳/);
+  await expect(manual).toHaveValue(/- 업종: 서비스업\n- 상시 근로자 수: 35명\n- 기존 규정·관행: 시차 출퇴근제 운영\n/);
   await expect(manual).not.toHaveValue(/PPT/);
 });
 

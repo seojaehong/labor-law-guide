@@ -83,7 +83,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
   const sub = { color: c.sub };
   const radius = toss ? 0.25 : report ? 0.08 : 0;
 
-  function page(kind: string, heading: string, area?: NewYearArea) {
+  function page(kind: string, heading: string, area?: NewYearArea, basis?: string) {
     const slide = koSlide(pptx.addSlide());
     const index = slides.length + 1;
     slides.push({ index, title: heading, kind, area });
@@ -114,6 +114,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
       text(label, x, y, size, size, 12, { ...center, ...bold, color: light ? c.main : white });
     }
     function header(section: string, lead: string, question = heading, conclusion = heading) {
+      const sectionWidth = basis && !blue ? width - 6.7 : width;
       if (blue) {
         text(title, left, 0.17, 10, 0.28, 11.5, sub);
         text('일의무늬', W - left - 2, 0.17, 2, 0.28, 11.5, { ...accent, align: 'right' });
@@ -129,14 +130,14 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
         box(left, 0.62, width, 0.01, c.line);
         text(heading, left, 0.76, width, 0.55, 24, bold);
         box(left, 1.45, width, 0.4, c.main);
-        text(section, left + 0.2, 1.45, width - 0.4, 0.4, 15, inverse);
+        text(section, left + 0.2, 1.45, sectionWidth - 0.4, 0.4, 15, inverse);
         text('✓ ' + lead, left + 0.05, 1.93, width - 0.1, 0.47, 16, bold);
         box(left, 7, width, 0.01, c.line);
       } else if (toss) {
         if (area && kind === 'item') {
           box(left, 0.46, 2.3, 0.42, c.tint, 0.21);
           text(section, left, 0.46, 2.3, 0.42, 14, { ...accent, ...center });
-          text(NEW_YEAR_AREA_LABEL[area], left + 2.52, 0.46, 6, 0.42, 14, sub);
+          text(NEW_YEAR_AREA_LABEL[area], left + 2.52, 0.46, sectionWidth - 2.52, 0.42, 14, sub);
           text(heading, left, 1.03, width, 0.64, lines(heading, width, 30).length > 1 ? 24 : 30, bold);
         } else {
           text(question, left, 0.52, width, 0.65, 30, bold);
@@ -149,7 +150,12 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
         box(left, 0.72, 0.08, 0.5, c.main);
         text(conclusion, left + 0.25, 0.68, width - 0.25, 0.58, 24, bold);
         box(left, 1.45, width, 0.01, c.line);
-        text(section, left + 0.25, 1.52, width - 0.25, 0.36, 13, accent);
+        text(section, left + 0.25, 1.52, sectionWidth - 0.25, 0.36, 13, accent);
+      }
+      if (basis && !blue) {
+        const y = report ? 1.45 : toss ? 0.46 : 1.52;
+        text('근거 조문: ' + basis, left + sectionWidth, y, 6.5, 0.39, 11.5,
+          { color: report ? white : c.sub, align: 'right' });
       }
       text(report ? '※ ' + foot : source, left, 7.06, width - 1, 0.26, 11.5, sub);
       if (report || toss) text(String(index), W - left - 0.7, 7.06, 0.7, 0.26, 11.5, { ...sub, align: 'right' });
@@ -406,6 +412,8 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
       const [law, sourceLine] = citation(e.law, e.promulgations[0], e.date, e.lawKind).split('\n');
       return [{ value: law, link: '' }, { value: sourceLine, link: lawGoUrl(e.promulgations[0]?.mst ?? null, e.date) }];
     });
+    // The light end of the blue gradient has too little contrast for white text.
+    if (blue) rows.unshift({ value: '근거 조문: ' + item.basisText, link: '' });
     const step = 0.201;
     let y = 6.93 - rows.reduce((n, row) => n + lines(row.value, width, 11.5).length, 0) * step;
     const bottom = y - 0.1;
@@ -419,7 +427,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
   }
 
   function itemPage(item: NewYearCard, section: string, lead = item.who) {
-    const p = page('item', item.title, item.area);
+    const p = page('item', item.title, item.area, item.basisText);
     const date = fmtDate(item.date) + ' 시행';
     const label = NEW_YEAR_AREA_LABEL[item.area];
     p.header(toss ? date : report ? section + '   ' + label + ' · ' + date : date + '   |   ' + label, lead);

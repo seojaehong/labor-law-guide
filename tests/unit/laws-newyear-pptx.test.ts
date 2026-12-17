@@ -43,7 +43,7 @@ describe('2027 annual deck', () => {
     expect(deck.slides).toHaveLength(29);
     const fallback = await makeCompanyDeck(model, opts);
     expect(createHash('sha256').update(fallback.bytes).digest('hex')).toBe(
-      'd44ff5736474dbb336d891bed1ef1cc5426aef959c60604c6ce836976bfc53a8',
+      'c2f498c33f3844fb9236ee6a1745c056ef3459c19bfcfe0b274e034c9e530386',
     );
   });
 
@@ -164,6 +164,7 @@ describe('2027 annual deck', () => {
       for (const item of model.items) {
         const n = result.slides.find(s => s.kind === 'item' && s.title === item.title)!.index;
         const content = normalized(texts[n - 1]);
+        expect(texts[n - 1]).toContain(item.basisText);
         const rels = await zip.file(`ppt/slides/_rels/slide${n}.xml.rels`)!.async('string');
         expect(byKind('divider')).toContain(item.action);
         expect(byKind('overview')).toContain(item.title);
@@ -258,6 +259,7 @@ describe('2027 annual deck', () => {
     const all = texts.join('\n');
     expect([...new Set(all)].filter(c => c !== '\n' && !chars.has(c)), 'Run python scripts/build-deck-fonts.py').toEqual([]);
     for (const item of model.items) {
+      expect(texts.some(page => page.includes(item.title) && page.includes(item.basisText))).toBe(true);
       for (const value of [...item.points, item.action, item.who, item.pending]) if (value) expect(all.replace(/\s+/g, ' ')).toContain(value);
     }
     for (const row of [...model.others, ...model.recap]) expect(all).toContain(row.headline);
@@ -293,7 +295,10 @@ describe('2027 annual deck', () => {
       for (const text of [item.title, ...item.points, item.who, item.action, item.pending, item.terms && termsLine(item.terms)]) {
         if (text) expect(parts.join('\n')).toContain(text);
       }
-      for (const part of parts) expect(part).toContain('출처:');
+      for (const part of parts) {
+        expect(part).toContain(item.basisText);
+        expect(part).toContain('출처:');
+      }
     }
     const all = texts.join('\n');
     for (const e of [...model.others, ...model.recap]) expect(all).toContain(e.headline);

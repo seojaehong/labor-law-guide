@@ -23,9 +23,10 @@ it('offers all four file choices', () => {
 
 it('separates statutory deadlines from effective dates in the checklist', () => {
   const text = buildNewYearAiPrompt('checklist', source);
-  expect(text).toContain('적용 여부·할 일·시행일·법정 기한·근거·원문 링크·담당·완료');
-  expect(text).toMatch(/법정 기한이 명시되지 않으면.*빈칸/);
+  expect(text).toContain('적용 여부·판단 이유·할 일·시행일·법정 기한·근거·원문 링크·담당·완료');
+  expect(text).toMatch(/법정 기한.*날짜.*빈칸/);
   expect(text).not.toContain('시행일 전까지');
+  expect(text).toContain('「근거」 열에는 「근거 조문」 값만');
 });
 
 it('omits missing current rates without misdating the previous value', () => {
@@ -45,7 +46,33 @@ describe.each(ids)('%s prompt', id => {
     expect(bannedHits(text)).toEqual([]);
   });
 
+  it('limits assumptions, separates the start date and prioritizes a file', () => {
+    const rules = text.split('■ 바뀌는 숫자')[0];
+    expect(rules).toContain('해당(적용 시작 2028. 1. 1.)');
+    expect(rules).toMatch(/시행일.*법 시행일 그대로/);
+    expect(rules).toMatch(/피보험자 수·공사금액.*상시 근로자 수.*「해당 아님」.*「확인 필요 — ○○ 기준 확인」/);
+    expect(rules).toMatch(/보험 가입·외국인 고용·도급.*가정하지/);
+    expect(rules).toMatch(/「확인 필요」.*하위법령 미확정.*회사 정보 부족.*때만/);
+    expect(rules).toMatch(/모든 행에.*「원문 확인 필요」.*붙이지/);
+    expect(rules).toMatch(/코드 실행.*반드시 먼저 시도/);
+    expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
+    expect(rules).toContain('3줄 이내');
+    expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
+    expect(text.length).toBeLessThanOrEqual({ client: 9784, notice: 9628, education: 9613, checklist: 9660 }[id] * 1.05);
+  });
+
+  it('keeps checklist and employee notice rules specific to the chosen file', () => {
+    const rules = text.split('■ 바뀌는 숫자')[0];
+    for (const fragment of ['클릭 가능한 하이퍼링크', '「적용 여부」 옆에 판단 이유 한 줄', '「근거」 열에는 「근거 조문」 값만']) {
+      expect(rules.includes(fragment), fragment).toBe(id === 'checklist');
+    }
+    for (const fragment of ['「할 일」 중 직원 몫만', '없으면 「없음」', '8건 이내', '나머지는 「참고」에 제목 한 줄', 'A4 1쪽']) {
+      expect(rules.includes(fragment), fragment).toBe(id === 'notice');
+    }
+  });
+
   it('matches each original card and its own law index links', () => {
+    expect(text).toContain('항목마다 「근거 조문」');
     expect(edition.items).toHaveLength(15);
     const cards = text.split('■ 핵심 개정 15건\n')[1].split('\n\n출처: 일의무늬')[0].split('\n\n');
     expect(cards).toHaveLength(edition.items.length);
@@ -53,6 +80,7 @@ describe.each(ids)('%s prompt', id => {
       const card = cards.find(block => block.startsWith(item.title + '\n'));
       expect(card, item.id).toBeDefined();
       const lines = card!.split('\n');
+      expect(lines).toContain('근거 조문: ' + model.items.find(i => i.id === item.id)!.basisText);
       expect(lines.filter(line => line.startsWith('• '))).toEqual(item.points.map(point => '• ' + point));
       expect(lines).toContain(`해당: ${item.who}`);
       expect(lines).toContain(`할 일: ${item.action}`);

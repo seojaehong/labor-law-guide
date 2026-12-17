@@ -61,9 +61,9 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   const labelPt = width < 670 ? 11 : 12;
   const valueWidth = width - labelWidth - 26;
   const capacity = (w: number, pt: number) => Math.max(1, Math.floor(w / (pt * 1.06)));
-  const room = height - 4;
   const accent = palette.base;
-  function section(heading: string, subtitle: string, rows: Row[], marker: string, category = '') {
+  function section(heading: string, subtitle: string, rows: Row[], marker: string, category = '', basis = '') {
+    const room = height - 4 - (basis ? 20 : 0);
     if (!rows.length) return;
     const fits = textUnits(heading) * title.pt * 1.04 < title.cx / emu - 14;
     const inBand = !fits && band && textUnits(heading) * band.pt * 1.04 < band.cx / emu - 90;
@@ -139,6 +139,10 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
         y += rowH;
       }
       rule(0.55, palette.line);
+      if (basis) page.addText(basis, {
+        x: left / 72, y: (top + room + 3) / 72, w: width / 72, h: 20 / 72,
+        fontFace, fontSize: 10.5 * scale, color: palette.accent, margin: 0, lang: 'ko-KR',
+      });
     });
   }
 
@@ -239,13 +243,14 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     const heading = '핵심 개정 ' + number(i);
     const subtitle = NEW_YEAR_AREA_LABEL[item.area] + ' · ' + fmtDate(item.date) + ' 시행';
     const terms = item.terms?.map(([word, plain]) => word + ' — ' + plain).join(' · ') ?? '';
+    const basis = '근거 조문: ' + item.basisText;
     const sources = item.events.map(e => ({
       label: '법제처 원문', value: citation(e.law, e.promulgations[0], e.date, e.lawKind).split('\n')[0],
       link: lawGoUrl(e.promulgations[0]?.mst ?? null, e.date), size: 12,
     }));
     const single = item.points.length === 1;
     const columns = single || multi++ % 2 === 1;
-    const end = 0.985 - sources.length * 0.054;
+    const end = 0.985 - (sources.length + 1) * 0.054;
     const footnote = terms && (!columns || item.pending) ? '낱말 풀이   ' + terms : '';
     const bottom = end - (footnote ? 0.105 : 0.025);
     const cardW = (1.014 / item.points.length) - 0.014;
@@ -264,7 +269,7 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
       rows.push({ label: '적용 대상', value: item.who }, { label: '할 일', value: item.action });
       if (item.pending) rows.push({ label: '하위법령 확정 전', value: item.pending });
       if (terms) rows.push({ label: '낱말 풀이', value: terms });
-      section(item.title, subtitle, [...rows, ...sources], 'Ⅱ', heading);
+      section(item.title, subtitle, [...rows, ...sources], 'Ⅱ', heading, basis);
       return;
     }
     const { box, text } = canvas(item.title, subtitle, 'Ⅱ', heading);
@@ -306,7 +311,8 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     }
     if (footnote) text(footnote, [0, bottom + 0.005, 1, 0.095], 11.5, deep);
     box([0, end, 1, 0.002], line, 'Source rule');
-    sources.forEach((s, j) => text(s.value, [0, end + 0.006 + j * 0.054, 1, 0.054], 10.5, deep, false, 'left', s.link));
+    text(basis, [0, end + 0.006, 1, 0.054], 10.5, deep, true);
+    sources.forEach((s, j) => text(s.value, [0, end + 0.006 + (j + 1) * 0.054, 1, 0.054], 10.5, deep, false, 'left', s.link));
   });
 
   const widths = [0.116, 0.138, 0.425, 0.265, 0.056];

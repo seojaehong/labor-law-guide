@@ -413,6 +413,7 @@ export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, 
         text, link: i ? link : null, h: wrapLines(text, capacityOf(width, 12, 1)) * 0.23,
       }));
     });
+    sources.unshift({ text: '근거 조문: ' + item.basisText, link: null, h: 0.23 });
     const sourceTop = bottom - sources.reduce((sum, row) => sum + row.h, 0);
     // Balance long titles across two lines instead of orphaning the last verb.
     const titleWidth = fonts ? width : textUnits(item.title) > width * 72 / 28 + 2 ? width * 0.76 : width;

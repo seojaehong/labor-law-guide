@@ -42,7 +42,7 @@ function event(law: string, date: string, level: LawEvent['level'] = '법률'): 
     id: `${law}-${date}`, lawId: law, law, short: law, group: law, level, lawKind: level, scope: null, date,
     promulgations: [{ no: '1', date: '20260601', kind: '개정', mst: '123' }], kinds: [],
     cause: null, headline: null, summary: '첫 문장입니다. 다음 문장입니다.',
-    counts: { 신설: 0, 개정: 0, 삭제: 0 }, changes: [], rules: [],
+    counts: { 신설: 0, 개정: 0, 삭제: 0 }, changes: [{ key: '1', article: '제1조', title: '', kind: '개정', rule: null }], rules: [],
   };
 }
 const jan = event('가법', '20270101');
@@ -53,8 +53,8 @@ const july = event('라법', '20260701');
 const fixture: NewYearEdition = {
   ...edition,
   items: [
-    { id: 'late', area: 'leave', events: [june.id], title: '휴가 안내', points: ['신청서를 확인합니다.'], who: '신청자', action: '서식 확인' },
-    { id: 'early', area: 'wage', events: [jan.id, linked.id], title: '임금 안내', points: ['기준을 확인합니다.'], who: '담당자', action: '대장 확인', pending: '세부 내용은 추후 안내합니다.' },
+    { id: 'late', area: 'leave', events: [june.id], basis: [{ event: june.id, articles: ['제1조'] }], title: '휴가 안내', points: ['신청서를 확인합니다.'], who: '신청자', action: '서식 확인' },
+    { id: 'early', area: 'wage', events: [jan.id, linked.id], basis: [{ event: jan.id, articles: ['제1조'] }], title: '임금 안내', points: ['기준을 확인합니다.'], who: '담당자', action: '대장 확인', pending: '세부 내용은 추후 안내합니다.' },
   ],
   recap: [dec.id, july.id],
 };
@@ -92,6 +92,35 @@ it('validates every published edition against the collected index and word list'
     expect(bannedHits(text)).toEqual([]);
     expect(text).not.toContain('적중률');
   }
+});
+
+it('checks every basis against its own event and rejects an unrelated article', () => {
+  const real = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
+  const issue = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
+  expect(issue.items).toHaveLength(15);
+  for (const item of issue.items) {
+    expect(item.basis, item.id).toBeDefined();
+    expect(item.basis.length).toBeGreaterThan(0);
+    for (const { event, articles } of item.basis) {
+      expect(item.events).toContain(event);
+      expect(articles.length).toBeGreaterThan(0);
+      const changes = real.events.find(e => e.id === event)!.changes;
+      for (const article of articles) expect(changes.map(c => c.article), event).toContain(article);
+    }
+  }
+  const bad = structuredClone(issue);
+  bad.items[0].basis[0].articles[0] = '제999조';
+  expect(() => buildNewYear(bad, real)).toThrow(/제999조/);
+});
+
+it('formats the same article references for the page and copies', () => {
+  const real = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
+  const { items } = buildNewYear(NEW_YEAR_EDITIONS.find(e => e.year === 2027)!, real);
+  const labels = new Map(items.map(item => [item.id, item.basisText]));
+  expect(labels.get('risk-assessment-fine')).toBe('산업안전보건법 제175조, 같은 법 시행령 별표 35');
+  expect(labels.get('annual-leave-hourly')).toBe('근로기준법 제60조·제61조, 가사근로자의 고용개선 등에 관한 법률 제6조');
+  expect(labels.get('contract-wage-split')).toBe('근로기준법 제44조의4');
+  for (const item of items) expect(copyNewYear([item])).toContain('근거 조문: ' + item.basisText);
 });
 
 it('preserves headline priority, cause, first sentence and truncation on /laws', () => {
