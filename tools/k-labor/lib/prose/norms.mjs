@@ -183,7 +183,11 @@ export const SPELL_RULES = [
 ];
 
 // ── 문장 부호(부록) — 따옴표 안을 글자로 채운 줄에 보는 것
+// Require peers on both sides of the first comma to avoid splitting a noun phrase.
+const SANCTION = '(?:주의|경고|견책|감봉|감급|정직|강등|해임|파면|해고)';
 export const PUNCT_RULES = [
+  [`(?<![가-힣])${SANCTION}[ \\t]+${SANCTION}(?=,[ \\t]*${SANCTION},[ \\t]*${SANCTION}(?![가-힣]))`,
+    '첫 두 항목이 별개라면 사이에 쉼표를 넣는다', 'B', '§4 (1) 열거'],
   [',\\s*(?:……|…|\\.\\.\\.)', '줄임표 앞에 쉼표를 쓰지 않는다', 'A', '§4 (1) 다만 (나)'],
   // 파이썬 원본은 \s+, — 공백 덩어리 첫 칸에서만 시작해도 걸림은 같다(덩어리 중간에서 시작하는 걸림은 첫 칸 걸림에 앞선다).
   // 덩어리 칸마다 끝까지 훑는 되짚기(덩어리 길이의 제곱)를 없앤다
