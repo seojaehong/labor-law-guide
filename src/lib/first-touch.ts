@@ -19,9 +19,12 @@ export type FirstTouch = {
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;
+  utm_content: string | null;
 };
 
-const EMPTY: FirstTouch = { referrer: null, utm_source: null, utm_medium: null, utm_campaign: null };
+const EMPTY: FirstTouch = {
+  referrer: null, utm_source: null, utm_medium: null, utm_campaign: null, utm_content: null,
+};
 
 /** 세션 첫 로드에서 호출한다. 이미 있으면 덮어쓰지 않는다. */
 export function captureFirstTouch(): void {
@@ -50,6 +53,11 @@ export function captureFirstTouch(): void {
       utm_source: p.get('utm_source')?.slice(0, 80) || null,
       utm_medium: p.get('utm_medium')?.slice(0, 80) || null,
       utm_campaign: p.get('utm_campaign')?.slice(0, 80) || null,
+      // 2026-12-17 추가. 같은 캠페인 안에서 **어느 소재로** 들어왔는지(t01·t02 등)를 가른다.
+      // 종전에는 이 값을 아예 읽지 않아 소재별 유입이 어디에도 남지 않았다.
+      // ⚠ 저장 칸(subscribers.utm_content)이 먼저 있어야 한다 —
+      //    칸 없이 이 값을 보내면 insert 가 통째로 실패해 가입 자체가 깨진다.
+      utm_content: p.get('utm_content')?.slice(0, 80) || null,
     };
     sessionStorage.setItem(KEY, JSON.stringify(v));
   } catch {
