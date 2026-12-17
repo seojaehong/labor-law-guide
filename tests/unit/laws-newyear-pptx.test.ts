@@ -321,6 +321,52 @@ describe('2027 annual deck', () => {
     expect(deck.warnings).toEqual([]);
   });
 
+  it.each(['report', 'toss', 'consulting', 'blue'] as const)('starts each %s checklist at the top with one editable row per item', async style => {
+    const result = await makeNewYearPptx(model, { ...opts, style });
+    const zip = await JSZip.loadAsync(result.bytes);
+    const { slides } = await extractPptx(result.bytes);
+    const sizes = new Set<string>();
+    for (const { index, area } of result.slides.filter(s => s.kind === 'divider')) {
+      const items = model.items.filter(item => item.area === area);
+      const shapes = slides[index - 1].shapes;
+      const tables = shapes.flatMap(shape => shape.table ? [shape.table] : []);
+      expect(tables).toHaveLength(1);
+      expect(tables[0].map(([check, task, date, basis]) => [check, task, date, basis.replaceAll('\n', ' ')])).toEqual([
+        ['확인', '할 일', '시행일', '근거 조문'],
+        ...items.map(item => ['□', item.title + '\n' + item.action, fmtDate(item.date), item.basisText]),
+      ]);
+      const xml = await zip.file(`ppt/slides/slide${index}.xml`)!.async('string');
+      const frame = xml.match(/<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>/)![0];
+      expect(Number(frame.match(/<a:off x="\d+" y="(\d+)"/)![1])).toBeLessThanOrEqual(2.1 * 914400);
+      const rows = [...frame.matchAll(/<a:tr h="(\d+)">([\s\S]*?)<\/a:tr>/g)];
+      const headers = [...rows[0][2].matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)];
+      expect(headers).toHaveLength(4);
+      expect(Math.min(...headers.map(m => Number(m[1])))).toBeGreaterThanOrEqual(1200);
+      for (const [, , row] of rows.slice(1)) {
+        expect(row.match(/<a:tcPr [^>]*anchor="t"/g)).toHaveLength(4);
+        const [, title, action, date, basis] = [...row.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(m => m[1]);
+        expect(Number(title)).toBeLessThan(Number(action));
+        for (const size of [action, date, basis]) sizes.add(size);
+      }
+      if (items.length > 2) expect(new Set(rows.slice(1).map(r => r[1])).size).toBeGreaterThan(1);
+      if (items.length <= 2) expect(shapes.map(s => s.text)).toEqual(expect.arrayContaining(['담당자', '완료일']));
+    }
+    expect(sizes.size).toBe(1);
+    expect(['1300', '1400']).toContain([...sizes][0]);
+  });
+
+  it('continues oversized tasks without losing words or adding another checkbox', async () => {
+    const item = model.items[0];
+    const action = Array.from({ length: 45 }, (_, i) => `${i + 1} ${item.action}`).join(' ');
+    const result = await makeNewYearPptx({ ...model, items: [{ ...item, action }] }, opts);
+    const { slides } = await extractPptx(result.bytes);
+    const rows = result.slides.filter(s => s.kind === 'divider').flatMap(({ index }) =>
+      slides[index - 1].shapes.flatMap(s => s.table?.slice(1) ?? []));
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.filter(([check]) => check === '□')).toHaveLength(1);
+    expect(rows.map(([, task]) => task.slice(item.title.length).trim()).join(' ')).toBe(action);
+  });
+
   it('groups cards in area order, preserving the dates and order inside each area', () => {
     const areas = Object.entries(NEW_YEAR_AREA_LABEL).filter(([area]) => model.items.some(i => i.area === area));
     const dividers = deck.slides.filter(s => s.kind === 'divider');
