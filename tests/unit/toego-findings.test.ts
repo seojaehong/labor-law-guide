@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { checkSemantic, compileSemanticPack } from '../../tools/k-labor/lib/prose/semantic.mjs';
 import { checkProse } from '../../tools/k-labor/lib/prose/check.mjs';
 import proposal from '../../evaluation/toego_261217/pack_patch.json';
 import { checkNorms } from '../../tools/k-labor/lib/prose/norms.mjs';
@@ -102,5 +103,23 @@ it('#41 asks for the content behind numbered references', () => {
   const text = '앞의 두 사정이 중요하다.\n위 세 가지가 확인되었다.\n두 사정이 있다.\n위 표에 기재한 시간과 장소가 중요하다.';
   expect(prose(text)).toMatchObject([
     { line: 1, grade: 'B', rule: 'review-41' }, { line: 2, grade: 'B', rule: 'review-41' },
+  ]);
+});
+
+it('#43 exempts a literal floor without silencing other concrete nouns', () => {
+  const { pack, errors } = compileSemanticPack({
+    format: 2, version: 'fixture',
+    re: {
+      rule: [proposal.semantic.R1Prefix + '(?P<adj>다른) (?P<noun>층|문)', ''],
+      skip: ['^>', ''], quote: ['“[^”]*”', ''],
+    },
+    rules: [['rule', 'R1']], skip: 'skip', span: 'quote', except: null,
+    anchor: ['noun'], allowBy: ['adj'], fragMax: 16, allow: {},
+  });
+  expect(errors).toBeUndefined();
+  const text = '본관 다른 층 대회의실\n다른 문을 열었다.\n다른 층의 의미를 검토한다.';
+  expect(checkSemantic(text, { pack }).hits).toEqual([
+    { line: 2, tag: 'R1', frag: '다른 문' },
+    { line: 3, tag: 'R1', frag: '다른 층' },
   ]);
 });
