@@ -3,10 +3,12 @@ import { child, element, local, parse, part, presentation, relation, relationshi
   serialize, serializeOffice, shapeIdAllocator, TemplateError, type Element } from './package';
 import { contrast } from './palette';
 import { imageTypes } from './decor';
-import { designText, treeOf, type Frame, type SlotText } from './roles';
+import { designText, frameObstacles, treeOf, type Frame, type Shape, type SlotText } from './roles';
 import type { Source } from './read';
+import { textUnits } from '../text-units';
 
-export interface ClonePage { frame: Frame; text: SlotText }
+type Bookend = { year?: string; subtitle: string };
+export interface ClonePage { frame: Frame; text: SlotText; bookend?: Bookend }
 const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const mime = 'application/vnd.openxmlformats-officedocument.';
 const rels = () => element('Relationships', { xmlns: 'http://schemas.openxmlformats.org/package/2006/relationships' });
@@ -41,7 +43,75 @@ function replaceText(shape: Element, text: string) {
   });
 }
 
-function copySlide({ frame, text }: ClonePage) {
+function setBookend(source: Source, frame: Frame, box: Shape, shape: Element, title: string, { year, subtitle }: Bookend) {
+  const body = child(shape, 'txBody')!;
+  const props = child(body, 'bodyPr')!;
+  const ext = child(child(child(shape, 'spPr'), 'xfrm'), 'ext')!;
+  const paragraphs = body.children.filter(n => local(n) === 'p');
+  const runs = paragraphs.flatMap(p => p.children.filter(r => child(r, 't')?.text.trim()).map(r => ({ p, r })));
+  const original = runs.find(({ r }) => Number(child(r, 'rPr')?.attrs.sz) === Math.round(box.pt * 100)) ?? runs[0];
+  if (!original) throw new TemplateError('제목의 원래 글자 서식을 찾지 못했습니다.');
+
+  // Work in slide coordinates, then convert the new height back to the group's local units.
+  const emu = 12700;
+  let bottom = source.info.size.cy;
+  for (const other of frameObstacles(source, frame)) {
+    if (other.y >= box.y + box.cy && other.x < box.x + box.cx && other.x + other.cx > box.x) {
+      bottom = Math.min(bottom, other.y);
+    }
+  }
+  const width = (box.cx - Number(props.attrs.lIns ?? 91440) - Number(props.attrs.rIns ?? 91440)) / emu;
+  const padding = (Number(props.attrs.tIns ?? 45720) + Number(props.attrs.bIns ?? 45720)) / emu;
+  const pt = box.pt || 32;
+  const single = title.replaceAll('\n', ' ');
+  const lines = textUnits(single) * pt * 1.04 <= width ? [single] : title.split('\n');
+  const available = (bottom - box.y) / emu;
+  const leading = 1.2;
+  const remaining = available - padding - lines.length * pt * leading;
+  const gaps = year ? 2 : 1;
+  const gap = Math.max(0, Math.min(pt * 0.16, remaining / (3 * gaps)));
+  const yearPt = year ? pt * 0.4 : 0;
+  // Allow for wide Latin glyphs in the URL, even when the original font is a bold face.
+  const subtitlePt = Math.min(pt * (year ? 0.35 : 0.4), width / (textUnits(subtitle) * 1.12));
+  const scale = Math.min(1, (remaining - gaps * gap) / ((yearPt + subtitlePt) * leading));
+  if (!(subtitlePt * scale >= 1)) throw new TemplateError('제목과 부제를 배치할 공간이 부족합니다.');
+  // Leave room for descenders when the source has zero bottom inset.
+  const content = (lines.length * pt + (yearPt + subtitlePt) * scale) * leading + gaps * gap;
+  const height = Math.min(available, padding + content + (props.attrs.bIns === '0' ? 2 : 0));
+  if (height * emu > box.cy && box.cy > 0) ext.attrs.cy = String(Math.floor(+ext.attrs.cy * height * emu / box.cy));
+
+  props.attrs.wrap = 'none';
+  props.children = props.children.filter(n => !['noAutofit', 'normAutofit', 'spAutoFit'].includes(local(n)));
+  props.children.splice(child(props, 'prstTxWarp') ? 1 : 0, 0, element('a:noAutofit'));
+  body.children = body.children.filter(n => local(n) !== 'p');
+  function spacing(name: string, value: number) {
+    const node = element('a:' + name);
+    node.children.push(element('a:spcPts', { val: String(Math.round(value * 100)) }));
+    return node;
+  }
+  function paragraph(values: string[], size: number, bold: boolean, before: number) {
+    const p = element('a:p');
+    const style = structuredClone(child(original.p, 'pPr') ?? element('a:pPr'));
+    style.children = [spacing('lnSpc', size * leading), spacing('spcBef', before), spacing('spcAft', 0),
+      ...style.children.filter(n => !['lnSpc', 'spcBef', 'spcAft'].includes(local(n)))];
+    p.children.push(style);
+    for (const value of values) {
+      if (p.children.length > 1) p.children.push(element('a:br'));
+      const run = element('a:r');
+      const font = structuredClone(child(original.r, 'rPr') ?? element('a:rPr'));
+      font.attrs.sz = String(Math.round(size * 100));
+      font.attrs.b = bold ? '1' : '0';
+      run.children.push(font, { ...element('a:t'), text: value });
+      p.children.push(run);
+    }
+    body.children.push(p);
+  }
+  if (year) paragraph([year], yearPt * scale, false, 0);
+  paragraph(lines, pt, true, year ? gap : 0);
+  paragraph([subtitle], subtitlePt * scale, false, gap);
+}
+
+function copySlide(source: Source, { frame, text, bookend }: ClonePage) {
   function copy(node: Element): Element | undefined {
     const kind = local(node);
     if (['sp', 'pic', 'cxnSp'].includes(kind)) {
@@ -50,7 +120,9 @@ function copySlide({ frame, text }: ClonePage) {
       const clone = structuredClone(node);
       if (slot) {
         if (!text[slot]) return;
-        replaceText(clone, text[slot]);
+        if (slot === 'title' && bookend) {
+          setBookend(source, frame, frame.slide.shapes.find(s => s.node === node)!, clone, text[slot], bookend);
+        } else replaceText(clone, text[slot]);
       }
       return clone;
     }
@@ -194,7 +266,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
   }
   for (const [i, page] of pages.entries()) {
     const path = 'ppt/slides/slide' + (i + 1) + '.xml';
-    const xml = copySlide(page);
+    const xml = copySlide(source, page);
     const slideLinks = rels();
     connect(slideLinks, 'slideLayout', '../' + page.frame.slide.layout.slice(4));
     await artwork(page.frame.slide.path, xml, slideLinks);

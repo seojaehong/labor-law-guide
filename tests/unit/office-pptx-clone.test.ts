@@ -18,7 +18,7 @@ import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/p
 import { child, local, parse, relPath, relType, resolve, validateXml, type Element } from '@/lib/office/pptx/template/package';
 import { contrast } from '@/lib/office/pptx/template/palette';
 import { inspect } from '@/lib/office/pptx/template/read';
-import { inferFrames } from '@/lib/office/pptx/template/roles';
+import { inferFrames, visibleSlides } from '@/lib/office/pptx/template/roles';
 
 const edition = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
 const model = buildNewYear(edition, JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex);
@@ -466,8 +466,8 @@ it('keeps both halves of a title with multiple paragraphs and runs', async () =>
   donor.file(path, text);
   const result = await makeNewYearPptxWithTemplate(model, opts, await donor.generateAsync({ type: 'uint8array' }));
   const slide = parse(await xml(await JSZip.loadAsync(result.bytes), 'ppt/slides/slide1.xml'), 'sld');
-  expect(nodes(slide, 't').map(n => n.text)).toEqual(['2027년 새해 달라지는', '노동관계법령']);
-  expect(nodes(slide, 'rPr').map(n => n.attrs.sz)).toEqual(['3000', '2500']);
+  expect(nodes(slide, 't').map(n => n.text)).toEqual(['2027', '새해 달라지는 노동관계법령', `법제처 원문 기준 · ${opts.checked} 확인`]);
+  expect(nodes(slide, 'rPr').map(n => n.attrs.sz)).toEqual(['1200', '3000', '1050']);
 });
 
 it('uses presentation order, retains fixed text and removes varying examples even with unrelated shape names', async () => {
@@ -475,7 +475,7 @@ it('uses presentation order, retains fixed text and removes varying examples eve
   expect(result.level, result.warnings.join(' ')).toBe(3);
   const z = await JSZip.loadAsync(result.bytes);
   const cover = parse(await xml(z, slidePath(1)), 'sld');
-  expect(nodes(cover, 't')[0].text).toContain('새해 달라지는');
+  expect(nodes(cover, 't')[1].text).toContain('새해 달라지는');
   expect(nodes(nodes(cover, 'sp')[0], 'off')[0].attrs.x).toBe('548640');
   expect(await xml(z, 'ppt/slides/slide2.xml')).toContain('Fixed Ltd');
   expect(await xml(z, 'ppt/slides/slide2.xml')).not.toContain('sample ');
@@ -521,6 +521,60 @@ it('explains the fallback when the frame leaves too little space', async () => {
 const fixture = () => JSZip.loadAsync(readFileSync('tests/fixtures/office/newyear-company.pptx'));
 const pack = (z: JSZip) => z.generateAsync({ type: 'uint8array' });
 const slidePath = (i: number) => 'ppt/slides/slide' + i + '.xml';
+
+it('uses the original title box for the cover hierarchy and closing address', async () => {
+  const donor = await fixture();
+  const original = await xml(donor, slidePath(1));
+  donor.file(slidePath(1), original.replace('<a:pPr ', '<a:pPr algn="ctr" ')
+    .replace('</a:rPr>', '<a:ea typeface="Company Sans"/></a:rPr>')
+    .replace('</a:bodyPr>', '<a:normAutofit fontScale="70000"/></a:bodyPr>'));
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor));
+  expect(result.level).toBe(3);
+  const slides = visibleSlides(await inspect(result.bytes));
+  const cover = slides[0].shapes.find(s => s.text)!;
+  const closing = slides.at(-1)!.shapes.find(s => s.text)!;
+  expect(nodes(cover.node, 'p')).toHaveLength(3);
+  expect(nodes(cover.node, 't').map(n => n.text)).toEqual(['2027', '새해 달라지는 노동관계법령', `법제처 원문 기준 · ${opts.checked} 확인`]);
+  expect(nodes(cover.node, 'rPr').map(n => [n.attrs.sz, n.attrs.b])).toEqual([['1280', '0'], ['3200', '1'], ['1120', '0']]);
+  expect(nodes(cover.node, 'pPr').map(n => n.attrs.algn)).toEqual(['ctr', 'ctr', 'ctr']);
+  expect(nodes(cover.node, 'ea').map(n => n.attrs.typeface)).toEqual(Array(3).fill('Company Sans'));
+  expect(nodes(cover.node, 'srgbClr').map(n => n.attrs.val)).toEqual(Array(3).fill('000000'));
+  expect(nodes(cover.node, 'noAutofit')).toHaveLength(1);
+  expect(nodes(cover.node, 'normAutofit')).toHaveLength(0);
+  expect(cover).toMatchObject({ x: 548640, y: 274320, cx: 10972800 });
+  expect(cover.cy).toBeGreaterThan(731520);
+  expect(nodes(closing.node, 'p')).toHaveLength(2);
+  expect(nodes(closing.node, 't').map(n => n.text)).toEqual(['감사합니다', 'yellowenvelope.kr/laws/2027']);
+  expect(nodes(closing.node, 'rPr').map(n => [n.attrs.sz, n.attrs.b])).toEqual([['3200', '1'], ['1280', '0']]);
+});
+
+it('breaks a narrow title within one paragraph and reduces only supporting text above a logo', async () => {
+  const donor = await fixture();
+  const path = slidePath(1);
+  donor.file(path, (await xml(donor, path)).replace('cx="10972800"', 'cx="4572000"')
+    .replace('y="2743200"', 'y="1595120"'));
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor));
+  expect(result.level).toBe(3);
+  const [title, logo] = visibleSlides(await inspect(result.bytes))[0].shapes;
+  expect(title.y + title.cy).toBeLessThanOrEqual(logo.y);
+  const paragraphs = nodes(title.node, 'p');
+  expect(paragraphs).toHaveLength(3);
+  expect(nodes(paragraphs[1], 'br')).toHaveLength(1);
+  expect(nodes(paragraphs[1], 't').map(n => n.text)).toEqual(['새해 달라지는', '노동관계법령']);
+  expect(nodes(paragraphs[1], 'rPr').every(r => r.attrs.sz === '3200' && r.attrs.b === '1')).toBe(true);
+  expect(+nodes(paragraphs[0], 'rPr')[0].attrs.sz).toBeLessThan(1280);
+  expect(+nodes(paragraphs[2], 'rPr')[0].attrs.sz).toBeLessThan(1120);
+});
+
+it('keeps a closing slide without a title free of generated text', async () => {
+  const donor = await fixture();
+  donor.file(slidePath(5), (await xml(donor, slidePath(5))).replace(/<p:sp>[\s\S]*?<\/p:sp>/, ''));
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor));
+  expect(result.level).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  const last = zip.file(/^ppt\/slides\/slide\d+\.xml$/).length;
+  expect(await xml(zip, slidePath(last))).not.toMatch(/감사합니다|yellowenvelope/);
+});
 
 it.each(['layout', 'theme', 'portrait'])('R1 falls back for a non-cloneable template (%s)', async kind => {
   const donor = await fixture();
