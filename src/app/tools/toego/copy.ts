@@ -136,7 +136,7 @@ export const WHAT_WE_CATCH: { key: keyof typeof CHECK_LABELS; title: string; bod
     key: 'prose',
     title: '문체 상투어',
     body: '「정보에 입각한 판단」「단단한 토대」처럼 번역투와 비유가 섞인 상투어를 공개 사전에서 찾습니다. 문맥에 따라 그대로 둘 수도 있어 모두 「문맥 확인」으로 표시하고 고칠 방향을 함께 적습니다.',
-    source: 'im-not-ai 사전 v1.3 전 115항목(MIT 라이선스). 일부 항목은 법률·컨설팅·강의안에서만 봅니다.',
+    source: 'im-not-ai 사전 145항목(v1.3 전 115항목과 v1.5 30항목, MIT 라이선스). 일부 항목은 법률·컨설팅·강의안에서만 봅니다.',
   },
   {
     key: 'spacing',

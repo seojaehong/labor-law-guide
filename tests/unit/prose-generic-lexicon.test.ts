@@ -1,4 +1,4 @@
-// 퇴고 범용 팩 — im-not-ai lexicon v1.3 전 115항목 흡수(장르 판정·좁힌 식·물러서기).
+// 퇴고 범용 팩 — im-not-ai lexicon v1.3 전 115항목 + v1.5(2b38e63) ISS·WEB 30항목 흡수(장르 판정·좁힌 식·물러서기).
 // 예문은 상류가 만든 합성 문장만 쓴다(tests/fixtures/prose/imnotai-lexicon-examples.json, MIT). 실제 사건 글·비공개 팩 규칙 없음.
 import { describe, expect, it } from 'vitest';
 import { checkProse, compilePack, GENERIC_PACK, GENRES, validatePack } from '../../tools/k-labor/lib/prose/check.mjs';
@@ -15,8 +15,8 @@ const runsIn = (r: Rule) => (r.genres ?? GENRES).find((g) => !(r.skipGenres ?? [
 const B = (s: string, r: Rule, genre: string) => checkProse(s, { packs: [one(r)], genre }).counts.B;
 
 describe('범용 팩 모양', () => {
-  it('상류 115항목을 하나씩 — 전부 B, 규칙 id 는 gen-<상류 id>, 팩 검증·컴파일 오류 0', () => {
-    expect(RULES).toHaveLength(115);
+  it('상류 145항목(v1.3 115 + v1.5 30)을 하나씩 — 전부 B, 규칙 id 는 gen-<상류 id>, 팩 검증·컴파일 오류 0', () => {
+    expect(RULES).toHaveLength(145);
     expect(new Set(RULES.map((r) => r.src))).toEqual(new Set(Object.keys(ENTRIES)));
     for (const r of RULES) {
       expect(r.id).toBe(`gen-${r.src}`);
