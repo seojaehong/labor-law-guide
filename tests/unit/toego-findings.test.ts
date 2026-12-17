@@ -66,3 +66,14 @@ it('#36 separates fact review narration from other sections', () => {
   expect(prose(text).map((h: { line: number }) => h.line)).toEqual([3, 4, 5]);
   expect(prose(sample, 'general')).toEqual([]);
 });
+
+it('#37 requires a disciplinary title before suggesting a role change', () => {
+  for (const title of ['# 징계양정 검토서', '징계 검토서']) {
+    expect(prose('\n' + title + '\n피신고인은 출석함.')).toMatchObject([
+      { line: 3, grade: 'B', word: '피신고인', fix: '대상자' },
+    ]);
+  }
+  expect(prose('# 조사 보고서\n## 징계 검토\n피신고인이 출석함.')).toEqual([]);
+  expect(prose('징계 여부를 검토함.\n피신고인이 출석함.')).toEqual([]);
+  expect(prose('피신고인은 징계를 받음.')).toEqual([]);
+});
