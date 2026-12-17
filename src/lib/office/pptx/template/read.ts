@@ -110,7 +110,19 @@ export async function inspect(bytes: Uint8Array) {
   const masters = child(doc, 'sldMasterIdLst')?.children.filter(n => local(n) === 'sldMasterId') ?? [];
   if (!masters.length) throw new TemplateError('슬라이드 마스터가 없습니다.');
   const presentationRels = relationships(parts, presentation);
-  const masterPath = resolve(presentation, requiredRel(presentationRels, 'slideMaster', masters[0].attrs['r:id']));
+  const chains = (child(doc, 'sldIdLst')?.children ?? []).filter(n => local(n) === 'sldId').map(id => {
+    const path = resolve(presentation, requiredRel(presentationRels, 'slide', id.attrs['r:id']));
+    const layout = resolve(path, requiredRel(relationships(parts, path), 'slideLayout'));
+    const master = resolve(layout, requiredRel(relationships(parts, layout), 'slideMaster'));
+    return { path, layout, master };
+  });
+  // The fallback installs just one layout. Measure the same one it will display.
+  const usage = new Map<string, number>();
+  for (const { layout } of chains.length > 2 ? chains.slice(1, -1) : chains) {
+    usage.set(layout, (usage.get(layout) ?? 0) + 1);
+  }
+  const primary = [...chains].sort((a, b) => (usage.get(b.layout) ?? 0) - (usage.get(a.layout) ?? 0))[0];
+  const masterPath = primary?.master ?? resolve(presentation, requiredRel(presentationRels, 'slideMaster', masters[0].attrs['r:id']));
   const master = part(parts, masterPath, 'sldMaster');
   const rels = relationships(parts, masterPath);
   const themePath = resolve(masterPath, requiredRel(rels, 'theme'));
@@ -132,20 +144,17 @@ export async function inspect(bytes: Uint8Array) {
     const name = child(xml, 'cSld')?.attrs.name || xml.attrs.matchingName || '';
     const type = xml.attrs.type || 'cust';
     const items = boxes(xml);
-    shapes.push(...items);
     const titleBox = items.find(s => s.role === 'title')?.box ??
       (child(child(xml, 'cSld'), 'spTree')?.children.some(s => child(child(child(s, 'nvSpPr'), 'nvPr'), 'ph')?.attrs.type === 'title')
         ? masterTitle : undefined);
     return { path, xml, rel, info: { name, type, titleBox } };
   });
-  const slidePaths = new Set<string>();
-  for (const id of child(doc, 'sldIdLst')?.children ?? []) {
-    if (local(id) !== 'sldId') continue;
-    slidePaths.add(resolve(presentation, requiredRel(presentationRels, 'slide', id.attrs['r:id'])));
-  }
-  const slides = [...slidePaths];
+  const slides = [...new Set(chains.map(s => s.path))];
   const { decor, coverDecor, closingDecor } = findDecor(parts, slides, size);
-  const selected = layouts.find(l => l.info.type === 'blank') ?? layouts.find(l => l.info.type === 'titleOnly') ?? layouts[0];
+  const selected = layouts.find(l => l.path === primary?.layout) ?? layouts.find(l => l.info.type === 'blank') ??
+    layouts.find(l => l.info.type === 'titleOnly') ?? layouts[0];
+  if (['0', 'false'].includes(selected.xml.attrs.showMasterSp)) shapes.length = 0;
+  shapes.push(...boxes(selected.xml));
   const solid = (node: Element) => {
     const bg = child(child(node, 'cSld'), 'bg');
     if (child(child(bg, 'bgPr'), 'solidFill') || child(bg, 'bgRef')) {
@@ -162,7 +171,7 @@ export async function inspect(bytes: Uint8Array) {
   const winner = [...counts].sort((a, b) => b[1] - a[1])[0];
   if (winner && winner[1] >= 2 && winner[1] * 2 >= body.length) background = winner[0];
   for (const { info } of decor) shapes.push({ role: '', box: info });
-  // Reserve edge bands across all layouts. Ignore full-page art and central content.
+  // Ignore full-page art and central content.
   let safeTop = 0;
   let safeBottom = 0;
   for (const { role, box: { x, y, cx, cy } } of shapes) {
@@ -178,8 +187,10 @@ export async function inspect(bytes: Uint8Array) {
     layouts: layouts.map(item => item.info),
     decor: decor.map(c => c.info), coverDecor: coverDecor.map(c => c.info), closingDecor: closingDecor.map(c => c.info),
   };
-  return { info, parts, masterPath, master, themePath, themeXml, layouts, decor, coverDecor, closingDecor };
+  return { info, parts, chains, selected, masterPath, master, themePath, themeXml, layouts, decor, coverDecor, closingDecor };
 }
+
+export type Source = Awaited<ReturnType<typeof inspect>>;
 
 export async function readTemplate(bytes: Uint8Array): Promise<TemplateRead> {
   try {

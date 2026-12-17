@@ -1,15 +1,28 @@
 import { DECK_FONT, makeCompanyDeck, type NewYearDeckModel, type NewYearOptions } from './newyear';
-import { applyTemplate, paletteFromTemplate, readTemplate } from './template';
+import { cloneAnnualDeck } from './newyear-clone';
+import { applyTemplate, paletteFromTemplate } from './template';
+import { inspect, type Source } from './template/read';
 
 export async function makeNewYearPptxWithTemplate(
   model: NewYearDeckModel,
   opts: Omit<NewYearOptions, 'palette' | 'safe' | 'artwork' | 'style'>,
   templateBytes: Uint8Array,
-): Promise<{ bytes: Uint8Array; warnings: string[]; level: 0 | 1 | 2 }> {
-  const info = await readTemplate(templateBytes);
-  if (!info.ok) {
+): Promise<{ bytes: Uint8Array; warnings: string[]; level: 0 | 1 | 2 | 3 }> {
+  let source: Source;
+  try {
+    source = await inspect(templateBytes);
+  } catch (error) {
     const deck = await makeCompanyDeck(model, opts);
-    return { bytes: deck.bytes, warnings: [info.reason, ...deck.warnings], level: 0 };
+    return { bytes: deck.bytes, warnings: [error instanceof Error ? error.message : String(error), ...deck.warnings], level: 0 };
+  }
+  const { info } = source;
+  if (Math.abs(info.size.cx / info.size.cy - 16 / 9) < 0.001) {
+    try {
+      return await cloneAnnualDeck(source, model, opts);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      info.notes.push('회사 장표 복제에 실패해 기존 방식으로 적용했습니다. ' + reason);
+    }
   }
   // Only LAYOUT_WIDE can receive the original, unscaled master.
   const fits = info.size.cx === 12192000 && info.size.cy === 6858000;

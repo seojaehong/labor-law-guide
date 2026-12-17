@@ -207,7 +207,7 @@ export async function applyTemplate(deckBytes: Uint8Array, templateBytes: Uint8A
   }
   const warnings: string[] = [];
   const named = opts.layout && opts.layout !== 'auto';
-  let index = named ? layouts.findIndex(l => l.name === opts.layout) : -1;
+  let index = named ? layouts.findIndex(l => l.name === opts.layout) : source.layouts.indexOf(source.selected);
   if (named && index < 0) warnings.push('지정한 레이아웃이 없어 자동으로 선택했습니다.');
   if (index < 0) index = layouts.findIndex(l => l.type === 'blank');
   if (index < 0) index = layouts.findIndex(l => l.type === 'titleOnly');

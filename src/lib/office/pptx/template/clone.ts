@@ -1,0 +1,199 @@
+import JSZip from 'jszip';
+import { child, element, local, parse, part, presentation, relationships, relPath, relType, resolve,
+  serialize, TemplateError, type Element } from './package';
+import { imageTypes } from './decor';
+import { treeOf, type Frame, type SlotText } from './roles';
+import type { Source } from './read';
+
+export interface ClonePage { frame: Frame; text: SlotText }
+const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const mime = 'application/vnd.openxmlformats-officedocument.';
+const rels = () => element('Relationships', { xmlns: 'http://schemas.openxmlformats.org/package/2006/relationships' });
+function connect(links: Element, kind: string, Target: string) {
+  const Id = 'rId' + (links.children.length + 1);
+  const link = element('Relationship', { Id, Type: ns + '/' + kind, Target });
+  if (kind === 'hyperlink') link.attrs.TargetMode = 'External';
+  links.children.push(link);
+  return Id;
+}
+
+function replaceText(shape: Element, text: string) {
+  const body = child(shape, 'txBody')!;
+  const p = body.children.find(n => local(n) === 'p' && (child(n, 'r') || child(n, 'fld')));
+  const run = child(p, 'r') ?? child(p, 'fld');
+  const t = child(run, 't');
+  if (!p || !run || !t) throw new TemplateError('제목의 원래 글자 서식을 찾지 못했습니다.');
+  body.children = body.children.filter(n => local(n) !== 'p' || n === p);
+  p.children = p.children.filter(n => ['pPr', 'endParaRPr'].includes(local(n)) || n === run);
+  t.text = text;
+}
+
+function copySlide({ frame, text }: ClonePage) {
+  function copy(node: Element): Element | undefined {
+    const kind = local(node);
+    if (['sp', 'pic', 'cxnSp'].includes(kind)) {
+      const slot = frame.slots.get(node);
+      if (!slot && !frame.keep.has(node)) return;
+      const clone = structuredClone(node);
+      if (slot) {
+        if (!text[slot]) return;
+        replaceText(clone, text[slot]);
+      }
+      return clone;
+    }
+    if (!['spTree', 'grpSp', 'nvGrpSpPr', 'grpSpPr'].includes(kind)) return;
+    if (kind === 'nvGrpSpPr' || kind === 'grpSpPr') return structuredClone(node);
+    const children = node.children.map(copy).filter((n): n is Element => !!n);
+    if (kind === 'grpSp' && children.length <= 2) return;
+    return { ...node, children };
+  }
+  const original = frame.slide.xml;
+  const slide = element(original.name, { ...original.attrs });
+  delete slide.attrs.show;
+  const common = element('p:cSld');
+  const bg = child(child(original, 'cSld'), 'bg');
+  if (bg) common.children.push(structuredClone(bg));
+  common.children.push(copy(treeOf(original))!);
+  slide.children.push(common);
+  const map = child(original, 'clrMapOvr');
+  if (map) slide.children.push(structuredClone(map));
+  return slide;
+}
+
+function visit(node: Element, fn: (n: Element) => void) {
+  fn(node);
+  node.children.forEach(c => visit(c, fn));
+}
+
+// Build a new package from the displayed parts only. IDs belong to their owning part.
+export async function assemble(source: Source, pages: ClonePage[], content: JSZip) {
+  const zip = new JSZip();
+  const types = element('Types', { xmlns: 'http://schemas.openxmlformats.org/package/2006/content-types' });
+  types.children.push(element('Default', { Extension: 'rels', ContentType: 'application/vnd.openxmlformats-package.relationships+xml' }),
+    element('Default', { Extension: 'xml', ContentType: 'application/xml' }));
+  const root = rels();
+  connect(root, 'officeDocument', presentation);
+  zip.file('_rels/.rels', serialize(root));
+  const doc = part(source.parts, presentation, 'presentation');
+  const links = rels();
+  const masters = element('p:sldMasterIdLst'), slides = element('p:sldIdLst');
+  doc.children = [masters, slides, ...doc.children.filter(n => ['sldSz', 'notesSz', 'defaultTextStyle'].includes(local(n)))];
+  delete doc.attrs.embedTrueTypeFonts;
+  delete doc.attrs.firstSlideNum;
+  function override(path: string, ContentType: string) {
+    types.children.push(element('Override', { PartName: '/' + path, ContentType }));
+  }
+  function write(path: string, node: Element, kind: string, links: Element) {
+    zip.file(path, serialize(node));
+    if (links.children.length) zip.file(relPath(path), serialize(links));
+    override(path, mime + (kind === 'theme' ? kind : 'presentationml.' + kind) + '+xml');
+  }
+
+  function artwork(path: string, node: Element, links: Element) {
+    const images = new Map(relationships(source.parts, path).filter(r => relType(r) === 'image')
+      .map(r => [r.attrs.Id, resolve(path, r)]));
+    const ids = new Map<string, string>();
+    visit(node, n => {
+      // An alpha-zero outline can hide the entire glyph in Impress. Preserve the
+      // visible run fill, font and size, spelling the invisible line as noFill.
+      if (local(n) === 'rPr') {
+        const line = child(n, 'ln');
+        if (line && child(child(line, 'solidFill')?.children[0], 'alpha')?.attrs.val === '0') {
+          line.children = [element('a:noFill')];
+        }
+      }
+      n.children = n.children.filter(c => !['hlinkClick', 'hlinkHover', 'hlinkMouseOver', 'custDataLst',
+        'timing', 'transition', 'control', 'oleObj', 'graphicFrame', 'stCxn', 'endCxn'].includes(local(c)) &&
+        // imgProps references the original editing layer, not the rendered picture.
+        !(local(c) === 'ext' && (child(c, 'creationId') || child(c, 'imgProps'))));
+      if (local(n) === 'cNvPr') {
+        delete n.attrs.descr;
+        delete n.attrs.title;
+      }
+      for (const key of Object.keys(n.attrs).filter(k => k.startsWith('r:'))) {
+        if (local(n) === 'sldLayoutId') continue;
+        const target = images.get(n.attrs[key]);
+        const data = target && source.parts.get(target);
+        const type = target && imageTypes.get(target.split('.').pop()!.toLowerCase());
+        if (!target || !data || !type || !/^ppt\/media\/[^/]+$/.test(target)) {
+          throw new TemplateError('회사 장표의 그림 연결을 복원할 수 없습니다.');
+        }
+        if (!zip.file(target)) {
+          zip.file(target, data, { compression: 'STORE' });
+          override(target, 'image/' + type);
+        }
+        if (!ids.has(target)) ids.set(target, connect(links, 'image', target.replace('ppt/', '../')));
+        n.attrs[key] = ids.get(target)!;
+      }
+    });
+  }
+
+  let nextId = 2147483648;
+  for (const master of new Set(pages.map(p => p.frame.slide.master))) {
+    const masterXml = part(source.parts, master, 'sldMaster');
+    const masterLinks = rels();
+    masters.children.push(element('p:sldMasterId', { id: String(nextId++),
+      'r:id': connect(links, 'slideMaster', master.slice(4)) }));
+    const list = child(masterXml, 'sldLayoutIdLst')!;
+    list.children = [];
+    const layouts = pages.map(p => p.frame.slide).filter(s => s.master === master).map(s => s.layout);
+    for (const layout of new Set(layouts)) {
+      const xml = part(source.parts, layout, 'sldLayout');
+      const layoutLinks = rels();
+      connect(layoutLinks, 'slideMaster', '../' + master.slice(4));
+      artwork(layout, xml, layoutLinks);
+      write(layout, xml, 'slideLayout', layoutLinks);
+      list.children.push(element('p:sldLayoutId', { id: String(nextId++),
+        'r:id': connect(masterLinks, 'slideLayout', '../' + layout.slice(4)) }));
+    }
+    const theme = resolve(master, relationships(source.parts, master).find(r => relType(r) === 'theme')!);
+    connect(masterLinks, 'theme', '../' + theme.slice(4));
+    if (!zip.file(theme)) {
+      const xml = part(source.parts, theme, 'theme');
+      const themeLinks = rels();
+      artwork(theme, xml, themeLinks);
+      write(theme, xml, 'theme', themeLinks);
+    }
+    artwork(master, masterXml, masterLinks);
+    write(master, masterXml, 'slideMaster', masterLinks);
+  }
+  for (const [i, page] of pages.entries()) {
+    const path = 'ppt/slides/slide' + (i + 1) + '.xml';
+    const xml = copySlide(page);
+    const slideLinks = rels();
+    connect(slideLinks, 'slideLayout', '../' + page.frame.slide.layout.slice(4));
+    artwork(page.frame.slide.path, xml, slideLinks);
+    const tree = treeOf(xml);
+    const ids = new Set<number>();
+    visit(tree, n => {
+      if (local(n) !== 'cNvPr') return;
+      const id = +n.attrs.id;
+      if (!Number.isSafeInteger(id) || ids.has(id)) throw new TemplateError('원본 도형 번호가 중복되거나 잘못되었습니다.');
+      ids.add(id);
+    });
+    let id = Math.max(1, ...ids);
+    const body = parse(await content.file(path)!.async('string'), 'sld');
+    const urls = parse(await content.file(relPath(path))!.async('string'), 'Relationships').children
+      .filter(r => relType(r) === 'hyperlink' && r.attrs.TargetMode === 'External');
+    for (const shape of treeOf(body).children.filter(n => ['sp', 'cxnSp'].includes(local(n)))) {
+      visit(shape, n => {
+        if (local(n) === 'cNvPr') {
+          n.attrs.id = String(++id);
+          // PptxGenJS emits both a shape and a run link. Keep the editable run link.
+          n.children = n.children.filter(c => local(c) !== 'hlinkClick');
+        }
+        if (local(n) === 'hlinkClick') {
+          const link = urls.find(r => r.attrs.Id === n.attrs['r:id']);
+          if (!link) throw new TemplateError('본문 링크를 연결할 수 없습니다.');
+          n.attrs['r:id'] = connect(slideLinks, 'hyperlink', link.attrs.Target);
+        }
+      });
+      tree.children.push(shape);
+    }
+    write(path, xml, 'slide', slideLinks);
+    slides.children.push(element('p:sldId', { id: String(256 + i), 'r:id': connect(links, 'slide', path.slice(4)) }));
+  }
+  write(presentation, doc, 'presentation.main', links);
+  zip.file('[Content_Types].xml', serialize(types));
+  return zip;
+}

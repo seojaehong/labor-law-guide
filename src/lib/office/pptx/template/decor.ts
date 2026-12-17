@@ -88,9 +88,11 @@ export function hasDesign(root: Element): boolean {
 }
 
 // Flatten ordinary groups so that their text and non-visual metadata never travel with a logo.
-function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, project = (b: TitleBox) => b) {
+export function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, project = (b: TitleBox) => b,
+  includePlaceholders = false) {
   for (const shape of tree.children) {
-    if (!visible(shape)) continue;
+    if (!visible(shape) && (!includePlaceholders ||
+      ['1', 'true'].includes(child(shape.children[0], 'cNvPr')?.attrs.hidden ?? ''))) continue;
     const group = local(shape) === 'grpSp';
     const xf = child(child(shape, group ? 'grpSpPr' : 'spPr'), 'xfrm');
     const box = bounds(xf);
@@ -106,7 +108,7 @@ function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, pro
     walk(shape, visit, b => project({
       x: box.x + Math.round((b.x - +off.x) * sx), y: box.y + Math.round((b.y - +off.y) * sy),
       cx: Math.round(b.cx * sx), cy: Math.round(b.cy * sy),
-    }));
+    }), includePlaceholders);
   }
 }
 

@@ -62,7 +62,7 @@ export function rateDelta(previous: string | null, current: string | null): stri
   return `${delta < 0 ? '−' : delta > 0 ? '+' : ''}${amount}${a[3] === '%' ? '%p' : '원'}`;
 }
 
-async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['fonts']>) {
+export async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['fonts']>) {
   const pres = 'ppt/presentation.xml';
   const rels = 'ppt/_rels/presentation.xml.rels';
   const types = '[Content_Types].xml';
