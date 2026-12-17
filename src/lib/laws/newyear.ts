@@ -16,13 +16,15 @@ export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
         warnings.push(`${date} ${key} (${label}) 값이 없습니다.`);
         return null;
       }
-      return format === 'won'
+      const display = format === 'won'
         ? `${rate.value.toLocaleString('ko-KR')}원`
         : `${rate.value * 2 / 10_000}%`;
+      return { display, basis: rate.basis };
     };
-    const previous = read(year - 1);
-    const current = read(year);
-    return previous || current ? [{ label, note, previous, current }] : [];
+    const previous = read(year - 1)?.display ?? null;
+    const rate = read(year);
+    const current = rate?.display ?? null;
+    return previous || current ? [{ label, note, previous, current, basis: rate?.basis }] : [];
   });
 
   const byId = new Map(index.events.map(e => [e.id, e]));
