@@ -56,7 +56,7 @@ export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[
   });
 }
 
-type Slot = 'title' | 'band' | 'header' | 'page' | 'marker' | 'year' | 'meta';
+type Slot = 'title' | 'band' | 'header' | 'page' | 'marker';
 export type Frame = { slide: Slide; keep: Set<Element>; slots: Map<Element, Slot> };
 const biggest = (a: Shape, b: Shape) => b.pt - a.pt || b.cx - a.cx;
 
@@ -70,19 +70,13 @@ function bookend(slide: Slide, fixed: Set<string>, cover: boolean) {
     }
     return true;
   }).sort(biggest);
-  const year = texts.find(s => /^\d{4}년?$/.test(s.text));
-  if (year && cover) slots.set(year.node, 'year');
-  const [title, band, meta] = texts.filter(t => t !== year);
+  const title = texts.find(s => !/^\d{4}년?$/.test(s.text));
   if (title) slots.set(title.node, 'title');
-  if (band && cover) slots.set(band.node, 'band');
-  if (meta && meta.cx > 3500000) slots.set(meta.node, 'meta');
   if (cover && !title) throw new TemplateError('표지 제목을 찾지 못했습니다.');
-  return { slide, keep, slots, splitTitle: !!band && title.pt === band.pt };
+  return { slide, keep, slots };
 }
 
-// Trim each intersecting obstacle on the side which leaves the largest usable rectangle.
-function safeBox(source: Source, frame: Frame, title: Shape): TitleBox {
-  const { cx, cy } = source.info.size;
+export function frameObstacles(source: Source, frame: Frame) {
   const obstacles: TitleBox[] = frame.slide.shapes.filter(s => frame.keep.has(s.node) || frame.slots.has(s.node));
   const layout = part(source.parts, frame.slide.layout, 'sldLayout');
   const master = part(source.parts, frame.slide.master, 'sldMaster');
@@ -90,6 +84,13 @@ function safeBox(source: Source, frame: Frame, title: Shape): TitleBox {
   for (const doc of [layout, ...(visible(layout) && visible(frame.slide.xml) ? [master] : [])]) {
     walk(treeOf(doc), (_, box) => obstacles.push(box));
   }
+  return obstacles;
+}
+
+// Trim each intersecting obstacle on the side which leaves the largest usable rectangle.
+function safeBox(source: Source, frame: Frame, title: Shape): TitleBox {
+  const { cx, cy } = source.info.size;
+  const obstacles = frameObstacles(source, frame);
   const rule = obstacles.find(b => b.cx >= cx * 0.9 && b.cy < cy * 0.01 && b.x > 0);
   const left = rule?.x ?? Math.max(title.x, cx * 0.02);
   const right = rule ? rule.x + rule.cx : cx - left;

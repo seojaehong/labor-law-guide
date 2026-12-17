@@ -38,13 +38,8 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   const url = SITE_URL + '/laws/' + year;
   const meta = '법제처 원문 기준 · ' + checked + ' 확인';
   const count = '핵심 개정 ' + model.items.length + '건';
-  const hasYear = [...cover.slots.values()].includes('year');
-  const { splitTitle } = cover;
-  pages.push({ frame: cover, text: {
-    year: String(year), title: (hasYear ? '' : year + '년 ') +
-      (splitTitle ? '새해 달라지는' : '새해 달라지는\n노동관계법령'),
-    band: splitTitle ? '노동관계법령' : count, meta,
-  } });
+  pages.push({ frame: cover, text: { title: '새해 달라지는\n노동관계법령' },
+    bookend: { year: String(year), subtitle: meta } });
   pptx.addSlide();
 
   // All flow calculations are in points. Only the PptxGenJS boundary uses inches.
@@ -352,7 +347,8 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     { label: '원문 확인', value: '법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.' },
     { label: '일의무늬', value: url, link: url },
   ], 'Ⅳ');
-  pages.push({ frame: closing, text: { title: '감사합니다', meta: url } });
+  pages.push({ frame: closing, text: { title: '감사합니다' },
+    bookend: { subtitle: `yellowenvelope.kr/laws/${year}` } });
   pptx.addSlide();
 
   const content = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
