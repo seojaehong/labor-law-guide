@@ -11,6 +11,7 @@ import type { AnnualFont, NewYearDeckModel, NewYearStyle } from '@/lib/office/pp
 import type { TemplatePreview } from '@/lib/office/pptx/newyear-template';
 import TemplatePicker from './TemplatePicker';
 import SubscribeButton from '../SubscribeButton';
+import AiPromptPanel from './AiPromptPanel';
 
 const styles = {
   report: '보고서형', toss: '카드형', consulting: '컨설팅형', blue: '공공 보고서형(블루)',
@@ -254,6 +255,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
           onCancel={closePicker} onMake={(choice, phrases, manual) => downloadPpt(choice, phrases, manual ? 'manual' : 'auto')}
           onDefault={() => downloadPpt(undefined, undefined, 'default')}
           onDecor={phrases => downloadPpt(undefined, phrases, 'decor')} />}
+        <AiPromptPanel year={year} checked={checked} model={model} />
         <div className="ny-areas" role="group" aria-label="분야">
           <button className="lr-chip" aria-pressed={!selected} onClick={() => choose()}>전체</button>
           {areas.map(a => (
