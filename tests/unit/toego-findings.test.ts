@@ -97,3 +97,10 @@ it('#40 warns about abstract legal references but allows descriptions', () => {
   ]);
   expect(prose(text, 'general')).toEqual([]);
 });
+
+it('#41 asks for the content behind numbered references', () => {
+  const text = '앞의 두 사정이 중요하다.\n위 세 가지가 확인되었다.\n두 사정이 있다.\n위 표에 기재한 시간과 장소가 중요하다.';
+  expect(prose(text)).toMatchObject([
+    { line: 1, grade: 'B', rule: 'review-41' }, { line: 2, grade: 'B', rule: 'review-41' },
+  ]);
+});
