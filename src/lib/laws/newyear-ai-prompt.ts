@@ -31,7 +31,8 @@ function slot(label: string, value?: string) {
 }
 
 export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, model }: PromptSource, company: CompanyInfo = {}) {
-  const { rates, items } = model;
+  const { items } = model;
+  const rates = model.rates.filter(rate => rate.current);
   const instructions = {
     client: {
       make: `노무법인이 고객사에 보내는 「${year}년 달라지는 노동관계법령 안내」를 작성하세요. [우리 회사]는 안내를 받는 고객사입니다. 인사말 두 줄로 시작해 귀사에 해당하는 개정을 시행일 순으로 정리하고, 확인이 필요한 개정은 무엇을 확인해야 하는지 따로 적으세요. 문의처로 마무리하고 해당하지 않는 항목은 맨 끝 「참고」에 제목만 적으세요. 보내는 곳 정보가 비어 있으면 빈칸으로 남기세요.`,
@@ -46,11 +47,10 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
       file: 'Word(.docx) 파일 한 부. 장마다 제목·핵심 3줄·발표 메모 순으로 구성하고, 발표 메모는 소리 내어 읽기 좋은 문장으로 쓰세요.',
     },
     checklist: {
-      make: '우리 회사가 시행일 전까지 준비할 일을 한 행에 하나씩 적은 점검표를 만드세요. 담당과 완료 칸은 비워 두세요.',
-      file: 'Excel(.xlsx) 파일 한 부. 시트 한 장에 할 일·근거 개정·시행일·기한·담당·완료 열을 만들고 시행일 순으로 정렬하세요.',
+      make: '우리 회사가 할 일을 한 행에 하나씩 적은 점검표를 만드세요. 시행일을 임의로 기한으로 쓰지 마세요. [확인된 사실]에 법정 기한이 명시되지 않으면 해당 칸은 빈칸으로 두세요. 담당과 완료 칸도 비워 두세요.',
+      file: 'Excel(.xlsx) 파일 한 부. 시트 한 장에 적용 여부·할 일·시행일·법정 기한·근거·원문 링크·담당·완료 열을 만들고 시행일 순으로 정렬하세요.',
     },
   }[target];
-  const guide = presentationGuide(target, year);
   return [
     '★ 결과물은 파일입니다. 파일 만들기(코드 실행·파일 생성) 기능을 사용해 [파일 형식]대로 내려받을 수 있는 파일을 먼저 만드세요. 채팅에는 파일 링크와 3줄 요약만 적으세요.',
     '당신은 회사의 인사·노무 업무를 돕는 비서입니다.',
@@ -66,7 +66,7 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
     instructions.make,
     '',
     '[지켜 주세요]',
-    '1. [확인된 사실]에 없는 법령 내용·금액·시행일·기한·적용 기준을 덧붙이지 마세요. 모르는 것은 「원문 확인 필요」라고 쓰고 해당 원문 링크를 안내하세요.',
+    '1. [확인된 사실]에 없는 법령 내용·금액·시행일·기한·적용 기준을 덧붙이지 마세요. 빈칸으로 두도록 한 항목 외에 모르는 것은 「원문 확인 필요」라고 쓰고 해당 원문 링크를 안내하세요.',
     '2. 업종·인원·공사금액 등에 따라 적용이 달라지면 「해당 / 해당 아님 / 확인 필요」로 구분하고 근거를 한 줄 적으세요. 판단에 필요한 회사 정보가 비어 있거나 세부 기준이 확정 전이면 「확인 필요」로 두세요.',
     '3. 본문 항목마다 근거 법령과 원문 링크를 [확인된 사실]에 적힌 그대로 붙이세요. 법률 용어는 괄호 안에 쉬운 뜻을 적으세요.',
     '4. 회사가 법을 어겼는지 단정하지 말고 전문가 확인을 권하세요.',
@@ -79,13 +79,13 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
     '',
     '[확인된 사실]',
     ...(rates.length ? ['■ 바뀌는 숫자', ...rates.flatMap(rate => [
-      `- ${rate.label}: ${rate.previous ?? '—'} → ${rate.current ?? '—'} · ${year}. 1. 1.부터${rate.note ? ` (${rate.note})` : ''}`,
-      ...(rate.basis ? [`  근거: ${rate.basis}`] : []),
+      `- ${rate.label}: ${rate.previous ? `${rate.previous} → ` : ''}${rate.current} · ${year}. 1. 1.부터${rate.note ? ` (${rate.note})` : ''}`,
+      ...(rate.previousBasis ? [`  ${year - 1}년 근거: ${rate.previousBasis}`] : []),
+      ...(rate.basis ? [`  ${year}년 근거: ${rate.basis}`] : []),
     ]), ''] : []),
     `■ 핵심 개정 ${items.length}건`,
     copyNewYear(items),
     '',
     `출처: 일의무늬 ${sourceUrl(year)} · 법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.`,
-    ...(guide ? ['', `[사용자 안내 · 파일에 넣지 마세요] ${guide}`] : []),
   ].join('\n');
 }

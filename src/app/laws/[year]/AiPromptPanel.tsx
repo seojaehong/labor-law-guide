@@ -19,11 +19,16 @@ const fields = [
 export default function AiPromptPanel(source: PromptSource) {
   const active = useNewYearPromo();
   const [target, setTarget] = useState<PromptTarget>('client');
-  const [company, setCompany] = useState<CompanyInfo>({});
+  const [client, setClient] = useState<CompanyInfo>({});
+  const [internal, setInternal] = useState<CompanyInfo>({});
   const [result, setResult] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
 
   if (!active || source.year !== NEWYEAR_PROMO.year || !source.model.items.length) return null;
   const guide = presentationGuide(target, source.year);
+  const company = target === 'client' ? client : internal;
+  const setCompany = target === 'client' ? setClient : setInternal;
+  const summary = [company.industry?.trim(), company.headcount?.trim()].filter(Boolean).join(' · ')
+    || (company.rules?.trim() ? '기존 규정·관행' : '');
 
   async function copy() {
     setResult('copying');
@@ -54,10 +59,11 @@ export default function AiPromptPanel(source: PromptSource) {
         ))}
       </fieldset>
       <details className="group my-2">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded text-sm font-medium">
+        <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-1.5 rounded text-sm font-medium">
           {target === 'client' ? '고객사' : '우리 회사'} 정보 입력
           <span className="text-[var(--lr-body)]">(선택)</span>
           <ChevronDown size={16} aria-hidden className="group-open:rotate-180" />
+          {summary && <span className="wrap-anywhere text-[var(--lr-link-deep)] group-open:hidden">{summary} 입력됨</span>}
         </summary>
         <div className="grid gap-3 pb-3 sm:grid-cols-[1fr_1fr_1.5fr]">
           {fields.map(({ key, label, example }) => (
@@ -65,20 +71,22 @@ export default function AiPromptPanel(source: PromptSource) {
               {label}
               <input type="text" value={company[key] ?? ''} placeholder={example} autoComplete="off"
                 disabled={result === 'copying'} maxLength={key === 'rules' ? 200 : 60}
-                className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-[var(--lr-hair)] px-3 text-base font-normal focus:border-[var(--lr-link)] focus:ring-2 focus:ring-[var(--lr-link)]/20"
+                className="mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-[var(--color-control-border)] px-3 text-base font-normal focus:border-[var(--lr-link)] focus:ring-2 focus:ring-[var(--lr-link)]/20"
                 onChange={event => { setCompany({ ...company, [key]: event.target.value }); setResult('idle'); }} />
             </label>
           ))}
         </div>
       </details>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-        <button type="button" className="lr-btn justify-center" onClick={copy} disabled={result === 'copying'}>
+        <button type="button" className="lr-btn justify-center disabled:cursor-wait! disabled:opacity-60" onClick={copy} disabled={result === 'copying'}>
           {result === 'copied' ? <Check size={16} aria-hidden /> : <ClipboardCopy size={16} aria-hidden />}
-          프롬프트 복사
+          {result === 'copying' ? '복사 중…' : '프롬프트 복사'}
         </button>
         <p role="status" className="text-sm">
           {result === 'copied' && <strong className="text-[var(--lr-link-deep)]">복사됨 · </strong>}
-          {result === 'error' ? '자동 복사가 안 돼요. 아래 글을 직접 복사해 주세요.' : 'ChatGPT·Claude·Gemini에 붙여 넣으세요.'}
+          {result === 'copying' && '프롬프트를 복사 중입니다.'}
+          {result === 'error' && '자동 복사가 안 돼요. 아래 글을 직접 복사해 주세요.'}
+          {(result === 'idle' || result === 'copied') && 'ChatGPT·Claude·Gemini에 붙여 넣으세요.'}
         </p>
       </div>
       {result === 'error' && (

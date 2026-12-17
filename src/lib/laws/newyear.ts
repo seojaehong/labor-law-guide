@@ -21,10 +21,11 @@ export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
         : `${rate.value * 2 / 10_000}%`;
       return { display, basis: rate.basis };
     };
-    const previous = read(year - 1)?.display ?? null;
+    const prior = read(year - 1);
+    const previous = prior?.display ?? null;
     const rate = read(year);
     const current = rate?.display ?? null;
-    return previous || current ? [{ label, note, previous, current, basis: rate?.basis }] : [];
+    return previous || current ? [{ label, note, previous, current, previousBasis: prior?.basis, basis: rate?.basis }] : [];
   });
 
   const byId = new Map(index.events.map(e => [e.id, e]));
