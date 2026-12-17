@@ -89,3 +89,11 @@ it('#39 warns once at the second standalone marker per paragraph', () => {
     { line: 1, word: '다만', grade: 'B' }, { line: 4, word: '다만', grade: 'B' },
   ]);
 });
+
+it('#40 warns about abstract legal references but allows descriptions', () => {
+  const text = '두 모습이므로 구분한다.\n유형 B의 모습은 다음과 같다.\n창밖의 모습은 흐릿하다.';
+  expect(prose(text)).toMatchObject([
+    { line: 1, grade: 'B', rule: 'review-40' }, { line: 2, grade: 'B', rule: 'review-40' },
+  ]);
+  expect(prose(text, 'general')).toEqual([]);
+});
