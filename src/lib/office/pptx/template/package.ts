@@ -23,16 +23,21 @@ function preflight(bytes: Uint8Array) {
   const count = u16(end + 10);
   let offset = u32(end + 16);
   if (count > 2000) throw new TemplateError('파일 안의 항목이 2,000개를 넘습니다.');
+  const sizes = new Map<string, number>();
+  const decoder = new TextDecoder();
   let total = 0;
   for (let i = 0; i < count; i++) {
     if (offset + 46 > end || u32(offset) !== 0x02014b50) throw new TemplateError(invalid);
     if (u16(offset + 8) & 1) throw new TemplateError(encrypted);
-    total += u32(offset + 24);
+    const size = u32(offset + 24);
+    const path = decoder.decode(bytes.subarray(offset + 46, offset + 46 + u16(offset + 28)));
+    sizes.set(path, size);
+    total += size;
     if (total > expanded) throw new TemplateError(tooLarge);
     offset += 46 + u16(offset + 28) + u16(offset + 30) + u16(offset + 32);
   }
   if (offset !== end) throw new TemplateError(invalid);
-  return count;
+  return { count, sizes };
 }
 
 // JSZip exposes internalStream on ZipObject at runtime but omits it from its typings.
@@ -69,7 +74,7 @@ function decode(data: Uint8Array) {
 
 export async function openTemplate(bytes: Uint8Array) {
   try {
-    const count = preflight(bytes);
+    const { count, sizes } = preflight(bytes);
     const zip = await JSZip.loadAsync(bytes);
     const entries = Object.values(zip.files);
     if (entries.length !== count) throw new TemplateError(invalid);
@@ -81,10 +86,15 @@ export async function openTemplate(bytes: Uint8Array) {
       if (/(^|\/)EncryptedPackage$/i.test(path)) throw new TemplateError(encrypted);
       if (entry.dir) continue;
       if (entry.unsafeOriginalName !== path || path.includes('\\')) throw new TemplateError(invalid);
-      const data = await inflate(entry, remaining);
+    }
+    async function load(path: string) {
+      const entry = zip.file(path);
+      if (!entry || parts.has(path)) return;
+      const data = await inflate(entry, Math.min(remaining, sizes.get(path) ?? remaining));
       remaining -= data.length;
       parts.set(path, data);
     }
+    await load('[Content_Types].xml');
     const types = part(parts, '[Content_Types].xml', 'Types');
     const names = new Set<string>();
     const extensions = new Set(['xml', 'rels', 'vml', 'svg', 'xsd', 'xsl', 'xhtml']);
@@ -94,19 +104,41 @@ export async function openTemplate(bytes: Uint8Array) {
       if (attrs.PartName) names.add(attrs.PartName.slice(1));
       if (attrs.Extension) extensions.add(attrs.Extension.toLowerCase());
     }
-    for (const [path, data] of parts) {
-      if (!names.has(path) && !extensions.has(path.split('.').pop()!.toLowerCase())) continue;
-      const text = decode(data);
+    for (const { name: path, dir } of entries) {
+      if (dir || (!names.has(path) && !extensions.has(path.split('.').pop()!.toLowerCase()))) continue;
+      await load(path);
+      const text = decode(parts.get(path)!);
       if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(text) || text.includes('\0')) throw new TemplateError(unsafeXml);
     }
-    return parts;
+    // Keep XML checks eager. Only materialize referenced binary pictures, within the same expansion budget.
+    async function loadImages(path: string, xml: Element, preview = false) {
+      const ids = new Set<string>();
+      function collect(node: Element) {
+        for (const key of Object.keys(node.relations ?? {})) ids.add(node.attrs[key]);
+        node.children.forEach(collect);
+      }
+      collect(xml);
+      if (!ids.size) return;
+      for (const rel of relationships(parts, path)) {
+        if (relType(rel) !== 'image' || !ids.has(rel.attrs.Id)) continue;
+        const target = resolve(path, rel);
+        if (!/^ppt\/media\/[^/]+$/i.test(target)) continue;
+        if (preview && (sizes.get(target) ?? Infinity) > 2 * mb) continue;
+        await load(target);
+      }
+    }
+    return { parts, loadImages };
   } catch (error) {
     if (error instanceof TemplateError) throw error;
     throw new TemplateError(invalid, { cause: error });
   }
 }
 
+export const relationshipNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
 export interface Element {
+  // Keep the qualified attribute for serialization and the namespace-resolved local name for lookup.
+  relations?: Record<string, string>;
   name: string;
   attrs: Record<string, string>;
   children: Element[];
@@ -119,14 +151,25 @@ export function element(name: string, attrs: Record<string, string> = {}): Eleme
 export const local = (node: Element) => node.name.split(':').pop()!;
 export const child = (node: Element | undefined, name: string) => node?.children.find(c => local(c) === name);
 
+export function relation(node: Element | undefined, name: string) {
+  if (!node?.relations) return;
+  for (const [key, localName] of Object.entries(node.relations)) {
+    if (localName === name) return node.attrs[key];
+  }
+}
+
 export function parse(text: string, rootName: string) {
   const doc = element('');
   const stack = [doc];
-  const parser = new SaxesParser();
+  const parser = new SaxesParser({ xmlns: true });
   parser.on('doctype', () => { throw new TemplateError(unsafeXml); });
   parser.on('opentag', tag => {
     if (stack.length > 128) throw new TemplateError(invalid);
-    const next = element(tag.name, tag.attributes);
+    const next = element(tag.name, Object.create(null));
+    for (const attr of Object.values(tag.attributes)) {
+      next.attrs[attr.name] = attr.value;
+      if (attr.uri === relationshipNs) (next.relations ??= {})[attr.name] = attr.local;
+    }
     stack[stack.length - 1].children.push(next);
     stack.push(next);
   });
@@ -134,7 +177,12 @@ export function parse(text: string, rootName: string) {
   const addText = (s: string) => { stack[stack.length - 1].text += s; };
   parser.on('text', addText);
   parser.on('cdata', addText);
-  parser.write(text).close();
+  try {
+    parser.write(text).close();
+  } catch (cause) {
+    if (cause instanceof TemplateError) throw cause;
+    throw new TemplateError('양식의 XML을 읽을 수 없습니다.', { cause });
+  }
   const root = child(doc, rootName);
   if (!root) throw new TemplateError(invalid);
   return root;
@@ -152,7 +200,7 @@ export function serializeOffice(root: Element) {
   Object.assign(root.attrs, {
     'xmlns:p': 'http://schemas.openxmlformats.org/presentationml/2006/main',
     'xmlns:a': 'http://schemas.openxmlformats.org/drawingml/2006/main',
-    'xmlns:r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+    'xmlns:r': relationshipNs,
   });
   return serialize(root);
 }
@@ -175,8 +223,19 @@ export async function validateXml(zip: JSZip) {
   for (const file of zip.file(/\.(xml|rels|svg|vml)$/i)) {
     try {
       const parser = new SaxesParser({ xmlns: true });
+      const images = new Set<string>();
+      let picture = false;
       const ids = new Set<number>();
       parser.on('opentag', tag => {
+        if (tag.local === 'blip') picture = false;
+        if (['blip', 'svgBlip', 'imagedata'].includes(tag.local)) {
+          for (const attr of Object.values(tag.attributes)) {
+            if (attr.uri === relationshipNs && ['embed', 'link', 'id'].includes(attr.local)) {
+              images.add(attr.value);
+              picture = true;
+            }
+          }
+        }
         if (tag.local !== 'cNvPr') return;
         const value = tag.attributes.id?.value;
         const id = Number(value);
@@ -185,7 +244,23 @@ export async function validateXml(zip: JSZip) {
         }
         ids.add(id);
       });
+      parser.on('closetag', tag => {
+        if (tag.local === 'blip' && !picture) throw new TemplateError('그림 연결이 비어 있습니다. ' + file.name);
+      });
       parser.write(decode(await file.async('uint8array'))).close();
+      if (images.size) {
+        const links = zip.file(relPath(file.name));
+        const rels = links ? parse(await links.async('string'), 'Relationships').children : [];
+        for (const id of images) {
+          const matches = rels.filter(r => r.attrs.Id === id);
+          const rel = matches[0];
+          if (!id || matches.length !== 1 || rel.attrs.Type !== relationshipNs + '/image' ||
+              rel.attrs.TargetMode === 'External' || !/^ppt\/media\/[^/]+$/i.test(resolve(file.name, rel)) ||
+              !zip.file(resolve(file.name, rel))) {
+            throw new TemplateError('생성한 PPT의 그림 연결이 잘못되었습니다. ' + file.name);
+          }
+        }
+      }
     } catch (cause) {
       if (cause instanceof TemplateError) throw cause;
       throw new TemplateError('생성한 PPT의 XML을 확인할 수 없습니다. ' + file.name, { cause });

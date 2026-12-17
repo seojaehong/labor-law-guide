@@ -26,7 +26,7 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   choice?: FrameChoice, phrases?: PhraseChoices) {
   const { year, checked } = opts;
   const { body, cover, closing, title, safe, band, repeated, phrases: labels } = inferFrames(source, choice, phrases);
-  const { info, font, themePath } = slideDesign(source, body.slide);
+  const { info, font, themePath, needsPanel } = slideDesign(source, body.slide, body.keep);
   const palette = framePalette(info, repeated);
   const fonts = !font || font === DECK_FONT ? opts.fonts ?? await opts.loadFonts?.() : undefined;
   const fontFace = fonts ? DECK_FONT : font && font !== DECK_FONT ? font : '맑은 고딕';
@@ -49,6 +49,14 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
 
   // All flow calculations are in points. Only the PptxGenJS boundary uses inches.
   const left = safe.x / emu, top = safe.y / emu, width = safe.cx / emu, height = safe.cy / emu;
+  function addBodySlide() {
+    const page = pptx.addSlide();
+    if (needsPanel) page.addShape('rect', {
+      x: left / 72, y: top / 72, w: width / 72, h: height / 72, objectName: 'Body background',
+      fill: { color: info.background }, line: { transparency: 100 },
+    });
+    return page;
+  }
   const labelWidth = Math.min(160, width * 0.23);
   const labelPt = width < 670 ? 11 : 12;
   const valueWidth = width - labelWidth - 26;
@@ -101,7 +109,7 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
         sum(prev) - prev.at(-1)!.h >= sum(next)) next.unshift(prev.pop()!);
     }
     parts.forEach((lines, i) => {
-      const page = pptx.addSlide();
+      const page = addBodySlide();
       const text = { ...slots, page: String(pages.length + 1) };
       if (parts.length > 1) {
         const suffix = '  (' + (i + 1) + '/' + parts.length + ')';
@@ -150,7 +158,7 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     return 0;
   }
   function canvas(heading: string, subtitle: string, marker: string, category = '') {
-    const page = pptx.addSlide();
+    const page = addBodySlide();
     const fits = textUnits(heading) * title.pt * 1.04 < title.cx / emu - 14;
     const header = category || year + '년 노동관계법령';
     const label = category && ![...body.slots.values()].includes('header') ? category + '   ·   ' : '';
@@ -342,7 +350,7 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   pptx.addSlide();
 
   const content = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
-  const excluded = new Set(labels.filter(label => !label.keep).map(label => label.text));
+  const excluded = new Set(labels.filter(label => !label.keep && !label.key).map(label => label.text));
   const zip = await assemble(source, pages, content, {
     excluded, themePath, background: info.background, linkColor: palette.accent,
   });

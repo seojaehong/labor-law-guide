@@ -1,14 +1,12 @@
-import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
-import { walk } from './decor';
-import { child, local, part, relationships, relType, resolve, TemplateError, type Element } from './package';
+import { fingerprint, walk } from './decor';
+import { child, local, part, relation, relationships, relType, resolve, TemplateError, type Element } from './package';
 import type { Source, TitleBox } from './read';
 
 type Size = Pick<TitleBox, 'cx' | 'cy'>;
 export type Shape = TitleBox & {
   node: Element; name: string; text: string; pt: number; image?: string; signature: string;
 };
-export type Slide = Source['chains'][number] & { number: number; xml: Element; shapes: Shape[] };
+export type Slide = Source['chains'][number] & { shapes: Shape[] };
 export type FrameChoice = Record<'cover' | 'body' | 'closing', number>;
 
 export function treeOf(xml: Element) {
@@ -23,16 +21,15 @@ const slideCache = new WeakMap<Source, Slide[]>();
 export function visibleSlides(source: Source) {
   let slides = slideCache.get(source);
   if (!slides) {
-    slides = analyzeSlides(source).filter(s => !['0', 'false'].includes(s.xml.attrs.show));
+    slides = analyzeSlides(source);
     slideCache.set(source, slides);
   }
   return slides;
 }
 
 export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[] {
-  const hashes = new Map<string, string>();
-  return chains.map((chain, index) => {
-    const xml = part(parts, chain.path, 'sld');
+  return chains.map(chain => {
+    const { xml } = chain;
     const shapes: Shape[] = [];
     const images = new Map(relationships(parts, chain.path).filter(r => relType(r) === 'image')
       .map(r => [r.attrs.Id, resolve(chain.path, r)]));
@@ -46,15 +43,16 @@ export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[
       const pt = Math.max(0, ...runs.map(r => Number(child(r, 'rPr')?.attrs.sz) || 0)) / 100 ||
         Number(child(child(child(tx, 'p'), 'pPr'), 'defRPr')?.attrs.sz || def?.attrs.sz) / 100 || 0;
       const props = child(node, 'spPr');
-      const image = images.get(child(child(node, 'blipFill') ?? child(props, 'blipFill'), 'blip')?.attrs['r:embed'] ?? '');
+      const image = images.get(relation(child(child(node, 'blipFill') ?? child(props, 'blipFill'), 'blip'), 'embed') ?? '');
       const data = image && parts.get(image);
-      if (image && data && !hashes.has(image)) hashes.set(image, bytesToHex(sha256(data)));
+      // Large photos stay compressed during preview. Only identical media paths may match in that case.
+      const identity = data && data.length <= 2 * 1024 ** 2 ? fingerprint(data) : image;
       const name = child(node.children[0], 'cNvPr')?.attrs.name ?? '';
-      const signature = [local(node), child(props, 'prstGeom')?.attrs.prst, image && hashes.get(image), text ? pt : '',
+      const signature = [local(node), child(props, 'prstGeom')?.attrs.prst, identity, text ? pt : '',
         ...[box.x / size.cx, box.y / size.cy, box.cx / size.cx, box.cy / size.cy].map(x => Math.round(100 * x))].join(':');
       shapes.push({ node, name, ...box, pt, text, image, signature });
     }, undefined, true);
-    return { ...chain, number: index + 1, xml, shapes };
+    return { ...chain, shapes };
   });
 }
 
@@ -127,6 +125,7 @@ function recurring(slides: Slide[]) {
   return new Map([...groups].filter(([key]) => counts.get(key)! >= Math.max(2, slides.length * 0.6)));
 }
 
+type Retention = { text: string; keep: boolean; key?: string };
 export type PhraseChoices = Record<string, boolean>;
 
 // Static labels on the inherited design recur even on a single body slide.
@@ -161,7 +160,12 @@ export function inferFrames(source: Source, choice?: FrameChoice, overrides: Phr
     const top = slide.shapes.filter(s => variable(s) && s.y < cy * 0.33).sort(biggest);
     const title = top.find(s => s.cx >= cx * 0.25 && s.pt >= 14 && s.cy < cy / 5) ??
       (requested && slide.shapes.filter(s => s.text && s.y < cy * 0.33 && s.cx >= cx * 0.25).sort(biggest)[0]);
-    const repeated = slide.shapes.filter(s => groups.has(s.signature));
+    const repeated = slide.shapes.filter(s => {
+      if (middle.length !== 1) return groups.has(s.signature);
+      if (s === title || s.cy > cy * 0.15) return false;
+      const edge = s.y + s.cy <= cy * 0.18 || s.y >= cy * 0.82;
+      return edge && (!!s.text || (!!s.image && s.cx <= cx * 0.3));
+    });
     return { slide, top, title, repeated };
   }).sort((a, b) => b.repeated.length - a.repeated.length || a.slide.shapes.length - b.slide.shapes.length);
   const chosen = candidates.find(c => c.title);
@@ -197,10 +201,20 @@ export function inferFrames(source: Source, choice?: FrameChoice, overrides: Phr
   const cover = bookend(first, fixed, true);
   const closing = bookend(last, fixed, false);
   const phrases = new Map<string, boolean>();
-  function remember(text: string) {
-    const keep = Object.hasOwn(overrides, text) ? overrides[text] : keepByDefault(text);
-    phrases.set(text, keep);
+  function remember(text: string, key = text) {
+    const keep = Object.hasOwn(overrides, key) ? overrides[key] : keepByDefault(text);
+    phrases.set(key, keep);
     return keep;
+  }
+  const logos = new Map<string, string>();
+  if (middle.length === 1) {
+    for (const shape of repeated) {
+      if (!shape.image || shape.text) continue;
+      const label = '본문 로고 ' + (logos.size + 1);
+      const key = 'logo:' + slide.number + ':' + logos.size;
+      logos.set(key, label);
+      if (!remember(label, key)) keep.delete(shape.node);
+    }
   }
   function collect(node: Element) {
     const label = designText(node);
@@ -219,7 +233,9 @@ export function inferFrames(source: Source, choice?: FrameChoice, overrides: Phr
       if (!remember(text)) frame.keep.delete(node);
     }
   }
-  return { cover, body, closing, phrases: [...phrases].map(([text, keep]) => ({ text, keep })), safe: safeBox(source, body, title), title, band, slides, repeated };
+  const options: Retention[] = [...phrases].map(([key, keep]) =>
+    logos.has(key) ? { key, text: logos.get(key)!, keep } : { text: key, keep });
+  return { cover, body, closing, phrases: options, safe: safeBox(source, body, title), title, band, slides, repeated };
 }
 
 export type SlotText = Partial<Record<Slot, string>>;

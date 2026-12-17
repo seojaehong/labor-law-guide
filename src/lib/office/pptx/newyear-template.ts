@@ -9,6 +9,10 @@ import { inferFrames, treeOf, visibleSlides, type FrameChoice, type PhraseChoice
 
 export { inspect };
 
+function threeSlideChoice({ chains }: Source) {
+  if (chains.length === 3) return { cover: chains[0].number, body: chains[1].number, closing: chains[2].number };
+}
+
 export async function previewTemplate(input: Uint8Array | Source) {
   const source = input instanceof Uint8Array ? await inspect(input) : input;
   const { size } = source.info;
@@ -39,7 +43,7 @@ export async function previewTemplate(input: Uint8Array | Source) {
   const layouts = new Map<string, ReturnType<typeof thumbnail>[]>();
   return {
     source, choice,
-    phrases: (selection?: FrameChoice) => {
+    phrases: (selection: FrameChoice | undefined = choice ?? threeSlideChoice(source)) => {
       if (!selection) return recommendation?.phrases ?? [];
       if (new Set(Object.values(selection)).size !== 3) return [];
       try {
@@ -68,7 +72,7 @@ export type TemplatePreview = Awaited<ReturnType<typeof previewTemplate>>;
 
 export async function makeNewYearPptxWithTemplate(
   model: NewYearDeckModel,
-  opts: TemplateDeckOptions,
+  opts: TemplateDeckOptions & { decorOnly?: boolean },
   input: Uint8Array | Source,
   choice?: FrameChoice,
   phrases?: PhraseChoices,
@@ -81,9 +85,10 @@ export async function makeNewYearPptxWithTemplate(
     return { bytes: deck.bytes, warnings: [error instanceof Error ? error.message : String(error), ...deck.warnings], level: 0 };
   }
   const info = { ...source.info, notes: [...source.info.notes] };
-  if (Math.abs(info.size.cx / info.size.cy - 16 / 9) < 0.001) {
+  if (!opts.decorOnly && Math.abs(info.size.cx / info.size.cy - 16 / 9) < 0.001) {
     try {
-      return await cloneAnnualDeck(source, model, opts, choice, phrases);
+      // The sole three-slide arrangement may clone even without recurring titles.
+      return await cloneAnnualDeck(source, model, opts, choice ?? threeSlideChoice(source), phrases);
     } catch (error) {
       if (choice) throw error;
       const reason = error instanceof Error ? error.message : String(error);

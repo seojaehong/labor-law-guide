@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { neutralDocProps } from '../deck-common';
-import { child, element, local, parse, presentation, relationships, relPath, relType, resolve, serialize, serializeOffice, shapeIdAllocator, validateXml, TemplateError, type Element } from './package';
+import { child, element, local, parse, presentation, relation, relationships, relPath, relType, resolve, serialize, serializeOffice, shapeIdAllocator, validateXml, TemplateError, type Element } from './package';
 import { inspect, sizeOf } from './read';
 import { hasDesign, imageTypes, layoutShape } from './decor';
 
@@ -44,7 +44,7 @@ function installDesign(zip: JSZip, types: Element, source: Source, warnings: str
       const ext = path.split('.').pop()!.toLowerCase();
       const type = imageTypes.get(ext);
       const data = source.parts.get(path);
-      if (!type || !data || !/^ppt\/media\/[^/]+$/i.test(path)) return;
+      if (!type || !data?.length || !/^ppt\/media\/[^/]+$/i.test(path)) return;
       let dest = media.get(path);
       if (!dest) {
         do { dest = 'ppt/media/template' + nextImage++ + '.' + ext; } while (zip.file(dest));
@@ -73,13 +73,12 @@ function installDesign(zip: JSZip, types: Element, source: Source, warnings: str
         if (local(node) === 'cSld') delete node.attrs.name;
         if (kind === 'theme' && node.attrs.name) node.attrs.name = 'Office';
       }
-      for (const key of Object.keys(node.attrs)) {
-        if (!key.startsWith('r:')) continue;
+      for (const key of Object.keys(node.relations ?? {})) {
         const rel = links.get(node.attrs[key]);
         const next = rel && imageId(resolve(from, rel));
         if (next) node.attrs[key] = next;
         else {
-          if (key === 'r:embed' && !warnings.includes('일부 그림을 가져오지 못했습니다.')) warnings.push('일부 그림을 가져오지 못했습니다.');
+          if (node.relations?.[key] === 'embed' && !warnings.includes('일부 그림을 가져오지 못했습니다.')) warnings.push('일부 그림을 가져오지 못했습니다.');
           delete node.attrs[key];
         }
       }
@@ -131,7 +130,7 @@ async function connectSlides(zip: JSZip, doc: Element, layout: string, types: El
   const slides = element('p:sldIdLst');
   const order = child(doc, 'sldIdLst')?.children ?? [];
   for (const id of order) {
-    const r = rels.children.find(r => relType(r) === 'slide' && r.attrs.Id === id.attrs['r:id']);
+    const r = rels.children.find(r => relType(r) === 'slide' && r.attrs.Id === relation(id, 'id'));
     if (!r) throw new TemplateError('원본 슬라이드 연결을 확인할 수 없습니다.');
     const path = resolve(presentation, r);
     const file = relPath(path);
@@ -238,6 +237,9 @@ export async function applyTemplate(deckBytes: Uint8Array, input: Uint8Array | S
       }
     }
   }
+  await source.loadImages(source.masterPath, source.master);
+  await source.loadImages(source.themePath, source.themeXml);
+  for (const item of source.layouts) await source.loadImages(item.path, item.xml);
   const imageWriter = installDesign(zip, types, source, warnings, index, opts.artwork);
   await connectSlides(zip, doc, layoutPath(index), types, imageWriter, opts.artwork ? source : undefined);
   zip.file(typesPath, serialize(types));

@@ -14,7 +14,7 @@ import { buildNewYear } from '@/lib/laws/newyear';
 import { makeCompanyDeck } from '@/lib/office/pptx/newyear';
 import { makeNewYearPptxWithTemplate, previewTemplate } from '@/lib/office/pptx/newyear-template';
 import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/pptx/template';
-import { child, local, parse, relPath, relType, resolve, type Element } from '@/lib/office/pptx/template/package';
+import { child, local, parse, relPath, relType, resolve, validateXml, type Element } from '@/lib/office/pptx/template/package';
 import { contrast } from '@/lib/office/pptx/template/palette';
 import { inspect } from '@/lib/office/pptx/template/read';
 import { inferFrames } from '@/lib/office/pptx/template/roles';
@@ -33,6 +33,39 @@ const xml = (zip: JSZip, path: string) => zip.file(path)!.async('string');
 const compact = (s: string) => s.replace(/\s/g, '');
 function nodes(n: Element, name: string): Element[] {
   return local(n) === name ? [n] : n.children.flatMap(c => nodes(c, name));
+}
+
+async function checkPictures(zip: JSZip) {
+  const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const targets = new Set<string>();
+  for (const file of zip.file(/^ppt\/.*\.xml$/)) {
+    const parser = new SaxesParser({ xmlns: true });
+    const refs: string[] = [];
+    let start = 0;
+    parser.on('opentag', tag => {
+      if (!['blip', 'svgBlip'].includes(tag.local)) return;
+      if (tag.local === 'blip') start = refs.length;
+      const embed = Object.values(tag.attributes).find(a => a.uri === ns && a.local === 'embed');
+      if (embed) refs.push(embed.value);
+    });
+    parser.on('closetag', tag => {
+      // An SVG-only picture embeds the media inside an extension of the outer blip.
+      if (tag.local === 'blip') expect(refs.length, file.name).toBeGreaterThan(start);
+    });
+    parser.write(await file.async('string')).close();
+    if (!refs.length) continue;
+    const rels = parse(await xml(zip, relPath(file.name)), 'Relationships').children;
+    for (const id of refs) {
+      const matches = rels.filter(r => r.attrs.Id === id);
+      expect(matches, file.name).toHaveLength(1);
+      expect(matches[0].attrs.Type).toBe(ns + '/image');
+      const target = resolve(file.name, matches[0]);
+      expect(target).toMatch(/^ppt\/media\/[^/]+$/);
+      targets.add(target);
+    }
+  }
+  for (const path of targets) expect((await zip.file(path)!.async('uint8array')).length).toBeGreaterThan(0);
+  return targets;
 }
 
 function hue(hex: string) {
@@ -58,6 +91,7 @@ for (const [label, path] of Object.entries(samples)) {
     if (process.env.CLONE_OUTPUT) writeFileSync(join(process.env.CLONE_OUTPUT, label + '.pptx'), result.bytes);
     const source = await JSZip.loadAsync(bytes);
     const zip = await JSZip.loadAsync(result.bytes);
+    await checkPictures(zip);
     const template = await inspect(bytes);
     const frames = inferFrames(template);
     const { safe } = frames;
@@ -134,7 +168,9 @@ for (const [label, path] of Object.entries(samples)) {
       }
       for (const name of names) {
         const donor = shape(original, name);
-        const copy = shape(slide, name);
+        const id = nodes(donor, 'cNvPr')[0].attrs.id;
+        const copy = shapes.find(s => nodes(s, 'cNvPr')[0].attrs.id === id)!;
+        expect(nodes(copy, 'cNvPr')[0].attrs.name).toBe('Shape ' + id);
         expect(child(copy, 'spPr')).toEqual(child(donor, 'spPr'));
         const style = (s: Element) => {
           const props = nodes(s, 'rPr')[0];
@@ -203,7 +239,7 @@ async function synthetic(blocked = false) {
   p.layout = 'LAYOUT_WIDE';
   for (const title of ['END', 'one', 'two', 'three', 'START']) {
     const slide = p.addSlide();
-    slide.addText(title, { x: 0.6, y: 0.3, w: 12, h: 0.8, fontSize: ['START', 'END'].includes(title) ? 30 : 20, objectName: title });
+    slide.addText(title, { x: title === 'END' ? 0.7 : title === 'two' ? 0.61 : 0.6, y: 0.3, w: 12, h: 0.8, fontSize: ['START', 'END'].includes(title) ? 30 : 20, objectName: title });
     if (title === 'START' || title === 'END') continue;
     slide.addText('ACME secret draft', { x: 7, y: 7, w: 4, h: 0.4, fontSize: 12 });
     slide.addText('Fixed Ltd', { x: 0.6, y: 7, w: 4, h: 0.4, fontSize: 12 });
@@ -282,14 +318,14 @@ it('04 lists repeated phrases and drops old drafts unless explicitly retained', 
   const path = 'ppt/slides/slide2.xml';
   const slide = await xml(await JSZip.loadAsync(result.bytes), path);
   expect(slide.includes('ACME secret draft')).toBe(false);
-  expect(slide).toContain('Fixed Ltd');
+  expect(nodes(parse(slide, 'sld'), 't').map(t => t.text)).toContain('Fixed Ltd');
   const preview = await previewTemplate(bytes);
   expect(preview.phrases(preview.choice)).toEqual(expect.arrayContaining([
     { text: 'Fixed Ltd', keep: true }, { text: 'ACME secret draft', keep: false },
   ]));
   const edited = await makeNewYearPptxWithTemplate(model, opts, bytes, undefined, { 'Fixed Ltd': false, 'ACME secret draft': true });
   const output = await xml(await JSZip.loadAsync(edited.bytes), path);
-  expect(output).toContain('ACME secret draft');
+  expect(nodes(parse(output, 'sld'), 't').map(t => t.text)).toContain('ACME secret draft');
   expect(output).not.toContain('Fixed Ltd');
 });
 
@@ -319,6 +355,7 @@ it('11 checks all facts, IDs, namespaces and media on a fixed anonymous template
     all.push(nodes(slide, 't').map(t => t.text).join(''));
   }
   expect(media.size).toBeGreaterThan(0);
+  expect(await checkPictures(zip)).toEqual(media);
   expect(zip.file(/^ppt\/media\/[^/]+$/).map(f => f.name).sort()).toEqual([...media].sort());
   const text = compact(all.join(''));
   for (const item of model.items) {
@@ -343,12 +380,14 @@ it.each([false, true])('09 inspects a 25 MiB template once (broken cover: %s)', 
     const start = performance.now();
     const preview = await previewTemplate(bytes);
     const ready = performance.now();
+    expect(preview.source.parts.has(photo.name)).toBe(false);
     const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
     const done = performance.now();
     const reads = load.mock.calls.filter(([data]) => data === bytes).length;
     console.log({ broken, reads, previewMs: Math.round(ready - start), generateMs: Math.round(done - ready) });
     expect(reads).toBe(1);
     expect(result.level === 3).toBe(!broken);
+    expect(preview.source.parts.has(photo.name)).toBe(!broken);
   } finally {
     load.mockRestore();
   }
@@ -395,10 +434,14 @@ it('shows the inferred slides in presentation order and clones the selected slid
   expect(html.match(/<svg/g)).toHaveLength(3);
   const result = await makeNewYearPptxWithTemplate(model, opts, bytes, { cover: 5, body: 3, closing: 1 });
   const zip = await JSZip.loadAsync(result.bytes);
-  expect(await xml(zip, 'ppt/slides/slide1.xml')).toContain('name="END"');
-  expect(await xml(zip, 'ppt/slides/slide2.xml')).toContain('name="two"');
+  const titleX = async (i: number) => {
+    const slide = parse(await xml(zip, slidePath(i)), 'sld');
+    return Number(nodes(nodes(slide, 'sp')[0], 'off')[0].attrs.x);
+  };
+  expect(await titleX(1)).toBe(0.7 * 914400);
+  expect(await titleX(2)).toBe(0.61 * 914400);
   const n = zip.file(/^ppt\/slides\/slide\d+\.xml$/).length;
-  expect(await xml(zip, 'ppt/slides/slide' + n + '.xml')).toContain('name="START"');
+  expect(await titleX(n)).toBe(0.6 * 914400);
   await expect(makeNewYearPptxWithTemplate(model, opts, bytes, { cover: 1, body: 1, closing: 5 })).rejects.toThrow('서로 다른');
 });
 
@@ -418,7 +461,9 @@ it('uses presentation order, retains fixed text and removes varying examples eve
   const result = await makeNewYearPptxWithTemplate(model, opts, await synthetic());
   expect(result.level, result.warnings.join(' ')).toBe(3);
   const z = await JSZip.loadAsync(result.bytes);
-  expect(await xml(z, 'ppt/slides/slide1.xml')).toContain('name="START"');
+  const cover = parse(await xml(z, slidePath(1)), 'sld');
+  expect(nodes(cover, 't')[0].text).toContain('새해 달라지는');
+  expect(nodes(nodes(cover, 'sp')[0], 'off')[0].attrs.x).toBe('548640');
   expect(await xml(z, 'ppt/slides/slide2.xml')).toContain('Fixed Ltd');
   expect(await xml(z, 'ppt/slides/slide2.xml')).not.toContain('sample ');
   const donor = await JSZip.loadAsync(await synthetic());
@@ -455,4 +500,141 @@ it('explains the fallback when the frame leaves too little space', async () => {
   const result = await makeNewYearPptxWithTemplate(model, opts, await synthetic(true));
   expect(result.level).toBeLessThan(3);
   expect(result.warnings.join(' ')).toMatch(/안전 영역/);
+});
+
+const fixture = () => JSZip.loadAsync(readFileSync('tests/fixtures/office/newyear-company.pptx'));
+const pack = (z: JSZip) => z.generateAsync({ type: 'uint8array' });
+const slidePath = (i: number) => 'ppt/slides/slide' + i + '.xml';
+
+it('R2-1 excludes a hidden first photo even when the visible cover fails', async () => {
+  const donor = await fixture();
+  const cover = await xml(donor, slidePath(1));
+  donor.file(slidePath(1), cover.replace('<p:sld ', '<p:sld show="0" '));
+  donor.file(slidePath(2), cover.replace(/r:embed="[^"]+"/, 'r:embed="broken"'));
+  const preview = await previewTemplate(await pack(donor));
+  expect(preview.slides.map(s => s.number)).toEqual([2, 3, 4, 5]);
+  expect(preview.choice).toEqual({ cover: 2, body: 3, closing: 5 });
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+  expect(result.level).toBeLessThan(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  expect(zip.file(/^ppt\/media\/[^/]+$/)).toHaveLength(0);
+  expect(preview.source.coverDecor).toHaveLength(0);
+  expect(preview.source.chains.map(s => s.path)).toEqual([2, 3, 4, 5].map(slidePath));
+});
+
+it.each([false, true])('R2-2 preserves alternate image prefixes (presentation also renamed: %s)', async renameIds => {
+  const donor = await fixture();
+  for (const path of renameIds ? ['ppt/presentation.xml', slidePath(1)] : [slidePath(1)]) {
+    donor.file(path, (await xml(donor, path)).replaceAll('xmlns:r=', 'xmlns:rel=')
+      .replaceAll(' r:embed=', ' rel:embed=').replaceAll(' r:id=', ' rel:id='));
+  }
+  const preview = await previewTemplate(await pack(donor));
+  expect(preview.choice).toEqual({ cover: 1, body: 2, closing: 5 });
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+  expect(result.level, result.warnings.join(' ')).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  const media = donor.file(/^ppt\/media\/[^/]+$/)[0];
+  expect(await checkPictures(zip)).toEqual(new Set([media.name]));
+  expect(await zip.file(media.name)!.async('nodebuffer')).toEqual(await media.async('nodebuffer'));
+  expect(preview.source.coverDecor).toHaveLength(1);
+});
+
+it('R2-2 rejects a blip pointing to an existing layout or missing media at save time', async () => {
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(await fixture()));
+  const zip = await JSZip.loadAsync(result.bytes);
+  const path = slidePath(1);
+  const original = await xml(zip, path);
+  zip.file(path, original.replace('xmlns:r=', 'xmlns:rel=').replace(/r:embed="[^"]+"/, 'rel:embed="rId1"'));
+  await expect(validateXml(zip)).rejects.toThrow(/그림/);
+  zip.file(path, original);
+  zip.remove('ppt/media');
+  await expect(validateXml(zip)).rejects.toThrow(/그림/);
+});
+
+it.each(['202226', 'FFFFFF', 'gradient'])('R2-3 handles the topmost full-page fill %s', async fill => {
+  const donor = await fixture();
+  const rect = (id: number, color: string) =>
+    '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="Background"/></p:nvSpPr><p:spPr>' +
+    '<a:xfrm><a:off x="0" y="0"/><a:ext cx="12192000" cy="6858000"/></a:xfrm><a:prstGeom prst="rect"/>' +
+    (color === 'gradient' ? '<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="202226"/></a:gs>' +
+      '<a:gs pos="100000"><a:srgbClr val="FFFFFF"/></a:gs></a:gsLst></a:gradFill>' :
+      '<a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill>') + '</p:spPr></p:sp>';
+  for (const path of [2, 3, 4].map(slidePath)) {
+    donor.file(path, (await xml(donor, path)).replace('<p:sp>',
+      rect(80, fill === '202226' ? 'FFFFFF' : '202226') + rect(81, fill) + '<p:sp>'));
+  }
+  const preview = await previewTemplate(await pack(donor));
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+  expect(result.level).toBe(3);
+  const slide = parse(await xml(await JSZip.loadAsync(result.bytes), slidePath(3)), 'sld');
+  const shapes = nodes(slide, 'sp');
+  const titles = shapes.filter(s => model.items.some(i => nodes(s, 't').some(t => t.text === i.title)));
+  expect(titles).toHaveLength(15);
+  const paper = shapes.find(s => nodes(s, 'cNvPr')[0].attrs.name === 'Body background');
+  if (fill === 'gradient') {
+    expect(paper).toBeDefined();
+    expect(shapes.indexOf(paper!)).toBeGreaterThan(shapes.findIndex(s => nodes(s, 'gradFill').length));
+    expect(shapes.indexOf(paper!)).toBeLessThan(shapes.indexOf(titles[0]));
+  } else {
+    expect(paper).toBeUndefined();
+    expect(preview.slides[1].background).toBe(fill);
+  }
+  const bg = paper ? nodes(child(paper, 'spPr')!, 'srgbClr')[0].attrs.val : fill;
+  for (const title of titles) {
+    expect(contrast(nodes(nodes(title, 'rPr')[0], 'srgbClr')[0].attrs.val, bg)).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+it('R2-5 offers only edge branding on a single body frame', async () => {
+  const donor = await fixture();
+  const image = await donor.file(/^ppt\/media\/[^/]+$/)[0].async('base64');
+  const p = new PptxGenJS();
+  p.layout = 'LAYOUT_WIDE';
+  for (const title of ['Start', 'One', 'End']) {
+    const slide = p.addSlide();
+    slide.addText(title, { x: 0.6, y: 0.4, w: 11, h: 0.8, fontSize: 24 });
+    if (title !== 'One') continue;
+    slide.addText('Fixed Ltd', { x: 9, y: 7, w: 2, h: 0.4, fontSize: 12 });
+    slide.addText('Header', { x: 0.6, y: 0, w: 2, h: 0.3, fontSize: 10 });
+    slide.addText('Example One', { x: 1, y: 3, w: 4, h: 1, fontSize: 16 });
+    slide.addImage({ data: 'data:image/png;base64,' + image, x: 12, y: 6.9, w: 1, h: 0.5 });
+    slide.addImage({ data: 'data:image/png;base64,' + image, x: 6, y: 3, w: 3, h: 2 });
+  }
+  const preview = await previewTemplate(new Uint8Array(await p.write({ outputType: 'arraybuffer' }) as ArrayBuffer));
+  const choice = { cover: 1, body: 2, closing: 3 };
+  const labels = preview.phrases(choice);
+  expect(labels.map(s => s.text).sort()).toEqual(['Fixed Ltd', 'Header', '본문 로고 1']);
+  for (const keep of [true, false]) {
+    const result = await makeNewYearPptxWithTemplate(model, opts, preview.source, choice,
+      keep ? {} : Object.fromEntries(labels.map(s => [s.key ?? s.text, false])));
+    const zip = await JSZip.loadAsync(result.bytes);
+    const body = parse(await xml(zip, slidePath(2)), 'sld');
+    const text = nodes(body, 't').map(n => n.text);
+    expect(text.includes('Fixed Ltd')).toBe(keep);
+    expect(text.includes('Header')).toBe(keep);
+    expect(text).not.toContain('Example One');
+    expect(nodes(body, 'pic')).toHaveLength(keep ? 1 : 0);
+    if (keep) expect(nodes(nodes(body, 'pic')[0], 'off')[0].attrs.x).toBe(String(12 * 914400));
+    expect(zip.file(/^ppt\/media\/[^/]+$/)).toHaveLength(keep ? 1 : 0);
+  }
+});
+
+it('R2-6 removes excluded phrases from visible runs and shape metadata on every slide', async () => {
+  const donor = await fixture();
+  for (const path of [2, 3, 4].map(slidePath)) {
+    donor.file(path, (await xml(donor, path)).replace(/name="Example [^"]+"/g,
+      'name="ACME secret draft" descr="private note" title="private title"'));
+  }
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor), undefined, { 'ACME secret draft': false });
+  expect(result.level).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  for (const file of zip.file(/^ppt\/(slides|slideMasters|slideLayouts)\/[^/]+\.xml$/)) {
+    const root = parse(await file.async('string'), file.name.includes('Masters') ? 'sldMaster' :
+      file.name.includes('Layouts') ? 'sldLayout' : 'sld');
+    expect(nodes(root, 't').map(n => n.text).join('')).not.toContain('ACME secret draft');
+    for (const n of nodes(root, 'cNvPr')) {
+      expect([n.attrs.name, n.attrs.descr, n.attrs.title].join(' '), file.name)
+        .not.toMatch(/ACME secret draft|private note|private title|Example /);
+    }
+  }
 });

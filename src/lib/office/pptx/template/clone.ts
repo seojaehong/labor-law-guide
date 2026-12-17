@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { child, element, local, parse, part, presentation, relationships, relPath, relType, resolve,
+import { child, element, local, parse, part, presentation, relation, relationships, relPath, relType, resolve,
   serialize, serializeOffice, shapeIdAllocator, TemplateError, type Element } from './package';
 import { contrast } from './palette';
 import { imageTypes } from './decor';
@@ -63,7 +63,8 @@ function copySlide({ frame, text }: ClonePage) {
   const original = frame.slide.xml;
   const slide = element(original.name, { ...original.attrs });
   delete slide.attrs.show;
-  const common = element('p:cSld');
+  const common = element('p:cSld', Object.fromEntries(Object.entries(child(original, 'cSld')!.attrs)
+    .filter(([key]) => key.startsWith('xmlns:'))));
   const bg = child(child(original, 'cSld'), 'bg');
   if (bg) common.children.push(structuredClone(bg));
   common.children.push(copy(treeOf(original))!);
@@ -104,7 +105,12 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     override(path, mime + (kind === 'theme' ? kind : 'presentationml.' + kind) + '+xml');
   }
 
-  function artwork(path: string, node: Element, links: Element) {
+  const loaded = new Set<string>();
+  async function artwork(path: string, node: Element, links: Element) {
+    if (!loaded.has(path)) {
+      await source.loadImages(path, node);
+      loaded.add(path);
+    }
     const images = new Map(relationships(source.parts, path).filter(r => relType(r) === 'image')
       .map(r => [r.attrs.Id, resolve(path, r)]));
     const ids = new Map<string, string>();
@@ -124,15 +130,16 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
         // imgProps references the original editing layer, not the rendered picture.
         !(local(c) === 'ext' && (child(c, 'creationId') || child(c, 'imgProps'))));
       if (local(n) === 'cNvPr') {
+        n.attrs.name = 'Shape ' + n.attrs.id;
         delete n.attrs.descr;
         delete n.attrs.title;
       }
-      for (const key of Object.keys(n.attrs).filter(k => k.startsWith('r:'))) {
+      for (const key of Object.keys(n.relations ?? {})) {
         if (local(n) === 'sldLayoutId') continue;
         const target = images.get(n.attrs[key]);
         const data = target && source.parts.get(target);
         const type = target && imageTypes.get(target.split('.').pop()!.toLowerCase());
-        if (!target || !data || !type || !/^ppt\/media\/[^/]+$/.test(target)) {
+        if (!target || !data?.length || !type || !/^ppt\/media\/[^/]+$/.test(target)) {
           throw new TemplateError('회사 장표의 그림 연결을 복원할 수 없습니다.');
         }
         if (!zip.file(target)) {
@@ -158,7 +165,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
       const xml = part(source.parts, layout, 'sldLayout');
       const layoutLinks = rels();
       connect(layoutLinks, 'slideMaster', '../' + master.slice(4));
-      artwork(layout, xml, layoutLinks);
+      await artwork(layout, xml, layoutLinks);
       write(layout, xml, 'slideLayout', layoutLinks);
       list.children.push(element('p:sldLayoutId', { id: String(nextId++),
         'r:id': connect(masterLinks, 'slideLayout', '../' + layout.slice(4)) }));
@@ -179,10 +186,10 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
         }
       }
       const themeLinks = rels();
-      artwork(theme, xml, themeLinks);
+      await artwork(theme, xml, themeLinks);
       write(theme, xml, 'theme', themeLinks);
     }
-    artwork(master, masterXml, masterLinks);
+    await artwork(master, masterXml, masterLinks);
     write(master, masterXml, 'slideMaster', masterLinks);
   }
   for (const [i, page] of pages.entries()) {
@@ -190,7 +197,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     const xml = copySlide(page);
     const slideLinks = rels();
     connect(slideLinks, 'slideLayout', '../' + page.frame.slide.layout.slice(4));
-    artwork(page.frame.slide.path, xml, slideLinks);
+    await artwork(page.frame.slide.path, xml, slideLinks);
     const tree = treeOf(xml);
     const allocateId = shapeIdAllocator(tree);
     const body = parse(await content.file(path)!.async('string'), 'sld');
@@ -204,7 +211,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
           n.children = n.children.filter(c => local(c) !== 'hlinkClick');
         }
         if (local(n) === 'hlinkClick') {
-          const link = urls.find(r => r.attrs.Id === n.attrs['r:id']);
+          const link = urls.find(r => r.attrs.Id === relation(n, 'id'));
           if (!link) throw new TemplateError('본문 링크를 연결할 수 없습니다.');
           n.attrs['r:id'] = connect(slideLinks, 'hyperlink', link.attrs.Target);
         }
