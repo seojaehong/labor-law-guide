@@ -248,7 +248,7 @@ it.each([
 });
 
 it('rejects oversized input, too many entries and excessive expansion', async () => {
-  expect(await readTemplate(new Uint8Array(30 * 1024 ** 2 + 1))).toMatchObject({ ok: false, reason: expect.stringContaining('30') });
+  expect(await readTemplate(new Uint8Array(80 * 1024 ** 2 + 1))).toMatchObject({ ok: false, reason: expect.stringContaining('80') });
   const z = new JSZip();
   for (let i = 0; i < 2001; i++) z.file(String(i), '');
   expect(await readTemplate(await pack(z))).toMatchObject({ ok: false, reason: expect.stringMatching(/2,?000/) });

@@ -2,13 +2,13 @@ import JSZip from 'jszip';
 import { child, element, local, parse, part, presentation, relation, relationships, relPath, relType, resolve,
   serialize, serializeOffice, shapeIdAllocator, TemplateError, type Element } from './package';
 import { contrast } from './palette';
-import { imageTypes } from './decor';
+import { bounds, imageTypes } from './decor';
 import { designText, frameObstacles, treeOf, type Frame, type Shape, type SlotText } from './roles';
 import type { Source } from './read';
 import { textUnits } from '../text-units';
 
 type Bookend = { year?: string; subtitle: string };
-export interface ClonePage { frame: Frame; text: SlotText; bookend?: Bookend }
+export interface ClonePage { frame: Frame; text: SlotText; bookend?: Bookend; titlePt?: number; singleLine?: boolean; titleWidth?: number }
 const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const mime = 'application/vnd.openxmlformats-officedocument.';
 const rels = () => element('Relationships', { xmlns: 'http://schemas.openxmlformats.org/package/2006/relationships' });
@@ -20,7 +20,7 @@ function connect(links: Element, kind: string, Target: string) {
   return Id;
 }
 
-function replaceText(shape: Element, text: string) {
+function replaceText(shape: Element, text: string, pt?: number) {
   const body = child(shape, 'txBody')!;
   const paragraphs = body.children.filter(n => local(n) === 'p' && n.children.some(r => child(r, 't')));
   if (!paragraphs.length) throw new TemplateError('제목의 원래 글자 서식을 찾지 못했습니다.');
@@ -40,6 +40,11 @@ function replaceText(shape: Element, text: string) {
     const run = runs.find(r => child(r, 't')!.text.trim()) ?? runs[0];
     p.children = p.children.filter(n => ['pPr', 'endParaRPr'].includes(local(n)) || n === run);
     child(run, 't')!.text = i === used.length - 1 ? lines.slice(i).join(' ') : lines[i];
+    if (pt) {
+      const props = child(run, 'rPr') ?? element('a:rPr');
+      if (!child(run, 'rPr')) run.children.unshift(props);
+      props.attrs.sz = String(Math.round(pt * 100));
+    }
   });
 }
 
@@ -54,27 +59,47 @@ function setBookend(source: Source, frame: Frame, box: Shape, shape: Element, ti
 
   // Work in slide coordinates, then convert the new height back to the group's local units.
   const emu = 12700;
-  let bottom = source.info.size.cy;
-  for (const other of frameObstacles(source, frame)) {
-    if (other.y >= box.y + box.cy && other.x < box.x + box.cx && other.x + other.cx > box.x) {
-      bottom = Math.min(bottom, other.y);
+  const obstacles = frameObstacles(source, frame).filter(other => other !== box &&
+    other.x < box.x + box.cx && other.x + other.cx > box.x);
+  const below = (y: number) => obstacles.reduce((edge, other) => other.y >= y ? Math.min(edge, other.y) : edge,
+    source.info.size.cy);
+  let bottom = below(box.y + box.cy);
+  // A narrow banner between rules can fit the old label but not the new hierarchy.
+  // Move only an unpainted top-level cover title, and only into a clear gap.
+  const need = Math.round((box.pt * 2.65 + 10) * emu);
+  if (year && bottom - box.y < need && !child(child(shape, 'spPr'), 'solidFill') &&
+      treeOf(frame.slide.xml).children.includes(box.node)) {
+    const above = obstacles.reduce((edge, b) => b.y + b.cy <= box.y ? Math.max(edge, b.y + b.cy) : edge, 0);
+    const rule = obstacles.find(b => b.y === bottom && b.cy < source.info.size.cy * 0.05);
+    const next = rule && rule.y + rule.cy + 10 * emu;
+    const start = bottom - need > above ? bottom - need :
+      next && below(next) - next >= need ? next : undefined;
+    if (start !== undefined && rule) {
+      child(child(child(shape, 'spPr'), 'xfrm'), 'off')!.attrs.y = String(start);
+      box = { ...box, y: start };
+      bottom = below(start + box.cy);
     }
   }
   const width = (box.cx - Number(props.attrs.lIns ?? 91440) - Number(props.attrs.rIns ?? 91440)) / emu;
   const padding = (Number(props.attrs.tIns ?? 45720) + Number(props.attrs.bIns ?? 45720)) / emu;
-  const pt = box.pt || 32;
+  const originalPt = box.pt || 32;
   const single = title.replaceAll('\n', ' ');
-  const lines = textUnits(single) * pt * 1.04 <= width ? [single] : title.split('\n');
+  const lines = textUnits(single) * originalPt * 1.04 <= width ? [single] : title.split('\n');
   const available = (bottom - box.y) / emu;
   const leading = 1.2;
+  // Preserve the title size whenever a smaller year and subtitle still fit.
+  const lineWidth = Math.max(...lines.map(textUnits)) * 1.04;
+  const room = (available - padding) / leading;
+  const pt = Math.min(originalPt, width / lineWidth,
+    room > lines.length * originalPt + (year ? 6 : 3) ? originalPt : room / (lines.length + (year ? 0.75 : 0.4)));
   const remaining = available - padding - lines.length * pt * leading;
-  const gaps = year ? 2 : 1;
+  const gaps = year && subtitle ? 2 : 1;
   const gap = Math.max(0, Math.min(pt * 0.16, remaining / (3 * gaps)));
   const yearPt = year ? pt * 0.4 : 0;
   // Allow for wide Latin glyphs in the URL, even when the original font is a bold face.
-  const subtitlePt = Math.min(pt * (year ? 0.35 : 0.4), width / (textUnits(subtitle) * 1.12));
+  const subtitlePt = subtitle ? Math.min(pt * (year ? 0.35 : 0.4), width / (textUnits(subtitle) * 1.12)) : 0;
   const scale = Math.min(1, (remaining - gaps * gap) / ((yearPt + subtitlePt) * leading));
-  if (!(subtitlePt * scale >= 1)) throw new TemplateError('제목과 부제를 배치할 공간이 부족합니다.');
+  if (!((subtitlePt || yearPt) * scale >= 1)) throw new TemplateError('제목과 부제를 배치할 공간이 부족합니다.');
   // Leave room for descenders when the source has zero bottom inset.
   const content = (lines.length * pt + (yearPt + subtitlePt) * scale) * leading + gaps * gap;
   const height = Math.min(available, padding + content + (props.attrs.bIns === '0' ? 2 : 0));
@@ -108,10 +133,10 @@ function setBookend(source: Source, frame: Frame, box: Shape, shape: Element, ti
   }
   if (year) paragraph([year], yearPt * scale, false, 0);
   paragraph(lines, pt, true, year ? gap : 0);
-  paragraph([subtitle], subtitlePt * scale, false, gap);
+  if (subtitle) paragraph([subtitle], subtitlePt * scale, false, gap);
 }
 
-function copySlide(source: Source, { frame, text, bookend }: ClonePage) {
+function copySlide(source: Source, { frame, text, bookend, titlePt, singleLine, titleWidth }: ClonePage) {
   function copy(node: Element): Element | undefined {
     const kind = local(node);
     if (['sp', 'pic', 'cxnSp'].includes(kind)) {
@@ -122,7 +147,19 @@ function copySlide(source: Source, { frame, text, bookend }: ClonePage) {
         if (!text[slot]) return;
         if (slot === 'title' && bookend) {
           setBookend(source, frame, frame.slide.shapes.find(s => s.node === node)!, clone, text[slot], bookend);
-        } else replaceText(clone, text[slot]);
+        } else {
+          replaceText(clone, text[slot], slot === 'title' ? titlePt : undefined);
+          const props = child(child(clone, 'txBody'), 'bodyPr');
+          if (slot === 'title' && props && singleLine) {
+            props.attrs.wrap = 'none';
+            // Some readers still break auto-sized boxes at their old width.
+            const ext = child(child(child(clone, 'spPr'), 'xfrm'), 'ext');
+            if (ext && titleWidth && treeOf(frame.slide.xml).children.includes(node)) {
+              ext.attrs.cx = String(Math.round(titleWidth));
+              props.children = props.children.filter(n => local(n) !== 'spAutoFit');
+            }
+          }
+        }
       }
       return clone;
     }
@@ -139,7 +176,13 @@ function copySlide(source: Source, { frame, text, bookend }: ClonePage) {
     .filter(([key]) => key.startsWith('xmlns:'))));
   const bg = child(child(original, 'cSld'), 'bg');
   if (bg) common.children.push(structuredClone(bg));
-  common.children.push(copy(treeOf(original))!);
+  const tree = copy(treeOf(original))!;
+  if (frame.layoutTitle) {
+    const title = copy(frame.layoutTitle)!;
+    child(child(title, 'nvSpPr'), 'cNvPr')!.attrs.id = String(shapeIdAllocator(tree)());
+    tree.children.push(title);
+  }
+  common.children.push(tree);
   slide.children.push(common);
   const map = child(original, 'clrMapOvr');
   if (map) slide.children.push(structuredClone(map));
@@ -177,6 +220,29 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     override(path, mime + (kind === 'theme' ? kind : 'presentationml.' + kind) + '+xml');
   }
 
+  // Some inherited edges bleed just past the page. Work only on the copied
+  // top-level transforms, never on coordinates in a group's local space.
+  function fitArtwork(xml: Element) {
+    const { cx, cy } = source.info.size;
+    for (const shape of treeOf(xml).children) {
+      const xf = child(child(shape, local(shape) === 'grpSp' ? 'grpSpPr' : 'spPr'), 'xfrm');
+      const box = bounds(xf);
+      if (!box || Number(xf?.attrs.rot)) continue;
+      const off = child(xf, 'off')!.attrs, ext = child(xf, 'ext')!.attrs;
+      const pageNumber = child(shape, 'txBody')?.children.some(p => p.children.some(r =>
+        local(r) === 'fld' && r.attrs.type?.toLowerCase() === 'slidenum'));
+      const bottom = cy - (pageNumber ? 5 * 12700 : 0);
+      if (box.x < 0 || box.x + box.cx > cx) {
+        ext.cx = String(Math.min(cx, box.cx));
+        off.x = String(Math.max(0, Math.min(cx - box.cx, box.x)));
+      }
+      if (box.y < 0 || box.y + box.cy > bottom) {
+        ext.cy = String(Math.min(bottom, box.cy));
+        off.y = String(Math.max(0, Math.min(bottom - box.cy, box.y)));
+      }
+    }
+  }
+
   const loaded = new Set<string>();
   async function artwork(path: string, node: Element, links: Element) {
     if (!loaded.has(path)) {
@@ -187,8 +253,11 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
       .map(r => [r.attrs.Id, resolve(path, r)]));
     const ids = new Map<string, string>();
     const inherited = ['sldLayout', 'sldMaster'].includes(local(node));
+    if (inherited || local(node) === 'sld') fitArtwork(node);
     visit(node, n => {
-      if (inherited && design.excluded.has(designText(n))) n.children = n.children.filter(c => local(c) !== 'txBody');
+      if (inherited && ['spTree', 'grpSp'].includes(local(n))) {
+        n.children = n.children.filter(shape => !design.excluded.has(designText(shape)));
+      }
       // An alpha-zero outline can hide the entire glyph in Impress. Preserve the
       // visible run fill, font and size, spelling the invisible line as noFill.
       if (local(n) === 'rPr') {

@@ -34,18 +34,18 @@ export default function TemplatePicker({ preview, busy, error, onMake, onDefault
     <dialog ref={dialog} className="ny-picker" aria-labelledby="ny-picker-title"
       onCancel={e => { e.preventDefault(); if (!busy) onCancel(); }}>
       <div className="ny-row">
-        <h2 id="ny-picker-title">{preview ? '이 장들을 사용할까요?' : '장 구성을 찾지 못했어요'}</h2>
+        <h2 id="ny-picker-title">{preview ? '이 장들을 사용할까요?' : '양식을 그대로 복제할 수 없어요'}</h2>
         <button type="button" disabled={busy} onClick={onCancel} aria-label="닫기">×</button>
       </div>
       {preview && choice ? <>
-        {!preview.choice && <p>자동으로 장을 구분하기 어려워요. 표지와 본문틀, 끝장을 바꿀 수 있어요. 그대로 만들면 복제가 어려울 때 가능한 장식과 색을 적용합니다.</p>}
+        {!preview.choice && <p>자동으로 장을 구분하기 어려워요. 표지와 본문틀, 끝장을 직접 골라 주세요.</p>}
         <p>그림과 글상자의 위치만 간단히 보여 드려요.</p>
         <div className="ny-thumbs">
           {roles.map(([key, label]) => {
             const slide = preview.slides.find(s => s.number === choice[key])!;
             return <div key={key}>
-              <svg viewBox="0 0 320 180" role="img" aria-label={label + ' ' + slide.number + '장'}>
-                <rect width="320" height="180" fill={'#' + slide.background} />
+              <svg viewBox={'0 0 ' + preview.width + ' ' + preview.height} role="img" aria-label={label + ' ' + slide.number + '장'}>
+                <rect width={preview.width} height={preview.height} fill={'#' + slide.background} />
                 {slide.shapes.map(({ x, y, w, h, fill, image }, i) => (
                   <g key={i}>
                     <rect x={x} y={y} width={w} height={h} fill={'#' + fill} />

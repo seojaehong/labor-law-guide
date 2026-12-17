@@ -1,6 +1,6 @@
 import { child, local, openTemplate, part, presentation, relation, relationships, relType, resolve, TemplateError, type Element } from './package';
 import { luminance } from './palette';
-import { bounds, findDecor, walk, type TemplateDecor } from './decor';
+import { bounds, findDecor, layoutPaper, walk, type TemplateDecor } from './decor';
 
 const keys = ['dk1', 'lt1', 'dk2', 'lt2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6'] as const;
 type Colors = Record<typeof keys[number], string>;
@@ -231,8 +231,9 @@ export function slideDesign(source: Source, slide: Source['chains'][number], kee
     if (!tree) continue;
     walk(tree, (node, box) => {
       if (doc === slide.xml && keep && !keep.has(node)) return;
-      if (box.cx < cx * 0.95 || box.cy < cy * 0.95 || box.x > cx * 0.05 || box.y > cy * 0.05 ||
-          box.x + box.cx < cx * 0.95 || box.y + box.cy < cy * 0.95) return;
+      const paper = doc !== slide.xml && layoutPaper(node, box, source.info.size);
+      if (!paper && (box.cx < cx * 0.95 || box.cy < cy * 0.95 || box.x > cx * 0.1 || box.y > cy * 0.1 ||
+          box.x + box.cx < cx * 0.9 || box.y + box.cy < cy * 0.9)) return;
       const props = child(node, 'spPr');
       if (child(props, 'noFill') && local(node) !== 'pic') return;
       const fill = child(props, 'solidFill');

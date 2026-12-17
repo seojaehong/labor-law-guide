@@ -105,14 +105,14 @@ for (const failure of ['404', 'timeout']) {
   });
 }
 
-test('09 rejects a 50 MiB file before preview', async ({ page }) => {
+test('09 rejects an 81 MiB file before preview', async ({ page }) => {
   await page.locator('input[accept=".pptx"]').evaluate(input => {
     const transfer = new DataTransfer();
-    transfer.items.add(new File([new Uint8Array(50 * 1024 ** 2)], 'large.pptx'));
+    transfer.items.add(new File([new Uint8Array(81 * 1024 ** 2)], 'large.pptx'));
     (input as HTMLInputElement).files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await expect(page.getByText(/30MB 이하의 PPTX/)).toBeVisible();
+  await expect(page.getByText(/80MB 이하의 PPTX/)).toBeVisible();
   await expect(dialog(page)).not.toBeVisible();
 });
 
@@ -260,3 +260,36 @@ for (const variant of ['20/22/24pt', 'Contents']) {
     }
   });
 }
+
+test('previews the original A4 proportions and explains portrait fallback', async ({ page }) => {
+  const bytes = readFileSync('tests/fixtures/office/newyear-a4.pptx');
+  await upload(page, bytes);
+  const thumb = dialog(page).getByRole('img').first();
+  const ratio = await thumb.evaluate(el => {
+    const box = (el as SVGSVGElement).viewBox.baseVal;
+    return box.width / box.height;
+  });
+  expect(ratio).toBeCloseTo(9906000 / 6858000);
+  const { zip, name } = await download(page);
+  expect(name).toContain('회사양식');
+  const path = 'ppt/presentation.xml';
+  expect(await zip.file(path)!.async('string')).toContain('cx="9906000" cy="6858000" type="A4"');
+  const donor = await JSZip.loadAsync(bytes);
+  donor.file(path, (await donor.file(path)!.async('string')).replace('cx="9906000" cy="6858000"', 'cx="6858000" cy="9906000"'));
+  await upload(page, await donor.generateAsync({ type: 'nodebuffer' }));
+  await expect(dialog(page)).toContainText('세로 양식은 아직 지원하지 않아요');
+  await expect(dialog(page)).not.toContainText('장 구성을 찾지 못했어요');
+});
+
+test('keeps the picker open instead of downloading colors when no body title is usable', async ({ page }) => {
+  const donor = await JSZip.loadAsync(fixture);
+  for (const i of [2, 3, 4]) {
+    const path = 'ppt/slides/slide' + i + '.xml';
+    donor.file(path, (await donor.file(path)!.async('string')).replace(/<p:sp>[\s\S]*?<\/p:sp>/g, ''));
+  }
+  await upload(page, await donor.generateAsync({ type: 'nodebuffer' }));
+  await expect(dialog(page).locator('select')).toHaveCount(3);
+  await page.getByRole('button', { name: '이대로 만들기' }).click();
+  await expect(dialog(page).getByRole('alert')).toBeVisible();
+  await expect(dialog(page).getByText('회사 장식과 색상만 적용하기')).toBeVisible();
+});

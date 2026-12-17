@@ -110,7 +110,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
 
   async function openTemplate(file: File) {
     if (!/\.pptx$/i.test(file.name)) return toast('.pptx 파일만 사용할 수 있습니다.');
-    if (file.size > 30 * 1024 ** 2) return toast('30MB 이하의 PPTX 파일을 골라 주세요.');
+    if (file.size > 80 * 1024 ** 2) return toast('80MB 이하의 PPTX 파일을 골라 주세요.');
     setMakingPpt(true);
     setPickerError('');
     try {
@@ -121,6 +121,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
         setUpload({ source, preview: await previewTemplate(source) });
       } catch (error) {
         console.warn('Template preview unavailable', error);
+        setPickerError(error instanceof Error ? error.message : '장 미리보기를 열지 못했어요.');
         setUpload({ source });
       }
     } catch (error) {
@@ -153,6 +154,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
       if ('level' in result) {
         const applied = ['기본', '회사색상', '회사장식', '회사양식'][result.level];
         suffix = '_' + applied + (systemFont ? '_맑은 고딕' : '');
+        if (result.fallbackReason) notices.push(result.fallbackReason);
         if (result.level === 0) notices.push('회사 양식을 읽지 못해 기본 PPT로 만들었습니다.');
         if (result.level === 1) notices.push(systemFont
           ? '회사 장표를 복제할 수 없어 회사 색상만 적용했습니다.'
