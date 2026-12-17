@@ -7,6 +7,8 @@ import {
   ListChecks, MailWarning, Network, Percent, Phone, PiggyBank, Receipt, ReceiptText, Scale, Search, Sun, Timer, Users, Wallet,
 } from 'lucide-react';
 import { groupedTools, searchTools, TOOL_GROUPS, type IndexedTool, type ToolGlyph } from '@/content/tools-groups';
+import { NEWYEAR_PROMO } from '@/lib/laws/newyear-promo';
+import { useNewYearPromo } from '@/lib/laws/use-newyear-promo';
 import './tools-directory.css';
 
 const GLYPHS: Record<ToolGlyph, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>> = {
@@ -20,7 +22,7 @@ const GLYPHS: Record<ToolGlyph, React.ComponentType<{ className?: string; 'aria-
   'file-text': FileText, 'file-pen-line': FilePenLine, book: BookOpen, files: Files, network: Network,
 };
 
-function ToolItem({ t }: { t: IndexedTool }) {
+function ToolItem({ t }: { t: Pick<IndexedTool, 'glyph' | 'title' | 'summary' | 'badge' | 'href' | 'external'> }) {
   const Icon = GLYPHS[t.glyph];
   const body = (
     <>
@@ -44,6 +46,7 @@ function ToolItem({ t }: { t: IndexedTool }) {
 }
 
 export default function ToolsDirectory() {
+  const showPromo = useNewYearPromo();
   const [q, setQ] = useState('');
   const query = q.trim();
   const hits = query ? searchTools(query) : [];
@@ -71,6 +74,18 @@ export default function ToolsDirectory() {
           </nav>
         )}
       </div>
+
+      {showPromo && !query && (
+        <ul className="mb-6" aria-label="새해 법령 안내">
+          <ToolItem t={{
+            href: NEWYEAR_PROMO.href,
+            title: NEWYEAR_PROMO.title,
+            summary: '시행일·할 일 · PPT로 받기',
+            glyph: 'calendar-days',
+            badge: 'NEW',
+          }} />
+        </ul>
+      )}
 
       {query ? (
         <section aria-labelledby="tools-search-result">
