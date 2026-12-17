@@ -467,6 +467,7 @@ export function validatePack(pack) {
     if (r.once !== undefined && (r.scope !== 'quote' || typeof r.once !== 'boolean')) bad('RULE_ONCE', id);
     // i 플래그는 받지 않는다 — 파이썬 re.I 와 JS 의 유니코드 대소문자 대응이 다르다(K·ſ·İ·ı)
     if (r.flags !== undefined && !(typeof r.flags === 'string' && /^m?$/.test(r.flags))) bad('RULE_FLAGS', id);
+    if (r.section !== undefined && (!isStr(r.section) || r.scope)) bad('RULE_SECTION', id);
     if (r.exclude !== undefined && !isStr(r.exclude)) bad('RULE_EXCLUDE', id);
     if (r.resume !== undefined && !(isStr(r.resume) && r.scope === undefined)) bad('RULE_RESUME', id);
     if (!isGenres(r.genres)) bad('RULE_GENRES', id);
@@ -550,6 +551,7 @@ export function compilePack(pack) {
       genres: r.genres,
       skipGenres: r.skipGenres,
       rx: re(r.re, r.id, { multiline: (r.flags ?? '').includes('m'), global: !r.once, nonEmpty: true }),
+      sectionRx: r.section ? re(r.section, r.id) : null,
       ex: r.exclude ? re(r.exclude, r.id) : null,
       // 앞 경계를 붙여 빠르게 만든 식이 「바로 앞 일치가 끝난 자리」에서 놓치는 일치를 원래 식으로 그 자리에서만 다시 본다
       resumeRx: r.resume ? re(r.resume, r.id, { multiline: (r.flags ?? '').includes('m'), sticky: true, nonEmpty: true }) : null,
@@ -830,6 +832,8 @@ export function checkProse(text, o = {}) {
   };
 
   const lines = deck ? deckLines(text) : String(text ?? '').split(/\r\n|\r|\n/);
+  const useSections = P.some(p => p.bodyRules.some(r => r.sectionRx));
+  const headings = [];
   const parallel = deck && P.length ? P[0].rules.at(-1) : null;
   const trios = parallel && trioStarts(text, lines, parallel.rx, packs[0].maxDelta);
   const txt = lines.join('\n');
@@ -852,6 +856,13 @@ export function checkProse(text, o = {}) {
     if (!line) return;
     const n = i + 1;
     const t = strip(line);
+    if (useSections) {
+      const heading = /^(#{1,6})[ \t]+(.+)$/u.exec(t);
+      if (heading) {
+        headings.length = heading[1].length;
+        headings[headings.length - 1] = heading[2];
+      }
+    }
     let ctx;
     const ctxOf = () => (ctx ??= cpHead(t, 58));
     const held = [];
@@ -927,6 +938,7 @@ export function checkProse(text, o = {}) {
         const none = p.anyRx && probe.length <= MERGE_MAX_LINE ? !p.anyRx.test(probe) : false;
         let col;
         for (const r of none ? p.loneRules : p.bodyRules) {
+          if (r.sectionRx && !(headings.length ? headings.some(h => r.sectionRx.test(h)) : r.sectionRx.test(''))) continue;
           if (r === parallel && !trios.has(i)) continue;
           if (!runs(r) || skip.includes(r.grade)) continue;
           scan(probe, r, (m) => {

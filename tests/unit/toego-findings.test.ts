@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { checkProse } from '../../tools/k-labor/lib/prose/check.mjs';
+import proposal from '../../evaluation/toego_261217/pack_patch.json';
 import { checkNorms } from '../../tools/k-labor/lib/prose/norms.mjs';
 
 it('#44 exempts the standalone noun but retains verb endings', () => {
@@ -43,4 +45,24 @@ it('#46 limits awkward endings to the end of a list item', () => {
   expect(listEnd.hits).toMatchObject([
     { line: 2, word: '할 것' }, { line: 3, word: '할 것을 권함' }, { line: 4, word: '한 것' },
   ]);
+});
+
+function prose(text: string, genre = 'legal') {
+  const pack = { pack: 'fixture', private: true, rules: proposal.rules };
+  const result = checkProse(text, { packs: [pack], genre, allowFull: true, detail: 'full' });
+  expect(result.incomplete).toBeUndefined();
+  expect(result.counts.A).toBe(0);
+  return result.hits;
+}
+
+it('#36 separates fact review narration from other sections', () => {
+  const sample = '저희는 출근 기록을 다시 세어 결근 일수를 확인하였음.';
+  expect(prose(sample)).toMatchObject([{ grade: 'B', rule: 'review-36' }]);
+  const text = [
+    '# 보고서', '## 1. 사실관계', sample, '저희가 두 표를 대조하였음.',
+    '저희는 일수를 확인하였음.', '기록을 확인하였음.', '저희는 자리에 있었음.',
+    '## 검토 절차', sample,
+  ].join('\n');
+  expect(prose(text).map((h: { line: number }) => h.line)).toEqual([3, 4, 5]);
+  expect(prose(sample, 'general')).toEqual([]);
 });
