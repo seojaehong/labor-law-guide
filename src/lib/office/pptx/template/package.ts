@@ -111,6 +111,9 @@ export async function openTemplate(bytes: Uint8Array) {
       if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(text) || text.includes('\0')) throw new TemplateError(unsafeXml);
     }
     // Keep XML checks eager. Only materialize referenced binary pictures, within the same expansion budget.
+    // Equal bytes require equal lengths. Defer a large picture until a second
+    // visible slide could match it, then make both available for hashing.
+    const pending = new Map<number, string>();
     async function loadImages(path: string, xml: Element, preview = false) {
       const ids = new Set<string>();
       function collect(node: Element) {
@@ -123,7 +126,15 @@ export async function openTemplate(bytes: Uint8Array) {
         if (relType(rel) !== 'image' || !ids.has(rel.attrs.Id)) continue;
         const target = resolve(path, rel);
         if (!/^ppt\/media\/[^/]+$/i.test(target)) continue;
-        if (preview && (sizes.get(target) ?? Infinity) > 2 * mb) continue;
+        const size = sizes.get(target);
+        if (preview && size !== undefined && size > 2 * mb) {
+          const first = pending.get(size);
+          if (!first) {
+            pending.set(size, target);
+            continue;
+          }
+          await load(first);
+        }
         await load(target);
       }
     }

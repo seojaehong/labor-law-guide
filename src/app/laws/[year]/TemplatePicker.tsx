@@ -5,10 +5,10 @@ type Props = {
   preview?: TemplatePreview;
   busy: boolean;
   error: string;
-  onMake: (choice?: TemplatePreview['choice'], phrases?: Record<string, boolean>) => void;
+  onMake: (choice: TemplatePreview['choice'], phrases: Record<string, boolean>, manual: boolean) => void;
   canApply?: boolean;
   onDefault: () => void;
-  onDecor?: () => void;
+  onDecor?: (phrases: Record<string, boolean>) => void;
   onCancel: () => void;
 };
 
@@ -21,9 +21,9 @@ export default function TemplatePicker({ preview, busy, error, onMake, onDefault
     cover: preview.slides[0].number, body: preview.slides[1].number, closing: preview.slides.at(-1)!.number,
   });
   const [choice, setChoice] = useState(initial);
-  const manual = roles.some(([key]) => choice?.[key] !== initial?.[key]) ? choice : undefined;
+  const [manual, setManual] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
-  const phrases = useMemo(() => preview?.phrases(manual) ?? [], [preview, manual]);
+  const phrases = useMemo(() => preview?.phrases(choice) ?? [], [preview, choice]);
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -55,7 +55,10 @@ export default function TemplatePicker({ preview, busy, error, onMake, onDefault
               </svg>
               <label>{label} {editing ?
                 <select disabled={busy} aria-label={label + ' 장 번호'} value={choice[key]}
-                  onChange={e => setChoice({ ...choice, [key]: Number(e.target.value) })}>
+                  onChange={e => {
+                    setManual(true);
+                    setChoice({ ...choice, [key]: Number(e.target.value) });
+                  }}>
                   {preview.slides.map(s => <option key={s.number} value={s.number}>{s.number}장</option>)}
                 </select> : <span>{slide.number}장</span>}</label>
             </div>;
@@ -78,10 +81,10 @@ export default function TemplatePicker({ preview, busy, error, onMake, onDefault
         {preview && !editing && <button type="button" className="lr-btn lr-btn-ghost" disabled={busy}
           onClick={() => setEditing(true)}>다른 장 고르기</button>}
         {error && preview && onDecor && <button type="button" className="lr-btn lr-btn-ghost" disabled={busy}
-          onClick={onDecor}>회사 장식과 색상만 적용하기</button>}
+          onClick={() => onDecor(overrides)}>회사 장식과 색상만 적용하기</button>}
         {(!preview?.choice || error) && <button type="button" className="lr-btn lr-btn-ghost" disabled={busy}
           onClick={onDefault}>기본 PPT로 받기</button>}
-        {(preview || canApply) && <button type="button" className="lr-btn" disabled={busy || duplicate} onClick={() => onMake(manual, overrides)}>
+        {(preview || canApply) && <button type="button" className="lr-btn" disabled={busy || duplicate} onClick={() => onMake(choice, overrides, manual)}>
           {busy ? '만드는 중…' : preview ? '이대로 만들기' : '양식 색상 적용하기'}
         </button>}
       </div>

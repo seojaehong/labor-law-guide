@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { SaxesParser } from 'saxes';
 import PptxGenJS from 'pptxgenjs';
@@ -366,10 +367,17 @@ it('11 checks all facts, IDs, namespaces and media on a fixed anonymous template
   expect(text).not.toContain('ACMEsecretdraft');
 });
 
-it.each([false, true])('09 inspects a 25 MiB template once (broken cover: %s)', async broken => {
+it.each(['clone', 'three', 'broken'])('09 inspects a 25 MiB template once (%s)', async mode => {
+  const broken = mode === 'broken';
   const donor = await JSZip.loadAsync(readFileSync('tests/fixtures/office/newyear-company.pptx'));
   const photo = donor.file(/^ppt\/media\/[^/]+$/)[0];
   donor.file(photo.name, Buffer.alloc(25 * 1024 ** 2));
+  if (mode === 'three') {
+    let index = 0;
+    const path = 'ppt/presentation.xml';
+    donor.file(path, (await xml(donor, path)).replace(/<p:sldId [^>]+\/>/g,
+      tag => [1, 2, 5].includes(++index) ? tag : ''));
+  }
   if (broken) {
     const path = 'ppt/slides/slide1.xml';
     donor.file(path, (await xml(donor, path)).replace(/r:embed="[^"]+"/, 'r:embed="missing"'));
@@ -381,10 +389,13 @@ it.each([false, true])('09 inspects a 25 MiB template once (broken cover: %s)', 
     const preview = await previewTemplate(bytes);
     const ready = performance.now();
     expect(preview.source.parts.has(photo.name)).toBe(false);
-    const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+    const choice = mode === 'three' ? { cover: 1, body: 2, closing: 3 } : undefined;
+    const loadFonts = vi.fn(async () => opts.fonts);
+    const result = await makeNewYearPptxWithTemplate(model, { ...opts, fonts: undefined, loadFonts }, preview.source, choice);
+    expect(loadFonts).toHaveBeenCalledTimes(broken ? 1 : 0);
     const done = performance.now();
     const reads = load.mock.calls.filter(([data]) => data === bytes).length;
-    console.log({ broken, reads, previewMs: Math.round(ready - start), generateMs: Math.round(done - ready) });
+    console.log({ mode, reads, previewMs: Math.round(ready - start), generateMs: Math.round(done - ready) });
     expect(reads).toBe(1);
     expect(result.level === 3).toBe(!broken);
     expect(preview.source.parts.has(photo.name)).toBe(!broken);
@@ -505,6 +516,23 @@ it('explains the fallback when the frame leaves too little space', async () => {
 const fixture = () => JSZip.loadAsync(readFileSync('tests/fixtures/office/newyear-company.pptx'));
 const pack = (z: JSZip) => z.generateAsync({ type: 'uint8array' });
 const slidePath = (i: number) => 'ppt/slides/slide' + i + '.xml';
+
+it.each(['layout', 'theme', 'portrait'])('R1 falls back for a non-cloneable template (%s)', async kind => {
+  const donor = await fixture();
+  if (kind === 'layout') {
+    donor.remove(relPath(slidePath(2)));
+  } else if (kind === 'theme') {
+    const path = 'ppt/theme/theme1.xml';
+    donor.file(path, (await xml(donor, path)).replace(/<a:accent1>.*?<\/a:accent1>/, ''));
+  } else {
+    const path = 'ppt/presentation.xml';
+    donor.file(path, (await xml(donor, path)).replace('cx="12192000" cy="6858000"', 'cx="6858000" cy="12192000"'));
+  }
+  const result = await makeNewYearPptxWithTemplate(model, opts, await pack(donor));
+  expect(result.level).toBe(kind === 'portrait' ? 1 : 0);
+  expect(result.warnings.length).toBeGreaterThan(0);
+  expect((await JSZip.loadAsync(result.bytes)).file(/^ppt\/slides\/slide\d+\.xml$/).length).toBeGreaterThan(15);
+});
 
 it('R2-1 excludes a hidden first photo even when the visible cover fails', async () => {
   const donor = await fixture();
@@ -636,5 +664,88 @@ it('R2-6 removes excluded phrases from visible runs and shape metadata on every 
       expect([n.attrs.name, n.attrs.descr, n.attrs.title].join(' '), file.name)
         .not.toMatch(/ACME secret draft|private note|private title|Example /);
     }
+  }
+});
+
+// Use a valid RGB PNG with an ancillary chunk to reproduce exact review sizes.
+function logoPng(size: number, tint = 0) {
+  function chunk(type: string, data: Buffer) {
+    const bytes = Buffer.alloc(data.length + 12);
+    bytes.writeUInt32BE(data.length);
+    bytes.write(type, 4);
+    data.copy(bytes, 8);
+    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+    return bytes;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(1200);
+  header.writeUInt32BE(600, 4);
+  header.set([8, 2], 8);
+  const pixels = Buffer.alloc(600 * 3601);
+  pixels[1] = tint;
+  const png = [Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))];
+  png.splice(2, 0, chunk('paDd', Buffer.alloc(size - Buffer.concat(png).length - 12)));
+  return Buffer.concat(png);
+}
+
+it.each([1500788, 2059183, 2132708, 2160988])('R3-3 compares %i-byte logos across media paths', async size => {
+  const logo = logoPng(size);
+  const p = new PptxGenJS();
+  p.layout = 'LAYOUT_WIDE';
+  for (const [i, title] of ['Start', 'One', 'Two', 'Three', 'End'].entries()) {
+    const slide = p.addSlide();
+    slide.addText(title, { x: 0.6, y: 0.3, w: 12, h: 0.8, fontSize: i && i < 4 ? 20 : 32 });
+    if (!i || i === 4) continue;
+    for (const [x, bytes] of [[12, logo], [10, logoPng(size, i)]] as const) {
+      slide.addImage({ data: 'data:image/png;base64,' + bytes.toString('base64'), x, y: 6.9, w: 1, h: 0.5 });
+    }
+  }
+  const bytes = new Uint8Array(await p.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+  expect((await JSZip.loadAsync(bytes)).file(/^ppt\/media\/[^/]+$/)).toHaveLength(6);
+  const preview = await previewTemplate(bytes);
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+  expect(result.level).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  const count = zip.file(/^ppt\/slides\/slide\d+\.xml$/).length;
+  expect(count).toBe(26);
+  for (let i = 2; i < count; i++) {
+    const pictures = nodes(parse(await xml(zip, slidePath(i)), 'sld'), 'pic');
+    expect(pictures, slidePath(i)).toHaveLength(1);
+    expect(nodes(pictures[0], 'off')[0].attrs.x).toBe(String(12 * 914400));
+  }
+  const media = [...await checkPictures(zip)];
+  expect(media).toHaveLength(1);
+  expect((await zip.file(media[0])!.async('nodebuffer')).equals(logo)).toBe(true);
+});
+
+it('R3-4 excludes static page numbers, placeholders and slide-number fields on a single body', async () => {
+  const p = new PptxGenJS();
+  p.layout = 'LAYOUT_WIDE';
+  const labels = ['2 / 3', '- 2 -', '023', 'Page 2 of 3', '2쪽', '– 2 –', 'Field', 'Placeholder'];
+  for (const title of ['Start', 'One', 'End']) {
+    const slide = p.addSlide();
+    slide.addText(title, { x: 0.6, y: 0.3, w: 12, h: 0.8, fontSize: 24 });
+    if (title !== 'One') continue;
+    for (const [i, text] of [...labels, 'Fixed Ltd'].entries()) {
+      slide.addText(text, { x: 0.2 + i * 1.4, y: 7, w: 1.4, h: 0.4, fontSize: 10 });
+    }
+  }
+  const donor = await JSZip.loadAsync(await p.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+  const path = slidePath(2);
+  donor.file(path, (await xml(donor, path)).replace(/<p:sp>[\s\S]*?<\/p:sp>/g, shape => {
+    if (shape.includes('>Field<')) return shape.replace('<a:r>', '<a:fld type="slidenum">').replace('</a:r>', '</a:fld>');
+    if (shape.includes('>Placeholder<')) return shape.replace('<p:nvPr>', '<p:nvPr><p:ph type="sldNum"/>');
+    return shape;
+  }));
+  const preview = await previewTemplate(await pack(donor));
+  expect(preview.phrases()).toEqual([{ text: 'Fixed Ltd', keep: true }]);
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+  expect(result.level).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  for (let i = 2; i <= 25; i++) {
+    const body = parse(await xml(zip, slidePath(i)), 'sld');
+    expect(nodes(body, 't').map(n => n.text).filter(t => labels.includes(t))).toEqual([]);
+    expect(nodes(body, 'fld')).toHaveLength(0);
   }
 });

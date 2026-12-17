@@ -131,7 +131,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
     }
   }
 
-  async function downloadPpt(choice?: TemplatePreview['choice'], phrases?: Record<string, boolean>, mode: 'auto' | 'default' | 'decor' = 'auto') {
+  async function downloadPpt(choice?: TemplatePreview['choice'], phrases?: Record<string, boolean>, mode: 'auto' | 'manual' | 'default' | 'decor' = 'auto') {
     setMakingPpt(true);
     setPickerError('');
     try {
@@ -140,7 +140,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
       const loadFonts = () => request ??= deckFonts(!!source);
       const result = source
         ? await (await import('@/lib/office/pptx/newyear-template')).makeNewYearPptxWithTemplate(
-          model, { year, checked, loadFonts, decorOnly: mode === 'decor' }, source, choice, phrases)
+          model, { year, checked, loadFonts, decorOnly: mode === 'decor', allowFallback: mode === 'auto' }, source, choice, phrases)
         : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, {
           year, checked, style, fonts: await loadFonts(), family: fonts[font].family,
         });
@@ -251,8 +251,9 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
           </div>
         )}
         {upload && <TemplatePicker canApply={!!upload.source} preview={upload.preview} busy={makingPpt} error={pickerError}
-          onCancel={closePicker} onMake={downloadPpt} onDefault={() => downloadPpt(undefined, undefined, 'default')}
-          onDecor={() => downloadPpt(undefined, undefined, 'decor')} />}
+          onCancel={closePicker} onMake={(choice, phrases, manual) => downloadPpt(choice, phrases, manual ? 'manual' : 'auto')}
+          onDefault={() => downloadPpt(undefined, undefined, 'default')}
+          onDecor={phrases => downloadPpt(undefined, phrases, 'decor')} />}
         <div className="ny-areas" role="group" aria-label="분야">
           <button className="lr-chip" aria-pressed={!selected} onClick={() => choose()}>전체</button>
           {areas.map(a => (

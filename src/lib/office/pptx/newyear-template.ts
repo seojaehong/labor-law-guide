@@ -5,7 +5,7 @@ import { walk } from './template/decor';
 import { child, local, type Element } from './template/package';
 import { inspect, slideDesign, type Source, type TitleBox } from './template/read';
 import { shapeColor } from './template/palette';
-import { inferFrames, treeOf, visibleSlides, type FrameChoice, type PhraseChoices } from './template/roles';
+import { inferFrames, retainedDecor, treeOf, visibleSlides, type FrameChoice, type PhraseChoices } from './template/roles';
 
 export { inspect };
 
@@ -72,7 +72,7 @@ export type TemplatePreview = Awaited<ReturnType<typeof previewTemplate>>;
 
 export async function makeNewYearPptxWithTemplate(
   model: NewYearDeckModel,
-  opts: TemplateDeckOptions & { decorOnly?: boolean },
+  opts: TemplateDeckOptions & { decorOnly?: boolean; allowFallback?: boolean },
   input: Uint8Array | Source,
   choice?: FrameChoice,
   phrases?: PhraseChoices,
@@ -90,7 +90,7 @@ export async function makeNewYearPptxWithTemplate(
       // The sole three-slide arrangement may clone even without recurring titles.
       return await cloneAnnualDeck(source, model, opts, choice ?? threeSlideChoice(source), phrases);
     } catch (error) {
-      if (choice) throw error;
+      if (choice && !opts.allowFallback) throw error;
       const reason = error instanceof Error ? error.message : String(error);
       info.notes.push('회사 장표 복제에 실패해 기존 방식으로 적용했습니다. ' + reason);
     }
@@ -104,7 +104,7 @@ export async function makeNewYearPptxWithTemplate(
   const artwork = fits ? { cover: info.coverDecor, closing: info.closingDecor } : undefined;
   try {
     const deck = await makeCompanyDeck(model, { ...opts, fonts, palette, safe, artwork });
-    const result = await applyTemplate(deck.bytes, source, {
+    const result = await applyTemplate(deck.bytes, { ...source, decor: retainedDecor(source, phrases) }, {
       linkColor: palette.accent, artwork: true, fontFace: fonts ? DECK_FONT : palette.font,
     });
     return { ...result, warnings: [...result.warnings, ...info.notes, ...deck.warnings] };

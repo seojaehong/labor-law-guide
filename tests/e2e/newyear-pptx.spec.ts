@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
+import PptxGenJS from 'pptxgenjs';
 import { SaxesParser } from 'saxes';
 
 function contents(xml: string) {
@@ -30,7 +31,7 @@ async function upload(page: Page, buffer: Buffer = fixture) {
 
 async function download(page: Page, name = '이대로 만들기') {
   const [file] = await Promise.all([
-    page.waitForEvent('download', { timeout: 10000 }),
+    page.waitForEvent('download', { timeout: 20000 }),
     page.getByRole('button', { name, exact: true }).click(),
   ]);
   const zip = await JSZip.loadAsync(readFileSync(await file.path()));
@@ -88,13 +89,31 @@ test('07 selects three slides without a recommendation', async ({ page }) => {
   expect(metadata).not.toContain('Example One');
 });
 
-test('08 uses system font after a failed Bold request', async ({ page }) => {
-  await page.route('**/*-Bold.fntdata', route => route.fulfill({ status: 404 }));
-  const deck = await download(page, 'PPT 내려받기');
-  expect(deck.name).toContain('맑은 고딕');
-  expect(deck.body).toContain('맑은 고딕');
-  expect(deck.zip.file(/\.fntdata$/)).toHaveLength(0);
-  await expect(page.getByText(/맑은 고딕/)).toBeVisible();
+for (const failure of ['404', 'timeout']) {
+  test('08 uses system font after a failed Bold request, ' + failure, async ({ page }) => {
+    await page.route('**/*-Bold.fntdata', route => {
+      if (failure === '404') return route.fulfill({ status: 404 });
+      // Leave the request pending until the client's ten-second deadline.
+    });
+    const start = Date.now();
+    const deck = await download(page, 'PPT 내려받기');
+    if (failure === 'timeout') expect(Date.now() - start).toBeGreaterThanOrEqual(10000);
+    expect(deck.name).toContain('맑은 고딕');
+    expect(deck.body).toContain('맑은 고딕');
+    expect(deck.zip.file(/\.fntdata$/)).toHaveLength(0);
+    await expect(page.getByText(/맑은 고딕/)).toBeVisible();
+  });
+}
+
+test('09 rejects a 50 MiB file before preview', async ({ page }) => {
+  await page.locator('input[accept=".pptx"]').evaluate(input => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(50 * 1024 ** 2)], 'large.pptx'));
+    (input as HTMLInputElement).files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.getByText(/30MB 이하의 PPTX/)).toBeVisible();
+  await expect(dialog(page)).not.toBeVisible();
 });
 
 test('09 11 edits repeated text and downloads a clone without font requests', async ({ page }) => {
@@ -180,3 +199,64 @@ test('R2-4 offers decoration-only recovery after a manual clone fails', async ({
   expect(deck.name).toContain('_회사색상');
   expect(contents(deck.body).text).not.toContain('Fixed Ltd');
 });
+
+test('R3-1 respects unchecked body artwork in automatic and manual fallback', async ({ page }) => {
+  const png = await (await JSZip.loadAsync(fixture)).file(/^ppt\/media\/[^/]+$/)[0].async('nodebuffer');
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
+  for (const title of ['Start', 'One', 'End']) {
+    const slide = pptx.addSlide();
+    slide.addText(title, { x: 0.6, y: 0.3, w: 12, h: 0.8, fontSize: 24 });
+    slide.addImage({ data: 'data:image/png;base64,' + png.toString('base64'), x: 12, y: 6.9, w: 1, h: 0.5 });
+  }
+  const donor = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+  const cover = 'ppt/slides/slide1.xml';
+  donor.file(cover, (await donor.file(cover)!.async('string')).replace(/r:embed="[^"]+"/, 'r:embed="missing"'));
+  const bytes = await donor.generateAsync({ type: 'nodebuffer' });
+  for (const mode of ['checked', 'unchecked', 'manual']) {
+    await upload(page, bytes);
+    const logo = page.getByLabel('본문 로고 1');
+    await expect(logo).toBeChecked();
+    if (mode !== 'checked') await logo.uncheck();
+    if (mode === 'manual') {
+      await page.getByLabel('본문틀 장 번호').selectOption('3');
+      await page.getByLabel('본문틀 장 번호').selectOption('2');
+      await page.getByText('이대로 만들기').click();
+      await expect(dialog(page).getByRole('alert')).toBeVisible();
+    }
+    const { zip, name } = await download(page, mode === 'manual' ? '회사 장식과 색상만 적용하기' : undefined);
+    const media = zip.file(/^ppt\/media\/[^/]+$/);
+    expect(media).toHaveLength(mode === 'checked' ? 1 : 0);
+    if (mode === 'checked') expect(await media[0].async('nodebuffer')).toEqual(png);
+    expect(name).toContain(mode === 'checked' ? '_회사장식' : '_회사색상');
+  }
+});
+
+for (const variant of ['20/22/24pt', 'Contents']) {
+  test('R3-2 clones the initial 1/2/5 selection without a recommendation, ' + variant, async ({ page }) => {
+    const donor = await JSZip.loadAsync(fixture);
+    for (const i of [2, 3, 4]) {
+      const path = 'ppt/slides/slide' + i + '.xml';
+      const slide = await donor.file(path)!.async('string');
+      donor.file(path, variant === 'Contents'
+        ? slide.replace(/<a:t>(One|Two|Three)<\/a:t>/, '<a:t>Contents</a:t>')
+        : slide.replaceAll('sz="2000"', 'sz="' + (1600 + 200 * i) + '"'));
+    }
+    await upload(page, await donor.generateAsync({ type: 'nodebuffer' }));
+    const body = page.getByLabel('본문틀 장 번호');
+    await expect(body).toHaveValue('2');
+    if (variant !== 'Contents') {
+      await body.selectOption('3');
+      await body.selectOption('2');
+    }
+    await expect(page.getByLabel('Fixed Ltd')).toBeChecked();
+    await expect(page.getByLabel('ACME secret draft')).not.toBeChecked();
+    const { zip, name } = await download(page);
+    expect(name).toContain('_회사양식');
+    const count = zip.file(/^ppt\/slides\/slide\d+\.xml$/).length;
+    expect(count).toBe(26);
+    for (let i = 2; i < count; i++) {
+      expect(contents(await zip.file('ppt/slides/slide' + i + '.xml')!.async('string')).text).toContain('Fixed Ltd');
+    }
+  });
+}

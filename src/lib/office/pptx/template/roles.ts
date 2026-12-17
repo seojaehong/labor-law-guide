@@ -45,8 +45,8 @@ export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[
       const props = child(node, 'spPr');
       const image = images.get(relation(child(child(node, 'blipFill') ?? child(props, 'blipFill'), 'blip'), 'embed') ?? '');
       const data = image && parts.get(image);
-      // Large photos stay compressed during preview. Only identical media paths may match in that case.
-      const identity = data && data.length <= 2 * 1024 ** 2 ? fingerprint(data) : image;
+      // An unloaded, unique picture must never match another shape.
+      const identity = data ? fingerprint(data) : image ? 'unique-' + chain.number + '-' + shapes.length : '';
       const name = child(node.children[0], 'cNvPr')?.attrs.name ?? '';
       const signature = [local(node), child(props, 'prstGeom')?.attrs.prst, identity, text ? pt : '',
         ...[box.x / size.cx, box.y / size.cy, box.cx / size.cx, box.cy / size.cy].map(x => Math.round(100 * x))].join(':');
@@ -128,6 +128,34 @@ function recurring(slides: Slide[]) {
 type Retention = { text: string; keep: boolean; key?: string };
 export type PhraseChoices = Record<string, boolean>;
 
+function pageNumber({ node, text }: Shape) {
+  const ph = child(child(child(node, 'nvSpPr'), 'nvPr'), 'ph');
+  if (ph?.attrs.type === 'sldNum') return true;
+  if (child(node, 'txBody')?.children.some(p => p.children.some(run =>
+    local(run) === 'fld' && run.attrs.type?.toLowerCase() === 'slidenum'))) return true;
+  return /^(?:page\s*|p\.\s*)?[-–—]?\s*\d+(?:\s*(?:\/|of)\s*\d+)?\s*(?:쪽|페이지)?\s*[-–—]?$/i.test(text);
+}
+
+function edgeItem(s: Shape, { cx, cy }: Size) {
+  if (s.cy > cy * 0.15 || (s.y + s.cy > cy * 0.18 && s.y < cy * 0.82)) return false;
+  return s.text ? !pageNumber(s) : !!s.image && s.cx <= cx * 0.3;
+}
+
+const logoKey = (slide: Slide, index: number) => 'logo:' + slide.number + ':' + index;
+
+// The fallback uses the original slide nodes to build the shared layout.
+export function retainedDecor(source: Source, overrides: PhraseChoices = {}) {
+  if (!Object.keys(overrides).some(key => key.startsWith('logo:') && !overrides[key])) return source.decor;
+  const excluded = new Set<Element>();
+  for (const slide of visibleSlides(source)) {
+    const logos = slide.shapes.filter(s => !s.text && edgeItem(s, source.info.size));
+    logos.forEach((s, i) => {
+      if (overrides[logoKey(slide, i)] === false) excluded.add(s.node);
+    });
+  }
+  return source.decor.filter(item => !excluded.has(item.shape));
+}
+
 // Static labels on the inherited design recur even on a single body slide.
 // Placeholder prompts are editing aids, not visible labels.
 export function designText(node: Element): string {
@@ -162,9 +190,7 @@ export function inferFrames(source: Source, choice?: FrameChoice, overrides: Phr
       (requested && slide.shapes.filter(s => s.text && s.y < cy * 0.33 && s.cx >= cx * 0.25).sort(biggest)[0]);
     const repeated = slide.shapes.filter(s => {
       if (middle.length !== 1) return groups.has(s.signature);
-      if (s === title || s.cy > cy * 0.15) return false;
-      const edge = s.y + s.cy <= cy * 0.18 || s.y >= cy * 0.82;
-      return edge && (!!s.text || (!!s.image && s.cx <= cx * 0.3));
+      return s !== title && edgeItem(s, source.info.size);
     });
     return { slide, top, title, repeated };
   }).sort((a, b) => b.repeated.length - a.repeated.length || a.slide.shapes.length - b.slide.shapes.length);
@@ -211,7 +237,7 @@ export function inferFrames(source: Source, choice?: FrameChoice, overrides: Phr
     for (const shape of repeated) {
       if (!shape.image || shape.text) continue;
       const label = '본문 로고 ' + (logos.size + 1);
-      const key = 'logo:' + slide.number + ':' + logos.size;
+      const key = logoKey(slide, logos.size);
       logos.set(key, label);
       if (!remember(label, key)) keep.delete(shape.node);
     }
