@@ -431,8 +431,7 @@ const indentOf = (ws) => {
   return n;
 };
 
-/** 항목 끝맺음 — 'sent'(문장) / 'noun'(서술어 없음) / null(판단하지 않음: 빈 항목·쌍점으로 끝나는 머리 항목) */
-function endKind(text) {
+function trimListTail(text) {
   let s = text;
   for (;;) {
     let b = s.length;
@@ -451,6 +450,10 @@ function endKind(text) {
     if (j < 0) break;
     s = s.slice(0, j);
   }
+  return s;
+}
+
+function endKind(s) {
   if (!s) return null;
   const c = lastCp(s);
   if (c === ':' || c === '：') return null;
@@ -474,7 +477,13 @@ function lastWord(s) {
 function judgeList(g, out) {
   const judged = [];
   for (const it of g.items) {
-    const k = endKind(it.parts.join(' '));
+    const k = endKind(trimListTail(it.parts.join(' ')));
+    const ending = /(?:할[ \t]+것(?:을[ \t]+권함)?|한[ \t]+것)$/u.exec(trimListTail(it.raw));
+    if (ending) {
+      out.push(raw(it.line, it.raw, ending, {
+        grade: 'B', reason: '목록 끝에서 행동이나 판단을 직접 서술한다', basis: LIST_BASIS,
+      }, 16, 8));
+    }
     if (k) judged.push({ it, k });
   }
   const n = judged.length;
