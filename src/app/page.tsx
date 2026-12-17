@@ -3,6 +3,8 @@ import { SITE_URL, BRAND_NAME } from '@/lib/constants';
 import { supabaseServer } from '@/lib/supabase-server';
 import { getCurrentTopicPicks } from '@/lib/topic-picks';
 import TopicPicks from '@/components/TopicPicks';
+import { newYearEdition } from '@/content/laws-newyear';
+import { NEWYEAR_PROMO } from '@/lib/laws/newyear-promo';
 import HomeClient from './HomeClient';
 
 export const revalidate = 3600; // ISR: 1시간
@@ -85,6 +87,7 @@ export default async function Home() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <HomeClient
+        newYearCount={newYearEdition(NEWYEAR_PROMO.year)?.items.length}
         totalCases={totalCases}
         totalAdmin={totalAdmin}
         totalNews={totalNews}

@@ -38,6 +38,11 @@ body { font-size:16px; line-height:1.7; }
 .public-surface .editorial-reading-header h1 { letter-spacing:-.02em; }
 .public-surface :is(.editorial-deck,.editorial-summary) { line-height:1.8; }
 .editorial-footer li a { min-height:44px; padding-block:10px; }
+@media (min-width:768px) and (max-width:1023px) {
+  .editorial-desktop-links[data-promo] { gap:2px; }
+  .editorial-desktop-links[data-promo] .editorial-nav-link { font-size:13px; padding-inline:4px; }
+  .editorial-desktop-links[data-promo] .nav-tools-suffix { display:none; }
+}
 @media(max-width:767px) {
   :root { --site-nav-height:118px; --layout-gutter:20px; }
   .editorial-nav-inner { min-height:64px; }

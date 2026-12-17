@@ -4,10 +4,13 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
+import { NEWYEAR_PROMO } from '@/lib/laws/newyear-promo';
+import { useNewYearPromo } from '@/lib/laws/use-newyear-promo';
 import ThemeToggle from './ThemeToggle';
 import { BRAND_NAME } from '@/lib/constants';
 // 261124 결정 순서 ①도구 → ②AI 연결 → ③정보. 「AI 연결」을 탭에 올리고 「법령 개정」을 햄버거로 내렸다
 // (모바일 탭 줄은 5칸 그대로 — site-refactor.css 의 repeat(5)). 법령 개정은 취업규칙 점검과 햄버거에서 닿는다.
+const promoItem = { href: NEWYEAR_PROMO.href, label: `${NEWYEAR_PROMO.year} 달라지는 법` };
 const NAV_ITEMS = [
   { href:'/tools', label:'계산·점검 도구' },
   { href:'/ai-tools', label:'AI 연결' },
@@ -37,6 +40,9 @@ const DRAWER_ITEMS = [
 ];
 export default function GlassNav() {
   const pathname = usePathname();
+  const showPromo = useNewYearPromo();
+  const desktopItems = showPromo ? [...NAV_ITEMS, promoItem] : NAV_ITEMS;
+  const drawerItems = showPromo ? [promoItem, ...DRAWER_ITEMS] : DRAWER_ITEMS;
   const [mobileOpen,setMobileOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -53,21 +59,21 @@ export default function GlassNav() {
     return () => { document.removeEventListener('keydown',close); wide.removeEventListener('change', onWide); document.body.style.overflow = prevOverflow; };
   },[mobileOpen]);
   // 모바일 줄(5칸)은 390px 에서 칸이 75px 남짓이라 「판례·행정해석」이 두 줄로 갈렸다 — 줄에서만 「판례·해석」으로 줄인다.
-  const links = (rail: boolean) => NAV_ITEMS.map(item => <Link key={item.href} href={item.href} className="nav-link editorial-nav-link" aria-current={active(item.href,pathname)?'page':undefined} onClick={()=>setMobileOpen(false)}><span>{item.href === '/decisions' ? (rail ? '판례·해석' : <>판례·<wbr />행정해석</>) : item.href === '/tools' ? <>계산·점검<span className="nav-tools-suffix"> 도구</span></> : item.label}</span></Link>);
+  const links = (rail: boolean) => (rail ? NAV_ITEMS : desktopItems).map(item => <Link key={item.href} href={item.href} className="nav-link editorial-nav-link" aria-current={active(item.href,pathname)?'page':undefined} onClick={()=>setMobileOpen(false)}><span>{item.href === '/decisions' ? (rail ? '판례·해석' : <>판례·<wbr />행정해석</>) : item.href === '/tools' ? <>계산·점검<span className="nav-tools-suffix"> 도구</span></> : item.label}</span></Link>);
   return <nav className="glass-nav editorial-nav sticky top-0 z-50" aria-label="주요 탐색">
     <div className="layout-wide layout-wide--chrome editorial-nav-inner">
       <Link href="/" className="editorial-wordmark" aria-current={pathname==='/'?'page':undefined}>
         <Image className="editorial-logo-light" src="/brand/work-patterns-wordmark-original.svg" width={141} height={40} alt={BRAND_NAME} priority />
         <Image className="editorial-logo-dark" src="/brand/work-patterns-wordmark-original-dark.svg" width={141} height={40} alt={BRAND_NAME} priority />
       </Link>
-      <div className="editorial-desktop-links">{links(false)}</div>
+      <div className="editorial-desktop-links" data-promo={showPromo || undefined}>{links(false)}</div>
       <div className="editorial-nav-controls"><ThemeToggle /><Link className="editorial-service-link editorial-desktop-service whitespace-nowrap" href="/contact">서비스 문의</Link>
         <button ref={trigger} className="editorial-menu-toggle" onClick={()=>setMobileOpen(!mobileOpen)} aria-expanded={mobileOpen} aria-controls="mobile-navigation" aria-label={mobileOpen?'추가 메뉴 닫기':'추가 메뉴 열기'}>{mobileOpen?<X size={20}/>:<Menu size={20}/>}</button>
       </div>
     </div>
     <div className="editorial-mobile-rail">{links(true)}</div>
     {mobileOpen && <div id="mobile-navigation" className="editorial-mobile-menu"><div className="layout-wide layout-wide--chrome">
-      {DRAWER_ITEMS.map(item => <Link key={item.href} className="mobile-nav-row" href={item.href} aria-current={pathname===item.href?'page':undefined} onClick={()=>setMobileOpen(false)}>{item.label}</Link>)}
+      {drawerItems.map(item => <Link key={item.href} className="mobile-nav-row" href={item.href} aria-current={pathname===item.href?'page':undefined} onClick={()=>setMobileOpen(false)}>{item.label}</Link>)}
       <p className="editorial-menu-note">그 밖의 자료는 하단에서 찾을 수 있습니다. 검토 중인 기능은 별도로 표시합니다.</p>
     </div></div>}
   </nav>;
