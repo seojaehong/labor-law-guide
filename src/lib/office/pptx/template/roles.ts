@@ -18,6 +18,17 @@ export function treeOf(xml: Element) {
 }
 
 // Keep the XML node as identity. Names and even child IDs can repeat across groups.
+const slideCache = new WeakMap<Source, Slide[]>();
+
+export function visibleSlides(source: Source) {
+  let slides = slideCache.get(source);
+  if (!slides) {
+    slides = analyzeSlides(source).filter(s => !['0', 'false'].includes(s.xml.attrs.show));
+    slideCache.set(source, slides);
+  }
+  return slides;
+}
+
 export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[] {
   const hashes = new Map<string, string>();
   return chains.map((chain, index) => {
@@ -116,8 +127,26 @@ function recurring(slides: Slide[]) {
   return new Map([...groups].filter(([key]) => counts.get(key)! >= Math.max(2, slides.length * 0.6)));
 }
 
-export function inferFrames(source: Source, choice?: FrameChoice) {
-  const slides = analyzeSlides(source).filter(s => !['0', 'false'].includes(s.xml.attrs.show));
+export type PhraseChoices = Record<string, boolean>;
+
+// Static labels on the inherited design recur even on a single body slide.
+// Placeholder prompts are editing aids, not visible labels.
+export function designText(node: Element): string {
+  if (local(node) !== 'sp') return '';
+  const ph = child(child(child(node, 'nvSpPr'), 'nvPr'), 'ph');
+  if (ph && !['ftr', 'hdr', 'sldNum'].includes(ph.attrs.type)) return '';
+  return child(node, 'txBody')?.children.filter(p => local(p) === 'p')
+    .flatMap(p => p.children.map(run => child(run, 't')?.text)).join('').trim() ?? '';
+}
+
+function keepByDefault(text: string) {
+  if (/©|copyright|all rights reserved|저작권|^(?:page\s*)?[-– ]*\d+(?:\s*\/\s*\d+)?\s*[-–쪽]?$/i.test(text)) return true;
+  if (/draft|secret|confidential|검토|초안|대외비|프로젝트/i.test(text)) return false;
+  return /주식회사|㈜|\(주\)|법인|\b(ltd|inc|corp|llc|logo)\b|로고/i.test(text) || text.length <= 10;
+}
+
+export function inferFrames(source: Source, choice?: FrameChoice, overrides: PhraseChoices = {}) {
+  const slides = visibleSlides(source);
   const first = choice ? slides.find(s => s.number === choice.cover) : slides[0];
   const last = choice ? slides.find(s => s.number === choice.closing) : slides.at(-1);
   const requested = choice && slides.find(s => s.number === choice.body);
@@ -167,7 +196,30 @@ export function inferFrames(source: Source, choice?: FrameChoice) {
   }
   const cover = bookend(first, fixed, true);
   const closing = bookend(last, fixed, false);
-  return { cover, body, closing, safe: safeBox(source, body, title), title, band, slides, repeated };
+  const phrases = new Map<string, boolean>();
+  function remember(text: string) {
+    const keep = Object.hasOwn(overrides, text) ? overrides[text] : keepByDefault(text);
+    phrases.set(text, keep);
+    return keep;
+  }
+  function collect(node: Element) {
+    const label = designText(node);
+    if (label) remember(label);
+    node.children.forEach(collect);
+  }
+  const seen = new Set<string>();
+  for (const frame of [cover, body, closing]) {
+    for (const path of [frame.slide.master, frame.slide.layout]) {
+      if (seen.has(path)) continue;
+      seen.add(path);
+      collect(treeOf(part(source.parts, path, path === frame.slide.master ? 'sldMaster' : 'sldLayout')));
+    }
+    for (const { node, text } of frame.slide.shapes) {
+      if (!text || !frame.keep.has(node) || frame.slots.has(node)) continue;
+      if (!remember(text)) frame.keep.delete(node);
+    }
+  }
+  return { cover, body, closing, phrases: [...phrases].map(([text, keep]) => ({ text, keep })), safe: safeBox(source, body, title), title, band, slides, repeated };
 }
 
 export type SlotText = Partial<Record<Slot, string>>;

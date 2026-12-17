@@ -148,6 +148,51 @@ export function serialize(node: Element): string {
   return body ? start + '>' + body + '</' + node.name + '>' : start + '/>';
 }
 
+export function serializeOffice(root: Element) {
+  Object.assign(root.attrs, {
+    'xmlns:p': 'http://schemas.openxmlformats.org/presentationml/2006/main',
+    'xmlns:a': 'http://schemas.openxmlformats.org/drawingml/2006/main',
+    'xmlns:r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  });
+  return serialize(root);
+}
+
+export function shapeIdAllocator(tree: Element) {
+  const ids = new Set<number>();
+  function collect(node: Element) {
+    if (local(node) === 'cNvPr') ids.add(Number(node.attrs.id));
+    node.children.forEach(collect);
+  }
+  collect(tree);
+  let id = 1;
+  return () => {
+    while (ids.has(id)) id++;
+    return id++;
+  };
+}
+
+export async function validateXml(zip: JSZip) {
+  for (const file of zip.file(/\.(xml|rels|svg|vml)$/i)) {
+    try {
+      const parser = new SaxesParser({ xmlns: true });
+      const ids = new Set<number>();
+      parser.on('opentag', tag => {
+        if (tag.local !== 'cNvPr') return;
+        const value = tag.attributes.id?.value;
+        const id = Number(value);
+        if (!/^\d+$/.test(value) || id > 0xffffffff || ids.has(id)) {
+          throw new TemplateError('원본 도형 번호가 중복되거나 잘못되었습니다.');
+        }
+        ids.add(id);
+      });
+      parser.write(decode(await file.async('uint8array'))).close();
+    } catch (cause) {
+      if (cause instanceof TemplateError) throw cause;
+      throw new TemplateError('생성한 PPT의 XML을 확인할 수 없습니다. ' + file.name, { cause });
+    }
+  }
+}
+
 export type Parts = Map<string, Uint8Array>;
 export function part(parts: Parts, path: string, root: string) {
   const data = parts.get(path);

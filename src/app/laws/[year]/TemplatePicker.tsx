@@ -1,20 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TemplatePreview } from '@/lib/office/pptx/newyear-template';
 
 type Props = {
   preview?: TemplatePreview;
   busy: boolean;
   error: string;
-  onMake: (choice?: TemplatePreview['choice']) => void;
+  onMake: (choice?: TemplatePreview['choice'], phrases?: Record<string, boolean>) => void;
+  canApply?: boolean;
+  onDefault: () => void;
   onCancel: () => void;
 };
 
 const roles = [['cover', '표지'], ['body', '본문틀'], ['closing', '끝장']] as const;
 
-export default function TemplatePicker({ preview, busy, error, onMake, onCancel }: Props) {
+export default function TemplatePicker({ preview, busy, error, onMake, onDefault, onCancel, canApply }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [editing, setEditing] = useState(false);
-  const [choice, setChoice] = useState(preview?.choice);
+  const [editing, setEditing] = useState(!preview?.choice);
+  const [choice, setChoice] = useState(() => preview && (preview.choice ?? {
+    cover: preview.slides[0].number, body: preview.slides[1].number, closing: preview.slides.at(-1)!.number,
+  }));
+  const manual = preview?.choice && roles.every(([key]) => choice?.[key] === preview.choice?.[key]) ? undefined : choice;
+  const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  const phrases = useMemo(() => preview?.phrases(manual) ?? [], [preview, manual]);
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -29,6 +36,7 @@ export default function TemplatePicker({ preview, busy, error, onMake, onCancel 
         <button type="button" disabled={busy} onClick={onCancel} aria-label="닫기">×</button>
       </div>
       {preview && choice ? <>
+        {!preview.choice && <p>자동으로 장을 구분하기 어려워요. 표지와 본문틀, 끝장을 직접 골라 주세요.</p>}
         <p>그림과 글상자의 위치만 간단히 보여 드려요.</p>
         <div className="ny-thumbs">
           {roles.map(([key, label]) => {
@@ -51,14 +59,27 @@ export default function TemplatePicker({ preview, busy, error, onMake, onCancel 
             </div>;
           })}
         </div>
-      </> : <p>사용할 수 있는 색과 글꼴을 기본 PPT에 적용할게요.</p>}
+        {phrases.length > 0 && <fieldset className="ny-phrases" disabled={busy}>
+          <legend>유지되는 반복 문구</legend>
+          <p>체크를 해제하면 결과에서 빠집니다. 긴 문장과 초안은 미리 해제했어요.</p>
+          {phrases.map(({ text, keep }) => (
+            <label key={text}>
+              <input type="checkbox" checked={Object.hasOwn(overrides, text) ? overrides[text] : keep}
+                onChange={e => setOverrides({ ...overrides, [text]: e.target.checked })} />
+              {text}
+            </label>
+          ))}
+        </fieldset>}
+      </> : canApply && <p>사용할 수 있는 색과 글꼴을 기본 PPT에 적용할게요.</p>}
       {(duplicate || error) && <p role="alert">{duplicate ? '서로 다른 장을 골라 주세요.' : error}</p>}
       <div className="ny-picker-actions">
         {preview && !editing && <button type="button" className="lr-btn lr-btn-ghost" disabled={busy}
           onClick={() => setEditing(true)}>다른 장 고르기</button>}
-        <button type="button" className="lr-btn" disabled={busy || duplicate} onClick={() => onMake(choice)}>
-          {busy ? '만드는 중…' : preview ? '이대로 만들기' : '기본 PPT로 만들기'}
-        </button>
+        {(!preview?.choice || error) && <button type="button" className="lr-btn lr-btn-ghost" disabled={busy}
+          onClick={onDefault}>기본 PPT로 받기</button>}
+        {(preview || canApply) && <button type="button" className="lr-btn" disabled={busy || duplicate} onClick={() => onMake(manual, overrides)}>
+          {busy ? '만드는 중…' : preview ? '이대로 만들기' : '양식 색상 적용하기'}
+        </button>}
       </div>
     </dialog>
   );

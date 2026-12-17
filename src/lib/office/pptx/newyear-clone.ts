@@ -9,28 +9,32 @@ import { takeLines } from './design/lists';
 import { DECK_FONT, embedFonts, rateDelta, type NewYearDeckModel, type NewYearOptions } from './newyear';
 import { textUnits } from './text-units';
 import { assemble, type ClonePage } from './template/clone';
-import { child } from './template/package';
+import { validateXml } from './template/package';
 import { framePalette } from './template/palette';
-import type { Source } from './template/read';
-import { inferFrames, type FrameChoice, type SlotText } from './template/roles';
+import { slideDesign, type Source } from './template/read';
+import { inferFrames, type FrameChoice, type PhraseChoices, type SlotText } from './template/roles';
 
 type Row = { label: string; value: string; link?: string; size?: number };
 const number = (i: number) => String(i + 1).padStart(2, '0');
 const emu = 12700;
 
-export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, opts: NewYearOptions, choice?: FrameChoice) {
+export type TemplateDeckOptions = Omit<NewYearOptions, 'palette' | 'safe' | 'artwork' | 'style'> & {
+  loadFonts?: () => Promise<NewYearOptions['fonts']>;
+};
+
+export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, opts: TemplateDeckOptions,
+  choice?: FrameChoice, phrases?: PhraseChoices) {
   const { year, checked } = opts;
-  const { info } = source;
-  const { body, cover, closing, title, safe, band, repeated } = inferFrames(source, choice);
+  const { body, cover, closing, title, safe, band, repeated, phrases: labels } = inferFrames(source, choice, phrases);
+  const { info, font, themePath } = slideDesign(source, body.slide);
   const palette = framePalette(info, repeated);
-  const minor = child(child(child(source.themeXml, 'themeElements'), 'fontScheme'), 'minorFont');
-  const hang = minor?.children.find(n => n.attrs.script === 'Hang')?.attrs.typeface;
-  const fontFace = hang || info.theme.fonts.minorEa || info.theme.fonts.minorLatin || DECK_FONT;
+  const fonts = !font || font === DECK_FONT ? opts.fonts ?? await opts.loadFonts?.() : undefined;
+  const fontFace = fonts ? DECK_FONT : font && font !== DECK_FONT ? font : '맑은 고딕';
   const pptx = new PptxGenJS();
   pptx.defineLayout({ name: 'Company', width: info.size.cx / 914400, height: info.size.cy / 914400 });
   pptx.layout = 'Company';
   const pages: ClonePage[] = [];
-  const warnings = [...model.warnings];
+  const warnings = [...model.warnings, ...info.notes];
   const url = SITE_URL + '/laws/' + year;
   const meta = '법제처 원문 기준 · ' + checked + ' 확인';
   const count = '핵심 개정 ' + model.items.length + '건';
@@ -338,8 +342,12 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   pptx.addSlide();
 
   const content = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
-  const zip = await assemble(source, pages, content);
-  if (fontFace === DECK_FONT && opts.fonts) await embedFonts(zip, opts.fonts);
+  const excluded = new Set(labels.filter(label => !label.keep).map(label => label.text));
+  const zip = await assemble(source, pages, content, {
+    excluded, themePath, background: info.background, linkColor: palette.accent,
+  });
+  if (fonts) await embedFonts(zip, fonts);
+  await validateXml(zip);
   zip.forEach((_, file) => { file.date = new Date('2000-01-01T00:00:00Z'); });
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   return { level: 3 as const, bytes, warnings };

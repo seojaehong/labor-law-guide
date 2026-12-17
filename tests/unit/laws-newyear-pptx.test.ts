@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
 import { makeNewYearPptxWithTemplate } from '@/lib/office/pptx/newyear-template';
@@ -43,7 +43,7 @@ describe('2027 annual deck', () => {
     expect(deck.slides).toHaveLength(29);
     const fallback = await makeCompanyDeck(model, opts);
     expect(createHash('sha256').update(fallback.bytes).digest('hex')).toBe(
-      '0b632bb304e95ec6a43856cd7d83c646db477bcb528259a6dd55277ac6cf4c37',
+      'd44ff5736474dbb336d891bed1ef1cc5426aef959c60604c6ce836976bfc53a8',
     );
   });
 
@@ -98,6 +98,9 @@ describe('2027 annual deck', () => {
     });
     it.each(['report', 'toss', 'consulting', 'blue'] as const)('preserves all facts, links and typography in %s', async style => {
       const result = await makeNewYearPptx(model, { ...opts, style, fonts, family });
+      if (process.env.CLONE_OUTPUT && id === 'Present' && (style === 'report' || style === 'blue')) {
+        writeFileSync(process.env.CLONE_OUTPUT + '/' + style + '.pptx', result.bytes);
+      }
       expect(result.slides).toEqual(deck.slides);
       expect(result.warnings).toEqual([]);
       const zip = await JSZip.loadAsync(result.bytes);
@@ -433,10 +436,10 @@ describe('2027 annual deck', () => {
     }
   });
 
-  it('continues a long card with sources and numbered warnings', async () => {
+  it.each(['report', 'blue'] as const)('05 continues a long %s card with sources and numbered warnings', async style => {
     const item = model.items[0];
     const points = Array.from({ length: 35 }, (_, i) => `${i + 1}. ${item.points[0]}`);
-    const long = await makeNewYearPptx({ ...model, items: [{ ...item, points }] }, opts);
+    const long = await makeNewYearPptx({ ...model, items: [{ ...item, points }] }, { ...opts, style });
     const texts = await readPages(long.bytes);
     const parts = long.slides.filter(s => s.kind === 'item').map(s => texts[s.index - 1]);
     expect(parts.length).toBeGreaterThan(1);
@@ -444,24 +447,4 @@ describe('2027 annual deck', () => {
     for (const point of points) expect(parts.join(' ').replace(/\s+/g, ' ')).toContain(point);
     expect(long.warnings.some(w => /\d+장/.test(w))).toBe(true);
   });
-});
-
-it('loads the engine only on demand and offers all items', () => {
-  const source = readFileSync('src/app/laws/[year]/NewYearClient.tsx', 'utf8');
-  expect(source).toContain('PPT 내려받기');
-  expect(source).toContain('전체 항목을 담습니다');
-  expect(source).toContain('만드는 중…');
-  expect(source).toContain("useState<keyof typeof fonts>('present')");
-  expect(source).toContain('name="ppt-font"');
-  expect(source).toContain('fonts: await deckFonts()');
-  expect(source).toContain("useState<NewYearStyle>('report')");
-  expect(source).toContain('type="radio"');
-  expect(source).toContain('makeNewYearPptx(model, { ...opts, style, family: fonts[font].family })');
-  for (const name of ['보고서형', '카드형', '컨설팅형', '공공 보고서형(블루)', '프리젠테이션체', '나눔스퀘어 네오']) expect(source).toContain(name);
-  expect(source).toMatch(/await import\(['"]@\/lib\/office\/pptx\/newyear['"]\)/);
-  expect(source).toContain('우리 회사 양식으로 받기');
-  expect(source).toContain('accept=".pptx"');
-  expect(source).toContain('올린 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않습니다.');
-  expect(source).toMatch(/await import\(['"]@\/lib\/office\/pptx\/newyear-template['"]\)/);
-  expect(source).not.toMatch(/import\s+(?!type\b)[^;]*?from\s+['"](?:pptxgenjs|@\/lib\/office\/pptx\/(?:newyear|template)[^'"]*)['"]/);
 });

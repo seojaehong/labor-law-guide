@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { neutralDocProps } from '../deck-common';
-import { child, element, local, parse, presentation, relationships, relPath, relType, resolve, serialize, TemplateError, type Element } from './package';
+import { child, element, local, parse, presentation, relationships, relPath, relType, resolve, serialize, serializeOffice, shapeIdAllocator, validateXml, TemplateError, type Element } from './package';
 import { inspect, sizeOf } from './read';
 import { hasDesign, imageTypes, layoutShape } from './decor';
 
@@ -89,18 +89,12 @@ function installDesign(zip: JSZip, types: Element, source: Source, warnings: str
     if (to === layoutPath(selected) && source.decor.length) {
       const tree = child(child(doc, 'cSld'), 'spTree');
       if (!tree) throw new TemplateError('회사 레이아웃에 장식을 넣을 수 없습니다.');
-      let id = 1;
-      function scan(node: Element) {
-        if (local(node) === 'cNvPr' && Number.isSafeInteger(+node.attrs.id)) id = Math.max(id, +node.attrs.id);
-        node.children.forEach(scan);
-      }
-      scan(tree);
-      doc.attrs['xmlns:r'] = ns;
+      const allocateId = shapeIdAllocator(tree);
       const insert = tree.children.findIndex(n => local(n) === 'extLst');
       const shapes = source.decor.map(item => {
         const link = item.media ? imageId(item.media) : undefined;
         if (item.media && !link) throw new TemplateError('장식 그림을 연결할 수 없습니다.');
-        return layoutShape(item, ++id, link);
+        return layoutShape(item, allocateId(), link);
       });
       tree.children.splice(insert < 0 ? tree.children.length : insert, 0, ...shapes);
     }
@@ -111,7 +105,7 @@ function installDesign(zip: JSZip, types: Element, source: Source, warnings: str
       }));
       addRel(rels, 'theme', '../theme/theme1.xml');
     } else if (kind === 'slideLayout') addRel(rels, 'slideMaster', '../slideMasters/slideMaster1.xml');
-    zip.file(to, serialize(doc));
+    zip.file(to, serializeOffice(doc));
     if (rels.children.length) zip.file(relPath(to), serialize(rels));
     override(to, mime + (kind === 'theme' ? 'theme' : 'presentationml.' + kind) + '+xml');
   }
@@ -148,10 +142,11 @@ async function connectSlides(zip: JSZip, doc: Element, layout: string, types: El
       const tree = child(child(slide, 'cSld'), 'spTree')!;
       const imageId = imageWriter(links);
       slide.attrs.showMasterSp = '0';
-      const shapes = art.map((item, i) => {
+      const allocateId = shapeIdAllocator(tree);
+      const shapes = art.map(item => {
         const link = item.media ? imageId(item.media) : undefined;
         if (item.media && !link) throw new TemplateError('표지 그림을 연결할 수 없습니다.');
-        return layoutShape(item, 100000 + i, link);
+        return layoutShape(item, allocateId(), link);
       });
       tree.children.splice(2, 0, ...shapes);
       zip.file(path, serialize(slide));
@@ -196,8 +191,13 @@ async function neutralize(zip: JSZip) {
   }
 }
 
-export async function applyTemplate(deckBytes: Uint8Array, templateBytes: Uint8Array, opts: TemplateOptions = {}): Promise<TemplateResult> {
-  const source = await inspect(templateBytes);
+export async function applyTemplate(deckBytes: Uint8Array, input: Uint8Array | Source, opts: TemplateOptions = {}): Promise<TemplateResult> {
+  const original = input instanceof Uint8Array ? await inspect(input) : input;
+  // Installation rewrites these trees. Keep shared preview parts and media immutable.
+  const source = {
+    ...original,
+    ...structuredClone({ master: original.master, layouts: original.layouts, selected: original.selected, themeXml: original.themeXml }),
+  };
   const zip = await JSZip.loadAsync(deckBytes);
   const doc = await xml(zip, presentation, 'presentation');
   const size = sizeOf(doc);
@@ -242,6 +242,7 @@ export async function applyTemplate(deckBytes: Uint8Array, templateBytes: Uint8A
   await connectSlides(zip, doc, layoutPath(index), types, imageWriter, opts.artwork ? source : undefined);
   zip.file(typesPath, serialize(types));
   await neutralize(zip);
+  await validateXml(zip);
   zip.forEach((_, file) => { file.date = new Date(stamp); });
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   return { bytes, warnings, level: decorated ? 2 : 1 };

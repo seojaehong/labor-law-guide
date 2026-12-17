@@ -1,8 +1,9 @@
 import JSZip from 'jszip';
 import { child, element, local, parse, part, presentation, relationships, relPath, relType, resolve,
-  serialize, TemplateError, type Element } from './package';
+  serialize, serializeOffice, shapeIdAllocator, TemplateError, type Element } from './package';
+import { contrast } from './palette';
 import { imageTypes } from './decor';
-import { treeOf, type Frame, type SlotText } from './roles';
+import { designText, treeOf, type Frame, type SlotText } from './roles';
 import type { Source } from './read';
 
 export interface ClonePage { frame: Frame; text: SlotText }
@@ -78,7 +79,9 @@ function visit(node: Element, fn: (n: Element) => void) {
 }
 
 // Build a new package from the displayed parts only. IDs belong to their owning part.
-export async function assemble(source: Source, pages: ClonePage[], content: JSZip) {
+export async function assemble(source: Source, pages: ClonePage[], content: JSZip, design: {
+  excluded: Set<string>; themePath: string; background: string; linkColor: string;
+}) {
   const zip = new JSZip();
   const types = element('Types', { xmlns: 'http://schemas.openxmlformats.org/package/2006/content-types' });
   types.children.push(element('Default', { Extension: 'rels', ContentType: 'application/vnd.openxmlformats-package.relationships+xml' }),
@@ -96,7 +99,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     types.children.push(element('Override', { PartName: '/' + path, ContentType }));
   }
   function write(path: string, node: Element, kind: string, links: Element) {
-    zip.file(path, serialize(node));
+    zip.file(path, serializeOffice(node));
     if (links.children.length) zip.file(relPath(path), serialize(links));
     override(path, mime + (kind === 'theme' ? kind : 'presentationml.' + kind) + '+xml');
   }
@@ -105,7 +108,9 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     const images = new Map(relationships(source.parts, path).filter(r => relType(r) === 'image')
       .map(r => [r.attrs.Id, resolve(path, r)]));
     const ids = new Map<string, string>();
+    const inherited = ['sldLayout', 'sldMaster'].includes(local(node));
     visit(node, n => {
+      if (inherited && design.excluded.has(designText(n))) n.children = n.children.filter(c => local(c) !== 'txBody');
       // An alpha-zero outline can hide the entire glyph in Impress. Preserve the
       // visible run fill, font and size, spelling the invisible line as noFill.
       if (local(n) === 'rPr') {
@@ -162,6 +167,17 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     connect(masterLinks, 'theme', '../' + theme.slice(4));
     if (!zip.file(theme)) {
       const xml = part(source.parts, theme, 'theme');
+      // PowerPoint may override the run fill after a hyperlink has been visited.
+      if (theme === design.themePath) {
+        const scheme = child(child(xml, 'themeElements'), 'clrScheme');
+        for (const key of ['hlink', 'folHlink']) {
+          const role = child(scheme, key);
+          const color = child(role, 'srgbClr')?.attrs.val;
+          if (role && (!color || contrast(color, design.background) < 4.5)) {
+            role.children = [element('a:srgbClr', { val: design.linkColor })];
+          }
+        }
+      }
       const themeLinks = rels();
       artwork(theme, xml, themeLinks);
       write(theme, xml, 'theme', themeLinks);
@@ -176,21 +192,14 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     connect(slideLinks, 'slideLayout', '../' + page.frame.slide.layout.slice(4));
     artwork(page.frame.slide.path, xml, slideLinks);
     const tree = treeOf(xml);
-    const ids = new Set<number>();
-    visit(tree, n => {
-      if (local(n) !== 'cNvPr') return;
-      const id = +n.attrs.id;
-      if (!Number.isSafeInteger(id) || ids.has(id)) throw new TemplateError('원본 도형 번호가 중복되거나 잘못되었습니다.');
-      ids.add(id);
-    });
-    let id = Math.max(1, ...ids);
+    const allocateId = shapeIdAllocator(tree);
     const body = parse(await content.file(path)!.async('string'), 'sld');
     const urls = parse(await content.file(relPath(path))!.async('string'), 'Relationships').children
       .filter(r => relType(r) === 'hyperlink' && r.attrs.TargetMode === 'External');
     for (const shape of treeOf(body).children.filter(n => ['sp', 'cxnSp', 'graphicFrame'].includes(local(n)))) {
       visit(shape, n => {
         if (local(n) === 'cNvPr') {
-          n.attrs.id = String(++id);
+          n.attrs.id = String(allocateId());
           // PptxGenJS emits both a shape and a run link. Keep the editable run link.
           n.children = n.children.filter(c => local(c) !== 'hlinkClick');
         }

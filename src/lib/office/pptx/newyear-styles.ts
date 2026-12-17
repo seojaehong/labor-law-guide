@@ -401,7 +401,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     });
   }
 
-  function sources(p: ReturnType<typeof page>, item: NewYearCard) {
+  function sources(item: NewYearCard, p?: ReturnType<typeof page>) {
     const rows = item.events.flatMap(e => {
       const [law, sourceLine] = citation(e.law, e.promulgations[0], e.date, e.lawKind).split('\n');
       return [{ value: law, link: '' }, { value: sourceLine, link: lawGoUrl(e.promulgations[0]?.mst ?? null, e.date) }];
@@ -409,6 +409,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     const step = 0.201;
     let y = 6.93 - rows.reduce((n, row) => n + lines(row.value, width, 11.5).length, 0) * step;
     const bottom = y - 0.1;
+    if (!p) return bottom;
     for (const { value, link } of rows) {
       const h = lines(value, width, 11.5).length * step;
       p.text(value, left, y, width, h, 11.5, { ...sub, link, leading: 14 });
@@ -422,7 +423,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     const date = fmtDate(item.date) + ' 시행';
     const label = NEW_YEAR_AREA_LABEL[item.area];
     p.header(toss ? date : report ? section + '   ' + label + ' · ' + date : date + '   |   ' + label, lead);
-    return { ...p, bottom: sources(p, item) };
+    return { ...p, bottom: sources(item, p) };
   }
 
   function fineCard(item: NewYearCard, amounts: string[], section: string) {
@@ -471,7 +472,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
   }
 
   function blueCard(item: NewYearCard, section: string) {
-    const { text, box, icon, bottom } = itemPage(item, section, item.action);
+    const bottom = sources(item);
     const top = 2.15, gap = 0.16, lw = width * 0.6, rw = width - lw - gap;
     const thirdW = (width - 2 * gap) * 0.54;
     const glossary = item.terms?.length ? termsLine(item.terms).slice('낱말 풀이: '.length) : '';
@@ -485,7 +486,13 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     const pt = [14, 13, 12].find(size => count(size) * size * 1.2 / 72 + item.points.length * 0.07 <= room - 0.52) ?? 12;
     const line = pt * 1.2 / 72;
     const space = (room - 0.48 - count(pt) * line) / (item.points.length + 1);
-    if (space < 0) warnings.push(`${slides.length}장 요점 높이 확인`);
+    const pending = glossary && item.pending;
+    const whoH = Math.max(1, 0.48 + lines(item.who, rw - 0.85, 13).length * 0.23);
+    const pendingH = pending ? 0.39 + lines(pending, rw - 0.36, 12).length * 0.21 : 0;
+    const actionH = room - whoH - 0.1 - (pendingH ? pendingH + 0.08 : 0);
+    // Decide before creating the slide so overflow uses the shared continuation layout.
+    if (space < 0 || actionH < 0.42 + lines(item.action, rw - 0.36, 13).length * 13 * 1.22 / 72) return false;
+    const { text, box, icon } = itemPage(item, section, item.action);
     box(left, top, lw, room, c.tint);
     box(left, top, lw, 0.46, c.mid);
     text('무엇이 바뀌나', left + 0.18, top, lw - 0.36, 0.46, 15, accent);
@@ -504,12 +511,8 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
       text(body, x + 0.68, y + 0.38, w - 0.85, h - 0.42, size, { color: dark ? white : c.ink });
     }
     const x = left + lw + gap;
-    const pending = glossary && item.pending;
-    const whoH = Math.max(1, 0.48 + lines(item.who, rw - 0.85, 13).length * 0.23);
     tile(x, top, rw, whoH, 'users', '적용 대상', item.who, true, 13);
     const actionY = top + whoH + 0.1;
-    const pendingH = pending ? 0.39 + lines(pending, rw - 0.36, 12).length * 0.21 : 0;
-    const actionH = room - whoH - 0.1 - (pendingH ? pendingH + 0.08 : 0);
     box(x, actionY, rw, actionH, white, 0, c.line);
     icon('clipboard-check', x + rw - 0.48, actionY + 0.06, 0.3);
     text('할 일', x + 0.18, actionY + 0.04, rw - 0.7, 0.32, 14, accent);
@@ -524,15 +527,13 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     tile(left, tileY, dateW, tileH, 'calendar-check', '시행일', fmtDate(item.date), true);
     tile(left + dateW + gap, tileY, width - dateW - thirdW - 2 * gap, tileH, AREA_ICON[item.area], '분야', NEW_YEAR_AREA_LABEL[item.area], false, 13);
     tile(left + width - thirdW, tileY, thirdW, tileH, 'ai_law-amendment', lastLabel, last, false, 12);
+    return true;
   }
 
   function itemCard(item: NewYearCard, section: string) {
-    if (blue) {
-      blueCard(item, section);
-      return;
-    }
+    if (blue && blueCard(item, section)) return;
     const amounts = item.points.slice(0, 2).join(' ').match(/\d[\d,천]*만원(?= 이하)/g);
-    if (item.id === 'risk-assessment-fine' && amounts?.length === 3 && item.points.length === 3 &&
+    if (!blue && item.id === 'risk-assessment-fine' && amounts?.length === 3 && item.points.length === 3 &&
       !item.pending && !item.terms?.length && item.action.length < 80) {
       fineCard(item, amounts, section);
       return;

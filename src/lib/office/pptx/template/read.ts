@@ -192,6 +192,27 @@ export async function inspect(bytes: Uint8Array) {
 
 export type Source = Awaited<ReturnType<typeof inspect>>;
 
+// Resolve inherited fills and typography along the actual slide chain.
+export function slideDesign(source: Source, slide: Source['chains'][number] & { xml: Element }) {
+  const { parts } = source;
+  const layout = source.layouts.find(l => l.path === slide.layout)?.xml ?? part(parts, slide.layout, 'sldLayout');
+  const master = slide.master === source.masterPath ? source.master : part(parts, slide.master, 'sldMaster');
+  const themePath = master === source.master ? source.themePath :
+    resolve(slide.master, requiredRel(relationships(parts, slide.master), 'theme'));
+  const themeXml = themePath === source.themePath ? source.themeXml : part(parts, themePath, 'theme');
+  const theme = themeOf(themeXml);
+  const notes: string[] = [];
+  const chain = [slide.xml, layout, master];
+  const owner = chain.find(node => child(child(node, 'cSld'), 'bg')) ?? master;
+  const map = chain.map(node => child(child(node, 'clrMapOvr'), 'overrideClrMapping')).find(Boolean) ?? child(master, 'clrMap');
+  const background = backgroundOf(owner, theme.colors, notes, map);
+  const dark = luminance(background) < Math.sqrt(0.0525) - 0.05;
+  const minor = child(child(child(themeXml, 'themeElements'), 'fontScheme'), 'minorFont');
+  const font = minor?.children.find(n => n.attrs.script === 'Hang')?.attrs.typeface ||
+    theme.fonts.minorEa || theme.fonts.minorLatin;
+  return { info: { ...source.info, theme, notes, background, dark }, layout, font, themePath };
+}
+
 export async function readTemplate(bytes: Uint8Array): Promise<TemplateRead> {
   try {
     return (await inspect(bytes)).info;

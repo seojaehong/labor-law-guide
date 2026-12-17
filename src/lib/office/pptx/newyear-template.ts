@@ -1,41 +1,66 @@
-import { DECK_FONT, makeCompanyDeck, type NewYearDeckModel, type NewYearOptions } from './newyear';
-import { cloneAnnualDeck } from './newyear-clone';
+import { DECK_FONT, makeCompanyDeck, type NewYearDeckModel } from './newyear';
+import { cloneAnnualDeck, type TemplateDeckOptions } from './newyear-clone';
 import { applyTemplate, paletteFromTemplate } from './template';
 import { walk } from './template/decor';
-import { child, local, part, type Element } from './template/package';
-import { inspect, type Source, type TitleBox } from './template/read';
+import { child, local, type Element } from './template/package';
+import { inspect, slideDesign, type Source, type TitleBox } from './template/read';
 import { shapeColor } from './template/palette';
-import { inferFrames, treeOf, type FrameChoice } from './template/roles';
+import { inferFrames, treeOf, visibleSlides, type FrameChoice, type PhraseChoices } from './template/roles';
 
-export async function previewTemplate(bytes: Uint8Array) {
-  const source = await inspect(bytes);
-  const { size, background } = source.info;
+export { inspect };
+
+export async function previewTemplate(input: Uint8Array | Source) {
+  const source = input instanceof Uint8Array ? await inspect(input) : input;
+  const { size } = source.info;
   if (Math.abs(size.cx / size.cy - 16 / 9) >= 0.001) throw new Error('와이드 화면 양식만 장을 고를 수 있습니다.');
-  const { slides, cover, body, closing } = inferFrames(source);
-  function thumbnail(node: Element, box: TitleBox, text = false) {
+  const slides = visibleSlides(source);
+  if (slides.length < 3) throw new Error('표지와 본문틀, 끝장으로 쓸 세 장이 필요합니다.');
+  let recommendation: ReturnType<typeof inferFrames> | undefined;
+  try {
+    recommendation = inferFrames(source);
+  } catch (error) {
+    console.warn('Automatic slide recommendation unavailable', error);
+  }
+  const choice = recommendation && {
+    cover: recommendation.cover.slide.number,
+    body: recommendation.body.slide.number,
+    closing: recommendation.closing.slide.number,
+  };
+  function thumbnail(info: Source['info'], node: Element, box: TitleBox, text = false) {
     const image = local(node) === 'pic' || !!child(child(node, 'spPr'), 'blipFill');
     return {
       x: box.x / size.cx * 320, y: box.y / size.cy * 180,
       w: Math.max(1, box.cx / size.cx * 320), h: Math.max(1, box.cy / size.cy * 180),
       image,
-      fill: shapeColor(node, source.info) ?? shapeColor(node, source.info, true) ??
+      fill: shapeColor(node, info) ?? shapeColor(node, info, true) ??
         (image ? 'ABC4C8' : text ? 'BBC3CE' : 'E3E8EF'),
     };
   }
   const layouts = new Map<string, ReturnType<typeof thumbnail>[]>();
-  for (const { layout } of slides) {
-    if (layouts.has(layout)) continue;
-    const shapes: ReturnType<typeof thumbnail>[] = [];
-    walk(treeOf(part(source.parts, layout, 'sldLayout')), (node, box) => shapes.push(thumbnail(node, box)));
-    layouts.set(layout, shapes);
-  }
   return {
-    choice: { cover: cover.slide.number, body: body.slide.number, closing: closing.slide.number },
-    slides: slides.map(slide => ({
-      number: slide.number,
-      background,
-      shapes: [...layouts.get(slide.layout)!, ...slide.shapes.map(s => thumbnail(s.node, s, !!s.text))],
-    })),
+    source, choice,
+    phrases: (selection?: FrameChoice) => {
+      if (!selection) return recommendation?.phrases ?? [];
+      if (new Set(Object.values(selection)).size !== 3) return [];
+      try {
+        return inferFrames(source, selection).phrases;
+      } catch (error) {
+        console.warn('Template selection unavailable', error);
+        return [];
+      }
+    },
+    slides: slides.map(slide => {
+      const { info, layout } = slideDesign(source, slide);
+      if (!layouts.has(slide.layout)) {
+        const shapes: ReturnType<typeof thumbnail>[] = [];
+        walk(treeOf(layout), (node, box) => shapes.push(thumbnail(info, node, box)));
+        layouts.set(slide.layout, shapes);
+      }
+      return {
+        number: slide.number, background: info.background,
+        shapes: [...layouts.get(slide.layout)!, ...slide.shapes.map(s => thumbnail(info, s.node, s, !!s.text))],
+      };
+    }),
   };
 }
 
@@ -43,21 +68,22 @@ export type TemplatePreview = Awaited<ReturnType<typeof previewTemplate>>;
 
 export async function makeNewYearPptxWithTemplate(
   model: NewYearDeckModel,
-  opts: Omit<NewYearOptions, 'palette' | 'safe' | 'artwork' | 'style'>,
-  templateBytes: Uint8Array,
+  opts: TemplateDeckOptions,
+  input: Uint8Array | Source,
   choice?: FrameChoice,
+  phrases?: PhraseChoices,
 ): Promise<{ bytes: Uint8Array; warnings: string[]; level: 0 | 1 | 2 | 3 }> {
   let source: Source;
   try {
-    source = await inspect(templateBytes);
+    source = input instanceof Uint8Array ? await inspect(input) : input;
   } catch (error) {
     const deck = await makeCompanyDeck(model, opts);
     return { bytes: deck.bytes, warnings: [error instanceof Error ? error.message : String(error), ...deck.warnings], level: 0 };
   }
-  const { info } = source;
+  const info = { ...source.info, notes: [...source.info.notes] };
   if (Math.abs(info.size.cx / info.size.cy - 16 / 9) < 0.001) {
     try {
-      return await cloneAnnualDeck(source, model, opts, choice);
+      return await cloneAnnualDeck(source, model, opts, choice, phrases);
     } catch (error) {
       if (choice) throw error;
       const reason = error instanceof Error ? error.message : String(error);
@@ -66,18 +92,19 @@ export async function makeNewYearPptxWithTemplate(
   }
   // Only LAYOUT_WIDE can receive the original, unscaled master.
   const fits = info.size.cx === 12192000 && info.size.cy === 6858000;
+  const fonts = opts.fonts ?? await opts.loadFonts?.();
   const palette = paletteFromTemplate(info, fits);
-  if (fits && !opts.fonts) palette.font = '맑은 고딕';
+  if ((fits || opts.loadFonts) && !fonts) palette.font = '맑은 고딕';
   const safe = fits ? { top: info.safeTop, bottom: info.safeBottom } : undefined;
   const artwork = fits ? { cover: info.coverDecor, closing: info.closingDecor } : undefined;
   try {
-    const deck = await makeCompanyDeck(model, { ...opts, palette, safe, artwork });
-    const result = await applyTemplate(deck.bytes, templateBytes, {
-      linkColor: palette.accent, artwork: true, fontFace: opts.fonts ? DECK_FONT : palette.font,
+    const deck = await makeCompanyDeck(model, { ...opts, fonts, palette, safe, artwork });
+    const result = await applyTemplate(deck.bytes, source, {
+      linkColor: palette.accent, artwork: true, fontFace: fonts ? DECK_FONT : palette.font,
     });
     return { ...result, warnings: [...result.warnings, ...info.notes, ...deck.warnings] };
   } catch (error) {
-    const deck = await makeCompanyDeck(model, { ...opts, palette });
+    const deck = await makeCompanyDeck(model, { ...opts, fonts, palette });
     const reason = error instanceof Error ? error.message : String(error);
     return { bytes: deck.bytes, level: 1, warnings: ['회사 양식의 장식을 넣지 못해 색과 글꼴만 맞췄습니다.', reason, ...info.notes, ...deck.warnings] };
   }

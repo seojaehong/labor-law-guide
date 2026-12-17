@@ -592,14 +592,18 @@
 .ny-template button:disabled { opacity: .55; cursor: wait; }
 .ny-picker { margin: auto; width: min(700px, 94vw); max-height: 94dvh; padding: 24px; border: 0; border-radius: 20px; background: var(--lr-canvas); color: var(--lr-ink); box-shadow: var(--lr-shadow-4); }
 .ny-picker::backdrop { background: rgb(10 23 36 / .45); }
-.ny-picker .ny-row button { width: 40px; height: 40px; font-size: 24px; cursor: pointer; }
+.ny-picker .ny-row button { width: 44px; height: 44px; flex: none; font-size: 24px; cursor: pointer; }
 .ny-picker p { font-size: 14px; color: var(--lr-mute); }
 .ny-picker [role="alert"] { color: var(--lr-error); margin-top: 12px; }
 .ny-thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 22px; }
 .ny-thumbs svg { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--lr-hair); }
 .ny-thumbs label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-weight: 600; }
 .ny-thumbs span { color: var(--lr-link-deep); }
-.ny-thumbs select { background: var(--lr-soft); color: var(--lr-ink); border-radius: 8px; padding: 8px; }
+.ny-thumbs select { min-height: 44px; min-width: 44px; background: var(--lr-soft); color: var(--lr-ink); border-radius: 8px; padding: 8px; }
+.ny-phrases { margin-top: 16px; min-width: 0; }
+.ny-phrases legend { font-weight: 600; }
+.ny-phrases label { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; cursor: pointer; }
+.ny-phrases input { flex: none; width: 18px; height: 18px; }
 .ny-picker-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 @media (max-width: 560px) {
   .ny-picker { padding: 16px; }

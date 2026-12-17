@@ -1,3 +1,4 @@
+import { validateXml } from './template/package';
 import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
 import { NEW_YEAR_AREA_LABEL, newYearEdition, type NewYearArea } from '../../../content/laws-newyear';
@@ -128,6 +129,7 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
     }
     if (formatted !== xml) zip.file(entry.name, formatted);
   }
+  await validateXml(zip);
   zip.forEach((_, entry) => { entry.date = new Date(stamp); });
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }

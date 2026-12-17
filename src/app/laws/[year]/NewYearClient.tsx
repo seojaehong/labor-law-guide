@@ -34,7 +34,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
   const [style, setStyle] = useState<NewYearStyle>('report');
   const [font, setFont] = useState<keyof typeof fonts>('present');
   const template = useRef<HTMLInputElement>(null);
-  const [upload, setUpload] = useState<{ bytes: Uint8Array; preview?: TemplatePreview }>();
+  const [upload, setUpload] = useState<{ source?: TemplatePreview['source']; preview?: TemplatePreview }>();
   const [pickerError, setPickerError] = useState('');
   const [area, setArea] = useState<string | null>(null);
   const [today, setToday] = useState('');
@@ -80,8 +80,8 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
     toast(ok ? '출처와 함께 복사했습니다.' : '복사하지 못했습니다. 클립보드 권한을 확인해 주세요.');
   }
 
-  async function deckFonts() {
-    const path = upload ? 'YEDeckSans' : font + '/' + fonts[font].family.replaceAll(' ', '');
+  async function deckFonts(company: boolean) {
+    const path = company ? 'YEDeckSans' : font + '/' + fonts[font].family.replaceAll(' ', '');
     async function load(weight: 'Regular' | 'Bold') {
       const response = await fetch(`/fonts/deck/${path}-${weight}.fntdata`, { signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error('Font download failed: ' + response.status);
@@ -96,7 +96,6 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
       const [regular, bold] = await Promise.all([load('Regular'), load('Bold')]);
       return { regular, bold };
     } catch (error) {
-      if (!upload) throw error;
       console.warn('PPT font embedding unavailable', error);
       return undefined;
     }
@@ -109,37 +108,46 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
     setPickerError('');
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const { previewTemplate } = await import('@/lib/office/pptx/newyear-template');
+      const { inspect, previewTemplate } = await import('@/lib/office/pptx/newyear-template');
+      const source = await inspect(bytes);
       try {
-        setUpload({ bytes, preview: await previewTemplate(bytes) });
+        setUpload({ source, preview: await previewTemplate(source) });
       } catch (error) {
         console.warn('Template preview unavailable', error);
-        setUpload({ bytes });
+        setUpload({ source });
       }
     } catch (error) {
       console.error('Template read failed', error);
-      toast('파일을 열지 못했습니다. 다시 골라 주세요.');
+      setUpload({});
+      setPickerError('파일을 열지 못했습니다. 다른 양식을 고르거나 기본 PPT로 받아 주세요.');
     } finally {
       setMakingPpt(false);
     }
   }
 
-  async function downloadPpt(choice?: TemplatePreview['choice']) {
+  async function downloadPpt(choice?: TemplatePreview['choice'], phrases?: Record<string, boolean>, useDefault = false) {
     setMakingPpt(true);
     setPickerError('');
     try {
-      const opts = { year, checked, fonts: await deckFonts() };
-      const result = upload
+      const source = !useDefault && upload?.source;
+      let request: ReturnType<typeof deckFonts> | undefined;
+      const loadFonts = () => request ??= deckFonts(!!source);
+      const result = source
         ? await (await import('@/lib/office/pptx/newyear-template')).makeNewYearPptxWithTemplate(
-          model, opts, upload.bytes, choice)
-        : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, { ...opts, style, family: fonts[font].family });
+          model, { year, checked, loadFonts }, source, choice, phrases)
+        : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, {
+          year, checked, style, fonts: await loadFonts(), family: fonts[font].family,
+        });
+      const systemFont = request && !(await request);
       const { bytes, warnings } = result;
       for (const warning of warnings) console.warn(`/laws/${year} PPT: ${warning}`);
-      const suffix = upload ? '_회사양식' : `_${styles[style]}_${fonts[font].name}`;
+      const suffix = source ? '_회사양식' : `_${styles[style]}_${systemFont ? '맑은 고딕' : fonts[font].name}`;
       download(`${year}_새해_달라지는_노동관계법령${suffix}.pptx`, new Uint8Array(bytes),
         'application/vnd.openxmlformats-officedocument.presentationml.presentation');
       setUpload(undefined);
-      if ('level' in result) {
+      if (systemFont) toast('글꼴을 받지 못해 맑은 고딕으로 만들었습니다.');
+      else if ('level' in result) {
+        if (result.level === 2 && warnings.some(w => w.includes('복제에 실패'))) toast('회사 장표를 복제할 수 없어 기본 구성에 양식을 적용했습니다.');
         if (result.level === 0) toast('회사 양식을 읽지 못해 기본 PPT로 받았습니다. ' + warnings[0]);
         if (result.level === 1) toast(warnings[0].includes('비율')
           ? '회사 양식과 쪽 크기가 달라 색과 글꼴만 맞췄습니다.' : warnings[0]);
@@ -229,8 +237,8 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
             <span id="ny-privacy">올린 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않습니다.</span>
           </div>
         )}
-        {upload && <TemplatePicker preview={upload.preview} busy={makingPpt} error={pickerError}
-          onCancel={() => setUpload(undefined)} onMake={downloadPpt} />}
+        {upload && <TemplatePicker canApply={!!upload.source} preview={upload.preview} busy={makingPpt} error={pickerError}
+          onCancel={() => setUpload(undefined)} onMake={downloadPpt} onDefault={() => downloadPpt(undefined, undefined, true)} />}
         <div className="ny-areas" role="group" aria-label="분야">
           <button className="lr-chip" aria-pressed={!selected} onClick={() => choose()}>전체</button>
           {areas.map(a => (

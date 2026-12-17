@@ -2,10 +2,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import JSZip from 'jszip';
+import { SaxesParser } from 'saxes';
 import PptxGenJS from 'pptxgenjs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import TemplatePicker from '@/app/laws/[year]/TemplatePicker';
 import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { lawGoUrl, type LawIndex } from '@/lib/laws/format';
@@ -14,6 +15,7 @@ import { makeCompanyDeck } from '@/lib/office/pptx/newyear';
 import { makeNewYearPptxWithTemplate, previewTemplate } from '@/lib/office/pptx/newyear-template';
 import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/pptx/template';
 import { child, local, parse, relPath, relType, resolve, type Element } from '@/lib/office/pptx/template/package';
+import { contrast } from '@/lib/office/pptx/template/palette';
 import { inspect } from '@/lib/office/pptx/template/read';
 import { inferFrames } from '@/lib/office/pptx/template/roles';
 
@@ -203,6 +205,7 @@ async function synthetic(blocked = false) {
     const slide = p.addSlide();
     slide.addText(title, { x: 0.6, y: 0.3, w: 12, h: 0.8, fontSize: ['START', 'END'].includes(title) ? 30 : 20, objectName: title });
     if (title === 'START' || title === 'END') continue;
+    slide.addText('ACME secret draft', { x: 7, y: 7, w: 4, h: 0.4, fontSize: 12 });
     slide.addText('Fixed Ltd', { x: 0.6, y: 7, w: 4, h: 0.4, fontSize: 12 });
     slide.addText('sample ' + title, { x: 1, y: 3, w: 10, h: 1, fontSize: 16 });
     if (blocked) slide.addShape('rect', { x: 0, y: 1, w: 13, h: 5, fill: { color: 'FFFFFF' } });
@@ -215,12 +218,178 @@ async function synthetic(blocked = false) {
   return z.generateAsync({ type: 'uint8array' });
 }
 
+it('01 binds link prefixes even when the original body omits xmlns:r', async () => {
+  const donor = await JSZip.loadAsync(await synthetic());
+  const path = 'ppt/slides/slide4.xml';
+  donor.file(path, (await xml(donor, path)).replace(/ xmlns:r="[^"]+"/, ''));
+  const result = await makeNewYearPptxWithTemplate(model, opts, await donor.generateAsync({ type: 'uint8array' }));
+  expect(result.level).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  for (const file of zip.file(/\.(xml|rels)$/)) {
+    new SaxesParser({ xmlns: true }).write(await file.async('string')).close();
+  }
+  expect(await xml(zip, path)).toContain('a:hlinkClick');
+});
+
+it('02 allocates small unused shape IDs alongside uint32 max', async () => {
+  const donor = await JSZip.loadAsync(await synthetic());
+  const path = 'ppt/slides/slide4.xml';
+  const slide = await xml(donor, path);
+  donor.file(path, slide.replace(/<p:cNvPr id="\d+"/, '<p:cNvPr id="4294967295"'));
+  const result = await makeNewYearPptxWithTemplate(model, opts, await donor.generateAsync({ type: 'uint8array' }));
+  expect(result.level).toBe(3);
+  const body = await xml(await JSZip.loadAsync(result.bytes), 'ppt/slides/slide2.xml');
+  const ids = nodes(parse(body, 'sld'), 'cNvPr').map(n => +n.attrs.id);
+  expect(ids).toContain(4294967295);
+  expect(Math.max(...ids)).toBe(4294967295);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids).toContain(1);
+});
+
+it('03 reads the selected dark slide and its second master', async () => {
+  const donor = await JSZip.loadAsync(await synthetic());
+  for (const path of ['ppt/slideLayouts/slideLayout1.xml', 'ppt/slideMasters/slideMaster1.xml', 'ppt/theme/theme1.xml']) {
+    const target = path.replace('1.xml', '2.xml');
+    const data = await xml(donor, path);
+    donor.file(target, data.replace(/<a:minorFont>/, '<a:minorFont><a:font script="Hang" typeface="Test Hangul"/>'));
+    if (path.includes('theme')) continue;
+    donor.file(relPath(target), (await xml(donor, relPath(path))).replaceAll('1.xml', '2.xml'));
+  }
+  const path = 'ppt/slides/slide3.xml';
+  donor.file(relPath(path), (await xml(donor, relPath(path))).replace('Layout1.xml', 'Layout2.xml'));
+  donor.file(path, (await xml(donor, path)).replace('<p:spTree>', '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="202226"/></a:solidFill></p:bgPr></p:bg><p:spTree>'));
+  const bytes = await donor.generateAsync({ type: 'uint8array' });
+  const result = await makeNewYearPptxWithTemplate(model, opts, bytes, { cover: 1, body: 3, closing: 5 });
+  const overview = parse(await xml(await JSZip.loadAsync(result.bytes), path), 'sld');
+  const titles = nodes(overview, 'sp').filter(s => model.items.some(i => nodes(s, 't').some(t => t.text === i.title)));
+  expect(titles).toHaveLength(15);
+  for (const title of titles) {
+    expect(nodes(nodes(title, 'rPr')[0], 'srgbClr')[0].attrs.val).toBe('FFFFFF');
+    expect(nodes(title, 'ea')[0].attrs.typeface).toBe('Test Hangul');
+  }
+  expect((await previewTemplate(bytes)).slides[2].background).toBe('202226');
+  const zip = await JSZip.loadAsync(result.bytes);
+  const theme = parse(await xml(zip, 'ppt/theme/theme2.xml'), 'theme');
+  for (const role of ['hlink', 'folHlink']) {
+    const link = nodes(nodes(theme, role)[0], 'srgbClr')[0].attrs.val;
+    expect(contrast(link, '202226')).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+it('04 lists repeated phrases and drops old drafts unless explicitly retained', async () => {
+  const bytes = await synthetic();
+  const result = await makeNewYearPptxWithTemplate(model, opts, bytes);
+  const path = 'ppt/slides/slide2.xml';
+  const slide = await xml(await JSZip.loadAsync(result.bytes), path);
+  expect(slide.includes('ACME secret draft')).toBe(false);
+  expect(slide).toContain('Fixed Ltd');
+  const preview = await previewTemplate(bytes);
+  expect(preview.phrases(preview.choice)).toEqual(expect.arrayContaining([
+    { text: 'Fixed Ltd', keep: true }, { text: 'ACME secret draft', keep: false },
+  ]));
+  const edited = await makeNewYearPptxWithTemplate(model, opts, bytes, undefined, { 'Fixed Ltd': false, 'ACME secret draft': true });
+  const output = await xml(await JSZip.loadAsync(edited.bytes), path);
+  expect(output).toContain('ACME secret draft');
+  expect(output).not.toContain('Fixed Ltd');
+});
+
+it('11 checks all facts, IDs, namespaces and media on a fixed anonymous template', async () => {
+  const bytes = readFileSync('tests/fixtures/office/newyear-company.pptx');
+  const result = await makeNewYearPptxWithTemplate(model, opts, bytes);
+  expect(result.level, result.warnings.join(' ')).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  const all: string[] = [];
+  const media = new Set<string>();
+  for (const f of zip.file(/\.(xml|rels)$/)) {
+    const data = await f.async('string');
+    new SaxesParser({ xmlns: true }).write(data).close();
+    if (f.name.endsWith('.rels')) {
+      for (const r of parse(data, 'Relationships').children) {
+        if (r.attrs.TargetMode === 'External') continue;
+        const target = resolve(f.name.replace('_rels/', '').slice(0, -5), r);
+        expect(zip.file(target), target).toBeTruthy();
+        if (relType(r) === 'image') media.add(target);
+      }
+    }
+    if (!/^ppt\/slides\/slide\d+\.xml$/.test(f.name)) continue;
+    const slide = parse(data, 'sld');
+    const ids = nodes(slide, 'cNvPr').map(n => Number(n.attrs.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every(id => Number.isInteger(id) && id >= 0 && id <= 0xffffffff)).toBe(true);
+    all.push(nodes(slide, 't').map(t => t.text).join(''));
+  }
+  expect(media.size).toBeGreaterThan(0);
+  expect(zip.file(/^ppt\/media\/[^/]+$/).map(f => f.name).sort()).toEqual([...media].sort());
+  const text = compact(all.join(''));
+  for (const item of model.items) {
+    for (const value of [item.title, ...item.points, item.action, item.who, item.pending, ...item.terms?.flat() ?? []]) {
+      if (value) expect(text).toContain(compact(value));
+    }
+  }
+  expect(text).not.toContain('ACMEsecretdraft');
+});
+
+it.each([false, true])('09 inspects a 25 MiB template once (broken cover: %s)', async broken => {
+  const donor = await JSZip.loadAsync(readFileSync('tests/fixtures/office/newyear-company.pptx'));
+  const photo = donor.file(/^ppt\/media\/[^/]+$/)[0];
+  donor.file(photo.name, Buffer.alloc(25 * 1024 ** 2));
+  if (broken) {
+    const path = 'ppt/slides/slide1.xml';
+    donor.file(path, (await xml(donor, path)).replace(/r:embed="[^"]+"/, 'r:embed="missing"'));
+  }
+  const bytes = await donor.generateAsync({ type: 'uint8array', compression: 'STORE' });
+  const load = vi.spyOn(JSZip, 'loadAsync');
+  try {
+    const start = performance.now();
+    const preview = await previewTemplate(bytes);
+    const ready = performance.now();
+    const result = await makeNewYearPptxWithTemplate(model, opts, preview.source);
+    const done = performance.now();
+    const reads = load.mock.calls.filter(([data]) => data === bytes).length;
+    console.log({ broken, reads, previewMs: Math.round(ready - start), generateMs: Math.round(done - ready) });
+    expect(reads).toBe(1);
+    expect(result.level === 3).toBe(!broken);
+  } finally {
+    load.mockRestore();
+  }
+});
+
+it('04 filters static text inherited from the layout and master', async () => {
+  const donor = await JSZip.loadAsync(await synthetic());
+  for (const [path, text] of [
+    ['ppt/slideLayouts/slideLayout1.xml', 'Old project confidential'],
+    ['ppt/slideMasters/slideMaster1.xml', 'Copyright Example Inc.'],
+  ]) {
+    const shape = '<p:sp><p:nvSpPr><p:cNvPr id="234" name="Notice"/></p:nvSpPr>' +
+      '<p:txBody><a:p><a:r><a:t>' + text + '</a:t></a:r></a:p></p:txBody></p:sp>';
+    donor.file(path, (await xml(donor, path)).replace('</p:spTree>', shape + '</p:spTree>'));
+  }
+  const preview = await previewTemplate(await donor.generateAsync({ type: 'uint8array' }));
+  expect(preview.phrases()).toEqual(expect.arrayContaining([
+    { text: 'Old project confidential', keep: false }, { text: 'Copyright Example Inc.', keep: true },
+  ]));
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source, undefined, { 'Copyright Example Inc.': false });
+  expect(result.level).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  expect(await xml(zip, 'ppt/slideLayouts/slideLayout1.xml')).not.toContain('Old project confidential');
+  expect(await xml(zip, 'ppt/slideMasters/slideMaster1.xml')).not.toContain('Copyright Example Inc.');
+});
+
+it.each(['id="-1"', 'id="4294967296"', 'id="2"', 'id="1" bad:flag="1"'])('01 02 rejects invalid cloned XML with %s', async attr => {
+  const donor = await JSZip.loadAsync(await synthetic());
+  const path = 'ppt/slides/slide4.xml';
+  donor.file(path, (await xml(donor, path)).replace(/<p:cNvPr id="\d+"/, '<p:cNvPr ' + attr));
+  const result = await makeNewYearPptxWithTemplate(model, opts, await donor.generateAsync({ type: 'uint8array' }));
+  expect(result.level).toBeLessThan(3);
+  expect(result.warnings.join(' ')).toMatch(/XML|도형 번호/);
+});
+
 it('shows the inferred slides in presentation order and clones the selected slides', async () => {
   const bytes = await synthetic();
   const preview = await previewTemplate(bytes);
   expect(preview.choice).toEqual({ cover: 1, body: 2, closing: 5 });
   const html = renderToStaticMarkup(createElement(TemplatePicker, {
-    preview, error: '', busy: false, onMake: () => undefined, onCancel: () => undefined,
+    preview, error: '', busy: false, onMake: () => undefined, onDefault: () => undefined, onCancel: () => undefined,
   }));
   for (const label of ['표지 1장', '본문틀 2장', '끝장 5장', '이대로 만들기', '다른 장 고르기']) expect(html).toContain(label);
   expect(html.match(/<svg/g)).toHaveLength(3);

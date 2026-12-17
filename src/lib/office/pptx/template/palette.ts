@@ -55,9 +55,13 @@ export function framePalette(info: TemplateInfo, repeated: Shape[]) {
   const base = dominant(false) ?? dominant(true) ?? info.theme.colors.accent1;
   const soft = mix(base, info.dark ? '000000' : 'FFFFFF', 0.86);
   const line = mix(base, info.dark ? '000000' : 'FFFFFF', 0.53);
-  const dark = mix(base, '000000', 0.46);
-  const accent = info.dark ? mix(base, 'FFFFFF', 0.58) : dark;
-  return { base, dark, accent, soft, line, ink: info.dark ? 'FFFFFF' : '202226' };
+  const pole = info.dark ? 'FFFFFF' : '000000';
+  const readable = (color: string) =>
+    [info.background, soft].every(bg => contrast(color, bg) >= 4.5) ? color : pole;
+  const shade = mix(base, '000000', 0.46);
+  const dark = contrast(shade, 'FFFFFF') >= 4.5 ? shade : mix(shade, '000000', 0.2);
+  const accent = readable(info.dark ? mix(base, 'FFFFFF', 0.58) : dark);
+  return { base, dark, accent, soft, line, ink: readable(info.dark ? 'FFFFFF' : '202226') };
 }
 
 export function paletteFromTemplate(read: TemplateInfo, preferHeader = false): DeckPalette {
