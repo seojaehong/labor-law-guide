@@ -1,0 +1,591 @@
+import type PptxGenJS from 'pptxgenjs';
+import { NEW_YEAR_AREA_LABEL, newYearEdition, type NewYearArea } from '../../../content/laws-newyear';
+import { SITE_URL } from '../../constants';
+import { citation, fmtDate, lawGoUrl } from '../../laws/format';
+import { newYearDescription, termsLine, type NewYearCard } from '../../laws/newyear';
+import { pagedTitle } from './design/deck';
+import { koSlide } from './design/lang';
+import { icons } from './icons/deckkit';
+import type { NewYearDeckModel, NewYearOptions, rateDelta } from './newyear';
+
+const colors = {
+  report: { ink: '222222', sub: '555B5E', dark: '1B4556', main: '285E77', tint: 'E6EFF2', mid: 'A9C6D1', line: 'D5DEE2', bg: 'FFFFFF' },
+  toss: { ink: '191F28', sub: '4E5968', dark: '1B4FB8', main: '3182F6', tint: 'E8F3FF', mid: 'CFE3FF', line: 'DDE4EA', bg: 'F2F4F6' },
+  consulting: { ink: '1C2430', sub: '5B6675', dark: '0A2342', main: '1E5BB8', tint: 'E6EEF9', mid: '7FA3D9', line: 'D3DAE3', bg: 'FFFFFF' },
+};
+export type NewYearStyle = keyof typeof colors;
+type Icon = keyof typeof icons;
+const AREA_ICON: Record<NewYearArea, Icon> = {
+  safety: 'ai_industrial-safety', employment: 'ai_foreign-worker', insurance: 'ai_health-insurance',
+  wage: 'ai_subcontracting', leave: 'ai_annual-leave',
+};
+const white = 'FFFFFF';
+const W = 40 / 3;
+const pad = (n: number) => String(n).padStart(2, '0');
+const month = (item: NewYearCard) => Number(item.date.slice(4, 6));
+
+export function recolorIcon(svg: string, style: NewYearStyle, reverse = false) {
+  const c = colors[style];
+  const palette = reverse
+    ? { report: [white, 'C9DCE4', '6E98A8', c.main], toss: [white, 'CFE3FF', '7FB0FA', c.main],
+      consulting: [white, '7FA3D9', '3B5B85', c.dark] }[style]
+    : [c.dark, c.main, { report: 'C9DCE4', toss: 'CFE3FF', consulting: 'C9D9F2' }[style], white];
+  const keys = ['14213D', '3F6CC4', 'C9DCF5', white];
+  return svg.replace(/#(14213D|3F6CC4|C9DCF5|FFFFFF)\b/gi, (_, key: string) => '#' + palette[keys.indexOf(key.toUpperCase())]);
+}
+
+// Reserve a full em for Hangul even with the embedded face. Desktop PowerPoint
+// can use wider fallback metrics than the font's nominal glyph advances.
+export function wordLines(text: string, inches: number, pt: number): string[] {
+  const capacity = (inches * 72 - 2) / pt;
+  const units = (s: string) => [...s].reduce((sum, ch) => sum +
+    (/\s/.test(ch) ? 0.36 : /[.,:·]/.test(ch) ? 0.32 :
+      /[()]/.test(ch) ? 0.42 : /[a-zA-Z0-9]/.test(ch) ? 0.64 : 1), 0);
+  return text.split('\n').flatMap(paragraph => {
+    const lines: string[] = [];
+    let line = '';
+    let used = 0;
+    for (const token of paragraph.match(/\s*(?:\d{4}\. \d{1,2}\. \d{1,2}\.\S*|\S+)/g) ?? []) {
+      if (line && used + units(token) > capacity) {
+        lines.push(line);
+        line = '';
+        used = 0;
+      }
+      const next = line ? token : token.trimStart();
+      used += units(next);
+      line += next;
+    }
+    return [...lines, line];
+  });
+}
+
+type TextOptions = { bold?: boolean; color?: string; align?: 'center' | 'right'; link?: string; leading?: number };
+type SlideInfo = { index: number; kind: string; title: string; area?: NewYearArea };
+
+export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
+  { style = 'report', year, checked }: NewYearOptions, title: string, fontFace: string, delta: typeof rateDelta) {
+  const c = colors[style];
+  const report = style === 'report', toss = style === 'toss';
+  const left = report ? 0.55 : toss ? 0.7 : 0.6;
+  const width = W - 2 * left;
+  const url = `${SITE_URL}/laws/${year}`;
+  const source = `법제처 원문 기준 · ${checked} 확인`;
+  const foot = `${source} · ${new URL(url).host}/laws/${year}`;
+  const slides: SlideInfo[] = [];
+  const warnings = [...model.warnings];
+  const lines = (s: string, w: number, pt = 14) => wordLines(s, w, pt);
+  const bold = { bold: true };
+  const center = { align: 'center' as const };
+  const inverse = { ...bold, color: white };
+  const accent = { ...bold, color: c.main };
+  const sub = { color: c.sub };
+  const radius = toss ? 0.25 : report ? 0.08 : 0;
+
+  function page(kind: string, heading: string, area?: NewYearArea) {
+    const slide = koSlide(pptx.addSlide());
+    const index = slides.length + 1;
+    slides.push({ index, title: heading, kind, area });
+    slide.background = { color: c.bg };
+
+    function text(value: string, x: number, y: number, w: number, h: number, pt = 14, o: TextOptions = {}) {
+      if (!value) return;
+      const rows = lines(value, w, pt);
+      const leading = o.leading ?? pt * 1.22;
+      if (rows.length * leading > h * 72 + 2) warnings.push(`${index}장 높이 확인 (${rows.length}줄): ${value.slice(0, 22)}`);
+      slide.addText(rows.map((row, i) => ({ text: row, options: { softBreakBefore: i > 0,
+        ...(o.link ? { hyperlink: { url: o.link } } : {}) } })), {
+        x, y, w, h, fontFace, fontSize: pt, bold: o.bold, color: o.color ?? c.ink, align: o.align ?? 'left',
+        valign: 'middle', margin: 0, lineSpacing: leading, paraSpaceAfter: 0, paraSpaceBefore: 0, wrap: true,
+      });
+    }
+    function box(x: number, y: number, w: number, h: number, fill: string, round = 0, line?: string) {
+      slide.addShape(round ? 'roundRect' : 'rect', { x, y, w, h, rectRadius: round, fill: { color: fill },
+        line: line ? { color: line, width: 0.75 } : { transparency: 100 } });
+    }
+    function icon(name: Icon, x: number, y: number, size: number, light = false) {
+      const svg = recolorIcon(icons[name], style, light);
+      // Browser exports rasterize a fallback via Image.src and require a full data URI.
+      slide.addImage({ data: 'data:image/svg+xml;base64,' + btoa(svg), x, y, w: size, h: size, altText: name });
+    }
+    function badge(label: string, x: number, y: number, size = 0.34, light = false) {
+      slide.addShape('ellipse', { x, y, w: size, h: size, fill: { color: light ? white : c.main }, line: { transparency: 100 } });
+      text(label, x, y, size, size, 12, { ...center, ...bold, color: light ? c.main : white });
+    }
+    function header(section: string, lead: string, question = heading, conclusion = heading) {
+      if (report) {
+        text(title + '  |  ' + (area ? NEW_YEAR_AREA_LABEL[area] : heading.split(' (')[0]), left, 0.26, 10, 0.26, 11.5, sub);
+        text('일의무늬', W - left - 2, 0.26, 2, 0.26, 11.5, { ...accent, align: 'right' });
+        box(left, 0.62, width, 0.01, c.line);
+        text(heading, left, 0.76, width, 0.55, 24, bold);
+        box(left, 1.45, width, 0.4, c.main);
+        text(section, left + 0.2, 1.45, width - 0.4, 0.4, 15, inverse);
+        text('✓ ' + lead, left + 0.05, 1.93, width - 0.1, 0.47, 16, bold);
+        box(left, 7, width, 0.01, c.line);
+      } else if (toss) {
+        if (area && kind === 'item') {
+          box(left, 0.46, 2.3, 0.42, c.tint, 0.21);
+          text(section, left, 0.46, 2.3, 0.42, 14, { ...accent, ...center });
+          text(NEW_YEAR_AREA_LABEL[area], left + 2.52, 0.46, 6, 0.42, 14, sub);
+          text(heading, left, 1.03, width, 0.64, lines(heading, width, 30).length > 1 ? 24 : 30, bold);
+        } else {
+          text(question, left, 0.52, width, 0.65, 30, bold);
+          text(lead, left, 1.23, width, 0.47, 16, sub);
+        }
+      } else {
+        box(0, 0, W, 0.42, c.dark);
+        text(title, left, 0, 9, 0.42, 11.5, inverse);
+        text(pad(index), W - left - 1, 0, 1, 0.42, 11.5, { color: '9FB3CC', align: 'right' });
+        box(left, 0.72, 0.08, 0.5, c.main);
+        text(conclusion, left + 0.25, 0.68, width - 0.25, 0.58, 24, bold);
+        box(left, 1.45, width, 0.01, c.line);
+        text(section, left + 0.25, 1.52, width - 0.25, 0.36, 13, accent);
+      }
+      text(report ? '※ ' + foot : source, left, 7.06, width - 1, 0.26, 11.5, sub);
+      if (report || toss) text(String(index), W - left - 0.7, 7.06, 0.7, 0.26, 11.5, { ...sub, align: 'right' });
+    }
+    return { text, box, icon, badge, header, slide };
+  }
+
+  function cover() {
+    const { text, box, icon } = page('cover', title);
+    const counts = [model.items.length, model.others.length, model.recap.length];
+    const marks: Icon[] = ['ai_law-amendment', 'ai_rules-amendment', 'calendar-check'];
+    const description = newYearDescription(year);
+    if (report) {
+      box(0, 0, W, 7.5, c.dark);
+      box(0, 6.25, W, 1.25, c.main);
+      text('일의무늬', 0.6, 0.45, 3, 0.4, 16, inverse);
+      icon(marks[0], W / 2 - 0.4, 0.55, 0.8, true);
+      text(year + '년', left, 1.42, width, 0.55, 26, { ...center, color: 'D6E6EC' });
+      text(title.slice(String(year).length + 2).replace(' 노동', '\n노동'), left, 2, width, 2.16, 50, { ...inverse, ...center, leading: 66 });
+      text(description, left, 4.43, width, 0.6, 17, { ...center, color: 'C9DCE4' });
+      text(foot, left, 5.54, width, 0.34, 11.5, { ...center, color: 'C9DCE4' });
+    } else if (toss) {
+      box(left, 0.7, 1.35, 0.42, white, 0.21);
+      text('일의무늬', left, 0.7, 1.35, 0.42, 13, { ...accent, ...center });
+      text(title.replace(' 달라지는', '\n달라지는'), left, 1.45, width, 2.02, 46, { ...bold, leading: 61 });
+      text(description, left, 3.67, width, 0.54, 18, sub);
+      text(foot, left, 6.95, width, 0.3, 11.5, sub);
+    } else {
+      box(0, 0, 7.6, 7.5, c.dark);
+      text('YELLOWENVELOPE  ·  일의무늬', 0.8, 0.75, 6, 0.38, 12, { ...bold, color: '9FB3CC' });
+      text(title.replace(' 달라지는 노동', '\n달라지는\n노동'), 0.8, 1.86, 6.5, 2.7, 44, { ...inverse, leading: 58 });
+      text(description, 0.8, 5.04, 6.2, 0.85, 15, { color: 'C9D5E5' });
+      text(foot, 0.8, 6.72, 6.4, 0.52, 11.5, { color: '9FB3CC' });
+    }
+    ['핵심', '그 밖', '지난 하반기'].forEach((label, i) => {
+      const value = counts[i] + '건';
+      if (report) {
+        const x = W / 2 - 3.3 + i * 2.2;
+        text(value, x, 6.38, 2.2, 0.52, 26, { ...center, ...inverse });
+        text(label, x, 6.91, 2.2, 0.34, 14, { ...center, color: 'C9DCE4' });
+      } else if (toss) {
+        const x = left + i * 4.05;
+        box(x, 4.75, 3.8, 1.8, i ? white : c.main, 0.28);
+        text(label, x + 0.4, 5.03, 2.4, 0.4, 16, i ? { ...bold, ...sub } : inverse);
+        text(value, x + 0.4, 5.45, 3, 0.8, 40, i ? bold : inverse);
+        icon(marks[i], x + 2.7, 4.95, 0.75, !i);
+      } else {
+        const y = 1 + i * 1.95;
+        box(8.3, y, 4.4, 1.65, i ? white : c.tint, 0, i ? c.line : c.main);
+        text(label, 8.65, y + 0.2, 3, 0.37, 14, { ...bold, ...sub });
+        text(value, 8.65, y + 0.55, 2.9, 0.95, 48, i ? bold : accent);
+        icon(marks[i], 11.65, y + 0.42, 0.75);
+      }
+    });
+  }
+
+  function rates() {
+    const count = Math.max(1, Math.ceil(model.rates.length / 2));
+    for (let i = 0; i < count; i++) {
+      const heading = pagedTitle('바뀌는 숫자', i, count);
+      const { text, box, header } = page('rates', heading);
+      const rows = model.rates.slice(i * 2, i * 2 + 2);
+      const years = `${year - 1}년 → ${year}년`;
+      header('1-0   ' + heading, years, '얼마인가요?', rows.map(r => r.label + ' ' + (r.current ?? '')).join('   ·   ') || heading);
+      rows.forEach(({ label, previous, current, note }, j) => {
+        const y = report ? 2.58 : 2.03;
+        const w = (width - 0.24) / 2, x = left + j * (w + 0.24);
+        const change = delta(previous, current);
+        if (report) {
+          box(x, y, w, 4.1, white, 0, c.line);
+          box(x, y, w, 0.6, j ? c.main : c.dark);
+          text(label, x, y, w, 0.6, 17, { ...center, ...inverse });
+          box(x + 0.22, y + 0.88, w - 0.44, 1.48, c.tint, 0.08);
+          if (previous) text(previous, x + 0.32, y + 1.22, 1.95, 0.8, 21, center);
+          if (previous && current) text('→', x + 2.27, y + 1.22, 0.5, 0.8, 22, accent);
+          if (current) text(current, x + 2.82, y + 1.22, w - 3.1, 0.8, 30, { ...center, ...accent });
+          if (change) {
+            box(x + w / 2 - 0.8, y + 2.15, 1.6, 0.42, c.main, 0.21);
+            text(change, x + w / 2 - 0.8, y + 2.15, 1.6, 0.42, 14, { ...center, ...inverse });
+          }
+          text(note, x + 0.35, y + 2.73, w - 0.7, 1.12);
+        } else if (toss) {
+          box(x, y, w, 4.55, j ? white : c.main, radius);
+          text(label, x + 0.4, y + 0.36, w - 0.8, 0.5, 19, j ? bold : inverse);
+          if (previous) text(previous, x + 0.4, y + 1.08, w - 0.8, 0.4, 16, j ? sub : { color: white });
+          if (current) text(current, x + 0.4, y + 1.55, w - 2.35, 0.9, 36, j ? accent : inverse);
+          if (change) text(change, x + w - 1.9, y + 1.55, 1.6, 0.9, 16, j ? accent : inverse);
+          text(note, x + 0.4, y + 2.8, w - 0.8, 1.3, 14, j ? sub : { color: white });
+        } else {
+          const top = y + j * 2.4;
+          box(left, top, width, 2.14, 'F4F6F9');
+          box(left, top, 3.05, 2.14, j ? c.main : c.dark);
+          text(label, left, top, 3.05, 2.14, 17, { ...center, ...inverse });
+          text([previous, current].filter(Boolean).join('  →  '), left + 3.4, top + 0.36, 6, 0.6, 26, bold);
+          if (change) text(change, left + 9.5, top + 0.36, 2, 0.6, 21, accent);
+          text(note, left + 3.4, top + 1, width - 3.8, 0.95);
+        }
+      });
+    }
+  }
+
+  const items = [...model.items].sort((a, b) => a.date.localeCompare(b.date));
+  const groups = [...new Set(items.map(month))].map(m => ({ m, cards: items.filter(item => month(item) === m) }));
+  const areas = (Object.keys(NEW_YEAR_AREA_LABEL) as NewYearArea[]).filter(a => items.some(item => item.area === a));
+  const total = `핵심 ${items.length}건`;
+  const peak = [...groups].sort((a, b) => b.cards.length - a.cards.length)[0];
+  const summary = peak ? `${peak.m}월에 ${peak.cards.length}건이 시행됩니다` : '해당하는 개정이 없습니다.';
+
+  function overview() {
+    const pages = 1 + Math.max(1, Math.ceil(items.length / 16));
+    const heading = pagedTitle('한눈에 보기', 0, pages);
+    const { header, box, text, icon, slide } = page('overview', heading);
+    header('1-1   ' + total + ' · 시행 월 순서', summary + '  ·  ' + total, '언제부터 달라지나요?', summary);
+    if (!toss && !report) {
+      const gx = 2.98, cw = 0.68;
+      box(left, 2, gx - left - 0.05, 0.42, c.dark);
+      box(gx, 2, cw * 12, 0.42, c.dark);
+      text('분야', left + 0.15, 2, 2, 0.42, 12, inverse);
+      for (let m = 1; m <= 12; m++) text(m + '월', gx + (m - 1) * cw, 2, cw, 0.42, 12, { ...center, ...inverse });
+      const ranked = [...areas].sort((a, b) => items.filter(i => i.area === b).length - items.filter(i => i.area === a).length);
+      ranked.forEach((area, i) => {
+        const y = 2.42 + 0.6 * i;
+        if (i % 2) box(left, y, gx + cw * 12 - left, 0.6, 'F4F6F9');
+        text(NEW_YEAR_AREA_LABEL[area], left + 0.15, y, 1.78, 0.6, 13, bold);
+        icon(AREA_ICON[area], gx - 0.48, y + 0.13, 0.34);
+        for (const { m, cards } of groups) {
+          const n = cards.filter(item => item.area === area).length;
+          if (!n) continue;
+          const x = gx + (m - 1) * cw;
+          box(x + 0.08, y + 0.13, cw - 0.16, 0.34, m === peak.m ? c.main : c.mid, 0.05);
+          text(String(n), x + 0.08, y + 0.13, cw - 0.16, 0.34, 13, { ...center, ...inverse });
+        }
+      });
+      box(left, 5.68, width, 1.03, c.tint);
+      text('So what', 0.86, 5.68, 1.4, 1.03, 14, accent);
+      text(peak?.cards[0].action ?? summary, 2.28, 5.68, 10, 1.03);
+    } else {
+      const w = width / Math.max(1, groups.length);
+      const pt = 14;
+      const line = 18 / 72;
+      const tw = w - 0.46;
+      const compact = groups.some(({ cards }) =>
+        cards.reduce((h, card) => h + lines(card.title, tw, pt).length * line + 0.12, 0) > 3.15);
+      groups.forEach(({ m, cards }, i) => {
+        const x = left + i * w;
+        const hi = toss ? m === peak.m : cards.length >= 3;
+        const label = m + '월', value = cards.length + '건';
+        if (report) {
+          slide.addShape('chevron', { x, y: 2.6, w, h: 0.62, fill: { color: hi ? c.main : c.tint }, line: { transparency: 100 } });
+          text(label + ' · ' + value, x, 2.6, w, 0.62, 16, { ...center, ...(hi ? inverse : bold) });
+          box(x + 0.06, 3.45, w - 0.12, compact ? 1.76 : 3.35, white, 0, c.line);
+          box(x + 0.06, 3.45, w - 0.12, 0.06, hi ? c.main : c.mid);
+        } else {
+          box(x + 0.06, 2.15, w - 0.12, compact ? 3.04 : 4.6, hi ? c.main : white, radius);
+          text(label, x + 0.28, 2.4, w - 0.56, 0.46, 21, hi ? inverse : bold);
+        }
+        const mark = cards.length > 4 ? 'ai_law-amendment' : cards[0].id === 'sanjae-legal-aid' ? 'ai_industrial-accident-insurance'
+          : cards[0].id === 'reemployment-service' ? 'ai_older-worker' : AREA_ICON[cards[0].area];
+        if (compact) {
+          icon(mark, x + (w - 0.72) / 2, report ? 3.7 : 3.12, 0.72, hi && toss);
+          if (report) {
+            const fields = new Set(cards.map(card => card.area));
+            const subject = fields.size > 1 ? fields.size + '개 분야' : NEW_YEAR_AREA_LABEL[cards[0].area];
+            text(subject, x + 0.1, 4.52, w - 0.2, 0.43, 14, { ...center, ...bold });
+          } else {
+            text(value, x + 0.1, 4.1, w - 0.2, 0.66, 28, { ...center, ...(hi ? inverse : accent) });
+          }
+        } else {
+          if (toss) text(value, x + 0.28, 2.92, w - 0.5, 0.36, 15, hi ? inverse : accent);
+          let y = 3.6;
+          for (const card of cards) {
+            const h = lines(card.title, tw, pt).length * line;
+            text(card.title, x + 0.23, y, tw, h, pt, { leading: 18, color: hi && toss ? white : c.ink });
+            y += h + 0.12;
+          }
+        }
+      });
+      if (compact) {
+        items.slice(0, 2).forEach((item, i) => {
+          const y = 5.44 + i * 0.45;
+          text(fmtDate(item.date), left + 0.1, y, 1.8, 0.4, 14, accent);
+          text(item.title, left + 2, y, width - 2.1, 0.4, 16, bold);
+        });
+        text(pages === 2 ? '2/2에서 자세히' : '다음 장에서 자세히', left, 6.4, width, 0.4, 16, { ...accent, align: 'right' });
+      }
+    }
+    for (let p = 1; p < pages; p++) {
+      const name = pagedTitle('한눈에 보기', p, pages);
+      const idx = page('overview', name);
+      idx.header(`1-${p + 1}   ${total} · 시행일`, '시행일 · 분야 · 한 줄 제목', '어떤 내용이 바뀌나요?', name);
+      const list = items.slice((p - 1) * 16, p * 16);
+      const start = report ? 2.49 : 2.02;
+      const step = (6.85 - start) / 8;
+      const w = (width - 0.2) / 2;
+      list.forEach((item, i) => {
+        const x = left + Math.floor(i / 8) * (w + 0.2), y = start + (i % 8) * step;
+        const hi = toss && !i;
+        idx.box(x, y, w, step - 0.04, toss ? hi ? c.main : white : i % 2 ? white : c.tint, toss ? 0.12 : 0);
+        idx.text(fmtDate(item.date) + '  ·  ' + NEW_YEAR_AREA_LABEL[item.area], x + 0.13, y + 0.008, w - 0.26, 0.23, 12, hi ? inverse : accent);
+        idx.text(item.title, x + 0.13, y + 0.238, w - 0.26, step - 0.28, 12.5, hi ? inverse : bold);
+      });
+    }
+  }
+
+  function divider(area: NewYearArea, chapter: number, cards: NewYearCard[]) {
+    const label = NEW_YEAR_AREA_LABEL[area];
+    const { header, text, box, icon, badge } = page('divider', label, area);
+    const count = cards.length + '건';
+    const section = pad(chapter) + '   ' + label + '   ·   ' + count;
+    header(section, '새 할 일 체크리스트', '무엇을 준비할까요?', label + '  ·  새 할 일 체크리스트');
+    const y = report ? 2.55 : 2.02;
+    const h = 6.8 - y;
+    const x = left + 3.16;
+    box(left, y, 2.92, h, toss ? c.main : c.dark, radius);
+    icon(AREA_ICON[area], left + 0.93, y + h / 2 - 1.52, 1.06, true);
+    text(pad(chapter), left, y + h / 2 - 0.3, 2.92, 0.44, 20, { ...center, ...inverse });
+    text(label, left, y + h / 2 + 0.2, 2.92, 0.5, 18, { ...center, ...inverse });
+    text(count, left, y + h / 2 + 0.8, 2.92, 0.4, 16, { ...center, ...inverse });
+    const step = Math.min(1.16, h / cards.length);
+    const offset = y + (h - step * cards.length) / 2;
+    cards.forEach((item, i) => {
+      const top = offset + i * step;
+      box(x, top, width - 3.16, step - 0.055, toss ? white : i % 2 ? 'F4F6F9' : c.tint, radius);
+      badge('✓', x + 0.18, top + step / 2 - 0.2);
+      text(item.action, x + 0.68, top, width - 4.02, step - 0.055);
+    });
+  }
+
+  function sources(p: ReturnType<typeof page>, item: NewYearCard) {
+    const rows = item.events.flatMap(e => {
+      const [law, sourceLine] = citation(e.law, e.promulgations[0], e.date, e.lawKind).split('\n');
+      return [{ value: law, link: '' }, { value: sourceLine, link: lawGoUrl(e.promulgations[0]?.mst ?? null, e.date) }];
+    });
+    const step = 0.201;
+    let y = 6.93 - rows.reduce((n, row) => n + lines(row.value, width, 11.5).length, 0) * step;
+    const bottom = y - 0.1;
+    for (const { value, link } of rows) {
+      const h = lines(value, width, 11.5).length * step;
+      p.text(value, left, y, width, h, 11.5, { ...sub, link, leading: 14 });
+      y += h;
+    }
+    return bottom;
+  }
+
+  function itemPage(item: NewYearCard, section: string, lead = item.who) {
+    const p = page('item', item.title, item.area);
+    const date = fmtDate(item.date) + ' 시행';
+    const label = NEW_YEAR_AREA_LABEL[item.area];
+    p.header(toss ? date : report ? section + '   ' + label + ' · ' + date : date + '   |   ' + label, lead);
+    return { ...p, bottom: sources(p, item) };
+  }
+
+  function fineCard(item: NewYearCard, amounts: string[], section: string) {
+    const scope = item.points[2];
+    const { text, box, icon, bottom } = itemPage(item, section);
+    const marks: Icon[] = ['ai_risk-assessment', 'ai_notice-posting', 'clipboard-list'];
+    const top = report ? 2.47 : 1.95;
+    const points = item.points.slice(0, 2).join(' ');
+    const limit = amounts.map(value => value + ' 이하');
+    const labels = [
+      item.points[0].split(amounts[0])[0].trim(),
+      item.points[0].match(/\S+에게 \S+ 않은 경우(?=는 )/)?.[0] ?? '',
+      item.points[1].split(amounts[2])[0].trim(),
+    ];
+    const w = (width - 0.32) / 3;
+    const cardH = report ? 0.97 : 1.27;
+    limit.forEach((value, i) => {
+      const x = left + i * (w + 0.16);
+      box(x, top, w, cardH, i ? report ? c.tint : toss ? white : 'F4F6F9' : report || toss ? c.main : c.dark, radius);
+      icon(marks[i], x + w - 0.67, top + 0.12, 0.46, !i);
+      if (!report) text(toss ? '얼마인가요?' : '과태료', x + 0.22, top + 0.1, 2, 0.31, 13, i ? sub : inverse);
+      text(value, x + 0.22, top + (report ? 0.04 : 0.39), w - 0.9, 0.5, 24, i ? bold : inverse);
+      text(labels[i], x + 0.22, top + cardH - 0.39, w - 0.4, 0.34, 12, i ? sub : { color: white });
+    });
+
+    const explanationH = lines(points, width - 0.32).length * 17 / 72 + 0.14;
+    text(points, left + 0.16, top + cardH, width - 0.32, explanationH, 14, { leading: 17 });
+    const mid = top + cardH + explanationH;
+    const scopeText = report ? scope : item.who + '\n' + scope;
+    const labelW = toss ? 2.68 : 1.85;
+    const bodyW = width - labelW - 0.38;
+    const scopeLines = lines(scopeText, bodyW).length;
+    const actionLines = lines(item.action, bodyW).length;
+    const extra = (bottom - mid - 0.1 - (scopeLines + actionLines) * 17 / 72) / 2;
+    const scopeH = scopeLines * 17 / 72 + extra;
+    for (const action of [false, true]) {
+      const y = action ? mid + scopeH + 0.1 : mid;
+      const h = action ? bottom - y : scopeH;
+      const label = action ? toss ? '무엇을 하면 되나요?' : '할 일' : toss ? '누가 해당되나요?' : '적용 대상';
+      box(left, y, width, h, action ? toss ? c.main : c.tint : white, radius, toss ? undefined : c.line);
+      if (report) box(left, y, labelW, h, action ? c.main : c.dark);
+      text(label, left, y, labelW, h, 14, { ...center, ...(report || (toss && action) ? inverse : accent) });
+      text(action ? item.action : scopeText, left + labelW + 0.18, y, bodyW, h, 14,
+        { ...(action ? toss ? inverse : bold : sub), leading: 17 });
+    }
+  }
+
+  function itemCard(item: NewYearCard, section: string) {
+    const amounts = item.points.slice(0, 2).join(' ').match(/\d[\d,천]*만원(?= 이하)/g);
+    if (item.id === 'risk-assessment-fine' && amounts?.length === 3 && item.points.length === 3 &&
+      !item.pending && !item.terms?.length && item.action.length < 80) {
+      fineCard(item, amounts, section);
+      return;
+    }
+
+    const top = report ? 2.51 : 1.99;
+    const gap = 0.19;
+    const lw = 7.01, rw = width - lw - gap, x = left + lw + gap;
+    const line = 16.6 / 72;
+    const body = lw - 0.87;
+    const fields = report ? [] : [{ label: '해당', value: item.who }];
+    fields.push({ label: '할 일', value: item.action });
+    if (item.pending) fields.push({ label: '하위법령 확정 전', value: item.pending });
+    if (item.terms?.length) fields.push({ label: '낱말 풀이', value: termsLine(item.terms).replace(/^낱말 풀이: /, '') });
+    const first = itemPage(item, section);
+    const room = first.bottom - top;
+    // Paginate at the same word boundaries used to render each column.
+    function paginate(blocks: typeof fields, w: number, available: number, overhead: number) {
+      const pages: { label: string; value: string; h: number }[][] = [[]];
+      let free = available;
+      for (const { label, value } of blocks) {
+        const rows = lines(value, w);
+        while (rows.length) {
+          if (free < overhead + line || (overhead + rows.length * line > free && overhead + rows.length * line <= available)) {
+            pages.push([]);
+            free = available;
+          }
+          const n = Math.min(rows.length, Math.floor((free - overhead) / line));
+          if (n < 1) throw new Error('근거가 길어 본문을 배치할 수 없습니다.');
+          const h = n * line + overhead;
+          pages.at(-1)!.push({ label, value: rows.splice(0, n).join('\n'), h });
+          free -= h;
+        }
+      }
+      return pages;
+    }
+    const main = paginate(item.points.map((value, i) => ({ label: String(i + 1), value })), body, room - 0.75, 0.13);
+    const details = paginate(fields, rw - 0.44, room, 0.48);
+    const count = Math.max(main.length, details.length);
+    if (count > 1) warnings.push(`${slides.length}장 본문이 한 장을 넘어 이어서 싣습니다.`);
+    for (let i = 0; i < count; i++) {
+      const { text, box, badge, icon } = i ? itemPage(item, section) : first;
+      const points = main[i] ?? [], entries = details[i] ?? [];
+      const startX = points.length ? x : left;
+      if (points.length) {
+        box(left, top, lw, room, toss || report ? white : 'F4F6F9', radius, report ? c.line : undefined);
+        if (report) box(left, top, lw, 0.45, c.dark);
+        text(toss ? '무엇이 달라지나요?' : NEW_YEAR_AREA_LABEL[item.area], left + 0.23, top + (report ? 0 : 0.09), lw - 1, 0.45, 16, report ? inverse : bold);
+        icon(AREA_ICON[item.area], left + lw - 0.63, top + (report ? 0.04 : 0.1), 0.37, report);
+        const extra = Math.min(0.32, (room - 0.75 - points.reduce((n, b) => n + b.h, 0)) / points.length);
+        let y = top + 0.64 + extra / 2;
+        for (const point of points) {
+          badge(point.label, left + 0.16, y - 0.03, 0.3);
+          text(point.value, left + 0.61, y, body, point.h - 0.13, 14, { leading: line * 72 });
+          y += point.h + extra;
+        }
+      }
+      let y = top;
+      const extra = (room - entries.reduce((n, b) => n + b.h, 0)) / Math.max(1, entries.length);
+      for (const { label, value, h } of entries) {
+        const action = label === '할 일';
+        const hi = action && toss;
+        const height = h + extra - 0.075;
+        const bw = points.length ? rw : width;
+        const question = action ? '무엇을 하면 되나요?' : label === '해당' ? '누가 해당되나요?' : label;
+        box(startX, y, bw, height, hi ? c.main : action ? c.tint : white, toss ? 0.16 : 0, toss ? undefined : c.line);
+        if (report && action) box(startX, y, bw, 0.31, c.main);
+        const labelStyle = action && (toss || report) ? inverse : accent;
+        text(toss ? question : label, startX + 0.22, y + 0.018, bw - 0.72, 0.28, 13, labelStyle);
+        if (action) icon('clipboard-check', startX + bw - 0.46, y + 0.025, 0.26, report || toss);
+        text(value, startX + 0.22, y + 0.31, bw - 0.44, height - 0.34, 14, { ...(hi ? inverse : action ? bold : {}), leading: line * 72 });
+        y += h + extra;
+      }
+    }
+  }
+
+  function events(kind: 'others' | 'recap', title: string, section: number) {
+    const rows = model[kind];
+    const count = Math.max(1, Math.ceil(rows.length / 7));
+    const perPage = Math.ceil(rows.length / count);
+    for (let i = 0; i < count; i++) {
+      const heading = pagedTitle(title, i, count);
+      const { text, box, header } = page(kind, heading);
+      const label = title + '  ·  ' + rows.length + '건';
+      const data = rows.slice(i * perPage, (i + 1) * perPage);
+      const range = data.map(r => r.date).sort();
+      const period = data.length ? [fmtDate(range[0]), fmtDate(range.at(-1)!)].join(' ~ ') : label;
+      header(`${section}-${i + 1}   ${label}`, report ? period : label, kind === 'others' ? '그 밖에 무엇이 바뀌나요?' : '지난 하반기에는 무엇이 바뀌었나요?', heading);
+      const start = report ? 2.48 : 2.01;
+      if (!data.length) text('해당하는 개정이 없습니다.', left, start, width, 0.6);
+      const dateW = 1.56, lawW = 3.84;
+      const sizes = [dateW, lawW, width - dateW - lawW];
+      const xs = [left, left + dateW, left + dateW + lawW];
+      if (!toss) {
+        box(left, start, width, 0.38, c.dark);
+        ['시행일', '법령', '한 줄 제목'].forEach((value, j) => text(value, xs[j] + 0.1, start, sizes[j] - 0.2, 0.38, 13, inverse));
+      }
+      let y = start + (toss ? 0 : 0.38);
+      const heights = data.map(row => Math.max(2, lines(row.law, lawW - 0.2, 12).length, lines(row.headline, sizes[2] - 0.2, 12).length));
+      const step = (6.87 - y) / heights.reduce((a, b) => a + b, 0);
+      data.forEach((row, n) => {
+        const h = heights[n] * step;
+        const hi = toss && !n;
+        box(left, y, width, h - (toss ? 0.065 : 0), toss ? hi ? c.main : white : n % 2 ? report ? c.tint : 'F4F6F9' : white, toss ? 0.14 : 0);
+        if (report) box(left, y + h - 0.01, width, 0.01, c.line);
+        [fmtDate(row.date), row.law, row.headline].forEach((value, j) => {
+          const w = sizes[j] - 0.2;
+          const room = h - (toss ? 0.065 : 0);
+          const pt = j === 0 ? 12 : lines(value, w).length * 17 <= room * 72 ? 14 : 12;
+          text(value, xs[j] + 0.1, y, w, room, pt, { bold: j === 1, color: hi ? white : j ? c.ink : c.main, leading: pt * 1.16 });
+        });
+        y += h;
+      });
+    }
+  }
+
+  function closing() {
+    const name = '이 페이지에 싣지 않은 것';
+    const { text, box, header, badge, icon } = page('closing', name);
+    const notes = newYearEdition(year)?.notIncluded ?? [];
+    const notice = '법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.';
+    header(`${areas.length + 4}-1   ${name}`, notice, '어떤 내용은 빠졌나요?', notice);
+    const start = report ? 2.55 : 2.02;
+    const step = (5.92 - start) / notes.length;
+    notes.forEach((note, i) => {
+      const y = start + i * step;
+      if (toss) box(left, y, width, step - 0.1, white, 0.18);
+      else box(left, y + step - 0.05, width, 0.01, c.line);
+      badge(toss ? '✓' : String(i + 1), left + 0.19, y + step / 2 - 0.22);
+      text(note, left + 0.74, y, width - 1.02, step - 0.1);
+    });
+    box(left, 6.04, width, 0.72, toss ? c.main : c.tint, radius);
+    icon('checklist', left + 0.19, 6.2, 0.4, toss);
+    text(url, left + 0.75, 6.04, width - 1, 0.72, 16, { ...(toss ? inverse : accent), link: url });
+  }
+
+  cover();
+  rates();
+  overview();
+  areas.forEach((area, i) => {
+    const cards = items.filter(item => item.area === area);
+    divider(area, i + 1, cards);
+    cards.forEach((item, j) => itemCard(item, `${i + 2}-${j + 1}`));
+  });
+  events('others', '그 밖의 개정', areas.length + 2);
+  events('recap', '지난 하반기 다시 보기', areas.length + 3);
+  closing();
+  return { slides, warnings, accent: c.main };
+}
+

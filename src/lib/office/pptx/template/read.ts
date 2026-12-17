@@ -18,6 +18,7 @@ export interface TemplateInfo {
   layouts: TemplateLayout[];
   decor: TemplateDecor[];
   coverDecor: TemplateDecor[];
+  closingDecor: TemplateDecor[];
   dark: boolean;
   background: string;
   safeTop: number;
@@ -58,12 +59,12 @@ function themeOf(theme: Element): TemplateTheme {
   } };
 }
 
-function backgroundOf(master: Element, colors: Colors, notes: string[]) {
+function backgroundOf(master: Element, colors: Colors, notes: string[], map = child(master, 'clrMap')) {
   const bg = child(child(master, 'cSld'), 'bg');
   const fill = child(child(bg, 'bgPr'), 'solidFill') ?? child(bg, 'bgRef');
   const scheme = child(fill, 'schemeClr');
   const key = scheme?.attrs.val ?? 'bg1';
-  const mapped = child(master, 'clrMap')?.attrs[key] ?? (key === 'bg1' ? 'lt1' : key);
+  const mapped = map?.attrs[key] ?? (key === 'bg1' ? 'lt1' : key);
   const direct = hex(fill);
   const base = direct ?? (Object.hasOwn(colors, mapped) ? colors[mapped as keyof Colors] : colors.lt1);
   if (bg && !fill) notes.push('단색 배경을 찾지 못해 테마의 기본 배경색을 사용했습니다.');
@@ -116,7 +117,7 @@ export async function inspect(bytes: Uint8Array) {
   const themeXml = part(parts, themePath, 'theme');
   const theme = themeOf(themeXml);
   const notes: string[] = [];
-  const background = backgroundOf(master, theme.colors, notes);
+  let background = backgroundOf(master, theme.colors, notes);
   const shapes = boxes(master);
   const masterTitle = shapes.find(s => s.role === 'title')?.box;
   const ids = child(master, 'sldLayoutIdLst')?.children.filter(n => local(n) === 'sldLayoutId') ?? [];
@@ -142,7 +143,24 @@ export async function inspect(bytes: Uint8Array) {
     if (local(id) !== 'sldId') continue;
     slidePaths.add(resolve(presentation, requiredRel(presentationRels, 'slide', id.attrs['r:id'])));
   }
-  const { decor, coverDecor } = findDecor(parts, [...slidePaths], size);
+  const slides = [...slidePaths];
+  const { decor, coverDecor, closingDecor } = findDecor(parts, slides, size);
+  const selected = layouts.find(l => l.info.type === 'blank') ?? layouts.find(l => l.info.type === 'titleOnly') ?? layouts[0];
+  const solid = (node: Element) => {
+    const bg = child(child(node, 'cSld'), 'bg');
+    if (child(child(bg, 'bgPr'), 'solidFill') || child(bg, 'bgRef')) {
+      return backgroundOf(node, theme.colors, notes, child(child(node, 'clrMapOvr'), 'overrideClrMapping') ?? child(master, 'clrMap'));
+    }
+  };
+  background = solid(selected.xml) ?? background;
+  const body = slides.slice(1, closingDecor.length ? -1 : undefined);
+  const counts = new Map<string, number>();
+  for (const path of body) {
+    const color = solid(part(parts, path, 'sld'));
+    if (color) counts.set(color, (counts.get(color) ?? 0) + 1);
+  }
+  const winner = [...counts].sort((a, b) => b[1] - a[1])[0];
+  if (winner && winner[1] >= 2 && winner[1] * 2 >= body.length) background = winner[0];
   for (const { info } of decor) shapes.push({ role: '', box: info });
   // Reserve edge bands across all layouts. Ignore full-page art and central content.
   let safeTop = 0;
@@ -158,9 +176,9 @@ export async function inspect(bytes: Uint8Array) {
     ok: true, size, masterCount: masters.length, theme, background, safeTop, safeBottom, notes,
     dark: luminance(background) < Math.sqrt(0.0525) - 0.05,
     layouts: layouts.map(item => item.info),
-    decor: decor.map(c => c.info), coverDecor,
+    decor: decor.map(c => c.info), coverDecor: coverDecor.map(c => c.info), closingDecor: closingDecor.map(c => c.info),
   };
-  return { info, parts, masterPath, master, themePath, themeXml, layouts, decor };
+  return { info, parts, masterPath, master, themePath, themeXml, layouts, decor, coverDecor, closingDecor };
 }
 
 export async function readTemplate(bytes: Uint8Array): Promise<TemplateRead> {

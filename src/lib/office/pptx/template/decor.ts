@@ -47,6 +47,15 @@ function hasText(node: Element): boolean {
   return local(node) === 'fld' || !!node.text.trim() || node.children.some(hasText);
 }
 
+// A section number can be inside a recurring marker. Only its geometry travels.
+function numberedMarker(shape: Element, box: TitleBox, size: Size) {
+  const preset = child(child(shape, 'spPr'), 'prstGeom')?.attrs.prst;
+  if (!preset || !['diamond', 'ellipse', 'hexagon', 'pentagon', 'triangle', 'rect', 'roundRect'].includes(preset) ||
+      box.cx > size.cx * 0.05 || box.cy > size.cy * 0.08 || !atEdge(box, size)) return false;
+  const content = (n: Element): string => n.text + n.children.map(content).join('');
+  return /^(?:\d{1,3}|[Ⅰ-Ⅻⅰ-ⅻ①-⑳]|[IVX]{1,5})$/.test(content(shape).trim());
+}
+
 function paint(node: Element | undefined, ref: Element | undefined) {
   if (child(node, 'noFill')) return;
   const fill = node?.children.find(n => ['solidFill', 'gradFill', 'pattFill'].includes(local(n)));
@@ -87,7 +96,7 @@ function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, pro
     const box = bounds(xf);
     if (!box) continue;
     if (!group) {
-      if (['sp', 'cxnSp', 'pic'].includes(local(shape)) && !hasText(shape)) visit(shape, project(box));
+      if (['sp', 'cxnSp', 'pic'].includes(local(shape))) visit(shape, project(box));
       continue;
     }
     const off = child(xf, 'chOff')?.attrs, ext = child(xf, 'chExt')?.attrs;
@@ -104,6 +113,7 @@ function walk(tree: Element, visit: (shape: Element, box: TitleBox) => void, pro
 export function findDecor(parts: Parts, paths: string[], size: Size) {
   const hashes = new Map<string, string>();
   const first: Candidate[] = [];
+  const last: Candidate[] = [];
   const groups = new Map<string, Candidate[]>();
   const body: Candidate[] = [];
   function add(candidate: Candidate, seen: Set<Candidate>) {
@@ -117,7 +127,7 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
     } else if (!seen.has(match)) match.info.count++;
     seen.add(match ?? candidate);
   }
-  if (paths.length < 2) return { decor: [], coverDecor: [] };
+  if (paths.length < 2) return { decor: [], coverDecor: [], closingDecor: [] };
   paths.forEach((path, index) => {
     const tree = child(child(part(parts, path, 'sld'), 'cSld'), 'spTree');
     if (!tree) return;
@@ -126,7 +136,9 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
     walk(tree, (shape, box) => {
       const { x, y, cx, cy } = box;
       if (!Object.values(box).every(Number.isSafeInteger) || (!cx && !cy) ||
-          x + cx < 0 || x >= size.cx || y + cy < 0 || y >= size.cy || (index && !atEdge(box, size))) return;
+          x + cx < 0 || x >= size.cx || y + cy < 0 || y >= size.cy ||
+          (index && index !== paths.length - 1 && !atEdge(box, size))) return;
+      if (hasText(shape) && !numberedMarker(shape, box, size)) return;
       const props = child(shape, 'spPr');
       const pic = local(shape) === 'pic';
       const kind = pic ? 'pic' : child(props, 'prstGeom')?.attrs.prst;
@@ -155,21 +167,29 @@ export function findDecor(parts: Parts, paths: string[], size: Size) {
       }
       const candidate = { info, signature, shape, media };
       if (index === 0) first.push(candidate);
-      else add(candidate, seen);
+      else {
+        if (index === paths.length - 1) last.push(candidate);
+        if (atEdge(box, size)) add(candidate, seen);
+      }
     });
   });
 
   // Decide on the cover before including slide 1 in the frequency denominator.
   const recurring = body.filter(c => c.info.count >= 2 && c.info.count * 2 >= paths.length - 1);
   const shared = recurring.filter(c => first.some(f => matches(c, f, size)));
-  const cover = shared.length * 2 < recurring.length;
+  const cover = shared.length * 2 < recurring.length ||
+    (paths.length > 2 && first.some(c => !atEdge(c.info, size)));
   if (!cover) {
     const seen = new Set<Candidate>();
     for (const c of first) if (atEdge(c.info, size)) add(c, seen);
   }
   const total = paths.length - Number(cover);
   const decor = body.filter(c => c.info.count >= 2 && c.info.count * 2 >= total).slice(0, 12);
-  return { decor, coverDecor: cover ? first.slice(0, 12).map(c => c.info) : [] };
+  const coverDecor = cover ? first.slice(0, 12) : [];
+  // A logo repeated throughout the body does not identify a matching closing photo.
+  const closingDecor = last.filter(c => c.media && coverDecor.some(f => f.signature === c.signature) &&
+    !decor.some(d => d.signature === c.signature)).slice(0, 12);
+  return { decor, coverDecor, closingDecor };
 }
 
 // Build new non-visual properties and image references. Never reuse a slide relationship ID.

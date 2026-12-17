@@ -566,6 +566,15 @@
 .ny-rate p { font-size: 14px; line-height: 1.6; color: var(--lr-body); }
 .ny-core { margin: 32px 0; }
 .ny-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ny-export { width: min(100%, 416px); }
+.ny-export fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; margin: 0 0 12px; padding: 0; border: 0; }
+.ny-export label { cursor: pointer; font-size: 13px; color: var(--lr-mute); }
+.ny-export img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #d5dee2; }
+.ny-export span { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 6px; }
+.ny-export input { accent-color: var(--lr-link-deep); }
+.ny-export label:has(:checked) { color: var(--lr-link-deep); font-weight: 700; }
+.ny-export label:has(:checked) img { outline: 2px solid currentColor; }
+.ny-export .ny-row { justify-content: flex-end; }
 .ny-template { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 12px; font-size: 13px; color: var(--lr-mute); }
 .ny-template button { order: 1; min-height: 44px; font-weight: 600; color: var(--lr-link-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ny-template button:disabled { opacity: .55; cursor: wait; }
