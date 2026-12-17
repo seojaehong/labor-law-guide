@@ -387,6 +387,19 @@ describe('check_norms — 연결어미 뒤 쉼표', () => {
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it('「기고」 앞에 글자가 붙으면 동사 활용(생기고·남기고·맡기고)이라 어미로 본다 — 어절 전체가 「기고」「투고」일 때만 명사', () => {
+    const src = [
+      '출산전후휴가가 생기고, 유급휴가도 늘어남.',
+      '기록을 남기고, 회신하였음.',
+      '업무를 맡기고, 결과를 받음.',
+      '자료를 살펴보고, 회신하였음.',
+      '신문 기고, 강연 등 외부 활동을 함.',
+      '학회지 투고, 심사를 거침.',
+    ].join('\n');
+    const r = checkNorms(src, { checks: ['comma'] }).comma;
+    expect(r.hits.map((h: { line: number }) => h.line)).toEqual([1, 2, 3, 4]);
+  });
+
   it('줄은 \\n 으로만 나눈다(파이썬 split("\\n"))', () => {
     const r = checkNorms('검토하였고,\u2028그 결과를 알렸음', { checks: ['comma'] }).comma;
     expect(r.counts.A).toBe(0);

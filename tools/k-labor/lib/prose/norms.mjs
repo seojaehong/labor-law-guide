@@ -217,7 +217,9 @@ const COMMA_ENDS = ['고', '며', '으며', '이며', '하며', '으나', '이�
   '다만', '또한', '한편', '그러나', '따라서', '반면', '특히', '이어', '그리고', '나아가', '아울러', '이후', '뒤', '때',
   '이상', '있어', '없어', '아니나', '기보다', '않아', '하되', '으되'];
 // 「경고, 견책」처럼 「고」로 끝나는 명사는 어미로 보지 않는다
-const COMMA_NOUN_GO = ['경고', '해고', '사고', '보고', '참고', '신고', '광고', '재고', '최고', '원고', '피고', '창고', '권고', '공고', '등고', '마감고', '잔고', '노고', '기고', '탈고'];
+const COMMA_NOUN_GO = ['경고', '해고', '사고', '보고', '참고', '신고', '광고', '재고', '최고', '원고', '피고', '창고', '권고', '공고', '등고', '마감고', '잔고', '노고', '탈고'];
+// 어절 전체가 이 낱말일 때만 명사다 — 앞에 글자가 붙으면 「생기고·남기고·맡기고·옮기고」처럼 동사 활용이 대부분이다
+const COMMA_NOUN_GO_WHOLE = ['기고', '투고'];
 // 위 명사와 끝이 같아도 동사 활용이면 어미다 — 「살피고」(살피다)·「살펴보고」「알아보고」(-아/-어 + 보다)
 const COMMA_VERB_GO = [
   ['피고', ['살']],
@@ -393,7 +395,7 @@ function comma(lines, warnOnly) {
         while (next < contractions.length && contractions[next].end <= commaIndex) shift = contractions[next++].delta;
         if (proved.has(commaIndex + shift)) continue;
       }
-      if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || compiled.digitEnd.test(end)) continue;
+      if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || COMMA_NOUN_GO_WHOLE.includes(w) || compiled.digitEnd.test(end)) continue;
       out.push(raw(i + 1, h, m, r, 12, 10));
     }
   });
