@@ -11,6 +11,7 @@ import { buildNewYear, copyNewYear, termsLine } from '@/lib/laws/newyear';
 import { extractPptx } from '@/lib/office/pptx/extract';
 import { makeCompanyDeck, makeNewYearPptx, rateDelta } from '@/lib/office/pptx/newyear';
 import { recolorIcon, wordLines } from '@/lib/office/pptx/newyear-styles';
+import { icons } from '@/lib/office/pptx/icons/deckkit';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 const edition = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
@@ -74,70 +75,113 @@ describe('2027 annual deck', () => {
     }
   });
 
-  it.each(['report', 'toss', 'consulting'] as const)('preserves all facts, links and typography in %s', async style => {
+  describe.each(['Present', 'Square'] as const)('YE Deck %s', id => {
+    const family = `YE Deck ${id}` as const;
+    const dir = 'public/fonts/deck/' + id.toLowerCase();
     const fonts = {
-      regular: readFileSync('public/fonts/deck/YEDeckSans-Regular.fntdata'),
-      bold: readFileSync('public/fonts/deck/YEDeckSans-Bold.fntdata'),
+      regular: readFileSync(`${dir}/YEDeck${id}-Regular.fntdata`),
+      bold: readFileSync(`${dir}/YEDeck${id}-Bold.fntdata`),
     };
-    const result = await makeNewYearPptx(model, { ...opts, style, fonts });
-    expect(result.slides).toEqual(deck.slides);
-    expect(result.warnings).toEqual([]);
-    const zip = await JSZip.loadAsync(result.bytes);
-    const texts = await readPages(result.bytes);
-    const normalized = (s: string) => s.replace(/낱말 풀이\n/g, '낱말 풀이: ').replace(/\s+/g, ' ');
-    const byKind = (kind: string) => normalized(texts.filter((_, i) => result.slides[i].kind === kind).join('\n'));
-    const xml = (n: number) => zip.file(`ppt/slides/slide${n}.xml`)!.async('string');
-    expect(await xml(3)).toContain({ report: 'chevron', toss: '언제부터', consulting: 'So what' }[style]);
-    expect(await xml(10)).toContain({ report: '적용 대상', toss: '얼마인가요?', consulting: '0A2342' }[style]);
-    const fine = model.items.find(item => item.id === 'risk-assessment-fine')!;
-    expect(await xml(10)).toContain('<a:t>' + fine.action + '</a:t>');
-    if (style !== 'consulting') expect(await xml(3)).toContain('2/2에서 자세히');
-    expect(zip.file(/^ppt\/media\/.+\.svg$/).length).toBeGreaterThan(5);
-    const chars = new Set<string>(JSON.parse(readFileSync('public/fonts/deck/characters.json', 'utf8')));
-    expect([...new Set(texts.join(''))].filter(ch => ch !== '\n' && !chars.has(ch))).toEqual([]);
-    for (const { index } of result.slides) {
-      const body = await xml(index);
-      const sizes = [...body.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(m => Number(m[1]));
-      expect(Math.min(...sizes)).toBeGreaterThanOrEqual(1150);
-      if (index > 1) expect(Math.max(...sizes)).toBeGreaterThanOrEqual(2400);
-      expect(body).toContain('typeface="YE Deck Sans"');
-      expect(body).not.toContain('typeface="Pretendard"');
-      expect(body).not.toMatch(/wrap="none"|<a:(?:normAutofit|spAutoFit)\b/);
-      for (const [shape] of body.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)) {
-        if (!shape.includes('<a:t>')) continue;
-        const [, x, y, w, h] = shape.match(/<a:off x="(-?\d+)" y="(-?\d+)"\s*\/><a:ext cx="(\d+)" cy="(\d+)"/)!.map(Number);
-        expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
-        expect(x + w).toBeLessThanOrEqual(13.33 * 914400);
-        expect(y + h).toBeLessThanOrEqual(7.5 * 914400);
-        if (index === 3 && y > 0.6 * 914400 && y < 7 * 914400) {
-          expect(Number(shape.match(/\bsz="(\d+)"/)![1])).toBeGreaterThanOrEqual(1200);
+    it('ships the copyright and OFL in each renamed subset and alongside it', () => {
+      const original = id === 'Square' ? 'NanumSquareNeo' : 'Freesentation';
+      const license = readFileSync(`public/fonts/deck/${original}-OFL.txt`, 'utf8').replaceAll('\r\n', '\n');
+      expect(license).toContain(id === 'Square' ? 'NAVER Corp.' : 'The Freesentation Authors');
+      expect(license).toContain('SIL OPEN FONT LICENSE Version 1.1');
+      expect(license).toContain('OTHER DEALINGS IN THE FONT SOFTWARE.');
+      if (id === 'Square') expect(license).toContain("Reserved Font Name 'NanumSquareNeo'");
+      for (const [index, face] of Object.values(fonts).entries()) {
+        expect(face.subarray(84, 84 + face.readUInt16LE(82)).toString('utf16le')).toBe(family);
+        expect(face.readUInt32LE(28)).toBe(index ? 700 : 400);
+        expect(face.readUInt16LE(32)).toBe(id === 'Square' ? 8 : 0);
+        expect(face.includes(Buffer.from(license, 'utf16le').swap16())).toBe(true);
+      }
+    });
+    it.each(['report', 'toss', 'consulting', 'blue'] as const)('preserves all facts, links and typography in %s', async style => {
+      const result = await makeNewYearPptx(model, { ...opts, style, fonts, family });
+      expect(result.slides).toEqual(deck.slides);
+      expect(result.warnings).toEqual([]);
+      const zip = await JSZip.loadAsync(result.bytes);
+      expect(result.bytes.length).toBeLessThan(3_000_000);
+      expect(zip.file(/^ppt\/fonts\/.*\.fntdata$/)).toHaveLength(2);
+      for (const [index, face] of Object.values(fonts).entries()) {
+        const data = await zip.file(`ppt/fonts/font${index + 1}.fntdata`)!.async('nodebuffer');
+        expect(data.equals(face)).toBe(true);
+      }
+      const pres = await zip.file('ppt/presentation.xml')!.async('string');
+      expect(pres).toContain('embedTrueTypeFonts="1"');
+      expect(pres).toContain(`<p:embeddedFontLst><p:embeddedFont><p:font typeface="${family}"`);
+      const parts = await Promise.all(zip.file(/\.xml$/).map(file => file.async('string')));
+      expect(new Set([...parts.join('').matchAll(/typeface="([^"]*)"/g)].map(m => m[1]))).toEqual(new Set([family]));
+      const links = await Promise.all(zip.file(/^ppt\/slides\/_rels\/.*\.rels$/).map(file => file.async('string')));
+      expect(links.join('').match(/www\.law\.go\.kr/g)).toHaveLength(17);
+      const texts = await readPages(result.bytes);
+      const normalized = (s: string) => s.replace(/낱말 풀이\n/g, '낱말 풀이: ').replace(/\s+/g, ' ');
+      const byKind = (kind: string) => normalized(texts.filter((_, i) => result.slides[i].kind === kind).join('\n'));
+      const xml = (n: number) => zip.file(`ppt/slides/slide${n}.xml`)!.async('string');
+      expect(await xml(3)).toContain({ report: 'chevron', toss: '언제부터', consulting: 'So what', blue: '<a:gradFill>' }[style]);
+      expect(await xml(10)).toContain({ report: '적용 대상', toss: '얼마인가요?', consulting: '0A2342', blue: '무엇이 바뀌나' }[style]);
+      if (style === 'blue') {
+        for (const n of [1, 29]) {
+          const dots = (await xml(n)).match(/<a:prstGeom prst="ellipse".*?<\/a:solidFill>/g) ?? [];
+          expect(dots).toHaveLength(15);
+          expect(dots.filter(dot => dot.includes('1E3A6E'))).toHaveLength(model.items.filter(i => i.date.startsWith('202701')).length);
+        }
+        const allowed = new Set(Object.values(icons).flatMap(svg => [false, true].map(reverse => recolorIcon(svg, style, reverse))));
+        for (const file of zip.file(/^ppt\/media\/.+/)) {
+          expect(allowed.has(await file.async('string')), file.name).toBe(true);
+        }
+        expect(links.join('')).not.toMatch(/\/image"[^>]+TargetMode="External"/);
+      }
+      const fine = model.items.find(item => item.id === 'risk-assessment-fine')!;
+      expect(await xml(10)).toContain('<a:t>' + (style === 'blue' ? '✓ ' : '') + fine.action + '</a:t>');
+      if (style !== 'consulting') expect(await xml(3)).toContain('2/2에서 자세히');
+      expect(zip.file(/^ppt\/media\/.+\.svg$/).length).toBeGreaterThan(5);
+      const chars = new Set<string>(JSON.parse(readFileSync(`${dir}/characters.json`, 'utf8')));
+      expect([...new Set(texts.join(''))].filter(ch => ch !== '\n' && !chars.has(ch))).toEqual([]);
+      for (const { index } of result.slides) {
+        const body = await xml(index);
+        const sizes = [...body.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(m => Number(m[1]));
+        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(1150);
+        if (index > 1) expect(Math.max(...sizes)).toBeGreaterThanOrEqual(2400);
+        expect(body).toContain(`typeface="${family}"`);
+        expect(body).not.toContain('typeface="Pretendard"');
+        expect(body).not.toMatch(/wrap="none"|<a:(?:normAutofit|spAutoFit)\b/);
+        for (const [shape] of body.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)) {
+          if (!shape.includes('<a:t>')) continue;
+          const [, x, y, w, h] = shape.match(/<a:off x="(-?\d+)" y="(-?\d+)"\s*\/><a:ext cx="(\d+)" cy="(\d+)"/)!.map(Number);
+          expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
+          expect(x + w).toBeLessThanOrEqual(13.33 * 914400);
+          expect(y + h).toBeLessThanOrEqual(7.5 * 914400);
+          if (index === 3 && y > 0.6 * 914400 && y < 7 * 914400) {
+            expect(Number(shape.match(/\bsz="(\d+)"/)![1])).toBeGreaterThanOrEqual(1200);
+          }
         }
       }
-    }
-    expect(await xml(6)).toContain('<a:br/>');
-    for (const item of model.items) {
-      const n = result.slides.find(s => s.kind === 'item' && s.title === item.title)!.index;
-      const content = normalized(texts[n - 1]);
-      const rels = await zip.file(`ppt/slides/_rels/slide${n}.xml.rels`)!.async('string');
-      expect(byKind('divider')).toContain(item.action);
-      expect(byKind('overview')).toContain(item.title);
-      for (const value of [item.title, fmtDate(item.date), NEW_YEAR_AREA_LABEL[item.area], ...item.points, item.action,
-        item.who, item.pending, item.terms?.length && termsLine(item.terms)]) {
-        if (value) expect(content).toContain(value);
+      expect(await xml(6)).toContain('<a:br/>');
+      for (const item of model.items) {
+        const n = result.slides.find(s => s.kind === 'item' && s.title === item.title)!.index;
+        const content = normalized(texts[n - 1]);
+        const rels = await zip.file(`ppt/slides/_rels/slide${n}.xml.rels`)!.async('string');
+        expect(byKind('divider')).toContain(item.action);
+        expect(byKind('overview')).toContain(item.title);
+        for (const value of [item.title, fmtDate(item.date), NEW_YEAR_AREA_LABEL[item.area], ...item.points, item.action,
+          item.who, item.pending, item.terms?.length && termsLine(item.terms)]) {
+          if (value) expect(content).toContain(value);
+        }
+        for (const e of item.events) {
+          expect(content).toContain(normalized(citation(e.law, e.promulgations[0], e.date, e.lawKind)));
+          expect(rels.replaceAll('&amp;', '&')).toContain(lawGoUrl(e.promulgations[0].mst, e.date));
+        }
       }
-      for (const e of item.events) {
-        expect(content).toContain(normalized(citation(e.law, e.promulgations[0], e.date, e.lawKind)));
-        expect(rels.replaceAll('&amp;', '&')).toContain(lawGoUrl(e.promulgations[0].mst, e.date));
+      for (const r of model.rates) {
+        for (const value of [r.label, r.previous, r.current, r.note]) if (value) expect(byKind('rates')).toContain(value);
       }
-    }
-    for (const r of model.rates) {
-      for (const value of [r.label, r.previous, r.current, r.note]) if (value) expect(byKind('rates')).toContain(value);
-    }
-    for (const kind of ['others', 'recap'] as const) {
-      for (const r of model[kind]) expect(byKind(kind)).toContain([fmtDate(r.date), r.law, r.headline].join(' '));
-    }
-    for (const line of edition.notIncluded) expect(byKind('closing')).toContain(line);
-    expect(readFileSync(`public/newyear/${style}.png`).readUInt32BE(16)).toBe(256);
+      for (const kind of ['others', 'recap'] as const) {
+        for (const r of model[kind]) expect(byKind(kind)).toContain([fmtDate(r.date), r.law, r.headline].join(' '));
+      }
+      for (const line of edition.notIncluded) expect(byKind('closing')).toContain(line);
+      expect(readFileSync(`public/newyear/${style}.png`).readUInt32BE(16)).toBe(256);
+    });
   });
 
   it.each([false, true])('embeds both subsets and covers the whole edition (template %s)', async company => {
@@ -404,15 +448,16 @@ describe('2027 annual deck', () => {
 
 it('loads the engine only on demand and offers all items', () => {
   const source = readFileSync('src/app/laws/[year]/NewYearClient.tsx', 'utf8');
-  expect(source).toContain('PPT로 받기');
+  expect(source).toContain('PPT 내려받기');
   expect(source).toContain('전체 항목을 담습니다');
   expect(source).toContain('만드는 중…');
-  expect(source).toContain("fetch('/fonts/deck/YEDeckSans-'");
+  expect(source).toContain("useState<keyof typeof fonts>('present')");
+  expect(source).toContain('name="ppt-font"');
   expect(source).toContain('fonts: await deckFonts()');
   expect(source).toContain("useState<NewYearStyle>('report')");
   expect(source).toContain('type="radio"');
-  expect(source).toContain('makeNewYearPptx(model, { ...opts, style })');
-  for (const name of ['보고서형', '카드형', '컨설팅형']) expect(source).toContain(name);
+  expect(source).toContain('makeNewYearPptx(model, { ...opts, style, family: fonts[font].family })');
+  for (const name of ['보고서형', '카드형', '컨설팅형', '공공 보고서형(블루)', '프리젠테이션체', '나눔스퀘어 네오']) expect(source).toContain(name);
   expect(source).toMatch(/await import\(['"]@\/lib\/office\/pptx\/newyear['"]\)/);
   expect(source).toContain('우리 회사 양식으로 받기');
   expect(source).toContain('accept=".pptx"');

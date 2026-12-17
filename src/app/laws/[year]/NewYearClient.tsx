@@ -7,10 +7,18 @@ import { ArrowRight, ClipboardCopy, FileDown } from 'lucide-react';
 import type { NewYearArea } from '@/content/laws-newyear';
 import { copyRich, ddayLabel, download, fmtDate, todayKST } from '@/lib/laws/format';
 import { copyNewYear, newYearDescription, type NewYearCard } from '@/lib/laws/newyear';
-import type { NewYearDeckModel, NewYearStyle } from '@/lib/office/pptx/newyear';
+import type { AnnualFont, NewYearDeckModel, NewYearStyle } from '@/lib/office/pptx/newyear';
 import type { TemplatePreview } from '@/lib/office/pptx/newyear-template';
 import TemplatePicker from './TemplatePicker';
 import SubscribeButton from '../SubscribeButton';
+
+const styles = {
+  report: '보고서형', toss: '카드형', consulting: '컨설팅형', blue: '공공 보고서형(블루)',
+} satisfies Record<NewYearStyle, string>;
+const fonts = {
+  present: { name: '프리젠테이션체', family: 'YE Deck Present' },
+  square: { name: '나눔스퀘어 네오', family: 'YE Deck Square' },
+} as const satisfies Record<string, { name: string; family: AnnualFont }>;
 
 type Props = {
   year: number;
@@ -24,6 +32,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
   const { rates, items } = model;
   const [makingPpt, setMakingPpt] = useState(false);
   const [style, setStyle] = useState<NewYearStyle>('report');
+  const [font, setFont] = useState<keyof typeof fonts>('present');
   const template = useRef<HTMLInputElement>(null);
   const [upload, setUpload] = useState<{ bytes: Uint8Array; preview?: TemplatePreview }>();
   const [pickerError, setPickerError] = useState('');
@@ -72,8 +81,9 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
   }
 
   async function deckFonts() {
+    const path = upload ? 'YEDeckSans' : font + '/' + fonts[font].family.replaceAll(' ', '');
     async function load(weight: 'Regular' | 'Bold') {
-      const response = await fetch('/fonts/deck/YEDeckSans-' + weight + '.fntdata', { signal: AbortSignal.timeout(10_000) });
+      const response = await fetch(`/fonts/deck/${path}-${weight}.fntdata`, { signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error('Font download failed: ' + response.status);
       const buffer = await response.arrayBuffer();
       const header = new DataView(buffer);
@@ -86,6 +96,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
       const [regular, bold] = await Promise.all([load('Regular'), load('Bold')]);
       return { regular, bold };
     } catch (error) {
+      if (!upload) throw error;
       console.warn('PPT font embedding unavailable', error);
       return undefined;
     }
@@ -121,10 +132,10 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
       const result = upload
         ? await (await import('@/lib/office/pptx/newyear-template')).makeNewYearPptxWithTemplate(
           model, opts, upload.bytes, choice)
-        : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, { ...opts, style });
+        : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, { ...opts, style, family: fonts[font].family });
       const { bytes, warnings } = result;
       for (const warning of warnings) console.warn(`/laws/${year} PPT: ${warning}`);
-      const suffix = upload ? '_회사양식' : '';
+      const suffix = upload ? '_회사양식' : `_${styles[style]}_${fonts[font].name}`;
       download(`${year}_새해_달라지는_노동관계법령${suffix}.pptx`, new Uint8Array(bytes),
         'application/vnd.openxmlformats-officedocument.presentationml.presentation');
       setUpload(undefined);
@@ -171,28 +182,40 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
         <div className="ny-row">
           <h2 aria-live="polite">핵심 항목 {visible.length}건</h2>
           {items.length > 0 && (
-            <div className="ny-export">
-              <fieldset disabled={makingPpt}>
-                <legend className="sr-only">PPT 스타일</legend>
-                {([['report', '보고서형'], ['toss', '카드형'], ['consulting', '컨설팅형']] as const).map(([value, name]) => (
+            <button className="lr-btn lr-btn-ghost" onClick={() => copy(items)} title="모든 분야의 핵심 항목 복사">
+              <ClipboardCopy size={16} aria-hidden />전체 복사
+            </button>
+          )}
+        </div>
+        {items.length > 0 && (
+          <div className="ny-export">
+            <fieldset className="ny-styles" disabled={makingPpt}>
+              <legend>디자인</legend>
+              {(Object.keys(styles) as NewYearStyle[]).map(value => (
+                <label key={value}>
+                  <Image unoptimized src={`/newyear/${value}.png`} alt="" width={128} height={72} />
+                  <span><input type="radio" name="ppt-style" value={value} checked={style === value}
+                    onChange={() => setStyle(value)} />{styles[value]}</span>
+                </label>
+              ))}
+            </fieldset>
+            <div className="ny-row">
+              <fieldset className="ny-fonts" disabled={makingPpt}>
+                <legend>글꼴</legend>
+                {(Object.keys(fonts) as (keyof typeof fonts)[]).map(value => (
                   <label key={value}>
-                    <Image unoptimized src={`/newyear/${value}.png`} alt="" width={128} height={72} />
-                    <span><input type="radio" name="ppt-style" value={value} checked={style === value}
-                      onChange={() => setStyle(value)} />{name}</span>
+                    <input type="radio" name="ppt-font" value={value} checked={font === value}
+                      onChange={() => setFont(value)} />
+                    {fonts[value].name}
                   </label>
                 ))}
               </fieldset>
-              <div className="ny-row">
-                <button className="lr-btn lr-btn-ghost" onClick={() => copy(items)} title="모든 분야의 핵심 항목 복사">
-                  <ClipboardCopy size={16} aria-hidden />전체 복사
-                </button>
-                <button className="lr-btn" onClick={() => downloadPpt()} disabled={makingPpt} title="전체 항목을 담습니다">
-                  <FileDown size={16} aria-hidden />{makingPpt ? '만드는 중…' : 'PPT로 받기'}
-                </button>
-              </div>
+              <button className="lr-btn" onClick={() => downloadPpt()} disabled={makingPpt} title="전체 항목을 담습니다">
+                <FileDown size={16} aria-hidden />{makingPpt ? '만드는 중…' : 'PPT 내려받기'}
+              </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         {items.length > 0 && (
           <div className="ny-template">
             <button type="button" disabled={makingPpt} onClick={() => template.current?.click()} aria-describedby="ny-privacy">
