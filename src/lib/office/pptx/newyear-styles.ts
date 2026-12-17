@@ -115,23 +115,30 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     }
     function header(section: string, lead: string, question = heading, conclusion = heading) {
       const sectionWidth = basis && !blue ? width - 6.7 : width;
+      function headline(value: string, y: number, h: number, pt: number, indent = 0) {
+        if (kind === 'divider' && area) {
+          icon(AREA_ICON[area], left + indent, y + (h - 0.48) / 2, 0.48);
+          indent += 0.62;
+        }
+        text(value, left + indent, y, width - indent, h, pt, bold);
+      }
       if (blue) {
         text(title, left, 0.17, 10, 0.28, 11.5, sub);
         text('일의무늬', W - left - 2, 0.17, 2, 0.28, 11.5, { ...accent, align: 'right' });
-        text(heading, left, 0.46, width, 0.58, 25, bold);
+        headline(heading, 0.46, 0.58, 25);
         slide.addShape('rect', { objectName: 'AnnualBlueBand', x: left, y: 1.12, w: width, h: 0.39,
           fill: { color: c.main }, line: { transparency: 100 } });
         text(section, left + 0.18, 1.12, width - 0.36, 0.39, 14, inverse);
-        text('✓ ' + lead, left, 1.55, width, 0.53, 15, bold);
+        if (lead) text('✓ ' + lead, left, 1.55, width, 0.53, 15, bold);
         box(left, 7, width, 0.01, c.line);
       } else if (report) {
         text(title + '  |  ' + (area ? NEW_YEAR_AREA_LABEL[area] : heading.split(' (')[0]), left, 0.26, 10, 0.26, 11.5, sub);
         text('일의무늬', W - left - 2, 0.26, 2, 0.26, 11.5, { ...accent, align: 'right' });
         box(left, 0.62, width, 0.01, c.line);
-        text(heading, left, 0.76, width, 0.55, 24, bold);
+        headline(heading, 0.76, 0.55, 24);
         box(left, 1.45, width, 0.4, c.main);
         text(section, left + 0.2, 1.45, sectionWidth - 0.4, 0.4, 15, inverse);
-        text('✓ ' + lead, left + 0.05, 1.93, width - 0.1, 0.47, 16, bold);
+        if (lead) text('✓ ' + lead, left + 0.05, 1.93, width - 0.1, 0.47, 16, bold);
         box(left, 7, width, 0.01, c.line);
       } else if (toss) {
         if (area && kind === 'item') {
@@ -140,7 +147,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
           text(NEW_YEAR_AREA_LABEL[area], left + 2.52, 0.46, sectionWidth - 2.52, 0.42, 14, sub);
           text(heading, left, 1.03, width, 0.64, lines(heading, width, 30).length > 1 ? 24 : 30, bold);
         } else {
-          text(question, left, 0.52, width, 0.65, 30, bold);
+          headline(question, 0.52, 0.65, 30);
           text(lead, left, 1.23, width, 0.47, 16, sub);
         }
       } else {
@@ -148,7 +155,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
         text(title, left, 0, 9, 0.42, 11.5, inverse);
         text(pad(index), W - left - 1, 0, 1, 0.42, 11.5, { color: '9FB3CC', align: 'right' });
         box(left, 0.72, 0.08, 0.5, c.main);
-        text(conclusion, left + 0.25, 0.68, width - 0.25, 0.58, 24, bold);
+        headline(conclusion, 0.68, 0.58, 24, 0.25);
         box(left, 1.45, width, 0.01, c.line);
         text(section, left + 0.25, 1.52, sectionWidth - 0.25, 0.36, 13, accent);
       }
@@ -228,7 +235,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
       } else {
         const y = 1 + i * 1.95;
         box(8.3, y, 4.4, 1.65, i ? white : c.tint, 0, i ? c.line : c.main);
-        text(label, 8.65, y + 0.2, 3, 0.37, 14, { ...bold, ...sub });
+        text(label, 8.65, y + 0.22, 3, 0.33, 14, { ...bold, ...sub });
         text(value, 8.65, y + 0.55, 2.9, 0.95, 48, i ? bold : accent);
         icon(marks[i], 11.65, y + 0.42, 0.75);
       }
@@ -383,27 +390,105 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     }
   }
 
+  const checklistTop = blue ? 1.68 : toss ? 1.85 : 2.01;
+  const headH = 0.42;
+  const inset = toss ? 0.14 : 0;
+  const tableW = width - 2 * inset;
+  const checkW = 0.74, dateW = 1.48, basisW = 3.25;
+  const columns = [checkW, tableW - checkW - dateW - basisW, dateW, basisW];
+  const room = 6.86 - checklistTop - headH;
+  const areaGroups = areas.map(area => ({ area, cards: items.filter(item => item.area === area) }));
+
+  const cellPad = 0.1;
+  const actionW = columns[1] - 2 * cellPad;
+  const titlePt = 12;
+  const lineHeight = (size: number) => size * 1.23 / 72;
+  const rowPadding = 0.16;
+  function measureRow(item: NewYearCard, pt: number) {
+    const titleH = lines(item.title, actionW, titlePt).length * lineHeight(titlePt);
+    const action = lines(item.action, actionW, pt);
+    const basis = lines(item.basisText, basisW - 2 * cellPad, pt);
+    const height = rowPadding + Math.max(titleH + action.length * lineHeight(pt), basis.length * lineHeight(pt));
+    return { height, titleH, action, basis };
+  }
+  // Keep a single body size across all areas, including the shorter checklists.
+  const checklistPt = areaGroups.some(({ cards }) =>
+    cards.reduce((sum, item) => sum + measureRow(item, 14).height, 0) > room) ? 13 : 14;
+
   function divider(area: NewYearArea, chapter: number, cards: NewYearCard[]) {
     const label = NEW_YEAR_AREA_LABEL[area];
-    const { header, text, box, icon, badge } = page('divider', label, area);
-    const count = cards.length + '건';
-    const section = pad(chapter) + '   ' + label + '   ·   ' + count;
-    header(section, '새 할 일 체크리스트', '무엇을 준비할까요?', label + '  ·  새 할 일 체크리스트');
-    const y = report ? 2.55 : 2.02;
-    const h = 6.8 - y;
-    const x = left + 3.16;
-    box(left, y, 2.92, h, toss ? c.main : c.dark, radius);
-    icon(AREA_ICON[area], left + 0.93, y + h / 2 - 1.52, 1.06, true);
-    text(pad(chapter), left, y + h / 2 - 0.3, 2.92, 0.44, 20, { ...center, ...inverse });
-    text(label, left, y + h / 2 + 0.2, 2.92, 0.5, 18, { ...center, ...inverse });
-    text(count, left, y + h / 2 + 0.8, 2.92, 0.4, 16, { ...center, ...inverse });
-    const step = Math.min(1.16, h / cards.length);
-    const offset = y + (h - step * cards.length) / 2;
-    cards.forEach((item, i) => {
-      const top = offset + i * step;
-      box(x, top, width - 3.16, step - 0.055, toss ? white : i % 2 ? 'F4F6F9' : c.tint, radius);
-      badge('✓', x + 0.18, top + step / 2 - 0.2);
-      text(item.action, x + 0.68, top, width - 4.02, step - 0.055);
+    const pages: { item: NewYearCard; height: number; basis: string; continued: boolean }[][] = [[]];
+    let free = room;
+    for (const card of cards) {
+      const measured = measureRow(card, checklistPt);
+      const { titleH, action, basis } = measured;
+      const capacity = Math.floor((room - titleH - rowPadding) / lineHeight(checklistPt));
+      if (capacity < 1 || rowPadding + basis.length * lineHeight(checklistPt) > room) {
+        throw new Error('점검표에 제목과 근거 조문을 배치할 수 없습니다.');
+      }
+      // Only split a task when even a fresh page cannot hold it.
+      for (let start = 0; start < action.length; start += capacity) {
+        const item = action.length <= capacity ? card : { ...card, action: action.slice(start, start + capacity).join(' ') };
+        const { height } = item === card ? measured : measureRow(item, checklistPt);
+        if (height > free && pages.at(-1)!.length) {
+          pages.push([]);
+          free = room;
+        }
+        pages.at(-1)!.push({ item, height, basis: basis.join('\n'), continued: start > 0 });
+        free -= height;
+      }
+    }
+    pages.forEach((entries, i) => {
+      const { header, text, box, slide } = page('divider', label, area);
+      const section = pagedTitle(`${pad(chapter)}   새 할 일 체크리스트   ·   ${cards.length}건`, i, pages.length);
+      header(section, toss ? section : '', label);
+      const rowH = [headH, ...entries.map(row => row.height)];
+      const h = rowH.reduce((sum, height) => sum + height, 0);
+      const none = { type: 'none' } as const;
+      const rows: PptxGenJS.TableRow[] = [
+        ['확인', '할 일', '시행일', '근거 조문'].map((value, j) => ({
+          text: value, options: {
+            align: j === 0 ? 'center' : 'left', fontSize: 13, bold: true, valign: 'middle',
+            fill: { color: toss ? white : report ? c.tint : c.dark }, color: toss || report ? c.dark : white,
+          },
+        })),
+      ];
+      entries.forEach(({ item, basis, continued }, j) => {
+        const fill = { color: !toss && !report && j % 2 ? 'F4F6F9' : white };
+        rows.push([
+          { text: continued ? '→' : '□', options: { align: 'center', fontSize: 16, color: c.main, fill } },
+          { text: [
+            { text: item.title, options: { breakLine: true, fontSize: titlePt, color: c.sub } },
+            { text: item.action, options: bold },
+          ], options: { fill } },
+          { text: fmtDate(item.date), options: { ...bold, color: c.dark, fill } },
+          { text: basis, options: { color: c.sub, fill } },
+        ]);
+      });
+      if (toss) box(left, checklistTop - 0.1, width, h + 0.23, white, radius);
+      slide.addTable(rows, {
+        objectName: 'AnnualChecklist', x: left + inset, y: checklistTop, w: tableW, h, colW: columns, rowH, autoPage: false,
+        fontFace, fontSize: checklistPt, color: c.ink, margin: [rowPadding / 2, cellPad, rowPadding / 2, cellPad], valign: 'top',
+        border: [none, none, { color: c.line, pt: 0.8 }, none],
+      });
+
+      if (checklistTop + h < 5.5) {
+        const x = left + inset;
+        const y = Math.max(3.96, checklistTop + h + 0.42);
+        const memo = y < 4.65;
+        if (toss) box(left, y - 0.18, width, 6.88 - y, white, radius);
+        const w = (tableW - 0.48) / 2;
+        for (const [j, name] of ['담당자', '완료일'].entries()) {
+          const fieldX = x + j * (w + 0.48);
+          text(name, fieldX, y, w, 0.33, 13, accent);
+          box(fieldX, y + 0.8, w, 0.014, c.line);
+        }
+        if (memo) {
+          text('확인 메모', x, y + 1.05, tableW, 0.33, 13, accent);
+          box(x, y + 1.85, tableW, 0.014, c.line);
+          if (y < 4.2) box(x, y + 2.45, tableW, 0.014, c.line);
+        }
+      }
     });
   }
 
@@ -452,8 +537,8 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
       const x = left + i * (w + 0.16);
       box(x, top, w, cardH, i ? report ? c.tint : toss ? white : 'F4F6F9' : report || toss ? c.main : c.dark, radius);
       icon(marks[i], x + w - 0.67, top + 0.12, 0.46, !i);
-      if (!report) text(toss ? '얼마인가요?' : '과태료', x + 0.22, top + 0.1, 2, 0.31, 13, i ? sub : inverse);
-      text(value, x + 0.22, top + (report ? 0.04 : 0.39), w - 0.9, 0.5, 24, i ? bold : inverse);
+      if (!report) text(toss ? '얼마인가요?' : '과태료', x + 0.22, top + 0.12, 2, 0.27, 13, i ? sub : inverse);
+      text(value, x + 0.22, top + (report ? 0.04 : 0.41), w - 0.9, report ? 0.5 : 0.46, 24, i ? bold : inverse);
       text(labels[i], x + 0.22, top + cardH - 0.39, w - 0.4, 0.34, 12, i ? sub : { color: white });
     });
 
@@ -693,8 +778,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
   cover();
   rates();
   overview();
-  areas.forEach((area, i) => {
-    const cards = items.filter(item => item.area === area);
+  areaGroups.forEach(({ area, cards }, i) => {
     divider(area, i + 1, cards);
     cards.forEach((item, j) => itemCard(item, `${i + 2}-${j + 1}`));
   });

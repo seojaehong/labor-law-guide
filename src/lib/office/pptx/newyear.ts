@@ -121,6 +121,12 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
         '$1<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="1E3A6E"/></a:gs>' +
         '<a:gs pos="100000"><a:srgbClr val="DCE8F6"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill>');
     }
+    // PptxGenJS numbers tables by slide number and other shapes by position.
+    // Use the next free ID on the slide for its single checklist table.
+    if (xml.includes('name="AnnualChecklist"')) {
+      const id = 1 + Math.max(...Array.from(xml.matchAll(/<p:cNvPr id="([0-9]+)"/g), m => Number(m[1])));
+      formatted = formatted.replace(/<p:cNvPr id="[0-9]+" name="AnnualChecklist"/, `<p:cNvPr id="${id}" name="AnnualChecklist"`);
+    }
     // PptxGenJS does not expose line spacing for table cells. Both header
     // and body of the annual tables use the 12 pt supporting size.
     if (fonts && xml.includes('<a:tbl>')) {
