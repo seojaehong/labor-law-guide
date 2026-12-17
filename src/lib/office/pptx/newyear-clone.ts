@@ -9,10 +9,10 @@ import { takeLines } from './design/lists';
 import { DECK_FONT, embedFonts, rateDelta, type NewYearDeckModel, type NewYearOptions } from './newyear';
 import { textUnits } from './text-units';
 import { assemble, type ClonePage } from './template/clone';
-import { validateXml } from './template/package';
+import { child, validateXml } from './template/package';
 import { framePalette } from './template/palette';
 import { slideDesign, type Source } from './template/read';
-import { inferFrames, type FrameChoice, type PhraseChoices, type SlotText } from './template/roles';
+import { frameObstacles, inferFrames, type FrameChoice, type PhraseChoices, type SlotText } from './template/roles';
 
 type Row = { label: string; value: string; link?: string; size?: number };
 const number = (i: number) => String(i + 1).padStart(2, '0');
@@ -60,10 +60,19 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   const valueWidth = width - labelWidth - 26;
   const capacity = (w: number, pt: number) => Math.max(1, Math.floor(w / (pt * 1.06)));
   const accent = palette.base;
+  // A left-aligned, unpainted heading can use the clear part of its row without moving the source box.
+  const paragraph = child(child(title.node, 'txBody'), 'p');
+  const extend = child(paragraph, 'pPr')?.attrs.algn === 'l' && child(child(title.node, 'spPr'), 'noFill');
+  const titleRight = extend ? frameObstacles(source, body).reduce((right, b) =>
+    b.x >= title.x + title.cx && b.y < title.y + title.cy && b.y + b.cy > title.y ? Math.min(right, b.x) : right,
+    info.size.cx - title.x) : title.x + title.cx;
   function bodyPage(text: SlotText & { title: string }) {
     // Fit the complete heading, including the actual continuation suffix, in the original slot.
-    const maxPt = Math.floor((title.cx / emu - 16) / (textUnits(text.title) * 1.04) * 10) / 10;
-    pages.push({ frame: body, text, titlePt: maxPt < title.pt ? Math.max(12, maxPt) : undefined });
+    const singleLine = !!extend && titleRight > title.x + title.cx && (band !== undefined || title.cx < info.size.cx * 0.4);
+    const available = singleLine ? titleRight - title.x : title.cx;
+    const maxPt = Math.floor((available / emu - 16) / (textUnits(text.title) * 1.04) * 10) / 10;
+    const titleWidth = singleLine && title.cx < info.size.cx * 0.4 ? available : undefined;
+    pages.push({ frame: body, text, singleLine, titleWidth, titlePt: maxPt < title.pt ? Math.max(12, maxPt) : undefined });
   }
   function section(heading: string, subtitle: string, rows: Row[], marker: string, category = '', basis = '') {
     if (basis && wrapLines(basis, capacity(width, 12)) > 1) {
@@ -161,13 +170,11 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     const page = addBodySlide();
     const header = category || year + '년 노동관계법령';
     const label = category && ![...body.slots.values()].includes('header') ? category + '   ·   ' : '';
-    // Wide cards can have a short section tab above a full-width headline band.
-    const useBand = !compact && band && category && textUnits(heading) * title.pt * 1.04 > title.cx / emu - 16;
-    const details = useBand ? subtitle + '   ·   ' + heading : label + subtitle;
+    const details = label + subtitle;
     const extra = category && !band ? details : '';
     const inset = extra ? 0.12 : 0;
     const place = ([x, y, w, h]: Rect) => position([x, inset + y * (1 - inset), w, h * (1 - inset)]);
-    bodyPage({ title: useBand ? category : heading, header, marker, page: String(pages.length + 1), band: details });
+    bodyPage({ title: heading, header, marker, page: String(pages.length + 1), band: details });
     function box(rect: Rect, color: string, name: string) {
       page.addShape('rect', { ...place(rect), objectName: name, fill: { color }, line: { transparency: 100 } });
     }
@@ -406,14 +413,36 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
   ], 'Ⅳ');
   const thanks = '감사합니다';
   const address = `yellowenvelope.kr/laws/${year}`;
+  const original = closing.slide.shapes.find(s => closing.slots.get(s.node) === 'title');
+  const { cx, cy } = info.size;
+  const cramped = original && frameObstacles(source, closing).some(b => b.y >= original.y + original.cy &&
+    b.y - original.y < (original.pt * 1.2 + 24) * emu && b.x < original.x + original.cx && b.x + b.cx > original.x);
+  if (original && (cramped || original.cx < cx * 0.3 || original.cy < cy * 0.05 ||
+      original.pt < title.pt || (original.y < cy * 0.2 && (original.pt < 30 || original.cx < cx * 0.5)))) {
+    closing.slots.delete(original.node);
+    // On a report ending with a data page, remove leftover chart shapes around the new title.
+    const dataPage = closing.slide.shapes.filter(shape => shape.text).length > 4;
+    for (const s of closing.slide.shapes) {
+      if (dataPage && !s.text && s.y > cy * 0.15 && s.y < cy * 0.8 && s.cx < cx * 0.9 &&
+          (!s.image || (closing.slide.layout === body.slide.layout && s.cx < cx * 0.1))) closing.keep.delete(s.node);
+    }
+  }
   pages.push({ frame: closing, text: { title: thanks }, bookend: { subtitle: address } });
   const last = pptx.addSlide();
   if (!closing.slots.size) {
     // Leave the center clear for a horizontal rule on a title-less closing.
-    const middle = info.size.cy / emu / 2;
-    const centered = { x: 0, w: info.size.cx / 914400, fontFace, color: palette.accent,
-      align: 'center' as const, valign: 'middle' as const, lang: 'ko-KR', margin: 0 };
-    last.addText(thanks, { ...centered, y: (middle - 56) / 72, h: 48 / 72, fontSize: 32, bold: true });
+    const middle = cy / emu / 2;
+    const run = child(child(paragraph, 'r'), 'rPr');
+    const family = child(run, 'ea')?.attrs.typeface || child(run, 'latin')?.attrs.typeface;
+    const pt = Math.max(32, title.pt);
+    const h = pt * 1.5;
+    const centered = { x: 0, w: cx / 914400, fontFace: family && !family.startsWith('+') ? family : fontFace,
+      color: palette.accent, align: 'center' as const, valign: 'middle' as const, lang: 'ko-KR', margin: 0 };
+    if (closing.slide.shapes.some(s => s.image && s.y < cy / 2 && s.y + s.cy > cy / 2)) {
+      last.addShape('rect', { x: cx / 914400 * 0.25, w: cx / 914400 * 0.5, y: (middle - h - 20) / 72,
+        h: (h + 64) / 72, fill: { color: info.background }, line: { transparency: 100 } });
+    }
+    last.addText(thanks, { ...centered, y: (middle - h - 8) / 72, h: h / 72, fontSize: pt, bold: true });
     last.addText(address, { ...centered, y: (middle + 8) / 72, h: 24 / 72, fontSize: 14 });
   }
 

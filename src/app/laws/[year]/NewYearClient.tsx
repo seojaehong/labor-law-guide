@@ -110,7 +110,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
 
   async function openTemplate(file: File) {
     if (!/\.pptx$/i.test(file.name)) return toast('.pptx 파일만 사용할 수 있습니다.');
-    if (file.size > 30 * 1024 ** 2) return toast('30MB 이하의 PPTX 파일을 골라 주세요.');
+    if (file.size > 80 * 1024 ** 2) return toast('80MB 이하의 PPTX 파일을 골라 주세요.');
     setMakingPpt(true);
     setPickerError('');
     try {

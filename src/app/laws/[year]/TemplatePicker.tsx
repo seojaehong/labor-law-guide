@@ -38,7 +38,7 @@ export default function TemplatePicker({ preview, busy, error, onMake, onDefault
         <button type="button" disabled={busy} onClick={onCancel} aria-label="닫기">×</button>
       </div>
       {preview && choice ? <>
-        {!preview.choice && <p>자동으로 장을 구분하기 어려워요. 표지와 본문틀, 끝장을 바꿀 수 있어요. 그대로 만들면 복제가 어려울 때 가능한 장식과 색을 적용합니다.</p>}
+        {!preview.choice && <p>자동으로 장을 구분하기 어려워요. 표지와 본문틀, 끝장을 직접 골라 주세요.</p>}
         <p>그림과 글상자의 위치만 간단히 보여 드려요.</p>
         <div className="ny-thumbs">
           {roles.map(([key, label]) => {

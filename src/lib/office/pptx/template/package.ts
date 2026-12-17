@@ -12,7 +12,7 @@ export const presentation = 'ppt/presentation.xml';
 
 // Check the directory before JSZip allocates entries or collapses duplicate paths.
 function preflight(bytes: Uint8Array) {
-  if (bytes.length > 30 * mb) throw new TemplateError('30MB 이하의 PPTX 파일을 올려 주세요.');
+  if (bytes.length > 80 * mb) throw new TemplateError('80MB 이하의 PPTX 파일을 올려 주세요.');
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new TemplateError(encrypted);
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u32 = (i: number) => v.getUint32(i, true);

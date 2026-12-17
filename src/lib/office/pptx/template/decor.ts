@@ -77,6 +77,14 @@ export function emptyTextBox(shape: Element) {
     !appearance(shape) && !child(child(shape, 'spPr'), 'blipFill');
 }
 
+// An inset solid sheet on the inherited design supplies the body background.
+export function layoutPaper(node: Element, box: TitleBox, size: Size) {
+  const props = child(node, 'spPr');
+  return box.cx >= size.cx * 0.9 && box.cy >= size.cy * 0.75 && box.x <= size.cx * 0.1 &&
+    box.y <= size.cy * 0.25 && !hasText(node) && child(props, 'solidFill') &&
+    child(props, 'prstGeom')?.attrs.prst === 'rect' && !Number(child(props, 'xfrm')?.attrs.rot);
+}
+
 function visible(shape: Element) {
   const nv = shape.children.find(n => local(n).startsWith('nv'));
   return !child(child(nv, 'nvPr'), 'ph') && !['1', 'true'].includes(child(nv, 'cNvPr')?.attrs.hidden ?? '');
@@ -104,7 +112,10 @@ export function walk(tree: Element, visit: (shape: Element, box: TitleBox) => vo
     const box = bounds(xf);
     if (!box) continue;
     if (!group) {
-      if (['sp', 'cxnSp', 'pic'].includes(local(shape))) visit(shape, project(box));
+      if (!['sp', 'cxnSp', 'pic'].includes(local(shape))) continue;
+      const quarterTurn = Math.abs(Number(xf?.attrs.rot)) % 10800000 === 5400000;
+      const delta = Math.round((box.cx - box.cy) / 2);
+      visit(shape, project(quarterTurn ? { x: box.x + delta, y: box.y - delta, cx: box.cy, cy: box.cx } : box));
       continue;
     }
     const off = child(xf, 'chOff')?.attrs, ext = child(xf, 'chExt')?.attrs;

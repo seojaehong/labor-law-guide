@@ -8,7 +8,7 @@ import type { Source } from './read';
 import { textUnits } from '../text-units';
 
 type Bookend = { year?: string; subtitle: string };
-export interface ClonePage { frame: Frame; text: SlotText; bookend?: Bookend; titlePt?: number }
+export interface ClonePage { frame: Frame; text: SlotText; bookend?: Bookend; titlePt?: number; singleLine?: boolean; titleWidth?: number }
 const ns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const mime = 'application/vnd.openxmlformats-officedocument.';
 const rels = () => element('Relationships', { xmlns: 'http://schemas.openxmlformats.org/package/2006/relationships' });
@@ -59,10 +59,25 @@ function setBookend(source: Source, frame: Frame, box: Shape, shape: Element, ti
 
   // Work in slide coordinates, then convert the new height back to the group's local units.
   const emu = 12700;
-  let bottom = source.info.size.cy;
-  for (const other of frameObstacles(source, frame)) {
-    if (other.y >= box.y + box.cy && other.x < box.x + box.cx && other.x + other.cx > box.x) {
-      bottom = Math.min(bottom, other.y);
+  const obstacles = frameObstacles(source, frame).filter(other => other !== box &&
+    other.x < box.x + box.cx && other.x + other.cx > box.x);
+  const below = (y: number) => obstacles.reduce((edge, other) => other.y >= y ? Math.min(edge, other.y) : edge,
+    source.info.size.cy);
+  let bottom = below(box.y + box.cy);
+  // A narrow banner between rules can fit the old label but not the new hierarchy.
+  // Move only an unpainted top-level cover title, and only into a clear gap.
+  const need = Math.round((box.pt * 2.65 + 10) * emu);
+  if (year && bottom - box.y < need && !child(child(shape, 'spPr'), 'solidFill') &&
+      treeOf(frame.slide.xml).children.includes(box.node)) {
+    const above = obstacles.reduce((edge, b) => b.y + b.cy <= box.y ? Math.max(edge, b.y + b.cy) : edge, 0);
+    const rule = obstacles.find(b => b.y === bottom && b.cy < source.info.size.cy * 0.05);
+    const next = rule && rule.y + rule.cy + 10 * emu;
+    const start = bottom - need > above ? bottom - need :
+      next && below(next) - next >= need ? next : undefined;
+    if (start !== undefined && rule) {
+      child(child(child(shape, 'spPr'), 'xfrm'), 'off')!.attrs.y = String(start);
+      box = { ...box, y: start };
+      bottom = below(start + box.cy);
     }
   }
   const width = (box.cx - Number(props.attrs.lIns ?? 91440) - Number(props.attrs.rIns ?? 91440)) / emu;
@@ -121,7 +136,7 @@ function setBookend(source: Source, frame: Frame, box: Shape, shape: Element, ti
   if (subtitle) paragraph([subtitle], subtitlePt * scale, false, gap);
 }
 
-function copySlide(source: Source, { frame, text, bookend, titlePt }: ClonePage) {
+function copySlide(source: Source, { frame, text, bookend, titlePt, singleLine, titleWidth }: ClonePage) {
   function copy(node: Element): Element | undefined {
     const kind = local(node);
     if (['sp', 'pic', 'cxnSp'].includes(kind)) {
@@ -132,7 +147,19 @@ function copySlide(source: Source, { frame, text, bookend, titlePt }: ClonePage)
         if (!text[slot]) return;
         if (slot === 'title' && bookend) {
           setBookend(source, frame, frame.slide.shapes.find(s => s.node === node)!, clone, text[slot], bookend);
-        } else replaceText(clone, text[slot], slot === 'title' ? titlePt : undefined);
+        } else {
+          replaceText(clone, text[slot], slot === 'title' ? titlePt : undefined);
+          const props = child(child(clone, 'txBody'), 'bodyPr');
+          if (slot === 'title' && props && singleLine) {
+            props.attrs.wrap = 'none';
+            // Some readers still break auto-sized boxes at their old width.
+            const ext = child(child(child(clone, 'spPr'), 'xfrm'), 'ext');
+            if (ext && titleWidth && treeOf(frame.slide.xml).children.includes(node)) {
+              ext.attrs.cx = String(Math.round(titleWidth));
+              props.children = props.children.filter(n => local(n) !== 'spAutoFit');
+            }
+          }
+        }
       }
       return clone;
     }
@@ -200,7 +227,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     for (const shape of treeOf(xml).children) {
       const xf = child(child(shape, local(shape) === 'grpSp' ? 'grpSpPr' : 'spPr'), 'xfrm');
       const box = bounds(xf);
-      if (!box) continue;
+      if (!box || Number(xf?.attrs.rot)) continue;
       const off = child(xf, 'off')!.attrs, ext = child(xf, 'ext')!.attrs;
       const pageNumber = child(shape, 'txBody')?.children.some(p => p.children.some(r =>
         local(r) === 'fld' && r.attrs.type?.toLowerCase() === 'slidenum'));

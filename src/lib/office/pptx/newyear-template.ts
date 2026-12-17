@@ -5,7 +5,7 @@ import { walk } from './template/decor';
 import { child, local, type Element } from './template/package';
 import { inspect, slideDesign, type Source, type TitleBox } from './template/read';
 import { shapeColor } from './template/palette';
-import { inferFrames, retainedDecor, treeOf, visibleSlides, type FrameChoice, type PhraseChoices } from './template/roles';
+import { BodyFrameError, inferFrames, retainedDecor, treeOf, visibleSlides, type FrameChoice, type PhraseChoices } from './template/roles';
 
 export { inspect };
 
@@ -97,7 +97,7 @@ export async function makeNewYearPptxWithTemplate(
       // The sole three-slide arrangement may clone even without recurring titles.
       return await cloneAnnualDeck(source, model, opts, choice ?? threeSlideChoice(source), phrases);
     } catch (error) {
-      if (choice && !opts.allowFallback) throw error;
+      if (choice && (!opts.allowFallback || error instanceof BodyFrameError)) throw error;
       const reason = error instanceof Error ? error.message : String(error);
       fallbackReason = reason;
       info.notes.push('회사 장표 복제에 실패해 기존 방식으로 적용했습니다. ' + reason);

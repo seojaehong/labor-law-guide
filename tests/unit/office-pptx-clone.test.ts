@@ -960,3 +960,142 @@ it('explains portrait rejection in preview and fallback', async () => {
   expect(result.level).toBe(1);
   expect(result.warnings.join(' ')).toContain('세로 양식은 아직 지원하지 않아요');
 });
+
+async function variableTemplate(kind: 'drift' | 'inherited' | 'low' | 'band' | 'corner' | 'panel' | 'paper' | 'manual') {
+  const p = new PptxGenJS();
+  p.layout = 'LAYOUT_WIDE';
+  for (const [i, text] of ['Cover', 'One', 'Two', 'Three', 'End'].entries()) {
+    const page = p.addSlide();
+    if (!i || i === 4) {
+      if (i && kind === 'corner') {
+        page.addText(text, { x: 0.4, y: 0.2, w: 2, h: 0.3, fontSize: 12, fill: { color: 'BBCCAA' } });
+      } else page.addText(text, { x: 1, y: 3, w: 10, h: 1, fontSize: 32 });
+      continue;
+    }
+    if (kind === 'panel') {
+      page.addShape('rect', { x: 0.8, y: 0, w: 13, h: 7.5, fill: { color: 'AAAAAA', transparency: 50 } });
+      page.addShape('rect', { x: 0.6, y: 7, w: 12, h: 0.5, fill: { color: 'FEFE00' } });
+    }
+    if (kind === 'drift') page.addShape('rect', { x: 0, y: 0, w: 13.33, h: 1.4, fill: { color: '102030' } });
+    if (kind === 'manual') { page.addText(text, { x: 1, y: 4, w: 9, h: 1 }); continue; }
+    const drift = kind === 'drift' || kind === 'low';
+    page.addText(text, { x: drift ? 0.5 + i * 0.05 : 0.6, y: 0.35, w: drift ? i + 2 : kind === 'band' ? 4 : 12,
+      h: 0.6, fontSize: 22, fontFace: 'Title Sans' });
+    if (kind === 'band') page.addText('Detail ' + i, { x: 0.6, y: 1.1, w: 12, h: 0.4, fontSize: 12 });
+  }
+  const z = await JSZip.loadAsync(await p.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+  const layout = 'ppt/slideLayouts/slideLayout1.xml';
+  const slot = (await xml(z, slidePath(2))).match(/<p:sp>[\s\S]*?<\/p:sp>/)![0];
+  if (kind === 'low' || kind === 'inherited') {
+    const ph = kind === 'low' ? '<p:ph type="title"/>' : '<p:ph type="body" idx="12"/>';
+    const tagged = slot.replace('<p:nvPr>', '<p:nvPr>' + ph);
+    z.file(layout, (await xml(z, layout)).replace('</p:spTree>',
+      (kind === 'low' ? tagged.replace('y="320040"', 'y="4800600"') : tagged) + '</p:spTree>'));
+    if (kind === 'inherited') for (const path of [2, 3, 4].map(slidePath)) {
+      z.file(path, (await xml(z, path)).replace('<p:nvPr>', '<p:nvPr>' + ph)
+        .replace(/<a:xfrm>.*?<\/a:xfrm>/, '').replaceAll(' sz="2200"', ''));
+    }
+  }
+  if (kind === 'paper') {
+    const paper = slot.replace(/<p:txBody>.*?<\/p:txBody>/, '').replace(/<a:xfrm>.*?<\/a:xfrm>/,
+      '<a:xfrm><a:off x="100000" y="1050000"/><a:ext cx="11900000" cy="5650000"/></a:xfrm>')
+      .replace('<a:noFill/>', '<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>');
+    z.file(layout, (await xml(z, layout)).replace('</p:spTree>', paper + '</p:spTree>'));
+  }
+  return pack(z);
+}
+
+it.each(['drift', 'inherited', 'low', 'paper'] as const)('Real A/B finds a usable top heading (%s)', async kind => {
+  const preview = await previewTemplate(await variableTemplate(kind));
+  expect(preview.choice).toBeDefined();
+  const frames = inferFrames(preview.source, preview.choice);
+  expect(frames.title.y).toBeLessThan(preview.source.info.size.cy / 5);
+  expect(frames.safe.cy).toBeGreaterThan(preview.source.info.size.cy / 2);
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source, preview.choice);
+  expect(result.level).toBe(3);
+  expect(visibleSlides(await inspect(result.bytes))[1].shapes.some(s => s.text === '바뀌는 숫자')).toBe(true);
+});
+
+it('Real A keeps all three selectors open when there is no usable title', async () => {
+  const preview = await previewTemplate(await variableTemplate('manual'));
+  expect(preview.choice).toBeUndefined();
+  await expect(makeNewYearPptxWithTemplate(model, { ...opts, allowFallback: true }, preview.source,
+    { cover: 1, body: 2, closing: 5 })).rejects.toThrow('본문틀');
+  const html = renderToStaticMarkup(createElement(TemplatePicker, {
+    preview, error: '', busy: false, onMake: () => undefined, onDefault: () => undefined, onCancel: () => undefined,
+  }));
+  expect(html.match(/<select/g)).toHaveLength(3);
+  expect(html).toContain('직접');
+});
+
+it('Real C accepts a near-limit archive and omits a large unused image', async () => {
+  const z = await fixture();
+  const picture = z.file(/^ppt\/media\/[^/]+$/)[0];
+  z.file('ppt/media/unused.png', Buffer.alloc(79 * 1024 ** 2));
+  const rel = relPath(slidePath(3));
+  z.file(rel, (await xml(z, rel)).replace('</Relationships>',
+    '<Relationship Id="rPhoto" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/unused.png"/></Relationships>'));
+  const photo = (await xml(z, slidePath(1))).match(/<p:pic>.*?<\/p:pic>/)![0];
+  z.file(slidePath(3), (await xml(z, slidePath(3))).replace('</p:spTree>', photo.replace(/r:embed="[^"]+"/, 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rPhoto"') + '</p:spTree>'));
+  const preview = await previewTemplate(await pack(z));
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source, preview.choice);
+  expect(result.level).toBe(3);
+  expect(preview.source.parts.has('ppt/media/unused.png')).toBe(false);
+  const out = await JSZip.loadAsync(result.bytes);
+  expect(out.file(picture.name)).toBeTruthy();
+  expect(out.file('ppt/media/unused.png')).toBeNull();
+});
+
+it('Real D keeps long item titles in the main slot even on wide cards with a band', async () => {
+  const item = { ...model.items[1], title: '변경된 기준에 따라 사업장에서 확인할 사항' };
+  const result = await makeNewYearPptxWithTemplate({ ...model, items: [item] }, opts, await variableTemplate('band'));
+  const slides = visibleSlides(await inspect(result.bytes));
+  const page = slides.find(s => s.shapes.some(t => t.text.includes('핵심 개정 01')))!;
+  expect(page.shapes.find(t => t.y === 320040)?.text).toBe(item.title);
+  expect(page.shapes.find(t => t.text.includes('핵심 개정 01'))!.pt).toBeLessThanOrEqual(12);
+});
+
+it('Real E replaces a small painted corner label with a centered title and address', async () => {
+  const result = await makeNewYearPptxWithTemplate(model, opts, await variableTemplate('corner'));
+  const source = await inspect(result.bytes);
+  const page = visibleSlides(source).at(-1)!;
+  const title = page.shapes.find(t => t.text === '감사합니다')!;
+  expect(title?.pt).toBeGreaterThanOrEqual(22);
+  expect(title.x * 2 + title.cx).toBe(source.info.size.cx);
+  expect(nodes(title.node, 'rPr')[0].attrs.b).toBe('1');
+  expect(nodes(title.node, 'ea')[0].attrs.typeface).toBe('Title Sans');
+  expect(page.shapes.find(t => t.text.includes('yellowenvelope'))!.y).toBeGreaterThan(title.y + title.cy);
+  expect(nodes(page.xml, 'srgbClr').some(n => n.attrs.val === 'BBCCAA')).toBe(false);
+});
+
+it('Real F confines uncertain background paint to the body above the footer', async () => {
+  const preview = await previewTemplate(await variableTemplate('panel'));
+  const { safe } = inferFrames(preview.source);
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source, preview.choice);
+  const pages = visibleSlides(await inspect(result.bytes));
+  expect(result.warnings.join(' ')).toContain('단색 면');
+  for (const page of pages.slice(1, -1)) expect(page.shapes.find(t => t.name === 'Body background')).toMatchObject(safe);
+  expect(safe.y + safe.cy).toBeLessThan(7 * 914400);
+});
+
+it('Real B retries another body when the first candidate is blocked, but honors a manual selection', async () => {
+  const z = await JSZip.loadAsync(await synthetic(true));
+  // Two of three slides share the same obstruction, the other slide is clear.
+  z.file(slidePath(2), (await xml(z, slidePath(2))).replace(/<p:sp>[\s\S]*?<\/p:sp>/g,
+    shape => shape.includes('cy="4572000"') ? '' : shape));
+  const preview = await previewTemplate(await pack(z));
+  expect(preview.choice).toEqual({ cover: 1, body: 4, closing: 5 });
+  expect(() => inferFrames(preview.source, { cover: 1, body: 2, closing: 5 })).toThrow('안전 영역');
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source, preview.choice);
+  expect(result.level).toBe(3);
+});
+
+it('Real F respects a layout body inset over full-page artwork', async () => {
+  const z = await fixture();
+  const layout = 'ppt/slideLayouts/slideLayout1.xml';
+  const art = '<p:pic><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="12192000" cy="6858000"/></a:xfrm></p:spPr></p:pic>';
+  const body = '<p:sp><p:nvSpPr><p:nvPr><p:ph type="body" idx="7"/></p:nvPr></p:nvSpPr>' +
+    '<p:spPr><a:xfrm><a:off x="600000" y="1240000"/><a:ext cx="10972800" cy="4000000"/></a:xfrm></p:spPr></p:sp>';
+  z.file(layout, (await xml(z, layout)).replace('</p:spTree>', art + body + '</p:spTree>'));
+  expect(inferFrames(await inspect(await pack(z))).safe.y).toBeGreaterThanOrEqual(1240000);
+});

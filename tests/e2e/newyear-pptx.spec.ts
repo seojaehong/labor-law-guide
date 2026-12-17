@@ -105,14 +105,14 @@ for (const failure of ['404', 'timeout']) {
   });
 }
 
-test('09 rejects a 50 MiB file before preview', async ({ page }) => {
+test('09 rejects an 81 MiB file before preview', async ({ page }) => {
   await page.locator('input[accept=".pptx"]').evaluate(input => {
     const transfer = new DataTransfer();
-    transfer.items.add(new File([new Uint8Array(50 * 1024 ** 2)], 'large.pptx'));
+    transfer.items.add(new File([new Uint8Array(81 * 1024 ** 2)], 'large.pptx'));
     (input as HTMLInputElement).files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await expect(page.getByText(/30MB 이하의 PPTX/)).toBeVisible();
+  await expect(page.getByText(/80MB 이하의 PPTX/)).toBeVisible();
   await expect(dialog(page)).not.toBeVisible();
 });
 
@@ -279,4 +279,17 @@ test('previews the original A4 proportions and explains portrait fallback', asyn
   await upload(page, await donor.generateAsync({ type: 'nodebuffer' }));
   await expect(dialog(page)).toContainText('세로 양식은 아직 지원하지 않아요');
   await expect(dialog(page)).not.toContainText('장 구성을 찾지 못했어요');
+});
+
+test('keeps the picker open instead of downloading colors when no body title is usable', async ({ page }) => {
+  const donor = await JSZip.loadAsync(fixture);
+  for (const i of [2, 3, 4]) {
+    const path = 'ppt/slides/slide' + i + '.xml';
+    donor.file(path, (await donor.file(path)!.async('string')).replace(/<p:sp>[\s\S]*?<\/p:sp>/g, ''));
+  }
+  await upload(page, await donor.generateAsync({ type: 'nodebuffer' }));
+  await expect(dialog(page).locator('select')).toHaveCount(3);
+  await page.getByRole('button', { name: '이대로 만들기' }).click();
+  await expect(dialog(page).getByRole('alert')).toBeVisible();
+  await expect(dialog(page).getByText('회사 장식과 색상만 적용하기')).toBeVisible();
 });
