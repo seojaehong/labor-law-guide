@@ -1,4 +1,4 @@
-import { fingerprint, walk } from './decor';
+import { bounds, fingerprint, walk } from './decor';
 import { child, local, part, relation, relationships, relType, resolve, TemplateError, type Element } from './package';
 import type { Source, TitleBox } from './read';
 
@@ -57,7 +57,7 @@ export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[
 }
 
 type Slot = 'title' | 'band' | 'header' | 'page' | 'marker';
-export type Frame = { slide: Slide; keep: Set<Element>; slots: Map<Element, Slot> };
+export type Frame = { slide: Slide; keep: Set<Element>; slots: Map<Element, Slot>; layoutTitle?: Element };
 const biggest = (a: Shape, b: Shape) => b.pt - a.pt || b.cx - a.cx;
 
 function bookend(slide: Slide, fixed: Set<string>, cover: boolean) {
@@ -92,7 +92,7 @@ function safeBox(source: Source, frame: Frame, title: Shape): TitleBox {
   const { cx, cy } = source.info.size;
   const obstacles = frameObstacles(source, frame);
   const rule = obstacles.find(b => b.cx >= cx * 0.9 && b.cy < cy * 0.01 && b.x > 0);
-  const left = rule?.x ?? Math.max(title.x, cx * 0.02);
+  const left = rule?.x ?? Math.max(frame.layoutTitle ? Math.min(title.x, cx * 0.05) : title.x, cx * 0.02);
   const right = rule ? rule.x + rule.cx : cx - left;
   const pad = Math.round(cy * 0.016);
   let box = { x: left, y: title.y + title.cy + pad, right: Math.min(cx, right), bottom: cy - pad };
@@ -173,6 +173,19 @@ function keepByDefault(text: string) {
   return /주식회사|㈜|\(주\)|법인|\b(ltd|inc|corp|llc|logo)\b|로고/i.test(text) || text.length <= 10;
 }
 
+// Reports may define the title only in the layout, without a slide-level transform.
+function layoutHeading(source: Source, path: string): Shape | undefined {
+  const layout = source.layouts.find(l => l.path === path)?.xml ?? part(source.parts, path, 'sldLayout');
+  const node = treeOf(layout).children.find(n => child(child(child(n, 'nvSpPr'), 'nvPr'), 'ph')?.attrs.type === 'title');
+  if (!node) return;
+  const box = bounds(child(child(node, 'spPr'), 'xfrm'));
+  const tx = child(node, 'txBody');
+  if (!box || !tx || !child(child(child(tx, 'p'), 'r'), 't')) return;
+  const style = child(child(child(tx, 'lstStyle'), 'lvl1pPr'), 'defRPr');
+  const pt = Number(style?.attrs.sz || child(child(child(tx, 'p'), 'r'), 'rPr')?.attrs.sz) / 100 || 18;
+  return { ...box, node, name: '', text: '', pt, signature: 'layout-title' };
+}
+
 export function inferFrames(source: Source, choice?: FrameChoice, overrides: PhraseChoices = {}) {
   const slides = visibleSlides(source);
   const first = choice ? slides.find(s => s.number === choice.cover) : slides[0];
@@ -185,10 +198,11 @@ export function inferFrames(source: Source, choice?: FrameChoice, overrides: Phr
   const { cx, cy }: Size = source.info.size;
   const groups = recurring(middle);
   const variable = (s: Shape) => s.text && (groups.get(s.signature)?.size ?? 0) > 1;
+  const inherited = layoutHeading(source, requested?.layout ?? source.selected.path);
   const candidates = (requested ? [requested] : middle).map(slide => {
     const top = slide.shapes.filter(s => variable(s) && s.y < cy * 0.33).sort(biggest);
     const title = top.find(s => s.cx >= cx * 0.25 && s.pt >= 14 && s.cy < cy / 5) ??
-      (requested && slide.shapes.filter(s => s.text && s.y < cy * 0.33 && s.cx >= cx * 0.25).sort(biggest)[0]);
+      inherited ?? (requested && slide.shapes.filter(s => s.text && s.y < cy * 0.33 && s.cx >= cx * 0.25).sort(biggest)[0]);
     const repeated = slide.shapes.filter(s => {
       if (middle.length !== 1) return groups.has(s.signature);
       return s !== title && edgeItem(s, source.info.size);
@@ -210,7 +224,7 @@ export function inferFrames(source: Source, choice?: FrameChoice, overrides: Phr
     else if (s.y > cy * 0.8 && /^\d+$/.test(s.text)) slots.set(s.node, 'page');
     else if (s.y < title.y && s.cx < cx * 0.1 && /^[Ⅰ-Ⅻ\d]+$/.test(s.text)) slots.set(s.node, 'marker');
   }
-  const body = { slide, keep, slots };
+  const body = { slide, keep, slots, layoutTitle: title === inherited ? title.node : undefined };
   const hasBodyTitle = (s: Slide) => s.shapes.some(shape => shape.signature === title.signature);
   // A report may start or end directly with data. Do not treat its example
   // charts and pictures as cover art solely because of presentation order.

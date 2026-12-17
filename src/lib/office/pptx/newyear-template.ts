@@ -9,6 +9,8 @@ import { inferFrames, retainedDecor, treeOf, visibleSlides, type FrameChoice, ty
 
 export { inspect };
 
+const portrait = '세로 양식은 아직 지원하지 않아요.';
+
 function threeSlideChoice({ chains }: Source) {
   if (chains.length === 3) return { cover: chains[0].number, body: chains[1].number, closing: chains[2].number };
 }
@@ -16,7 +18,8 @@ function threeSlideChoice({ chains }: Source) {
 export async function previewTemplate(input: Uint8Array | Source) {
   const source = input instanceof Uint8Array ? await inspect(input) : input;
   const { size } = source.info;
-  if (Math.abs(size.cx / size.cy - 16 / 9) >= 0.001) throw new Error('와이드 화면 양식만 장을 고를 수 있습니다.');
+  if (size.cx < size.cy) throw new Error(portrait);
+  const height = 180, width = height * size.cx / size.cy;
   const slides = visibleSlides(source);
   if (slides.length < 3) throw new Error('표지와 본문틀, 끝장으로 쓸 세 장이 필요합니다.');
   let recommendation: ReturnType<typeof inferFrames> | undefined;
@@ -33,8 +36,8 @@ export async function previewTemplate(input: Uint8Array | Source) {
   function thumbnail(info: Source['info'], node: Element, box: TitleBox, text = false) {
     const image = local(node) === 'pic' || !!child(child(node, 'spPr'), 'blipFill');
     return {
-      x: box.x / size.cx * 320, y: box.y / size.cy * 180,
-      w: Math.max(1, box.cx / size.cx * 320), h: Math.max(1, box.cy / size.cy * 180),
+      x: box.x / size.cx * width, y: box.y / size.cy * height,
+      w: Math.max(1, box.cx / size.cx * width), h: Math.max(1, box.cy / size.cy * height),
       image,
       fill: shapeColor(node, info) ?? shapeColor(node, info, true) ??
         (image ? 'ABC4C8' : text ? 'BBC3CE' : 'E3E8EF'),
@@ -42,7 +45,7 @@ export async function previewTemplate(input: Uint8Array | Source) {
   }
   const layouts = new Map<string, ReturnType<typeof thumbnail>[]>();
   return {
-    source, choice,
+    source, choice, width, height,
     phrases: (selection: FrameChoice | undefined = choice ?? threeSlideChoice(source)) => {
       if (!selection) return recommendation?.phrases ?? [];
       if (new Set(Object.values(selection)).size !== 3) return [];
@@ -76,7 +79,7 @@ export async function makeNewYearPptxWithTemplate(
   input: Uint8Array | Source,
   choice?: FrameChoice,
   phrases?: PhraseChoices,
-): Promise<{ bytes: Uint8Array; warnings: string[]; level: 0 | 1 | 2 | 3 }> {
+): Promise<{ bytes: Uint8Array; warnings: string[]; level: 0 | 1 | 2 | 3; fallbackReason?: string }> {
   let source: Source;
   try {
     source = input instanceof Uint8Array ? await inspect(input) : input;
@@ -85,13 +88,18 @@ export async function makeNewYearPptxWithTemplate(
     return { bytes: deck.bytes, warnings: [error instanceof Error ? error.message : String(error), ...deck.warnings], level: 0 };
   }
   const info = { ...source.info, notes: [...source.info.notes] };
-  if (!opts.decorOnly && Math.abs(info.size.cx / info.size.cy - 16 / 9) < 0.001) {
+  let fallbackReason: string | undefined;
+  if (info.size.cx < info.size.cy) {
+    fallbackReason = portrait;
+    info.notes.push(portrait);
+  } else if (!opts.decorOnly) {
     try {
       // The sole three-slide arrangement may clone even without recurring titles.
       return await cloneAnnualDeck(source, model, opts, choice ?? threeSlideChoice(source), phrases);
     } catch (error) {
       if (choice && !opts.allowFallback) throw error;
       const reason = error instanceof Error ? error.message : String(error);
+      fallbackReason = reason;
       info.notes.push('회사 장표 복제에 실패해 기존 방식으로 적용했습니다. ' + reason);
     }
   }
@@ -107,10 +115,10 @@ export async function makeNewYearPptxWithTemplate(
     const result = await applyTemplate(deck.bytes, { ...source, decor: retainedDecor(source, phrases) }, {
       linkColor: palette.accent, artwork: true, fontFace: fonts ? DECK_FONT : palette.font,
     });
-    return { ...result, warnings: [...result.warnings, ...info.notes, ...deck.warnings] };
+    return { ...result, fallbackReason, warnings: [...result.warnings, ...info.notes, ...deck.warnings] };
   } catch (error) {
     const deck = await makeCompanyDeck(model, { ...opts, fonts, palette });
     const reason = error instanceof Error ? error.message : String(error);
-    return { bytes: deck.bytes, level: 1, warnings: ['회사 양식의 장식을 넣지 못해 색과 글꼴만 맞췄습니다.', reason, ...info.notes, ...deck.warnings] };
+    return { bytes: deck.bytes, level: 1, fallbackReason, warnings: ['회사 양식의 장식을 넣지 못해 색과 글꼴만 맞췄습니다.', reason, ...info.notes, ...deck.warnings] };
   }
 }

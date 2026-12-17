@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { child, element, local, parse, part, presentation, relation, relationships, relPath, relType, resolve,
   serialize, serializeOffice, shapeIdAllocator, TemplateError, type Element } from './package';
 import { contrast } from './palette';
-import { imageTypes } from './decor';
+import { bounds, imageTypes } from './decor';
 import { designText, frameObstacles, treeOf, type Frame, type Shape, type SlotText } from './roles';
 import type { Source } from './read';
 import { textUnits } from '../text-units';
@@ -62,11 +62,16 @@ function setBookend(source: Source, frame: Frame, box: Shape, shape: Element, ti
   }
   const width = (box.cx - Number(props.attrs.lIns ?? 91440) - Number(props.attrs.rIns ?? 91440)) / emu;
   const padding = (Number(props.attrs.tIns ?? 45720) + Number(props.attrs.bIns ?? 45720)) / emu;
-  const pt = box.pt || 32;
+  const originalPt = box.pt || 32;
   const single = title.replaceAll('\n', ' ');
-  const lines = textUnits(single) * pt * 1.04 <= width ? [single] : title.split('\n');
+  const lines = textUnits(single) * originalPt * 1.04 <= width ? [single] : title.split('\n');
   const available = (bottom - box.y) / emu;
   const leading = 1.2;
+  // Preserve the title size whenever a smaller year and subtitle still fit.
+  const lineWidth = Math.max(...lines.map(textUnits)) * 1.04;
+  const room = (available - padding) / leading;
+  const pt = Math.min(originalPt, width / lineWidth,
+    room > lines.length * originalPt + (year ? 6 : 3) ? originalPt : room / (lines.length + (year ? 0.75 : 0.4)));
   const remaining = available - padding - lines.length * pt * leading;
   const gaps = year ? 2 : 1;
   const gap = Math.max(0, Math.min(pt * 0.16, remaining / (3 * gaps)));
@@ -139,7 +144,13 @@ function copySlide(source: Source, { frame, text, bookend }: ClonePage) {
     .filter(([key]) => key.startsWith('xmlns:'))));
   const bg = child(child(original, 'cSld'), 'bg');
   if (bg) common.children.push(structuredClone(bg));
-  common.children.push(copy(treeOf(original))!);
+  const tree = copy(treeOf(original))!;
+  if (frame.layoutTitle) {
+    const title = copy(frame.layoutTitle)!;
+    child(child(title, 'nvSpPr'), 'cNvPr')!.attrs.id = String(shapeIdAllocator(tree)());
+    tree.children.push(title);
+  }
+  common.children.push(tree);
   slide.children.push(common);
   const map = child(original, 'clrMapOvr');
   if (map) slide.children.push(structuredClone(map));
@@ -177,6 +188,29 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     override(path, mime + (kind === 'theme' ? kind : 'presentationml.' + kind) + '+xml');
   }
 
+  // Some inherited edges bleed just past the page. Work only on the copied
+  // top-level transforms, never on coordinates in a group's local space.
+  function fitArtwork(xml: Element) {
+    const { cx, cy } = source.info.size;
+    for (const shape of treeOf(xml).children) {
+      const xf = child(child(shape, local(shape) === 'grpSp' ? 'grpSpPr' : 'spPr'), 'xfrm');
+      const box = bounds(xf);
+      if (!box) continue;
+      const off = child(xf, 'off')!.attrs, ext = child(xf, 'ext')!.attrs;
+      const pageNumber = child(shape, 'txBody')?.children.some(p => p.children.some(r =>
+        local(r) === 'fld' && r.attrs.type?.toLowerCase() === 'slidenum'));
+      const bottom = cy - (pageNumber ? 5 * 12700 : 0);
+      if (box.x < 0 || box.x + box.cx > cx) {
+        ext.cx = String(Math.min(cx, box.cx));
+        off.x = String(Math.max(0, Math.min(cx - box.cx, box.x)));
+      }
+      if (box.y < 0 || box.y + box.cy > bottom) {
+        ext.cy = String(Math.min(bottom, box.cy));
+        off.y = String(Math.max(0, Math.min(bottom - box.cy, box.y)));
+      }
+    }
+  }
+
   const loaded = new Set<string>();
   async function artwork(path: string, node: Element, links: Element) {
     if (!loaded.has(path)) {
@@ -187,6 +221,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
       .map(r => [r.attrs.Id, resolve(path, r)]));
     const ids = new Map<string, string>();
     const inherited = ['sldLayout', 'sldMaster'].includes(local(node));
+    if (inherited || local(node) === 'sld') fitArtwork(node);
     visit(node, n => {
       if (inherited && design.excluded.has(designText(n))) n.children = n.children.filter(c => local(c) !== 'txBody');
       // An alpha-zero outline can hide the entire glyph in Impress. Preserve the

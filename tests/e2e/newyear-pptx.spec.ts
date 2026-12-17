@@ -260,3 +260,23 @@ for (const variant of ['20/22/24pt', 'Contents']) {
     }
   });
 }
+
+test('previews the original A4 proportions and explains portrait fallback', async ({ page }) => {
+  const bytes = readFileSync('tests/fixtures/office/newyear-a4.pptx');
+  await upload(page, bytes);
+  const thumb = dialog(page).getByRole('img').first();
+  const ratio = await thumb.evaluate(el => {
+    const box = (el as SVGSVGElement).viewBox.baseVal;
+    return box.width / box.height;
+  });
+  expect(ratio).toBeCloseTo(9906000 / 6858000);
+  const { zip, name } = await download(page);
+  expect(name).toContain('회사양식');
+  const path = 'ppt/presentation.xml';
+  expect(await zip.file(path)!.async('string')).toContain('cx="9906000" cy="6858000" type="A4"');
+  const donor = await JSZip.loadAsync(bytes);
+  donor.file(path, (await donor.file(path)!.async('string')).replace('cx="9906000" cy="6858000"', 'cx="6858000" cy="9906000"'));
+  await upload(page, await donor.generateAsync({ type: 'nodebuffer' }));
+  await expect(dialog(page)).toContainText('세로 양식은 아직 지원하지 않아요');
+  await expect(dialog(page)).not.toContainText('장 구성을 찾지 못했어요');
+});

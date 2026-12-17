@@ -808,3 +808,65 @@ it('R3-4 excludes static page numbers, placeholders and slide-number fields on a
     expect(nodes(body, 'fld')).toHaveLength(0);
   }
 });
+
+it.each(['a4', '4x3', '16x10', 'a4-iso'])('clones landscape %s inside the inset frame', async format => {
+  const donor = await JSZip.loadAsync(readFileSync('tests/fixtures/office/newyear-' + (format === 'a4' ? 'a4' : '4x3') + '.pptx'));
+  const path = 'ppt/presentation.xml';
+  if (format === '16x10' || format === 'a4-iso') {
+    donor.file(path, (await xml(donor, path)).replace('cx="9144000"', 'cx="' + (format === '16x10' ? 10972800 : 9702000) + '"')
+      .replace('type="screen4x3"', 'type="custom"'));
+  }
+  const preview = await previewTemplate(await pack(donor));
+  expect(preview.choice).toBeDefined();
+  const { safe } = inferFrames(preview.source, preview.choice);
+  const { cx, cy } = preview.source.info.size;
+  expect(safe.x).toBeGreaterThan(0.65 * 914400);
+  expect(preview.width / preview.height).toBeCloseTo(cx / cy);
+  const result = await makeNewYearPptxWithTemplate(model, opts, preview.source, preview.choice);
+  expect(result.level, result.warnings.join(' ')).toBe(3);
+  const zip = await JSZip.loadAsync(result.bytes);
+  const size = async (z: JSZip) => child(parse(await xml(z, path), 'presentation'), 'sldSz')!.attrs;
+  expect(await size(zip)).toEqual(await size(donor));
+  const all: string[] = [];
+  let tables = 0;
+  for (const file of zip.file(/^ppt\/slides\/slide\d+\.xml$/)) {
+    const slide = parse(await file.async('string'), 'sld');
+    all.push(nodes(slide, 't').map(n => n.text).join(' '));
+    const boxes: { x: number; y: number; right: number; bottom: number }[] = [];
+    const shapes = [...nodes(slide, 'sp'), ...nodes(slide, 'pic'), ...nodes(slide, 'graphicFrame')];
+    for (const shape of shapes) {
+      const xf = nodes(shape, 'xfrm')[0];
+      const off = child(xf, 'off')!.attrs, ext = child(xf, 'ext')!.attrs;
+      const x = +off.x, y = +off.y, right = x + +ext.cx, bottom = y + +ext.cy;
+      const added = !nodes(shape, 'cNvPr')[0].attrs.name.startsWith('Shape ');
+      const area = added ? safe : { x: 0, y: 0, cx, cy };
+      expect(x >= area.x - 1 && y >= area.y - 1 && right <= area.x + area.cx + 1 &&
+        bottom <= area.y + area.cy + 1, file.name).toBe(true);
+      if (local(shape) === 'graphicFrame') tables++;
+      if (!nodes(shape, 't').length) continue;
+      if (added) for (const r of nodes(shape, 'rPr')) expect(+r.attrs.sz).toBeGreaterThanOrEqual(1200);
+      for (const b of boxes) expect(Math.min(right, b.right) - Math.max(x, b.x) <= 1 ||
+        Math.min(bottom, b.bottom) - Math.max(y, b.y) <= 1, file.name).toBe(true);
+      boxes.push({ x, y, right, bottom });
+    }
+  }
+  expect(tables).toBeGreaterThan(1);
+  const text = compact(all.join(''));
+  expect(text.match(/□/g)).toHaveLength(model.items.length);
+  for (const item of model.items) {
+    for (const value of [item.title, ...item.points, item.action, item.who, item.basisText]) {
+      expect(text).toContain(compact(value));
+    }
+  }
+});
+
+it('explains portrait rejection in preview and fallback', async () => {
+  const donor = await fixture();
+  const path = 'ppt/presentation.xml';
+  donor.file(path, (await xml(donor, path)).replace('cx="12192000" cy="6858000"', 'cx="6858000" cy="12192000"'));
+  const data = await pack(donor);
+  await expect(previewTemplate(data)).rejects.toThrow('세로 양식은 아직 지원하지 않아요');
+  const result = await makeNewYearPptxWithTemplate(model, opts, data);
+  expect(result.level).toBe(1);
+  expect(result.warnings.join(' ')).toContain('세로 양식은 아직 지원하지 않아요');
+});
