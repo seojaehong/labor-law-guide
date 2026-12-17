@@ -8,6 +8,8 @@ import type { NewYearArea } from '@/content/laws-newyear';
 import { copyRich, ddayLabel, download, fmtDate, todayKST } from '@/lib/laws/format';
 import { copyNewYear, newYearDescription, type NewYearCard } from '@/lib/laws/newyear';
 import type { NewYearDeckModel, NewYearStyle } from '@/lib/office/pptx/newyear';
+import type { TemplatePreview } from '@/lib/office/pptx/newyear-template';
+import TemplatePicker from './TemplatePicker';
 import SubscribeButton from '../SubscribeButton';
 
 type Props = {
@@ -23,6 +25,8 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
   const [makingPpt, setMakingPpt] = useState(false);
   const [style, setStyle] = useState<NewYearStyle>('report');
   const template = useRef<HTMLInputElement>(null);
+  const [upload, setUpload] = useState<{ bytes: Uint8Array; preview?: TemplatePreview }>();
+  const [pickerError, setPickerError] = useState('');
   const [area, setArea] = useState<string | null>(null);
   const [today, setToday] = useState('');
   const [message, setMessage] = useState('');
@@ -87,21 +91,43 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
     }
   }
 
-  async function downloadPpt(file?: File) {
-    if (file && !/\.pptx$/i.test(file.name)) return toast('.pptx 파일만 사용할 수 있습니다.');
-    if (file && file.size > 30 * 1024 ** 2) return toast('30MB 이하의 PPTX 파일을 골라 주세요.');
+  async function openTemplate(file: File) {
+    if (!/\.pptx$/i.test(file.name)) return toast('.pptx 파일만 사용할 수 있습니다.');
+    if (file.size > 30 * 1024 ** 2) return toast('30MB 이하의 PPTX 파일을 골라 주세요.');
     setMakingPpt(true);
+    setPickerError('');
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const { previewTemplate } = await import('@/lib/office/pptx/newyear-template');
+      try {
+        setUpload({ bytes, preview: await previewTemplate(bytes) });
+      } catch (error) {
+        console.warn('Template preview unavailable', error);
+        setUpload({ bytes });
+      }
+    } catch (error) {
+      console.error('Template read failed', error);
+      toast('파일을 열지 못했습니다. 다시 골라 주세요.');
+    } finally {
+      setMakingPpt(false);
+    }
+  }
+
+  async function downloadPpt(choice?: TemplatePreview['choice']) {
+    setMakingPpt(true);
+    setPickerError('');
     try {
       const opts = { year, checked, fonts: await deckFonts() };
-      const result = file
+      const result = upload
         ? await (await import('@/lib/office/pptx/newyear-template')).makeNewYearPptxWithTemplate(
-          model, opts, new Uint8Array(await file.arrayBuffer()))
+          model, opts, upload.bytes, choice)
         : await (await import('@/lib/office/pptx/newyear')).makeNewYearPptx(model, { ...opts, style });
       const { bytes, warnings } = result;
       for (const warning of warnings) console.warn(`/laws/${year} PPT: ${warning}`);
-      const suffix = file ? '_회사양식' : '';
+      const suffix = upload ? '_회사양식' : '';
       download(`${year}_새해_달라지는_노동관계법령${suffix}.pptx`, new Uint8Array(bytes),
         'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+      setUpload(undefined);
       if ('level' in result) {
         if (result.level === 0) toast('회사 양식을 읽지 못해 기본 PPT로 받았습니다. ' + warnings[0]);
         if (result.level === 1) toast(warnings[0].includes('비율')
@@ -109,7 +135,8 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
       }
     } catch (error) {
       console.error('PPT download failed', error);
-      toast('PPT를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if (upload) setPickerError('선택한 장으로 만들지 못했어요. 다른 장이나 파일을 골라 주세요.');
+      else toast('PPT를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setMakingPpt(false);
     }
@@ -174,11 +201,13 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
             <input ref={template} hidden type="file" accept=".pptx" onChange={event => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = '';
-              if (file) void downloadPpt(file);
+              if (file) void openTemplate(file);
             }} />
             <span id="ny-privacy">올린 파일은 이 브라우저 안에서만 읽고 어디에도 보내지 않습니다.</span>
           </div>
         )}
+        {upload && <TemplatePicker preview={upload.preview} busy={makingPpt} error={pickerError}
+          onCancel={() => setUpload(undefined)} onMake={downloadPpt} />}
         <div className="ny-areas" role="group" aria-label="분야">
           <button className="lr-chip" aria-pressed={!selected} onClick={() => choose()}>전체</button>
           {areas.map(a => (

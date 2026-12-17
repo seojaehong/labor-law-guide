@@ -8,7 +8,8 @@ type Size = Pick<TitleBox, 'cx' | 'cy'>;
 export type Shape = TitleBox & {
   node: Element; name: string; text: string; pt: number; image?: string; signature: string;
 };
-export type Slide = Source['chains'][number] & { xml: Element; shapes: Shape[] };
+export type Slide = Source['chains'][number] & { number: number; xml: Element; shapes: Shape[] };
+export type FrameChoice = Record<'cover' | 'body' | 'closing', number>;
 
 export function treeOf(xml: Element) {
   const tree = child(child(xml, 'cSld'), 'spTree');
@@ -19,7 +20,7 @@ export function treeOf(xml: Element) {
 // Keep the XML node as identity. Names and even child IDs can repeat across groups.
 export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[] {
   const hashes = new Map<string, string>();
-  return chains.map(chain => {
+  return chains.map((chain, index) => {
     const xml = part(parts, chain.path, 'sld');
     const shapes: Shape[] = [];
     const images = new Map(relationships(parts, chain.path).filter(r => relType(r) === 'image')
@@ -42,7 +43,7 @@ export function analyzeSlides({ chains, parts, info: { size } }: Source): Slide[
         ...[box.x / size.cx, box.y / size.cy, box.cx / size.cx, box.cy / size.cy].map(x => Math.round(100 * x))].join(':');
       shapes.push({ node, name, ...box, pt, text, image, signature });
     }, undefined, true);
-    return { ...chain, xml, shapes };
+    return { ...chain, number: index + 1, xml, shapes };
   });
 }
 
@@ -115,15 +116,22 @@ function recurring(slides: Slide[]) {
   return new Map([...groups].filter(([key]) => counts.get(key)! >= Math.max(2, slides.length * 0.6)));
 }
 
-export function inferFrames(source: Source) {
+export function inferFrames(source: Source, choice?: FrameChoice) {
   const slides = analyzeSlides(source).filter(s => !['0', 'false'].includes(s.xml.attrs.show));
-  const middle = slides.slice(1, -1).filter(s => s.layout === source.selected.path);
+  const first = choice ? slides.find(s => s.number === choice.cover) : slides[0];
+  const last = choice ? slides.find(s => s.number === choice.closing) : slides.at(-1);
+  const requested = choice && slides.find(s => s.number === choice.body);
+  if (!first || !last || (choice && (!requested || new Set(Object.values(choice)).size !== 3))) {
+    throw new TemplateError('표지와 본문틀, 끝장은 서로 다른 장으로 골라 주세요.');
+  }
+  const middle = slides.slice(1, -1).filter(s => s.layout === (requested?.layout ?? source.selected.path));
   const { cx, cy }: Size = source.info.size;
   const groups = recurring(middle);
   const variable = (s: Shape) => s.text && (groups.get(s.signature)?.size ?? 0) > 1;
-  const candidates = middle.map(slide => {
+  const candidates = (requested ? [requested] : middle).map(slide => {
     const top = slide.shapes.filter(s => variable(s) && s.y < cy * 0.33).sort(biggest);
-    const title = top.find(s => s.cx >= cx * 0.25 && s.pt >= 14 && s.cy < cy / 5);
+    const title = top.find(s => s.cx >= cx * 0.25 && s.pt >= 14 && s.cy < cy / 5) ??
+      (requested && slide.shapes.filter(s => s.text && s.y < cy * 0.33 && s.cx >= cx * 0.25).sort(biggest)[0]);
     const repeated = slide.shapes.filter(s => groups.has(s.signature));
     return { slide, top, title, repeated };
   }).sort((a, b) => b.repeated.length - a.repeated.length || a.slide.shapes.length - b.slide.shapes.length);
@@ -143,15 +151,14 @@ export function inferFrames(source: Source) {
     else if (s.y < title.y && s.cx < cx * 0.1 && /^[Ⅰ-Ⅻ\d]+$/.test(s.text)) slots.set(s.node, 'marker');
   }
   const body = { slide, keep, slots };
-  const first = slides[0], last = slides.at(-1)!;
   const hasBodyTitle = (s: Slide) => s.shapes.some(shape => shape.signature === title.signature);
   // A report may start or end directly with data. Do not treat its example
   // charts and pictures as cover art solely because of presentation order.
   const photo = first.shapes.some(s => s.image && s.cx * s.cy > cx * cy * 0.3);
-  if (hasBodyTitle(first) && !photo && !first.shapes.some(s => s.pt > title.pt)) {
+  if (!choice && hasBodyTitle(first) && !photo && !first.shapes.some(s => s.pt > title.pt)) {
     throw new TemplateError('첫 장에서 본문과 구분되는 표지를 찾지 못했습니다.');
   }
-  if (hasBodyTitle(last) && !last.shapes.some(s => /감사|고맙|thank|Q\s*&\s*A/i.test(s.text))) {
+  if (!choice && hasBodyTitle(last) && !last.shapes.some(s => /감사|고맙|thank|Q\s*&\s*A/i.test(s.text))) {
     throw new TemplateError('마지막 장을 본문과 구분할 수 없습니다.');
   }
   const fixed = new Set(repeated.filter(s => keep.has(s.node)).map(s => s.signature + s.text));
@@ -160,7 +167,7 @@ export function inferFrames(source: Source) {
   }
   const cover = bookend(first, fixed, true);
   const closing = bookend(last, fixed, false);
-  return { cover, body, closing, safe: safeBox(source, body, title), title, band };
+  return { cover, body, closing, safe: safeBox(source, body, title), title, band, slides, repeated };
 }
 
 export type SlotText = Partial<Record<Slot, string>>;

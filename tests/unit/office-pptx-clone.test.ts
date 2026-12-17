@@ -3,12 +3,15 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
+import TemplatePicker from '@/app/laws/[year]/TemplatePicker';
 import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { lawGoUrl, type LawIndex } from '@/lib/laws/format';
 import { buildNewYear } from '@/lib/laws/newyear';
 import { makeCompanyDeck } from '@/lib/office/pptx/newyear';
-import { makeNewYearPptxWithTemplate } from '@/lib/office/pptx/newyear-template';
+import { makeNewYearPptxWithTemplate, previewTemplate } from '@/lib/office/pptx/newyear-template';
 import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/pptx/template';
 import { child, local, parse, relPath, relType, resolve, type Element } from '@/lib/office/pptx/template/package';
 import { inspect } from '@/lib/office/pptx/template/read';
@@ -28,6 +31,12 @@ const xml = (zip: JSZip, path: string) => zip.file(path)!.async('string');
 const compact = (s: string) => s.replace(/\s/g, '');
 function nodes(n: Element, name: string): Element[] {
   return local(n) === name ? [n] : n.children.flatMap(c => nodes(c, name));
+}
+
+function hue(hex: string) {
+  const [r, g, b] = hex.match(/../g)!.map(v => parseInt(v, 16));
+  const max = Math.max(r, g, b), range = max - Math.min(r, g, b);
+  return (360 + 60 * (max === r ? (g - b) / range : max === g ? 2 + (b - r) / range : 4 + (r - g) / range)) % 360;
 }
 
 it.skipIf(!existsSync(samples.A))('uses only the active layout for legacy margins on A', async () => {
@@ -60,6 +69,9 @@ for (const [label, path] of Object.entries(samples)) {
     const shape = (s: Element, name: string) => nodes(s, 'sp').find(k => nodes(k, 'cNvPr')[0].attrs.name === name)!;
     const slideFiles = zip.file(/^ppt\/slides\/slide\d+\.xml$/);
     const texts: string[] = [], links: string[] = [];
+    const brand = label === 'A' ? '00816D' : 'C09F66';
+    const layouts: string[] = [];
+    const checklistRows: string[][] = [];
     for (let i = 1; i <= slideFiles.length; i++) {
       const file = 'ppt/slides/slide' + i + '.xml';
       const slide = parse(await xml(zip, file), 'sld');
@@ -68,6 +80,44 @@ for (const [label, path] of Object.entries(samples)) {
       const rels = parse(await xml(zip, relPath(file)), 'Relationships').children;
       for (const click of nodes(slide, 'hlinkClick')) links.push(rels.find(r => r.attrs.Id === click.attrs['r:id'])!.attrs.Target);
       texts.push(nodes(slide, 't').map(t => t.text).join(' '));
+      const shapes = nodes(slide, 'sp');
+      const named = (name: string) => shapes.filter(s => nodes(s, 'cNvPr')[0].attrs.name === name);
+      if (i === 1) expect(texts[0]).toContain('새해 달라지는 노동관계법령');
+      if (i === 2) {
+        expect(named('Rate card')).toHaveLength(2);
+        expect(texts[1]).toContain('+380원');
+        expect(texts[1]).toContain('+0.5%p');
+        expect(texts[1]).toContain('최저임금 고시');
+      }
+      if (i === 3) {
+        expect(named('Month')).toHaveLength(5);
+        expect(texts[2]).toContain('1월 · 8건');
+      }
+      for (const name of ['Rate card', 'Rate rule', 'Month', '적용 대상', '할 일', 'Single statement', 'Change card', 'Source rule']) {
+        for (const s of named(name)) {
+          const color = child(child(child(s, 'spPr'), 'solidFill'), 'srgbClr')!.attrs.val;
+          expect(Math.abs(hue(color) - hue(brand)), name + ' ' + color).toBeLessThanOrEqual(15);
+          if (name === 'Rate rule') expect(color).toBe(brand);
+        }
+      }
+      const item = model.items[i - 4];
+      if (item) {
+        expect(named('적용 대상')).toHaveLength(1);
+        expect(named('할 일')).toHaveLength(1);
+        if (item.points.length === 1) {
+          expect(named('Single statement')).toHaveLength(1);
+          const statement = shapes.find(s => nodes(s, 't').some(t => t.text === item.points[0]))!;
+          expect(+nodes(statement, 'rPr')[0].attrs.sz).toBeGreaterThanOrEqual(2000);
+        } else {
+          layouts.push(named('Change list').length ? 'list' : 'cards');
+          if (layouts.at(-1) === 'cards') expect(named('Change card')).toHaveLength(item.points.length);
+        }
+      }
+      for (const table of nodes(slide, 'tbl')) {
+        const [header, ...rows] = nodes(table, 'tr').map(r => nodes(r, 'tc').map(c => nodes(c, 't').map(t => t.text).join('')));
+        expect(header).toEqual(['시행일', '분야', '할 일', '적용 대상', '완료']);
+        checklistRows.push(...rows);
+      }
       if (i === 1 || i === slideFiles.length) continue;
       const added = nodes(slide, 'sp').filter(s => /^Text \d+$/.test(nodes(s, 'cNvPr')[0].attrs.name));
       expect(added.length).toBeGreaterThan(0);
@@ -94,6 +144,8 @@ for (const [label, path] of Object.entries(samples)) {
       expect(nodes(slide, 'pic').length).toBeGreaterThan(0);
     }
     const all = compact(texts.join(' '));
+    expect(layouts).toEqual(Array.from({ length: 13 }, (_, i) => i % 2 ? 'cards' : 'list'));
+    expect(checklistRows.map(r => r.slice(2))).toEqual(model.items.map(item => [item.action, item.who, '□']));
     const checklist = texts.filter(t => t.includes('점검표')).join(' ');
     expect(checklist.match(/□/g)).toHaveLength(model.items.length);
     const expectedLinks: string[] = [];
@@ -162,6 +214,36 @@ async function synthetic(blocked = false) {
   z.file(pres, doc.replace(/<p:sldId [^>]+\/>/g, () => ids.pop()!));
   return z.generateAsync({ type: 'uint8array' });
 }
+
+it('shows the inferred slides in presentation order and clones the selected slides', async () => {
+  const bytes = await synthetic();
+  const preview = await previewTemplate(bytes);
+  expect(preview.choice).toEqual({ cover: 1, body: 2, closing: 5 });
+  const html = renderToStaticMarkup(createElement(TemplatePicker, {
+    preview, error: '', busy: false, onMake: () => undefined, onCancel: () => undefined,
+  }));
+  for (const label of ['표지 1장', '본문틀 2장', '끝장 5장', '이대로 만들기', '다른 장 고르기']) expect(html).toContain(label);
+  expect(html.match(/<svg/g)).toHaveLength(3);
+  const result = await makeNewYearPptxWithTemplate(model, opts, bytes, { cover: 5, body: 3, closing: 1 });
+  const zip = await JSZip.loadAsync(result.bytes);
+  expect(await xml(zip, 'ppt/slides/slide1.xml')).toContain('name="END"');
+  expect(await xml(zip, 'ppt/slides/slide2.xml')).toContain('name="two"');
+  const n = zip.file(/^ppt\/slides\/slide\d+\.xml$/).length;
+  expect(await xml(zip, 'ppt/slides/slide' + n + '.xml')).toContain('name="START"');
+  await expect(makeNewYearPptxWithTemplate(model, opts, bytes, { cover: 1, body: 1, closing: 5 })).rejects.toThrow('서로 다른');
+});
+
+it('keeps both halves of a title with multiple paragraphs and runs', async () => {
+  const donor = await JSZip.loadAsync(await synthetic());
+  const path = 'ppt/slides/slide5.xml';
+  const text = (await xml(donor, path)).replace('<a:t>START</a:t></a:r>',
+    '<a:t>old</a:t></a:r><a:r><a:t>example</a:t></a:r></a:p><a:p><a:r><a:rPr sz="2500"/><a:t>second</a:t></a:r>');
+  donor.file(path, text);
+  const result = await makeNewYearPptxWithTemplate(model, opts, await donor.generateAsync({ type: 'uint8array' }));
+  const slide = parse(await xml(await JSZip.loadAsync(result.bytes), 'ppt/slides/slide1.xml'), 'sld');
+  expect(nodes(slide, 't').map(n => n.text)).toEqual(['2027년 새해 달라지는', '노동관계법령']);
+  expect(nodes(slide, 'rPr').map(n => n.attrs.sz)).toEqual(['3000', '2500']);
+});
 
 it('uses presentation order, retains fixed text and removes varying examples even with unrelated shape names', async () => {
   const result = await makeNewYearPptxWithTemplate(model, opts, await synthetic());

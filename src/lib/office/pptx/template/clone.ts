@@ -19,13 +19,25 @@ function connect(links: Element, kind: string, Target: string) {
 
 function replaceText(shape: Element, text: string) {
   const body = child(shape, 'txBody')!;
-  const p = body.children.find(n => local(n) === 'p' && (child(n, 'r') || child(n, 'fld')));
-  const run = child(p, 'r') ?? child(p, 'fld');
-  const t = child(run, 't');
-  if (!p || !run || !t) throw new TemplateError('제목의 원래 글자 서식을 찾지 못했습니다.');
-  body.children = body.children.filter(n => local(n) !== 'p' || n === p);
-  p.children = p.children.filter(n => ['pPr', 'endParaRPr'].includes(local(n)) || n === run);
-  t.text = text;
+  const paragraphs = body.children.filter(n => local(n) === 'p' && n.children.some(r => child(r, 't')));
+  if (!paragraphs.length) throw new TemplateError('제목의 원래 글자 서식을 찾지 못했습니다.');
+  // A line break marks a preferred split, never a limit on the replacement text.
+  const lines = text.split('\n');
+  if (lines.length === 1 && paragraphs.length > 1) {
+    const words = text.split(' ');
+    lines.length = 0;
+    for (let n = paragraphs.length; n && words.length; n--) {
+      lines.push(words.splice(0, Math.ceil(words.length / n)).join(' '));
+    }
+  }
+  const used = paragraphs.slice(0, lines.length);
+  body.children = body.children.filter(n => local(n) !== 'p' || used.includes(n));
+  used.forEach((p, i) => {
+    const runs = p.children.filter(r => child(r, 't'));
+    const run = runs.find(r => child(r, 't')!.text.trim()) ?? runs[0];
+    p.children = p.children.filter(n => ['pPr', 'endParaRPr'].includes(local(n)) || n === run);
+    child(run, 't')!.text = i === used.length - 1 ? lines.slice(i).join(' ') : lines[i];
+  });
 }
 
 function copySlide({ frame, text }: ClonePage) {
@@ -175,7 +187,7 @@ export async function assemble(source: Source, pages: ClonePage[], content: JSZi
     const body = parse(await content.file(path)!.async('string'), 'sld');
     const urls = parse(await content.file(relPath(path))!.async('string'), 'Relationships').children
       .filter(r => relType(r) === 'hyperlink' && r.attrs.TargetMode === 'External');
-    for (const shape of treeOf(body).children.filter(n => ['sp', 'cxnSp'].includes(local(n)))) {
+    for (const shape of treeOf(body).children.filter(n => ['sp', 'cxnSp', 'graphicFrame'].includes(local(n)))) {
       visit(shape, n => {
         if (local(n) === 'cNvPr') {
           n.attrs.id = String(++id);
