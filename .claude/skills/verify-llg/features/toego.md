@@ -1,6 +1,6 @@
 # 퇴고 — 업무 문서 문체·맞춤법 점검
 
-의견서·보고서·강의안·공문을 붙여 넣으면 문체 상투어(im-not-ai 공개 사전 115항목)·띄어쓰기·문장 부호(한글 맞춤법)·연결어미 뒤 쉼표를 줄과 칸 단위로 찾아 원문에 칠하고 목록으로 보여 준다. 판정은 k-labor 엔진의 `checkProse`(범용 팩만)·`checkNorms` 를 묶은 브라우저 묶음(`src/lib/toego/engine.bundle.mjs`, `scripts/build-toego-browser.mjs` 가 predev·prebuild 때 만든다)이 브라우저 안에서 낸다. 글은 서버로 보내지 않는다.
+의견서·보고서·강의안·공문을 붙여 넣으면 문체 상투어(im-not-ai 공개 사전 145항목)·띄어쓰기·문장 부호(한글 맞춤법)·연결어미 뒤 쉼표를 줄과 칸 단위로 찾아 원문에 칠하고 목록으로 보여 준다. 판정은 k-labor 엔진의 `checkProse`(범용 팩만)·`checkNorms` 를 묶은 브라우저 묶음(`src/lib/toego/engine.bundle.mjs`, `scripts/build-toego-browser.mjs` 가 predev·prebuild 때 만든다)이 브라우저 안에서 낸다. 글은 서버로 보내지 않는다.
 
 ## Sub-features
 

@@ -5,9 +5,10 @@ import type { Page, Route, Request, ConsoleMessage, Dialog } from 'playwright';
 import { editorMarkers, hwpReviewJourney } from './hwp-editor-review.mts';
 import { interceptAnalytics, isAnalyticsBatch } from './analytics-wire.mts';
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { NEW_YEAR_AREA_LABEL, newYearEdition } from '../../../../src/content/laws-newyear.ts';
 import { bannedHits } from '../../../../src/lib/tool-kit/banned.ts';
 
 const require = createRequire(import.meta.url);
@@ -66,6 +67,63 @@ const THIRD_PARTY_FRAMES = [/^https:\/\/challenges\.cloudflare\.com\//];
 // 기능마다 경로와 사용자 동작. 기대값은 손으로 센 값이다(features/<id>.md 와 같다).
 // waitUntil 'load' = 헤드리스에서 networkidle 에 닿지 않는 화면(Turnstile 이 챌린지를 계속 돌린다). 그런 화면은 여정이 하이드레이션을 기다린다
 const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'load' | 'networkidle' }> = {
+  'laws-newyear': {
+    path: '/laws/2027',
+    journey: async (p, step) => {
+      const edition = newYearEdition(2027);
+      if (!edition || !edition.items.length) throw new Error('2027년 판과 핵심 항목이 필요합니다.');
+      await p.addLocatorHandler(p.getByRole('dialog', { name: '오늘의 일 뉴스레터 안내' }), async dialog => {
+        await dialog.getByRole('button', { name: '안내 창 닫기' }).click();
+      });
+      const cards = p.locator('article.ny-card');
+      await cards.first().locator('.ny-when strong').waitFor();
+      step('제목에 연도 표시', '2027년', await p.getByRole('heading', { level: 1 }).innerText());
+      step('시간급', '10,700원', await p.locator('.ny-rates').innerText());
+      step('전체 핵심 항목 수', new RegExp(`^${edition.items.length}$`), String(await cards.count()));
+      const area = edition.items[0].area;
+      const expected = edition.items.filter(i => i.area === area).map(i => i.id).sort();
+      const group = p.getByRole('group', { name: '분야', exact: true });
+      const chip = group.getByRole('button', { name: NEW_YEAR_AREA_LABEL[area], exact: true });
+      await chip.click();
+      step('공유 주소에 분야 표시', /^true$/, String(new URL(p.url()).searchParams.get('area') === area));
+      await p.reload({ waitUntil: 'networkidle' });
+      await cards.first().locator('.ny-when strong').waitFor();
+      const actual = await cards.evaluateAll(nodes => nodes.map(n => n.id).sort());
+      step('새로고침 후에도 선택한 분야의 항목만 표시', /^true$/, String(JSON.stringify(actual) === JSON.stringify(expected)));
+      step('분야 선택 후 가로 넘침', /^false$/, String(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)));
+      const [ppt] = await Promise.all([
+        p.waitForEvent('download', { timeout: 60_000 }),
+        p.getByRole('button', { name: 'PPT로 받기', exact: true }).click(),
+      ]);
+      step('PPT 다운로드 파일명', /^2027_새해_달라지는_노동관계법령\.pptx$/, ppt.suggestedFilename());
+      const file = resolve(OUT, `laws-newyear-${p.viewportSize()?.width}.pptx`);
+      await ppt.saveAs(file);
+      step('PPT 파일 크기(바이트)', /^[1-9]\d*$/, String(statSync(file).size));
+      const PptxGenJS = require('pptxgenjs') as typeof import('pptxgenjs').default;
+      const template = new PptxGenJS();
+      template.layout = 'LAYOUT_WIDE';
+      for (let i = 0; i < 3; i++) {
+        const slide = template.addSlide();
+        slide.addShape('line', { x: 1, y: 0.6, w: 11, h: 0, line: { color: '966E26' } });
+        slide.addText('합성 양식', { x: 1, y: 1, w: 3, h: 1 });
+      }
+      const buffer = Buffer.from(await template.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+      const [picker] = await Promise.all([
+        p.waitForEvent('filechooser'),
+        p.getByRole('button', { name: '우리 회사 양식으로 받기', exact: true }).click(),
+      ]);
+      const [company] = await Promise.all([
+        p.waitForEvent('download', { timeout: 60_000 }),
+        picker.setFiles({ name: 'sample.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer }),
+      ]);
+      step('회사 양식 다운로드 파일명', /^2027_새해_달라지는_노동관계법령_회사양식\.pptx$/, company.suggestedFilename());
+      const companyFile = resolve(OUT, `laws-newyear-company-${p.viewportSize()?.width}.pptx`);
+      await company.saveAs(companyFile);
+      step('회사 양식 파일 크기(바이트)', /^[1-9]\d*$/, String(statSync(companyFile).size));
+      await group.getByRole('button', { name: '전체', exact: true }).click();
+      step('전체로 복귀', new RegExp(`^${edition.items.length}$`), String(await cards.count()));
+    },
+  },
   'hwp-editor-toego': {
     path: '/hwp-editor',
     journey: (p, step) => hwpReviewJourney(p, step, OUT),

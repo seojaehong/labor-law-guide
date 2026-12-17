@@ -15,7 +15,7 @@ import { mdHwpxSummary, mdToHwpx, parseMarkdown } from '@/lib/md-hwpx';
 import { fillCells, replaceText } from '@/lib/md-hwpx/postedit';
 import { mdToHwpxWithTemplate } from '@/lib/md-hwpx/template';
 import { argsLookLikeRrn, docHasRrn, mask, newRrnInParts, text, textHasRrn, valuesHaveRrn, writeNew } from '../lib/common.mjs';
-import { DETAIL_SCHEMA, GENRE_SCHEMA, LABEL_SCHEMA, NORM_CHECKS_SCHEMA, normsResult, proseResult, rhetoricResult, rrnStop, semanticResult, TEXT_SCHEMA } from '../lib/prose/toego.mjs';
+import { DETAIL_SCHEMA, GENRE_SCHEMA, LABEL_SCHEMA, NORM_CHECKS_SCHEMA, normsResult, PROSE_GENRE_SCHEMA, PROSE_TEXT_SCHEMA, proseResult, rhetoricResult, rrnStop, semanticResult, TEXT_SCHEMA } from '../lib/prose/toego.mjs';
 import { capSkipped, decodeMarkdown, fillHangul, hangulKind, hangulText, maskExcerpt, MAX_MARKDOWN_BYTES, patchHangul, patchVerdict, readHangul, sanitizeReason } from '../lib/hangul-kordoc.mjs';
 import { rewriteResult, rewriteRrnStop } from '../lib/prose/preserve.mjs';
 import { StampStop, stampExhibitPdf } from '../lib/exhibit-stamp.mjs';
@@ -408,14 +408,15 @@ export function registerDocs(server) {
         'A = 고칠 표현, B = 문맥을 보고 판단할 표현. 빈도·문장 길이·종결어미 반복 같은 알림은 notes 에 따로 준다. 걸린 곳이 많으면 hits 는 500건까지(A 먼저, 같은 등급은 앞의 것부터) 싣고 truncated 로 알린다(counts 는 전부 센 수). 규칙은 범용 팩(im-not-ai 유래)과 이 PC 의 PROSE_PACK_DIR 팩에서 읽는다. 읽지 못하거나 점검 중 멈춘 팩이 있으면 그 팩을 빼고 ok:false·incomplete:true 와 skipped(고정 코드)로 알린다. ' +
         '공개 팩의 걸림에는 걸린 글자·고칠 말·규칙 이름이 붙는다. 비공개 팩은 위치·등급·짧은 사유만 주고(PROSE_ALLOW_FULL=1 인 PC 에서는 전부), full 을 달라고 했는데 줄였으면 withheld 로 알린다. 주민등록번호 모양이 있으면 점검하지 않고 rrnLines(줄 번호만)로 알린다. 모델을 부르지 않고, 문서 글을 밖으로 보내지 않는다.',
       inputSchema: {
-        text: TEXT_SCHEMA.describe('점검할 문서 글(md 또는 평문, 40만 자까지)'),
-        genre: GENRE_SCHEMA.optional().describe('legal(기본: 의견서·조사보고서) / consulting / lecture / general / official(general 규칙으로 돌되 범용 팩의 법률 트랙 keep 5항목은 legal 처럼 꺼진다. 응답 genre 는 general, requestedGenre 는 official). 장르별 검사는 팩에 달려 있다'),
+        text: PROSE_TEXT_SCHEMA.describe('문서 글(40만 자까지). deck은 한 줄에 한 문단 또는 PPTX 문단 배열 [{slide, shape, text}]. slide는 장 번호, shape는 도형 번호.'),
+        genre: PROSE_GENRE_SCHEMA.optional().describe('legal(기본: 의견서·조사보고서) / consulting / lecture / general / deck(비공개 deck 절 필요) / official(general 규칙으로 돌되 범용 팩의 법률 트랙 keep 5항목은 legal 처럼 꺼진다. 응답 genre 는 general, requestedGenre 는 official). 장르별 검사는 팩에 달려 있다'),
         detail: DETAIL_SCHEMA.optional().describe('비우면 공개 팩은 전부·비공개 팩은 위치만 / brief 모든 팩을 위치·등급·짧은 사유만 / full 비공개 팩도 전부(이 PC 가 허용할 때만)'),
       },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async (a) => {
       // 원문에서 찾는다(JSON 으로 감싸면 탭·줄바꿈 구분을 놓친다) — 멈추면 숫자 없이 줄 번호만
+      if (Array.isArray(a.text) && a.genre !== 'deck') return text({ ok: false, error: 'INVALID_ARGS' });
       const stop = rrnStop(a.text);
       if (stop) return text(stop);
       // 점검·오류 처리는 lib/prose/toego.mjs 한 곳(가벼운 실행 파일 dist/toego.mjs 와 같은 함수)

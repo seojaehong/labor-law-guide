@@ -183,7 +183,16 @@ export const SPELL_RULES = [
 ];
 
 // ── 문장 부호(부록) — 따옴표 안을 글자로 채운 줄에 보는 것
+// Require peers on both sides of the first comma to avoid splitting a noun phrase.
+const PARALLEL_NOUNS = [
+  '(?:주의|경고|견책|감봉|감급|정직|강등|해임|파면|해고)',
+  ...['비', '료', '금', '수당'].map(suffix => `[가-힣]{1,8}${suffix}`),
+];
 export const PUNCT_RULES = [
+  ...PARALLEL_NOUNS.map(noun => [
+    `(?<![가-힣])${noun}[ \\t]+${noun}(?=,[ \\t]*${noun},[ \\t]*${noun}(?![가-힣]))`,
+    '첫 두 항목이 별개라면 사이에 쉼표를 넣는다', 'B', '§4 (1) 열거',
+  ]),
   [',\\s*(?:……|…|\\.\\.\\.)', '줄임표 앞에 쉼표를 쓰지 않는다', 'A', '§4 (1) 다만 (나)'],
   // 파이썬 원본은 \s+, — 공백 덩어리 첫 칸에서만 시작해도 걸림은 같다(덩어리 중간에서 시작하는 걸림은 첫 칸 걸림에 앞선다).
   // 덩어리 칸마다 끝까지 훑는 되짚기(덩어리 길이의 제곱)를 없앤다
@@ -217,7 +226,9 @@ const COMMA_ENDS = ['고', '며', '으며', '이며', '하며', '으나', '이�
   '다만', '또한', '한편', '그러나', '따라서', '반면', '특히', '이어', '그리고', '나아가', '아울러', '이후', '뒤', '때',
   '이상', '있어', '없어', '아니나', '기보다', '않아', '하되', '으되'];
 // 「경고, 견책」처럼 「고」로 끝나는 명사는 어미로 보지 않는다
-const COMMA_NOUN_GO = ['경고', '해고', '사고', '보고', '참고', '신고', '광고', '재고', '최고', '원고', '피고', '창고', '권고', '공고', '등고', '마감고', '잔고', '노고', '기고', '탈고'];
+const COMMA_NOUN_GO = ['경고', '해고', '사고', '보고', '참고', '신고', '광고', '재고', '최고', '원고', '피고', '창고', '권고', '공고', '등고', '마감고', '잔고', '노고', '탈고'];
+// 어절 전체가 이 낱말일 때만 명사다 — 앞에 글자가 붙으면 「생기고·남기고·맡기고·옮기고」처럼 동사 활용이 대부분이다
+const COMMA_NOUN_GO_WHOLE = ['기고', '투고', '제고'];
 // 위 명사와 끝이 같아도 동사 활용이면 어미다 — 「살피고」(살피다)·「살펴보고」「알아보고」(-아/-어 + 보다)
 const COMMA_VERB_GO = [
   ['피고', ['살']],
@@ -393,7 +404,7 @@ function comma(lines, warnOnly) {
         while (next < contractions.length && contractions[next].end <= commaIndex) shift = contractions[next++].delta;
         if (proved.has(commaIndex + shift)) continue;
       }
-      if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || compiled.digitEnd.test(end)) continue;
+      if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || COMMA_NOUN_GO_WHOLE.includes(w) || compiled.digitEnd.test(end)) continue;
       out.push(raw(i + 1, h, m, r, 12, 10));
     }
   });
@@ -425,8 +436,7 @@ const indentOf = (ws) => {
   return n;
 };
 
-/** 항목 끝맺음 — 'sent'(문장) / 'noun'(서술어 없음) / null(판단하지 않음: 빈 항목·쌍점으로 끝나는 머리 항목) */
-function endKind(text) {
+function trimListTail(text) {
   let s = text;
   for (;;) {
     let b = s.length;
@@ -445,6 +455,10 @@ function endKind(text) {
     if (j < 0) break;
     s = s.slice(0, j);
   }
+  return s;
+}
+
+function endKind(s) {
   if (!s) return null;
   const c = lastCp(s);
   if (c === ':' || c === '：') return null;
@@ -468,7 +482,13 @@ function lastWord(s) {
 function judgeList(g, out) {
   const judged = [];
   for (const it of g.items) {
-    const k = endKind(it.parts.join(' '));
+    const k = endKind(trimListTail(it.parts.join(' ')));
+    const ending = /(?:할[ \t]+것(?:을[ \t]+권함)?|한[ \t]+것)$/u.exec(trimListTail(it.raw));
+    if (ending) {
+      out.push(raw(it.line, it.raw, ending, {
+        grade: 'B', reason: '목록 끝에서 행동이나 판단을 직접 서술한다', basis: LIST_BASIS,
+      }, 16, 8));
+    }
     if (k) judged.push({ it, k });
   }
   const n = judged.length;

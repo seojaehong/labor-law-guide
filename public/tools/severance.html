@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>퇴직금 계산 | 일의 무늬</title>
-    <meta name="description" content="평균임금과 퇴직금을 계산하고 산정서를 확인합니다. 근거 자료는 선택해서 조회합니다.">
-    <meta property="og:title" content="퇴직금 계산 | 일의 무늬">
+    <title>퇴직금 계산기 | 평균임금·재직일수·산정서 | 일의 무늬</title>
+    <meta name="description" content="평균임금과 재직일수로 퇴직금을 계산하고 산정서를 확인합니다. 3개월 임금·상여금·연차수당 반영.">
+    <meta property="og:title" content="퇴직금 계산기 | 평균임금·재직일수·산정서 | 일의 무늬">
     <meta property="og:description" content="평균임금·퇴직금 계산과 산정서 확인">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://yellowenvelope.kr/tools/severance.html">
@@ -543,8 +543,9 @@
         }
     </style>
     <link rel="stylesheet" href="/tools/severance-brand.css">
-    <meta property="og:title" content="퇴직금 계산 프로그램 | 일의 무늬">
-    <meta property="og:description" content="평균임금과 퇴직금 산정의 참고 계산 도구입니다.">
+    <!-- GA4: 다른 도구 페이지(src/app/layout.tsx)와 같은 측정 ID. 스레드·인스타 UTM 유입을 이 페이지에서도 센다. -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-GKKFCZ235H"></script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-GKKFCZ235H');</script>
 </head>
 <body>
 <!-- 사이트(layout.tsx)와 같은 판정식 — 저장한 값이 없으면 기기 설정(prefers-color-scheme)을 따른다. 그리기 전에 돈다 -->

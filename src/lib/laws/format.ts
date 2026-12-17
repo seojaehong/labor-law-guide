@@ -30,6 +30,13 @@ export interface LawEvent {
   rules: { article: string; topic: string; art93: string; required: boolean }[];
 }
 
+export function headlineOf(e: LawEvent): string {
+  if (e.headline) return e.headline;
+  if (e.cause) return `「${e.cause}」에 따라 함께 고쳐지는 조문`;
+  const first = e.summary.split(/(?<=[다임음])\.\s|(?<=것임)\.?\s/)[0];
+  return first.length > 90 ? `${first.slice(0, 88)}…` : first;
+}
+
 export interface LawIndex {
   generated: string;
   since: string;
@@ -121,8 +128,8 @@ export function lawGoUrl(mst: string | null, date: string): string {
 }
 
 /** 모든 복사물 끝에 붙는 출처 */
-export function citation(law: string, p: Promulgation | undefined, date: string): string {
-  const no = p ? ` 법률 제${p.no}호(${fmtDate(p.date)} 공포),` : '';
+export function citation(law: string, p: Promulgation | undefined, date: string, lawKind = '법률'): string {
+  const no = p ? ` ${lawKind} 제${p.no}호(${fmtDate(p.date)} 공포),` : '';
   return `근거: 「${law}」${no} ${fmtDate(date)} 시행\n출처: 국가법령정보센터(법제처) ${lawGoUrl(p?.mst ?? null, date)}`;
 }
 
@@ -202,7 +209,7 @@ export function lawCalItems(events: LawEvent[], opts: { promulgation?: boolean; 
       uid: e.id,
       date: e.date,
       summary: `[시행] ${e.short}: ${title}`,
-      description: `${e.changes.map((c) => `${c.article}${c.title ? `(${c.title})` : ''} ${c.kind}`).slice(0, 12).join(', ')}\n\n${citation(e.law, e.promulgations[0], e.date)}`,
+      description: `${e.changes.map((c) => `${c.article}${c.title ? `(${c.title})` : ''} ${c.kind}`).slice(0, 12).join(', ')}\n\n${citation(e.law, e.promulgations[0], e.date, e.lawKind)}`,
       url,
       alarmDays: 1,
     });
@@ -213,7 +220,7 @@ export function lawCalItems(events: LawEvent[], opts: { promulgation?: boolean; 
           uid: `${e.lawId}-${p.no}-p`,
           date: p.date,
           summary: `[공포] ${e.short} ${p.kind}(제${p.no}호), ${fmtDate(e.date)} 시행 예정`,
-          description: `${title}\n\n${citation(e.law, p, e.date)}`,
+          description: `${title}\n\n${citation(e.law, p, e.date, e.lawKind)}`,
           url,
         });
       }

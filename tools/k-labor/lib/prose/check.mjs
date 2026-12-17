@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import GENERIC from './generic-pack.json';
+import { deckLines, trioStarts } from './deck.mjs';
 
 export const GENERIC_PACK = GENERIC;
 export const GENRES = ['legal', 'consulting', 'lecture', 'general'];
@@ -466,6 +467,9 @@ export function validatePack(pack) {
     if (r.once !== undefined && (r.scope !== 'quote' || typeof r.once !== 'boolean')) bad('RULE_ONCE', id);
     // i 플래그는 받지 않는다 — 파이썬 re.I 와 JS 의 유니코드 대소문자 대응이 다르다(K·ſ·İ·ı)
     if (r.flags !== undefined && !(typeof r.flags === 'string' && /^m?$/.test(r.flags))) bad('RULE_FLAGS', id);
+    if (r.paragraphOccurrence !== undefined && (r.scope || !Number.isInteger(r.paragraphOccurrence) || r.paragraphOccurrence < 2)) bad('RULE_PARAGRAPH', id);
+    if (r.title !== undefined && (!isStr(r.title) || r.scope)) bad('RULE_TITLE', id);
+    if (r.section !== undefined && (!isStr(r.section) || r.scope)) bad('RULE_SECTION', id);
     if (r.exclude !== undefined && !isStr(r.exclude)) bad('RULE_EXCLUDE', id);
     if (r.resume !== undefined && !(isStr(r.resume) && r.scope === undefined)) bad('RULE_RESUME', id);
     if (!isGenres(r.genres)) bad('RULE_GENRES', id);
@@ -549,6 +553,9 @@ export function compilePack(pack) {
       genres: r.genres,
       skipGenres: r.skipGenres,
       rx: re(r.re, r.id, { multiline: (r.flags ?? '').includes('m'), global: !r.once, nonEmpty: true }),
+      paragraphOccurrence: r.paragraphOccurrence,
+      titleRx: r.title ? re(r.title, r.id) : null,
+      sectionRx: r.section ? re(r.section, r.id) : null,
       ex: r.exclude ? re(r.exclude, r.id) : null,
       // 앞 경계를 붙여 빠르게 만든 식이 「바로 앞 일치가 끝난 자리」에서 놓치는 일치를 원래 식으로 그 자리에서만 다시 본다
       resumeRx: r.resume ? re(r.resume, r.id, { multiline: (r.flags ?? '').includes('m'), sticky: true, nonEmpty: true }) : null,
@@ -744,8 +751,28 @@ function scan(probe, r, onMatch) {
 
 const byPos = (a, b) => a.n - b.n || a.col - b.col || a.ord - b.ord;
 
+// Project only the deck section into the usual rule compiler and output policy.
+// A broken section must never disable its parent pack in other genres.
+function deckPacks(packs, skipped) {
+  const found = packs.filter((p) => p && Object.hasOwn(p, 'deck'));
+  if (found.length !== 1) {
+    skipped.push({ code: found.length ? 'PACK_SECTION_DUP' : 'NO_PRIVATE_PACK' });
+    return [];
+  }
+  const { pack, deck } = found[0];
+  if (!isStr(deck?.version) || !Array.isArray(deck.rules) || deck.rules.length !== 5 ||
+      !Number.isSafeInteger(deck.parallel?.maxDelta) || deck.parallel.maxDelta < 0) {
+    skipped.push({ code: 'DECK_PACK_INVALID' });
+    return [];
+  }
+  const rules = [...deck.rules, deck.parallel].map((r) => ({
+    id: r?.id, re: r?.re, grade: r?.grade, reason: r?.reason, fix: r?.fix,
+  }));
+  return [{ pack, private: true, version: deck.version, rules, maxDelta: deck.parallel.maxDelta }];
+}
+
 /**
- * @param {string} text
+ * @param {string | { slide: number, shape: number|string, text: string }[]} text
  * @param {{ packs?: any[], genre?: string, detail?: 'brief'|'full', allowFull?: boolean, cap?: number, skipped?: { code: string }[] }} [o]
  * @returns {{ counts: { A: number, B: number }, hits: any[], notes: { kind: string, text: string }[], packCount: number, truncated?: boolean, incomplete?: boolean, withheld?: boolean, skipped?: { code: string }[], packs?: string[] }}
  */
@@ -760,7 +787,9 @@ export function checkProse(text, o = {}) {
   const cap = o.cap ?? HIT_CAP;
   const P = [];
   const names = new Set();
-  set.packs.forEach((raw, k) => {
+  const deck = genre === 'deck';
+  const packs = deck ? deckPacks(set.packs, skipped) : set.packs;
+  packs.forEach((raw, k) => {
     let r;
     try {
       r = compileCached(raw);
@@ -768,7 +797,7 @@ export function checkProse(text, o = {}) {
       r = { errors: [{ code: 'PACK_THROWN' }] };
     }
     if (r.errors) {
-      skipped.push({ code: 'PACK_INVALID' });
+      skipped.push({ code: deck ? 'DECK_PACK_INVALID' : 'PACK_INVALID' });
       console.error(`[check_prose] ${k + 1}번째 팩 건너뜀: 오류 ${r.errors.length}건(${[...new Set(r.errors.map((e) => e.code))].join(',')})`);
       return;
     }
@@ -806,7 +835,13 @@ export function checkProse(text, o = {}) {
     console.error(`[check_prose] ${p.ord + 1}번째로 읽은 팩이 점검 중 멈춰 뺐습니다`);
   };
 
-  const lines = String(text ?? '').split(/\r\n|\r|\n/);
+  const lines = deck ? deckLines(text) : String(text ?? '').split(/\r\n|\r|\n/);
+  const title = P.some(p => p.bodyRules.some(r => r.titleRx)) ? lines.find(l => strip(l))?.trim() : undefined;
+  const useSections = P.some(p => p.bodyRules.some(r => r.sectionRx));
+  const headings = [];
+  const occurrences = P.some(p => p.bodyRules.some(r => r.paragraphOccurrence)) ? new Map() : null;
+  const parallel = deck && P.length ? P[0].rules.at(-1) : null;
+  const trios = parallel && trioStarts(text, lines, parallel.rx, packs[0].maxDelta);
   const txt = lines.join('\n');
   // 걸림은 팩마다·등급마다 문서 앞의 것부터 상한만큼 남긴다(멈춘 팩이 칸을 차지해도 다른 팩 몫이 줄지 않게).
   // 상한의 두 배가 차면 문서 순서로 줄여 상한만 남긴다 — 한 줄에 걸림이 아주 많아도 들고 있는 수가 늘지 않는다
@@ -824,9 +859,17 @@ export function checkProse(text, o = {}) {
   const yieldOn = P.some((p) => p.yield) && P.some((p) => !p.yield);
 
   lines.forEach((line, i) => {
+    const t = strip(line);
+    if (occurrences && (!t || /^(?:[#>|]|(?:[-*+]|\d+[.)])[ \t])/u.test(t))) occurrences.clear();
     if (!line) return;
     const n = i + 1;
-    const t = strip(line);
+    if (useSections) {
+      const heading = /^(#{1,6})[ \t]+(.+)$/u.exec(t);
+      if (heading) {
+        headings.length = heading[1].length;
+        headings[headings.length - 1] = heading[2];
+      }
+    }
     let ctx;
     const ctxOf = () => (ctx ??= cpHead(t, 58));
     const held = [];
@@ -902,12 +945,20 @@ export function checkProse(text, o = {}) {
         const none = p.anyRx && probe.length <= MERGE_MAX_LINE ? !p.anyRx.test(probe) : false;
         let col;
         for (const r of none ? p.loneRules : p.bodyRules) {
+          if (r.titleRx && (!title || !r.titleRx.test(title))) continue;
+          if (r.sectionRx && !(headings.length ? headings.some(h => r.sectionRx.test(h)) : r.sectionRx.test(''))) continue;
+          if (r === parallel && !trios.has(i)) continue;
           if (!runs(r) || skip.includes(r.grade)) continue;
           scan(probe, r, (m) => {
             if (!m[0]) { flag(p, 'RULE_EMPTY_MATCH'); return; }
             if (r.ex) {
               const w = probe.slice(cpBack(probe, m.index, EXCLUDE_WINDOW), cpFwd(probe, m.index + m[0].length, EXCLUDE_WINDOW));
               if (r.ex.test(w)) return;
+            }
+            if (r.paragraphOccurrence) {
+              const count = (occurrences.get(r) ?? 0) + 1;
+              occurrences.set(r, count);
+              if (count !== r.paragraphOccurrence) return;
             }
             col ??= colMapper(probe);
             emit(p, r, m[0], col(m.index));
@@ -1010,6 +1061,10 @@ export function checkProse(text, o = {}) {
   const chosen = [...a, ...pick('B', cap - a.length)].sort((x, y) => x.n - y.n || x.col - y.col || (x.r.grade < y.r.grade ? -1 : x.r.grade > y.r.grade ? 1 : x.ord - y.ord));
   const hits = chosen.map(({ p, r, n, col, word, ctx }) => {
     const h = { line: n, col, len: cpLen(word), grade: r.grade, reason: r.reason };
+    if (deck && Array.isArray(text)) {
+      h.slide = text[n - 1].slide;
+      h.shape = text[n - 1].shape;
+    }
     if (p.full) Object.assign(h, { word: cpHead(word, 24), fix: r.fix ?? '', rule: r.id, pack: p.pack, ctx });
     else h.ref = ref(p, r.id);
     return h;

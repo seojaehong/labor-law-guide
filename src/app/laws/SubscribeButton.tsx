@@ -12,7 +12,8 @@ export default function SubscribeButton({
   laws: string[];
   rulesOnly: boolean;
   lawsOnly: boolean;
-  onDownload: () => void;
+  /** path = 구독 주소와 같은 필터·공포일 선택이 든 /laws/calendar.ics 경로 */
+  onDownload: (path: string) => void;
   toast: (m: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +62,7 @@ export default function SubscribeButton({
             <button className="lr-btn lr-btn-ghost lr-btn-sm" onClick={async () => { if (await copyRich(https)) toast('구독 주소를 복사했습니다. 캘린더 앱의 「URL로 추가」에 붙이세요'); }}>
               <ClipboardCopy size={14} /> 주소 복사
             </button>
-            <button className="lr-btn lr-btn-ghost lr-btn-sm" onClick={() => { onDownload(); setOpen(false); }}>
+            <button className="lr-btn lr-btn-ghost lr-btn-sm" onClick={() => { onDownload(path); setOpen(false); }}>
               <Download size={14} /> 파일로 한 번만 받기
             </button>
           </div>

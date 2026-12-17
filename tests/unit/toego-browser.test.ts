@@ -148,9 +148,9 @@ describe('비공개 팩을 쓰지 않는다', () => {
     expect(JSON.stringify(got)).not.toContain('decoy');
   });
 
-  it('범용 팩 정보 — 공개 사전 115항목 · 전부 B', () => {
+  it('범용 팩 정보 — 공개 사전 145항목(v1.3 115 + v1.5 30) · 전부 B', () => {
     expect(GENERIC_INFO.pack).toBe('generic');
-    expect(GENERIC_INFO.ruleCount).toBe(115);
+    expect(GENERIC_INFO.ruleCount).toBe(145);
     expect(GENERIC_INFO.grades).toEqual(['B']);
     expect(TOEGO_GENRES).toEqual(GENRES);
   });

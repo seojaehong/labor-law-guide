@@ -1,0 +1,109 @@
+import type { NewYearEdition, NewYearItem } from '@/content/laws-newyear';
+import { rateOn } from '@/content/rates';
+import { citation, headlineOf, type LawEvent, type LawIndex } from './format';
+
+export const newYearDescription = (year: number) =>
+  `${year}년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.`;
+
+function formatBasis(item: NewYearItem, events: LawEvent[]): string {
+  if (!item.basis?.length) throw new Error(item.id + ': missing basis');
+  const laws = new Map<string, string[]>();
+  for (const { event, articles } of item.basis) {
+    const source = events.find(e => e.id === event);
+    if (!source || !articles.length) throw new Error(item.id + ': invalid basis for ' + event);
+    for (const article of articles) {
+      if (!source.changes.some(change => change.article === article)) {
+        throw new Error(item.id + ': unknown article ' + article + ' in ' + event);
+      }
+    }
+    laws.set(source.law, [...(laws.get(source.law) ?? []), ...articles]);
+  }
+  const entries = [...laws];
+  return entries.map(([law, articles], i) => {
+    const label = i === 1 && law === entries[0][0] + ' 시행령' ? '같은 법 시행령' : law;
+    return label + ' ' + articles.join('·');
+  }).join(', ');
+}
+
+export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
+  const { year } = edition;
+  const warnings: string[] = [];
+  const rates = edition.rates.flatMap(({ key, format, label, note }) => {
+    const read = (y: number) => {
+      const date = `${y}-01-01`;
+      const rate = rateOn(key, date);
+      if (!rate) {
+        warnings.push(`${date} ${key} (${label}) 값이 없습니다.`);
+        return null;
+      }
+      const display = format === 'won'
+        ? `${rate.value.toLocaleString('ko-KR')}원`
+        : `${rate.value * 2 / 10_000}%`;
+      return { display, basis: rate.basis };
+    };
+    const prior = read(year - 1);
+    const previous = prior?.display ?? null;
+    const rate = read(year);
+    const current = rate?.display ?? null;
+    return previous || current ? [{ label, note, previous, current, previousBasis: prior?.basis, basis: rate?.basis }] : [];
+  });
+
+  const byId = new Map(index.events.map(e => [e.id, e]));
+  function resolve(id: string): LawEvent {
+    const event = byId.get(id);
+    if (!event) throw new Error(`/laws/${year}: unknown event ${id}`);
+    return event;
+  }
+  function within(from: string, to: string) {
+    return (id: string): LawEvent => {
+      const event = resolve(id);
+      if (event.date < from || event.date > to) throw new Error(`/laws/${year}: ${id} is outside ${from}~${to}`);
+      return event;
+    };
+  }
+  const items = edition.items.map(item => {
+    const events = item.events.map(within(`${year}0101`, `${year}1231`));
+    if (!events.length) throw new Error(`/laws/${year}: no events for ${item.id}`);
+    return { ...item, basisText: formatBasis(item, events), events, date: events[0].date };
+  }).sort(byDate);
+  const used = new Set(edition.items.flatMap(i => i.events));
+  const inYear = index.events.filter(e => e.date >= `${year}0101` && e.date <= `${year}1231`);
+  const levels = { 법률: 0, 시행령: 1, 시행규칙: 2 };
+  const others = inYear.filter(e => !used.has(e.id))
+    .sort((a, b) => levels[a.level] - levels[b.level] || byDate(a, b) || a.law.localeCompare(b.law, 'ko'))
+    .map(withHeadline);
+  const recap = edition.recap.map(within(`${year - 1}0701`, `${year - 1}1231`)).sort(byDate).map(withHeadline);
+  const counts = { items: items.length, others: others.length, total: inYear.length };
+  return { rates, items, others, recap, counts, warnings };
+}
+
+function byDate(a: { date: string }, b: { date: string }) {
+  return a.date.localeCompare(b.date);
+}
+
+function withHeadline(event: LawEvent) {
+  return { ...event, headline: headlineOf(event) };
+}
+
+export type NewYearModel = ReturnType<typeof buildNewYear>;
+
+export type NewYearCard = Omit<NewYearModel['items'][number], 'events'> & {
+  events: Pick<LawEvent, 'id' | 'law' | 'lawKind' | 'date' | 'promulgations'>[];
+};
+
+export function termsLine(terms: [string, string][]): string {
+  return `낱말 풀이: ${terms.map(([word, plain]) => `${word} — ${plain}`).join(' · ')}`;
+}
+
+export function copyNewYear(items: NewYearCard[]): string {
+  return items.map(item => [
+    item.title,
+    ...item.points.map(point => `• ${point}`),
+    `해당: ${item.who}`,
+    `할 일: ${item.action}`,
+    ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []),
+    ...(item.terms?.length ? [termsLine(item.terms)] : []),
+    '근거 조문: ' + item.basisText,
+    ...item.events.map(e => citation(e.law, e.promulgations[0], e.date, e.lawKind)),
+  ].join('\n')).join('\n\n');
+}

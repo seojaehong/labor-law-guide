@@ -1,6 +1,7 @@
 // 퇴고 가벼운 실행 파일 — dist/toego.mjs 로 묶인다(build.mjs).
 //   node dist/toego.mjs <인자.json>      → 문체(check_prose) + 공개 규범(check_norms) (+ 키를 주면 의미범주(check_semantic)·AI 수사(check_rhetoric)) 결과 JSON 을 stdout 에
 //   node dist/toego.mjs -                → 인자를 표준 입력에서 읽는다(문서 글이 파일로 남지 않게 — 발송 게이트는 이것을 쓴다)
+//   node dist/toego.mjs --deck <file.pptx>  → check text frames by slide, shape and paragraph
 // 발송 게이트가 문서마다 부른다. dist/server.mjs 는 모든 묶음의 의존성을 읽어 뜨는 데 2초가 넘어서,
 // 퇴고 점검에 필요한 것(lib/prose·common)만 묶어 따로 낸다. 판정 함수는 MCP 도구와 같은 lib/prose/toego.mjs 다.
 // 종료 코드 1 은 「점검 불완전」이다 — 발송 게이트는 rc 가 아니라 응답의 검사별 ok·incomplete 로 판정한다.
@@ -12,7 +13,7 @@
 // 끝낼 때 process.exit 를 부르지 않는다 — 표준 출력이 파이프면 쓰기가 끝나기 전에 끊길 수 있다(exitCode 만 정한다).
 import fs from 'node:fs';
 import { text } from './lib/common.mjs';
-import { runToego } from './lib/prose/toego.mjs';
+import { runToego, runToegoPptx } from './lib/prose/toego.mjs';
 
 const fail = (msg) => {
   console.error(msg);
@@ -28,7 +29,9 @@ async function readInput(file) {
 
 async function main() {
   // 판 정보는 옆 build-info.json(toegoSha256)에 있다 — 버전 문자열을 따로 두지 않는다
-  const file = process.argv[2];
+  const deck = process.argv[2] === '--deck';
+  const file = process.argv[deck ? 3 : 2];
+  if (deck && !file) return fail('사용: node toego.mjs --deck <file.pptx | ->');
   if (!file) return fail('사용: node toego.mjs <인자.json | ->   (- = 표준 입력)');
   const where = file === '-' ? '표준 입력' : file;
   let buf;
@@ -36,6 +39,12 @@ async function main() {
     buf = await readInput(file);
   } catch (e) {
     return fail(`인자를 읽지 못했습니다: ${where} (${e?.code || 'read error'})`);
+  }
+  if (deck) {
+    const result = await runToegoPptx(buf);
+    process.stdout.write(`${text(result).content[0].text}\n`);
+    process.exitCode = result.ok ? 0 : 1;
+    return;
   }
   let raw;
   try {
