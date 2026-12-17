@@ -107,7 +107,12 @@ function installDesign(zip: JSZip, types: Element, source: Source, warnings: str
   install(source.themePath, theme, source.themeXml, 'theme');
 }
 
-async function connectSlides(zip: JSZip, doc: Element, layout: string) {
+// The notes master needs a theme part of its own: PowerPoint rejects the package as damaged when
+// it shares the slide master's theme (pptxgenjs shares one, and this graft writes notesMasterIdLst
+// in its schema position, where PowerPoint does load it).
+const notesTheme = 'ppt/theme/theme2.xml';
+
+async function connectSlides(zip: JSZip, doc: Element, layout: string, types: Element) {
   const rels = await xml(zip, relPath(presentation), 'Relationships');
   rels.children = rels.children.filter(r => !['slideMaster', 'theme'].includes(relType(r)));
   const masterId = addRel(rels, 'slideMaster', 'slideMasters/slideMaster1.xml');
@@ -133,8 +138,12 @@ async function connectSlides(zip: JSZip, doc: Element, layout: string) {
     const file = relPath(resolve(presentation, r));
     if (!zip.file(file)) continue;
     const links = await xml(zip, file, 'Relationships');
-    for (const link of links.children) if (relType(link) === 'theme') link.attrs.Target = '../theme/theme1.xml';
+    for (const link of links.children) if (relType(link) === 'theme') link.attrs.Target = notesTheme.replace('ppt/', '../');
     zip.file(file, serialize(links));
+  }
+  if (notes.children.length) {
+    zip.file(notesTheme, await zip.file(theme)!.async('uint8array'));
+    types.children.push(element('Override', { PartName: '/' + notesTheme, ContentType: mime + 'theme+xml' }));
   }
   const handouts = child(doc, 'handoutMasterIdLst');
   doc.children = [masters, ...(notes.children.length ? [notes] : []), ...(handouts ? [handouts] : []), slides,
@@ -189,8 +198,8 @@ export async function applyTemplate(deckBytes: Uint8Array, templateBytes: Uint8A
     }
   }
   installDesign(zip, types, source, warnings, index);
+  await connectSlides(zip, doc, layoutPath(index), types);
   zip.file(typesPath, serialize(types));
-  await connectSlides(zip, doc, layoutPath(index));
   await neutralize(zip);
   zip.forEach((_, file) => { file.date = new Date(stamp); });
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });

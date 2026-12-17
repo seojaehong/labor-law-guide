@@ -211,6 +211,20 @@ it('grafts only the brand, preserves our text and notes, and produces stable pac
   await checkPackage(await JSZip.loadAsync((await applyTemplate(our, donor, { layout: 'Heading' })).bytes), 'Heading');
 });
 
+// PowerPoint refuses a package whose notes master and slide master point at the same theme part
+// once notesMasterIdLst sits in its schema position (before sldIdLst) — found opening a real download.
+it('gives the notes master its own theme part so PowerPoint can open the package', async () => {
+  const z = await JSZip.loadAsync((await applyTemplate(await deck(), await pack(await fixture()))).bytes);
+  const themeOf = async (rels: string) => (await xml(z, rels)).match(/\/theme" Target="\.\.\/theme\/([^"]+)"/)![1];
+  const slideTheme = await themeOf('ppt/slideMasters/_rels/slideMaster1.xml.rels');
+  const notesTheme = await themeOf('ppt/notesMasters/_rels/notesMaster1.xml.rels');
+  expect(notesTheme).not.toBe(slideTheme);
+  expect(z.file('ppt/theme/' + notesTheme)).not.toBeNull();
+  expect(await xml(z, '[Content_Types].xml')).toContain('PartName="/ppt/theme/' + notesTheme + '" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"');
+  const pres = await xml(z, 'ppt/presentation.xml');
+  expect(pres.indexOf('<p:notesMasterIdLst>')).toBeLessThan(pres.indexOf('<p:sldIdLst>'));
+});
+
 it('returns the exact input for a different page size', async () => {
   const our = await deck();
   const result = await applyTemplate(our, await pack(await fixture(false)));
