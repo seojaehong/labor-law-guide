@@ -467,6 +467,7 @@ export function validatePack(pack) {
     if (r.once !== undefined && (r.scope !== 'quote' || typeof r.once !== 'boolean')) bad('RULE_ONCE', id);
     // i 플래그는 받지 않는다 — 파이썬 re.I 와 JS 의 유니코드 대소문자 대응이 다르다(K·ſ·İ·ı)
     if (r.flags !== undefined && !(typeof r.flags === 'string' && /^m?$/.test(r.flags))) bad('RULE_FLAGS', id);
+    if (r.paragraphOccurrence !== undefined && (r.scope || !Number.isInteger(r.paragraphOccurrence) || r.paragraphOccurrence < 2)) bad('RULE_PARAGRAPH', id);
     if (r.title !== undefined && (!isStr(r.title) || r.scope)) bad('RULE_TITLE', id);
     if (r.section !== undefined && (!isStr(r.section) || r.scope)) bad('RULE_SECTION', id);
     if (r.exclude !== undefined && !isStr(r.exclude)) bad('RULE_EXCLUDE', id);
@@ -552,6 +553,7 @@ export function compilePack(pack) {
       genres: r.genres,
       skipGenres: r.skipGenres,
       rx: re(r.re, r.id, { multiline: (r.flags ?? '').includes('m'), global: !r.once, nonEmpty: true }),
+      paragraphOccurrence: r.paragraphOccurrence,
       titleRx: r.title ? re(r.title, r.id) : null,
       sectionRx: r.section ? re(r.section, r.id) : null,
       ex: r.exclude ? re(r.exclude, r.id) : null,
@@ -837,6 +839,7 @@ export function checkProse(text, o = {}) {
   const title = P.some(p => p.bodyRules.some(r => r.titleRx)) ? lines.find(l => strip(l))?.trim() : undefined;
   const useSections = P.some(p => p.bodyRules.some(r => r.sectionRx));
   const headings = [];
+  const occurrences = P.some(p => p.bodyRules.some(r => r.paragraphOccurrence)) ? new Map() : null;
   const parallel = deck && P.length ? P[0].rules.at(-1) : null;
   const trios = parallel && trioStarts(text, lines, parallel.rx, packs[0].maxDelta);
   const txt = lines.join('\n');
@@ -856,9 +859,10 @@ export function checkProse(text, o = {}) {
   const yieldOn = P.some((p) => p.yield) && P.some((p) => !p.yield);
 
   lines.forEach((line, i) => {
+    const t = strip(line);
+    if (occurrences && (!t || /^(?:[#>|]|(?:[-*+]|\d+[.)])[ \t])/u.test(t))) occurrences.clear();
     if (!line) return;
     const n = i + 1;
-    const t = strip(line);
     if (useSections) {
       const heading = /^(#{1,6})[ \t]+(.+)$/u.exec(t);
       if (heading) {
@@ -950,6 +954,11 @@ export function checkProse(text, o = {}) {
             if (r.ex) {
               const w = probe.slice(cpBack(probe, m.index, EXCLUDE_WINDOW), cpFwd(probe, m.index + m[0].length, EXCLUDE_WINDOW));
               if (r.ex.test(w)) return;
+            }
+            if (r.paragraphOccurrence) {
+              const count = (occurrences.get(r) ?? 0) + 1;
+              occurrences.set(r, count);
+              if (count !== r.paragraphOccurrence) return;
             }
             col ??= colMapper(probe);
             emit(p, r, m[0], col(m.index));

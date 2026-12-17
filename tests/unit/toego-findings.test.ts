@@ -77,3 +77,15 @@ it('#37 requires a disciplinary title before suggesting a role change', () => {
   expect(prose('징계 여부를 검토함.\n피신고인이 출석함.')).toEqual([]);
   expect(prose('피신고인은 징계를 받음.')).toEqual([]);
 });
+
+it('#39 warns once at the second standalone marker per paragraph', () => {
+  const text = [
+    '다만 첫째다. 다만 둘째다. 다만 셋째다.', '',
+    '다만 첫째다.', '다만, 둘째다.', '   ',
+    '다만 하나다.', '', '다만 하나다. 하다만 일이다. 다만큼.',
+    '- 다만 하나다.', '- 다만 하나다.',
+  ].join('\r\n');
+  expect(prose(text)).toMatchObject([
+    { line: 1, word: '다만', grade: 'B' }, { line: 4, word: '다만', grade: 'B' },
+  ]);
+});
