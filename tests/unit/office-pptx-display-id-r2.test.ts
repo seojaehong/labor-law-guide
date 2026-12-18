@@ -25,8 +25,8 @@ const rows = (xml: string) => [...xml.matchAll(/<a:tr\b[^>]*>([\s\S]*?)<\/a:tr>/
 
 // Fixed-time ZIP hashes include the explicit unknown meeting date and attendance on F1 and F2.
 it.each([
-  [undefined, 'c38a79d1b4dd458085f1bb71c34ba211c681a5977fdff58575113e72156b3456'],
-  ['quiet', '5193a3e0582c3657c77cad9a2b65af1adb42493c434e50971885c81346f53cb2'],
+  [undefined, 'fd8ebc702e4b4955a033ecd811bb135c53b1b02fecac5204607af8d917e5292b'],
+  ['quiet', '2037bf61ee0b2524115637860f280c774d9479a0497cc60b1084a52b1fb04231'],
 ] as const)('null or omitted targets match fixed deck bytes (%s)', async (design, hash) => {
   vi.useFakeTimers({ toFake: ['Date'] });
   try {

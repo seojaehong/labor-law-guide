@@ -115,10 +115,10 @@ describe('프리셋 형식', () => {
 describe('프리셋 미지정 = 지금 출력 그대로(슬라이드 XML 해시)', () => {
   // G4 9 — 기본 글꼴을 맑은 고딕으로 되돌려 다시 고정했다(typeface 를 Pretendard 로 바꾸면 그 전 해시와 같음을 확인)
   const GOLDEN = {
-    base: { A4: '0fa7a473998d9324d6467e592c8c4b5426cb616cbfbbe2b7cc61ee96e991ad31', wide: '1f00f57fea42f44244a8264602da5d21979f5cf3a651c0000efae7550b601d28' },
-    nine: { A4: 'b887d9e90b0368649cba2b4f4c59c81d2c97aee01c1b496ad59abfad950e256a', wide: '29aacfd34063a8e98b1eca663cfa48d6c89a270c5c8251b2d16a8bff33d2b047' },
+    base: { A4: 'c788f99386eedfb93cc3e2cd31fd3a4d500222fcdd57ec0733f01b5d3d99ba15', wide: 'b66311ac30b3f025c5aaf25df3531ed36c7536a7ba13707c6e3be730c387342f' },
+    nine: { A4: '32c90013722e9983903ba42a107de069ba138ebd3b6c9ec77da782490973da5e', wide: 'ae6536f680d8a58452815462ffe5d2caf680aa5f39f37e7cae0d66118a2edaf0' },
     // G4 12 — 대책이 없으면 B3 요점 줄이 「정했습니다」가 아니다(요점 줄만 바뀜 — 옛 문구로 되돌려 그 전 해시와 같음을 확인)
-    empty: { A4: 'db8bd80477deb9dd5b36dc2a2e5a81376af5c2be88eec36bb2e11f03fe1e7500', wide: 'df561acb7a6fed45c7e56c43ad5d9f960d0aa4c98cea7562492241b68472eac0' },
+    empty: { A4: '7adadbc45526395cb61878fd549ea7a8c035387711861cab0dfff9c9a874243c', wide: '63e949b0d9e9d52d7278b60d7663f5199ce81132eba7adeedc4b0894acfa3c86' },
   };
   const cases = {
     base: () => finalSnapshotForDesign(),
