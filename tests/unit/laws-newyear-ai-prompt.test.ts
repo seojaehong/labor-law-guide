@@ -58,7 +58,7 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 9784, notice: 9628, education: 9613, checklist: 9660 }[id] * 1.05);
+    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 10133, education: 10113, checklist: 10255 }[id] * 1.05);
   });
 
   it('keeps checklist and employee notice rules specific to the chosen file', () => {
@@ -122,4 +122,23 @@ describe.each(ids)('%s prompt', id => {
     if (id === 'education') expect(text).toContain('장마다 제목·핵심 3줄·발표 메모');
     expect(text).not.toMatch(/ppt|powerpoint|슬라이드|파워포인트|사용자 안내/i);
   });
+});
+
+// 261218 AI 3사 재시험 — 2개 사가 전 사업주 대상 항목을 「확인 필요」로, 1개 사가 열을 더 만들고 전년 근거를 빠뜨렸다
+describe.each(ids)('%s prompt — 3사 재시험 반영', id => {
+  const rules = buildNewYearAiPrompt(id, source).split('■ 바뀌는 숫자')[0];
+  it('treats all-employer items and changing numbers as 해당 even without company info', () => {
+    expect(rules).toMatch(/회사 정보가 비어 있어도.*모든 사업주.*「해당」/);
+    expect(rules).toMatch(/「바뀌는 숫자」.*모든 사업주.*「해당」/);
+  });
+  it('asks for both years of basis and a single expert-check note', () => {
+    expect(rules).toMatch(/「바뀌는 숫자」.*전년.*올해 근거.*모두/);
+    expect(rules).toMatch(/전문가 확인 권고는.*머리말에 한 번만/);
+  });
+});
+
+it('splits checklist rows per duty and forbids extra columns', () => {
+  const text = buildNewYearAiPrompt('checklist', source);
+  expect(text).toMatch(/의무가 둘 이상.*의무마다 행/);
+  expect(text).toMatch(/열은 여기 적은 것만.*같은 칸에 줄을 바꿔/);
 });
