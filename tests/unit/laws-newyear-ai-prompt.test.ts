@@ -142,3 +142,10 @@ it('splits checklist rows per duty and forbids extra columns', () => {
   expect(text).toMatch(/의무가 둘 이상.*의무마다 행/);
   expect(text).toMatch(/열은 여기 적은 것만.*같은 칸에 줄을 바꿔/);
 });
+
+it('keeps penalty brackets in one row and puts start date in the applicability column', () => {
+  const text = buildNewYearAiPrompt('checklist', source);
+  expect(text).toMatch(/과태료 구간은 한 행에 모으세요/);
+  expect(text).toMatch(/적용 시작일은 「적용 여부」 칸에/);
+  expect(text).not.toMatch(/[.。]「/);
+});
