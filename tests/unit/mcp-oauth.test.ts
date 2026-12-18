@@ -74,6 +74,9 @@ describe('등록·인가', () => {
     expect(checkAuthorize(cfg, { ...base, scope: 'admin' })).toHaveProperty('redirectError');
     expect(checkAuthorize(cfg, { ...base, resource: 'https://other.example/mcp' })).toHaveProperty('redirectError');
     expect(checkAuthorize(cfg, { ...base, resource: 'https://yellowenvelope.kr/api/mcp/files' })).toHaveProperty('ok');
+    // 상위 진입점 보기(?view=hub)로 연결한 주소는 같은 자원 — 다른 질의는 여전히 거절
+    expect(checkAuthorize(cfg, { ...base, resource: 'https://yellowenvelope.kr/api/mcp/files?view=hub' })).toMatchObject({ ok: { resource: 'https://yellowenvelope.kr/api/mcp/files' } });
+    expect(checkAuthorize(cfg, { ...base, resource: 'https://yellowenvelope.kr/api/mcp/files?view=other' })).toHaveProperty('redirectError');
   });
   it('허용 이메일·도메인만', () => {
     expect(emailAllowed(cfg, 'NOSA@example.kr')).toBe(true);

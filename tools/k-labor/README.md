@@ -32,6 +32,10 @@ https://yellowenvelope.kr/api/mcp/mcp
 - **Claude Code** — `claude mcp add --transport http k-labor https://yellowenvelope.kr/api/mcp/mcp`
 - 원격판에는 이 PC 의 파일을 읽거나 쓰지 않고 이름·주민등록번호 칸이 없는 도구만 있습니다: 계산기(`calc`, 육아기 단축 급여 제외)·`leave`·`tax`·`duties`·근로계약서 설계·점검·노사협의회 확인 두 가지·서식 목록·오피스 문서(base64). 4대보험 신고서·취업규칙 점검·파일을 쓰는 도구는 아래 PC 설치판에서 씁니다.
 - 입력은 서버로 전송되지만 저장하지 않습니다.
+- **도구가 많아 토큰이 부담되면** `https://yellowenvelope.kr/api/mcp/hub` (로그인 문서 도구는 `…/api/mcp/files?view=hub`)로 연결합니다. 공개 도구 37개가 진입점 3개로 묶여 도구 목록이 약 10분의 1로 줄어듭니다. 예전 도구 이름으로 불러도 그대로 돕니다.
+  - `labor_calc` 급여·퇴직·연차·세금 계산 · `labor_check` 근로계약·근로자성·사업장 규모·노사협의회 점검 · `labor_office` 서식 목록과 엑셀·워드·파워포인트
+  - 부르는 법: `{ "tool": "check_min_wage", "args": { "unit": "hour", "amount": 10500 } }`. `args` 를 빼면 그 도구의 입력 칸 설명을 돌려줍니다.
+  - 문서 작업대 도구(`doc_*`)는 대화 안 뷰어 때문에 묶지 않고 그대로 둡니다.
 
 ---
 
