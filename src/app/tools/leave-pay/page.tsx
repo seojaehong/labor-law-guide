@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToolShell from '@/components/tool/ToolShell';
+import { LEAVE_PAY_FAQ } from '@/content/tool-faq';
 import LeavePayClient from './LeavePayClient';
 
 export const metadata: Metadata = publicMetadata({
@@ -24,6 +25,7 @@ export const metadata: Metadata = publicMetadata({
 export default function LeavePayPage() {
   return (
     <ToolShell
+      faq={LEAVE_PAY_FAQ}
       title="연차수당 계산기"
       lead="남은 연차와 임금을 넣으면 미사용 연차수당을 계산하고, 회사가 지급한 금액이 있으면 차이를 보여줍니다."
       basis={[
