@@ -74,6 +74,7 @@ export interface ToegoResult {
 
 export const TOEGO_GENRES: ToegoGenre[];
 export const GENERIC_INFO: { pack: string; version: string; ruleCount: number; grades: string[] };
+export const LEGAL_AI_INFO: { pack: string; version: string; ruleCount: number };
 export function runToegoBrowser(raw: { text: string; genre?: ToegoGenre }): ToegoResult;
 export function reviewPrivacyStop(text: string): ToegoResult | undefined;
 export function checkRewrite(before: string, after: string, options?: { genre?: ToegoGenre }): Pick<ToegoResult, 'ok' | 'error' | 'rrnLines' | 'comparison'>;

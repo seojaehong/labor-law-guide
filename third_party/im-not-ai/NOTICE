@@ -31,5 +31,12 @@ Used in: tests/fixtures/prose/imnotai-lexicon-examples.json
   The synthetic example sentences of the same 115 entries (test_positive,
   test_negative, test_detect_neg), copied unchanged as test fixtures.
 
+Used in: tools/k-labor/lib/prose/legal-ai-pack.json (2026-12-19)
+  The antithesis surface regex of skills/humanize-korean/references/metrics_v2.py
+  (_ANTITHESIS_RE) is copied unchanged as density entry kl-D-antithesis. The structural
+  notes (sentence-length and paragraph-length uniformity, paragraphs opening with
+  enumeration or connective markers, enumeration and em-dash density) follow the idea of
+  the upstream structure and rhythm categories; their code and thresholds are ours.
+
 No code from im-not-ai is copied; the rule runner (tools/k-labor/lib/prose/check.mjs) is new.
 The packaged npm release carries the same notice in tools/k-labor/THIRD_PARTY_NOTICES.md.

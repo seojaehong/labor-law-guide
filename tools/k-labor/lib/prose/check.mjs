@@ -1,6 +1,8 @@
 // 퇴고 — 문서 문체 점검(결정론). 규칙·검출식·기준값은 코드가 아니라 「팩」(JSON)에 있다.
 //   · 범용 팩 = 이 폴더 generic-pack.json(im-not-ai lexicon 유래, MIT — THIRD_PARTY_NOTICES.md). yield: true —
 //     같은 줄에서 다른 팩의 걸림 하나가 범용 걸림을 감싸거나 같은 칸에서 시작하면 범용 걸림은 싣지도 세지도 않는다
+//   · 법률 글 AI 팩 = 이 폴더 legal-ai-pack.json(k-labor 가 쓴 법률·보고서 글 AI 관용구·줄표·구조 알림, 2026-12-19). 범용 팩처럼
+//     물러선다(yield: true) — 비공개 팩이 같은 자리를 잡으면 싣지 않는다. 묶음(group) 걸림이 문턱(escalate)을 넘으면 그 묶음 걸림을 A 로 올린다
 //   · 그 밖의 팩 = env PROSE_PACK_DIR(절대 경로)의 *.json. 저장소에 두지 않는 팩은 이 길로만 읽는다.
 // ★ 출력 정책 — 공개 팩은 걸린 글자·고칠 말·규칙 id 까지(full) 낸다. 비공개 팩(private: true, 그리고 PROSE_PACK_DIR 에서 읽은
 //   팩 중 private: false 라고 적지 않은 것)은 줄·칸·길이·등급·짧은 사유·응답별 참조값만(brief) 내고,
@@ -14,9 +16,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import GENERIC from './generic-pack.json';
+import LEGAL_AI from './legal-ai-pack.json';
 import { deckLines, trioStarts } from './deck.mjs';
 
 export const GENERIC_PACK = GENERIC;
+export const LEGAL_AI_PACK = LEGAL_AI;
+/** 저장소에 묶어 둔 공개 팩(순서대로 싣는다) */
+export const BUILTIN_PACKS = Object.freeze([GENERIC, LEGAL_AI]);
 export const GENRES = ['legal', 'consulting', 'lecture', 'general'];
 // 다른 이름으로 부르는 장르(공문 = general)
 export const GENRE_ALIAS = { official: 'general' };
@@ -471,6 +477,7 @@ export function validatePack(pack) {
     if (r.title !== undefined && (!isStr(r.title) || r.scope)) bad('RULE_TITLE', id);
     if (r.section !== undefined && (!isStr(r.section) || r.scope)) bad('RULE_SECTION', id);
     if (r.exclude !== undefined && !isStr(r.exclude)) bad('RULE_EXCLUDE', id);
+    if (r.group !== undefined && !(isStr(r.group) && r.scope === undefined)) bad('RULE_GROUP', id);
     if (r.resume !== undefined && !(isStr(r.resume) && r.scope === undefined)) bad('RULE_RESUME', id);
     if (!isGenres(r.genres)) bad('RULE_GENRES', id);
     // 끌 장르 — 장르 이름과 다른 이름(official)을 받는다
@@ -493,6 +500,8 @@ export function validatePack(pack) {
     if (!isStr(d?.brief) || !optStr(d?.reason)) bad('DENSITY_BRIEF', id);
     if (!isGenres(d?.genres)) bad('DENSITY_GENRES', id);
   }
+  // 묶음 올리기 — 같은 묶음(group) 걸림이 min 번 이상이면 그 묶음 걸림을 모두 A 로 본다
+  if (pack.escalate !== undefined && !(Array.isArray(pack.escalate) && pack.escalate.every((e) => e && isStr(e.group) && Number.isInteger(e.min) && e.min >= 2 && isStr(e.brief) && optStr(e.msg) && isGenres(e.genres)))) bad('ESCALATE');
   if (pack.table !== undefined) {
     const t = pack.table;
     // 표 인용부호는 BMP 글자만(줄을 UTF-16 단위로 훑는다)
@@ -511,6 +520,12 @@ export function validatePack(pack) {
   if (ck.sentences !== undefined) {
     const S = ck.sentences;
     if (!(S && isStr(S.end) && ['minSents', 'minChars', 'maxLen', 'ratio', 'run', 'tail'].every((k) => isNum(S[k])) && isStr(S.briefLong) && isStr(S.briefRun) && optStr(S.msgLong) && optStr(S.msgRun) && isGenres(S.genres))) bad('CHECK_SENTENCES');
+  }
+  if (ck.structure !== undefined) {
+    const T = ck.structure;
+    const okPart = (x, keys) => x === undefined || (x && keys.every((k) => isNum(x[k])) && isStr(x.brief) && optStr(x.msg));
+    if (!(T && isGenres(T.genres) && okPart(T.rhythm, ['minSents', 'cvMax']) && okPart(T.paras, ['minParas', 'minChars', 'cvMax'])
+      && okPart(T.openers, ['minParas', 'minChars', 'ratio']) && (T.openers === undefined || isStr(T.openers.re)))) bad('CHECK_STRUCTURE');
   }
   return errs;
 }
@@ -540,6 +555,7 @@ export function compilePack(pack) {
     yield: pack.yield,
     table: pack.table,
     freq: pack.freq,
+    escalate: pack.escalate ?? [],
     checks: ck,
     rules: (pack.rules ?? []).map((r) => ({
       id: r.id,
@@ -552,6 +568,7 @@ export function compilePack(pack) {
       once: r.once,
       genres: r.genres,
       skipGenres: r.skipGenres,
+      group: r.group,
       rx: re(r.re, r.id, { multiline: (r.flags ?? '').includes('m'), global: !r.once, nonEmpty: true }),
       paragraphOccurrence: r.paragraphOccurrence,
       titleRx: r.title ? re(r.title, r.id) : null,
@@ -588,6 +605,7 @@ export function compilePack(pack) {
   if (ck.heads) c.headLineRx = re(ck.heads.line, 'checks.heads', { sticky: true });
   if (ck.heads?.collapseWs) c.headLineRxD = re(ck.heads.line, 'checks.heads', { sticky: true, indices: true });
   if (ck.heads) c.headBadRx = re(ck.heads.re, 'checks.heads');
+  if (ck.structure?.openers) c.openerRx = re(ck.structure.openers.re, 'checks.structure', { sticky: true, nonEmpty: true });
   if (pack.table) c.tableOpen = new Set([...pack.table.open]);
   if (pack.table) c.tableClose = new Set([...pack.table.close]);
   return errors.length ? { errors } : { pack: c };
@@ -606,8 +624,10 @@ function deepFreeze(x) {
   }
   return x;
 }
-deepFreeze(GENERIC);
-OWNED.add(GENERIC);
+for (const b of [GENERIC, LEGAL_AI]) {
+  deepFreeze(b);
+  OWNED.add(b);
+}
 
 // JSON objects compare by fields, arrays by their ordered elements.
 function sameJson(a, b) {
@@ -622,7 +642,7 @@ function readPackFile(file) {
   const hit = FILE_CACHE.get(file);
   if (hit && hit.buf.equals(buf)) return hit.obj;
   let obj = JSON.parse(buf.toString('utf8').replace(/^﻿/, ''));
-  if (obj?.pack === GENERIC_PACK.pack && sameJson(GENERIC_PACK, obj)) obj = GENERIC_PACK;
+  for (const b of BUILTIN_PACKS) if (obj?.pack === b.pack && sameJson(b, obj)) obj = b;
   if (obj && typeof obj === 'object') {
     deepFreeze(obj);
     OWNED.add(obj);
@@ -643,7 +663,7 @@ function compileCached(raw) {
  * @returns {{ packs: any[], skipped: { code: string }[] }}
  */
 export function loadPackSet({ dir = process.env.PROSE_PACK_DIR } = {}) {
-  const packs = [GENERIC_PACK];
+  const packs = [...BUILTIN_PACKS];
   const skipped = [];
   if (!dir) return { packs, skipped };
   if (!path.isAbsolute(dir)) {
@@ -667,8 +687,8 @@ export function loadPackSet({ dir = process.env.PROSE_PACK_DIR } = {}) {
   names.forEach((f, k) => {
     try {
       const p = readPackFile(path.join(dir, f));
-      if (p === GENERIC_PACK) return;
-      if (p?.pack === GENERIC_PACK.pack) {
+      if (BUILTIN_PACKS.includes(p)) return;
+      if (BUILTIN_PACKS.some((b) => p?.pack === b.pack)) {
         skipped.push({ code: 'PACK_DUP' });
         console.error(`[check_prose] ${k + 1}번째 팩 건너뜀: 내장 팩과 이름이 겹칩니다`);
         return;
@@ -715,6 +735,69 @@ function maskQuotes(line, open, close) {
     } else i++;
   }
   return from ? out + line.slice(from) : line;
+}
+
+// ── 구조 알림(문장 길이 고름·문단 길이 고름·문단 첫머리 표지) — im-not-ai 의 구조·리듬 범주(문장 리듬, 나열·접속 표지)를
+//   참고해 k-labor 가 새로 쓴 결정론 지표다. 문턱은 팩(checks.structure)에서 읽는다. 표·제목 줄은 세지 않는다
+const cvOf = (xs) => {
+  const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+  if (!m || xs.length < 2) return Infinity;
+  const v = xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1);
+  return Math.sqrt(v) / m;
+};
+const STRUCT_SKIP = /^(?:[|#]|[-*+][ \t]|\d+[.)][ \t]|[가-하][.)][ \t]|\(\d+\)|[①-⑳])/u;
+/** 빈 줄로 나눈 문단(빈 줄이 없는 글은 줄 하나를 문단으로). 표·제목·목록 머리 줄은 뺀다 */
+function paragraphsOf(text) {
+  const rows = text.split('\n');
+  const blank = rows.some((l, i) => i > 0 && !strip(l) && strip(rows[i - 1]));
+  const out = [];
+  let cur = [];
+  const close = () => { if (cur.length) out.push(cur.join(' ')); cur = []; };
+  for (const l of rows) {
+    const t = strip(l);
+    if (!t) { close(); continue; }
+    if (t.startsWith('|') || t.startsWith('#')) { close(); continue; }
+    if (!blank) { out.push(t); continue; }
+    cur.push(t);
+  }
+  close();
+  return out;
+}
+function structureNotes(p, T, body, note) {
+  const paras = paragraphsOf(body);
+  if (T.rhythm) {
+    const R = T.rhythm;
+    const sents = [];
+    for (const para of paras) {
+      if (STRUCT_SKIP.test(para)) continue;
+      for (const s of para.split(/(?<=[.?!])\s+/u)) {
+        const n = nonWsLen(s);
+        if (n > 5 && /[.?!]$/u.test(s)) sents.push(n);
+      }
+    }
+    if (sents.length >= R.minSents) {
+      const cv = cvOf(sents);
+      if (cv < R.cvMax) note('structure.rhythm', pyfmt(R.msg ?? '%d %.2f', [sents.length, cv]), `${R.brief} ${sents.length}문장`);
+    }
+  }
+  const long = (min) => paras.filter((x) => nonWsLen(x) >= min && !STRUCT_SKIP.test(x));
+  if (T.paras) {
+    const Q = T.paras;
+    const ps = long(Q.minChars).map(nonWsLen);
+    if (ps.length >= Q.minParas) {
+      const cv = cvOf(ps);
+      if (cv < Q.cvMax) note('structure.paras', pyfmt(Q.msg ?? '%d %.2f', [ps.length, cv]), `${Q.brief} ${ps.length}문단`);
+    }
+  }
+  if (T.openers && p.openerRx) {
+    const O = T.openers;
+    const ps = long(O.minChars);
+    if (ps.length >= O.minParas) {
+      let k = 0;
+      for (const x of ps) { p.openerRx.lastIndex = 0; if (p.openerRx.test(x)) k++; }
+      if (k / ps.length >= O.ratio) note('structure.openers', pyfmt(O.msg ?? '%d %d', [k, ps.length]), `${O.brief} ${k}/${ps.length}`);
+    }
+  }
 }
 
 /** 파이썬 re.findall(r"[^.]*?<end>\.", flat) 와 같은 문장 목록 — 마침표로 자른 조각이 end 로 끝나면 문장 */
@@ -810,7 +893,7 @@ export function checkProse(text, o = {}) {
     // 공개 여부는 컴파일한 그 팩에서 읽는다(규칙과 공개 설정이 같은 시점의 값)
     const priv = r.pack.private === true || (FROM_DIR.has(raw) && r.pack.private !== false);
     const canFull = !priv || allowFull;
-    P.push({ ...r.pack, full: o.detail !== 'brief' && canFull, held: o.detail === 'full' && !canFull, cnt: { A: 0, B: 0 }, got: { A: [], B: [] }, dead: false, ord: P.length });
+    P.push({ ...r.pack, full: o.detail !== 'brief' && canFull, held: o.detail === 'full' && !canFull, cnt: { A: 0, B: 0 }, got: { A: [], B: [] }, groups: new Map(), groupB: new Map(), dead: false, ord: P.length });
   });
   // 참조값 소금은 brief 걸림이 처음 나올 때 만든다
   let salt;
@@ -848,6 +931,10 @@ export function checkProse(text, o = {}) {
   let seq = 0;
   const push = (p, r, n, word, col, ctxOf) => {
     p.cnt[r.grade]++;
+    if (r.group) {
+      p.groups.set(r.group, (p.groups.get(r.group) ?? 0) + 1);
+      if (r.grade === 'B') p.groupB.set(r.group, (p.groupB.get(r.group) ?? 0) + 1);
+    }
     const arr = p.got[r.grade];
     arr.push({ p, r, n, col, ord: seq++, word, ctx: p.full ? ctxOf() : undefined });
     if (arr.length >= 2 * cap) { arr.sort(byPos); arr.length = cap; }
@@ -971,8 +1058,28 @@ export function checkProse(text, o = {}) {
     flush();
   });
 
+  // ── 묶음 올리기 — 묶음 걸림 수가 문턱 이상이면 그 묶음의 B 걸림을 A 로 옮긴다(세는 수도 함께). 알림 한 줄을 남긴다
+  const raised = [];
+  for (const p of P) {
+    if (p.dead) continue;
+    for (const e of p.escalate) {
+      const c = p.groups.get(e.group) ?? 0;
+      if (!inGenre(e, genre) || c < e.min) continue;
+      // B 로 센 묶음 걸림만 옮긴다(상한으로 잘린 걸림도 세는 수에는 들어 있다)
+      const nB = p.groupB.get(e.group) ?? 0;
+      const moved = p.got.B.filter((x) => x.r.group === e.group);
+      p.cnt.B -= nB;
+      p.cnt.A += nB;
+      p.got.B = p.got.B.filter((x) => x.r.group !== e.group);
+      for (const x of moved) { x.g = 'A'; p.got.A.push(x); }
+      if (p.got.A.length >= 2 * cap) { p.got.A.sort(byPos); p.got.A.length = cap; }
+      raised.push([p, pyfmt(e.msg ?? '%d', [c]), `${e.brief} ${c}회`]);
+    }
+  }
+
   // ── 알림(빈도·밀도·발언 인용·제목·문장) — 검출식·기준값은 팩에서 읽는다
   const notes = [];
+  for (const [p, full, brief] of raised) notes.push({ kind: 'escalate', text: p.full ? full : brief });
   let body;
   let nch;
   const bodyText = () => (body ??= txt.split('\n').filter((l) => !startsWithAny(lstrip(l), BODY_SKIP)).join('\n'));
@@ -1046,6 +1153,7 @@ export function checkProse(text, o = {}) {
           if (runs) note('sentences.run', pyfmt(S.msgRun ?? '%d', [runs]), `${S.briefRun} ${runs}곳`);
         }
       }
+      if (ck.structure && inGenre(ck.structure, genre)) structureNotes(p, ck.structure, bodyText(), note);
       notes.push(...mine);
     } catch {
       kill(p);
@@ -1058,9 +1166,10 @@ export function checkProse(text, o = {}) {
   for (const p of live) { counts.A += p.cnt.A; counts.B += p.cnt.B; }
   const pick = (g, room) => (room > 0 ? live.flatMap((p) => p.got[g]).sort(byPos).slice(0, room) : []);
   const a = pick('A', cap);
-  const chosen = [...a, ...pick('B', cap - a.length)].sort((x, y) => x.n - y.n || x.col - y.col || (x.r.grade < y.r.grade ? -1 : x.r.grade > y.r.grade ? 1 : x.ord - y.ord));
-  const hits = chosen.map(({ p, r, n, col, word, ctx }) => {
-    const h = { line: n, col, len: cpLen(word), grade: r.grade, reason: r.reason };
+  const gr = (x) => x.g ?? x.r.grade;
+  const chosen = [...a, ...pick('B', cap - a.length)].sort((x, y) => x.n - y.n || x.col - y.col || (gr(x) < gr(y) ? -1 : gr(x) > gr(y) ? 1 : x.ord - y.ord));
+  const hits = chosen.map(({ p, r, n, col, word, ctx, g }) => {
+    const h = { line: n, col, len: cpLen(word), grade: g ?? r.grade, reason: r.reason };
     if (deck && Array.isArray(text)) {
       h.slide = text[n - 1].slide;
       h.shape = text[n - 1].shape;
