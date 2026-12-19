@@ -73,7 +73,7 @@ export function proseResult(a, set = undefined) {
 /** check_norms 응답 객체(주민번호 검사 뒤) */
 export function normsResult(a) {
   try {
-    return { ok: true, ...checkNorms(a.text, { checks: a.checks, quote: a.quote, warnOnly: a.warnOnly }) };
+    return { ok: true, ...checkNorms(a.text, { checks: a.checks, quote: a.quote, warnOnly: a.warnOnly, wrapped: a.wrapped, genre: a.genre }) };
   } catch (e) {
     console.error('[check_norms]', stackOnly(e));
     return { ok: false, error: 'NORMS_CHECK_FAILED' };
@@ -103,6 +103,8 @@ const TOEGO_INPUT = z.object({
     checks: NORM_CHECKS_SCHEMA.optional(),
     quote: z.boolean().optional(),
     warnOnly: z.boolean().optional(),
+    // 쪽 너비로 끊긴 글(PDF 추출본) — 이은 줄 자리의 걸림은 B·lineBreak
+    wrapped: z.boolean().optional(),
   }).strict().optional(),
   // 의미범주는 글을 따로 받을 수 있다(HTML 원고 — 게이트가 말풍선 메모와 태그 뺀 글을 만들어 넘긴다)
   semantic: z.object({ genre: LABEL_SCHEMA.optional(), text: TEXT_SCHEMA.optional() }).strict().optional(),
@@ -132,7 +134,8 @@ export function runToego(raw, { publicOnly = false } = {}) {
   const prose = proseResult({ text: a.text, genre: a.genre, detail: a.detail }, set);
   const paragraphs = a.genre === 'deck' ? deckLines(a.text) : undefined;
   const text = paragraphs ? paragraphs.join('\n') : a.text;
-  const norms = normsResult({ text, ...(a.norms ?? {}) });
+  // 공개 규범은 문체와 같은 장르로 본다(법률 서면이면 연결어미 뒤 쉼표가 B)
+  const norms = normsResult({ text, ...(a.norms ?? {}), genre: a.genre ?? 'legal' });
   const out = { ok: false, prose, norms };
   if (a.semantic) out.semantic = semanticResult({ text: a.semantic.text ?? text, genre: a.semantic.genre, detail: a.detail }, set);
   if (a.rhetoric) out.rhetoric = rhetoricResult({ text, paragraphs, track: a.rhetoric.track, detail: a.detail, allA: a.rhetoric.allA }, set);

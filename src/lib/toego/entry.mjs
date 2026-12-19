@@ -78,7 +78,7 @@ export function runToegoBrowser(raw) {
   }
   let norms;
   try {
-    norms = { ok: true, ...checkNorms(text, {}) };
+    norms = { ok: true, ...checkNorms(text, { genre: requestedGenre }) };
   } catch {
     norms = { ok: false, error: 'NORMS_CHECK_FAILED' };
   }
