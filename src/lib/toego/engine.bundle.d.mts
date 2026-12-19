@@ -77,3 +77,20 @@ export const GENERIC_INFO: { pack: string; version: string; ruleCount: number; g
 export function runToegoBrowser(raw: { text: string; genre?: ToegoGenre }): ToegoResult;
 export function reviewPrivacyStop(text: string): ToegoResult | undefined;
 export function checkRewrite(before: string, after: string, options?: { genre?: ToegoGenre }): Pick<ToegoResult, 'ok' | 'error' | 'rrnLines' | 'comparison'>;
+
+export type CitedCase = { court: string; caseNo: string; date: string | null };
+export type CitationRow = {
+  kind: 'block' | 'inline'; line: number; court: string; caseNo: string; date: string | null;
+  verdict: string; ratio: number | null; piece: string; near: string; source: string | null; quoted: boolean;
+};
+export type CaseCheck = {
+  line: number; court: string; caseNo: string; citedDate: string | null; foundCourt: string | null; foundDate: string | null;
+  status: string; source: string | null;
+};
+export type FoundBody = { court?: string | null; date?: string | null; text?: string | null; source?: string } | null;
+export type CitationResult =
+  | { ok: false; error?: string; rrnLines?: number[] }
+  | { ok: true; rows: CitationRow[]; counts: Record<string, number>; caseChecks: CaseCheck[]; caseCounts: Record<string, number> };
+export function citedCases(text: string): CitedCase[];
+export function caseKey(court: string, caseNo: string): string;
+export function checkCitationsBrowser(text: string, found: Record<string, FoundBody>): Promise<CitationResult>;

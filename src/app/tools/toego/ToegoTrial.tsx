@@ -3,11 +3,13 @@
 // 퇴고 체험 — 글을 받아 브라우저 안에서 엔진 판정(engine.bundle.mjs = 엔진 checkProse·checkNorms 묶음)을 돌리고,
 // 걸린 곳을 원문에 칠하고 목록으로 보여 준다. 글은 이 컴포넌트 밖(서버·저장소·주소·분석)으로 나가지 않는다 —
 // fetch·저장 API 를 부르지 않고 <form> 제출도 쓰지 않는다(분석 도구의 양식 추적에도 걸리지 않게).
+// 판례 인용 대조(CitationCheck)만 누를 때 사건번호·법원·선고일을 사이트 중계에 묻는다 — 문서 글은 그쪽으로도 나가지 않는다.
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useMemo, useRef, useState } from 'react';
 import { runToegoBrowser, type ToegoResult } from '@/lib/toego/engine.bundle.mjs';
 import { CHECKS, reviewLocations, segments, type Mark } from '@/lib/toego/highlight';
 import { AdvisoryCards, AdvisoryDetails } from './AdvisoryCards';
+import CitationCheck from './CitationCheck';
 import { ADVICE, CHECK_LABELS, EXAMPLES, GENRE_OPTIONS, GRADE_LABELS, TRIAL, type ToegoGenre } from './copy';
 
 const brandBtn = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 py-2.5 text-[15px] font-semibold transition-[background-color,transform] hover:-translate-y-px bg-[var(--color-brand-solid)] text-[#191f28] hover:bg-[var(--brand-500)] disabled:cursor-not-allowed disabled:opacity-50';
@@ -130,6 +132,8 @@ export default function ToegoTrial() {
         {running && <p role="status" className="text-sm" style={{ color: 'var(--grey-700)' }}>{TRIAL.running}</p>}
         {!running && r && <ResultView r={r} view={view} focus={focus} onShow={showMark} originalRef={originalRef} />}
       </div>
+
+      <CitationCheck text={text} />
     </section>
   );
 }

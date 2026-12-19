@@ -17,7 +17,7 @@ const webTools = new Set([
   'ordinary-wage-context', 'rules-review-ocr', 'severance-context', 'work-rules-precise',
   'work-rules-precise-feedback', 'a2a-search', 'analyze', 'harassment', 'sanction',
   'chat', 'cases', 'search', 'sanction-cases', 'pkb-search', 'faq-search',
-  'search_blog', 'suggest_case_analyzer', 'chat-tool-dispatch',
+  'search_blog', 'suggest_case_analyzer', 'chat-tool-dispatch', 'precedent-text',
 ]);
 const mcpBoundary = new Set(['mcp']);
 

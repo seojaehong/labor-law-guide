@@ -44,14 +44,29 @@ describe('브라우저 묶음', () => {
   it('브라우저에 없는 전역(process·Buffer·require)을 지워도 같은 응답 — 엔진의 process.env 기본값 자리를 지나가지 않는다', () => {
     // 묶음에 process.env 가 두 곳 남아 있다(팩 폴더 기본값·allowFull 기본값). 진입점이 packs·allowFull 을 넘겨 둘 다 계산되지 않아야 한다
     expect(code.match(/\bprocess\.env\b/g)?.length ?? 0).toBeLessThanOrEqual(2);
-    const exportLine = /^export \{ GENERIC_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser \};\s*$/m;
+    const exportLine = /^export \{ GENERIC_INFO, TOEGO_GENRES, caseKey, checkCitationsBrowser, checkRewrite, citedCases, reviewPrivacyStop, runToegoBrowser \};\s*$/m;
     expect(code).toMatch(exportLine);
-    const body = code.replace('import.meta.url', '"file:///browser/engine.bundle.mjs"').replace(exportLine, 'return { GENERIC_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser };');
+    const body = code.replace('import.meta.url', '"file:///browser/engine.bundle.mjs"').replace(exportLine, 'return { GENERIC_INFO, TOEGO_GENRES, caseKey, checkCitationsBrowser, checkRewrite, citedCases, reviewPrivacyStop, runToegoBrowser };');
     const load = new Function('process', 'Buffer', 'require', 'global', 'module', 'exports', `"use strict";\n${body}`);
     const bare = load(undefined, undefined, undefined, undefined, undefined, undefined) as typeof mod;
     for (const text of CORPUS) {
       for (const genre of GENRES) expect(bare.runToegoBrowser({ text, genre }), genre).toEqual(mod.runToegoBrowser({ text, genre }));
     }
+  });
+
+  it('판례 인용 대조 — 묶음은 사건 목록을 뽑고, 넘겨받은 전문으로만 대조한다(묶음 안에서 망을 부르지 않는다)', async () => {
+    const doc = '대법원은 “해고가 정당하려면 사회통념상 고용관계를 계속할 수 없을 정도여야 한다”라고 보았습니다(대법원 2099. 1. 9. 선고 2099다1 판결, 서울고등법원 2098. 2. 2. 선고 2097나2 판결 등 참조).';
+    expect(mod.citedCases(doc)).toEqual([
+      { court: '대법원', caseNo: '2099다1', date: '2099-01-09' },
+      { court: '서울고등법원', caseNo: '2097나2', date: '2098-02-02' },
+    ]);
+    const found = { [mod.caseKey('대법원', '2099다1')]: { court: '대법원', date: '2099-01-09', text: '해고가 정당하려면 사회통념상 고용관계를 계속할 수 없을 정도여야 한다.', source: '법제처' } };
+    const r = await mod.checkCitationsBrowser(doc, found);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.rows.map((x) => [x.caseNo, x.verdict])).toEqual([['2099다1', '일치']]);
+    expect(r.caseCounts).toEqual({ 확인: 1, '전문 못 찾음': 1 });
+    expect((await mod.checkCitationsBrowser(`${doc}\n900101-1234567`, found)).ok).toBe(false);
   });
 
   it('묶음의 응답 = 엔진 runToego(범용 팩만)', () => {

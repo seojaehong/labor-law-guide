@@ -318,6 +318,46 @@ describe('law 도구', () => {
     expect(none.ok).toBe(false);
   });
 
+  it('check_citations — 본문 괄호 인용도 대조하고 사건마다 법원·선고일을 본다(법제처에는 사건번호만)', async () => {
+    const quote = '근로기준법 시행령 제6조 제1항은 통상임금을 "근로자에게 정기적이고 일률적으로 소정근로 또는 총근로';
+    const doc = [
+      '1. 통상임금',
+      `대법원은 “${quote}”라고 보았습니다(대법원 2025. 8. 14. 선고 2023다216777 판결).`,
+      '같은 결론입니다(대법원 2025. 8. 15. 선고 2023다216777 판결; 서울고등법원 2099. 1. 1. 선고 2098나1 판결).',
+    ].join('\n');
+    const r = await run('check_citations', { text: doc });
+    expect(r.ok).toBe(true);
+    expect(r.rows).toEqual([expect.objectContaining({ kind: 'inline', line: 2, caseNo: '2023다216777', verdict: '일치', quoted: true })]);
+    expect(r.caseChecks.map((c: { caseNo: string; status: string }) => [c.caseNo, c.status])).toEqual([['2023다216777', '확인'], ['2098나1', '전문 못 찾음']]);
+    expect(r.caseCounts).toEqual({ 확인: 1, '전문 못 찾음': 1 });
+    expect(JSON.stringify(calls)).not.toMatch(/근로자에게|통상임금을/);
+    expect(calls.filter((c) => c.nb).map((c) => c.nb)).toEqual(['2023다216777', '2098나1']);
+  });
+
+  it('check_citations — LAW_OC 가 없으면 사이트 판례 전문 중계에 사건번호만 묻는다(K_LABOR_PREC_BASE=off 면 묻지 않는다)', async () => {
+    delete process.env.LAW_OC;
+    vi.spyOn(os, 'homedir').mockReturnValue(tmp);
+    process.env.K_LABOR_PREC_BASE = 'https://site.invalid';
+    const asked: URL[] = [];
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const u = new URL(String(input));
+      asked.push(u);
+      return new Response(JSON.stringify({ ok: true, found: true, court: '대법원', date: '2099-01-09', text: '해고가 정당하려면 사회통념상 고용관계를 계속할 수 없을 정도여야 한다.', source: '법제처' }), { status: 200 });
+    });
+    const doc = '해고가 정당하려면 사회통념상 고용관계를 계속할 수 없을 정도여야 합니다(대법원 2099. 1. 9. 선고 2099다1 판결).';
+    const r = await run('check_citations', { text: doc });
+    expect(r.rows[0]).toMatchObject({ verdict: '일치', quoted: false });
+    expect(r.source).toMatch(/site\.invalid 판례 전문 중계/);
+    expect(asked.map((u) => [u.host, u.pathname, Object.fromEntries(u.searchParams)])).toEqual([
+      ['site.invalid', '/api/tools/precedent', { caseNo: '2099다1', court: '대법원', date: '2099-01-09' }],
+    ]);
+    asked.length = 0;
+    process.env.K_LABOR_PREC_BASE = 'off';
+    const off = await run('check_citations', { text: doc });
+    expect(asked).toEqual([]);
+    expect(off.notice).toMatch(/off/);
+  });
+
   it('get_law_articles — 여러 조문을 판 본문 한 번으로, 원문 그대로·판 화면 주소·조회 시각, 없는 조문은 missing', async () => {
     const r = await run('get_law_articles', { law: '근로기준법', articles: ['제60조', '54', '제43조의6', '제999조'], asOf: '2026-12-10' });
     expect(r.ok).toBe(true);
