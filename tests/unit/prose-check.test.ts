@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { checkProse, compilePack, execAll, fmtFixed, GENERIC_PACK, loadPackSet, toJsSource, validatePack } from '../../tools/k-labor/lib/prose/check.mjs';
+import { BUILTIN_PACKS, checkProse, compilePack, execAll, fmtFixed, GENERIC_PACK, LEGAL_AI_PACK, loadPackSet, toJsSource, validatePack } from '../../tools/k-labor/lib/prose/check.mjs';
 import { looksLikeRrn, mask } from '../../tools/k-labor/lib/common.mjs';
 
 const PACK = {
@@ -302,10 +302,10 @@ describe('팩 검증·읽기 — 깨진 팩은 건너뛰고 incomplete 와 고�
       fs.writeFileSync(path.join(dir, 'a.json'), `﻿${JSON.stringify(PACK)}`);
       fs.writeFileSync(path.join(dir, 'b.json'), '{ 깨진');
       const s = loadPackSet({ dir });
-      expect(s.packs.map((p) => p.pack)).toEqual([GENERIC_PACK.pack, 'test']);
+      expect(s.packs.map((p) => p.pack)).toEqual([GENERIC_PACK.pack, LEGAL_AI_PACK.pack, 'test']);
       expect(s.skipped).toEqual([{ code: 'PACK_UNREADABLE' }]);
-      expect(loadPackSet({ dir: 'relative/dir' })).toMatchObject({ packs: [GENERIC_PACK], skipped: [{ code: 'PACK_DIR_NOT_ABSOLUTE' }] });
-      expect(loadPackSet({ dir: path.join(dir, 'none') })).toEqual({ packs: [GENERIC_PACK], skipped: [{ code: 'PACK_DIR_MISSING' }] });
+      expect(loadPackSet({ dir: 'relative/dir' })).toMatchObject({ packs: [...BUILTIN_PACKS], skipped: [{ code: 'PACK_DIR_NOT_ABSOLUTE' }] });
+      expect(loadPackSet({ dir: path.join(dir, 'none') })).toEqual({ packs: [...BUILTIN_PACKS], skipped: [{ code: 'PACK_DIR_MISSING' }] });
       expect(checkProse('글', { packs: [GENERIC_PACK], skipped: [{ code: 'PACK_DIR_MISSING' }] }).incomplete).toBe(true);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -551,7 +551,7 @@ describe('3차 보정 — 캐시·상한·빈 일치·방언·진단 표시', ()
   it('PROSE_PACK_DIR 에서 팩을 하나도 못 읽으면(빈 폴더) PACK_DIR_EMPTY', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prose-pack-'));
     try {
-      expect(loadPackSet({ dir })).toEqual({ packs: [GENERIC_PACK], skipped: [{ code: 'PACK_DIR_EMPTY' }] });
+      expect(loadPackSet({ dir })).toEqual({ packs: [...BUILTIN_PACKS], skipped: [{ code: 'PACK_DIR_EMPTY' }] });
       expect(checkProse('글', loadPackSet({ dir })).incomplete).toBe(true);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
