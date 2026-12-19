@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToegoTrial from './ToegoTrial';
-import { BEFORE_AFTER, CATCH, EDITOR_REVIEW, HERO, MCP, META, PRIVACY, PRIVACY_SERVER, WHAT_WE_CATCH } from './copy';
+import { BEFORE_AFTER, CATCH, EDITOR_REVIEW, HERO, MCP, META, META_SERVER_DESCRIPTION, PRIVACY, PRIVACY_SERVER, WHAT_WE_CATCH } from './copy';
 import { serverPackEnabled } from '@/lib/toego/server-pack';
 import './toego.css';
 
@@ -12,14 +12,17 @@ import './toego.css';
 
 const PAGE_URL = `${SITE_URL}/tools/toego`;
 
+// 화면과 같은 조건으로 고른다 — 켜진 배포에서 「서버로 보내지 않습니다」가 남지 않게
+const description = serverPackEnabled() ? META_SERVER_DESCRIPTION : META.description;
+
 export const metadata: Metadata = publicMetadata({
   title: META.title,
-  description: META.description,
+  description,
   keywords: META.keywords,
   alternates: { canonical: PAGE_URL },
   openGraph: {
     title: META.ogTitle,
-    description: META.description,
+    description,
     url: PAGE_URL,
     type: 'website',
     locale: 'ko_KR',

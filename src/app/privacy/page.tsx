@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <main className="layout-reading">
       <h1 className="t-h2" style={{ color: 'var(--color-text-primary)' }}>개인정보처리방침</h1>
-      <p className="mt-4 text-sm text-gray-600">시행일: 2026-12-17</p>
+      <p className="mt-4 text-sm text-gray-600">시행일: 2026-12-20</p>
 
       <div className="mt-8 space-y-4 text-sm leading-7 text-gray-800">
         <p>
@@ -51,6 +51,11 @@ export default function PrivacyPage() {
           <li>
             <strong>취업규칙 점검(/laws)</strong>: 취업규칙 본문과 점검 요청. 점검 결과를 만들기 위해 AI 업체로
             보냅니다. 점검 기록은 남기며, 본문은 이용자가 보관에 동의한 경우에만 저장합니다.
+          </li>
+          <li>
+            <strong>퇴고 AI 점검(/tools/toego, AI 도구 연결)</strong>: 점검할 글. 이용자가 AI 점검을 켜거나 연결한 AI 도구에서
+            점검을 부를 때만 사이트 서버로 받아 문체를 점검합니다. 점검 규칙은 서버 안에서 돌며 AI 업체로 보내지 않고,
+            글과 결과를 저장하지 않습니다. AI 점검을 켜지 않은 기본 점검은 브라우저 안에서만 돕니다.
           </li>
           <li>
             <strong>사업장 관할 찾기</strong>: 사업자등록번호·주소. 공공데이터포털(근로복지공단) 조회에만 쓰고
@@ -94,7 +99,7 @@ export default function PrivacyPage() {
           방법은 암호화된 네트워크 전송입니다.
         </p>
         <ul className="list-disc space-y-2 pl-5">
-          <li><strong>Vercel Inc.</strong>(미국 법인, 서버 싱가포르) — 사이트 운영. 모든 요청과 접속 기록.</li>
+          <li><strong>Vercel Inc.</strong>(미국 법인, 서버 싱가포르·일부 기능 서울) — 사이트 운영. 모든 요청과 접속 기록, 퇴고 AI 점검에 보낸 글.</li>
           <li><strong>Supabase Inc.</strong>(미국 법인, 서버 싱가포르) — 데이터 저장. 2절의 저장 항목.</li>
           <li><strong>Cloudflare, Inc.</strong>(미국) — 네트워크 전달, 자동화(봇) 차단. 접속 IP와 브라우저 신호. AI 질문·계약서 파일·규정 정비·취업규칙 점검 화면은 접속만으로 봇 확인이 동작합니다.</li>
           <li><strong>Anthropic PBC</strong>(미국) — AI 답변·문서 읽기. 대화 내용, 검색어, 사건 설명, 계약서 파일, 스캔 쪽 이미지, 취업규칙 본문.</li>
@@ -151,7 +156,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2 className={h2}>9. 변경</h2>
-        <p>이 방침을 바꾸면 시행일과 함께 이 화면에 알립니다. 이전 방침: 2026-11-09, 2026-04-20.</p>
+        <p>이 방침을 바꾸면 시행일과 함께 이 화면에 알립니다. 이전 방침: 2026-12-17, 2026-11-09, 2026-04-20.</p>
       </div>
     </main>
   );

@@ -67,6 +67,8 @@ async function fetchServerCheck(text: string, genre: ToegoGenre): Promise<Server
 export default function ToegoTrial({ serverCheck = false }: { serverCheck?: boolean } = {}) {
   const [useServer, setUseServer] = useState(false);
   const [server, setServer] = useState<ServerState | null>(null);
+  // 마지막 요청의 답만 화면에 올린다(지우거나 다시 점검한 뒤 앞선 답이 늦게 와도 덮지 않게)
+  const serverRun = useRef(0);
   const [genre, setGenre] = useState<ToegoGenre>('legal');
   const [text, setText] = useState('');
   const [running, setRunning] = useState(false);
@@ -78,11 +80,12 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
   const run = (t: string, g: ToegoGenre) => {
     setRunning(true);
     setFocus(null);
+    const id = ++serverRun.current;
     setServer(null);
     // 사용자가 직접 켰을 때만 글을 서버로 보낸다(브라우저 점검과 따로 돈다)
     if (serverCheck && useServer && t) {
       setServer({ state: 'running' });
-      fetchServerCheck(t, g).then(setServer);
+      fetchServerCheck(t, g).then((s) => { if (serverRun.current === id) setServer(s); });
     }
     // 「점검 중입니다」가 먼저 그려지게 한 박자 미룬다(긴 글은 수백 ms 걸린다)
     window.setTimeout(() => {
@@ -169,7 +172,7 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={brandBtn} disabled={running || !text} onClick={() => run(text, genre)}>{TRIAL.run}</button>
-        <button type="button" className={subBtn} onClick={() => { setText(''); setChecked(null); setFocus(null); setServer(null); }}>{TRIAL.clear}</button>
+        <button type="button" className={subBtn} onClick={() => { setText(''); setChecked(null); setFocus(null); serverRun.current++; setServer(null); }}>{TRIAL.clear}</button>
       </div>
 
       <div className="mt-6">
@@ -303,6 +306,8 @@ function ServerView({ s }: { s: ServerState }) {
   if (semantic.ok) for (const [i, h] of (semantic.hits ?? []).entries()) {
     rows.push({ key: `s${i}`, label: CHECK_LABELS.semantic, grade: 'B', where: `${h.line}${SERVER_CHECK.lineOnly}` });
   }
+  const failed = [[prose, CHECK_LABELS.prose], [semantic, CHECK_LABELS.semantic], [rhetoric, CHECK_LABELS.rhetoric]]
+    .filter(([p]) => !(p as ServerPart).ok).map(([, name]) => name as string);
   return (
     <div className="mt-8" data-toego-server>
       <h3 className="t-h4 mb-2">{SERVER_CHECK.heading}</h3>
@@ -312,8 +317,9 @@ function ServerView({ s }: { s: ServerState }) {
         {rhetoric.ok && rhetoric.counts && <li>{`${CHECK_LABELS.rhetoric} ${GRADE_LABELS.A} ${rhetoric.counts.A} · ${GRADE_LABELS.B} ${rhetoric.counts.B}`}</li>}
       </ul>
       <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--grey-700)' }}>{SERVER_CHECK.note}</p>
+      {failed.length > 0 && <p role="alert" className="mt-2 text-sm" style={{ color: 'var(--color-warn-ink)' }} data-toego-server-failed>{SERVER_CHECK.partFailed(failed.join('·'))}</p>}
       {rows.length === 0
-        ? <p className="mt-2 text-sm">{SERVER_CHECK.none}</p>
+        ? failed.length === 0 && <p className="mt-2 text-sm">{SERVER_CHECK.none}</p>
         : (
           <ul className="toego-hits">
             {rows.map((row) => (
