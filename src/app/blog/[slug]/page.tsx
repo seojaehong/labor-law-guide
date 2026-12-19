@@ -22,6 +22,8 @@ import AuthorFooter from '@/components/AuthorFooter';
 import ReadingMarkdownLink from '@/components/ReadingMarkdownLink';
 import { themedProps } from '@/lib/blog-authored-style';
 import { getCurrentTopicPicks } from '@/lib/topic-picks';
+import { pickRelatedTools } from '@/lib/related-tools';
+import RelatedToolsCard from '@/components/RelatedToolsCard';
 
 export const dynamicParams = true;
 export const revalidate = 86400; // ISR: 24시간 — 개별 글은 거의 안 바뀜
@@ -206,6 +208,9 @@ export default async function BlogArticlePage({
     ],
   };
 
+  // 글 주제에 맞는 계산기 — 글 독자를 도구로 잇는다(261219 마케팅)
+  const relatedTools = pickRelatedTools({ title: article.title, tags: article.tags, content: article.content });
+
   // FAQ 스키마 자동 추출 (AEO 최적화)
   const faqs = extractFaqFromContent(article.content);
   // 본문을 두 번 그릴 수 있게 한 덩이로 묶는다 — 중간 구독 상자(#403) 때문.
@@ -351,6 +356,8 @@ export default async function BlogArticlePage({
               )}
             </header>
 
+            <RelatedToolsCard tools={relatedTools} place="top" />
+
             {/* Article Content */}
             <div
               className="blog-content"
@@ -365,6 +372,8 @@ export default async function BlogArticlePage({
                 renderBody(article.content || '')
               )}
             </div>
+
+            <RelatedToolsCard tools={relatedTools} place="bottom" />
 
             {/* 필자 — 261110. 글이 매체처럼만 읽히던 것을 사람 이름으로 받친다 */}
             <AuthorFooter />
