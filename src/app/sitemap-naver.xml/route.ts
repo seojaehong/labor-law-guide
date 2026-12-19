@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/constants';
 import { supabaseServer } from '@/lib/supabase-server';
-import { fetchAllRows } from '@/lib/supabase-paged';
 import { NLRC_SITEMAP_VIEW } from '@/lib/sitemap-config';
 
 /**
@@ -39,17 +38,35 @@ function isoDate(value: string | null | undefined): string | null {
 
 type Row = { id: string; decision_date: string | null };
 
+/**
+ * id 기준으로 끝까지 넘겨 받는다(keyset). 오프셋(range)은 뷰가 깊어지면 시간 초과가 나고,
+ * fetchAllRows 는 오류를 만나면 조용히 멈춰 잘린 목록을 돌려준다(미리보기에서 7,000건에서 멈춤).
+ * 여기서는 오류를 만나면 던진다 — 잘린 사이트맵보다 503 이 낫다.
+ */
+async function fetchAllByKey(table: string): Promise<Row[]> {
+  const out: Row[] = [];
+  let last: string | null = null;
+  for (let p = 0; p < 60; p++) {
+    let q = supabaseServer.from(table).select('id, decision_date').order('id', { ascending: true }).limit(1000);
+    if (last !== null) q = q.gt('id', last);
+    const { data, error } = await q;
+    if (error) throw new Error(`${table}: ${error.message}`);
+    const rows = (data || []) as Row[];
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+    last = rows[rows.length - 1].id;
+  }
+  return out;
+}
+
 export async function GET() {
   let decisions: Row[] = [];
   let cases: Row[] = [];
   try {
-    decisions = await fetchAllRows<Row>((from, to) =>
-      supabaseServer.from(NLRC_SITEMAP_VIEW).select('id, decision_date').order('id', { ascending: true }).range(from, to)
-    );
-    cases = await fetchAllRows<Row>((from, to) =>
-      supabaseServer.from('cases').select('id, decision_date').order('id', { ascending: true }).range(from, to)
-    );
-  } catch {
+    decisions = await fetchAllByKey(NLRC_SITEMAP_VIEW);
+    cases = await fetchAllByKey('cases');
+  } catch (e) {
+    console.error('sitemap-naver 읽기 실패', e);
     // 못 읽었으면 빈 파일 대신 실패를 돌려준다 — 잘린 사이트맵이 캐시에 박히지 않게(sitemap-config 2026-09-07 사고)
     return new NextResponse('sitemap unavailable', { status: 503 });
   }
