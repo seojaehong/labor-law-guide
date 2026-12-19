@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToolShell from '@/components/tool/ToolShell';
+import { MIN_WAGE_FAQ } from '@/content/tool-faq';
 import MinWageClient from './MinWageClient';
 
 export const metadata: Metadata = publicMetadata({
@@ -24,6 +25,7 @@ export const metadata: Metadata = publicMetadata({
 export default function MinWagePage() {
   return (
     <ToolShell
+      faq={MIN_WAGE_FAQ}
       title="최저임금 확인 계산기"
       lead="받는 임금을 시간당 금액으로 바꿔 올해와 내년 최저임금과 비교합니다. 월급이면 매달 받는 상여금과 현금 식비까지 더해서 봅니다."
       basis={[
