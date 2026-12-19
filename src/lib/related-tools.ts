@@ -1,0 +1,87 @@
+import { TOOLS } from '@/content/tools-registry';
+import { TOOL_INDEX } from '@/content/tools-groups';
+
+/**
+ * 글 주제 → 맞는 계산기. 261219 마케팅.
+ * 글 독자(주 ~900명)가 도구로 거의 안 넘어가서(주 ~50명) 글 안에서 바로 가는 길을 낸다.
+ * 앞에 있을수록 같은 점수일 때 먼저 고른다 — 좁은 말(연차수당)을 넓은 말(연차)보다 앞에 둔다.
+ */
+const RULES: { href: string; words: string[] }[] = [
+  { href: '/tools/retirement-tax', words: ['퇴직소득세'] },
+  { href: '/tools/severance.html', words: ['퇴직금'] },
+  { href: '/tools/midyear-settlement', words: ['연말정산'] },
+  { href: '/tools/leave-pay', words: ['연차수당', '미사용연차'] },
+  { href: '/tools/attendance-rate', words: ['출근율'] },
+  { href: '/tools/leave', words: ['연차휴가', '연차'] },
+  { href: '/tools/weekly-holiday-pay', words: ['주휴수당', '주휴'] },
+  { href: '/tools/min-wage', words: ['최저임금'] },
+  { href: '/tools/notice-pay', words: ['해고예고'] },
+  { href: '/tools/ordinary-wage-check', words: ['통상임금'] },
+  { href: '/tools/headcount', words: ['상시근로자', '5인미만', '5인이상'] },
+  { href: '/tools/take-home-pay', words: ['실수령'] },
+  { href: '/tools/daily-worker-tax', words: ['일용근로', '일용직'] },
+  { href: '/tools/shutdown-allowance', words: ['휴업수당'] },
+  { href: '/tools/wage-delay-interest', words: ['지연이자'] },
+  { href: '/tools/holiday-pay', words: ['공휴일', '노동절', '근로자의날'] },
+  { href: '/tools/childcare-reduction', words: ['육아기근로시간단축', '육아기단축'] },
+  { href: '/tools/hr-forms', words: ['육아휴직', '출산전후휴가', '가족돌봄'] },
+  { href: '/tools/contractor-check', words: ['프리랜서', '근로자성', '3.3%'] },
+  { href: '/tools/contract-check', words: ['근로계약서'] },
+  { href: '/tools/pay-proration', words: ['일할계산'] },
+  { href: '/tools/work-rules', words: ['취업규칙'] },
+];
+
+export interface RelatedTool {
+  href: string;
+  title: string;
+  summary: string;
+}
+
+const squash = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+
+function count(hay: string, needle: string): number {
+  if (!needle) return 0;
+  let n = 0;
+  let i = hay.indexOf(needle);
+  while (i !== -1) {
+    n += 1;
+    i = hay.indexOf(needle, i + needle.length);
+  }
+  return n;
+}
+
+/**
+ * 제목(5점)·태그(3점)·본문 앞 4,000자(1점, 낱말마다 최대 5점)에서 낱말을 센다.
+ * 제목이나 태그에 걸렸거나, 본문에 3번 이상 나온 도구만 고른다(지나가는 말로는 안 붙인다).
+ */
+export function pickRelatedTools(
+  input: { title: string; tags?: string[] | null; content?: string | null },
+  limit = 2,
+): RelatedTool[] {
+  const title = squash(input.title || '');
+  const tags = squash((input.tags || []).join(' '));
+  const body = squash((input.content || '').slice(0, 4000));
+
+  const scored = RULES.map((rule, order) => {
+    let score = 0;
+    let strong = false;
+    for (const w of rule.words.map(squash)) {
+      const t = count(title, w);
+      const g = count(tags, w);
+      if (t || g) strong = true;
+      score += t * 5 + g * 3 + Math.min(count(body, w), 5);
+    }
+    return { rule, order, score, strong };
+  })
+    .filter((s) => s.strong || s.score >= 3)
+    .sort((a, b) => b.score - a.score || a.order - b.order);
+
+  const out: RelatedTool[] = [];
+  for (const s of scored) {
+    const tool = TOOLS.find((t) => t.href === s.rule.href);
+    if (!tool) continue;
+    out.push({ href: tool.href, title: tool.title, summary: TOOL_INDEX[tool.href]?.summary || '' });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
