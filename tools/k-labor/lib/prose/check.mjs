@@ -688,6 +688,36 @@ export function loadPackSet({ dir = process.env.PROSE_PACK_DIR } = {}) {
   return { packs, skipped };
 }
 
+/**
+ * 메모리에 있는 팩 받기 — 서버가 비공개 저장소에서 내려받은 팩 묶음(파일 없이)을 loadPackSet 과 같은 규칙으로 들인다.
+ * 폴더 팩과 같이 private:false 라고 적지 않은 팩은 비공개로 본다. 받은 객체는 얼리고, 깨진 항목은 고정 코드만 남긴다.
+ * @param {unknown[]} list
+ * @returns {{ packs: any[], skipped: { code: string }[] }}
+ */
+export function adoptPackSet(list) {
+  const packs = [GENERIC_PACK];
+  const skipped = [];
+  if (!Array.isArray(list) || !list.length) {
+    skipped.push({ code: 'PACK_DIR_EMPTY' });
+    return { packs, skipped };
+  }
+  for (const p of list) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) {
+      skipped.push({ code: 'PACK_UNREADABLE' });
+      continue;
+    }
+    if (p.pack === GENERIC_PACK.pack) {
+      if (!sameJson(GENERIC_PACK, p)) skipped.push({ code: 'PACK_DUP' });
+      continue;
+    }
+    deepFreeze(p);
+    OWNED.add(p);
+    FROM_DIR.add(p);
+    packs.push(p);
+  }
+  return { packs, skipped };
+}
+
 /** 팩 목록만(옛 호출 모양) */
 export const loadPacks = (o) => loadPackSet(o).packs;
 
