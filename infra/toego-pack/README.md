@@ -47,7 +47,7 @@ aws cloudformation deploy --region ap-northeast-2 --template-file infra/toego-pa
 ## 3. 팩 올리기
 
 ```bash
-aws s3 cp prose-pack.json s3://k-labor-toego-pack-752308549009-apne2/prose-pack.json --region ap-northeast-2
+aws s3 cp "$(node -p 'require("os").tmpdir()')/prose-pack.json" s3://k-labor-toego-pack-752308549009-apne2/prose-pack.json --region ap-northeast-2
 ```
 
 팩을 고치면 다시 묶어 올리고 해시를 바꾼다. 해시가 다른 팩은 사이트가 읽지 않는다(바뀐 팩이 몰래 실리지 않게).

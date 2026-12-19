@@ -24,8 +24,6 @@ export const SERVER_TEXT_MAX = 100_000;
 export const CHECK_MAX_MS = 8_000;
 export const WEB_DAILY_LIMIT = 20;
 export const MCP_DAILY_LIMIT = 50;
-// 웹·MCP 를 합친 하루 상한 — IP 를 바꿔 가며 규칙을 좁히는 호출도 여기서 멈춘다
-export const TOTAL_DAILY_LIMIT = 1_000;
 export const SERVER_GENRES = ['legal', 'consulting', 'lecture', 'general', 'official'] as const;
 export type ServerGenre = (typeof SERVER_GENRES)[number];
 
@@ -41,7 +39,7 @@ export function serverPackEnabled(env: Env = process.env): boolean {
 }
 const hasSettings = (env: Env) =>
   env.TOEGO_SERVER_PACK === '1' && Boolean(env.TOEGO_PACK_BUCKET) && /^arn:aws:iam::\d{12}:role\/[\w+=,.@/-]+$/.test(env.TOEGO_PACK_ROLE_ARN ?? '')
-  && /^[0-9a-f]{64}$/.test(env.TOEGO_PACK_SHA256 ?? '') && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(env.TOEGO_PACK_KEY || 'prose-pack.json');
+  && /^[0-9a-f]{64}$/.test(env.TOEGO_PACK_SHA256 ?? '') && /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}\.json$/.test(env.TOEGO_PACK_KEY || 'prose-pack.json');
 
 let latestOidc: string | undefined;
 /** Vercel 은 요청마다 OIDC 토큰을 머리줄로 준다 — 역할을 맡을 때 가장 최근 것을 쓴다 */
@@ -99,10 +97,12 @@ export function parsePackBundle(bytes: Uint8Array, sha256: string): { set: PackS
   const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { packs?: unknown }).packs) ? (raw as { packs: unknown[] }).packs : null;
   if (!list?.length) return { error: 'PACK_EMPTY' };
   // 일부만 실린 팩으로 돌면 「걸린 곳 없음」이 거짓이 된다 — 세 검사가 모두 있고 버려진 팩이 없을 때만 쓴다
-  const own = list as { rules?: unknown[]; semantic?: { rules?: unknown[] }; rhetoric?: { rules?: unknown[] } }[];
+  const own = list.filter((p) => (p as { private?: unknown } | null)?.private !== false) as { rules?: unknown[]; semantic?: { rules?: unknown[] }; rhetoric?: { rules?: unknown[] } }[];
   const set = adoptPackSet(list) as PackSet;
   const has = (pick: (p: (typeof own)[number]) => unknown) => own.some((p) => { const r = pick(p); return Array.isArray(r) && r.length > 0; });
   if (set.skipped.length || !has((p) => p?.rules) || !has((p) => p?.semantic?.rules) || !has((p) => p?.rhetoric?.rules)) return { error: 'PACK_INCOMPLETE' };
+  // 깨진 식·겹친 절은 돌려 봐야 드러난다 — 짧은 글로 세 검사가 모두 끝나는 팩만 쓴다
+  if (!runServerCheck({ text: '점검' }, set).ok) return { error: 'PACK_INVALID' };
   return { set };
 }
 
@@ -110,15 +110,13 @@ export function parsePackBundle(bytes: Uint8Array, sha256: string): { set: PackS
 const TTL_MS = 10 * 60_000;
 const LOAD_MAX_MS = 8_000;
 let setCache: { sha256: string; at: number; set: PackSet } | null = null;
-let inflight: { sha256: string; run: Promise<PackSet | null> } | null = null;
+let inflight: Promise<PackSet | null> | null = null;
 
 export async function serverPackSet(source: PackSource, now = Date.now()): Promise<PackSet | null> {
   if (setCache && setCache.sha256 === source.sha256 && now - setCache.at < TTL_MS) return setCache.set;
-  if (inflight?.sha256 === source.sha256) return inflight.run;
+  if (inflight) return inflight;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const job: NonNullable<typeof inflight> = { sha256: source.sha256, run: Promise.resolve(null) };
-  inflight = job;
-  job.run = (async () => {
+  inflight = (async () => {
     try {
       // 역할 맡기(STS)까지 합친 마감 — 저장소가 느리면 기다리는 요청을 함께 묶지 않고 실패로 끝낸다
       const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('PACK_TIMEOUT')), LOAD_MAX_MS); });
@@ -134,10 +132,10 @@ export async function serverPackSet(source: PackSource, now = Date.now()): Promi
       return null;
     } finally {
       clearTimeout(timer);
-      if (inflight === job) inflight = null;
+      inflight = null;
     }
   })();
-  return job.run;
+  return inflight;
 }
 
 /** 테스트용 — 캐시 비우기 */
@@ -154,7 +152,8 @@ function brief(part: unknown) {
   const notes = (Array.isArray(p.notes) ? p.notes : []) as { text?: unknown }[];
   const keep = (o: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
   return {
-    ...keep(p, ['ok', 'counts', 'count', 'truncated', 'incomplete', 'code']),
+    ...(p.counts ? { counts: keep(p.counts as Record<string, unknown>, ['A', 'B']) } : {}),
+    ...keep(p, ['count', 'truncated', 'incomplete', 'code']),
     ok: p.ok === true && p.incomplete !== true,
     hits: hits.map((h) => keep(h, ['line', 'col', 'len', 'grade', 'reason'])),
     notes: notes.map((n) => ({ text: String(n.text ?? '') })),

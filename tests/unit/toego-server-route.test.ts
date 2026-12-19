@@ -55,8 +55,7 @@ describe('/api/tools/toego', () => {
     const body = await res.json();
     expect(body).toMatchObject({ ok: true, genre: 'general', remaining: 19 });
     expect(JSON.stringify(body)).not.toMatch(/"(rule|fix|word|frag)"/);
-    expect(state.keys).toHaveLength(2);
-    expect(state.keys[1]).toBe('toego-server');
+    expect(state.keys).toHaveLength(1);
     expect(state.keys[0]).toMatch(/^toego-web:[0-9a-f]{32}$/);
     expect(state.keys[0]).not.toContain('203.0.113.7');
   });

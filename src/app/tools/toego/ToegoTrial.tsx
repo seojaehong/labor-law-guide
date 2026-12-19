@@ -6,7 +6,7 @@
 // 하나뿐인 예외: serverCheck(서버 팩 설정이 다 있을 때)이고 사용자가 「AI 점검도 함께 돌리기」를 직접 켰을 때만
 // /api/tools/toego 에 글을 보낸다. 서버는 줄·칸·등급만 돌려주고 글을 저장하지 않는다(src/lib/toego/server-pack.ts).
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { runToegoBrowser, type ToegoResult } from '@/lib/toego/engine.bundle.mjs';
 import { CHECKS, hitRange, reviewLocations, segments, type Mark } from '@/lib/toego/highlight';
 import { AdvisoryCards, AdvisoryDetails } from './AdvisoryCards';
@@ -73,6 +73,9 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
   const [server, setServer] = useState<ServerState | null>(null);
   // 마지막 요청의 답만 화면에 올린다(지우거나 다시 점검한 뒤 앞선 답이 늦게 와도 덮지 않게)
   const serverRun = useRef(0);
+  // 글을 보내기 직전에 다시 보는 동의 — 점검을 누른 뒤 체크를 끄거나 화면을 떠나면 보내지 않는다
+  const consent = useRef(false);
+  useEffect(() => () => { consent.current = false; }, []);
   const [genre, setGenre] = useState<ToegoGenre>('legal');
   const [text, setText] = useState('');
   const [running, setRunning] = useState(false);
@@ -92,7 +95,7 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
         const result = runToegoBrowser({ text: t, genre: g });
         setChecked({ text: t, genre: g, result });
         // 사용자가 직접 켰을 때만, 그리고 브라우저 점검이 멈추지 않은 글만 서버로 보낸다 — 주민등록번호 모양이 있는 글은 나가지 않는다
-        if (serverCheck && useServer && isDone(result) && serverRun.current === id) {
+        if (serverCheck && consent.current && isDone(result) && serverRun.current === id) {
           if (cpCount(t) > SERVER_TEXT_MAX) setServer({ state: 'error', message: SERVER_CHECK.tooLong });
           else {
             setServer({ state: 'running' });
@@ -170,7 +173,7 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
       {serverCheck && (
         <div className="mt-3" data-toego-server-toggle>
           <label className="flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-            <input type="checkbox" checked={useServer} onChange={(e) => setUseServer(e.target.checked)} />
+            <input type="checkbox" checked={useServer} onChange={(e) => { consent.current = e.target.checked; setUseServer(e.target.checked); }} />
             {SERVER_CHECK.toggle}
           </label>
           <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--grey-700)' }}>{SERVER_CHECK.hint}</p>

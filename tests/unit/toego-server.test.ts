@@ -97,6 +97,15 @@ describe('팩 묶음 읽기 — 해시가 맞을 때만', () => {
     expect(parsePackBundle(bad, sha(bad))).toEqual({ error: 'PACK_UNREADABLE' });
     const empty = bundleBytes([]);
     expect(parsePackBundle(empty, sha(empty))).toEqual({ error: 'PACK_EMPTY' });
+    // 공개 팩만 있거나, 공개 팩이 비공개 팩의 빠진 절을 가리는 묶음
+    const noRules = syntheticPack(); delete noRules.rules;
+    for (const list of [[structuredClone(GENERIC_PACK)], [structuredClone(GENERIC_PACK), noRules]]) {
+      const b = bundleBytes(list);
+      expect(parsePackBundle(b, sha(b))).toEqual({ error: 'PACK_INCOMPLETE' });
+    }
+    const broken = syntheticPack(); broken.rules = [{ id: 'x', re: '(', grade: 'B', reason: 'r' }];
+    const bb = bundleBytes([broken]);
+    expect(parsePackBundle(bb, sha(bb))).toEqual({ error: 'PACK_INVALID' });
     for (const k of ['rules', 'semantic', 'rhetoric']) {
       const p = syntheticPack(); delete p[k];
       const b = bundleBytes([p]);
@@ -138,7 +147,7 @@ describe('설정 — 하나라도 없으면 꺼진다', () => {
     for (const k of Object.keys(full)) expect(serverPackEnabled({ ...full, [k]: undefined }), k).toBe(false);
     expect(serverPackEnabled({ ...full, TOEGO_SERVER_PACK: 'true' })).toBe(false);
     expect(serverPackEnabled({ ...full, TOEGO_PACK_SHA256: 'xyz' })).toBe(false);
-    for (const bad of [{ TOEGO_PACK_BUCKET: 'Bad.Bucket' }, { TOEGO_PACK_REGION: 'seoul' }, { TOEGO_PACK_KEY: '../x.json' }, { TOEGO_PACK_ROLE_ARN: 'role' }]) {
+    for (const bad of [{ TOEGO_PACK_BUCKET: 'Bad.Bucket' }, { TOEGO_PACK_REGION: 'seoul' }, { TOEGO_PACK_KEY: '../x.json' }, { TOEGO_PACK_KEY: 'x..json' }, { TOEGO_PACK_ROLE_ARN: 'role' }]) {
       expect(serverPackEnabled({ ...full, ...bad }), JSON.stringify(bad)).toBe(false);
     }
     expect(serverPackConfig({})).toBeNull();
