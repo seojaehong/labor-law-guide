@@ -156,7 +156,8 @@ export function checkAuthorize(cfg: OAuthConfig, q: Record<string, string | unde
   const scope = q.scope ? q.scope.split(' ').filter(Boolean) : [SCOPE];
   if (!scope.every((s) => s === SCOPE)) return back('invalid_scope', `scope 는 ${SCOPE} 만 있습니다.`);
   const resource = q.resource ?? resourceUrl(cfg);
-  if (resource.replace(/\/$/, '') !== resourceUrl(cfg)) return back('invalid_target', `resource 는 ${resourceUrl(cfg)} 입니다.`);
+  // 상위 진입점 보기(…/api/mcp/files?view=hub)로 연결한 클라이언트는 그 주소를 resource 로 보낼 수 있다 — 같은 자원으로 본다(토큰 aud 는 그대로)
+  if (resource.replace(/\?view=hub$/, '').replace(/\/$/, '') !== resourceUrl(cfg)) return back('invalid_target', `resource 는 ${resourceUrl(cfg)} 입니다.`);
   return { ok: { clientId: q.client_id!, clientName: client.n, redirectUri, state: q.state, codeChallenge: q.code_challenge!, scope: SCOPE, resource: resourceUrl(cfg) } };
 }
 
