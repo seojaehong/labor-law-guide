@@ -120,21 +120,10 @@ it('시스템 프롬프트는 자료 정리 역할이고 상담·자문·노란�
   expect(SYSTEM_PROMPT).toContain('자료에 없');
 });
 
-it('비슷한 질문을 한 사람 수(나 말고)를 자료 목록과 같은 첫 묶음에 보낸다', async () => {
-  m.sameQuestion.mockResolvedValue({ clusterId: 9, askedCount: 4, others: 3 });
-  const out = frames(await (await post('연차휴가는 언제 생기나요?')).text());
-  const first = out.find(f => Array.isArray(f.sources));
-  expect(first?.sameQuestion).toEqual({ others: 3 });
-  // 묶음 번호는 화면에 보내지 않는다
-  expect(JSON.stringify(out)).not.toContain('clusterId');
-  expect(m.sameQuestion).toHaveBeenCalledTimes(1);
-  const [, args] = m.sameQuestion.mock.calls[0];
-  expect(args).toEqual(expect.objectContaining({ question: '연차휴가는 언제 생기나요?', embedding: [0] }));
-});
-
-it('질문 수를 못 세면 sameQuestion 없이 자료만 보낸다', async () => {
+it('대표 질문 기능은 방문자 질문을 별도 집계하지 않고 자료만 보낸다', async () => {
   const out = frames(await (await post('연차휴가는 언제 생기나요?')).text());
   const first = out.find(f => Array.isArray(f.sources));
   expect(first).toBeDefined();
   expect(first).not.toHaveProperty('sameQuestion');
+  expect(m.sameQuestion).not.toHaveBeenCalled();
 });
