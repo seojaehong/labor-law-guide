@@ -14,13 +14,18 @@
 // ★ 걸린 글자·고칠 말·규칙 이름은 싣지 않는다 — 모든 검사를 detail 'brief', allowFull false 로 돌린다(PROSE_ALLOW_FULL 무시).
 // ★ 받은 글은 이 함수 안에서만 쓰고 기록·저장하지 않는다. 오류 기록에도 글·팩 내용을 싣지 않는다(고정 코드만).
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { adoptPackSet } from '../../../tools/k-labor/lib/prose/check.mjs';
 import { proseResult, rhetoricResult, rrnStop, semanticResult } from '../../../tools/k-labor/lib/prose/toego.mjs';
 import { s3Storage, webIdentityCredentials } from '../../../tools/k-labor/lib/s3-storage.mjs';
 
 export const SERVER_TEXT_MAX = 100_000;
+// 점검 한 번의 실행 상한 — 띄어쓰기 없는 긴 줄처럼 정규식이 길이의 제곱으로 느려지는 글에 함수가 묶이지 않게(보통 글 10만 자는 0.3초 안팎)
+export const CHECK_MAX_MS = 8_000;
 export const WEB_DAILY_LIMIT = 20;
 export const MCP_DAILY_LIMIT = 50;
+// 웹·MCP 를 합친 하루 상한 — IP 를 바꿔 가며 규칙을 좁히는 호출도 여기서 멈춘다
+export const TOTAL_DAILY_LIMIT = 1_000;
 export const SERVER_GENRES = ['legal', 'consulting', 'lecture', 'general', 'official'] as const;
 export type ServerGenre = (typeof SERVER_GENRES)[number];
 
@@ -32,8 +37,11 @@ export type ServerPackConfig = { sha256: string; source: PackSource };
 
 /** 스위치와 설정이 다 있는가 — 화면이 버튼을 보일지 정할 때도 쓴다(S3 는 부르지 않는다) */
 export function serverPackEnabled(env: Env = process.env): boolean {
-  return env.TOEGO_SERVER_PACK === '1' && Boolean(env.TOEGO_PACK_BUCKET && env.TOEGO_PACK_ROLE_ARN && /^[0-9a-f]{64}$/.test(env.TOEGO_PACK_SHA256 ?? ''));
+  return serverPackConfig(env) !== null; // 화면·API·MCP 가 같은 검증을 쓴다
 }
+const hasSettings = (env: Env) =>
+  env.TOEGO_SERVER_PACK === '1' && Boolean(env.TOEGO_PACK_BUCKET) && /^arn:aws:iam::\d{12}:role\/[\w+=,.@/-]+$/.test(env.TOEGO_PACK_ROLE_ARN ?? '')
+  && /^[0-9a-f]{64}$/.test(env.TOEGO_PACK_SHA256 ?? '') && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(env.TOEGO_PACK_KEY || 'prose-pack.json');
 
 let latestOidc: string | undefined;
 /** Vercel 은 요청마다 OIDC 토큰을 머리줄로 준다 — 역할을 맡을 때 가장 최근 것을 쓴다 */
@@ -47,7 +55,7 @@ export function serverPackConfig(env: Env = process.env): ServerPackConfig | nul
   const key = [env.TOEGO_SERVER_PACK, env.TOEGO_PACK_BUCKET, env.TOEGO_PACK_KEY, env.TOEGO_PACK_REGION, env.TOEGO_PACK_ROLE_ARN, env.TOEGO_PACK_SHA256].join('|');
   if (cfgCache?.key === key) return cfgCache.cfg;
   let cfg: ServerPackConfig | null = null;
-  if (serverPackEnabled(env)) {
+  if (hasSettings(env)) {
     try {
       const region = env.TOEGO_PACK_REGION || 'ap-northeast-2';
       const objectKey = env.TOEGO_PACK_KEY || 'prose-pack.json';
@@ -64,7 +72,7 @@ export function serverPackConfig(env: Env = process.env): ServerPackConfig | nul
           sha256: env.TOEGO_PACK_SHA256!,
           async read() {
             const { url } = await storage.signGet(objectKey, { ttlSec: 60 });
-            const res = await fetch(url, { cache: 'no-store' });
+            const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(LOAD_MAX_MS) });
             if (!res.ok) throw new Error(`PACK_FETCH_${res.status}`);
             return new Uint8Array(await res.arrayBuffer());
           },
@@ -90,19 +98,31 @@ export function parsePackBundle(bytes: Uint8Array, sha256: string): { set: PackS
   }
   const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { packs?: unknown }).packs) ? (raw as { packs: unknown[] }).packs : null;
   if (!list?.length) return { error: 'PACK_EMPTY' };
-  return { set: adoptPackSet(list) };
+  // 일부만 실린 팩으로 돌면 「걸린 곳 없음」이 거짓이 된다 — 세 검사가 모두 있고 버려진 팩이 없을 때만 쓴다
+  const own = list as { rules?: unknown[]; semantic?: { rules?: unknown[] }; rhetoric?: { rules?: unknown[] } }[];
+  const set = adoptPackSet(list) as PackSet;
+  const has = (pick: (p: (typeof own)[number]) => unknown) => own.some((p) => { const r = pick(p); return Array.isArray(r) && r.length > 0; });
+  if (set.skipped.length || !has((p) => p?.rules) || !has((p) => p?.semantic?.rules) || !has((p) => p?.rhetoric?.rules)) return { error: 'PACK_INCOMPLETE' };
+  return { set };
 }
 
 // 함수 인스턴스마다 한 번 읽고 10분 쓴다. 해시가 바뀌면(환경변수를 고치면) 다시 읽는다.
 const TTL_MS = 10 * 60_000;
+const LOAD_MAX_MS = 8_000;
 let setCache: { sha256: string; at: number; set: PackSet } | null = null;
-let inflight: Promise<PackSet | null> | null = null;
+let inflight: { sha256: string; run: Promise<PackSet | null> } | null = null;
 
 export async function serverPackSet(source: PackSource, now = Date.now()): Promise<PackSet | null> {
   if (setCache && setCache.sha256 === source.sha256 && now - setCache.at < TTL_MS) return setCache.set;
-  inflight ??= (async () => {
+  if (inflight?.sha256 === source.sha256) return inflight.run;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const job: NonNullable<typeof inflight> = { sha256: source.sha256, run: Promise.resolve(null) };
+  inflight = job;
+  job.run = (async () => {
     try {
-      const r = parsePackBundle(await source.read(), source.sha256);
+      // 역할 맡기(STS)까지 합친 마감 — 저장소가 느리면 기다리는 요청을 함께 묶지 않고 실패로 끝낸다
+      const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('PACK_TIMEOUT')), LOAD_MAX_MS); });
+      const r = parsePackBundle(await Promise.race([source.read(), late]), source.sha256);
       if ('error' in r) {
         console.error('[toego-server] 팩을 쓰지 못했습니다:', r.error);
         return null;
@@ -113,10 +133,11 @@ export async function serverPackSet(source: PackSource, now = Date.now()): Promi
       console.error('[toego-server] 팩을 읽지 못했습니다:', e instanceof Error && /^PACK_FETCH_\d+$/.test(e.message) ? e.message : 'PACK_LOAD_FAILED');
       return null;
     } finally {
-      inflight = null;
+      clearTimeout(timer);
+      if (inflight === job) inflight = null;
     }
   })();
-  return inflight;
+  return job.run;
 }
 
 /** 테스트용 — 캐시 비우기 */
@@ -124,6 +145,20 @@ export function resetServerPackCache() {
   setCache = null;
   inflight = null;
   cfgCache = null;
+}
+
+/** 응답에 실을 칸만 골라 새로 만든다 — 엔진이 칸을 더해도 밖으로 나가지 않는다 */
+function brief(part: unknown) {
+  const p = part as Record<string, unknown>;
+  const hits = (Array.isArray(p.hits) ? p.hits : []) as Record<string, unknown>[];
+  const notes = (Array.isArray(p.notes) ? p.notes : []) as { text?: unknown }[];
+  const keep = (o: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  return {
+    ...keep(p, ['ok', 'counts', 'count', 'truncated', 'incomplete', 'code']),
+    ok: p.ok === true && p.incomplete !== true,
+    hits: hits.map((h) => keep(h, ['line', 'col', 'len', 'grade', 'reason'])),
+    notes: notes.map((n) => ({ text: String(n.text ?? '') })),
+  };
 }
 
 const trackOf = (g: ServerGenre) => (g === 'consulting' ? 'consult' : g === 'lecture' ? 'lecture' : 'legal');
@@ -138,7 +173,17 @@ export type ServerCheckResult =
  * 글 하나를 비공개 팩까지 넣어 점검한다. 응답은 엔진 check_prose·check_semantic·check_rhetoric 의 brief 모양 그대로 —
  * 띄어쓰기·문장 부호는 화면(브라우저 엔진)이 따로 돌리므로 여기서는 돌리지 않는다.
  */
-export function runServerCheck(input: ServerCheckInput, set: PackSet): ServerCheckResult {
+export function runServerCheck(input: ServerCheckInput, set: PackSet, maxMs = CHECK_MAX_MS): ServerCheckResult {
+  try {
+    // vm 의 timeout 은 안에서 부른 함수의 정규식까지 끊는다(격리 목적이 아니라 시계로만 쓴다)
+    return vm.runInNewContext('run()', { run: () => check(input, set) }, { timeout: maxMs }) as ServerCheckResult;
+  } catch (e) {
+    if ((e as { code?: string })?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return { ok: false, error: 'CHECK_TIMEOUT', reason: '시간 초과' };
+    throw e;
+  }
+}
+
+function check(input: ServerCheckInput, set: PackSet): ServerCheckResult {
   const { text, genre = 'legal' } = input ?? {};
   if (typeof text !== 'string' || !text) return { ok: false, error: 'INVALID_ARGS', reason: '빈 글' };
   if (text.length > SERVER_TEXT_MAX * 2 || cpLen(text) > SERVER_TEXT_MAX) return { ok: false, error: 'INVALID_ARGS', reason: '10만 자 초과' };
@@ -151,5 +196,6 @@ export function runServerCheck(input: ServerCheckInput, set: PackSet): ServerChe
   const prose = proseResult({ text, genre: g, detail: 'brief' }, packs, false) as { ok: boolean };
   const semantic = semanticResult({ text, genre: g, detail: 'brief' }, packs, false) as { ok: boolean };
   const rhetoric = rhetoricResult({ text, track: trackOf(g), detail: 'brief' }, packs, false) as { ok: boolean };
-  return { ok: Boolean(prose.ok && semantic.ok && rhetoric.ok), genre: g, prose, semantic, rhetoric };
+  const out = { prose: brief(prose), semantic: brief(semantic), rhetoric: brief(rhetoric) };
+  return { ok: out.prose.ok && out.semantic.ok && out.rhetoric.ok, genre: g, ...out };
 }

@@ -101,7 +101,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li><strong>Vercel Inc.</strong>(미국 법인, 서버 싱가포르·일부 기능 서울) — 사이트 운영. 모든 요청과 접속 기록, 퇴고 AI 점검에 보낸 글.</li>
           <li><strong>Supabase Inc.</strong>(미국 법인, 서버 싱가포르) — 데이터 저장. 2절의 저장 항목.</li>
-          <li><strong>Cloudflare, Inc.</strong>(미국) — 네트워크 전달, 자동화(봇) 차단. 접속 IP와 브라우저 신호. AI 질문·계약서 파일·규정 정비·취업규칙 점검 화면은 접속만으로 봇 확인이 동작합니다.</li>
+          <li><strong>Cloudflare, Inc.</strong>(미국) — 네트워크 전달, 자동화(봇) 차단. 접속 IP와 브라우저 신호, 사이트와 주고받는 내용(전달만 합니다). AI 질문·계약서 파일·규정 정비·취업규칙 점검 화면은 접속만으로 봇 확인이 동작합니다.</li>
           <li><strong>Anthropic PBC</strong>(미국) — AI 답변·문서 읽기. 대화 내용, 검색어, 사건 설명, 계약서 파일, 스캔 쪽 이미지, 취업규칙 본문.</li>
           <li><strong>OpenAI, L.L.C.</strong>(미국) — AI 답변·검색. 질문, 검색어, 사건 설명.</li>
           <li><strong>Google LLC</strong>(미국 법인) — AI 답변(Vertex AI·Gemini, 대화 내용·사건 설명), 이용 통계(Google Analytics, 접속 정보).</li>
@@ -109,7 +109,7 @@ export default function PrivacyPage() {
           <li><strong>Resend, Inc.</strong>(미국) — 메일 발송. 이메일 주소, 문의 내용, 소식지 수신 기록.</li>
         </ul>
         <p>
-          국외 이전을 원하지 않으면 해당 기능(AI 질문, 검색, 파일 자동 입력, 취업규칙 점검, 소식지, 문의)을 쓰지
+          국외 이전을 원하지 않으면 해당 기능(AI 질문, 검색, 파일 자동 입력, 취업규칙 점검, 퇴고 AI 점검, 소식지, 문의)을 쓰지
           않으면 됩니다. 브라우저 안에서 도는 계산기와 서식 도구는 그대로 쓸 수 있습니다. 다만 사이트 접속 자체는
           위 운영·전달 업체를 거칩니다.
         </p>

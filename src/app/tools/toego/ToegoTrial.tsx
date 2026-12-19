@@ -17,6 +17,9 @@ const subBtn = 'inline-flex min-h-[44px] items-center rounded-lg border border-[
 
 type Checked = { text: string; genre: ToegoGenre; result: ToegoResult };
 
+// src/lib/toego/server-pack.ts 의 SERVER_TEXT_MAX 와 같은 값(그 파일은 서버 전용이라 들이지 않는다)
+const SERVER_TEXT_MAX = 100_000;
+
 const cpCount = (s: string) => {
   let n = 0;
   for (let i = 0; i < s.length; i++) {
@@ -39,7 +42,7 @@ type Done = ToegoResult & { prose: NonNullable<ToegoResult['prose']>; norms: Non
 const isDone = (r: ToegoResult | undefined): r is Done => Boolean(r?.prose && r.norms);
 
 type ServerHit = { line: number; col?: number; len?: number; grade?: 'A' | 'B'; reason?: string };
-type ServerPart = { ok: boolean; counts?: { A: number; B: number }; count?: number; hits?: ServerHit[]; truncated?: boolean };
+type ServerPart = { ok: boolean; counts?: { A: number; B: number }; count?: number; hits?: ServerHit[]; notes?: { text: string }[]; truncated?: boolean };
 type ServerState =
   | { state: 'running' }
   | { state: 'error'; message: string }
@@ -56,6 +59,7 @@ async function fetchServerCheck(text: string, genre: ToegoGenre): Promise<Server
     const body = await res.json().catch(() => null);
     if (res.status === 429) return { state: 'error', message: SERVER_CHECK.limited };
     if (body?.reason === '10만 자 초과') return { state: 'error', message: SERVER_CHECK.tooLong };
+    if (body?.error === 'CHECK_TIMEOUT') return { state: 'error', message: SERVER_CHECK.timeout };
     if (body?.rrnLines) return { state: 'error', message: `${body.error} ${TRIAL.rrnLines}: ${body.rrnLines.map((n: number) => `${n}줄`).join(', ')}` };
     if (!res.ok || !body?.prose || !body.semantic || !body.rhetoric) return { state: 'error', message: SERVER_CHECK.failed };
     return { state: 'done', text, prose: body.prose, semantic: body.semantic, rhetoric: body.rhetoric };
@@ -82,16 +86,19 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
     setFocus(null);
     const id = ++serverRun.current;
     setServer(null);
-    // 사용자가 직접 켰을 때만 글을 서버로 보낸다(브라우저 점검과 따로 돈다)
-    if (serverCheck && useServer && t) {
-      setServer({ state: 'running' });
-      fetchServerCheck(t, g).then((s) => { if (serverRun.current === id) setServer(s); });
-    }
     // 「점검 중입니다」가 먼저 그려지게 한 박자 미룬다(긴 글은 수백 ms 걸린다)
     window.setTimeout(() => {
       try {
         const result = runToegoBrowser({ text: t, genre: g });
         setChecked({ text: t, genre: g, result });
+        // 사용자가 직접 켰을 때만, 그리고 브라우저 점검이 멈추지 않은 글만 서버로 보낸다 — 주민등록번호 모양이 있는 글은 나가지 않는다
+        if (serverCheck && useServer && isDone(result) && serverRun.current === id) {
+          if (cpCount(t) > SERVER_TEXT_MAX) setServer({ state: 'error', message: SERVER_CHECK.tooLong });
+          else {
+            setServer({ state: 'running' });
+            fetchServerCheck(t, g).then((s) => { if (serverRun.current === id) setServer(s); });
+          }
+        }
         recordBrowserToolUsage('toego', result.ok ? 'ok' : 'error');
       } catch (error) {
         recordBrowserToolUsage('toego', 'error');
@@ -177,19 +184,21 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
 
       <div className="mt-6">
         {running && <p role="status" className="text-sm" style={{ color: 'var(--grey-700)' }}>{TRIAL.running}</p>}
-        {!running && r && <ResultView r={r} view={view} focus={focus} onShow={showMark} originalRef={originalRef} />}
+        {!running && r && <ResultView r={r} view={view} focus={focus} onShow={showMark} originalRef={originalRef} withServer={server !== null} />}
         {server && <ServerView s={server} />}
       </div>
     </section>
   );
 }
 
-function ResultView({ r, view, focus, onShow, originalRef }: {
+function ResultView({ r, view, focus, onShow, originalRef, withServer }: {
   r: ToegoResult;
   view: (ReturnType<typeof reviewLocations> & { segs: ReturnType<typeof segments> }) | null;
   focus: number | null;
   onShow: (id: number) => void;
   originalRef: React.RefObject<HTMLDivElement | null>;
+  /** 서버 AI 점검도 함께 돌렸는가 — 「걸린 곳 없음」이 전체 결과로 읽히지 않게 이름을 나눈다 */
+  withServer: boolean;
 }) {
   if (!isDone(r)) {
     // 멈춤 — 엔진과 같은 문구를 그대로 보인다
@@ -213,12 +222,12 @@ function ResultView({ r, view, focus, onShow, originalRef }: {
 
   return (
     <div data-toego-result>
-      <h3 className="t-h4 mb-2">{TRIAL.resultHeading}</h3>
+      <h3 className="t-h4 mb-2">{withServer ? SERVER_CHECK.basicHeading : TRIAL.resultHeading}</h3>
       <p role="status" className="text-base font-semibold" style={{ color: 'var(--color-text-primary)' }} data-toego-summary>
         {view?.displayedOnly && ADVICE.displayed + ' · '}
         {totals && totals.A + totals.B > 0
           ? `${GRADE_LABELS.A} ${totals.A}곳 · ${GRADE_LABELS.B} ${totals.B}곳`
-          : TRIAL.none}
+          : withServer ? SERVER_CHECK.basicNone : TRIAL.none}
       </p>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" style={{ color: 'var(--grey-700)' }} data-toego-counts>
         {CHECKS.map((c) => {
@@ -308,6 +317,8 @@ function ServerView({ s }: { s: ServerState }) {
   }
   const failed = [[prose, CHECK_LABELS.prose], [semantic, CHECK_LABELS.semantic], [rhetoric, CHECK_LABELS.rhetoric]]
     .filter(([p]) => !(p as ServerPart).ok).map(([, name]) => name as string);
+  const notes = [prose, semantic, rhetoric].flatMap((p) => (p.ok ? p.notes ?? [] : []));
+  const cut = [prose, semantic, rhetoric].some((p) => p.ok && p.truncated);
   return (
     <div className="mt-8" data-toego-server>
       <h3 className="t-h4 mb-2">{SERVER_CHECK.heading}</h3>
@@ -319,7 +330,7 @@ function ServerView({ s }: { s: ServerState }) {
       <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--grey-700)' }}>{SERVER_CHECK.note}</p>
       {failed.length > 0 && <p role="alert" className="mt-2 text-sm" style={{ color: 'var(--color-warn-ink)' }} data-toego-server-failed>{SERVER_CHECK.partFailed(failed.join('·'))}</p>}
       {rows.length === 0
-        ? failed.length === 0 && <p className="mt-2 text-sm">{SERVER_CHECK.none}</p>
+        ? failed.length === 0 && notes.length === 0 && <p className="mt-2 text-sm">{SERVER_CHECK.none}</p>
         : (
           <ul className="toego-hits">
             {rows.map((row) => (
@@ -335,6 +346,13 @@ function ServerView({ s }: { s: ServerState }) {
             ))}
           </ul>
         )}
+      {cut && <p className="mt-2 text-xs" style={{ color: 'var(--grey-700)' }} data-toego-server-cut>{SERVER_CHECK.truncated}</p>}
+      {notes.length > 0 && (
+        <div className="mt-3 text-sm" data-toego-server-notes>
+          <p className="font-semibold">{SERVER_CHECK.notesHeading}</p>
+          <ul className="mt-1 list-disc pl-5">{notes.map((n, i) => <li key={i}>{n.text}</li>)}</ul>
+        </div>
+      )}
     </div>
   );
 }

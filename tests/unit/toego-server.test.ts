@@ -77,6 +77,15 @@ describe('runServerCheck — brief 만 낸다', () => {
   });
 });
 
+describe('실행 상한', () => {
+  it('정규식이 느려지는 글은 상한에서 끊고 「걸린 곳 없음」으로 답하지 않는다', () => {
+    const p = { pack: 'slow-private', rules: [{ id: 's', re: '(?:가+)+나', grade: 'B', reason: 'r' }] };
+    const t0 = Date.now();
+    expect(runServerCheck({ text: '가'.repeat(60) }, adoptPackSet([p]), 200)).toEqual({ ok: false, error: 'CHECK_TIMEOUT', reason: '시간 초과' });
+    expect(Date.now() - t0).toBeLessThan(5_000);
+  });
+});
+
 describe('팩 묶음 읽기 — 해시가 맞을 때만', () => {
   it('배열과 { packs } 두 모양을 받고, 해시가 다르면 쓰지 않는다', () => {
     const bytes = bundleBytes([syntheticPack()]);
@@ -88,6 +97,11 @@ describe('팩 묶음 읽기 — 해시가 맞을 때만', () => {
     expect(parsePackBundle(bad, sha(bad))).toEqual({ error: 'PACK_UNREADABLE' });
     const empty = bundleBytes([]);
     expect(parsePackBundle(empty, sha(empty))).toEqual({ error: 'PACK_EMPTY' });
+    for (const k of ['rules', 'semantic', 'rhetoric']) {
+      const p = syntheticPack(); delete p[k];
+      const b = bundleBytes([p]);
+      expect(parsePackBundle(b, sha(b)), k).toEqual({ error: 'PACK_INCOMPLETE' });
+    }
   });
 
   beforeEach(() => resetServerPackCache());
@@ -124,6 +138,9 @@ describe('설정 — 하나라도 없으면 꺼진다', () => {
     for (const k of Object.keys(full)) expect(serverPackEnabled({ ...full, [k]: undefined }), k).toBe(false);
     expect(serverPackEnabled({ ...full, TOEGO_SERVER_PACK: 'true' })).toBe(false);
     expect(serverPackEnabled({ ...full, TOEGO_PACK_SHA256: 'xyz' })).toBe(false);
+    for (const bad of [{ TOEGO_PACK_BUCKET: 'Bad.Bucket' }, { TOEGO_PACK_REGION: 'seoul' }, { TOEGO_PACK_KEY: '../x.json' }, { TOEGO_PACK_ROLE_ARN: 'role' }]) {
+      expect(serverPackEnabled({ ...full, ...bad }), JSON.stringify(bad)).toBe(false);
+    }
     expect(serverPackConfig({})).toBeNull();
     expect(serverPackConfig(full)).not.toBeNull();
   });

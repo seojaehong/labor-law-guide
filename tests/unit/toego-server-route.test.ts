@@ -55,16 +55,17 @@ describe('/api/tools/toego', () => {
     const body = await res.json();
     expect(body).toMatchObject({ ok: true, genre: 'general', remaining: 19 });
     expect(JSON.stringify(body)).not.toMatch(/"(rule|fix|word|frag)"/);
-    expect(state.keys).toHaveLength(1);
+    expect(state.keys).toHaveLength(2);
+    expect(state.keys[1]).toBe('toego-server');
     expect(state.keys[0]).toMatch(/^toego-web:[0-9a-f]{32}$/);
     expect(state.keys[0]).not.toContain('203.0.113.7');
   });
 
-  it('하루 한도를 넘거나 카운터가 죽으면 429', async () => {
+  it('하루 한도를 넘으면 429, 카운터가 죽으면 503 — 둘 다 점검하지 않는다', async () => {
     state.limit = { allowed: false, remaining: 0 };
     expect((await post({ text: '가' })).status).toBe(429);
     state.limit = { allowed: true, remaining: 20, failed: true };
-    expect((await post({ text: '가' })).status).toBe(429);
+    expect((await post({ text: '가' })).status).toBe(503);
   });
 
   it('IP 를 모르면 403, 깨진 JSON 은 400, 팩을 못 읽으면 503', async () => {

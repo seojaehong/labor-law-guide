@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     // The SDK can return HTTP 200 when it rejects a call before the handler.
     let failure: UsageCode | null = 'invalid_request';
     const response = await dispatch(request, data, authorized, files, { toego, ip }, (code) => { failure = code; });
-    if (response.ok && failure) usage.setOutcome('error', failure);
+    if (response.ok && failure) usage.setOutcome((failure as UsageCode) === 'rate_limited' ? 'limited' : 'error', failure);
     return response;
   }, usageOptions);
 }

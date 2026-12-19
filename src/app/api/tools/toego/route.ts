@@ -1,9 +1,7 @@
 // 퇴고 서버 점검(/tools/toego 의 「AI 점검」 버튼) — 비공개 팩으로 문체·의미범주·AI 수사를 돌려 줄·칸·등급만 돌려준다.
 // 설정이 다 있을 때만 켜진다(src/lib/toego/server-pack.ts). 없으면 404 — 지금 동작 그대로.
 // 받은 글은 응답을 만든 뒤 버린다. 본문·결과를 기록하지 않는다(사용 기록은 도구 이름·결과 종류·걸린 시간만).
-import { withToolUsage } from '@/lib/usage/server';
-import { extractIp, hashIp, incrRateLimit } from '@/lib/rate-limit';
-import { notePackOidc, runServerCheck, SERVER_TEXT_MAX, serverPackConfig, serverPackSet, WEB_DAILY_LIMIT } from '@/lib/toego/server-pack';
+import { notePackOidc, runServerCheck, SERVER_TEXT_MAX, serverPackConfig, serverPackSet, TOTAL_DAILY_LIMIT, WEB_DAILY_LIMIT } from '@/lib/toego/server-pack';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -19,6 +17,9 @@ export async function POST(request: Request) {
   const cfg = serverPackConfig();
   if (!cfg) return json({ ok: false, error: 'NOT_FOUND' }, 404);
   notePackOidc(request);
+  // 꺼진 배포에서 데이터베이스 설정까지 요구하지 않게 켜졌을 때만 들인다
+  const { withToolUsage } = await import('@/lib/usage/server');
+  const { extractIp, hashIp, incrRateLimit } = await import('@/lib/rate-limit');
   return withToolUsage('toego-server', 'web-api', async (usage) => {
     const ip = extractIp(request);
     if (ip === 'unknown') {
@@ -27,7 +28,12 @@ export async function POST(request: Request) {
     }
     // 규칙을 거꾸로 알아내는 반복 호출을 늦추는 하루 한도. 카운터가 죽으면 닫힌 쪽으로(팩을 지킨다)
     const limit = await incrRateLimit('ip', `toego-web:${hashIp(ip)}`, WEB_DAILY_LIMIT);
-    if (!limit.allowed || limit.failed) {
+    const total = limit.allowed && !limit.failed ? await incrRateLimit('global', 'toego-server', TOTAL_DAILY_LIMIT) : limit;
+    if (limit.failed || total.failed) {
+      usage.setOutcome('error', 'internal_error');
+      return json({ ok: false, error: 'TEMPORARILY_UNAVAILABLE' }, 503);
+    }
+    if (!limit.allowed || !total.allowed) {
       usage.setOutcome('limited', 'rate_limited');
       return json({ ok: false, error: 'RATE_LIMITED', max: WEB_DAILY_LIMIT }, 429, { 'retry-after': '3600' });
     }

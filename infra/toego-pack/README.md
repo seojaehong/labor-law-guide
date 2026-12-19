@@ -26,11 +26,12 @@ MCP 도구 목록·웹 화면·안내 문구는 지금 그대로다. AWS·Vercel
 node -e '
 const fs=require("fs"),path=require("path");const d=process.env.PROSE_PACK_DIR;
 const packs=fs.readdirSync(d).filter(f=>f.endsWith(".json")).sort().map(f=>JSON.parse(fs.readFileSync(path.join(d,f),"utf8").replace(/^\uFEFF/,"")));
-fs.writeFileSync("prose-pack.json",JSON.stringify(packs));'
-sha256sum prose-pack.json   # 4절 TOEGO_PACK_SHA256 에 넣는다
+fs.writeFileSync(path.join(require("os").tmpdir(),"prose-pack.json"),JSON.stringify(packs));'
+sha256sum "$(node -p 'require("os").tmpdir()')/prose-pack.json"   # 4절 TOEGO_PACK_SHA256 에 넣는다
 ```
 
-`prose-pack.json` 은 저장소에 커밋하지 않는다. 올린 뒤 지운다.
+저장소 밖(임시 폴더)에 만든다. `.gitignore` 도 `prose-pack*.json` 을 막는다. 올린 뒤 지운다. 묶기 전에 사유·알림 글(`reason`·`brief`)에 고객 이름·고칠 말이 없는지 본다 — 이 글은 응답에 나간다.
+문체·의미범주·AI 수사 규칙이 하나라도 빠진 묶음은 사이트가 쓰지 않는다(`PACK_INCOMPLETE`).
 
 ## 2. 버킷·역할 만들기
 
@@ -50,6 +51,7 @@ aws s3 cp prose-pack.json s3://k-labor-toego-pack-752308549009-apne2/prose-pack.
 ```
 
 팩을 고치면 다시 묶어 올리고 해시를 바꾼다. 해시가 다른 팩은 사이트가 읽지 않는다(바뀐 팩이 몰래 실리지 않게).
+올린 뒤 새 해시로 다시 배포할 때까지, 그리고 예전 배포로 되돌린 동안에는 AI 점검이 「하지 못했습니다」로 멈춘다(기본 점검은 그대로). 되돌릴 때는 버킷의 예전 판(버전 관리)도 함께 되살린다.
 
 ## 4. Vercel 환경변수(production)
 
@@ -60,7 +62,7 @@ aws s3 cp prose-pack.json s3://k-labor-toego-pack-752308549009-apne2/prose-pack.
 | `TOEGO_PACK_REGION` | `ap-northeast-2`(기본값) |
 | `TOEGO_PACK_ROLE_ARN` | 2절 출력 `RoleArn` |
 | `TOEGO_PACK_SHA256` | 1절 `sha256sum` 값(소문자 64자) |
-| `TOEGO_SERVER_PACK` | `1` — 마지막에 켠다. 지우거나 다른 값이면 바로 꺼진다 |
+| `TOEGO_SERVER_PACK` | `1` — 마지막에 켠다. 지우거나 다른 값으로 바꾸고 다시 배포하면 꺼진다 |
 
 웹 화면의 버튼과 안내는 빌드 때 정해지므로 값을 바꾼 뒤 **다시 배포**한다.
 
