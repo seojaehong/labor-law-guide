@@ -4,6 +4,7 @@ import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToolShell from '@/components/tool/ToolShell';
 import WeeklyHolidayClient from './WeeklyHolidayClient';
+import { WEEKLY_HOLIDAY_FAQ } from '@/content/tool-faq';
 
 export const metadata: Metadata = publicMetadata({
   title: '주휴수당 계산기 | 아르바이트·단시간 | 일의 무늬',
@@ -32,6 +33,7 @@ export default function WeeklyHolidayPayPage() {
         '근로기준법 제18조 제3항 — 4주 평균 1주 소정근로시간 15시간 미만이면 적용하지 않음',
         '근로기준법 시행령 별표2 제2호 — 1일 소정근로시간 = 4주 소정근로시간 ÷ 통상근로자 총 소정근로일 수',
       ]}
+      faq={WEEKLY_HOLIDAY_FAQ}
       basisNote={<>공휴일에 일했을 때 더 받는 금액은 <Link href="/tools/holiday-pay" className="underline underline-offset-2">공휴일 수당 계산기</Link>에서 봅니다.</>}
     >
       <WeeklyHolidayClient />
