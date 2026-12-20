@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adoptPackSet, GENERIC_PACK } from '../../tools/k-labor/lib/prose/check.mjs';
 import {
-  parsePackBundle, resetServerPackCache, runServerCheck, SERVER_TEXT_MAX, serverPackConfig, serverPackEnabled, serverPackSet,
+  mergeSections, parsePackBundle, resetServerPackCache, runServerCheck, SERVER_TEXT_MAX, serverPackConfig, serverPackEnabled, serverPackSet,
 } from '../../src/lib/toego/server-pack';
 
 const SAMPLE = '잠재력을 잠금 해제한다. 이는 협업의 중요성을 강조한다.';
@@ -152,5 +152,54 @@ describe('설정 — 하나라도 없으면 꺼진다', () => {
     }
     expect(serverPackConfig({})).toBeNull();
     expect(serverPackConfig(full)).not.toBeNull();
+  });
+});
+
+describe('공개 절과 비공개 팩 절 합치기', () => {
+  const part = (hits: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({ ok: true, hits, notes: [], ...extra });
+
+  it('비공개 팩이 놓친 줄은 공개 절 걸림을 더하고, 같은 줄은 한 번만 센다', () => {
+    const priv = part([{ line: 1, grade: 'B' }], { counts: { A: 0, B: 1 } });
+    const pub = part([{ line: 1, grade: 'B' }, { line: 3, grade: 'B' }], { counts: { A: 0, B: 2 } });
+    const m = mergeSections(priv, pub);
+    expect(m.hits.map((h) => h.line)).toEqual([1, 3]);
+    expect(m.counts).toEqual({ A: 0, B: 2 });
+  });
+
+  it('한 줄에서 걸림이 많은 쪽, 같으면 A 가 많은 쪽을 쓴다 — 의미범주 count 도 다시 센다', () => {
+    const m = mergeSections(part([{ line: 2, grade: 'B' }], { counts: { A: 0, B: 1 } }), part([{ line: 2, grade: 'A' }], { counts: { A: 1, B: 0 } }));
+    expect(m.hits).toEqual([{ line: 2, grade: 'A' }]);
+    expect(m.counts).toEqual({ A: 1, B: 0 });
+    const s = mergeSections(part([{ line: 1 }], { count: 1 }), part([{ line: 1 }, { line: 1 }, { line: 4 }], { count: 3 }));
+    expect(s.count).toBe(3);
+  });
+
+  it('비공개 팩 절이 실패하면 그 실패를 그대로 낸다(공개 절만으로 통과처럼 보이지 않게)', () => {
+    const fail = { ok: false, hits: [], notes: [], incomplete: true, code: 'NO_PRIVATE_PACK' };
+    expect(mergeSections(fail, part([{ line: 1 }]))).toBe(fail);
+  });
+
+  it('잘렸으면 두 결과 중 큰 수를 아래 한도로 둔다', () => {
+    const m = mergeSections(part([{ line: 1, grade: 'A' }], { counts: { A: 700, B: 0 }, truncated: true }), part([], { counts: { A: 0, B: 0 } }));
+    expect(m.truncated).toBe(true);
+    expect(m.counts).toEqual({ A: 700, B: 0 });
+  });
+
+  it('비공개 팩 절이 공개 예문을 놓쳐도 서버 점검은 공개 절 걸림을 더해 낸다', () => {
+    // 의미범주·AI 수사 식을 아무것도 잡지 않게 바꾼 비공개 팩 — 지금 운영 팩처럼 공개 예문을 놓친다
+    const p = syntheticPack() as { semantic: { re: Record<string, string[]> }; rhetoric: { rules: { re: string }[] } };
+    p.semantic.re.potential = ['(?!x)x', ''];
+    p.rhetoric.rules = p.rhetoric.rules.map((r) => ({ ...r, re: '(?!x)x' }));
+    const set = adoptPackSet([p]);
+    const r = runServerCheck({ text: SAMPLE, genre: 'general' }, set) as Record<string, unknown>;
+    expect(r.semantic).toMatchObject({ ok: true, count: 1 });
+    expect(r.rhetoric).toMatchObject({ ok: true, counts: { A: 0, B: 1 } });
+    expect(hitsOf(r.semantic)[0]).toMatchObject({ line: 1 });
+  });
+
+  it('공개 예문 「잠재력을 잠금 해제」「중요성을 강조」는 서버 점검에서도 잡히고, 같은 절을 가진 팩과 겹쳐도 한 번만 센다', () => {
+    const r = runServerCheck({ text: SAMPLE, genre: 'general' }, adoptPackSet([syntheticPack()])) as Record<string, unknown>;
+    expect(r.semantic).toMatchObject({ ok: true, count: 1 });
+    expect(r.rhetoric).toMatchObject({ ok: true, counts: { A: 0, B: 1 } });
   });
 });
