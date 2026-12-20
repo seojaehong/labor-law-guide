@@ -17,6 +17,7 @@ import crypto from 'node:crypto';
 import vm from 'node:vm';
 import { adoptPackSet } from '../../../tools/k-labor/lib/prose/check.mjs';
 import { proseResult, rhetoricResult, rrnStop, semanticResult } from '../../../tools/k-labor/lib/prose/toego.mjs';
+import { PUBLIC_PACK_SET } from '../../../tools/k-labor/lib/prose/section-results.mjs';
 import { s3Storage, webIdentityCredentials } from '../../../tools/k-labor/lib/s3-storage.mjs';
 
 export const SERVER_TEXT_MAX = 100_000;
@@ -146,7 +147,7 @@ export function resetServerPackCache() {
 }
 
 /** 응답에 실을 칸만 골라 새로 만든다 — 엔진이 칸을 더해도 밖으로 나가지 않는다 */
-function brief(part: unknown) {
+function brief(part: unknown): Brief {
   const p = part as Record<string, unknown>;
   const hits = (Array.isArray(p.hits) ? p.hits : []) as Record<string, unknown>[];
   const notes = (Array.isArray(p.notes) ? p.notes : []) as { text?: unknown }[];
@@ -158,6 +159,57 @@ function brief(part: unknown) {
     hits: hits.map((h) => keep(h, ['line', 'col', 'len', 'grade', 'reason'])),
     notes: notes.map((n) => ({ text: String(n.text ?? '') })),
   };
+}
+
+type BriefHit = Record<string, unknown>;
+type Brief = {
+  ok: boolean; hits: BriefHit[]; notes: { text: string }[];
+  counts?: Record<string, unknown>; count?: unknown; truncated?: unknown; incomplete?: unknown; code?: unknown;
+};
+
+/**
+ * 의미범주·AI 수사 — 비공개 팩 절과 공개 절(범용 팩에 든 im-not-ai 예문)의 결과를 합친다.
+ * 비공개 팩 절이 있으면 엔진은 그 절만 쓰므로(section-results.mjs pickSection), 공개 절은 따로 돌려 더한다.
+ * brief 걸림에는 칸이 없어 같은 구절인지 알 수 없으므로 줄 단위로 겹침을 정리한다:
+ * 한 줄에서 두 결과 중 걸림이 많은 쪽을 쓰고(같으면 A 가 많은 쪽, 그다음 비공개 팩), 두 결과를 더하지 않는다.
+ * 비공개 팩 절이 실패하면 그 실패를 그대로 낸다(공개 절만으로 「통과」처럼 보이지 않게).
+ */
+export function mergeSections(priv: Brief, pub: Brief): Brief {
+  if (!priv.ok || !pub.ok) return priv;
+  const byLine = (hits: BriefHit[]) => {
+    const m = new Map<number, BriefHit[]>();
+    for (const h of hits) {
+      const line = Number(h.line);
+      m.set(line, [...(m.get(line) ?? []), h]);
+    }
+    return m;
+  };
+  const a = byLine(priv.hits);
+  const b = byLine(pub.hits);
+  const aCount = (hs: BriefHit[]) => hs.filter((h) => h.grade === 'A').length;
+  const hits: BriefHit[] = [];
+  for (const line of [...new Set([...a.keys(), ...b.keys()])].sort((x, y) => x - y)) {
+    const x = a.get(line) ?? [];
+    const y = b.get(line) ?? [];
+    hits.push(...(y.length > x.length || (y.length === x.length && aCount(y) > aCount(x)) ? y : x));
+  }
+  const truncated = Boolean(priv.truncated || pub.truncated);
+  const notes = [...priv.notes, ...pub.notes].filter((n, i, all) => all.findIndex((m) => m.text === n.text) === i);
+  const out: Brief = { ...priv, hits, notes };
+  if (truncated) out.truncated = true;
+  if (priv.counts || pub.counts) {
+    const counted = { A: hits.filter((h) => h.grade === 'A').length, B: hits.filter((h) => h.grade !== 'A').length };
+    // 잘렸으면 실은 걸림보다 실제가 많다 — 두 결과 중 큰 수를 아래 한도로 둔다
+    const pc = (priv.counts ?? {}) as { A?: number; B?: number };
+    const qc = (pub.counts ?? {}) as { A?: number; B?: number };
+    out.counts = truncated
+      ? { A: Math.max(counted.A, pc.A ?? 0, qc.A ?? 0), B: Math.max(counted.B, pc.B ?? 0, qc.B ?? 0) }
+      : counted;
+  }
+  if (priv.count !== undefined || pub.count !== undefined) {
+    out.count = truncated ? Math.max(hits.length, Number(priv.count ?? 0), Number(pub.count ?? 0)) : hits.length;
+  }
+  return out;
 }
 
 const trackOf = (g: ServerGenre) => (g === 'consulting' ? 'consult' : g === 'lecture' ? 'lecture' : 'legal');
@@ -195,6 +247,14 @@ function check(input: ServerCheckInput, set: PackSet): ServerCheckResult {
   const prose = proseResult({ text, genre: g, detail: 'brief' }, packs, false) as { ok: boolean };
   const semantic = semanticResult({ text, genre: g, detail: 'brief' }, packs, false) as { ok: boolean };
   const rhetoric = rhetoricResult({ text, track: trackOf(g), detail: 'brief' }, packs, false) as { ok: boolean };
-  const out = { prose: brief(prose), semantic: brief(semantic), rhetoric: brief(rhetoric) };
+  // 공개 절(범용 팩) — 비공개 팩 절이 놓치는 공개 예문을 함께 본다
+  const pubSet = PUBLIC_PACK_SET as never;
+  const semanticPub = semanticResult({ text, genre: g, detail: 'brief' }, pubSet, false);
+  const rhetoricPub = rhetoricResult({ text, track: trackOf(g), detail: 'brief' }, pubSet, false);
+  const out = {
+    prose: brief(prose),
+    semantic: mergeSections(brief(semantic), brief(semanticPub)),
+    rhetoric: mergeSections(brief(rhetoric), brief(rhetoricPub)),
+  };
   return { ok: out.prose.ok && out.semantic.ok && out.rhetoric.ok, genre: g, ...out };
 }
