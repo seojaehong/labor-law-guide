@@ -131,3 +131,25 @@ describe('wrapped — 쪽 너비로 끊긴 글(PDF 추출본)', () => {
     expect(runToego({ text: WRAPPED, norms: { wraped: true } })).toEqual({ ok: false, error: 'INVALID_ARGS' });
   });
 });
+
+describe('이은 자리 바로 옆 걸림(261221 카본 검수)', () => {
+  const sure = (text: string, check: 'spacing' | 'punct' | 'comma', genre?: 'legal') => {
+    const r = checkNorms(text, { checks: [check], wrapped: true, ...(genre ? { genre } : {}) }) as unknown as Record<string, { hits: { grade: string; lineBreak?: boolean }[] }>;
+    return r[check].hits.filter((h) => !h.lineBreak);
+  };
+  it.each([
+    ['도로에 살수\n차를 배치하였다.', 'spacing'],
+    ['징계 종류는 경\n고, 견책이다.', 'comma'],
+    ['그는 ’\n24년도 자료를 냈다.', 'punct'],
+    ['근로계약및\n취업규칙을 본다.', 'spacing'],
+    ['근로계약\n및취업규칙을 본다.', 'spacing'],
+  ] as const)('「%s」 — 빈칸을 빼면 사라지는 걸림은 확신하지 않는다', (text, check) => {
+    expect(sure(text, check)).toEqual([]);
+  });
+  it('줄 끝 쉼표처럼 그 줄만으로 나는 걸림은 그대로', () => {
+    expect(sure('그 사실이 없고,\n다만 회사는 이를 알았다.', 'comma')).toHaveLength(1);
+  });
+  it('이은 자리와 떨어진 걸림은 그대로', () => {
+    expect(sure('이사장및 이사들이\n모였다.', 'spacing')).toHaveLength(1);
+  });
+});
