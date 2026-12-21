@@ -143,6 +143,8 @@ describe('이은 자리 바로 옆 걸림(261221 카본 검수)', () => {
     ['그는 ’\n24년도 자료를 냈다.', 'punct'],
     ['근로계약및\n취업규칙을 본다.', 'spacing'],
     ['근로계약\n및취업규칙을 본다.', 'spacing'],
+    ['상품의 원산지\n3곳을 적었다.', 'spacing'],
+    ['그를 만난지가\n3년이다.', 'spacing'],
   ] as const)('「%s」 — 빈칸을 빼면 사라지는 걸림은 확신하지 않는다', (text, check) => {
     expect(sure(text, check)).toEqual([]);
   });
