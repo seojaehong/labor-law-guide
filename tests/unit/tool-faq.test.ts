@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_WAGE_FAQ, LEAVE_PAY_FAQ, WEEKLY_HOLIDAY_FAQ, TAKE_HOME_PAY_FAQ } from '@/content/tool-faq';
+import { MIN_WAGE_FAQ, LEAVE_PAY_FAQ, WEEKLY_HOLIDAY_FAQ, TAKE_HOME_PAY_FAQ, NOTICE_PAY_FAQ, MIDYEAR_SETTLEMENT_FAQ } from '@/content/tool-faq';
 import { rateOn } from '@/content/rates';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
@@ -33,14 +33,20 @@ describe('도구 자주 묻는 질문', () => {
     expect(TAKE_HOME_PAY_FAQ[2].a).toContain(`${meal / 10_000}만원`);
   });
 
+  it('해고예고수당 답의 금액이 2027 최저임금 × 8시간 × 30일과 같다', () => {
+    const y27 = rateOn('minWageHourly', '2027-06-30')!.value;
+    expect(NOTICE_PAY_FAQ[0].a).toContain(`${won(y27)}원`);
+    expect(NOTICE_PAY_FAQ[0].a).toContain(`${won(y27 * 8 * 30)}원`);
+  });
+
   it('도구 금지어를 쓰지 않는다', () => {
-    for (const f of [...MIN_WAGE_FAQ, ...LEAVE_PAY_FAQ, ...WEEKLY_HOLIDAY_FAQ, ...TAKE_HOME_PAY_FAQ]) {
+    for (const f of [...MIN_WAGE_FAQ, ...LEAVE_PAY_FAQ, ...WEEKLY_HOLIDAY_FAQ, ...TAKE_HOME_PAY_FAQ, ...NOTICE_PAY_FAQ, ...MIDYEAR_SETTLEMENT_FAQ]) {
       expect(bannedHits(`${f.q} ${f.a}`)).toEqual([]);
     }
   });
 
   it('질문은 물음표로 끝나고 답은 비어 있지 않다', () => {
-    for (const f of [...MIN_WAGE_FAQ, ...LEAVE_PAY_FAQ, ...WEEKLY_HOLIDAY_FAQ, ...TAKE_HOME_PAY_FAQ]) {
+    for (const f of [...MIN_WAGE_FAQ, ...LEAVE_PAY_FAQ, ...WEEKLY_HOLIDAY_FAQ, ...TAKE_HOME_PAY_FAQ, ...NOTICE_PAY_FAQ, ...MIDYEAR_SETTLEMENT_FAQ]) {
       expect(f.q.endsWith('?')).toBe(true);
       expect(f.a.length).toBeGreaterThan(30);
     }

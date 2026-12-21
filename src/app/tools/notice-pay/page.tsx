@@ -4,6 +4,7 @@ import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToolShell from '@/components/tool/ToolShell';
 import NoticePayClient from './NoticePayClient';
+import { NOTICE_PAY_FAQ } from '@/content/tool-faq';
 
 export const metadata: Metadata = publicMetadata({
   title: '해고예고수당 계산기 | 30일분 통상임금 | 일의 무늬',
@@ -32,6 +33,7 @@ export default function NoticePayPage() {
         '근로기준법 제26조 단서 제1호 — 계속 근로한 기간이 3개월 미만이면 적용하지 않음',
         '근로기준법 시행령 제6조 제2항·제3항 — 통상임금 시간급 환산, 1일 통상임금 = 시간급 × 1일 소정근로시간',
       ]}
+      faq={NOTICE_PAY_FAQ}
       basisNote={<>퇴직하면서 받을 금액 전체는 <Link href="/exit" className="underline underline-offset-2">퇴사 정리</Link>에서 봅니다.</>}
     >
       <NoticePayClient />
