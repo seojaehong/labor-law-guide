@@ -377,7 +377,7 @@ const lineBreakHit = (h) => {
   return h;
 };
 
-/** 이은 줄의 걸림을 원래 줄·칸으로 되돌린다. 이은 자리를 덮으면 B·lineBreak, 이은 문단의 다른 걸림은 near 표시(둘러보기가 몇 글자 너머 이은 자리를 보았을 수 있다) */
+/** 이은 줄의 걸림을 원래 줄·칸으로 되돌린다. 이은 자리를 덮으면 B·lineBreak, 바로 옆이면 near 표시(둘러보기가 이은 자리를 보았을 수 있다) */
 function unwrapHit(h, wrap, mark = true) {
   const p = wrap.paras[h.line - 1];
   if (p.segs.length === 1) {
@@ -393,11 +393,11 @@ function unwrapHit(h, wrap, mark = true) {
   if (!mark) return h;
   if (p.joins.some((j) => j >= c0 && j < c0 + len)) return lineBreakHit(h);
   // 줄 끝에서 끝나는 부호 걸림(없고,⏎다만)은 그 줄만으로도 나는 걸림이다
-  h.near = !p.joins.some((j) => c0 + len === j && /[,.;:!?]$/u.test(h.m0));
+  h.near = p.joins.some((j) => (c0 + len === j && !/[,.;:!?]$/u.test(h.m0)) || c0 === j + 1);
   return h;
 }
 
-/** 빈칸을 넣은 판의 걸림 가운데 이은 문단의 것은, 붙인 판에도 같은 자리·사유로 날 때만 확신한다(이은 자리와 무관한 걸림은 두 판에 똑같이 난다) */
+/** 빈칸을 넣은 판의 걸림 가운데 이은 자리 옆인 것은, 붙인 판에도 같은 자리·사유로 날 때만 확신한다 */
 function settle(wide, tight, wrap, wrapTight) {
   const hits = wide.map((h) => unwrapHit(h, wrap));
   if (!hits.some((h) => h.near)) return hits;
