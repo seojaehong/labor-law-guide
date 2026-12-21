@@ -114,7 +114,7 @@ describe('runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사�
       expect.soft(await viaTool('check_semantic', { text: DOC })).toMatchObject(missing);
       expect.soft(await viaTool('check_rhetoric', { text: DOC })).toMatchObject(missing);
       expect(runToego(input)).toMatchObject({
-        ok: false, prose: { ok: true, packCount: 1 }, semantic: missing, rhetoric: missing,
+        ok: false, prose: { ok: true, packCount: 2 }, semantic: missing, rhetoric: missing,
       });
     });
   });
@@ -128,7 +128,7 @@ describe('runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사�
     });
     const clean = await withPack(toyPack(), true, runAll);
     expect(clean).toMatchObject({
-      batch: { ok: true, prose: { packCount: 2 } },
+      batch: { ok: true, prose: { packCount: 3 } },
       semantic: { ok: true, pack: 'toy@sem-v1', count: 2 },
       rhetoric: { ok: true, pack: 'toy@rh-v1', counts: { A: 1, B: 0 } },
     });
@@ -141,7 +141,7 @@ describe('runToego — 문체+공개 규범 한 번에, 의미범주·AI 수사�
       expect(await viaTool('check_semantic', { text: DOC })).toMatchObject(duplicate);
       expect(await viaTool('check_rhetoric', { text: DOC })).toMatchObject(duplicate);
       expect(runToego({ text: DOC, ...BOTH })).toMatchObject({
-        ok: false, prose: { ok: true, packCount: 3 }, semantic: duplicate, rhetoric: duplicate,
+        ok: false, prose: { ok: true, packCount: 4 }, semantic: duplicate, rhetoric: duplicate,
       });
     }, [toyPack(), { ...toyPack(), pack: 'toy-other' }]);
   });

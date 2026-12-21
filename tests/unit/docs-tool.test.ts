@@ -277,7 +277,7 @@ describe('docs 묶음 — check_prose', () => {
   it('범용 팩(공개)은 기본으로 걸린 글자·고칠 말까지, brief 면 위치만, 주민번호 모양이면 멈춘다', async () => {
     await withEnv({ PROSE_PACK_DIR: undefined, PROSE_ALLOW_FULL: undefined }, async () => {
       const d = await callProse({ text: '합성 문장입니다. 결과를 가르는 것은 시간입니다.', genre: 'general' });
-      expect(d).toMatchObject({ ok: true, genre: 'general', counts: { A: 0, B: 1 }, packCount: 1, hits: [{ word: '를 가르는 것은', rule: 'gen-L-12', pack: 'generic' }] });
+      expect(d).toMatchObject({ ok: true, genre: 'general', counts: { A: 0, B: 1 }, packCount: 2, hits: [{ word: '를 가르는 것은', rule: 'gen-L-12', pack: 'generic' }] });
       const r = await callProse({ text: '합성 문장입니다. 결과를 가르는 것은 시간입니다.', genre: 'general', detail: 'brief' });
       expect(r).toMatchObject({ ok: true, genre: 'general', counts: { A: 0, B: 1 } });
       expect(Object.keys(r.hits[0]).sort()).toEqual(['col', 'grade', 'len', 'line', 'reason', 'ref']);

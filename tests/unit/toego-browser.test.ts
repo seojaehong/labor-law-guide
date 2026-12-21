@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runToego } from '../../tools/k-labor/lib/prose/toego.mjs';
-import { GENERIC_INFO, TOEGO_GENRES, runToegoBrowser } from '../../src/lib/toego/entry.mjs';
+import { GENERIC_INFO, LEGAL_AI_INFO, TOEGO_GENRES, runToegoBrowser } from '../../src/lib/toego/entry.mjs';
 import { BEFORE_AFTER, EXAMPLES } from '../../src/app/tools/toego/copy';
 import { CORPUS } from '../fixtures/toego/corpus';
 
@@ -73,7 +73,7 @@ describe('브라우저 진입점 = 엔진 runToego', () => {
       const norms = ['spacing', 'punct', 'comma'].reduce((n, k) => n + r.norms[k].counts.A + r.norms[k].counts.B, 0);
       expect(prose, `${e.label} 문체`).toBeGreaterThan(0);
       expect(norms, `${e.label} 규범`).toBeGreaterThan(0);
-      expect(r.prose.packs).toEqual([`${GENERIC_INFO.pack}@${GENERIC_INFO.version}`]);
+      expect(r.prose.packs).toEqual([`${GENERIC_INFO.pack}@${GENERIC_INFO.version}`, `${LEGAL_AI_INFO.pack}@${LEGAL_AI_INFO.version}`]);
     }
   });
 
@@ -138,13 +138,13 @@ describe('비공개 팩을 쓰지 않는다', () => {
     process.env.PROSE_ALLOW_FULL = '1';
     // 엔진은 미끼를 읽는다 — 미끼가 실제로 걸리는 글임을 먼저 확인(이 시험이 헛돌지 않게)
     const engine = runToego({ text, genre: 'legal' });
-    expect(engine.prose.packCount).toBe(2);
+    expect(engine.prose.packCount).toBe(3);
     expect(engine.prose.hits.some((h: { pack?: string }) => h.pack === 'decoy')).toBe(true);
     const got = runToegoBrowser({ text, genre: 'legal' });
     expect(got).toEqual(base);
     expect(got).toEqual(publicReview(text, 'legal'));
-    expect(got.prose.packCount).toBe(1);
-    expect(got.prose.packs).toEqual([`${GENERIC_INFO.pack}@${GENERIC_INFO.version}`]);
+    expect(got.prose.packCount).toBe(2);
+    expect(got.prose.packs).toEqual([`${GENERIC_INFO.pack}@${GENERIC_INFO.version}`, `${LEGAL_AI_INFO.pack}@${LEGAL_AI_INFO.version}`]);
     expect(JSON.stringify(got)).not.toContain('decoy');
   });
 

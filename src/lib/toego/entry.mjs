@@ -1,12 +1,12 @@
 // 퇴고 체험(/tools/toego) 브라우저 진입점 — 판정은 엔진(tools/k-labor/lib/prose) 함수를 그대로 부른다.
-//   · 문체 = checkProse(범용 팩 하나만 넘긴다 — 비공개 팩 폴더 PROSE_PACK_DIR 를 읽는 loadPackSet 을 부르지 않는다)
+//   · 문체 = checkProse(묶어 둔 공개 팩(범용·법률 글 AI)만 넘긴다 — 비공개 팩 폴더 PROSE_PACK_DIR 를 읽는 loadPackSet 을 부르지 않는다)
 //   · semantic and rhetoric use the embedded public sections and the same response builders as runToego.
 //   · 띄어쓰기·문장 부호·쉼표 = checkNorms, 주민등록번호 모양 = rrnLines
 // 응답 모양은 엔진 runToego(MCP 도구 check_prose·check_norms, dist/toego.mjs)와 같다. 시험(tests/unit/toego-browser.test.ts)이
 // 같은 글을 runToego 와 이 함수에 넣어 응답 전체를 맞춰 본다. 아래 입력 검사·멈춤 문구는 엔진 toego.mjs 의 값이다 —
 // toego.mjs 를 그대로 들여오면 zod 와 팩 폴더 읽기가 브라우저 번들에 딸려 와서 값만 옮겼다(바뀌면 그 시험이 먼저 붉어진다).
 // 이 파일은 scripts/build-toego-browser.mjs 가 engine.bundle.mjs 로 묶어 화면이 싣는다. 글은 이 함수 밖으로 나가지 않는다.
-import { checkProse, foldGenre, GENERIC_PACK } from '../../../tools/k-labor/lib/prose/check.mjs';
+import { checkProse, foldGenre, GENERIC_PACK, LEGAL_AI_PACK } from '../../../tools/k-labor/lib/prose/check.mjs';
 import { PUBLIC_PACK_SET, semanticFromSet, rhetoricFromSet } from '../../../tools/k-labor/lib/prose/section-results.mjs';
 import { checkNorms } from '../../../tools/k-labor/lib/prose/norms.mjs';
 import { rrnLines } from '../../../tools/k-labor/lib/common.mjs';
@@ -21,6 +21,12 @@ export const GENERIC_INFO = {
   version: GENERIC_PACK.version,
   ruleCount: GENERIC_PACK.rules.length,
   grades: [...new Set(GENERIC_PACK.rules.map((r) => r.grade))].sort(),
+};
+/** 법률 글 AI 팩 머리 정보(k-labor 가 쓴 관용구·줄표·구조 알림 — 묶음 걸림이 몰리면 A 로 올린다) */
+export const LEGAL_AI_INFO = {
+  pack: LEGAL_AI_PACK.pack,
+  version: LEGAL_AI_PACK.version,
+  ruleCount: LEGAL_AI_PACK.rules.length,
 };
 
 // toego.mjs 와 같은 값 — TEXT_SCHEMA(빈 글 / 40만 자 초과)·PROSE_RRN_STOP·RRN_LINES_MAX
@@ -71,7 +77,7 @@ export function runToegoBrowser(raw) {
   let prose;
   try {
     // 부른 장르 이름 그대로 넘긴다 — 규칙의 skipGenres 는 official 을 따로 본다(proseResult 와 같다)
-    const r = checkProse(text, { packs: [GENERIC_PACK], genre: requestedGenre, allowFull: false });
+    const r = checkProse(text, { packs: PUBLIC_PACK_SET.packs, genre: requestedGenre, allowFull: false });
     prose = { ok: !r.incomplete, genre: foldGenre(requestedGenre), requestedGenre, ...r };
   } catch {
     prose = { ok: false, error: 'PROSE_CHECK_FAILED' };

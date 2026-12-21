@@ -2,7 +2,7 @@
 // 비공개 팩 대신 범용 팩을 복사해 이름을 바꾸고 private 표시를 지운 합성 팩을 쓴다(폴더 팩처럼 비공개로 봐야 한다).
 import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adoptPackSet, GENERIC_PACK } from '../../tools/k-labor/lib/prose/check.mjs';
+import { adoptPackSet, GENERIC_PACK, LEGAL_AI_PACK } from '../../tools/k-labor/lib/prose/check.mjs';
 import {
   mergeSections, parsePackBundle, resetServerPackCache, runServerCheck, SERVER_TEXT_MAX, serverPackConfig, serverPackEnabled, serverPackSet,
 } from '../../src/lib/toego/server-pack';
@@ -24,14 +24,17 @@ const hitsOf = (part: unknown) => ((part as { hits?: Hit[] }).hits ?? []);
 
 describe('adoptPackSet — 메모리 팩을 폴더 팩처럼 들인다', () => {
   it('private 표시가 없으면 비공개로 보고 범용 팩과 이름이 같으면 받지 않는다', () => {
-    const set = adoptPackSet([syntheticPack(), structuredClone(GENERIC_PACK)]);
-    expect(set.packs).toHaveLength(2);
+    const set = adoptPackSet([syntheticPack(), structuredClone(GENERIC_PACK), structuredClone(LEGAL_AI_PACK)]);
+    // 내장 팩 둘(범용·법률 글 AI)이 폴더 경로처럼 앞에 온다
+    expect(set.packs.map((p: { pack: string }) => p.pack)).toEqual([GENERIC_PACK.pack, LEGAL_AI_PACK.pack, 'synthetic-private']);
     expect(set.skipped).toEqual([]);
-    expect(Object.isFrozen(set.packs[1])).toBe(true);
+    expect(Object.isFrozen(set.packs[2])).toBe(true);
   });
 
   it('범용 팩 이름을 쓴 다른 팩은 PACK_DUP, 객체가 아니면 PACK_UNREADABLE', () => {
     const fake = { ...syntheticPack(), pack: GENERIC_PACK.pack };
+    const fakeLegal = { ...syntheticPack(), pack: LEGAL_AI_PACK.pack };
+    expect(adoptPackSet([fakeLegal]).skipped.map((s) => s.code)).toEqual(['PACK_DUP']);
     expect(adoptPackSet([fake, 'x']).skipped.map((s) => s.code)).toEqual(['PACK_DUP', 'PACK_UNREADABLE']);
     expect(adoptPackSet([]).skipped.map((s) => s.code)).toEqual(['PACK_DIR_EMPTY']);
   });

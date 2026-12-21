@@ -35,18 +35,19 @@ describe('브라우저 묶음', () => {
     for (const w of ['fetch(', 'XMLHttpRequest', 'sendBeacon', 'WebSocket', 'EventSource', 'importScripts']) expect(code, w).not.toContain(w);
   });
 
-  it('팩은 범용 팩 하나만 들어 있다', () => {
+  it('팩은 묶어 둔 공개 팩(범용·법률 글 AI) 둘만 들어 있다', () => {
     expect(code).toContain(`"${mod.GENERIC_INFO.version}"`);
-    // 팩 JSON 의 머리 칸("pack": 이름)은 범용 팩 한 번뿐
-    expect(code.match(/["']?pack["']?\s*:\s*["'][^"']+["']/g)).toEqual([expect.stringMatching(/generic/)]);
+    expect(code).toContain(`"${mod.LEGAL_AI_INFO.version}"`);
+    // 팩 JSON 의 머리 칸("pack": 이름)은 공개 팩 두 개 한 번씩뿐
+    expect(code.match(/["']?pack["']?\s*:\s*["'][^"']+["']/g)).toEqual([expect.stringMatching(/generic/), expect.stringMatching(/legal-ai/)]);
   });
 
   it('브라우저에 없는 전역(process·Buffer·require)을 지워도 같은 응답 — 엔진의 process.env 기본값 자리를 지나가지 않는다', () => {
     // 묶음에 process.env 가 두 곳 남아 있다(팩 폴더 기본값·allowFull 기본값). 진입점이 packs·allowFull 을 넘겨 둘 다 계산되지 않아야 한다
     expect(code.match(/\bprocess\.env\b/g)?.length ?? 0).toBeLessThanOrEqual(2);
-    const exportLine = /^export \{ GENERIC_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser \};\s*$/m;
+    const exportLine = /^export \{ GENERIC_INFO, LEGAL_AI_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser \};\s*$/m;
     expect(code).toMatch(exportLine);
-    const body = code.replace('import.meta.url', '"file:///browser/engine.bundle.mjs"').replace(exportLine, 'return { GENERIC_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser };');
+    const body = code.replace('import.meta.url', '"file:///browser/engine.bundle.mjs"').replace(exportLine, 'return { GENERIC_INFO, LEGAL_AI_INFO, TOEGO_GENRES, checkRewrite, reviewPrivacyStop, runToegoBrowser };');
     const load = new Function('process', 'Buffer', 'require', 'global', 'module', 'exports', `"use strict";\n${body}`);
     const bare = load(undefined, undefined, undefined, undefined, undefined, undefined) as typeof mod;
     for (const text of CORPUS) {
@@ -54,7 +55,7 @@ describe('브라우저 묶음', () => {
     }
   });
 
-  it('묶음의 응답 = 엔진 runToego(범용 팩만)', () => {
+  it('묶음의 응답 = 엔진 runToego(묶어 둔 공개 팩만)', () => {
     const old = process.env.PROSE_PACK_DIR;
     delete process.env.PROSE_PACK_DIR;
     try {

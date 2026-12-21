@@ -1,18 +1,18 @@
 import { stackOnly } from '../common.mjs';
-import { GENERIC_PACK, HIT_CAP } from './check.mjs';
+import { BUILTIN_PACKS, GENERIC_PACK, HIT_CAP } from './check.mjs';
 import { checkRhetoric, compileRhetoricPack, RHETORIC_TRACKS } from './rhetoric.mjs';
 import { checkSemantic, compileSemanticPack } from './semantic.mjs';
 import { publicSource } from './public-source.mjs';
 
 // Only an explicit public-only call selects the bundled sections. Folder-based callers keep their original pack policy.
-export const PUBLIC_PACK_SET = { packs: [GENERIC_PACK], skipped: [] };
+export const PUBLIC_PACK_SET = { packs: [...BUILTIN_PACKS], skipped: [] };
 const SECTION_CACHE = new WeakMap(); // 팩 객체(파일 바이트가 같으면 같은 객체) → 절별 컴파일 결과
 
 function pickSection(set, key) {
   // 읽지 못한 팩이 있으면 그 팩에 절이 있었을 수 있다 — 고른 결과를 믿지 않는다
   if (set.skipped.length) return { code: 'PACK_SKIPPED', skipped: set.skipped };
   if (set === PUBLIC_PACK_SET) return { raw: GENERIC_PACK };
-  const found = set.packs.slice(1).filter((p) => p && typeof p === 'object' && Object.hasOwn(p, key));
+  const found = set.packs.filter((p) => !BUILTIN_PACKS.includes(p) && p && typeof p === 'object' && Object.hasOwn(p, key));
   if (!found.length) return { code: 'NO_PRIVATE_PACK' };
   if (found.length > 1) return { code: 'PACK_SECTION_DUP' };
   return { raw: found[0] };

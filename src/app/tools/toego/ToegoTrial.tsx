@@ -31,7 +31,7 @@ const cpCount = (s: string) => {
 };
 
 function basisOf(m: Mark): string {
-  if (m.check === 'prose') return 'im-not-ai 사전(MIT 라이선스)';
+  if (m.check === 'prose') return m.rule?.startsWith('kl-') ? 'k-labor 공개 규칙(판례·노동부 회신 빈도로 정함)' : 'im-not-ai 사전(MIT 라이선스)';
   if (m.check === 'spacing') return `한글 맞춤법 ${m.basis ?? ''}`.trim();
   if (m.check === 'punct') return `한글 맞춤법 부록 「문장 부호」 ${m.basis ?? ''}`.trim();
   return '업무 문서 관행(맞춤법 규정이 아님)';
