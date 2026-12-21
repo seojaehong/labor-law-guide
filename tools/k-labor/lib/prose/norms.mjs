@@ -830,7 +830,9 @@ export function checkNorms(text, o = {}) {
   const wrap = o.wrapped ? reflow(t.split(SPLITLINES)) : null;
   const wrapTight = o.wrapped ? reflow(t.split(SPLITLINES), '') : null;
   // run(lines) 은 검사 하나 — 이은 글이면 빈칸 판과 붙인 판을 둘 다 돌린다
-  const fix2 = (run, plain) => (wrap ? settle(run(wrap.lines), run(wrapTight.lines), wrap, wrapTight) : run(plain));
+  // 이은 자리가 하나도 없으면 붙인 판은 돌리지 않는다
+  const joined = !!wrap?.paras.some((p) => p.joins.length);
+  const fix2 = (run, plain) => (!wrap ? run(plain) : joined ? settle(run(wrap.lines), run(wrapTight.lines), wrap, wrapTight) : run(wrap.lines).map((h) => unwrapHit(h, wrap)));
   const commaRule = o.warnOnly ? COMMA_B : o.genre === 'legal' ? COMMA_LEGAL : COMMA_A;
   try {
     if (checks.includes('spacing') || checks.includes('punct') || checks.includes('spell')) {
