@@ -442,6 +442,8 @@ export function registerDocs(server) {
         checks: NORM_CHECKS_SCHEMA.optional().describe('spacing(띄어쓰기) / punct(문장 부호) / comma(연결어미 뒤 쉼표) / listEnd(목록 끝맺음) / abbrev(기관 약칭) / spell(표기). 비우면 앞의 셋(listEnd·abbrev·spell 은 적어야 돈다)'),
         quote: z.boolean().optional().describe('켜면 > 인용 줄과 “ ” 원문 인용도 본다(띄어쓰기·문장 부호만. 쉼표는 늘 인용을 뺀다). 기본 끔'),
         warnOnly: z.boolean().optional().describe('켜면 쉼표 걸림을 B(경고)로 낸다. 기본 끔'),
+        wrapped: z.boolean().optional().describe('PDF 에서 뽑은 글처럼 쪽 너비로 줄이 끊긴 글이면 켠다. 문단 안 줄을 이어 보고, 이은 자리를 덮는 걸림은 B 와 lineBreak:true 로 낸다(원문에 그 자리 빈칸이 있었는지 알 수 없다). 줄·칸은 원래 줄 기준. 기본 끔'),
+        genre: GENRE_SCHEMA.optional().describe('legal 이면 연결어미 뒤 쉼표를 B 로 낸다(긴 법률 문장의 쉼표는 읽기를 돕기도 한다). 비우면 종전처럼 A'),
       },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },

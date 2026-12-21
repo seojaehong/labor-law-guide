@@ -198,7 +198,8 @@ export const PUNCT_RULES = [
   // 덩어리 칸마다 끝까지 훑는 되짚기(덩어리 길이의 제곱)를 없앤다
   ['(?<!\\s)\\s+,', '쉼표 앞을 띄우지 않는다 — 쉼표는 앞말에 붙여 쓴다', 'A', '§4 띄어쓰기'],
   ['[가-힣A-Za-z0-9)\\]]\\s+\\.(?:\\s|$)', '마침표 앞을 띄우지 않는다', 'A', '§1 띄어쓰기'],
-  ['\\(\\s|\\s\\)', '괄호는 안쪽을 띄우지 않는다', 'A', '§10 띄어쓰기'],
+  // 「성명 ( )」처럼 일부러 비워 둔 칸(괄호 안이 빈칸뿐)은 보지 않는다(261219 답변서 측정)
+  ['\\((?!\\s*\\))\\s|(?<=[^\\s(])\\s+\\)', '괄호는 안쪽을 띄우지 않는다', 'A', '§10 띄어쓰기'],
   [',,|、', '쉼표를 겹쳐 쓰거나 일본식 모점을 쓰지 않는다', 'A', '§4'],
   ['[가-힣]\\s+:', '쌍점은 앞말에 붙여 쓴다', 'A', '§6 띄어쓰기'],
   [',\\s*(?:그리고|및)\\s', '열거 끝의 「그리고·및」 앞에는 쉼표를 쓰지 않는 것이 자연스럽다(기능 중복)', 'B', '§4 (1) 해설'],
@@ -206,7 +207,8 @@ export const PUNCT_RULES = [
   ['(?<!\\d)\\d,\\d(?!\\d)', '이웃하는 수를 나타내는 쉼표 뒤는 띄운다(5, 6세기)', 'B', '§4 (3)'],
   ['\\.\\.\\.(?!\\.)', '줄임표는 「……」로 쓴다(마침표 세 개가 아니다)', 'B', '§21'],
   ['[가-힣]ㆍ[가-힣][^,\\n]{0,20},\\s*[가-힣]{1,10}ㆍ', '한 열거 안에서 가운뎃점과 쉼표를 섞으면 층위가 흐려진다', 'B', '§5 (1)'],
-  ['[가-힣]\\s+\\((?!주|註)', '괄호는 앞말에 붙여 쓴다 — 조문 표제(제52조 (징계))는 무시', 'B', '§10 띄어쓰기'],
+  // 조문 표제(제52조 (징계))·증거 표기(갑 제1호증 (근로계약서))는 관행이라 보지 않는다. 빈 칸(성명 ( ))도 보지 않는다(261219 답변서 측정)
+  ['[가-힣](?<!제\\s?\\d{1,4}\\s?조)(?<!호증)\\s+\\((?!주|註|\\s*\\))', '괄호는 앞말에 붙여 쓴다(조문 표제·증거 표기는 보지 않는다)', 'B', '§10 띄어쓰기'],
 ];
 // 따옴표의 띄어쓰기는 원문 그대로 본다(채우면 경계 안쪽 공백까지 사라진다)
 export const PUNCT_RAW_RULES = [
@@ -255,6 +257,8 @@ const compiled = {
 };
 const COMMA_A = { grade: 'A', ...COMMA_RULE };
 const COMMA_B = { grade: 'B', ...COMMA_RULE };
+// 법률 서면(genre legal)은 문장이 길어 연결어미 뒤 쉼표가 읽기를 돕는 곳이 많다 — 관행 지적이라 B(문맥 확인)로 낸다(261219 답변서 측정)
+const COMMA_LEGAL = { grade: 'B', reason: '연결어미 뒤 쉼표는 꼭 필요한 곳이 아니면 뺀다 — 긴 법률 문장에서 읽기를 돕는 쉼표는 둔다', basis: COMMA_RULE.basis };
 
 // 인용 가리기 — 파이썬 re.sub(r'“[^”]*”|…', 같은 길이 공백, line) 과 같다. 여는 부호마다 닫는 부호까지 정규식이 훑으면
 // 닫히지 않는 여는 부호가 많은 줄에서 제곱이 된다(따옴표 5만 개 194초) → 닫는 부호의 마지막 위치를 먼저 구해 한 번만 훑는다
@@ -321,14 +325,89 @@ function fillQuoted(line) {
 const raw = (line, s, m, r, before, after, lead = 0) => ({ line, s, idx: m.index, m0: m[0], r, before, after, lead });
 const materialize = (h) => ({
   line: h.line,
-  col: colOf(h.s, h.idx) + h.lead,
+  col: h.col ?? colOf(h.s, h.idx) + h.lead,
   len: cpLen(h.m0),
   grade: h.r.grade,
   word: h.m0,
   reason: h.r.reason,
   basis: h.r.basis,
   ctx: around(h.s, h.idx, h.idx + h.m0.length, h.before, h.after),
+  ...(h.lineBreak ? { lineBreak: true } : {}),
 });
+
+// ── 쪽 너비로 끊긴 글(wrapped, 261219) — PDF 에서 뽑은 글은 문장 중간에서 줄이 바뀐다. 문단 안의 줄을 빈칸 하나로 이어 보되,
+// 원문에 그 자리 빈칸이 있었는지는 알 수 없다(「서면\n으로」·「제\n81조」). 그래서 이은 자리를 덮는 걸림은 확신하지 않는다 —
+// 등급을 B(문맥 확인)로 낮추고 lineBreak:true 를 붙인다. 걸림의 줄·칸은 원래 줄로 되돌려 준다.
+// 줄은 잇지 않는 쪽으로 판단한다: 빈 줄·제목·표·인용·코드 울타리 줄, 문장·머리말이 끝난 줄(. ? ! : ;) 뒤, 목록 표지로 시작하는 줄 앞.
+const WRAP_HOLD = ['#', '|', '>', '---', '```', '~~~', '[관련', '[질의', '![', '<<'];
+const WRAP_END = /[.?!。:;]$/u;
+const WRAP_ITEM = /^(?:\d{1,3}[.)]|[가-하][.)]|\(\d{1,3}\)|\([가-하]\)|[①-⑳]|[-•·※□○■▶◦*](?!\d))/u;
+const rstrip = (s) => {
+  let b = s.length;
+  while (b > 0 && WS.has(s[b - 1])) b--;
+  return s.slice(0, b);
+};
+
+// sep = 이은 자리에 넣을 글자. 빈칸을 넣은 판과 붙인 판을 둘 다 보아, 한쪽에서만 나는 걸림을 확신하지 않는다
+function reflow(lines, sep = ' ') {
+  const out = [];
+  let cur = null;
+  lines.forEach((ln, i) => {
+    const s = strip(ln);
+    const hold = !s || WRAP_HOLD.some((p) => s.startsWith(p));
+    if (cur?.open && !hold && !WRAP_ITEM.test(s)) {
+      const base = rstrip(cur.text);
+      const at = cpLen(base);
+      const lw = leadWs(ln);
+      cur.text = `${base}${sep}${ln.slice(lw)}`;
+      cur.joins.push(at);
+      cur.segs.push({ orig: i, start: at + sep.length, lead: lw ? cpLen(ln.slice(0, lw)) : 0 });
+    } else {
+      cur = { text: ln, joins: [], segs: [{ orig: i, start: 0, lead: 0 }] };
+      out.push(cur);
+    }
+    cur.open = !hold && !WRAP_END.test(s);
+  });
+  return { lines: out.map((p) => p.text), paras: out };
+}
+
+const lineBreakHit = (h) => {
+  h.lineBreak = true;
+  h.r = { ...h.r, grade: 'B', reason: `줄이 바뀐 자리라 원문에 빈칸이 있는지 확인 — ${h.r.reason}` };
+  return h;
+};
+
+/** 이은 줄의 걸림을 원래 줄·칸으로 되돌린다. 이은 자리를 덮으면 B·lineBreak, 바로 옆이면 near 표시(둘러보기가 이은 자리를 보았을 수 있다) */
+function unwrapHit(h, wrap, mark = true) {
+  const p = wrap.paras[h.line - 1];
+  if (p.segs.length === 1) {
+    h.line = p.segs[0].orig + 1;
+    return h;
+  }
+  const c0 = colOf(h.s, h.idx) + h.lead - 1;
+  const len = cpLen(h.m0);
+  let seg = p.segs[0];
+  for (const g of p.segs) if (g.start <= c0) seg = g;
+  h.line = seg.orig + 1;
+  h.col = c0 - seg.start + seg.lead + 1;
+  if (!mark) return h;
+  if (p.joins.some((j) => j >= c0 && j < c0 + len)) return lineBreakHit(h);
+  // 줄 끝에서 끝나는 부호 걸림(없고,⏎다만)은 그 줄만으로도 나는 걸림이다
+  h.near = p.joins.some((j) => (c0 + len === j && !/[,.;:!?]$/u.test(h.m0)) || c0 === j + 1);
+  return h;
+}
+
+/** 빈칸을 넣은 판의 걸림 가운데 이은 자리 옆인 것은, 붙인 판에도 같은 자리·사유로 날 때만 확신한다 */
+function settle(wide, tight, wrap, wrapTight) {
+  const hits = wide.map((h) => unwrapHit(h, wrap));
+  if (!hits.some((h) => h.near)) return hits;
+  const seen = new Set(tight.map((h) => unwrapHit(h, wrapTight, false)).map((h) => `${h.line}|${h.col ?? colOf(h.s, h.idx) + h.lead}|${h.r.reason}`));
+  return hits.map((h) => {
+    const near = h.near;
+    delete h.near;
+    return near && !seen.has(`${h.line}|${h.col ?? colOf(h.s, h.idx) + h.lead}|${h.r.reason}`) ? lineBreakHit(h) : h;
+  });
+}
 
 // 표기(spell)도 띄어쓰기와 같은 줄을 본다(제목·표·[관련] 줄, > 인용, “ ” 인용은 quote 를 켜야 본다)
 function spacing(lines, quote, rules = compiled.spacing) {
@@ -381,10 +460,9 @@ function tableMinimums(line) {
   return positions;
 }
 
-function comma(lines, warnOnly) {
+function comma(lines, r) {
   const rows = tableRows(lines);
   const out = [];
-  const r = warnOnly ? COMMA_B : COMMA_A;
   lines.forEach((ln, i) => {
     const s = strip(ln);
     if (!s || COMMA_SKIP.some((p) => s.startsWith(p)) || s.includes('이상과 같이,')) return;
@@ -736,9 +814,11 @@ function pack(all, cap) {
 
 /**
  * @param {string} text
- * @param {{ checks?: ('spacing'|'punct'|'comma'|'listEnd'|'abbrev'|'spell')[], quote?: boolean, warnOnly?: boolean, cap?: number }} [o]
+ * @param {{ checks?: ('spacing'|'punct'|'comma'|'listEnd'|'abbrev'|'spell')[], quote?: boolean, warnOnly?: boolean, wrapped?: boolean, genre?: string, cap?: number }} [o]
  *   checks — 비우면 spacing·punct·comma. listEnd(목록 끝맺음)·abbrev(기관 약칭)·spell(표기)은 적어야만 돈다.
  *   quote — > 인용 줄과 “ ” 원문 인용도 본다(띄어쓰기·문장 부호. 쉼표·listEnd·abbrev 는 늘 인용을 뺀다). warnOnly — 쉼표 걸림을 B 로(PDF·PPTX 추출본).
+ *   wrapped — 쪽 너비로 끊긴 글(PDF 추출본). 문단 안 줄을 이어 보고, 이은 자리를 덮는 걸림은 B·lineBreak:true(줄·칸은 원래 줄 기준).
+ *   genre — 'legal' 이면 연결어미 뒤 쉼표를 B 로(긴 법률 문장의 쉼표는 읽기를 돕기도 한다). listEnd·abbrev 는 둘 다 영향이 없다.
  */
 export function checkNorms(text, o = {}) {
   const checks = o.checks?.length ? o.checks : NORM_CHECKS;
@@ -746,14 +826,22 @@ export function checkNorms(text, o = {}) {
   // 파이썬 read_text 처럼 줄 끝을 \n 으로 맞춘다. 띄어쓰기·문장 부호는 splitlines(\v \f \x1c-\x1e \x85 U+2028 U+2029 도 줄 나눔), 쉼표는 \n 만
   const t = String(text ?? '').replace(/\r\n?/g, '\n');
   const out = {};
+  // wrapped 면 띄어쓰기·문장 부호·표기·쉼표를 문단으로 이은 줄에서 보고(줄 나눔은 splitlines 하나로), 걸림은 원래 줄로 되돌린다
+  const wrap = o.wrapped ? reflow(t.split(SPLITLINES)) : null;
+  const wrapTight = o.wrapped ? reflow(t.split(SPLITLINES), '') : null;
+  // run(lines) 은 검사 하나 — 이은 글이면 빈칸 판과 붙인 판을 둘 다 돌린다
+  // 이은 자리가 하나도 없으면 붙인 판은 돌리지 않는다
+  const joined = !!wrap?.paras.some((p) => p.joins.length);
+  const fix2 = (run, plain) => (!wrap ? run(plain) : joined ? settle(run(wrap.lines), run(wrapTight.lines), wrap, wrapTight) : run(wrap.lines).map((h) => unwrapHit(h, wrap)));
+  const commaRule = o.warnOnly ? COMMA_B : o.genre === 'legal' ? COMMA_LEGAL : COMMA_A;
   try {
     if (checks.includes('spacing') || checks.includes('punct') || checks.includes('spell')) {
       const lines = t.split(SPLITLINES);
-      if (checks.includes('spacing')) out.spacing = pack(spacing(lines, !!o.quote), cap);
-      if (checks.includes('punct')) out.punct = pack(punct(lines, !!o.quote), cap);
-      if (checks.includes('spell')) out.spell = pack(spacing(lines, !!o.quote, compiled.spell), cap);
+      if (checks.includes('spacing')) out.spacing = pack(fix2((ls) => spacing(ls, !!o.quote), lines), cap);
+      if (checks.includes('punct')) out.punct = pack(fix2((ls) => punct(ls, !!o.quote), lines), cap);
+      if (checks.includes('spell')) out.spell = pack(fix2((ls) => spacing(ls, !!o.quote, compiled.spell), lines), cap);
     }
-    if (checks.includes('comma')) out.comma = pack(comma(t.split('\n'), !!o.warnOnly), cap);
+    if (checks.includes('comma')) out.comma = pack(fix2((ls) => comma(ls, commaRule), t.split('\n')), cap);
     if (checks.includes('listEnd') || checks.includes('abbrev')) {
       const lines = t.split('\n');
       if (checks.includes('listEnd')) out.listEnd = pack(listEnd(lines), cap);
