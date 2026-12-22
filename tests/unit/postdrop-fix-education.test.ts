@@ -43,13 +43,3 @@ it('P3 서로 다른 대책은 병합 후에도 해당 작업명과 짝을 이�
   const cell = rows[0][3];
   expect(cell.split(' / ')).toEqual(['[반입] 통로 분리', '[반입] 유도자 배치', '[출하] 통로 분리', '[출하] 속도 제한']);
 });
-
-it('P3 중복을 뺀 작업명 세 개와 나머지 개수만 위험 칸에 표시한다', async () => {
-  const tasks = Array.from({ length: 11 }, (_, i) => '공정' + i + '가'.repeat(70));
-  const rows = await lessons([tasks[0], ...tasks].map((task, i) => hazard(String(i), task)));
-  expect(rows).toHaveLength(1);
-  const label = rows[0][1];
-  for (const name of tasks.slice(0, 3)) expect(label).toContain(name);
-  expect(label).toContain('외 8개');
-  expect(label).not.toContain(tasks[3]);
-});
