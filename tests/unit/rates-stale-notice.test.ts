@@ -1,6 +1,7 @@
 // 새해 요율을 아직 확인하지 못했을 때의 안내 — 계산은 멈추지 않고, 같은 장부를 읽는 결과마다 같은 한 줄이 붙는다.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { RATES, rateOn, staleRateKeys, staleRateNotice, type RateKey } from '@/content/rates';
+import { RATES, STALE_LABEL, rateOn, staleRateKeys, staleRateNotice, type RateKey } from '@/content/rates';
 import { calcTakeHomePay, takeHomeRatesOn } from '@/lib/calc/take-home-pay';
 import { compareTakeHome } from '@/lib/calc/contractor-check';
 import { CONSEQUENCES } from '@/app/tools/take-home-pay/copy';
@@ -18,6 +19,8 @@ const pending = RATES.ltcEmployeePerMillion.length === 1 && RATES.employmentEmpl
 describe('staleRateNotice', () => {
   it('해마다 새로 정하는 값에만 확인한 끝날이 있다', () => {
     const marked = (Object.keys(RATES) as RateKey[]).filter(k => RATES[k].some(r => r.confirmedThrough));
+    // 이름이 없으면 안내가 주어 없는 문장으로 나간다
+    for (const k of marked) expect(STALE_LABEL[k], k).toBeDefined();
     for (const k of marked) for (const r of RATES[k]) if (r.confirmedThrough) expect(r.confirmedThrough >= r.from, k).toBe(true);
     // 끝나는 날(until)을 아는 줄은 그날 바뀌므로 따로 알릴 것이 없다
     for (const k of Object.keys(RATES) as RateKey[]) for (const r of RATES[k]) expect(!!(r.until && r.confirmedThrough), k).toBe(false);
@@ -66,7 +69,9 @@ describe.runIf(pending)('같은 장부를 읽는 결과', () => {
   });
 });
 
-it('연차 도구의 반차 설명에 2027년 6월 10일 안내가 함께 나온다', () => {
-  expect(HOURLY_LEAVE_CAUTION).toContain(LEAVE_SPLIT_2027);
+it('연차 도구에 2027년 6월 10일 안내가 한 번만 나온다', () => {
+  // 반차만 넣은 사람도 보도록 늘 보이는 「계산 범위」에 두고, 시간차 고지에는 되풀이하지 않는다
+  expect(readFileSync('src/app/tools/leave/advanced/page.tsx', 'utf8').split('{LEAVE_SPLIT_2027}')).toHaveLength(2);
+  expect(HOURLY_LEAVE_CAUTION).not.toContain(LEAVE_SPLIT_2027);
   expect(LEAVE_SPLIT_2027).toMatch(/^2027년 6월 10일부터는/);
 });

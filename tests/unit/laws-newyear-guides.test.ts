@@ -10,7 +10,7 @@ import { RATES } from '@/content/rates';
 import data from '@/content/law-prenotices.json';
 import type { LawIndex } from '@/lib/laws/format';
 import { buildNewYear, newYearGuides } from '@/lib/laws/newyear';
-import { noticeNumbers, prenoticeGuide, PRENOTICE_CAUTION, prenoticesFor, prenoticeStatus, type Prenotice } from '@/lib/laws/prenotices';
+import { longDate, noticeNumbers, prenoticeGuide, PRENOTICE_CAUTION, prenoticesFor, prenoticeStatus, type Prenotice } from '@/lib/laws/prenotices';
 import { extractPptx } from '@/lib/office/pptx/extract';
 import { makeCompanyDeck, makeNewYearPptx } from '@/lib/office/pptx/newyear';
 import { makeNewYearPptxWithTemplate } from '@/lib/office/pptx/newyear-template';
@@ -67,8 +67,10 @@ describe('하위법령 예고 현황', () => {
     expect(bannedHits(JSON.stringify(data.items))).toEqual([]);
   });
   it('상태는 확인한 날을 기준으로 말한다', () => {
-    const p = (change: Partial<Prenotice>): Prenotice => ({ ...items[0], ...change });
-    const notice = items[0].notices[0];
+    // 주간 확인이 데이터의 상태와 날짜를 바꿔도 흔들리지 않게 본보기로 본다
+    const notice = { ...items[0].notices[0], to: '2026-12-14' };
+    const base: Prenotice = { ...items[0], state: 'pending', promulgated: undefined, checked: '2026-12-22', notices: [notice] };
+    const p = (change: Partial<Prenotice>): Prenotice => ({ ...base, ...change });
     expect(prenoticeStatus(p({ checked: '2026-12-14' }))).toBe('의견 받는 중(2026. 12. 14.까지)');
     expect(prenoticeStatus(p({}))).toBe('의견 마감(2026. 12. 14.), 공포 전');
     expect(prenoticeStatus(p({ notices: [{ ...notice, to: undefined }] }))).toBe('공포 전');
@@ -87,8 +89,7 @@ describe('하위법령 예고 현황', () => {
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ year: '2027' }) }));
     const section = html.slice(html.indexOf('id="prenotices"'), html.indexOf('이 페이지에 싣지 않은 것'));
     expect(section).toContain(PRENOTICE_CAUTION);
-    for (const p of items) for (const text of [p.title, p.proposal, noticeNumbers(p), prenoticeStatus(p), p.effective]) expect(section, p.id).toContain(text);
-    expect(section).toContain('확인 2026. 12. 22.');
+    for (const p of items) for (const text of [p.title, p.proposal, noticeNumbers(p), prenoticeStatus(p), p.effective, `확인 ${longDate(p.checked)}`]) expect(section, p.id).toContain(text);
   });
 });
 

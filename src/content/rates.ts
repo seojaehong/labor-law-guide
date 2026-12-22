@@ -110,7 +110,7 @@ export function rateOn(key: RateKey, date: string): Rate | null {
 }
 
 /** 알림 문장에 쓰는 이름 — 무엇이 나와야 확정되는지(시행령 공포 · 고시)로 나눈다 */
-const STALE_LABEL: Partial<Record<RateKey, { by: '시행령 공포' | '고시'; name: string }>> = {
+export const STALE_LABEL: Partial<Record<RateKey, { by: '시행령 공포' | '고시'; name: string }>> = {
   ltcEmployeePerMillion: { by: '시행령 공포', name: '장기요양보험료율' },
   ltcToHealthPerMillion: { by: '시행령 공포', name: '장기요양보험료율' },
   employmentEmployeePerMillion: { by: '시행령 공포', name: '고용보험료율' },
