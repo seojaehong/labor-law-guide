@@ -231,7 +231,7 @@ function draw(pptx: PptxGenJS, contents: Chapter[], model: NewYearDeckModel,
         text('근거 조문: ' + basis, left + sectionWidth, y, 6.5, 0.39, 12,
           { color: report ? white : c.sub, align: 'right' });
       }
-      const line = kind === 'prenotice' ? '정부 입법예고 공고 기준' : source;
+      const line = kind === 'prenotice' ? '정부 입법·행정예고 공고 기준' : source;
       text(report ? '※ ' + line : line, left, 7.04, 6, 0.28, 12, sub);
       orgName();
     }
@@ -369,7 +369,7 @@ function draw(pptx: PptxGenJS, contents: Chapter[], model: NewYearDeckModel,
     });
     if (pending) {
       box(left, 6.86 - foot, width, foot, report ? c.mid : c.tint, radius);
-      text(`핵심 ${items.length}건 가운데 ${pending}건은 세부 기준이 확정 전입니다. ${model.prenotices ? '「하위법령 예고 현황」에서 다시 확인하세요.' : '시행령과 고시를 확인한 뒤 적용하세요.'}`,
+      text(`핵심 ${items.length}건 가운데 ${pending}건은 세부 기준이 확정 전입니다. ${model.prenotices ? '예고된 내용은 「하위법령 예고 현황」에 있습니다.' : '시행령과 고시를 확인한 뒤 적용하세요.'}`,
         left + 0.22, 6.86 - foot, width - 0.44, foot, 14, { ...bold, color: c.dark });
     }
   }

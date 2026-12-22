@@ -110,10 +110,10 @@ export default function PrivacyPage() {
           <li><strong>OpenAI, L.L.C.</strong>(미국) — AI 답변·검색. 질문, 검색어, 사건 설명.</li>
           <li><strong>Google LLC</strong>(미국 법인) — AI 답변(Vertex AI·Gemini, 대화 내용·사건 설명), 이용 통계(Google Analytics, 접속 정보).</li>
           <li><strong>TypeSafe AI, Inc.</strong>(미국) — AI 질문에 맞는 안내 글 고르기. 질문과 안내 글 후보 제목.</li>
-          <li><strong>Resend, Inc.</strong>(미국) — 메일 발송. 이메일 주소, 문의 내용, 소식지 수신 기록.</li>
+          <li><strong>Resend, Inc.</strong>(미국) — 메일 발송. 이메일 주소, 문의 내용, 새해 법령 페이지 의견, 소식지 수신 기록.</li>
         </ul>
         <p>
-          국외 이전을 원하지 않으면 해당 기능(AI 질문, 검색, 파일 자동 입력, 취업규칙 점검, 퇴고 AI 점검, 소식지, 문의)을 쓰지
+          국외 이전을 원하지 않으면 해당 기능(AI 질문, 검색, 파일 자동 입력, 취업규칙 점검, 퇴고 AI 점검, 소식지, 문의, 새해 법령 페이지 의견란)을 쓰지
           않으면 됩니다. 브라우저 안에서 도는 계산기와 서식 도구는 그대로 쓸 수 있습니다. 다만 사이트 접속 자체는
           위 운영·전달 업체를 거칩니다.
         </p>

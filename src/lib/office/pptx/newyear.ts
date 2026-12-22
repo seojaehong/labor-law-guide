@@ -369,7 +369,7 @@ export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, 
         text(title, margin, 0.59 + down, width - 1, 0.3, 12, { color: c.sub });
         text(heading, margin, 1.06 + down, width, 0.62, 28, { bold: true });
         line(margin, 1.89 + down, width);
-        text(kind === 'prenotice' ? '정부 입법예고 공고 기준' : checkedLine, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
+        text(kind === 'prenotice' ? '정부 입법·행정예고 공고 기준' : checkedLine, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
       }
     }
     return { slide, no, text, chip, line, panel };

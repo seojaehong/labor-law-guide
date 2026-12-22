@@ -64,8 +64,8 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    // 2026-12-22: 카드에 과태료·벌칙 보완 문장을 넣으면서 길이 기준을 올렸다.
-    expect(text.length).toBeLessThanOrEqual({ client: 10600, notice: 11800, checklist: 10600, ppt: 16600 }[id] * 1.05);
+    // 2026-12-22: 카드에 과태료·벌칙 보완 문장을 넣으면서 길이 기준을 올렸다. 외부 검수 보완(작업중지 상대방·부담금 요건·전자카드 예고)으로 한 번 더 올렸다.
+    expect(text.length).toBeLessThanOrEqual({ client: 10700, notice: 12000, checklist: 10800, ppt: 17000 }[id] * 1.05);
   });
 
   it('keeps checklist rules specific to the checklist', () => {
@@ -242,7 +242,7 @@ describe('ppt prompt', () => {
   it('carries the prenotice schedule without the proposed figures', () => {
     const [head, ...lines] = facts.split('■ 하위법령 예고 일정(확정 전)')[1].split('\n\n')[0].split('\n');
     expect(head).toMatch(/건수나 할 일의 기한으로 쓰지 말고.*금액과 기준은 찾아 넣지 마세요/);
-    expect(rules).toMatch(/다시 볼 때:.*「확정 전」 딱지.*「시행 예정일 전에 공포됐는지 확인」/);
+    expect(rules).toMatch(/다시 볼 때:.*「확정 전」 딱지.*「시행 예정일 전 공포·고시 확인」/);
     const items = prenoticesFor(year);
     expect(lines).toHaveLength(items.length);
     items.forEach((item, i) => {

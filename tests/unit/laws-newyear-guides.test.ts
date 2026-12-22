@@ -42,6 +42,8 @@ describe('확정된 내용으로 만든 표 세 장', () => {
     expect(flat(who.rows[0][1])).toBe('최저임금 10,700원, 국민연금 10%, 고용·산재보험 월 보수 신고(1. 1.), 위험성평가(지금도 의무), 작업중지 요구(4. 28.)');
     expect(when.rows.map(r => flat(r[0]))).toEqual(['1월 첫 급여 전', '1. 8. 전', '3. 15.까지', '4. 28. 전', '6. 10. 전', '7. 1. 전']);
     expect(flat(papers.rows.at(-1)![2])).toBe('1. 8. / 6. 10.');
+    // 법률 제21374호 부칙 — 미뤄진 것은 과태료뿐이다
+    expect(papers.rows.find(r => r[1].includes('위험성평가'))![2]).toMatch(/^2026\. 6\. 1\.부터 시행 중\(과태료는 /);
     expect(JSON.stringify(guides)).not.toMatch(/[{][a-zA-Z-]+[}]/);
     expect(bannedHits(JSON.stringify(guides))).toEqual([]);
   });
@@ -56,7 +58,7 @@ describe('PT 에만 싣는 표', () => {
   it('급여표의 확정 전 줄은 예고안 숫자 대신 전년 값을 「확정 전」과 함께 적는다', () => {
     const rows = Object.fromEntries(payroll.rows.map(([label, ...cells]) => [label, cells]));
     expect(rows['최저임금(시간급)'][0]).toBe('10,700원\n월 2,236,300원(주 40시간, 209시간)');
-    expect(rows['장기요양보험'].slice(0, 2)).toEqual(['확정 전\n2026년 0.9448%', '확정 전\n2026년 0.4724%']);
+    expect(rows['장기요양보험'].slice(0, 2)).toEqual(['확정 전\n2026년 0.9448%', '확정 전\n2026년 0.4724%\n(2026년 건강보험료의 13.14%)']);
     expect(rows['고용보험(실업급여)'][0]).toBe('확정 전\n2026년 1.8%');
     expect(rows['산재보험'][0]).toBe('확정 전');
     for (const value of ['0.9994', '13.90', '2.0%', '1.0%', '1.41']) expect(JSON.stringify(payroll), value).not.toContain(value);
@@ -107,6 +109,8 @@ describe('하위법령 예고 현황', () => {
     for (const checked of ['2026-12-10', '2026-12-14', '2026-12-22']) expect(prenoticeStatus(p({ checked }))).toBe('의견 마감일 2026. 12. 14., 공포 전');
     expect(JSON.stringify([prenotices, items.map(prenoticeStatus)])).not.toContain('받는 중');
     expect(prenoticeStatus(p({ notices: [{ ...notice, to: undefined }] }))).toBe('공포 전');
+    expect(prenoticeStatus(p({ notices: [{ ...notice, kind: '행정예고' }] }))).toBe('의견 마감일 2026. 12. 14., 고시 전');
+    expect(prenoticeStatus(p({ notices: [notice, { ...notice, kind: '행정예고' }] }))).toBe('의견 마감일 2026. 12. 14., 공포·고시 전');
     expect(prenoticeStatus(p({ state: 'promulgated', promulgated: { no: '1', date: '2026-12-30' } }))).toBe('공포됨(2026. 12. 30.). 확정 내용 확인 중');
     expect(prenoticeStatus(p({ state: 'withdrawn' }))).toBe('예고 철회');
     expect(noticeNumbers(items.find(i => i.id === 'foreign-worker-training')!)).toBe('고용노동부 공고 제2026-451호·제2026-452호');
@@ -160,7 +164,7 @@ describe('PT', () => {
     for (const page of at('prenotice')) {
       expect(page).toContain(PRENOTICE_CAUTION);
       expect(page).toContain(prenotices.lead);
-      expect(page).toContain('정부 입법예고 공고 기준');
+      expect(page).toContain('정부 입법·행정예고 공고 기준');
       expect(page).not.toContain('법제처 원문 기준');
     }
     for (const cell of prenotices.rows.flat()) expect(at('prenotice').join(' ')).toContain(flat(cell));

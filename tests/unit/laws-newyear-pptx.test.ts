@@ -43,7 +43,7 @@ describe('2027 annual deck', () => {
     expect(deck.slides).toHaveLength(30);
     const fallback = await makeCompanyDeck(model, opts);
     expect(createHash('sha256').update(fallback.bytes).digest('hex')).toBe(
-      '9bafe775151a011b3273d984746699eece0932970bf992d327c418d7bd0a948f',
+      'b1ff7ee6e798914e0ffe1de5dd21113e42ac5353fe4af749ccaba657027a6cc4',
     );
   });
 

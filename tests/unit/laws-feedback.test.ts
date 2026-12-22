@@ -58,6 +58,9 @@ describe('POST /api/laws/feedback', () => {
     expect((await post({ year: 2027 })).status).toBe(400);
     incrRateLimit.mockResolvedValue({ allowed: false });
     expect((await post({ year: 2027, message: '가' })).status).toBe(429);
+    incrRateLimit.mockResolvedValue({ allowed: true, failed: true });
+    expect((await post({ year: 2027, message: '가' })).status).toBe(503);
+    incrRateLimit.mockResolvedValue({ allowed: true });
     vi.stubEnv('RESEND_API_KEY', '');
     expect((await post({ year: 2027, message: '가' })).status).toBe(503);
     expect(send).not.toHaveBeenCalled();
@@ -67,6 +70,7 @@ describe('POST /api/laws/feedback', () => {
 it('의견란은 내용만 필수이고 이름과 전화번호 칸이 없다', async () => {
   const { default: FeedbackForm } = await import('@/app/laws/[year]/FeedbackForm');
   const html = renderToStaticMarkup(createElement(FeedbackForm, { year: 2027, items: [card], item: card.id, onItem: () => {} }));
+  expect(html).toContain('<form method="post"');
   expect(html.match(/required=""/g)).toHaveLength(1);
   expect(html).toMatch(/<textarea[^>]*name="message"[^>]*required=""/);
   expect(html).not.toMatch(/type="tel"|name="(name|phone)"/);

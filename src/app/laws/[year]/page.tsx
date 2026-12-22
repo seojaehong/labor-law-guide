@@ -85,12 +85,15 @@ function PayrollTable({ year, rows, linked }: { year: number; rows: ReturnType<t
               <th scope="row">{row.label}{row.note && <small>{row.note}</small>}</th>
               <td>
                 {row.settled ? <>{row.total}{row.monthly && <small>{row.monthly}</small>}</> : <>
-                  <span className="ny-unsettled">확정 전</span>
+                  <span className="ny-unsettled">확정 전</span>{' '}
                   {row.previous && <small>{year - 1}년 {row.previous.total}</small>}
                   {row.prenotice && linked.has(row.prenotice) && <a href={`#prenotice-${row.prenotice}`}>예고안 보기</a>}
                 </>}
               </td>
-              <td>{row.employee ?? (row.previous ? <small>{year - 1}년 {row.previous.employee}</small> : null)}</td>
+              <td>
+                {row.employee ?? (row.previous ? <small>{year - 1}년 {row.previous.employee}</small> : null)}
+                {row.multiplier && <small>({row.multiplier})</small>}
+              </td>
             </tr>
           ))}
         </tbody>
