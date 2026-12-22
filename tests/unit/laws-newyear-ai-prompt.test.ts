@@ -49,7 +49,7 @@ describe.each(ids)('%s prompt', id => {
 
   it('limits assumptions, separates the start date and prioritizes a file', () => {
     const rules = text.split('■ 바뀌는 숫자')[0];
-    expect(rules).toContain('해당(적용 시작 2028. 1. 1.)');
+    expect(rules).toContain(id === 'ppt' ? '해당(과태료 시작 2028. 1. 1.)' : '해당(적용 시작 2028. 1. 1.)');
     expect(rules).toMatch(/시행일.*법 시행일 그대로/);
     if (id === 'ppt') expect(rules).toMatch(/공사금액.*상시 근로자 수.*「확인 필요 — ○○ 기준 확인」/);
     else expect(rules).toMatch(/피보험자 수·공사금액.*상시 근로자 수.*「해당 아님」.*「확인 필요 — ○○ 기준 확인」/);
@@ -60,7 +60,7 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 10133, education: 10113, checklist: 10255, ppt: 13100 }[id] * 1.05);
+    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 10133, education: 10113, checklist: 10255, ppt: 14864 }[id] * 1.05);
   });
 
   it('keeps checklist and employee notice rules specific to the chosen file', () => {
@@ -76,7 +76,7 @@ describe.each(ids)('%s prompt', id => {
   it('matches each original card and its own law index links', () => {
     expect(text).toContain(id === 'ppt' ? '화면 아래에 「근거 조문」 값을' : '항목마다 「근거 조문」');
     expect(edition.items).toHaveLength(15);
-    const cards = text.split('■ 핵심 개정 15건\n')[1].split('\n\n출처: 일의무늬')[0].split('\n\n');
+    const cards = text.split('■ 핵심 개정 15건\n')[1].split('\n\n출처: 일의무늬')[0].split('\n\n■ 발표할 때 바로잡을 것')[0].split('\n\n');
     expect(cards).toHaveLength(edition.items.length);
     for (const item of edition.items) {
       const card = cards.find(block => block.startsWith(item.title + '\n'));
@@ -163,7 +163,7 @@ describe('ppt prompt', () => {
   it('classifies every core item before choosing what to present', () => {
     expect(rules).toContain(`먼저 핵심 개정 ${edition.items.length}건을 하나씩 나누세요.`);
     expect(rules).toMatch(/외국인 고용·도급·단시간 근로처럼.*적히지 않은.*「확인 필요」/);
-    expect(rules).toMatch(/해당 항목이 모두 한 번 이상/);
+    expect(rules).toMatch(/해당 항목이 모두 들어갔는지/);
     expect(rules).toMatch(/4건 이내/);
     expect(rules).toMatch(/최대 12장/);
   });
@@ -172,7 +172,24 @@ describe('ppt prompt', () => {
     expect(rules).toMatch(/PowerPoint에서 고칠 수 있게/);
     expect(rules).toMatch(/슬라이드 노트.*발표 메모/);
     expect(rules).toMatch(/「확인 후 답변」/);
-    expect(rules).toMatch(/회사 양식 파일을 함께 받았으면/);
+  });
+
+  it('gives concrete design directions and lets a company template win', () => {
+    const design = rules.split('[디자인]\n')[1];
+    expect(design).toMatch(/회사 양식 파일이나.*먼저 따르고/);
+    for (const part of ['여백 0.6인치', '10243E', '표지 제목 60pt', '열두 칸 띠', '화살표 흐름', '시간축', '질문 카드']) expect(design, part).toContain(part);
+    expect(design).toMatch(/같은 구성을 되풀이하지 마세요/);
+    expect(design).toMatch(/모든 장을 그림으로 바꿔 한 장씩 보고 고치세요/);
+  });
+
+  // 법률 제21374호 부칙 제1조 — 미뤄진 것은 제175조(과태료)뿐이고 제36조의 의무는 그대로다
+  it('says that only the risk assessment fine starts later, never the duty', () => {
+    expect(facts).toMatch(/위험성평가를 실시하고.*지금도 사업주의 의무입니다/);
+    expect(facts).toMatch(/새로 시작하는 것은 과태료/);
+    expect(edition.items.some(item => item.id === 'risk-assessment-fine')).toBe(true);
+    for (const id of ['client', 'notice', 'education', 'checklist'] as const) {
+      expect(buildNewYearAiPrompt(id, source)).not.toContain('발표할 때 바로잡을 것');
+    }
   });
 
   it('carries the three verified guide tables with every cell filled', () => {
