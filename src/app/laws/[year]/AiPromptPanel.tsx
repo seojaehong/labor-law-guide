@@ -39,7 +39,7 @@ export default function AiPromptPanel(source: PromptSource) {
       <p className="mt-1 text-sm text-[var(--lr-body)]">
         프롬프트에 핵심 개정 {source.model.items.length}건과 출처가 담겨요.
       </p>
-      <fieldset className="mt-4 grid min-w-0 grid-cols-2 gap-2 max-[370px]:grid-cols-1 md:grid-cols-5" disabled={result === 'copying'}>
+      <fieldset className="mt-4 grid min-w-0 grid-cols-2 gap-2 max-[370px]:grid-cols-1 md:grid-cols-3" disabled={result === 'copying'}>
         <legend className="sr-only">만들 파일</legend>
         {PROMPT_TARGETS.map(({ id, label, description }) => (
           <label key={id} className="min-h-11 cursor-pointer max-md:last:col-span-full max-[370px]:flex max-[370px]:items-center max-[370px]:justify-between max-[370px]:gap-2 max-[370px]:p-2 rounded-xl border border-[var(--lr-hair)] p-3

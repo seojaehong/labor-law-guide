@@ -13,10 +13,11 @@ const index = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as
 const built = buildNewYear(edition, index);
 const model = { ...built, guides: newYearGuides(edition, built) };
 const source = { year, checked, model };
-const ids = ['client', 'notice', 'education', 'checklist', 'ppt'] as const;
+const ids = ['client', 'checklist', 'ppt'] as const;
 
-it('offers all five file choices', () => {
+it('offers one Word, one Excel and one PPT choice', () => {
   expect(PROMPT_TARGETS.map(target => target.id)).toEqual(ids);
+  expect(PROMPT_TARGETS.map(target => target.description.split(' · ')[0])).toEqual(['Word', 'Excel', 'PPT']);
   for (const { label, description } of PROMPT_TARGETS) {
     expect(bannedHits([label, description].join('\n'))).toEqual([]);
   }
@@ -32,7 +33,7 @@ it('separates statutory deadlines from effective dates in the checklist', () => 
 
 it('omits missing current rates without misdating the previous value', () => {
   const next = { ...edition, year: 2028, items: [], recap: [] };
-  const text = buildNewYearAiPrompt('notice', { ...next, model: buildNewYear(next, index) });
+  const text = buildNewYearAiPrompt('client', { ...next, model: buildNewYear(next, index) });
   expect(text).not.toContain('최저임금(시간급)');
   expect(text).not.toContain('10,700원');
   expect(text).toContain('국민연금 보험료율');
@@ -60,16 +61,13 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 10133, education: 10113, checklist: 10255, ppt: 14864 }[id] * 1.05);
+    expect(text.length).toBeLessThanOrEqual({ client: 10284, checklist: 10255, ppt: 15150 }[id] * 1.05);
   });
 
-  it('keeps checklist and employee notice rules specific to the chosen file', () => {
+  it('keeps checklist rules specific to the checklist', () => {
     const rules = text.split('■ 바뀌는 숫자')[0];
     for (const fragment of ['클릭 가능한 하이퍼링크', '「적용 여부」 옆에 판단 이유 한 줄', '「근거」 열에는 「근거 조문」 값만']) {
       expect(rules.includes(fragment), fragment).toBe(id === 'checklist');
-    }
-    for (const fragment of ['「할 일」 중 직원 몫만', '없으면 「없음」', '8건 이내', '나머지는 「참고」에 제목 한 줄', 'A4 1쪽']) {
-      expect(rules.includes(fragment), fragment).toBe(id === 'notice');
     }
   });
 
@@ -122,8 +120,6 @@ describe.each(ids)('%s prompt', id => {
     expect(text.match(/Word\(\.docx\)|Excel\(\.xlsx\)|PowerPoint\(\.pptx\)/g)).toEqual([
       id === 'checklist' ? 'Excel(.xlsx)' : id === 'ppt' ? 'PowerPoint(.pptx)' : 'Word(.docx)',
     ]);
-    if (id === 'notice') expect(text).toContain('A4 1쪽');
-    if (id === 'education') expect(text).toContain('장마다 제목·핵심 3줄·발표 메모');
     if (id !== 'ppt') expect(text).not.toMatch(/ppt|powerpoint|슬라이드|파워포인트|골라 쓰는 표/i);
     expect(text).not.toContain('사용자 안내');
   });
@@ -187,9 +183,16 @@ describe('ppt prompt', () => {
     expect(facts).toMatch(/위험성평가를 실시하고.*지금도 사업주의 의무입니다/);
     expect(facts).toMatch(/새로 시작하는 것은 과태료/);
     expect(edition.items.some(item => item.id === 'risk-assessment-fine')).toBe(true);
-    for (const id of ['client', 'notice', 'education', 'checklist'] as const) {
+    for (const id of ['client', 'checklist'] as const) {
       expect(buildNewYearAiPrompt(id, source)).not.toContain('발표할 때 바로잡을 것');
     }
+  });
+
+  // 근로기준법 제60조제6항 단서(2027. 6. 10. 시행) — 벌칙만 적으면 어떤 경우에도 거부할 수 없는 것으로 읽힌다
+  it('pairs the leave penalty with the employer right to change the timing', () => {
+    expect(facts).toMatch(/사업 운영에 막대한 지장이 있으면 회사는 그 시기를 바꿀 수 있고, 나눠 쓰는 연차도 같습니다/);
+    expect(facts).toMatch(/벌칙을 적는 장에는 이 예외를 반드시 같은 화면에/);
+    expect(edition.items.some(item => item.id === 'annual-leave-hourly')).toBe(true);
   });
 
   it('carries the three verified guide tables with every cell filled', () => {
@@ -204,8 +207,8 @@ describe('ppt prompt', () => {
 
   it('tells the shared PPT download apart from the company deck', () => {
     expect(presentationGuide('ppt')).toMatch(/해당 항목만.*전체 항목은 위의 PPT 내려받기/);
-    for (const id of ['client', 'education'] as const) expect(presentationGuide(id)).toContain('「회사 맞춤 PPT」');
-    for (const id of ['notice', 'checklist'] as const) expect(presentationGuide(id)).toBe('');
+    expect(presentationGuide('client')).toContain('「회사 맞춤 PPT」');
+    expect(presentationGuide('checklist')).toBe('');
     for (const { id } of PROMPT_TARGETS) expect(bannedHits(presentationGuide(id))).toEqual([]);
   });
 });

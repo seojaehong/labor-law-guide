@@ -2,8 +2,6 @@ import { copyNewYear, type NewYearCard, type NewYearGuide, type NewYearModel } f
 
 export const PROMPT_TARGETS = [
   { id: 'client', label: '고객사 안내문', description: 'Word · 회사별 준비 사항' },
-  { id: 'notice', label: '사내 공지문', description: 'Word · 직원용 한 쪽' },
-  { id: 'education', label: '관리자 교육 원고', description: 'Word · 장별 발표 메모' },
   { id: 'checklist', label: '할 일 점검표', description: 'Excel · 기한과 담당자' },
   { id: 'ppt', label: '회사 맞춤 PPT', description: 'PPT · 해당 항목만 골라' },
 ] as const;
@@ -24,7 +22,7 @@ function sourceUrl(year: number) {
 /** 고른 파일 아래에 붙는 한 줄. 위쪽 「PPT 내려받기」(전체 항목 공통본)와 회사 맞춤 PPT 의 쓰임을 가른다 */
 export function presentationGuide(target: PromptTarget) {
   if (target === 'ppt') return '업종과 인원을 적으면 해당 항목만 골라 발표 메모까지 만들어요. 외국인 고용, 도급, 단시간 직원이 있으면 「기존 규정·관행」에 함께 적으세요. 전체 항목은 위의 PPT 내려받기에 있어요.';
-  return target === 'client' || target === 'education'
+  return target === 'client'
     ? '발표 자료가 필요하면 「회사 맞춤 PPT」를 고르세요. 전체 항목은 위의 PPT 내려받기에 있어요.'
     : '';
 }
@@ -33,6 +31,8 @@ export function presentationGuide(target: PromptTarget) {
 const PPT_NOTES: Record<string, string> = {
   // 법률 제21374호 부칙 제1조: 제175조(과태료) 개정규정만 규모별로 2027·2028. 1. 1. 시행, 제36조는 2026. 6. 1. 시행. 실시·근로자 참여·기록 보존은 개정 전 제36조에도 있던 의무다
   'risk-assessment-fine': '위험성평가를 실시하고 근로자를 참여시키고 결과를 기록·보존하는 것은 지금도 사업주의 의무입니다. 새로 시작하는 것은 과태료이고, 시작일(2027. 1. 1. 또는 2028. 1. 1.)도 과태료의 시작일입니다. 의무가 미뤄진 것처럼 쓰지 말고, 할 일의 시기는 「지금」, 날짜에는 「과태료 시작」이라고 적으세요. 근거: 산업안전보건법 제36조, 법률 제21374호 부칙 제1조',
+  // 2027. 6. 10. 시행 제60조제6항 단서 — 시기 변경은 제5항(나눠 쓰는 연차)에도 걸린다
+  'annual-leave-hourly': '근로자가 청구한 시기에 휴가를 주는 것이 사업 운영에 막대한 지장이 있으면 회사는 그 시기를 바꿀 수 있고, 나눠 쓰는 연차도 같습니다. 벌칙을 적는 장에는 이 예외를 반드시 같은 화면에 함께 적으세요. 「거부하면 처벌」만 남기지 말고 「나눠 쓰게 해 달라는 청구는 받아야 하지만 시기는 바꿀 수 있는 경우가 있다」로 설명하세요. 근거: 근로기준법 제60조제5항·제6항(법률 제21784호)',
 };
 
 function slot(label: string, value?: string) {
@@ -57,14 +57,6 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
     client: {
       make: `노무법인이 고객사에 보내는 「${year}년 달라지는 노동관계법령 안내」를 작성하세요. [우리 회사]는 안내를 받는 고객사입니다. 인사말 두 줄로 시작해 귀사에 해당하는 개정을 시행일 순으로 정리하고, 확인이 필요한 개정은 무엇을 확인해야 하는지 따로 적으세요. 문의처로 마무리하고 해당하지 않는 항목은 맨 끝 「참고」에 제목만 적으세요. 보내는 곳 정보가 비어 있으면 빈칸으로 남기세요.`,
       file: 'Word(.docx) 파일 한 부, A4 2~3쪽. 제목과 소제목을 구분하고 바뀌는 내용·해당 여부·할 일·기한·근거를 표로 정리하세요.',
-    },
-    notice: {
-      make: '사내 공지문에 직원이 알아야 할 해당 항목을 시행일 순으로 8건 이내로 싣고 나머지는 「참고」에 제목 한 줄씩 적으세요. 직원이 할 일은 [확인된 사실]의 「할 일」 중 직원 몫만 옮기고 없으면 「없음」으로 쓰세요.',
-      file: 'Word(.docx) A4 1쪽. 제목 아래 시행일·변화·직원이 할 일·근거를 간결하게 적으세요.',
-    },
-    education: {
-      make: '관리자가 팀원에게 직접 설명할 수 있는 교육 원고를 10장 안팎으로 작성하세요. 각 장에서 달라지는 점과 현장에서 확인할 일을 설명하세요.',
-      file: 'Word(.docx) 파일 한 부. 장마다 제목·핵심 3줄·발표 메모 순으로 구성하고, 발표 메모는 소리 내어 읽기 좋은 문장으로 쓰세요.',
     },
     checklist: {
       make: '회사 할 일 하나당 한 행. 의무가 둘 이상이면 의무마다 행을 나누세요. 같은 조문, 같은 할 일의 과태료 구간은 한 행에 모으세요. 적용 시작일은 「적용 여부」 칸에 「해당(적용 시작 날짜)」로 적으세요. 「적용 여부」 옆에 판단 이유 한 줄, 「근거」 열에는 「근거 조문」 값만 적으세요. 법정 기한은 날짜로 명시된 기한만 쓰고 없으면 빈칸입니다. 시행일로 대신하지 마세요. 원문 링크는 클릭 가능한 하이퍼링크로 만드세요.',

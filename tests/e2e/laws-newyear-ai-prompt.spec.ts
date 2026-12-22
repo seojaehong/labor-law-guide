@@ -30,7 +30,8 @@ test('shares all three company fields across formats and isolates sender details
   await summary.click();
   await expect.soft(summary).toContainText('제조업 · 35명 입력됨');
   await expect(panel.getByText(/발표 자료가 필요하면/)).toBeVisible();
-  await panel.getByRole('radio', { name: /사내 공지문/ }).check();
+  await expect(panel.getByRole('radio')).toHaveCount(3);
+  await panel.getByRole('radio', { name: /할 일 점검표/ }).check();
   await expect(summary).toContainText('제조업 · 35명 입력됨');
   await copy.click();
   await expect(manual).toHaveValue(/- 업종: 제조업\n- 상시 근로자 수: 35명\n- 기존 규정·관행: 시차 출퇴근제 운영/);
@@ -41,7 +42,7 @@ test('shares all three company fields across formats and isolates sender details
   await expect(panel.getByLabel('기존 규정·관행')).toHaveValue('시차 출퇴근제 운영');
   await panel.getByLabel('업종').fill('서비스업');
   await summary.click();
-  for (const name of [/관리자 교육 원고/, /할 일 점검표/, /회사 맞춤 PPT/]) {
+  for (const name of [/할 일 점검표/, /회사 맞춤 PPT/]) {
     await panel.getByRole('radio', { name }).check();
     await expect(summary).toContainText('서비스업 · 35명 입력됨');
     await copy.click();
