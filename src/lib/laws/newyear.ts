@@ -91,12 +91,13 @@ export function newYearPayroll({ year, payroll = [] }: NewYearEdition) {
     const settled = !!rate && !staleRateKeys([key], date).length;
     const before = key && rateOn(key, `${year - 1}-12-31`);
     const show = (value: number) => format === 'won'
-      ? { total: won(value), employee: `월 ${won(value * MONTHLY_HOURS)} (주 40시간, ${MONTHLY_HOURS}시간)` }
+      ? { total: won(value), monthly: `월 ${won(value * MONTHLY_HOURS)}(주 40시간, ${MONTHLY_HOURS}시간)`, employee: null }
       : { total: percent(value * 2), employee: percent(value) };
     const current = settled ? show(rate.value) : null;
     return {
       label, note, settled,
       total: current?.total ?? null,
+      monthly: current?.monthly,
       employee: employee ?? current?.employee ?? null,
       previous: !settled && before ? show(before.value) : null,
       prenotice: settled ? undefined : prenotice,

@@ -146,7 +146,7 @@ describe('1월 급여 표', () => {
   const issue = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
   const rows = new Map(newYearPayroll(issue).map(row => [row.label, row]));
   it('확정된 값은 장부에서 채우고 월 환산액을 함께 보인다', () => {
-    expect(rows.get('최저임금(시간급)')).toMatchObject({ settled: true, total: '10,700원', employee: '월 2,236,300원 (주 40시간, 209시간)' });
+    expect(rows.get('최저임금(시간급)')).toMatchObject({ settled: true, total: '10,700원', monthly: '월 2,236,300원(주 40시간, 209시간)', employee: '해당 없음' });
     expect(rows.get('국민연금')).toMatchObject({ settled: true, total: '10%', employee: '5%' });
     expect(rows.get('건강보험')).toMatchObject({ settled: true, total: '7.19%', employee: '3.595%' });
   });

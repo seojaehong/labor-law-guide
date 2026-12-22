@@ -100,7 +100,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
       { key: 'npsEmployeePerMillion', label: '국민연금 보험료율', format: 'perMillionToPercentTotal', note: '국민연금법 부칙에 따른 단계 인상. 사업장가입자는 사용자와 근로자가 절반씩 부담하고, 2033년까지 해마다 0.5%포인트씩 오릅니다' },
     ],
     payroll: [
-      { label: '최저임금(시간급)', key: 'minWageHourly', format: 'won' },
+      { label: '최저임금(시간급)', key: 'minWageHourly', format: 'won', employee: '해당 없음' },
       { label: '국민연금', key: 'npsEmployeePerMillion', format: 'perMillion' },
       { label: '건강보험', key: 'healthEmployeePerMillion', format: 'perMillion', note: '2026년과 같습니다' },
       { label: '장기요양보험', key: 'ltcEmployeePerMillion', format: 'perMillion', note: '소득에 대한 비율입니다. 급여에서는 건강보험료에 비율을 곱해 뗍니다', prenotice: 'ltc-rate' },

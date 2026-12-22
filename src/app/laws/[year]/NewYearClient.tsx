@@ -291,7 +291,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, prenot
               {item.events.filter(e => e.promulgations.length).map(e => (
                 <li key={e.id}>
                   <a href={lawGoUrl(e.promulgations[0].mst, e.date)} target="_blank" rel="noreferrer">
-                    {e.law} {promulgationLabel(e)}
+                    {`「${e.law}」 ${promulgationLabel(e)}`}
                   </a>
                 </li>
               ))}

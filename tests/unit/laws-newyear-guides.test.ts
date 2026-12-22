@@ -104,8 +104,8 @@ describe('하위법령 예고 현황', () => {
   it('카드마다 법령번호와 공포일이 보인다', async () => {
     const { default: Page } = await import('@/app/laws/[year]/page');
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ year: '2027' }) }));
-    for (const item of built.items) for (const e of item.events) expect(html, item.id).toContain(`${e.law} ${promulgationLabel(e)}`);
-    expect(html).toContain('산업안전보건법 법률 제21374호(2026. 2. 19. 공포)');
+    for (const item of built.items) for (const e of item.events) expect(html, item.id).toContain(`「${e.law}」 ${promulgationLabel(e)}`);
+    expect(html).toContain('「산업안전보건법」 법률 제21374호(2026. 2. 19. 공포)');
     expect(html).toContain('만든 사람 공인노무사 서재홍');
   });
 });
