@@ -435,13 +435,12 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const w = fit([3.2, 3.4, 1.8, 1.3]);
     const header = head(['대상 위험', '대책', '담당', '기한']);
     const layout = nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin);
-    const rows = actions.map(a => ({ id: a.id, a, cells: [c(hazardOf(a)), c(a.measure), c(a.owner), c(a.due)] }));
+    const rows = actions.map(a => ({ a, cells: [c(hazardOf(a)), c(a.measure), c(a.owner), c(a.due)] }));
     layout.pages(rows, ROWS.B3).forEach((page, pi, all) => {
       const { slide, no } = newSlide('B3', `이번에 정한 대책${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B3_LEAD);
       if (!page.length) return emptyNote(slide, '이번 회의에서 새로 정한 대책 없음');
+      table(slide, [header, ...page.map(row => row.cells)], w);
       page.forEach(({ a }) => check(no, 'B3', a.id, 'measure', a.measure, w[1], 2));
-      const body = layout.body(page, no, 'B3', ['hazard', 'measure', 'owner', 'due'], overflow, warnings);
-      table(slide, [header, ...body], w);
     });
   }
 

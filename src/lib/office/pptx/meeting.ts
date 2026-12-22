@@ -12,7 +12,7 @@ import { scalePages } from './design/special';
 import { koSlide } from './design/lang';
 import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, splitRowAtLines, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
-import { fitTextHeight, LINE_H, nativeTableLayout, wrapLines } from './design/b3-geometry';
+import { LINE_H, nativeTableLayout, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, drawPlannedList, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, planListPages, recordChecks, statusTone, type CalloutPart, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
 import { photoAlt, photoCaption, photoImage, readDeckPhotos, type DeckPhoto, type ReadyPhoto } from './photo';
@@ -843,12 +843,14 @@ export async function makeMeetingPptx(
     const cw = (contentW - gapC) / 2;
     const top = 1.2;
     const room = H - 0.75 - top;
-    // Reserve the details and source before fitting the title to a full card.
-    const maxTitleH = room - 0.9 - 5 * FONT_PT * LINE_H * 1.15 / 72;
+    const titlePt = T.typeScale.h2 - 1;
+    const perLine = capacityOf(cw - 0.45, titlePt, 1);
     const cards = changedHazards(snapshot).map(h => {
-      const title = fitTextHeight(h.situation, cw - 0.45, T.typeScale.h2 - 1, maxTitleH * 72);
-      const titleH = Math.min(maxTitleH, Math.max(0.5, Math.ceil(title.height) / 72));
-      return { h, title, titleH };
+      const lines = wrapLines(h.situation, perLine);
+      // Preserve the legacy short title and reserve at least five detail lines.
+      const maxTitleH = room - 0.9 - 5 * FONT_PT * LINE_H * 1.15 / 72;
+      const titleH = h.situation.length <= 40 ? 0.5 : Math.min(maxTitleH, Math.max(0.5, Math.ceil(lines * titlePt * LINE_H) / 72));
+      return { h, titleH };
     });
     // A tall card occupies both grid rows. Keep the original grid for short cards.
     const pages: (typeof cards)[] = [];
@@ -861,7 +863,7 @@ export async function makeMeetingPptx(
       const { slide, no } = newSlide('P6', pi === 0 ? 'P6 신규·변경 후보' : 'P6 신규·변경 후보 (계속)', uniq(items.map(({ h }) => h.anchors)));
       if (!items.length) emptyNote(slide, '이번 회차 신규·변경 위험요인 후보가 없습니다');
       // 카드 2×2 — 머리 띠(신규/변경 칩 · 위험성 칩) + 제목(상황) + 라벨·값 본문. ID 는 카드 아래 작은 글씨(긴 UUID 가 제목을 차지하지 않게)
-      items.forEach(({ h, title, titleH }, i) => {
+      items.forEach(({ h, titleH }, i) => {
         const ch = titleH > 0.5 ? room : (room - gapC) / 2;
         const bodyTop = 0.5 + titleH + (titleH > 0.5 ? 0.05 : 0);
         const x = X0 + (i % 2) * (cw + gapC);
@@ -874,11 +876,7 @@ export async function makeMeetingPptx(
         slide.addText(isNew ? '신규' : '변경', { x: x + 0.25, y: y + 0.15, w: 0.65, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, align: 'center', valign: 'middle', color: T.colors.bg, fill: { color: kindColor } });
         const r = risk(h.frequency, h.severity);
         slide.addText(`빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${r ?? '-'}  ·  ${h.grade ?? '-'}`, { x: x + 1.0, y: y + 0.15, w: cw - 1.2, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, color: T.colors.primary, valign: 'middle' });
-        slide.addText(h.situation, { x: x + 0.25, y: y + 0.5, w: cw - 0.45, h: titleH, fontFace, fontSize: title.pt, bold: true, color: T.colors.primary, valign: 'top' });
-        if (title.over) {
-          overflow.push({ slide: no, code: 'P6', ref: h.id, field: 'situation', chars: h.situation.length, capacity: title.capacity });
-          warnings.push(`P6 ${no}장: ${h.id} 위험 제목이 ${title.pt}pt에서도 본문 높이를 넘는다 — 원문 그대로 실었다`);
-        }
+        slide.addText(h.situation, { x: x + 0.25, y: y + 0.5, w: cw - 0.45, h: titleH, fontFace, fontSize: titlePt, bold: true, color: T.colors.primary, valign: 'top' });
         const lab = (k: string, v?: string) => [
           { text: `${k}  `, options: { bold: true, color: T.colors.muted } },
           { text: `${v || '-'}\n`, options: { color: T.colors.text } },
@@ -894,7 +892,7 @@ export async function makeMeetingPptx(
           { x: x + 0.25, y: y + bodyTop, w: cw - 0.45, h: ch - bodyTop - 0.35, fontFace, fontSize: FONT_PT, valign: 'top', lineSpacingMultiple: 1.15 },
         );
         slide.addText(`${h.displayId?.trim() ? `번호 ${h.displayId.trim()}` : h.id}  ·  출처 ${h.sourceType ?? '-'}${h.tags?.length ? `  ·  ${h.tags.join('·')}` : ''}`, { x: x + 0.25, y: y + ch - 0.33, w: cw - 0.45, h: 0.25, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted, valign: 'middle' });
-        for (const f of ['cause', 'consequence'] as const) check(no, 'P6', h.id, f, h[f], cw - 0.45, 2);
+        for (const f of ['situation', 'cause', 'consequence'] as const) check(no, 'P6', h.id, f, h[f], cw - 0.45, 2);
       });
     });
     // P6 현장 사진 — 카드에 실린 위험요인의 사진(side site)을 두 장씩
@@ -1123,17 +1121,16 @@ export async function makeMeetingPptx(
       const pages = layout.pages(actions.map(a => {
         const tid = a.targetId ?? a.id;
         const hz = hazardOf(tid, a.hazard);
-        return { id: a.id, a, tid, hz, cells: [{ text: labels.rowId(a.id, [tid]) }, c(labels.reference(tid)), c(hz), c(a.measure), c(a.owner), c(a.due), c(a.verifier)] };
+        return { a, tid, hz, cells: [{ text: labels.rowId(a.id, [tid]) }, c(labels.reference(tid)), c(hz), c(a.measure), c(a.owner), c(a.due), c(a.verifier)] };
       }), P4_ROWS_PER_SLIDE);
       pages.forEach((items, pi) => {
         const anchors = uniq(items.flatMap(({ a, tid }) => [a.anchors, refAnchors(tid)]));
         const { slide, no } = newSlide('F4', pi === 0 ? 'F4 조치 계획' : 'F4 조치 계획 (계속)', anchors);
+        const rows: Cell[][] = [header, ...items.map(item => item.cells)];
         for (const { a, hz } of items) {
           check(no, 'F4', a.id, 'hazard', hz, colW[2], 4);
           check(no, 'F4', a.id, 'measure', a.measure, colW[3], 4);
         }
-        const body = layout.body(items, no, 'F4', ['id', 'targetId', 'hazard', 'measure', 'owner', 'due', 'verifier'], overflow, warnings);
-        const rows: Cell[][] = [header, ...body];
         if (!items.length) rows.push([c('조치 계획 없음'), ...Array.from({ length: 6 }, () => c(''))]);
         table(slide, rows, colW, 1.15);
       });
@@ -1203,15 +1200,14 @@ export async function makeMeetingPptx(
       const header = head([labels.heading, '위험요인', '대책·비고', '기한', '상태', '척도']);
       const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
       const pages = layout.pages(carry.map(p => ({
-        id: p.id, p, cells: [c(carryLabel(snapshot, p)), c(p.hazard), c(p.measure ?? p.result), c(p.due), c(p.status), c(p.scaleId ?? '미상')],
+        p, cells: [c(carryLabel(snapshot, p)), c(p.hazard), c(p.measure ?? p.result), c(p.due), c(p.status), c(p.scaleId ?? '미상')],
       })), ROWS_PER_SLIDE.F7);
       pages.forEach((items, pi) => {
         const { slide, no } = newSlide('F7', pi === 0 ? 'F7 다음 회차로 넘길 목록' : 'F7 다음 회차로 넘길 목록 (계속)', uniq(items.map(({ p }) => p.anchors)));
+        const rows: Cell[][] = [header, ...items.map(item => item.cells)];
         for (const { p } of items) {
           check(no, 'F7', p.id, 'hazard', p.hazard, colW[1], 3);
         }
-        const body = layout.body(items, no, 'F7', ['id', 'hazard', 'measure', 'due', 'status', 'scaleId'], overflow, warnings);
-        const rows: Cell[][] = [header, ...body];
         if (!items.length) rows.push([c('이월 항목 없음'), c(''), c(''), c(''), c(''), c('')]);
         table(slide, rows, colW, 1.15);
       });

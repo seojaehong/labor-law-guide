@@ -333,13 +333,12 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     });
     layout.pages(rows).forEach((page, pi, pages) => {
       const { slide, no } = newSlide('E3', pagedTitle('꼭 알아야 할 위험과 대책', pi, pages.length), lead);
+      slide.addTable(style([header, ...page.map(row => row.cells)], margin) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
       const capacity = capacityOf(w[3], BODY, 3);
       for (const { id, cells } of page) {
         const text = cells[3].text;
         if (textUnits(text) > capacity) overflow.push({ slide: no, code: 'E3', ref: id, field: 'measures', chars: text.length, capacity });
       }
-      const body = layout.body(page, no, 'E3', ['acceptability', 'situation', 'consequence', 'measures'], overflow, warnings);
-      slide.addTable(style([header, ...body], margin) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
       if (pi === 0 && pages.length > 1) {
         overflow.push({ slide: no, code: 'E3', ref: 'table', field: 'table', chars: rows.length, capacity: page.length });
         warnings.push(`E3 ${no}장: 표 ${rows.length}행이 본문 높이를 넘어 ${pages.length}장에 나누어 실었습니다.`);

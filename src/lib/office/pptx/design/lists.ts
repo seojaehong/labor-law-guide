@@ -10,7 +10,7 @@
 import type { DeckPptx, DeckSlide } from './slide-types';
 import type { DeckDesign, DesignColorKey, DesignScale } from './index';
 import { color, type HeadBox } from './head';
-import { fitTextHeight, LINE_H, linesOf, measureGroups, wrapLines } from './b3-geometry';
+import { LINE_H, linesOf, measureGroups, wrapLines } from './b3-geometry';
 import { capacityOf, textUnits } from '../text-units';
 
 export type ListFamily = 'hairline' | 'grid' | 'rowcard' | 'chipcard' | 'storycard' | 'editorial' | 'consult';
@@ -68,8 +68,6 @@ export interface ListCol {
 }
 export interface ListCell {
   text: string;
-  /** Override only when one intact cell needs a smaller font on a fresh page. */
-  fontPx?: number;
   /** Source entries for a combined measures cell, before adding separators. */
   measures?: readonly string[];
   color?: DesignColorKey;
@@ -188,21 +186,14 @@ export interface ListLayout {
   total: number;
 }
 
-function rowTextRoom(m: ReturnType<typeof metrics>, s: DesignScale, roomPx: number, headH: number): number {
-  const padding = isTableFamily(m.fam) ? 8 / (s.k * 72) : m.padT + m.capPx * LINE_H + m.capGap + m.padB;
-  return roomPx - headH - padding;
-}
-
 /** 한 행만으로 본문 높이를 넘을 때 — 칸마다 본문 높이에 드는 줄 수로 잰 담을 수 있는 글자 수(넘침 후보 판정) */
-export function listCapacity(d: DeckDesign, s: DesignScale, spec: ListSpec, row: ListRow, roomPx: number) {
+export function listCapacity(d: DeckDesign, s: DesignScale, spec: ListSpec, row: ListRow, roomPx: number): { key: string; text: string; capacity: number }[] {
   const m = metrics(d, spec);
   const L = listLayout(d, s, spec, [row]);
-  const avail = rowTextRoom(m, s, roomPx, L.headH);
-  return spec.cols.map((col, ci) => {
-    const px = row.cells[ci].fontPx ?? m.px;
-    const lines = Math.max(1, Math.floor(avail / (LINE_H * px)));
-    return { key: col.key, text: row.cells[ci].text, over: L.rows[0].lines[ci] > lines, capacity: capacityOf(s.x(L.textW[ci]), s.pt(px), lines) };
-  });
+  const isTable = isTableFamily(m.fam);
+  const avail = roomPx - L.headH - (isTable ? 8 / (s.k * 72) : m.padT + m.capPx * LINE_H + m.capGap + m.padB);
+  const lines = Math.max(1, Math.floor(avail / (LINE_H * m.px)));
+  return spec.cols.map((col, ci) => ({ key: col.key, text: row.cells[ci].text, capacity: capacityOf(s.x(L.textW[ci]), s.pt(m.px), lines) }));
 }
 
 /** 한 장 분량의 칸 폭·행 높이 */
@@ -223,8 +214,8 @@ export function listLayout(d: DeckDesign, s: DesignScale, spec: ListSpec, rows: 
   const textW = colW.map((w, i) => (isTable ? w - 2 * m.padX : status(i) ? w - 2 * PILL_PAD_X : w - (spec.cols[i].dot && m.fam === 'chipcard' ? 20 : 0)));
   const mv = 8 / (s.k * 72); // 표 칸 위아래 여백 4pt+4pt
   const lay = rows.map((r) => {
-    const lines = r.cells.map((c, i) => linesOf(c.text, textW[i], c.fontPx ?? m.px, s));
-    const textH = Math.max(...lines.map((n, i) => n * LINE_H * (r.cells[i].fontPx ?? m.px) + (status(i) ? 2 * pillPadY(m) : 0)));
+    const lines = r.cells.map((c, i) => linesOf(c.text, textW[i], m.px, s));
+    const textH = Math.max(...lines.map((n, i) => n * LINE_H * m.px + (status(i) ? 2 * pillPadY(m) : 0)));
     const need = isTable ? textH + mv : m.padT + m.capPx * LINE_H + m.capGap + textH + m.padB;
     return { h: Math.max(m.minRow, need), lines };
   });
@@ -355,7 +346,7 @@ export function splitTallRow(d: DeckDesign, s: DesignScale, spec: ListSpec, row:
   if (column >= 0) {
     const cell = row.cells[column];
     const withText = (text: string): ListRow => ({
-      ...row, cells: row.cells.map((c, i) => i === column ? { ...c, text, measures: [text] } : c),
+      ...row, cells: row.cells.map((c, i) => i === column ? { ...c, text, measures: undefined } : c),
     });
     const groups = measureGroups(cell.measures!, ' / ', text => listLayout(d, s, spec, [withText(text)]).total <= roomPx);
     const parts: ListRow[] = [];
@@ -367,17 +358,6 @@ export function splitTallRow(d: DeckDesign, s: DesignScale, spec: ListSpec, row:
   }
   const m = metrics(d, spec);
   const L = listLayout(d, s, spec, [row]);
-  // A hard-wrapped measure or card title must not be reflowed as a list of words.
-  const room = rowTextRoom(m, s, roomPx, L.headH);
-  const cells = row.cells.map((cell, i) => {
-    const key = spec.cols[i].key;
-    const measure = cell.measures || (key === 'measure' && (spec.code === 'F4' || spec.code === 'F7'));
-    const title = spec.code === 'P6' && key === 'situation';
-    if ((!measure && !title) || !cell.text.includes('\n') || L.rows[0].lines[i] * LINE_H * m.px <= room) return cell;
-    const fit = fitTextHeight(cell.text, s.x(L.textW[i]), s.pt(m.px), room * s.k * 72);
-    return { ...cell, fontPx: fit.pt / (s.k * 72) };
-  });
-  if (cells.some((cell, i) => cell !== row.cells[i])) return [{ ...row, cells }];
   const per = spec.cols.map((_, i) => capacityOf(s.x(L.textW[i]), s.pt(m.px), 1));
   // 줄 수를 줄이면 행이 더 늘어난다 — 처음(가장 큰 줄 수)에 상한을 넘으면 어느 줄 수로도 다 싣지 못한다
   for (let maxLines = Math.max(1, Math.floor(roomPx / (LINE_H * m.px))); maxLines >= 1; maxLines--) {
@@ -443,7 +423,7 @@ export function drawList(c: Ctx, box: HeadBox, spec: ListSpec, rows: ListRow[]):
       r.cells.map((cell, ci) => ({
         text: cell.text,
         options: {
-          fontSize: s.pt(cell.fontPx ?? m.px),
+          fontSize: s.pt(m.px),
           bold: !!cell.bold,
           color: C(cell.color ?? 'ink'),
           align: spec.cols[ci].status ? 'center' : 'left',
@@ -491,7 +471,7 @@ export function drawList(c: Ctx, box: HeadBox, spec: ListSpec, rows: ListRow[]):
       r.cells.map((cell, ci) => ({
         text: cell.text,
         options: {
-          fontSize: s.pt(cell.fontPx ?? m.px),
+          fontSize: s.pt(m.px),
           bold: !!cell.bold,
           color: C(cell.color ?? 'ink'),
           align: spec.cols[ci].status ? 'center' : 'left',
@@ -557,7 +537,7 @@ export function drawList(c: Ctx, box: HeadBox, spec: ListSpec, rows: ListRow[]):
       }
       slide.addText(col.caption, { x: s.x(cx), y: s.y(capY), w: s.x(cw - (cx - x0)), h: s.y(m.capPx * LINE_H), fontFace, fontSize: s.pt(m.capPx), bold: m.fam === 'storycard', color: C('ink2'), valign: 'top', margin: 0 });
       const lines = g.lines[ci];
-      const th = lines * LINE_H * (cell.fontPx ?? m.px);
+      const th = lines * LINE_H * m.px;
       const textColor = C(cell.color ?? 'ink');
       if (col.status && m.fam !== 'rowcard') {
         // 상태 — app 은 흰 알약, story 는 테두리 캡슐(글 폭만큼)
@@ -570,7 +550,7 @@ export function drawList(c: Ctx, box: HeadBox, spec: ListSpec, rows: ListRow[]):
         slide.addText(cell.text, { x: s.x(x0 + PILL_PAD_X), y: s.y(valY - pillLift(m) + pillPadY(m)), w: s.x(iw), h: s.y(th), fontFace, fontSize: s.pt(m.px), bold: true, color: textColor, valign: 'top', margin: 0 });
         return;
       }
-      slide.addText(cell.text, { x: s.x(cx), y: s.y(valY), w: s.x(L.textW[ci]), h: s.y(th), fontFace, fontSize: s.pt(cell.fontPx ?? m.px), bold: m.fam === 'rowcard' || !!cell.bold, color: textColor, valign: 'top', margin: 0 });
+      slide.addText(cell.text, { x: s.x(cx), y: s.y(valY), w: s.x(L.textW[ci]), h: s.y(th), fontFace, fontSize: s.pt(m.px), bold: m.fam === 'rowcard' || !!cell.bold, color: textColor, valign: 'top', margin: 0 });
     });
   });
   return L;
