@@ -4,6 +4,7 @@ import { newYearEdition } from '@/content/laws-newyear';
 import { rateOn } from '@/content/rates';
 import type { LawIndex } from '@/lib/laws/format';
 import { buildNewYear, newYearGuides } from '@/lib/laws/newyear';
+import { prenoticeGuide, prenoticesFor } from '@/lib/laws/prenotices';
 import { buildNewYearAiPrompt, presentationGuide, PROMPT_TARGETS } from '@/lib/laws/newyear-ai-prompt';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
@@ -11,13 +12,13 @@ const edition = newYearEdition(2027)!;
 const { year, checked } = edition;
 const index = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
 const built = buildNewYear(edition, index);
-const model = { ...built, guides: newYearGuides(edition, built) };
+const model = { ...built, guides: newYearGuides(edition, built), prenotices: prenoticeGuide(year) };
 const source = { year, checked, model };
-const ids = ['client', 'checklist', 'ppt'] as const;
+const ids = ['client', 'notice', 'checklist', 'ppt'] as const;
 
-it('offers one Word, one Excel and one PPT choice', () => {
+it('offers two Word, one Excel and one PPT choice', () => {
   expect(PROMPT_TARGETS.map(target => target.id)).toEqual(ids);
-  expect(PROMPT_TARGETS.map(target => target.description.split(' · ')[0])).toEqual(['Word', 'Excel', 'PPT']);
+  expect(PROMPT_TARGETS.map(target => target.description.split(' · ')[0])).toEqual(['Word', 'Word', 'Excel', 'PPT']);
   for (const { label, description } of PROMPT_TARGETS) {
     expect(bannedHits([label, description].join('\n'))).toEqual([]);
   }
@@ -61,7 +62,7 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 10284, checklist: 10255, ppt: 15150 }[id] * 1.05);
+    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 11500, checklist: 10255, ppt: 16350 }[id] * 1.05);
   });
 
   it('keeps checklist rules specific to the checklist', () => {
@@ -74,7 +75,7 @@ describe.each(ids)('%s prompt', id => {
   it('matches each original card and its own law index links', () => {
     expect(text).toContain(id === 'ppt' ? '화면 아래에 「근거 조문」 값을' : '항목마다 「근거 조문」');
     expect(edition.items).toHaveLength(15);
-    const cards = text.split('■ 핵심 개정 15건\n')[1].split('\n\n출처: 일의무늬')[0].split('\n\n■ 발표할 때 바로잡을 것')[0].split('\n\n');
+    const cards = text.split('■ 핵심 개정 15건\n')[1].split('\n\n출처: 일의무늬')[0].split(/\n\n■ (?:발표|공지)할 때 바로잡을 것/)[0].split('\n\n');
     expect(cards).toHaveLength(edition.items.length);
     for (const item of edition.items) {
       const card = cards.find(block => block.startsWith(item.title + '\n'));
@@ -134,7 +135,7 @@ describe.each(ids)('%s prompt — 3사 재시험 반영', id => {
   });
   it('asks for both years of basis and a single expert-check note', () => {
     expect(rules).toMatch(/「바뀌는 숫자」.*전년.*올해 근거.*모두/);
-    expect(rules).toMatch(id === 'ppt' ? /전문가 확인 권고는.*표지에 한 번만/ : /전문가 확인 권고는.*머리말에 한 번만/);
+    expect(rules).toMatch({ client: /전문가 확인 권고는.*머리말에 한 번만/, checklist: /전문가 확인 권고는.*머리말에 한 번만/, notice: /전문가 확인 권고는.*맨 아래에 한 번만/, ppt: /전문가 확인 권고는.*표지에 한 번만/ }[id]);
   });
 });
 
@@ -149,6 +150,35 @@ it('keeps penalty brackets in one row and puts start date in the applicability c
   expect(text).toMatch(/과태료 구간은 한 행에 모으세요/);
   expect(text).toMatch(/적용 시작일은 「적용 여부」 칸에/);
   expect(text).not.toMatch(/[.。]「/);
+});
+
+// 261222 예전 공지문은 「직원이 할 일」 칸을 두었는데 카드의 할 일이 모두 회사 몫이라 「없음」만 줄줄이 나왔다
+describe('notice prompt', () => {
+  const text = buildNewYearAiPrompt('notice', source);
+  const [rules, facts] = text.split('[확인된 사실]\n■');
+
+  it('tells employees what changes for them and drops employer-only items', () => {
+    expect(rules).toMatch(/직원에게 무엇이 달라지는지/);
+    expect(rules).toMatch(/빼는 것:.*회사만 달라지는 항목.*통째로 빼세요/);
+    expect(rules).not.toMatch(/직원이 할 일|없으면 「없음」/);
+    expect(rules).toMatch(/A4 1쪽/);
+    expect(rules).toMatch(/회사가 받는 벌칙과 금액은 적지 마세요/);
+  });
+
+  it('keeps unsettled and undetermined items out of the notice body', () => {
+    expect(rules).toMatch(/외국인·단시간 직원처럼.*적혀 있을 때만/);
+    expect(rules).toMatch(/「하위법령 확정 전」만 남은 항목도 빼지 말고/);
+    expect(rules).toMatch(/「하위법령 확정 전」.*정해지면 다시 알려 드립니다/);
+    expect(rules).toMatch(/공지문에는 「해당」「확인 필요」라는 말을 적지/);
+  });
+
+  it('corrects the risk assessment duty and pairs split leave with the timing exception', () => {
+    expect(facts).toMatch(/지금도 회사의 의무입니다.*과태료뿐이니 이 항목은 공지문에서 빼세요/);
+    expect(facts).toMatch(/나눠 쓰겠다는 청구를 받아야 하지만.*막대한 지장이 있으면 그 시기를 바꿀 수 있습니다/);
+    expect(facts).toMatch(/「시간 단위 연차」 대신 「나눠 쓰는 연차」/);
+    expect(facts).toMatch(/5명 미만이면.*이 항목을 빼고/);
+    expect(facts).not.toContain('발표할 때');
+  });
 });
 
 // 261222 가상 회사 세 곳으로 PPT 를 만들어 보고 고친 규칙 — 표만 보고 고르면 표에 없는 개정이 빠졌고, 도급·외국인 항목이 회사마다 다르게 갈렸다
@@ -203,6 +233,22 @@ describe('ppt prompt', () => {
     }
     expect(facts).not.toMatch(/\{[^}]+\}/);
     expect(buildNewYearAiPrompt('ppt', { year, checked, model: built })).not.toContain('■ 골라 쓰는 표');
+  });
+
+  // 확정 전 금액·기준이 발표 자료에서 확정된 숫자처럼 읽히지 않게 일정만 싣는다
+  it('carries the prenotice schedule without the proposed figures', () => {
+    const [head, ...lines] = facts.split('■ 하위법령 예고 일정(확정 전)')[1].split('\n\n')[0].split('\n');
+    expect(head).toMatch(/건수나 할 일의 기한으로 쓰지 말고.*금액과 기준은 찾아 넣지 마세요/);
+    expect(rules).toMatch(/다시 볼 때:.*「확정 전」 딱지.*「시행 예정일 전에 공포됐는지 확인」/);
+    const items = prenoticesFor(year);
+    expect(lines).toHaveLength(items.length);
+    items.forEach((item, i) => {
+      expect(lines[i]).toContain(item.title);
+      expect(lines[i]).toContain(`시행 예정: ${item.effective}`);
+      expect(text).not.toContain(item.proposal);
+    });
+    for (const id of ['client', 'notice', 'checklist'] as const) expect(buildNewYearAiPrompt(id, source)).not.toContain('예고 일정');
+    expect(buildNewYearAiPrompt('ppt', { year, checked, model: { ...model, prenotices: undefined } })).not.toContain('예고 일정');
   });
 
   it('tells the shared PPT download apart from the company deck', () => {
