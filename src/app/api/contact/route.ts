@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { CONTACT_EMAIL } from '@/lib/site-contact';
 
+// resend.dev 주소로는 Resend 계정 본인에게만 보낼 수 있어 확인된 도메인 주소를 쓴다
+const FROM = '일의 무늬 <news@yellowenvelope.kr>';
+
 function getResend() {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error('RESEND_API_KEY가 설정되지 않았습니다.');
@@ -32,9 +35,9 @@ export async function POST(req: NextRequest) {
     const safeType = escapeHtml(type || '일반');
     const safeMessage = escapeHtml(message);
 
-    // 1. 관리자에게 문의 알림
-    await resend.emails.send({
-      from: '일의 무늬 <onboarding@resend.dev>',
+    // 1. 관리자에게 문의 알림. Resend 는 실패를 던지지 않고 error 로 돌려준다
+    const notice = await resend.emails.send({
+      from: FROM,
       to: process.env.CONTACT_ADMIN_EMAIL || CONTACT_EMAIL,
       subject: `[일의 무늬] ${safeType} - ${safeName}`,
       html: `
@@ -48,11 +51,12 @@ export async function POST(req: NextRequest) {
         </table>
       `,
     });
+    if (notice.error) throw new Error(notice.error.name);
 
-    // 2. 고객에게 자동 회신 (이메일이 있을 경우)
+    // 2. 고객에게 자동 회신 (이메일이 있을 경우). 문의는 이미 접수됐으므로 실패해도 접수 실패로 알리지 않는다
     if (email) {
-      await resend.emails.send({
-        from: '일의 무늬 <onboarding@resend.dev>',
+      const reply = await resend.emails.send({
+        from: FROM,
         to: email,
         subject: '[일의 무늬] 문의가 접수되었습니다',
         html: `
@@ -74,6 +78,7 @@ export async function POST(req: NextRequest) {
           </div>
         `,
       });
+      if (reply.error) console.error('Contact auto-reply failed', reply.error.name);
     }
 
     return NextResponse.json({ ok: true });
