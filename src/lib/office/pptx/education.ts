@@ -180,30 +180,30 @@ export function summarize(hazards: TbmHazard[]): EducationSummary {
 
 const normalized = (s = '') => s.normalize('NFC').trim().replace(/\s+/g, ' ');
 
-/** Selection, reporting and photos all use the original ranked rows. */
+/** Rank before grouping so each lesson inherits its highest-priority hazard. */
 function pickLessons(hazards: EducationSnapshot['hazards'], topN: number) {
-  const { shown: sources, omitted } = pick(hazards, topN);
   const groups = new Map<string, EducationSnapshot['hazards']>();
-  for (const h of sources) {
-    const key = JSON.stringify([normalized(h.situation), normalized(h.cause), h.acceptability]);
+  for (const h of pick(hazards, hazards.length).shown) {
+    const key = JSON.stringify([normalized(h.situation), normalized(h.cause)]);
     const group = groups.get(key);
     if (group) group.push(h);
     else groups.set(key, [h]);
   }
-  const shown = [...groups.values()].map(group => {
+  const ranked = [...groups.values()];
+  const selected = ranked.slice(0, topN);
+  const shown = selected.map(group => {
     const first = group[0];
     const tasks = [...new Set(group.map(h => normalized(h.process)).filter(Boolean))];
     if (group.length === 1 && !tasks.length) return first;
     const situation = tasks.length ? `${first.situation}\n작업  ${tasks.join(' · ')}` : first.situation;
-    const shared = group.every(h => h.measures.length === first.measures.length && h.measures.every((m, i) => m === first.measures[i]));
-    // Repeat the label on each measure so it travels with the text across pages.
-    const measures = shared ? first.measures : group.flatMap(h =>
-      (h.measures.length ? h.measures : ['-']).map(text => `[${normalized(h.process) || h.id}] ${text}`));
+    const measures = group.length === 1 ? first.measures : [...new Set(group.flatMap(h => h.measures))];
     const consequence = [...new Set(group.map(h => h.consequence).filter(Boolean))].join(' · ');
     return { ...first, situation, measures, consequence };
   });
-  const lead = omitted.length ? `위험이 큰 순서로 ${sources.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
-  return { shown, sources, omitted, lead };
+  // Preserve all source IDs for reporting and site photo links.
+  const remaining = ranked.length - shown.length;
+  const lead = remaining ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${remaining}건은 위험성평가표에서 확인` : undefined;
+  return { shown, sources: selected.flat(), omitted: ranked.slice(topN).flat(), lead };
 }
 
 export async function makeEducationPptx(snapshot: EducationSnapshot, opts: EducationOptions = {}): Promise<EducationPptxResult> {
