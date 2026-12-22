@@ -19,12 +19,17 @@ export const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/IndexNow';
 /**
  * 소유 증명용 공개 토큰이다 — **비밀값이 아니다.** 규격상 `https://<호스트>/<키>.txt` 로
  * 누구나 읽을 수 있어야 하고, 그 파일이 `public/` 에 같은 이름으로 들어 있다.
- * 소스와 파일이 어긋나면 조용히 아무 일도 안 일어나므로 **한 군데서 읽는다.**
- * 바꿔야 하면 `INDEXNOW_KEY` 로 덮되 `public/` 의 파일 이름도 같이 바꾼다.
+ *
+ * 🔴 **새로 만들지 않고 2026-08-26 부터 쓰던 키를 그대로 쓴다.** 처음에 새 키를 냈다가
+ * 듀엣이 잡아 줬다 — 키가 둘이면 같은 사이트를 두 주인이 주장하는 꼴이고, 옛 키로 쌓인
+ * 제출 이력(빙 누적 915건)과도 끊긴다.
+ * 소스와 파일이 어긋나면 조용히 아무 일도 안 일어나므로 **한 군데서 읽고, 시험이 파일을 본다.**
  */
-export const INDEXNOW_PUBLIC_KEY = '71361dcb771b4f318ea5814d6503ffc0';
+export const INDEXNOW_PUBLIC_KEY = '54aab883f46bef44f70655213505fd9b';
 /** IndexNow 규격 상한 */
 export const INDEXNOW_MAX_URLS = 10_000;
+/** 응답을 기다리는 상한 */
+export const INDEXNOW_TIMEOUT_MS = 5_000;
 
 export type IndexNowResult =
   | { ok: true; submitted: number; dropped: number; status: number }
@@ -96,6 +101,9 @@ export async function submitToIndexNow(urls: string[], siteUrl = SITE_URL): Prom
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
       body: JSON.stringify(payload),
+      // 🔴 상한이 없으면 저쪽이 응답을 안 줄 때 재검증 라우트가 함수 시간 상한까지 붙잡힌다.
+      //    캐시는 이미 비운 뒤라 글은 멀쩡하지만, 이 라우트를 부르는 크론이 기다린다(듀엣 지적).
+      signal: AbortSignal.timeout(INDEXNOW_TIMEOUT_MS),
     });
     if (!res.ok) return { ok: false, reason: 'request-failed', detail: `HTTP ${res.status}` };
     return { ok: true, submitted: payload.urlList.length, dropped, status: res.status };

@@ -1,5 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildIndexNowPayload, INDEXNOW_MAX_URLS } from '@/lib/indexnow';
+import { buildIndexNowPayload, INDEXNOW_MAX_URLS, INDEXNOW_PUBLIC_KEY } from '@/lib/indexnow';
 
 // 🔴 네트워크를 타는 시험은 두지 않는다. submitToIndexNow 는 fetch 를 부르므로
 //    여기서는 몸통 만들기만 본다(단위 시험에서 외부 호출 금지).
@@ -41,5 +42,19 @@ describe('buildIndexNowPayload', () => {
 
   it('빈 문자열과 공백만 있는 줄을 거른다', () => {
     expect(buildIndexNowPayload(['', '   ', `${SITE}/a`], KEY, SITE)!.urlList).toEqual([`${SITE}/a`]);
+  });
+});
+
+// 🔴 키 파일과 소스가 어긋나면 **조용히 아무 일도 안 일어난다** — 그 자리를 시험이 지킨다.
+//    네트워크를 타지 않고 파일만 본다.
+describe('키 파일', () => {
+  it('public 에 같은 이름의 파일이 있고 내용이 키와 같다', () => {
+    const path = `public/${INDEXNOW_PUBLIC_KEY}.txt`;
+    expect(existsSync(path), path).toBe(true);
+    expect(readFileSync(path, 'utf8').trim()).toBe(INDEXNOW_PUBLIC_KEY);
+  });
+
+  it('키는 32자리 16진수다 — 규격이 요구하는 모양', () => {
+    expect(INDEXNOW_PUBLIC_KEY).toMatch(/^[0-9a-f]{32}$/);
   });
 });

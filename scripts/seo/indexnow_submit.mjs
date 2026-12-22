@@ -8,7 +8,7 @@
  * 🔴 기본은 **안 보낸다**(마른 실행). 실제로 보내려면 --go 를 붙인다.
  *   사용: node scripts/seo/indexnow_submit.mjs [--go] [--limit 500]
  */
-const KEY = process.env.INDEXNOW_KEY || '71361dcb771b4f318ea5814d6503ffc0';
+const KEY = process.env.INDEXNOW_KEY || '54aab883f46bef44f70655213505fd9b';
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://yellowenvelope.kr').replace(/\/+$/, '');
 const ENDPOINT = 'https://api.indexnow.org/IndexNow';
 const BATCH = 10_000;
