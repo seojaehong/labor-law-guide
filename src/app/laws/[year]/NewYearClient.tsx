@@ -246,7 +246,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, prenot
                 <FileDown size={16} aria-hidden />{makingPpt ? '만드는 중…' : 'PPT 내려받기'}
               </button>
             </div>
-            <p className="ny-howto">받은 PPT에서 바꾸기(Ctrl+H)로 [기관명], [부서명], [작성일]을 채우면 모든 장에 들어갑니다.</p>
+            <p className="ny-howto">받은 PPT에서 바꾸기(Ctrl+H)로 [기관명], [부서명], [작성일]을 채우세요. 기관명은 모든 장에, 부서명과 작성일은 표지에 들어갑니다.</p>
           </div>
         )}
         {items.length > 0 && (

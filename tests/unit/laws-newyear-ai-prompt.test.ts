@@ -242,7 +242,7 @@ describe('ppt prompt', () => {
   it('carries the prenotice schedule without the proposed figures', () => {
     const [head, ...lines] = facts.split('■ 하위법령 예고 일정(확정 전)')[1].split('\n\n')[0].split('\n');
     expect(head).toMatch(/건수나 할 일의 기한으로 쓰지 말고.*금액과 기준은 찾아 넣지 마세요/);
-    expect(rules).toMatch(/다시 볼 때:.*「확정 전」 딱지.*「시행 예정일 전에 공포됐는지 확인」/);
+    expect(rules).toMatch(/다시 볼 때:.*「확정 전」 딱지.*「시행 예정일 전 공포·고시 확인」/);
     const items = prenoticesFor(year);
     expect(lines).toHaveLength(items.length);
     items.forEach((item, i) => {

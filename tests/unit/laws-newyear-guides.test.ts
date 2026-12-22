@@ -58,7 +58,7 @@ describe('PT 에만 싣는 표', () => {
   it('급여표의 확정 전 줄은 예고안 숫자 대신 전년 값을 「확정 전」과 함께 적는다', () => {
     const rows = Object.fromEntries(payroll.rows.map(([label, ...cells]) => [label, cells]));
     expect(rows['최저임금(시간급)'][0]).toBe('10,700원\n월 2,236,300원(주 40시간, 209시간)');
-    expect(rows['장기요양보험'].slice(0, 2)).toEqual(['확정 전\n2026년 0.9448%', '확정 전\n2026년 0.4724%\n(건강보험료의 13.14%)']);
+    expect(rows['장기요양보험'].slice(0, 2)).toEqual(['확정 전\n2026년 0.9448%', '확정 전\n2026년 0.4724%\n(2026년 건강보험료의 13.14%)']);
     expect(rows['고용보험(실업급여)'][0]).toBe('확정 전\n2026년 1.8%');
     expect(rows['산재보험'][0]).toBe('확정 전');
     for (const value of ['0.9994', '13.90', '2.0%', '1.0%', '1.41']) expect(JSON.stringify(payroll), value).not.toContain(value);

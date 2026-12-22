@@ -95,8 +95,9 @@ export function newYearPayroll({ year, payroll = [] }: NewYearEdition) {
       : { total: percent(value * 2), employee: percent(value) };
     // 근로자 몫 비율을 건강보험료에 곱하는 일이 없게, 실제로 곱할 비율을 옆에 적는다
     const multiplier = (at: string) => {
-      const r = ofHealth && rateOn(ofHealth, at);
-      return r ? `건강보험료의 ${percent(r.value)}` : undefined;
+      // 소득 대비 요율만 갱신되고 이 비율은 아직이면 적지 않는다(두 해의 값이 한 칸에 섞인다)
+      const r = ofHealth && !staleRateKeys([ofHealth], at).length && rateOn(ofHealth, at);
+      return r ? `${settled ? '' : `${year - 1}년 `}건강보험료의 ${percent(r.value)}` : undefined;
     };
     const current = settled ? show(rate.value) : null;
     return {
