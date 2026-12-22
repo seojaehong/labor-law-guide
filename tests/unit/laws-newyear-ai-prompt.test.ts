@@ -3,18 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { newYearEdition } from '@/content/laws-newyear';
 import { rateOn } from '@/content/rates';
 import type { LawIndex } from '@/lib/laws/format';
-import { buildNewYear } from '@/lib/laws/newyear';
-import { buildNewYearAiPrompt, PROMPT_TARGETS } from '@/lib/laws/newyear-ai-prompt';
+import { buildNewYear, newYearGuides } from '@/lib/laws/newyear';
+import { buildNewYearAiPrompt, presentationGuide, PROMPT_TARGETS } from '@/lib/laws/newyear-ai-prompt';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 const edition = newYearEdition(2027)!;
 const { year, checked } = edition;
 const index = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
-const model = buildNewYear(edition, index);
+const built = buildNewYear(edition, index);
+const model = { ...built, guides: newYearGuides(edition, built) };
 const source = { year, checked, model };
-const ids = ['client', 'notice', 'education', 'checklist'] as const;
+const ids = ['client', 'notice', 'education', 'checklist', 'ppt'] as const;
 
-it('offers all four file choices', () => {
+it('offers all five file choices', () => {
   expect(PROMPT_TARGETS.map(target => target.id)).toEqual(ids);
   for (const { label, description } of PROMPT_TARGETS) {
     expect(bannedHits([label, description].join('\n'))).toEqual([]);
@@ -50,15 +51,16 @@ describe.each(ids)('%s prompt', id => {
     const rules = text.split('■ 바뀌는 숫자')[0];
     expect(rules).toContain('해당(적용 시작 2028. 1. 1.)');
     expect(rules).toMatch(/시행일.*법 시행일 그대로/);
-    expect(rules).toMatch(/피보험자 수·공사금액.*상시 근로자 수.*「해당 아님」.*「확인 필요 — ○○ 기준 확인」/);
-    expect(rules).toMatch(/보험 가입·외국인 고용·도급.*가정하지/);
+    if (id === 'ppt') expect(rules).toMatch(/공사금액.*상시 근로자 수.*「확인 필요 — ○○ 기준 확인」/);
+    else expect(rules).toMatch(/피보험자 수·공사금액.*상시 근로자 수.*「해당 아님」.*「확인 필요 — ○○ 기준 확인」/);
+    expect(rules).toMatch(id === 'ppt' ? /외국인 고용·도급.*가정하지/ : /보험 가입·외국인 고용·도급.*가정하지/);
     expect(rules).toMatch(/「확인 필요」.*하위법령 미확정.*회사 정보 부족.*때만/);
     expect(rules).toMatch(/모든 행에.*「원문 확인 필요」.*붙이지/);
     expect(rules).toMatch(/코드 실행.*반드시 먼저 시도/);
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 10133, education: 10113, checklist: 10255 }[id] * 1.05);
+    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 10133, education: 10113, checklist: 10255, ppt: 13100 }[id] * 1.05);
   });
 
   it('keeps checklist and employee notice rules specific to the chosen file', () => {
@@ -72,7 +74,7 @@ describe.each(ids)('%s prompt', id => {
   });
 
   it('matches each original card and its own law index links', () => {
-    expect(text).toContain('항목마다 「근거 조문」');
+    expect(text).toContain(id === 'ppt' ? '화면 아래에 「근거 조문」 값을' : '항목마다 「근거 조문」');
     expect(edition.items).toHaveLength(15);
     const cards = text.split('■ 핵심 개정 15건\n')[1].split('\n\n출처: 일의무늬')[0].split('\n\n');
     expect(cards).toHaveLength(edition.items.length);
@@ -116,11 +118,14 @@ describe.each(ids)('%s prompt', id => {
     expect(buildNewYearAiPrompt(id, source, { rules: '   ' })).toBe(text);
   });
 
-  it('requests just the chosen format and reserves presentations for the site', () => {
-    expect(text.match(/Word\(\.docx\)|Excel\(\.xlsx\)/g)).toEqual([id === 'checklist' ? 'Excel(.xlsx)' : 'Word(.docx)']);
+  it('requests just the chosen format', () => {
+    expect(text.match(/Word\(\.docx\)|Excel\(\.xlsx\)|PowerPoint\(\.pptx\)/g)).toEqual([
+      id === 'checklist' ? 'Excel(.xlsx)' : id === 'ppt' ? 'PowerPoint(.pptx)' : 'Word(.docx)',
+    ]);
     if (id === 'notice') expect(text).toContain('A4 1쪽');
     if (id === 'education') expect(text).toContain('장마다 제목·핵심 3줄·발표 메모');
-    expect(text).not.toMatch(/ppt|powerpoint|슬라이드|파워포인트|사용자 안내/i);
+    if (id !== 'ppt') expect(text).not.toMatch(/ppt|powerpoint|슬라이드|파워포인트|골라 쓰는 표/i);
+    expect(text).not.toContain('사용자 안내');
   });
 });
 
@@ -133,7 +138,7 @@ describe.each(ids)('%s prompt — 3사 재시험 반영', id => {
   });
   it('asks for both years of basis and a single expert-check note', () => {
     expect(rules).toMatch(/「바뀌는 숫자」.*전년.*올해 근거.*모두/);
-    expect(rules).toMatch(/전문가 확인 권고는.*머리말에 한 번만/);
+    expect(rules).toMatch(id === 'ppt' ? /전문가 확인 권고는.*표지에 한 번만/ : /전문가 확인 권고는.*머리말에 한 번만/);
   });
 });
 
@@ -148,4 +153,42 @@ it('keeps penalty brackets in one row and puts start date in the applicability c
   expect(text).toMatch(/과태료 구간은 한 행에 모으세요/);
   expect(text).toMatch(/적용 시작일은 「적용 여부」 칸에/);
   expect(text).not.toMatch(/[.。]「/);
+});
+
+// 261222 가상 회사 세 곳으로 PPT 를 만들어 보고 고친 규칙 — 표만 보고 고르면 표에 없는 개정이 빠졌고, 도급·외국인 항목이 회사마다 다르게 갈렸다
+describe('ppt prompt', () => {
+  const text = buildNewYearAiPrompt('ppt', source, { industry: '제조업', headcount: '35명' });
+  const [rules, facts] = text.split('[확인된 사실]\n■');
+
+  it('classifies every core item before choosing what to present', () => {
+    expect(rules).toContain(`먼저 핵심 개정 ${edition.items.length}건을 하나씩 나누세요.`);
+    expect(rules).toMatch(/외국인 고용·도급·단시간 근로처럼.*적히지 않은.*「확인 필요」/);
+    expect(rules).toMatch(/해당 항목이 모두 한 번 이상/);
+    expect(rules).toMatch(/4건 이내/);
+    expect(rules).toMatch(/최대 12장/);
+  });
+
+  it('asks for editable slides with speaker notes', () => {
+    expect(rules).toMatch(/PowerPoint에서 고칠 수 있게/);
+    expect(rules).toMatch(/슬라이드 노트.*발표 메모/);
+    expect(rules).toMatch(/「확인 후 답변」/);
+    expect(rules).toMatch(/회사 양식 파일을 함께 받았으면/);
+  });
+
+  it('carries the three verified guide tables with every cell filled', () => {
+    expect(model.guides).toHaveLength(3);
+    for (const { title, head, rows } of model.guides) {
+      expect(facts).toContain(`[${title}] ${head.join(' | ')}`);
+      for (const row of rows) expect(facts).toContain('- ' + row.join(' | '));
+    }
+    expect(facts).not.toMatch(/\{[^}]+\}/);
+    expect(buildNewYearAiPrompt('ppt', { year, checked, model: built })).not.toContain('■ 골라 쓰는 표');
+  });
+
+  it('tells the shared PPT download apart from the company deck', () => {
+    expect(presentationGuide('ppt')).toMatch(/해당 항목만.*전체 항목은 위의 PPT 내려받기/);
+    for (const id of ['client', 'education'] as const) expect(presentationGuide(id)).toContain('「회사 맞춤 PPT」');
+    for (const id of ['notice', 'checklist'] as const) expect(presentationGuide(id)).toBe('');
+    for (const { id } of PROMPT_TARGETS) expect(bannedHits(presentationGuide(id))).toEqual([]);
+  });
 });

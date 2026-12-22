@@ -1,10 +1,11 @@
-import { copyNewYear, type NewYearCard, type NewYearModel } from './newyear';
+import { copyNewYear, type NewYearCard, type NewYearGuide, type NewYearModel } from './newyear';
 
 export const PROMPT_TARGETS = [
   { id: 'client', label: '고객사 안내문', description: 'Word · 회사별 준비 사항' },
   { id: 'notice', label: '사내 공지문', description: 'Word · 직원용 한 쪽' },
   { id: 'education', label: '관리자 교육 원고', description: 'Word · 장별 발표 메모' },
   { id: 'checklist', label: '할 일 점검표', description: 'Excel · 기한과 담당자' },
+  { id: 'ppt', label: '회사 맞춤 PPT', description: 'PPT · 해당 항목과 발표 메모' },
 ] as const;
 
 export type PromptTarget = typeof PROMPT_TARGETS[number]['id'];
@@ -12,16 +13,19 @@ export type CompanyInfo = { industry?: string; headcount?: string; rules?: strin
 export type PromptSource = {
   year: number;
   checked: string;
-  model: { rates: NewYearModel['rates']; items: NewYearCard[] };
+  /** guides 는 PT 표(해당표·시기별 할 일·고칠 서류). 회사 맞춤 PPT 프롬프트에만 싣는다 */
+  model: { rates: NewYearModel['rates']; items: NewYearCard[]; guides?: NewYearGuide[] };
 };
 
 function sourceUrl(year: number) {
   return `yellowenvelope.kr/laws/${year}`;
 }
 
-export function presentationGuide(target: PromptTarget, year: number) {
+/** 고른 파일 아래에 붙는 한 줄. 위쪽 「PPT 내려받기」(전체 항목 공통본)와 회사 맞춤 PPT 의 쓰임을 가른다 */
+export function presentationGuide(target: PromptTarget) {
+  if (target === 'ppt') return '업종과 인원을 적으면 해당 항목만 골라 발표 메모까지 만들어요. 외국인 고용, 도급, 단시간 직원이 있으면 「기존 규정·관행」에 함께 적으세요. 전체 항목은 위의 PPT 내려받기에 있어요.';
   return target === 'client' || target === 'education'
-    ? `발표용 PPT는 ${sourceUrl(year)}의 PPT 내려받기를 쓰세요.`
+    ? '발표 자료가 필요하면 「회사 맞춤 PPT」를 고르세요. 전체 항목은 위의 PPT 내려받기에 있어요.'
     : '';
 }
 
@@ -30,8 +34,18 @@ function slot(label: string, value?: string) {
   return `- ${label}:${text ? ' ' + text : ''}`;
 }
 
+function guideLines(guides: NewYearGuide[]) {
+  if (!guides.length) return [];
+  return [
+    '■ 골라 쓰는 표: 핵심 개정을 회사 처지·시기·문서로 다시 묶었습니다. 우리 회사에 맞는 줄만 쓰고, 핵심 개정과 어긋나면 핵심 개정을 따르세요. 핵심 개정에 없는 내용은 건수에 넣지 말고 근거를 「일의무늬 정리표」로 적으세요.',
+    ...guides.flatMap(({ title, head, rows }) => [`[${title}] ${head.join(' | ')}`, ...rows.map(row => '- ' + row.join(' | '))]),
+    '',
+  ];
+}
+
 export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, model }: PromptSource, company: CompanyInfo = {}) {
   const { items } = model;
+  const ppt = target === 'ppt';
   const rates = model.rates.filter(rate => rate.current);
   const instructions = {
     client: {
@@ -50,6 +64,34 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
       make: '회사 할 일 하나당 한 행. 의무가 둘 이상이면 의무마다 행을 나누세요. 같은 조문, 같은 할 일의 과태료 구간은 한 행에 모으세요. 적용 시작일은 「적용 여부」 칸에 「해당(적용 시작 날짜)」로 적으세요. 「적용 여부」 옆에 판단 이유 한 줄, 「근거」 열에는 「근거 조문」 값만 적으세요. 법정 기한은 날짜로 명시된 기한만 쓰고 없으면 빈칸입니다. 시행일로 대신하지 마세요. 원문 링크는 클릭 가능한 하이퍼링크로 만드세요.',
       file: 'Excel(.xlsx) 한 시트. 적용 여부·판단 이유·할 일·시행일·법정 기한·근거·원문 링크·담당·완료 열을 두고 시행일 순으로 정렬하세요. 담당·완료는 비우세요. 열은 여기 적은 것만 두고 원문이 둘이면 같은 칸에 줄을 바꿔 넣으세요.',
     },
+    ppt: {
+      make: [
+        '대표와 관리자에게 15분 안에 설명할 [우리 회사] 전용 발표 자료를 만드세요. 법령을 모두 소개하지 말고 우리 회사에 무엇이 바뀌고 언제까지 무엇을 할지 정하게 하는 자료입니다.',
+        '',
+        `먼저 핵심 개정 ${items.length}건을 하나씩 나누세요.`,
+        '- 개정마다 적힌 「해당:」으로 판단하고, 거기에 인원 기준이 없으면 「골라 쓰는 표」의 인원 기준을 쓰세요. 직원이 있으면 고용·산재보험에 가입한 것으로 보세요.',
+        '- 외국인 고용·도급·단시간 근로처럼 [우리 회사]에 적히지 않은 사정에 달렸거나 대상 업종·규모가 시행령에 달렸으면 「확인 필요」, 세부 기준만 남았으면 「해당(세부 기준 확정 전)」입니다.',
+        '- 상시 근로자 수가 피보험자 수 기준의 절반에도 못 미치면 「해당 아님」입니다. 대상이 회사가 아니라 근로자인 제도는 세지 말고 「참고」에 적으세요.',
+        '',
+        '그다음 이 순서로 구성하세요.',
+        '- 표지: 제목, 업종과 인원, 법령 확인일',
+        '- 결론: 핵심 개정의 해당·확인 필요·해당 아님 건수, 시기가 가장 이른 할 일 3가지. 같은 시기의 일은 하나로 묶고, 건수에서 뺀 제도가 있으면 한 줄로 밝히세요.',
+        `- 바뀌는 숫자: ${year - 1}년과 ${year}년 비교`,
+        `- 꼭 설명할 개정: 해당 항목 가운데 4건 이내를 한 장에 하나씩. ① [우리 회사]에 적은 업종·관행과 바로 이어지는 것 ② 급여·취업규칙·계약서·현장 절차를 고쳐야 하는 것 ③ 과태료·벌칙이 있는 것 순으로 고르고, 같은 순위면 「먼저 볼 것」에 있는 항목, 그다음 적용 시작일이 빠른 항목을 넣으세요. 적용 시작이 ${year + 1}년 이후면 다음 표로 보내세요. 제목은 회사가 할 일을 한 문장으로 쓰고 바뀌는 점·적용 시작일·할 일을 적으세요.`,
+        '- 그 밖에 해당하는 개정: 항목·적용 시작일·할 일 표',
+        '- 시기별 할 일: 시기·할 일·고칠 문서·담당 표. 해당 항목을 우리 회사의 적용 시작일로 적고 담당은 비우세요. 「시기별 할 일」과 「확인할 것」은 두 장까지 나눌 수 있습니다.',
+        '- 확인할 것: 확인 필요 항목마다 회사에 물을 질문 하나, 「하위법령 확정 전」이 적힌 해당 항목마다 다시 볼 내용.',
+        '- 참고: 해당하지 않는 항목의 제목만. 확인할 것 장에 자리가 있으면 그 아래에 붙이세요.',
+      ].join('\n'),
+      file: [
+        'PowerPoint(.pptx) 파일 한 부, 16:9, 10장 안팎(최대 12장). 넣을 내용이 없는 장은 빼세요.',
+        '- 회사 양식 파일을 함께 받았으면 그 양식의 색·글꼴·로고 자리를 쓰고, 없으면 흰 바탕에 강조색 하나만 쓰세요. 글꼴은 맑은 고딕으로 하고 한글 글꼴 속성까지 지정하세요.',
+        '- 제목은 두 줄, 본문은 화면에 보이는 줄로 일곱 줄, 표는 머리글을 빼고 일곱 행을 넘기지 마세요. 글자는 본문 16pt, 표 14pt, 화면 아래 근거 12pt 이상입니다. 넘치면 글자를 줄이지 말고 문장을 줄이세요.',
+        '- 글과 표는 PowerPoint에서 고칠 수 있게 넣고 그림으로 붙이지 마세요.',
+        '- 장마다 슬라이드 노트에 소리 내어 읽을 발표 메모 3~5문장을 넣으세요. 「바뀌는 숫자」와 「꼭 설명할 개정」에는 나올 만한 질문 하나와 답도 적고, 답이 [확인된 사실]에 없으면 「확인 후 답변」으로 적으세요.',
+        '- 저장하기 전에 해당 항목이 모두 한 번 이상 들어갔는지, 글자가 칸을 넘거나 겹치지 않는지 장마다 그림으로 바꿔 확인하고 고치세요. 맑은 고딕이 없는 환경이면 칸마다 여유를 두세요.',
+      ].join('\n'),
+    },
   }[target];
   return [
     '★ 결과물은 파일입니다. 파일 만들기 기능을 사용해 [파일 형식]대로 만드세요. 코드 실행이 가능하면 반드시 먼저 시도하세요. 채팅은 다운로드 링크와 요약 3줄 이내로 제한하세요.',
@@ -67,11 +109,13 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
     '[지켜 주세요]',
     '1. [확인된 사실] 밖의 법령·금액·시행일·기한·기준을 덧붙이지 말고 숫자는 그대로 옮기세요.',
     '2. 적용 여부는 해당 / 해당 아님 / 확인 필요로 구분하세요. 규모·기준별 시작일이 다르면 「해당(적용 시작 2028. 1. 1.)」처럼 적고 시행일은 법 시행일 그대로 두세요. 회사 정보가 비어 있어도 「바뀌는 숫자」와 모든 사업주 대상 개정은 「해당」입니다.',
-    '3. [우리 회사]에 없는 보험 가입·외국인 고용·도급 등은 가정하지 마세요. 피보험자 수·공사금액 등 기준을 상시 근로자 수로 판단할 수 없으면 「해당 아님」 대신 「확인 필요 — ○○ 기준 확인」으로 적으세요.',
+    ppt
+      ? '3. [우리 회사]에 없는 외국인 고용·도급 등은 가정하지 마세요. 공사금액처럼 상시 근로자 수로 판단할 수 없는 기준은 「확인 필요 — ○○ 기준 확인」으로 적으세요. 시작일만 모르면 「해당」으로 세고 시작일에 적으세요.'
+      : '3. [우리 회사]에 없는 보험 가입·외국인 고용·도급 등은 가정하지 마세요. 피보험자 수·공사금액 등 기준을 상시 근로자 수로 판단할 수 없으면 「해당 아님」 대신 「확인 필요 — ○○ 기준 확인」으로 적으세요.',
     '4. 「확인 필요」는 하위법령 미확정이나 회사 정보 부족으로 판단이 어려울 때만 쓰세요. 모든 행에 「원문 확인 필요」를 붙이지 마세요.',
-    '5. 본문 항목마다 「근거 조문」 값과 원문 링크를 그대로 붙이세요. 「바뀌는 숫자」는 적힌 근거만 쓰되 전년·올해 근거를 모두 적으세요.',
-    '6. 법률 용어는 괄호로 풀어 쓰세요. 법을 어겼다고 단정하지 말고 전문가 확인 권고는 문서 머리말에 한 번만 적으세요.',
-    '7. 파일 생성이 불가능할 때만 채팅 첫 줄에 「이 환경에서는 파일을 만들 수 없습니다」라고 밝히고 옮겨 붙일 본문을 주세요.',
+    `5. ${ppt ? '「꼭 설명할 개정」은 화면 아래에 「근거 조문」 값을, 발표 메모에 원문 링크를 넣고 표로 묶은 장은 둘 다 발표 메모에' : '본문 항목마다 「근거 조문」 값과 원문 링크를'} 그대로 붙이세요. 「바뀌는 숫자」는 적힌 근거만 쓰되 전년·올해 근거를 모두 적으세요.`,
+    `6. 법률 용어는 괄호로 풀어 쓰세요. ${ppt ? '위반이나 사고가 있었던 것처럼 쓰지' : '법을 어겼다고 단정하지'} 말고 전문가 확인 권고는 ${ppt ? '표지' : '문서 머리말'}에 한 번만 적으세요.`,
+    '7. 파일 생성이 불가능할 때만 채팅 첫 줄에 「이 환경에서는 파일을 만들 수 없습니다」라고 밝히고 옮겨 붙일 본문을 주세요.' + (ppt ? ' 장 번호·제목·본문·발표 메모 순으로 적으세요.' : ''),
     '',
     '[파일 형식]',
     instructions.file,
@@ -82,6 +126,7 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
       ...(rate.previousBasis ? [`  ${year - 1}년 근거: ${rate.previousBasis}`] : []),
       ...(rate.basis ? [`  ${year}년 근거: ${rate.basis}`] : []),
     ]), ''] : []),
+    ...(ppt ? guideLines(model.guides ?? []) : []),
     `■ 핵심 개정 ${items.length}건`,
     copyNewYear(items),
     '',
