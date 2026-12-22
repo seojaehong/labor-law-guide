@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin, supabaseServer } from '@/lib/supabase-server';
 import { checkAdminAuth } from '@/lib/admin-auth';
 import { revalidateArticle } from '@/lib/article-cache';
+import { submitToIndexNow } from '@/lib/indexnow';
+import { SITE_URL } from '@/lib/constants';
 
 const db = supabaseAdmin || supabaseServer;
 
@@ -78,7 +80,10 @@ export async function PATCH(req: NextRequest) {
   }
 
   revalidateArticle(data.slug);
-  return NextResponse.json({ article: data });
+  // 글을 고치는 길은 여기로도 들어온다 — 재검증 라우트만 걸어 두면 이 경로가 샌다(듀엣 지적).
+  //   🔴 지우는 쪽(DELETE)에서는 알리지 않는다. 내린 글의 주소를 제출할 이유가 없다.
+  const indexnow = await submitToIndexNow([`${SITE_URL}/blog/${encodeURIComponent(data.slug)}`]);
+  return NextResponse.json({ article: data, indexnow });
 }
 
 export async function DELETE(req: NextRequest) {
