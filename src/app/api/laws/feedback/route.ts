@@ -33,7 +33,8 @@ export async function POST(req: Request) {
   try {
     // Resend 는 실패를 던지지 않고 error 로 돌려준다
     const { error } = await new Resend(key).emails.send({
-      from: '일의 무늬 <onboarding@resend.dev>',
+      // resend.dev 주소로는 Resend 계정 본인에게만 보낼 수 있어 확인된 도메인 주소를 쓴다
+      from: '일의 무늬 <news@yellowenvelope.kr>',
       to: process.env.CONTACT_ADMIN_EMAIL || CONTACT_EMAIL,
       subject: `[일의 무늬] ${year}년 법령 의견 - ${subject}`,
       text: `항목: ${subject}\n이메일: ${email ?? '적지 않음'}\n\n${message}`,

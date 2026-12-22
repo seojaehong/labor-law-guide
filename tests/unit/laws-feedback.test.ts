@@ -45,7 +45,7 @@ describe('POST /api/laws/feedback', () => {
     const response = await post({ year: 2027, item: card.id, message: '<b>금액</b>', email: 'a@example.com' });
     expect(response.status).toBe(200);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0]).toMatchObject({ to: 'hello@yellowenvelope.kr', replyTo: 'a@example.com', subject: `[일의 무늬] 2027년 법령 의견 - ${card.title}` });
+    expect(send.mock.calls[0][0]).toMatchObject({ from: expect.stringContaining('@yellowenvelope.kr>'), to: 'hello@yellowenvelope.kr', replyTo: 'a@example.com', subject: `[일의 무늬] 2027년 법령 의견 - ${card.title}` });
     expect(send.mock.calls[0][0].text).toContain('<b>금액</b>');
     expect(send.mock.calls[0][0]).not.toHaveProperty('html');
   });
