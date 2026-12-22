@@ -64,8 +64,8 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    // 2026-12-22: 카드에 과태료·벌칙 보완 문장을 넣으면서 길이 기준을 올렸다.
-    expect(text.length).toBeLessThanOrEqual({ client: 10600, notice: 11800, checklist: 10600, ppt: 16600 }[id] * 1.05);
+    // 2026-12-22: 카드에 과태료·벌칙 보완 문장을 넣으면서 길이 기준을 올렸다. 외부 검수 보완(작업중지 상대방·부담금 요건·전자카드 예고)으로 한 번 더 올렸다.
+    expect(text.length).toBeLessThanOrEqual({ client: 10700, notice: 12000, checklist: 10800, ppt: 16900 }[id] * 1.05);
   });
 
   it('keeps checklist rules specific to the checklist', () => {

@@ -28,7 +28,7 @@ export interface Prenotice {
   promulgated?: { no: string; date: string };
 }
 
-export const PRENOTICE_CAUTION = '공포 때 바뀔 수 있으니 규정과 급여에 바로 쓰지 마세요.';
+export const PRENOTICE_CAUTION = '확정될 때 바뀔 수 있으니 규정과 급여에 바로 쓰지 마세요.';
 
 export function prenoticesFor(year: number): Prenotice[] {
   return data.year === year ? (data.items as Prenotice[]) : [];
@@ -51,8 +51,11 @@ export function prenoticeStatus(p: Prenotice): string {
   if (p.state === 'withdrawn') return '예고 철회';
   if (p.state === 'promulgated') return `공포됨${p.promulgated ? `(${longDate(p.promulgated.date)})` : ''}. 확정 내용 확인 중`;
   const last = lastDeadline(p);
-  if (!last) return '공포 전';
-  return `의견 마감일 ${longDate(last)}, 공포 전`;
+  // 고시는 공포가 아니라 고시로 확정된다
+  const rules = p.notices.filter(n => n.kind === '행정예고').length;
+  const before = !rules ? '공포 전' : rules === p.notices.length ? '고시 전' : '공포·고시 전';
+  if (!last) return before;
+  return `의견 마감일 ${longDate(last)}, ${before}`;
 }
 
 /** PT 칸은 좁아 같은 해 공고 번호를 줄여 적는다 — 「고용노동부 공고 제2026-451·452호」 */

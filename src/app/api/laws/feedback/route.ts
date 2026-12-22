@@ -27,6 +27,8 @@ export async function POST(req: Request) {
     return fail('지금은 의견을 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.', 503);
   }
   const limit = await incrRateLimit('ip', `laws-feedback:${hashIp(extractIp(req))}`, DAILY_LIMIT);
+  // 카운터가 죽으면 통과로 돌아온다(rate-limit.ts). 메일함으로 바로 나가는 길이라 닫는다
+  if (limit.failed) return fail('지금은 의견을 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.', 503);
   if (!limit.allowed) return fail('오늘 보낼 수 있는 의견 수를 넘었습니다. 내일 다시 보내 주세요.', 429);
 
   const { year, subject, message, email } = parsed.value;

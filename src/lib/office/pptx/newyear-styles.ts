@@ -164,7 +164,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
         text('근거 조문: ' + basis, left + sectionWidth, y, 6.5, 0.39, 11.5,
           { color: report ? white : c.sub, align: 'right' });
       }
-      const line = kind === 'prenotice' ? foot.replace(source, '정부 입법예고 공고 기준') : report ? foot : source;
+      const line = kind === 'prenotice' ? foot.replace(source, '정부 입법·행정예고 공고 기준') : report ? foot : source;
       text(report ? '※ ' + line : line, left, 7.06, width - 1, 0.26, 11.5, sub);
       if (report || toss) text(String(index), W - left - 0.7, 7.06, 0.7, 0.26, 11.5, { ...sub, align: 'right' });
     }

@@ -86,19 +86,25 @@ export function newYearPayroll({ year, payroll = [] }: NewYearEdition) {
   const date = `${year}-01-01`;
   const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
   const percent = (perMillion: number) => `${perMillion / 10_000}%`;
-  return payroll.map(({ label, key, format, employee, note, prenotice }) => {
+  return payroll.map(({ label, key, format, employee, note, prenotice, ofHealth }) => {
     const rate = key && rateOn(key, date);
     const settled = !!rate && !staleRateKeys([key], date).length;
     const before = key && rateOn(key, `${year - 1}-12-31`);
     const show = (value: number) => format === 'won'
       ? { total: won(value), monthly: `월 ${won(value * MONTHLY_HOURS)}(주 40시간, ${MONTHLY_HOURS}시간)`, employee: null }
       : { total: percent(value * 2), employee: percent(value) };
+    // 근로자 몫 비율을 건강보험료에 곱하는 일이 없게, 실제로 곱할 비율을 옆에 적는다
+    const multiplier = (at: string) => {
+      const r = ofHealth && rateOn(ofHealth, at);
+      return r ? `건강보험료의 ${percent(r.value)}` : undefined;
+    };
     const current = settled ? show(rate.value) : null;
     return {
       label, note, settled,
       total: current?.total ?? null,
       monthly: current?.monthly,
       employee: employee ?? current?.employee ?? null,
+      multiplier: multiplier(settled ? date : `${year - 1}-12-31`),
       previous: !settled && before ? show(before.value) : null,
       prenotice: settled ? undefined : prenotice,
     };
