@@ -39,10 +39,10 @@ export default function AiPromptPanel(source: PromptSource) {
       <p className="mt-1 text-sm text-[var(--lr-body)]">
         프롬프트에 핵심 개정 {source.model.items.length}건과 출처가 담겨요.
       </p>
-      <fieldset className="mt-4 grid min-w-0 grid-cols-2 gap-2 max-[370px]:grid-cols-1 md:grid-cols-3" disabled={result === 'copying'}>
+      <fieldset className="mt-4 grid min-w-0 grid-cols-2 gap-2 max-[370px]:grid-cols-1 md:grid-cols-4" disabled={result === 'copying'}>
         <legend className="sr-only">만들 파일</legend>
         {PROMPT_TARGETS.map(({ id, label, description }) => (
-          <label key={id} className="min-h-11 cursor-pointer max-md:last:col-span-full max-[370px]:flex max-[370px]:items-center max-[370px]:justify-between max-[370px]:gap-2 max-[370px]:p-2 rounded-xl border border-[var(--lr-hair)] p-3
+          <label key={id} className="min-h-11 cursor-pointer max-[370px]:flex max-[370px]:items-center max-[370px]:justify-between max-[370px]:gap-2 max-[370px]:p-2 rounded-xl border border-[var(--lr-hair)] p-3
             hover:bg-[var(--lr-soft)] has-checked:border-[var(--lr-link-deep)] has-checked:bg-[var(--lr-link-soft)]
             has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--lr-link)]">
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold">

@@ -30,8 +30,8 @@ test('shares all three company fields across formats and isolates sender details
   await summary.click();
   await expect.soft(summary).toContainText('제조업 · 35명 입력됨');
   await expect(panel.getByText(/발표 자료가 필요하면/)).toBeVisible();
-  await expect(panel.getByRole('radio')).toHaveCount(3);
-  await panel.getByRole('radio', { name: /할 일 점검표/ }).check();
+  await expect(panel.getByRole('radio')).toHaveCount(4);
+  await panel.getByRole('radio', { name: /사내 공지문/ }).check();
   await expect(summary).toContainText('제조업 · 35명 입력됨');
   await copy.click();
   await expect(manual).toHaveValue(/- 업종: 제조업\n- 상시 근로자 수: 35명\n- 기존 규정·관행: 시차 출퇴근제 운영/);
