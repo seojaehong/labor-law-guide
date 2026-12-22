@@ -53,8 +53,3 @@ it('P3 중복을 뺀 작업명 세 개와 나머지 개수만 위험 칸에 표�
   expect(label).toContain('외 8개');
   expect(label).not.toContain(tasks[3]);
 });
-
-it('P3 process가 null이면 작업명 누락과 동일하게 처리한다', async () => {
-  const unnamed = { id: 'A', situation: '운반차 접촉', measures: ['통로 분리'] };
-  expect(await lessons([{ ...unnamed, process: null }])).toEqual(await lessons([unnamed]));
-});

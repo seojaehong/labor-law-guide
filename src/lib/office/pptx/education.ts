@@ -43,7 +43,7 @@ export interface EducationSnapshot {
   educationDate: string;
   course: EducationCourse;
   cycle?: string;
-  hazards: (TbmHazard & { process?: string | null })[];
+  hazards: (TbmHazard & { process?: string })[];
   cases?: EducationCase[];
   quiz?: EducationQuiz[];
   /**
@@ -136,7 +136,7 @@ function validate(s: unknown, opts: EducationOptions, photoErrors: readonly stri
   // 위험요인 모양은 TBM 과 같은 검사(고르는 순서 pick 이 seriousConcern·kind·빈도·강도를 읽는다)
   else (o.hazards as unknown[]).forEach((h, i) => {
     e.push(...hazardErrors(h, `hazards[${i}]`));
-    if (h && typeof h === 'object' && 'process' in h && h.process !== null && !optStr(h.process)) e.push(`hazards[${i}].process: 글자여야 한다`);
+    if (h && typeof h === 'object' && 'process' in h && !optStr(h.process)) e.push(`hazards[${i}].process: 글자여야 한다`);
   });
   if (o.cases !== undefined) {
     if (!Array.isArray(o.cases)) e.push('cases: 배열이어야 한다');
@@ -178,7 +178,7 @@ export function summarize(hazards: TbmHazard[]): EducationSummary {
   return { total: hazards.length, unacceptable: count('unacceptable'), conditional: count('conditional'), acceptable: count('acceptable'), unknown: count(undefined), byConsequence };
 }
 
-const normalized = (s?: string | null) => (s ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
+const normalized = (s = '') => s.normalize('NFC').trim().replace(/\s+/g, ' ');
 
 /** Selection, reporting and photos all use the original ranked rows. */
 function pickLessons(hazards: EducationSnapshot['hazards'], topN: number) {
