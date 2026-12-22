@@ -1,3 +1,5 @@
+import { pickRelatedTools } from "@/lib/related-tools";
+import RelatedToolsCard from "@/components/RelatedToolsCard";
 import { normalizeHoldingSummary, isFullyCovered } from "@/lib/holding-summary";
 import OfficialSourceLink from "@/components/OfficialSourceLink";
 import { realCaseNumber } from "@/app/decisions/SearchResults";
@@ -813,6 +815,12 @@ export default async function DecisionPage({
   const summaryDifferentFromKeyIssue = hasSummary && !isFullyCovered(holdingSummaryText, bestKeyIssueText);
   const hasSourceSection = hasHoldingPoints || Boolean(d.url);
   const showSummaryCard = hasSummary && summaryDifferentFromKeyIssue;
+  // 판정례 내용에 맞는 계산기(블로그 글과 같은 규칙). 맞는 게 없으면 카드를 그리지 않는다.
+  const relatedTools = pickRelatedTools({
+    title: d.title || "",
+    tags: Array.isArray(d.tags) ? d.tags : null,
+    content: [keyIssueText, holdingSummaryText, holdingPointsText].join(" "),
+  });
   // 노동위 판정례 화면은 판정문 원문이 아니라 저장된 요약·쟁점·사유 글자만 보인다. 이 글자들이 AI 정리인지
   // 원천(판정요지) 그대로인지 데이터로 확인되지 않아, 원문으로 내보내지 않도록 AI 정리 표시를 단다.
   const nlrcMeta: ExportMeta = {
@@ -940,6 +948,8 @@ export default async function DecisionPage({
               </Link>
             </div>
           </Card>
+
+          <RelatedToolsCard tools={relatedTools} place="bottom" />
 
           <SubscribeForm source="decision-footer" sourceSlug={d.id ? String(d.id) : undefined} />
         </section>
