@@ -5,7 +5,8 @@ import { notFound } from 'next/navigation';
 import { NEW_YEAR_AREA_LABEL, NEW_YEAR_EDITIONS, newYearEdition } from '@/content/laws-newyear';
 import { SITE_URL } from '@/lib/constants';
 import { fmtDate, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, newYearDescription, type NewYearModel } from '@/lib/laws/newyear';
+import { buildNewYear, newYearDescription, newYearGuides, type NewYearModel } from '@/lib/laws/newyear';
+import { noticeNumbers, PRENOTICE_CAUTION, longDate, prenoticeGuide, prenoticesChecked, prenoticesFor, prenoticeStatus, type Prenotice } from '@/lib/laws/prenotices';
 import NewYearClient from './NewYearClient';
 import '../laws.css';
 
@@ -54,6 +55,24 @@ function EventList({ title, events }: { title: string; events: NewYearModel['oth
   );
 }
 
+function PrenoticeList({ items }: { items: Prenotice[] }) {
+  return (
+    <section id="prenotices" className="ny-prenotices" aria-labelledby="ny-prenotices-title">
+      <h2 id="ny-prenotices-title">하위법령 예고 현황</h2>
+      <p className="ny-pending"><b>확정 전</b> {longDate(prenoticesChecked(items))}에 확인한 정부 예고안입니다. {PRENOTICE_CAUTION}</p>
+      <ul>
+        {items.map(item => (
+          <li key={item.id}>
+            <h3>{item.title}</h3>
+            <p>{item.proposal}</p>
+            <p className="ny-notice">{noticeNumbers(item)} · {prenoticeStatus(item)} · 시행 예정: {item.effective} · 확인 {longDate(item.checked)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function NewYearPage(props: Props) {
   const edition = await getEdition(props);
   const { year, checked, notIncluded } = edition;
@@ -67,13 +86,16 @@ export default async function NewYearPage(props: Props) {
     events: item.events.map(({ id, law, lawKind, date, promulgations }) => ({ id, law, lawKind, date, promulgations })),
   }));
   const eventRow = ({ id, law, date, headline }: NewYearModel['others'][number]) => ({ id, law, date, headline });
-  const model = { rates, items: cards, others: others.map(eventRow), recap: recap.map(eventRow), warnings };
+  const model = { rates, items: cards, others: others.map(eventRow), recap: recap.map(eventRow), warnings,
+    guides: newYearGuides(edition, { items, rates }), prenotices: prenoticeGuide(year) };
+  const prenotices = prenoticesFor(year);
   return (
     <div className="lr">
       <div className="lr-wrap ny-wrap">
         <NewYearClient year={year} checked={checked} model={model} areaLabels={NEW_YEAR_AREA_LABEL}>
           <EventList title={`그 밖의 ${year}년 시행 개정 ${counts.others}건`} events={others} />
           <EventList title={`지난 하반기 다시 보기(${year - 1}년 7월~12월)`} events={recap} />
+          {prenotices.length > 0 && <PrenoticeList items={prenotices} />}
           {notIncluded.length > 0 && (
             <section className="ny-exclusions">
               <h2>이 페이지에 싣지 않은 것</h2>

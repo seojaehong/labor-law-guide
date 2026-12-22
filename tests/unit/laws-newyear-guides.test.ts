@@ -1,0 +1,156 @@
+// 새해 PT 의 표 네 장(해당표·시기별 할 일·고칠 서류·예고 현황)과 화면의 「하위법령 예고 현황」.
+// 확정된 표와 예고안을 섞지 않는지, 예고안 숫자가 카드·계산기로 새지 않는지 본다.
+import { readFileSync, writeFileSync } from 'node:fs';
+import JSZip from 'jszip';
+import PptxGenJS from 'pptxgenjs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
+import { RATES } from '@/content/rates';
+import data from '@/content/law-prenotices.json';
+import type { LawIndex } from '@/lib/laws/format';
+import { buildNewYear, newYearGuides } from '@/lib/laws/newyear';
+import { longDate, noticeNumbers, prenoticeGuide, PRENOTICE_CAUTION, prenoticesFor, prenoticeStatus, type Prenotice } from '@/lib/laws/prenotices';
+import { extractPptx } from '@/lib/office/pptx/extract';
+import { makeCompanyDeck, makeNewYearPptx } from '@/lib/office/pptx/newyear';
+import { makeNewYearPptxWithTemplate } from '@/lib/office/pptx/newyear-template';
+import { bannedHits } from '@/lib/tool-kit/banned';
+
+vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('404'); }, usePathname: () => '/laws/2027', useRouter: () => ({}) }));
+
+const edition = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
+const index = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
+const built = buildNewYear(edition, index);
+const guides = newYearGuides(edition, built);
+const prenotices = prenoticeGuide(2027)!;
+const model = { ...built, guides, prenotices };
+const opts = { year: 2027, checked: edition.checked };
+const flat = (s: string) => s.replace(/\s+/g, ' ');
+
+async function read(bytes: Uint8Array) {
+  const result = await extractPptx(bytes, undefined, { softBreak: ' ' });
+  return result.slides.map(p => flat(p.shapes.flatMap(s => s.table?.flat() ?? [s.text]).filter(Boolean).join('\n')));
+}
+
+describe('확정된 내용으로 만든 표 세 장', () => {
+  it('시행일과 숫자를 카드와 장부에서 채운다', () => {
+    expect(guides.map(g => g.title)).toEqual(['우리 회사에 해당하는 것', '시기별 할 일', '고칠 규정과 서식']);
+    const [who, when, papers] = guides;
+    expect(flat(who.rows[0][1])).toBe('최저임금 10,700원, 국민연금 10%, 고용·산재보험 월 보수 신고(1. 1.), 작업중지 요구(4. 28.)');
+    expect(when.rows.map(r => flat(r[0]))).toEqual(['1월 첫 급여 전', '1. 8. 전', '3. 15.까지', '4. 28. 전', '6. 10. 전', '7. 1. 전']);
+    expect(flat(papers.rows.at(-1)![2])).toBe('1. 8. / 6. 10.');
+    expect(JSON.stringify(guides)).not.toMatch(/[{][a-zA-Z-]+[}]/);
+    expect(bannedHits(JSON.stringify(guides))).toEqual([]);
+  });
+  it('모르는 이름과 어긋난 칸 수는 멈춘다', () => {
+    const bad = (rows: string[][]) => ({ ...edition, guides: [{ ...edition.guides![0], rows }] });
+    expect(() => newYearGuides(bad([['가', '{missing}']]), built)).toThrow(/missing/);
+    expect(() => newYearGuides(bad([['가']]), built)).toThrow(/columns/);
+  });
+});
+
+describe('하위법령 예고 현황', () => {
+  const items = prenoticesFor(2027);
+  it('항목마다 공고 번호와 확인한 날이 있고, 다른 해에는 싣지 않는다', () => {
+    expect(new Set(items.map(p => p.id)).size).toBe(items.length);
+    for (const p of items) {
+      expect(p.checked, p.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(p.notices.length, p.id).toBeGreaterThan(0);
+      for (const n of p.notices) {
+        expect(n.no, p.id).toMatch(/^20\d{2}-\d+$/);
+        if (n.to) expect(n.to > n.from, p.id).toBe(true);
+        if (n.decreeId) expect(index.laws.some(l => l.lawId === n.decreeId && l.name === n.decree), n.decree).toBe(true);
+      }
+    }
+    expect(prenoticesFor(2028)).toEqual([]);
+    expect(prenoticeGuide(2028)).toBeUndefined();
+    expect(bannedHits(JSON.stringify(data.items))).toEqual([]);
+  });
+  it('상태는 확인한 날을 기준으로 말한다', () => {
+    // 주간 확인이 데이터의 상태와 날짜를 바꿔도 흔들리지 않게 본보기로 본다
+    const notice = { ...items[0].notices[0], to: '2026-12-14' };
+    const base: Prenotice = { ...items[0], state: 'pending', promulgated: undefined, checked: '2026-12-22', notices: [notice] };
+    const p = (change: Partial<Prenotice>): Prenotice => ({ ...base, ...change });
+    // 마감일 전에 확인했든 뒤에 확인했든 같은 말이라, 마감일이 지나도 틀리지 않는다
+    for (const checked of ['2026-12-10', '2026-12-14', '2026-12-22']) expect(prenoticeStatus(p({ checked }))).toBe('의견 마감일 2026. 12. 14., 공포 전');
+    expect(JSON.stringify([prenotices, items.map(prenoticeStatus)])).not.toContain('받는 중');
+    expect(prenoticeStatus(p({ notices: [{ ...notice, to: undefined }] }))).toBe('공포 전');
+    expect(prenoticeStatus(p({ state: 'promulgated', promulgated: { no: '1', date: '2026-12-30' } }))).toBe('공포됨(2026. 12. 30.). 확정 내용 확인 중');
+    expect(prenoticeStatus(p({ state: 'withdrawn' }))).toBe('예고 철회');
+    expect(noticeNumbers(items.find(i => i.id === 'foreign-worker-training')!)).toBe('고용노동부 공고 제2026-451호·제2026-452호');
+  });
+  it('예고안 숫자를 카드와 요율 장부에 쓰지 않는다', () => {
+    const cards = JSON.stringify(built.items.map(({ title, points, who, action, pending }) => ({ title, points, who, action, pending }))) + JSON.stringify(guides);
+    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '500억원']) expect(cards, value).not.toContain(value);
+    for (const key of ['ltcEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion'] as const) expect(RATES[key]).toHaveLength(1);
+    expect(JSON.stringify(RATES)).not.toMatch(/139_?000|"value":(4997|10000)\b/);
+  });
+  it('화면에 공고 번호, 확인한 날, 바뀔 수 있다는 안내가 함께 나온다', async () => {
+    const { default: Page } = await import('@/app/laws/[year]/page');
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ year: '2027' }) }));
+    const section = html.slice(html.indexOf('id="prenotices"'), html.indexOf('이 페이지에 싣지 않은 것'));
+    expect(section).toContain(PRENOTICE_CAUTION);
+    for (const p of items) for (const text of [p.title, p.proposal, noticeNumbers(p), prenoticeStatus(p), p.effective, `확인 ${longDate(p.checked)}`]) expect(section, p.id).toContain(text);
+  });
+});
+
+describe('PT', () => {
+  it.each(['report', 'toss', 'consulting', 'blue'] as const)('%s: 표 네 장이 제자리에 빠짐없이 실리고 예고안 장에 안내가 붙는다', async style => {
+    const fonts = {
+      regular: readFileSync('public/fonts/deck/present/YEDeckPresent-Regular.fntdata'),
+      bold: readFileSync('public/fonts/deck/present/YEDeckPresent-Bold.fntdata'),
+    };
+    const result = await makeNewYearPptx(model, { ...opts, style, fonts, family: 'YE Deck Present' });
+    if (process.env.GUIDE_OUTPUT) writeFileSync(`${process.env.GUIDE_OUTPUT}/${style}.pptx`, result.bytes);
+    expect(result.warnings).toEqual([]);
+    expect(result.slides.map(s => s.kind).join(' ')).toMatch(/^cover rates (overview )+(guide )+(divider (item )+)+(others )+(recap )+(prenotice )+closing$/);
+    const texts = await read(result.bytes);
+    const chars = new Set<string>(JSON.parse(readFileSync('public/fonts/deck/present/characters.json', 'utf8')));
+    expect([...new Set(texts.join(''))].filter(c => !chars.has(c))).toEqual([]);
+    const at = (kind: string) => texts.filter((_, i) => result.slides[i].kind === kind);
+    for (const g of guides) for (const cell of [g.lead, g.note!, ...g.rows.flat()]) expect(at('guide').join(' '), cell).toContain(flat(cell));
+    for (const page of at('prenotice')) {
+      expect(page).toContain(PRENOTICE_CAUTION);
+      expect(page).toContain(prenotices.lead);
+      expect(page).toContain('정부 입법예고 공고 기준');
+      expect(page).not.toContain('법제처 원문 기준');
+    }
+    for (const cell of prenotices.rows.flat()) expect(at('prenotice').join(' ')).toContain(flat(cell));
+    const zip = await JSZip.loadAsync(result.bytes);
+    for (const { index: n, kind } of result.slides.filter(s => s.kind === 'guide' || s.kind === 'prenotice')) {
+      const xml = await zip.file(`ppt/slides/slide${n}.xml`)!.async('string');
+      const frame = xml.match(/<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>/)![0];
+      const [, y, h] = frame.match(/<a:off x="\d+" y="(\d+)"\s*\/><a:ext cx="\d+" cy="(\d+)"/)!.map(Number);
+      expect(y + h, `${kind} ${n}`).toBeLessThanOrEqual(6.5 * 914400);
+      expect(Math.min(...[...xml.matchAll(/\bsz="(\d+)"/g)].map(m => Number(m[1])))).toBeGreaterThanOrEqual(1150);
+    }
+  });
+  it('회사 색·장식만 쓰는 구성에도 같은 표가 실린다', async () => {
+    const result = await makeCompanyDeck(model, opts);
+    if (process.env.GUIDE_OUTPUT) writeFileSync(`${process.env.GUIDE_OUTPUT}/company.pptx`, result.bytes);
+    expect(result.warnings).toEqual([]);
+    const all = (await read(result.bytes)).join(' ');
+    for (const cell of [...guides, prenotices].flatMap(g => [g.lead, g.note!, ...g.rows.flat()])) expect(all, cell).toContain(flat(cell));
+  });
+  it('회사 양식을 복제한 구성에도 같은 표가 실린다', async () => {
+    const donor = new PptxGenJS();
+    donor.layout = 'LAYOUT_WIDE';
+    for (const title of ['START', 'one', 'two', 'three', 'END']) {
+      const slide = donor.addSlide();
+      slide.addText(title, { x: 0.6, y: 0.3, w: 12, h: 0.8, fontSize: ['START', 'END'].includes(title) ? 30 : 20 });
+      if (!['START', 'END'].includes(title)) slide.addText('sample ' + title, { x: 1, y: 3, w: 10, h: 1, fontSize: 16 });
+    }
+    const bytes = new Uint8Array(await donor.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
+    const result = await makeNewYearPptxWithTemplate(model, opts, bytes);
+    if (process.env.GUIDE_OUTPUT) writeFileSync(`${process.env.GUIDE_OUTPUT}/clone.pptx`, result.bytes);
+    expect(result.level, result.warnings.join(' ')).toBe(3);
+    const pages = await read(result.bytes);
+    const drafts = pages.filter(p => p.includes('공고와 상태'));
+    expect(drafts.length).toBeGreaterThan(0);
+    for (const p of drafts) expect(p).toContain('하위법령 예고 현황 · 확정 전');
+    const all = pages.join(' ').replace(/ /g, '');
+    for (const cell of [...guides, prenotices].flatMap(g => [g.lead, g.note!, ...g.rows.flatMap(row => row.flatMap(c => c.split('\n')))])) {
+      expect(all, cell).toContain(cell.replace(/\s/g, ''));
+    }
+  });
+});

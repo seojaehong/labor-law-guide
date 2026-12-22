@@ -652,6 +652,13 @@
 .ny-event strong { color: var(--lr-link-deep); font-weight: 600; }
 .ny-exclusions { border-top: 1px solid var(--lr-hair); padding-top: 28px; font-size: 15px; }
 .ny-exclusions h2 { font-size: 17px; }
+.ny-prenotices { border-top: 1px solid var(--lr-hair); padding: 28px 0; scroll-margin-top: 88px; }
+.ny-prenotices ul { margin-top: 10px; }
+.ny-prenotices li { padding: 14px 0; border-top: 1px solid var(--lr-hair); }
+.ny-prenotices li:first-child { border-top: 0; }
+.ny-prenotices h3 { font-size: 16px; font-weight: 600; }
+.ny-prenotices li p { margin-top: 4px; font-size: 15px; line-height: 1.7; }
+.ny-prenotices li .ny-notice { font-size: 13px; color: var(--lr-body); }
 .ny-wrap .lr-foot { margin-top: 32px; padding-top: 24px; }
 .ny-wrap .lr-foot .ny-row { margin-top: 16px; justify-content: flex-end; gap: 12px 20px; }
 .ny-wrap .lr-foot .ny-row > a { margin-right: auto; font-size: 15px; color: var(--lr-link-deep); }

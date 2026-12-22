@@ -2,7 +2,7 @@ import type PptxGenJS from 'pptxgenjs';
 import { NEW_YEAR_AREA_LABEL, newYearEdition, type NewYearArea } from '../../../content/laws-newyear';
 import { SITE_URL } from '../../constants';
 import { citation, fmtDate, lawGoUrl } from '../../laws/format';
-import { newYearDescription, termsLine, type NewYearCard } from '../../laws/newyear';
+import { newYearDescription, termsLine, type NewYearCard, type NewYearGuide } from '../../laws/newyear';
 import { pagedTitle } from './design/deck';
 import { koSlide } from './design/lang';
 import { icons } from './icons/deckkit';
@@ -164,7 +164,8 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
         text('근거 조문: ' + basis, left + sectionWidth, y, 6.5, 0.39, 11.5,
           { color: report ? white : c.sub, align: 'right' });
       }
-      text(report ? '※ ' + foot : source, left, 7.06, width - 1, 0.26, 11.5, sub);
+      const line = kind === 'prenotice' ? foot.replace(source, '정부 입법예고 공고 기준') : report ? foot : source;
+      text(report ? '※ ' + line : line, left, 7.06, width - 1, 0.26, 11.5, sub);
       if (report || toss) text(String(index), W - left - 0.7, 7.06, 0.7, 0.26, 11.5, { ...sub, align: 'right' });
     }
     return { text, box, icon, badge, header, slide };
@@ -743,6 +744,65 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
     }
   }
 
+  function guide(kind: 'guide' | 'prenotice', { title, lead, head, ratio, rows, note }: NewYearGuide, number: string) {
+    const top = blue ? 2.16 : report ? 2.49 : toss ? 1.85 : 2.01;
+    const bottom = note ? 6.42 : 6.86;
+    const sum = ratio.reduce((a, b) => a + b, 0);
+    const colW = ratio.map(r => tableW * r / sum);
+    const pad = 0.12;
+    const measure = (row: string[], pt: number) => 2 * pad * 0.62 +
+      Math.max(...row.map((value, i) => lines(value, colW[i] - 2 * pad, pt).length)) * lineHeight(pt);
+    const space = bottom - top - headH - (toss ? 0.1 : 0);
+    const total = (pt: number) => rows.reduce((n, row) => n + measure(row, pt), 0);
+    const pt = [14, 13, 12].find(size => total(size) <= space) ?? 12;
+    // Fill to the lowest height that still needs no extra slide, so the last one is not left with one row.
+    const split = (limit: number) => {
+      const parts: string[][][] = [[]];
+      let used = 0;
+      for (const row of rows) {
+        const h = measure(row, pt);
+        if (used && used + h > limit) {
+          parts.push([]);
+          used = 0;
+        }
+        parts.at(-1)!.push(row);
+        used += h;
+      }
+      return parts;
+    };
+    let pages = split(space);
+    for (let limit = space - 0.1; limit > space / 2 && split(limit).length === pages.length; limit -= 0.1) pages = split(limit);
+    pages.forEach((entries, i) => {
+      const heading = pagedTitle(title, i, pages.length);
+      const { header, text, box, slide } = page(kind, heading);
+      header(`${number}   ${kind === 'prenotice' ? '확정 전 예고안' : title}`, lead, heading, heading);
+      if (!toss && !report) text(lead, left + 5, 1.52, width - 5, 0.36, 13, { ...sub, align: 'right' });
+      const heights = entries.map(row => measure(row, pt));
+      const extra = Math.min(0.14, (space - heights.reduce((a, b) => a + b, 0)) / entries.length);
+      const rowH = [headH, ...heights.map(h => h + extra)];
+      const h = rowH.reduce((a, b) => a + b, 0);
+      const none = { type: 'none' } as const;
+      const data: PptxGenJS.TableRow[] = [head.map(value => ({ text: value, options: {
+        fontSize: 13, bold: true, fill: { color: toss ? white : report ? c.tint : c.dark }, color: toss || report ? c.dark : white,
+      } }))];
+      entries.forEach((row, j) => {
+        const fill = { color: !toss && !report && j % 2 ? 'F4F6F9' : white };
+        data.push(row.map((value, k) => ({ text: value, options: { fill, bold: !k, color: k ? c.ink : c.main } })));
+      });
+      if (toss) box(left, top - 0.1, width, h + 0.2, white, radius);
+      slide.addTable(data, {
+        objectName: 'AnnualChecklist', x: left + inset, y: top, w: tableW, h, colW, rowH, autoPage: false,
+        fontFace, fontSize: pt, color: c.ink, margin: [pad / 2, pad, pad / 2, pad], valign: 'middle',
+        border: [none, none, { color: c.line, pt: 0.8 }, none],
+      });
+      if (note) {
+        const y = 6.5;
+        if (kind === 'prenotice') box(left, y, width, 0.42, c.tint, toss ? 0.12 : 0);
+        text((kind === 'prenotice' ? '' : '※ ') + note, left + 0.16, y, width - 0.32, 0.42, 13, kind === 'prenotice' ? accent : sub);
+      }
+    });
+  }
+
   function closing() {
     const name = '이 페이지에 싣지 않은 것';
     const p = page('closing', name);
@@ -760,7 +820,7 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
       text(notes.join('\n'), 0.82, 4.6, 8, 1.87, 12, sub);
       return;
     }
-    header(`${areas.length + 4}-1   ${name}`, notice, '어떤 내용은 빠졌나요?', notice);
+    header(`${areas.length + (model.prenotices ? 5 : 4)}-1   ${name}`, notice, '어떤 내용은 빠졌나요?', notice);
     const start = report ? 2.55 : 2.02;
     const step = (5.92 - start) / notes.length;
     notes.forEach((note, i) => {
@@ -778,12 +838,15 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
   cover();
   rates();
   overview();
+  const overviewPages = slides.filter(slide => slide.kind === 'overview').length;
+  model.guides?.forEach((table, i) => guide('guide', table, `1-${overviewPages + i + 1}`));
   areaGroups.forEach(({ area, cards }, i) => {
     divider(area, i + 1, cards);
     cards.forEach((item, j) => itemCard(item, `${i + 2}-${j + 1}`));
   });
   events('others', '그 밖의 개정', areas.length + 2);
   events('recap', '지난 하반기 다시 보기', areas.length + 3);
+  if (model.prenotices) guide('prenotice', model.prenotices, `${areas.length + 4}-1`);
   closing();
   return { slides, warnings, accent: c.main };
 }

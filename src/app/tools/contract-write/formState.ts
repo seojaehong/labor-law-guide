@@ -1,6 +1,8 @@
 // 근로계약서 작성 화면 입력 — 순수 TS(시험이 tsx 를 import 하지 않게 컴포넌트와 나눈다).
 // 입력은 문자열로 들고, toWriteForm 이 숫자로 바꾸며 빠진 칸과 맞지 않는 값을 모은다.
 
+import { staleRateNotice } from '@/content/rates';
+import { TAKE_HOME_RATE_KEYS } from '@/app/tools/take-home-pay/result';
 import { takeHomeRatesOn } from '@/lib/calc/take-home-pay';
 import { ITEM_LABEL, type ItemKey, type Rounding } from '@/lib/contract-write/design';
 import { dailyWorkHours, isUnder15, itemHoursOf, spanMinutes, WEEK_DAYS, type WeekDay, type WriteForm } from '@/lib/contract-write/contract';
@@ -204,6 +206,8 @@ export function toWriteForm(s: WriteState, today = todayKst()): ParsedForm {
       const r = netToGross(Math.round(num(s.netPay)!), { family: Math.round(num(s.family)!), date: s.startDate });
       monthlyTotal = r.gross;
       netNote = `실수령액 ${r.takeHome.toLocaleString('ko-KR')}원이 되는 월 임금 총액 ${r.gross.toLocaleString('ko-KR')}원(4대보험 근로자 몫·소득세·지방소득세 ${r.deduction.toLocaleString('ko-KR')}원, 비과세 없음·공제대상가족 ${num(s.family)}명·계약 시작일 ${s.startDate} 요율 기준)`;
+      const stale = staleRateNotice(TAKE_HOME_RATE_KEYS, s.startDate);
+      if (stale) netNote += `. ${stale}`;
     } catch (e) {
       return { form: null, missing: [], error: e instanceof Error ? e.message : String(e) };
     }

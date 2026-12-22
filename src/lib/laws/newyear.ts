@@ -1,4 +1,4 @@
-import type { NewYearEdition, NewYearItem } from '@/content/laws-newyear';
+import type { NewYearEdition, NewYearGuideSource, NewYearItem } from '@/content/laws-newyear';
 import { rateOn } from '@/content/rates';
 import { citation, headlineOf, type LawEvent, type LawIndex } from './format';
 
@@ -75,6 +75,30 @@ export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
   const recap = edition.recap.map(within(`${year - 1}0701`, `${year - 1}1231`)).sort(byDate).map(withHeadline);
   const counts = { items: items.length, others: others.length, total: inYear.length };
   return { rates, items, others, recap, counts, warnings };
+}
+
+/** PT 표 한 장(빈칸을 모두 채운 것) */
+export type NewYearGuide = NewYearGuideSource;
+
+/** 표 칸의 {카드 id}·{장부 키} 를 시행일과 숫자로 채운다. 모르는 이름이면 멈춘다 — 날짜가 빠진 표를 내보내지 않는다 */
+export function newYearGuides(edition: NewYearEdition, { items, rates }: Pick<NewYearModel, 'rates'> & { items: { id: string; date: string }[] }): NewYearGuide[] {
+  // 월과 일 사이는 줄이 갈라지지 않는 빈칸(U+00A0)
+  const values = new Map(items.map(({ id, date }) => [id, `${Number(date.slice(4, 6))}.\u00a0${Number(date.slice(6))}.`]));
+  for (const { key, label } of edition.rates) {
+    const current = rates.find(r => r.label === label)?.current;
+    if (current) values.set(key, current);
+  }
+  const fill = (text: string) => text.replace(/\{([^}]+)\}/g, (_, name: string) => {
+    const value = values.get(name);
+    if (!value) throw new Error(`/laws/${edition.year}: unknown guide value ${name}`);
+    return value;
+  });
+  return (edition.guides ?? []).map(guide => {
+    if (guide.ratio.length !== guide.head.length || guide.rows.some(row => row.length !== guide.head.length)) {
+      throw new Error(`/laws/${edition.year}: guide ${guide.id} columns do not match`);
+    }
+    return { ...guide, rows: guide.rows.map(row => row.map(fill)) };
+  });
 }
 
 function byDate(a: { date: string }, b: { date: string }) {
