@@ -63,7 +63,8 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 10284, checklist: 10255, ppt: 15150 }[id] * 1.05);
+    // 2026-12-22: 카드에 과태료·벌칙 보완 문장을 넣으면서 안내문과 점검표 기준만 올렸다.
+    expect(text.length).toBeLessThanOrEqual({ client: 10600, checklist: 10600, ppt: 15150 }[id] * 1.05);
   });
 
   it('keeps checklist rules specific to the checklist', () => {

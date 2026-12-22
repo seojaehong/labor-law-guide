@@ -81,7 +81,7 @@ describe('하위법령 예고 현황', () => {
   });
   it('예고안 숫자를 카드와 요율 장부에 쓰지 않는다', () => {
     const cards = JSON.stringify(built.items.map(({ title, points, who, action, pending }) => ({ title, points, who, action, pending }))) + JSON.stringify(guides);
-    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '500억원', '1.41', '한 명당 3만원']) expect(cards, value).not.toContain(value);
+    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '500억원', '1.41', '한 명당 3만원', '134만', '225만원', '223만']) expect(cards, value).not.toContain(value);
     for (const key of ['ltcEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion'] as const) expect(RATES[key]).toHaveLength(1);
     expect(JSON.stringify(RATES)).not.toMatch(/139_?000|"value":(4997|10000)\b/);
   });
