@@ -65,7 +65,7 @@ function PrenoticeList({ items }: { items: Prenotice[] }) {
           <li key={item.id}>
             <h3>{item.title}</h3>
             <p>{item.proposal}</p>
-            <p className="ny-notice">{noticeNumbers(item)} · {prenoticeStatus(item)} · 시행 예정 {item.effective} · 확인 {longDate(item.checked)}</p>
+            <p className="ny-notice">{noticeNumbers(item)} · {prenoticeStatus(item)} · 시행 예정: {item.effective} · 확인 {longDate(item.checked)}</p>
           </li>
         ))}
       </ul>
