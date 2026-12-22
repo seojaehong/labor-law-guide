@@ -577,6 +577,7 @@
 .ny-export label:has(:checked) { color: var(--lr-link-deep); font-weight: 700; }
 .ny-export label:has(:checked) img { outline: 2px solid currentColor; }
 .ny-export .ny-row { margin-top: 18px; align-items: end; gap: 14px; }
+.ny-export .ny-howto { margin-top: 12px; font-size: 13px; color: var(--lr-mute); word-break: keep-all; }
 .ny-fonts { grid-template-columns: 1fr 1fr; gap: 6px; }
 .ny-fonts label { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; min-height: 44px; border-radius: 10px; border: 1px solid var(--lr-hair); }
 .ny-fonts label:has(:checked) { border-color: currentColor; }

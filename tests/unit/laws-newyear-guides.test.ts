@@ -9,7 +9,7 @@ import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { RATES } from '@/content/rates';
 import data from '@/content/law-prenotices.json';
 import { promulgationLabel, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, newYearGuides } from '@/lib/laws/newyear';
+import { buildNewYear, institutionGuide, newYearGuides, payrollGuide } from '@/lib/laws/newyear';
 import { longDate, noticeNumbers, prenoticeGuide, PRENOTICE_CAUTION, prenoticesFor, prenoticeStatus, type Prenotice } from '@/lib/laws/prenotices';
 import { extractPptx } from '@/lib/office/pptx/extract';
 import { makeCompanyDeck, makeNewYearPptx } from '@/lib/office/pptx/newyear';
@@ -23,7 +23,10 @@ const index = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as
 const built = buildNewYear(edition, index);
 const guides = newYearGuides(edition, built);
 const prenotices = prenoticeGuide(2027)!;
-const model = { ...built, guides, prenotices };
+const payroll = payrollGuide(edition)!;
+const institution = institutionGuide(edition, built)!;
+const pt = [payroll, ...guides, institution];
+const model = { ...built, guides, prenotices, payroll, institution, brief: edition.brief };
 const opts = { year: 2027, checked: edition.checked };
 const flat = (s: string) => s.replace(/\s+/g, ' ');
 
@@ -46,6 +49,35 @@ describe('확정된 내용으로 만든 표 세 장', () => {
     const bad = (rows: string[][]) => ({ ...edition, guides: [{ ...edition.guides![0], rows }] });
     expect(() => newYearGuides(bad([['가', '{missing}']]), built)).toThrow(/missing/);
     expect(() => newYearGuides(bad([['가']]), built)).toThrow(/columns/);
+  });
+});
+
+describe('PT 에만 싣는 표', () => {
+  it('급여표의 확정 전 줄은 예고안 숫자 대신 전년 값을 「확정 전」과 함께 적는다', () => {
+    const rows = Object.fromEntries(payroll.rows.map(([label, ...cells]) => [label, cells]));
+    expect(rows['최저임금(시간급)'][0]).toBe('10,700원\n월 2,236,300원(주 40시간, 209시간)');
+    expect(rows['장기요양보험'].slice(0, 2)).toEqual(['확정 전\n2026년 0.9448%', '확정 전\n2026년 0.4724%']);
+    expect(rows['고용보험(실업급여)'][0]).toBe('확정 전\n2026년 1.8%');
+    expect(rows['산재보험'][0]).toBe('확정 전');
+    for (const value of ['0.9994', '13.90', '2.0%', '1.0%', '1.41']) expect(JSON.stringify(payroll), value).not.toContain(value);
+    expect(payroll.note).toContain('확정 전');
+  });
+  it('공공기관·대기업 표의 기준이 수집한 법령 원문과 같다', () => {
+    const text = JSON.stringify(institution);
+    expect(text).not.toMatch(/[{][a-zA-Z-]+[}]/);
+    expect(bannedHits(text)).toEqual([]);
+    for (const row of institution.rows) expect(row[3]).toMatch(/제\d+조/);
+    // 표에 적은 숫자의 근거 문장. 원문이 바뀌면 여기서 알 수 있다
+    const law = (id: string) => flat(readFileSync(`data/law-diffs/${id}.json`, 'utf8'));
+    expect(law('001763')).toContain('2024년 이후: 1천분의 38');
+    expect(law('001766')).toContain('제10조의2제1항에 따른 안전보건 현황을 공시하지 아니한 자');
+    expect(law('003786')).toContain('상시근로자 수가 500명 이상인 사업주(건설업의 경우에는 연간 건설공사 금액이 1천200억원 이상인 사업주)');
+    expect(law('002237')).toContain('2027년 7월 1일부터 2029년 6월 30일까지: 500명');
+    expect(law('001872')).toContain('제44조의4의 개정규정은 같은 개정규정 시행 이후 도급계약을 체결하는 경우부터 적용한다');
+  });
+  it('한 장 요약에 올릴 카드가 모두 있다', () => {
+    expect(edition.brief!.length).toBeLessThanOrEqual(5);
+    for (const id of edition.brief!) expect(built.items.some(item => item.id === id), id).toBe(true);
   });
 });
 
@@ -111,7 +143,7 @@ describe('하위법령 예고 현황', () => {
 });
 
 describe('PT', () => {
-  it.each(['report', 'toss', 'consulting', 'blue'] as const)('%s: 표 네 장이 제자리에 빠짐없이 실리고 예고안 장에 안내가 붙는다', async style => {
+  it.each(['report', 'toss', 'consulting', 'blue'] as const)('%s: 표가 제자리에 빠짐없이 실리고 예고안 장에 안내가 붙는다', async style => {
     const fonts = {
       regular: readFileSync('public/fonts/deck/present/YEDeckPresent-Regular.fntdata'),
       bold: readFileSync('public/fonts/deck/present/YEDeckPresent-Bold.fntdata'),
@@ -119,12 +151,12 @@ describe('PT', () => {
     const result = await makeNewYearPptx(model, { ...opts, style, fonts, family: 'YE Deck Present' });
     if (process.env.GUIDE_OUTPUT) writeFileSync(`${process.env.GUIDE_OUTPUT}/${style}.pptx`, result.bytes);
     expect(result.warnings).toEqual([]);
-    expect(result.slides.map(s => s.kind).join(' ')).toMatch(/^cover rates (overview )+(guide )+(divider (item )+)+(others )+(recap )+(prenotice )+closing$/);
+    expect(result.slides.map(s => s.kind).join(' ')).toMatch(/^cover summary contents rates guide (overview )+(guide )+(checklist )+(item )+(others )+(recap )+(prenotice )+closing$/);
     const texts = await read(result.bytes);
     const chars = new Set<string>(JSON.parse(readFileSync('public/fonts/deck/present/characters.json', 'utf8')));
     expect([...new Set(texts.join(''))].filter(c => !chars.has(c))).toEqual([]);
     const at = (kind: string) => texts.filter((_, i) => result.slides[i].kind === kind);
-    for (const g of guides) for (const cell of [g.lead, g.note!, ...g.rows.flat()]) expect(at('guide').join(' '), cell).toContain(flat(cell));
+    for (const g of pt) for (const cell of [g.lead, g.note!, ...g.rows.flat()]) expect(at('guide').join(' '), cell).toContain(flat(cell));
     for (const page of at('prenotice')) {
       expect(page).toContain(PRENOTICE_CAUTION);
       expect(page).toContain(prenotices.lead);
@@ -146,7 +178,7 @@ describe('PT', () => {
     if (process.env.GUIDE_OUTPUT) writeFileSync(`${process.env.GUIDE_OUTPUT}/company.pptx`, result.bytes);
     expect(result.warnings).toEqual([]);
     const all = (await read(result.bytes)).join(' ');
-    for (const cell of [...guides, prenotices].flatMap(g => [g.lead, g.note!, ...g.rows.flat()])) expect(all, cell).toContain(flat(cell));
+    for (const cell of [...pt, prenotices].flatMap(g => [g.lead, g.note!, ...g.rows.flat()])) expect(all, cell).toContain(flat(cell));
   });
   it('회사 양식을 복제한 구성에도 같은 표가 실린다', async () => {
     const donor = new PptxGenJS();
@@ -165,7 +197,7 @@ describe('PT', () => {
     expect(drafts.length).toBeGreaterThan(0);
     for (const p of drafts) expect(p).toContain('하위법령 예고 현황 · 확정 전');
     const all = pages.join(' ').replace(/ /g, '');
-    for (const cell of [...guides, prenotices].flatMap(g => [g.lead, g.note!, ...g.rows.flatMap(row => row.flatMap(c => c.split('\n')))])) {
+    for (const cell of [...pt, prenotices].flatMap(g => [g.lead, g.note!, ...g.rows.flatMap(row => row.flatMap(c => c.split('\n')))])) {
       expect(all, cell).toContain(cell.replace(/\s/g, ''));
     }
   });
