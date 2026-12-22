@@ -5,7 +5,7 @@ export const PROMPT_TARGETS = [
   { id: 'notice', label: '사내 공지문', description: 'Word · 직원용 한 쪽' },
   { id: 'education', label: '관리자 교육 원고', description: 'Word · 장별 발표 메모' },
   { id: 'checklist', label: '할 일 점검표', description: 'Excel · 기한과 담당자' },
-  { id: 'ppt', label: '회사 맞춤 PPT', description: 'PPT · 해당 항목과 발표 메모' },
+  { id: 'ppt', label: '회사 맞춤 PPT', description: 'PPT · 해당 항목만 골라' },
 ] as const;
 
 export type PromptTarget = typeof PROMPT_TARGETS[number]['id'];
