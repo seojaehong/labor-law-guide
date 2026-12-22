@@ -71,8 +71,9 @@ describe('하위법령 예고 현황', () => {
     const notice = { ...items[0].notices[0], to: '2026-12-14' };
     const base: Prenotice = { ...items[0], state: 'pending', promulgated: undefined, checked: '2026-12-22', notices: [notice] };
     const p = (change: Partial<Prenotice>): Prenotice => ({ ...base, ...change });
-    expect(prenoticeStatus(p({ checked: '2026-12-14' }))).toBe('의견 받는 중(2026. 12. 14.까지)');
-    expect(prenoticeStatus(p({}))).toBe('의견 마감(2026. 12. 14.), 공포 전');
+    // 마감일 전에 확인했든 뒤에 확인했든 같은 말이라, 마감일이 지나도 틀리지 않는다
+    for (const checked of ['2026-12-10', '2026-12-14', '2026-12-22']) expect(prenoticeStatus(p({ checked }))).toBe('의견 마감일 2026. 12. 14., 공포 전');
+    expect(JSON.stringify([prenotices, items.map(prenoticeStatus)])).not.toContain('받는 중');
     expect(prenoticeStatus(p({ notices: [{ ...notice, to: undefined }] }))).toBe('공포 전');
     expect(prenoticeStatus(p({ state: 'promulgated', promulgated: { no: '1', date: '2026-12-30' } }))).toBe('공포됨(2026. 12. 30.). 확정 내용 확인 중');
     expect(prenoticeStatus(p({ state: 'withdrawn' }))).toBe('예고 철회');

@@ -46,13 +46,13 @@ export function noticeNumbers({ notices }: Pick<Prenotice, 'notices'>): string {
 
 const lastDeadline = (p: Prenotice) => p.notices.map(n => n.to).filter((to): to is string => !!to).sort().at(-1);
 
-/** 확인한 날 기준 상태 한 줄 */
+/** 확인한 날 기준 상태 한 줄. 의견 마감은 날짜로만 적는다 — 「받는 중」이라고 쓰면 마감일이 지난 뒤 틀린 말이 된다 */
 export function prenoticeStatus(p: Prenotice): string {
   if (p.state === 'withdrawn') return '예고 철회';
   if (p.state === 'promulgated') return `공포됨${p.promulgated ? `(${longDate(p.promulgated.date)})` : ''}. 확정 내용 확인 중`;
   const last = lastDeadline(p);
   if (!last) return '공포 전';
-  return last >= p.checked ? `의견 받는 중(${longDate(last)}까지)` : `의견 마감(${longDate(last)}), 공포 전`;
+  return `의견 마감일 ${longDate(last)}, 공포 전`;
 }
 
 /** PT 칸은 좁아 같은 해 공고 번호를 줄여 적는다 — 「고용노동부 공고 제2026-451·452호」 */
@@ -65,7 +65,7 @@ function slideNumbers({ notices }: Prenotice): string {
 /** PT 칸은 좁고 장 전체가 「확정 전」이라 마감일만 적는다 */
 function slideStatus(p: Prenotice): string {
   const last = lastDeadline(p);
-  return p.state === 'pending' && last ? `의견 ${longDate(last)} ${last >= p.checked ? '까지' : '마감'}` : prenoticeStatus(p);
+  return p.state === 'pending' && last ? `의견 마감일 ${longDate(last)}` : prenoticeStatus(p);
 }
 
 /** 항목마다 확인한 날이 다르면 가장 이른 날 — 더 늦은 날로 말하지 않는다 */
