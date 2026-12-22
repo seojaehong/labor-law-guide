@@ -3,6 +3,8 @@
 // 줄 수 = capacityOf(한 줄 글자 수 추정, 보수적) · 줄 높이 = 1.2 × 글자 크기(× 줄간격). 261128 PowerPoint 실측(BoundHeight)과 맞춘 값.
 // 좌표는 1920×1080 시안 px. fs·네트워크 없음.
 import { capacityOf, textUnits } from '../text-units';
+import { MEETING_THEME } from '../meeting-theme';
+import type { OverflowEstimate } from '../meeting';
 import type { B3Part, DeckDesign, DesignScale } from './index';
 
 export const LINE_H = 1.2;
@@ -64,6 +66,21 @@ export function linesOf(text: string, wPx: number, px: number, s: DesignScale): 
   return wrapLines(text, capacityOf(s.x(wPx), s.pt(px), 1));
 }
 
+/** Fit one indivisible block, counting explicit line breaks even in short text. */
+export function fitTextHeight(text: string, widthIn: number, fontPt: number, roomPt: number) {
+  const floor = Math.min(fontPt, MEETING_THEME.typeScale.table);
+  let pt = fontPt;
+  for (;;) {
+    const perLine = capacityOf(widthIn, pt, 1);
+    const lines = wrapLines(text, perLine);
+    const height = lines * LINE_H * pt;
+    if (height <= roomPt || pt === floor) {
+      return { pt, height, over: height > roomPt, capacity: perLine * Math.floor(roomPt / (LINE_H * pt)) };
+    }
+    pt = Math.max(floor, pt - 0.5);
+  }
+}
+
 /** Keep each source measure intact when a combined cell cannot fit on a fresh page. */
 export function measureGroups(values: readonly string[], separator: string, fits: (text: string) => boolean): string[] {
   const joined = values.join(separator);
@@ -82,6 +99,8 @@ export function measureGroups(values: readonly string[], separator: string, fits
   return groups;
 }
 
+type NativeCell = { text: string; options?: Record<string, unknown> };
+
 /** Native tables use inch widths and point margins. Reserve the header on every page. */
 export function nativeTableLayout(
   header: { text: string }[], widths: number[], fontPt: number, roomIn: number,
@@ -94,6 +113,26 @@ export function nativeTableLayout(
   const room = roomIn * 72 - height(header);
   return {
     fits: (column: number, text: string) => top + bottom + fontPt * LINE_H * wrapLines(text, per[column]) <= room,
+    // Pagination isolates any oversized row. Only then shrink the offending cells.
+    body(
+      page: { id: string; cells: NativeCell[] }[], slide: number, code: string, fields: string[],
+      overflow: OverflowEstimate[], warnings: string[],
+    ): NativeCell[][] {
+      if (page.length !== 1 || height(page[0].cells) <= room) return page.map(row => row.cells);
+      const { id: ref, cells } = page[0];
+      return [cells.map((cell, i) => {
+        const width = widths[i] - (left + right) / 72;
+        const fit = fitTextHeight(cell.text, width, fontPt, room - top - bottom);
+        if (fit.over) {
+          const field = fields[i];
+          if (!overflow.some(o => o.slide === slide && o.ref === ref && o.field === field)) {
+            overflow.push({ slide, code, ref, field, chars: cell.text.length, capacity: fit.capacity });
+          }
+          warnings.push(`${code} ${slide}장: ${ref} ${field} 칸이 ${fit.pt}pt에서도 본문 높이를 넘는다 — 원문 그대로 실었다`);
+        }
+        return fit.pt === fontPt ? cell : { ...cell, options: { ...cell.options, fontSize: fit.pt } };
+      })];
+    },
     pages<T extends { cells: { text: string }[] }>(rows: T[], cap = Infinity): T[][] {
       const pages: T[][] = [];
       let page: T[] = [];

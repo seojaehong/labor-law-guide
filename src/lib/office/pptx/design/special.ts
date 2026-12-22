@@ -182,11 +182,18 @@ function dlPieces(d: DeckDesign, s: DesignScale, it: DeadlineItem, other: boolea
   ];
   const out: Seg[][] = [[]];
   const used = () => DL.padT + DL.padB + segsH(d, out[out.length - 1]);
+  const tooLarge = () => new DeckWorkloadError(`B3(${d.id}) ${shortId(it.id)}: 대책 글이 ${MAX_SPLIT_ROWS}조각으로 나눠도 다 들지 않는다 — 일부만 싣지 않고 멈췄다, 입력에서 줄여 주세요`);
   for (const g of src) {
     const { px } = segStyle(d, g.kind);
+    const perLine = capacityOf(s.x(w), s.pt(px), 1);
+    // Even if every piece gets a fresh column and all whitespace disappears,
+    // this many visible units cannot fit. Avoid rescanning the entire tail for every page.
+    const maxLines = Math.max(1, Math.ceil((avail - DL.padT - DL.padB) / (LINE_H * px)));
+    const maxUnits = MAX_SPLIT_ROWS * perLine * maxLines;
+    if (g.text.length > maxUnits && Math.floor(textUnits(g.text.replace(/\s+/g, ''))) > maxUnits) throw tooLarge();
     let rest = g.text;
     while (rest) {
-      if (out.length > MAX_SPLIT_ROWS) throw new DeckWorkloadError(`B3(${d.id}) ${shortId(it.id)}: 대책 글이 ${MAX_SPLIT_ROWS}조각으로 나눠도 다 들지 않는다 — 일부만 싣지 않고 멈췄다, 입력에서 줄여 주세요`);
+      if (out.length > MAX_SPLIT_ROWS) throw tooLarge();
       const cur = out[out.length - 1];
       const room = avail - used() - (cur.length ? DL.segGap : 0);
       const lines = linesOf(rest, w, px, s);
@@ -199,7 +206,7 @@ function dlPieces(d: DeckDesign, s: DesignScale, it: DeadlineItem, other: boolea
         out.push([]);
         continue;
       }
-      const [head, next] = takeLines(rest, capacityOf(s.x(w), s.pt(px), 1), Math.max(1, fit));
+      const [head, next] = takeLines(rest, perLine, Math.max(1, fit));
       cur.push({ kind: g.kind, text: head, lines: linesOf(head, w, px, s) });
       rest = next;
       if (rest) out.push([]);

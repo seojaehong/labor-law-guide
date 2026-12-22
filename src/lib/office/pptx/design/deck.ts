@@ -87,11 +87,7 @@ export function listPages(a: ListPagesArgs): Page[] {
       drawListEmpty(ctx, box, a.emptyText, spec.area);
       return p;
     }
-    drawList(ctx, box, spec, page);
-    for (const r of page.filter((x) => plan.overPage.includes(x.id))) {
-      for (const k of listCapacity(kit.d, kit.s, spec, r, room)) if (textUnits(k.text) > k.capacity) a.overflow.push({ slide: p.no, code, ref: r.id, field: k.key, chars: k.text.length, capacity: k.capacity });
-      a.warnings.push(`${code}(${kit.d.id}) ${p.no}장: ${shortId(r.id)} 한 행의 글만으로도 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
-    }
+    drawPlannedList(kit, { ...p, box }, code, { ...plan, spec }, pi, room, a.overflow, a.warnings);
     return p;
   });
 }
@@ -126,8 +122,9 @@ export function drawPlannedList(kit: Kit, p: Page, code: string, plan: ListPlan,
   const rows = plan.pages[pi] ?? [];
   if (!rows.length) return 0;
   const L = drawList({ ...kit, slide: p.slide }, p.box, plan.spec, rows);
-  for (const r of rows.filter((x) => plan.overPage.includes(x.id))) {
-    for (const k of listCapacity(kit.d, kit.s, plan.spec, r, roomPx)) if (textUnits(k.text) > k.capacity) overflow.push({ slide: p.no, code, ref: r.id, field: k.key, chars: k.text.length, capacity: k.capacity });
+  if (L.total <= roomPx) return L.total;
+  for (const r of rows.filter(x => plan.overPage.includes(x.id))) {
+    for (const k of listCapacity(kit.d, kit.s, plan.spec, r, roomPx)) if (k.over) overflow.push({ slide: p.no, code, ref: r.id, field: k.key, chars: k.text.length, capacity: k.capacity });
     warnings.push(`${code}(${kit.d.id}) ${p.no}장: ${shortId(r.id)} 한 행의 글만으로도 본문 높이를 넘는다 — 원문 그대로 실었으니 입력에서 줄여 주세요`);
   }
   return L.total;

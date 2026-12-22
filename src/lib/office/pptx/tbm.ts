@@ -357,7 +357,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     const top = 1.6;
     const bottom = H - 0.95;
     const blockH = Math.min(2.1, (bottom - top) / shown.length);
-    const extra: { cells: { text: string }[] }[] = [];
+    const extra: { id: string; cells: { text: string }[] }[] = [];
     shown.forEach((h, k) => {
       const y = top + k * blockH;
       const bar = h.acceptability === 'unacceptable' ? T.colors.negative : h.acceptability === 'conditional' ? T.colors.caution : T.colors.accent;
@@ -376,7 +376,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       const fixedH = heightPt(`${k + 1}  ${h.situation}`, SITU_PT) + (cc ? heightPt(cc, T.typeScale.body) : 0);
       const move = measureH > heightPt('대책', BODY_PT) && fixedH + measureH > (blockH - 0.28) * 72;
       if (move) {
-        for (const text of h.measures) extra.push({ cells: [{ text: String(k + 1) }, { text: h.situation }, { text }] });
+        for (const text of h.measures) extra.push({ id: h.id, cells: [{ text: String(k + 1) }, { text: h.situation }, { text }] });
       }
       slide.addText(
         [
@@ -435,7 +435,8 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
         const t = `${title} — 대책${pi ? ' (계속)' : ''}`;
         slides.push({ no: pno, code, taskId: task.id, title: t, anchors });
         const ps = openSlide(t);
-        ps.addTable([header, ...page.map(row => row.cells)] as never, {
+        const body = layout.body(page, pno, code, ['number', 'situation', 'measures'], overflow, warnings);
+        ps.addTable([header, ...body] as never, {
           x: X0, y: top, w: contentW, colW, margin, fontFace, fontSize: BODY_PT, valign: 'middle',
         });
         closeSlide(ps, pno, anchors);
