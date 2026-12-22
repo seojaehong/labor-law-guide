@@ -289,7 +289,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         points: [
           '민간 사업주의 장애인 의무고용률이 2027~2028년 1000분의 33, 2029년부터 1000분의 35입니다.',
         ],
-        who: '장애인 고용의무가 있는 민간 사업주(상시 50명 이상)',
+        who: '상시 50명 이상 민간 사업주(근로자 수 확인이 곤란한 건설업은 공사실적액 106억 8천만원 이상)',
         action: '2027년 장애인 고용 계획과 부담금 예산을 새 비율로 다시 계산하세요.',
         pending: '부담금은 상시 100명 이상 사업주가 의무고용 인원을 못 채우면 냅니다. 2027년 부담기초액 고시는 아직 확정되지 않았습니다.',
         prenotice: 'disability-levy',
@@ -383,7 +383,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
           ['직원이 한 명이라도 있으면', '최저임금 {minWageHourly}, 국민연금 {npsEmployeePerMillion}, 고용·산재보험 월 보수 신고({monthly-wage-report}), 위험성평가(지금도 의무), 작업중지 요구({work-stop-right})'],
           ['5명 이상이면', '연차 나눠 쓰기({annual-leave-hourly})'],
           ['50명 이상이면(건설업은 공사금액 50억원 이상)', '위험성평가 과태료({risk-assessment-fine}). 이 기준에 못 미치면 과태료만 2028. 1. 1.부터입니다'],
-          ['장애인 고용의무가 있으면(민간 50명 이상)', '민간 의무고용률 3.3%({disability-quota}). 100명 이상이 의무 인원을 못 채우면 부담금을 냅니다'],
+          ['장애인 고용의무가 있으면(민간 50명 이상, 건설업은 공사실적액 기준도 있음)', '민간 의무고용률 3.3%({disability-quota}). 100명 이상이 의무 인원을 못 채우면 부담금을 냅니다'],
           ['고용보험 피보험자가 평균 500명 이상이면', '재취업지원서비스({reemployment-service})'],
           ['짧게 일하는 직원이 있으면', '고용보험 소득 기준({employment-insurance-income})'],
           ['외국인을 채용하면', '기초안전보건교육({foreign-worker-safety-training}), 숙소 기준({foreign-worker-housing})'],
