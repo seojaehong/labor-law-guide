@@ -9,6 +9,12 @@ export interface Rate {
   value: number;
   basis: string;
   checked: string;
+  /**
+   * 해마다 새로 정하는데 끝나는 날을 미리 알 수 없는 값(연말에야 공포·고시된다)에만 적는다.
+   * 이 날까지는 원문으로 확인한 값이다. 지나면 계산은 이 값으로 하되 staleRateNotice 문장을 결과에 붙인다.
+   * 새 값을 원문으로 확인하면 이 줄에 until 을 달고 새 줄을 더한다. 그대로 이어지면 이 날짜만 늘린다.
+   */
+  confirmedThrough?: string;
 }
 
 const NPS_ACT = '국민연금법 부칙 <제20903호, 2025. 4. 2.> 제4조제1항';
@@ -50,25 +56,25 @@ const TABLE = {
    * 보수월액에 바로 곱하지 않는다. 계산은 근로자 건강보험료 × ltcToHealthPerMillion(노인장기요양보험법 제9조제1항)이다.
    */
   ltcEmployeePerMillion: [
-    { from: '2026-01-01', value: 4_724, basis: '노인장기요양보험법 시행령 제4조(100만분의 9,448)', checked: '2026-10-28' },
+    { from: '2026-01-01', value: 4_724, basis: '노인장기요양보험법 시행령 제4조(100만분의 9,448)', checked: '2026-10-28', confirmedThrough: '2026-12-31' },
   ],
   /** 고용보험(실업급여) 근로자 몫 — 보수의 100만분의 n(1천분의 18의 절반) */
   employmentEmployeePerMillion: [
-    { from: '2026-01-01', value: 9_000, basis: '고용보험 및 산업재해보상보험의 보험료징수 등에 관한 법률 시행령 제12조제1항제2호(1천분의 18)', checked: '2026-10-28' },
+    { from: '2026-01-01', value: 9_000, basis: '고용보험 및 산업재해보상보험의 보험료징수 등에 관한 법률 시행령 제12조제1항제2호(1천분의 18)', checked: '2026-10-28', confirmedThrough: '2026-12-31' },
   ],
   /**
    * 건강보험 월 보수월액보험료 하한(원, 근로자·사업주 합친 총액).
    * 시행령 제32조가 「보험료가 부과되는 연도의 전전년도 평균 보수월액보험료」를 고려해 고시로 정하고, 고시는 해마다 12월 하순에 개정된다
    * (2023-12-26·2024-12-30·2025-12-24). 고시에는 적용 기간이 없다 — 제4조 「2026년 12월 31일까지」는 재검토기한이고,
-   * 부칙은 「2026년 1월분 보험료를 산정하는 경우부터 적용」뿐이다. 그래서 끝나는 날을 두지 않는다.
+   * 부칙은 「2026년 1월분 보험료를 산정하는 경우부터 적용」뿐이다. 그래서 끝나는 날을 두지 않고 confirmedThrough 로 알리기만 한다.
    * 2027년분 고시가 나오면 원문을 확인해 이 줄에 until 을 달고 새 줄을 더한다.
    */
   healthPremiumFloor: [
-    { from: '2026-01-01', value: 20_160, basis: '국민건강보험법 시행령 제32조, 월별 건강보험료액의 상한과 하한에 관한 고시(보건복지부 고시 제2025-222호) 제3조제1호 — 2026년 1월분부터. 해마다 12월 하순 개정, 다음 고시 확인 필요', checked: '2026-10-29' },
+    { from: '2026-01-01', value: 20_160, basis: '국민건강보험법 시행령 제32조, 월별 건강보험료액의 상한과 하한에 관한 고시(보건복지부 고시 제2025-222호) 제3조제1호 — 2026년 1월분부터. 해마다 12월 하순 개정, 다음 고시 확인 필요', checked: '2026-10-29', confirmedThrough: '2026-12-31' },
   ],
   /** 건강보험 월 보수월액보험료 상한(원, 근로자·사업주 합친 총액). 하한과 같은 고시 — 끝나는 날을 두지 않는 까닭도 같다 */
   healthPremiumCap: [
-    { from: '2026-01-01', value: 9_183_480, basis: '국민건강보험법 시행령 제32조, 월별 건강보험료액의 상한과 하한에 관한 고시(보건복지부 고시 제2025-222호) 제2조제1호 — 2026년 1월분부터. 해마다 12월 하순 개정, 다음 고시 확인 필요', checked: '2026-10-29' },
+    { from: '2026-01-01', value: 9_183_480, basis: '국민건강보험법 시행령 제32조, 월별 건강보험료액의 상한과 하한에 관한 고시(보건복지부 고시 제2025-222호) 제2조제1호 — 2026년 1월분부터. 해마다 12월 하순 개정, 다음 고시 확인 필요', checked: '2026-10-29', confirmedThrough: '2026-12-31' },
   ],
   /** 식대 비과세 한도(원, 월) — 식사·음식물을 제공받지 않는 근로자 */
   mealNonTaxMonthly: [
@@ -81,7 +87,7 @@ const TABLE = {
    * ltcEmployeePerMillion ÷ healthEmployeePerMillion 을 소수 넷째 자리에서 반올림한 값과 같아야 한다(calc-take-home-pay 시험이 본다).
    */
   ltcToHealthPerMillion: [
-    { from: '2026-01-01', value: 131_400, basis: '노인장기요양보험법 제9조제1항·시행령 제4조(100만분의 9,448), 2026년도 장기요양보험료율 의결(보건복지부 제6차 장기요양위원회, 2025. 11. 4.) — 건강보험료 대비 13.14%', checked: '2026-10-29' },
+    { from: '2026-01-01', value: 131_400, basis: '노인장기요양보험법 제9조제1항·시행령 제4조(100만분의 9,448), 2026년도 장기요양보험료율 의결(보건복지부 제6차 장기요양위원회, 2025. 11. 4.) — 건강보험료 대비 13.14%', checked: '2026-10-29', confirmedThrough: '2026-12-31' },
   ],
   /**
    * 임금 지연이자율(근로기준법 제37조제1항) — 연 100만분의 n.
@@ -101,4 +107,33 @@ export const RATES: Record<RateKey, Rate[]> = TABLE;
 /** date(YYYY-MM-DD)에 적용되는 줄. 없으면 null */
 export function rateOn(key: RateKey, date: string): Rate | null {
   return RATES[key].find((r) => r.from <= date && (r.until === undefined || date <= r.until)) ?? null;
+}
+
+/** 알림 문장에 쓰는 이름 — 무엇이 나와야 확정되는지(시행령 공포 · 고시)로 나눈다 */
+const STALE_LABEL: Partial<Record<RateKey, { by: '시행령 공포' | '고시'; name: string }>> = {
+  ltcEmployeePerMillion: { by: '시행령 공포', name: '장기요양보험료율' },
+  ltcToHealthPerMillion: { by: '시행령 공포', name: '장기요양보험료율' },
+  employmentEmployeePerMillion: { by: '시행령 공포', name: '고용보험료율' },
+  healthPremiumFloor: { by: '고시', name: '건강보험료 상한과 하한' },
+  healthPremiumCap: { by: '고시', name: '건강보험료 상한과 하한' },
+};
+
+/** date 에 쓰는 값 가운데 새해 값을 아직 확인하지 못한 키 */
+export function staleRateKeys(keys: readonly RateKey[], date: string): RateKey[] {
+  return keys.filter((k) => {
+    const row = rateOn(k, date);
+    return row?.confirmedThrough !== undefined && date > row.confirmedThrough;
+  });
+}
+
+/** 확인하지 못한 값이 섞인 결과에 붙이는 한 줄. 모두 확인했으면 null */
+export function staleRateNotice(keys: readonly RateKey[], date: string): string | null {
+  const stale = staleRateKeys(keys, date);
+  if (!stale.length) return null;
+  const waiting = (['시행령 공포', '고시'] as const).flatMap((by) => {
+    const names = [...new Set(stale.map((k) => STALE_LABEL[k]).filter((l) => l?.by === by).map((l) => l!.name))];
+    return names.length ? [`${names.join('과 ')}은 ${by}를`] : [];
+  });
+  const used = [...new Set(stale.map((k) => rateOn(k, date)!.confirmedThrough!.slice(0, 4)))].sort().at(-1);
+  return `${date.slice(0, 4)}년 ${waiting.join(', ')} 확인하는 중입니다. 지금 결과에서 이 항목은 ${used}년 값으로 계산했습니다.`;
 }

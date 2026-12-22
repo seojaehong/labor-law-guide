@@ -4,7 +4,7 @@
 // ② 금액 카드: 「예상」 실수령이라 상태는 「확인용 추정」. 세액 계산 도구 공통 장치(261028) — 참고용 계산·본인 확정신고 고지(D4 261126)와 홈택스 링크는
 //    화면 children 에 글자 그대로 둔다. 연락을 권하지 않는다.
 // 기준일: 판결 원문 대조일은 lib 주석에만 있어 점검 카드는 비운다. 금액 카드는 rates.ts 의 확인일과 간이세액표 개정판(WITHHOLDING_REVISION)에서만 만든다.
-import { rateOn, type RateKey } from '@/content/rates';
+import { rateOn, staleRateNotice, type RateKey } from '@/content/rates';
 import type { ItemCheck, MoneyResult } from '@/lib/calc/contractor-check';
 import { WITHHOLDING_REVISION } from '@/lib/calc/wage-withholding-2026-02-27';
 import { STATUS_COMPARE, STATUS_ESTIMATE, dotDate, lawLink, type ResultView } from '@/components/tool-result/result-view';
@@ -48,6 +48,12 @@ export function moneyAsOf(r: MoneyResult, today: string): string[] {
   ];
 }
 
+/** 근로소득 쪽을 셈했고 새해 값을 아직 확인하지 못한 요율이 섞였을 때의 한 줄(실수령액 계산기와 같은 문장) */
+export function moneyStaleNotice(r: MoneyResult, today: string): string | null {
+  const s = r.wage.status;
+  return r.rates && (s === 'ok' || s === 'aboveTable') ? staleRateNotice(WAGE_RATE_KEYS, today) : null;
+}
+
 /** 근로소득 쪽을 다 셈하지 못했을 때 — 멈춘 까닭에 맞는 다음 일만 말한다(실수령액 계산기도 같은 곳에서 멈추는 경우는 그리로 보내지 않는다) */
 function moneyNextNote(r: MoneyResult): string | undefined {
   switch (r.wage.status) {
@@ -66,6 +72,7 @@ export function contractorMoneyView(r: MoneyResult, today: string): ResultView {
   const total = moneyRows(r).at(-1)!;
   const ok = r.wage.status === 'ok';
   const nextNote = moneyNextNote(r);
+  const stale = moneyStaleNotice(r, today);
   return {
     status: STATUS_ESTIMATE,
     verdict: moneyHeadline(r),
@@ -78,6 +85,7 @@ export function contractorMoneyView(r: MoneyResult, today: string): ResultView {
       lawLink('지방세법 제103조의13', '지방세법', '제103조의13'),
     ],
     asOf: moneyAsOf(r, today),
+    ...(stale ? { warnings: [stale] } : {}),
     ...(nextNote ? { nextNote } : {}),
     next: [{ label: '실수령액 계산기', href: '/tools/take-home-pay' }],
   };

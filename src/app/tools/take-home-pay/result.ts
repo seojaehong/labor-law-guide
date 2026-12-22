@@ -3,7 +3,7 @@
 // 과세 급여 1,000만원 초과(aboveTable)는 소득세를 계산하지 않으므로 실수령액 금액 칸을 내지 않는다.
 // 기준일: takeHomeRatesOn 이 읽는 rates.ts 열 개 키의 checked(가장 이른 날~가장 늦은 날)와 간이세액표 개정일 상수에서만 만든다.
 // 간이세액표에는 확인일 상수가 없어 개정일만 적는다.
-import { rateOn, type RateKey } from '@/content/rates';
+import { rateOn, staleRateNotice, type RateKey } from '@/content/rates';
 import type { GrossForTakeHome, TakeHomeResult } from '@/lib/calc/take-home-pay';
 import { WITHHOLDING_REVISION } from '@/lib/calc/wage-withholding-2026-02-27';
 import { STATUS_ESTIMATE, dotDate, lawLink, type ResultLink, type ResultView } from '@/components/tool-result/result-view';
@@ -49,10 +49,11 @@ const NEXT: ResultLink[] = [
 /** reverse 를 주면 세후 → 세전 역산 결과 — 첫 문장과 첫 금액 칸이 찾은 월 급여(세전)다 */
 export function takeHomeView({ r, date, reverse }: { r: TakeHomeResult; date: string; reverse?: GrossForTakeHome }): ResultView {
   const lines = items(r).map((i) => `${i.label} ${i.amount} — ${i.basis}`);
+  const stale = staleRateNotice(TAKE_HOME_RATE_KEYS, date);
   const base = {
     status: STATUS_ESTIMATE,
     verdict: reverse ? [...reverseHeadline(reverse), ...headline(r)] : headline(r),
-    warnings: CONSEQUENCES,
+    warnings: stale ? [stale, ...CONSEQUENCES] : CONSEQUENCES,
     basis: BASIS,
     asOf: takeHomeAsOf(date),
     next: NEXT,

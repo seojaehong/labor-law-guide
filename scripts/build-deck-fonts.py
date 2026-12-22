@@ -28,7 +28,7 @@ def repertoire() -> set[int]:
     # The previous half-year recap is selected by event id, not effective year.
     events = [e for e in index["events"] if e["date"][:4] in years or e["id"] in text]
     text += json.dumps(events, ensure_ascii=False)
-    for filename in ("lib/laws/newyear.ts", "lib/laws/format.ts", "lib/office/pptx/newyear.ts",
+    for filename in ("content/law-prenotices.json", "lib/laws/prenotices.ts", "lib/laws/newyear.ts", "lib/laws/format.ts", "lib/office/pptx/newyear.ts",
                      "lib/office/pptx/newyear-styles.ts"):
         text += (ROOT / "src" / filename).read_text(encoding="utf-8")
     chars = set(map(ord, text + "✓"))

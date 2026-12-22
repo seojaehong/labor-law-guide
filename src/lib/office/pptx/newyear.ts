@@ -4,11 +4,11 @@ import PptxGenJS from 'pptxgenjs';
 import { NEW_YEAR_AREA_LABEL, newYearEdition, type NewYearArea } from '../../../content/laws-newyear';
 import { SITE_URL } from '../../constants';
 import { citation, fmtDate, lawGoUrl } from '../../laws/format';
-import { newYearDescription, termsLine, type NewYearCard, type NewYearModel } from '../../laws/newyear';
+import { newYearDescription, termsLine, type NewYearCard, type NewYearGuide, type NewYearModel } from '../../laws/newyear';
 import { neutralDocProps } from './deck-common';
 import { getDeckDesign, type DesignId } from './design';
 import { wrapLines } from './design/b3-geometry';
-import { listPages, pagedTitle, pickLayout } from './design/deck';
+import { listPages, pagedTitle, pickLayout, planListPages } from './design/deck';
 import { koSlide } from './design/lang';
 import { takeLines } from './design/lists';
 import { capacityOf, textUnits } from './text-units';
@@ -26,6 +26,10 @@ export type NewYearDeckModel = Pick<NewYearModel, 'rates' | 'warnings'> & {
   items: NewYearCard[];
   others: EventRow[];
   recap: EventRow[];
+  /** 「한눈에 보기」 다음에 싣는 표 */
+  guides?: NewYearGuide[];
+  /** 「이 페이지에 싣지 않은 것」 앞에 싣는 하위법령 예고 현황 */
+  prenotices?: NewYearGuide;
 };
 export type NewYearOptions = {
   year: number; checked: string; today?: string; design?: DesignId;
@@ -127,6 +131,11 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
       const id = 1 + Math.max(...Array.from(xml.matchAll(/<p:cNvPr id="([0-9]+)"/g), m => Number(m[1])));
       formatted = formatted.replace(/<p:cNvPr id="[0-9]+" name="AnnualChecklist"/, `<p:cNvPr id="${id}" name="AnnualChecklist"`);
     }
+    // The same clash on an early slide of the company deck, where the shared list table has no name of its own.
+    formatted = formatted.replace(/(<p:nvGraphicFramePr>\s*<p:cNvPr id=")([0-9]+)"/, (match, head: string, id: string) => {
+      const ids = Array.from(formatted.matchAll(/<p:cNvPr id="([0-9]+)"/g), m => m[1]);
+      return ids.filter(value => value === id).length > 1 ? `${head}${1 + Math.max(...ids.map(Number))}"` : match;
+    });
     // PptxGenJS does not expose line spacing for table cells. Both header
     // and body of the annual tables use the 12 pt supporting size.
     if (fonts && xml.includes('<a:tbl>')) {
@@ -298,7 +307,7 @@ export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, 
         text(title, margin, 0.59 + down, width - 1, 0.3, 12, { color: c.sub });
         text(heading, margin, 1.06 + down, width, 0.62, 28, { bold: true });
         line(margin, 1.89 + down, width);
-        text(checkedLine, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
+        text(kind === 'prenotice' ? '정부 입법예고 공고 기준' : checkedLine, margin, 6.7 - up, width, 0.3, 12, { color: c.sub });
       }
     }
     return { slide, no, text, chip, line, panel };
@@ -481,6 +490,41 @@ export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, 
     }
   }
 
+  // getDeckDesign returns a private copy; keep the other decks' quiet preset untouched.
+  const d = getDeckDesign('quiet');
+  d.head.left = margin / s.k;
+  d.head.right = right / s.k;
+  Object.assign(d.tokens.colors, { ink: c.ink, ink2: c.sub, rule: c.line, line: c.line, bg: c.bg });
+  Object.assign(d.tokens.type, { body: 28, meta: 24 });
+  if (fonts) d.tokens.type.table = 24;
+  const box = { left: margin, right, top: 2.03 + down, bottom: 6.54 - up, titleShrunk: false, titleFits: true };
+
+  // The caution stays on the slide itself, because a copied slide loses the page around it.
+  function guidePages(kind: 'guide' | 'prenotice', { id, title, lead, head, ratio, rows, note }: NewYearGuide) {
+    const notes: string[] = [];
+    const top = box.top + 0.36;
+    const foot = note ? 0.36 : 0;
+    const area = { ...box, top, bottom: box.bottom - foot };
+    const roomPx = (area.bottom - area.top) / s.k;
+    const spec = { code: id, dense: true, cols: head.map((caption, i) => ({ key: 'c' + i, caption, ratio: ratio[i] })) };
+    const list = rows.map((row, i) => ({ id: id + i, cells: row.map((text, j) => ({ text, bold: !j })) }));
+    // Spread the rows evenly when they need another slide, instead of leaving one behind.
+    const count = planListPages({ d, s }, id, spec, list, roomPx, list.length, []).pages.length;
+    const pages = listPages({
+      kit: { pptx, d, s, fontFace }, code: id, cap: Math.ceil(list.length / count), roomPx, spec, rows: list,
+      emptyText: '해당하는 내용이 없습니다.', warnings: notes, overflow: [],
+      newPage: (i, total) => {
+        const p = page(kind, pagedTitle(title, i, total));
+        p.panel(margin - bleed, box.top - 0.07, width + 2 * bleed, bodyHeight + 0.14);
+        p.text(lead, margin, box.top, width, 0.3, 14, { bold: true, color: kind === 'prenotice' ? caution : c.accent });
+        if (note) p.text(note, margin, box.bottom - 0.27, width, 0.27, 12, { color: kind === 'prenotice' ? caution : c.sub });
+        return { ...p, box: area };
+      },
+    });
+    for (const warning of notes) warnings.push(`${pages[0].no}~${pages.at(-1)!.no}장 ${warning}`);
+  }
+  model.guides?.forEach(guide => guidePages('guide', guide));
+
   let chapter = 0;
   for (const area of Object.keys(NEW_YEAR_AREA_LABEL) as NewYearArea[]) {
     const cards = model.items.filter(item => item.area === area);
@@ -496,14 +540,6 @@ export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, 
     cards.forEach(card);
   }
 
-  // getDeckDesign returns a private copy; keep the other decks' quiet preset untouched.
-  const d = getDeckDesign('quiet');
-  d.head.left = margin / s.k;
-  d.head.right = right / s.k;
-  Object.assign(d.tokens.colors, { ink: c.ink, ink2: c.sub, rule: c.line, line: c.line, bg: c.bg });
-  Object.assign(d.tokens.type, { body: 28, meta: 24 });
-  if (fonts) d.tokens.type.table = 24;
-  const box = { left: margin, right, top: 2.03 + down, bottom: 6.54 - up, titleShrunk: false, titleFits: true };
   for (const [kind, heading] of [['others', '그 밖의 개정'], ['recap', '지난 하반기 다시 보기']] as const) {
     const notes: string[] = [];
     const rowCount = model[kind].length;
@@ -525,6 +561,8 @@ export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, 
     });
     for (const note of notes) warnings.push(`${pages[0].no}~${pages.at(-1)!.no}장 ${note}`);
   }
+
+  if (model.prenotices) guidePages('prenotice', model.prenotices);
 
   const closingTitle = '이 페이지에 싣지 않은 것';
   if (artwork?.closing.length) {
