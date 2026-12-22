@@ -4,6 +4,7 @@ import { newYearEdition } from '@/content/laws-newyear';
 import { rateOn } from '@/content/rates';
 import type { LawIndex } from '@/lib/laws/format';
 import { buildNewYear, newYearGuides } from '@/lib/laws/newyear';
+import { prenoticeGuide, prenoticesFor } from '@/lib/laws/prenotices';
 import { buildNewYearAiPrompt, presentationGuide, PROMPT_TARGETS } from '@/lib/laws/newyear-ai-prompt';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
@@ -11,7 +12,7 @@ const edition = newYearEdition(2027)!;
 const { year, checked } = edition;
 const index = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
 const built = buildNewYear(edition, index);
-const model = { ...built, guides: newYearGuides(edition, built) };
+const model = { ...built, guides: newYearGuides(edition, built), prenotices: prenoticeGuide(year) };
 const source = { year, checked, model };
 const ids = ['client', 'checklist', 'ppt'] as const;
 
@@ -61,7 +62,7 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 10284, checklist: 10255, ppt: 15150 }[id] * 1.05);
+    expect(text.length).toBeLessThanOrEqual({ client: 10284, checklist: 10255, ppt: 16350 }[id] * 1.05);
   });
 
   it('keeps checklist rules specific to the checklist', () => {
@@ -203,6 +204,22 @@ describe('ppt prompt', () => {
     }
     expect(facts).not.toMatch(/\{[^}]+\}/);
     expect(buildNewYearAiPrompt('ppt', { year, checked, model: built })).not.toContain('■ 골라 쓰는 표');
+  });
+
+  // 확정 전 금액·기준이 발표 자료에서 확정된 숫자처럼 읽히지 않게 일정만 싣는다
+  it('carries the prenotice schedule without the proposed figures', () => {
+    const [head, ...lines] = facts.split('■ 하위법령 예고 일정(확정 전)')[1].split('\n\n')[0].split('\n');
+    expect(head).toMatch(/건수나 할 일의 기한으로 쓰지 말고.*금액과 기준은 찾아 넣지 마세요/);
+    expect(rules).toMatch(/다시 볼 때:.*「확정 전」 딱지.*「시행 예정일 전에 공포됐는지 확인」/);
+    const items = prenoticesFor(year);
+    expect(lines).toHaveLength(items.length);
+    items.forEach((item, i) => {
+      expect(lines[i]).toContain(item.title);
+      expect(lines[i]).toContain(`시행 예정: ${item.effective}`);
+      expect(text).not.toContain(item.proposal);
+    });
+    for (const id of ['client', 'checklist'] as const) expect(buildNewYearAiPrompt(id, source)).not.toContain('예고 일정');
+    expect(buildNewYearAiPrompt('ppt', { year, checked, model: { ...model, prenotices: undefined } })).not.toContain('예고 일정');
   });
 
   it('tells the shared PPT download apart from the company deck', () => {

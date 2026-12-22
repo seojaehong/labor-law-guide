@@ -11,8 +11,8 @@ export type CompanyInfo = { industry?: string; headcount?: string; rules?: strin
 export type PromptSource = {
   year: number;
   checked: string;
-  /** guides 는 PT 표(해당표·시기별 할 일·고칠 서류). 회사 맞춤 PPT 프롬프트에만 싣는다 */
-  model: { rates: NewYearModel['rates']; items: NewYearCard[]; guides?: NewYearGuide[] };
+  /** guides 는 PT 표(해당표·시기별 할 일·고칠 서류), prenotices 는 하위법령 예고 현황. 회사 맞춤 PPT 프롬프트에만 싣는다 */
+  model: { rates: NewYearModel['rates']; items: NewYearCard[]; guides?: NewYearGuide[]; prenotices?: NewYearGuide };
 };
 
 function sourceUrl(year: number) {
@@ -49,10 +49,20 @@ function guideLines(guides: NewYearGuide[]) {
   ];
 }
 
+/** 예고안에서는 일정만 싣는다. 확정 전 금액·기준을 주면 발표 자료에서 확정된 숫자처럼 읽힌다 */
+function prenoticeLines(guide: NewYearGuide) {
+  return [
+    `■ 하위법령 예고 일정(확정 전): ${guide.lead} 「확인할 것」 장에서 다시 볼 때를 적는 데만 쓰세요. 건수나 할 일의 기한으로 쓰지 말고, 예고안의 금액과 기준은 찾아 넣지 마세요. 의견 마감일은 확정일이 아닙니다. 공고 번호는 발표 메모에 적으세요.`,
+    ...guide.rows.map(([title, , status, effective]) => `- ${title} | ${status.replace('\n', ' · ')} | 시행 예정: ${effective}`),
+    '',
+  ];
+}
+
 export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, model }: PromptSource, company: CompanyInfo = {}) {
   const { items } = model;
   const ppt = target === 'ppt';
   const rates = model.rates.filter(rate => rate.current);
+  const prenotices = ppt && model.prenotices?.rows.length ? model.prenotices : undefined;
   const instructions = {
     client: {
       make: `노무법인이 고객사에 보내는 「${year}년 달라지는 노동관계법령 안내」를 작성하세요. [우리 회사]는 안내를 받는 고객사입니다. 인사말 두 줄로 시작해 귀사에 해당하는 개정을 시행일 순으로 정리하고, 확인이 필요한 개정은 무엇을 확인해야 하는지 따로 적으세요. 문의처로 마무리하고 해당하지 않는 항목은 맨 끝 「참고」에 제목만 적으세요. 보내는 곳 정보가 비어 있으면 빈칸으로 남기세요.`,
@@ -67,7 +77,7 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
         '대표와 관리자에게 15분 안에 설명할 [우리 회사] 전용 발표 자료를 만드세요. 법령을 모두 소개하지 말고 우리 회사에 무엇이 바뀌고 언제까지 무엇을 할지 정하게 하는 자료입니다.',
         '',
         `먼저 핵심 개정 ${items.length}건을 하나씩 나누세요.`,
-        '- 개정마다 적힌 「해당:」으로 판단하고, 거기에 인원 기준이 없으면 「골라 쓰는 표」의 인원 기준을 쓰세요. 직원이 있으면 고용·산재보험에 가입한 것으로 보세요.',
+        '- 개정마다 적힌 「해당:」으로 판단하고, 거기에 인원 기준이 없으면 「골라 쓰는 표」의 인원 기준을 쓰세요. 직원이 있으면 고용·산재보험에 가입한 것으로 보세요.', // 다른 프롬프트(규칙 3)와 일부러 다르다. 발표 자료는 초안이라 모든 회사에 「확인 필요」를 띄우지 않는다
         '- 외국인 고용·도급·단시간 근로처럼 [우리 회사]에 적히지 않은 사정에 달렸거나 대상 업종·규모가 시행령에 달렸으면 「확인 필요」, 세부 기준만 남았으면 「해당(세부 기준 확정 전)」입니다.',
         '- 상시 근로자 수가 피보험자 수 기준의 절반에도 못 미치면 「해당 아님」입니다. 대상이 회사가 아니라 근로자인 제도는 세지 말고 「참고」에 적으세요.',
         '',
@@ -79,6 +89,7 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
         '- 그 밖에 해당하는 개정: 항목·적용 시작일·할 일',
         '- 시기별 할 일: 시기·할 일·고칠 문서·담당. 해당 항목을 우리 회사의 적용 시작일로 적고 담당은 비우세요. 「시기별 할 일」과 「확인할 것」은 두 장까지 나눌 수 있습니다.',
         '- 확인할 것: 확인 필요 항목마다 회사에 물을 질문 하나, 「하위법령 확정 전」이 적힌 해당 항목마다 다시 볼 내용. 골라 쓰는 표에만 있고 회사 사정에 달린 일도 여기에 질문으로 적으세요.',
+        ...(prenotices ? ['  · 다시 볼 때: 「하위법령 예고 일정」에서 해당·확인 필요 항목과 이어지는 줄과 보험료율 줄만 골라 「확정 전」 딱지, 의견 마감일, 시행 예정일을 함께 적고 「시행 예정일 전에 공포됐는지 확인」으로 쓰세요. 날짜가 없으면 「공포되면 확인」, 예고 일정이 없는 항목은 「일정 미확인」입니다.'] : []),
         '- 참고: 해당하지 않는 항목의 제목만. 확인할 것 장에 자리가 있으면 그 아래에 붙이세요.',
       ].join('\n'),
       file: [
@@ -101,7 +112,7 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
         '  · 꼭 설명할 개정: 내용에 맞는 그림을 고르고 같은 구성을 되풀이하지 마세요. 절차는 3~4단계 화살표 흐름, 벌칙·금액은 큰 숫자 카드, 매월 하는 일은 열두 달 달력, 조건이 갈리면 두 갈래 판. 할 일은 짙은 판에 흰 글자로 눈에 띄게 두세요.',
         '  · 그 밖에 해당하는 개정: 날짜 딱지가 달린 카드 2~3열. 7건이 넘을 때만 표',
         '  · 시기별 할 일: 시간축 선과 점을 따라 날짜·할 일·고칠 문서를 놓고 담당은 빈 네모 칸',
-        '  · 확인할 것: 질문 카드. 질문을 크게, 답할 칸 「□ 예  □ 아니요」, 「예」이면 할 일을 작게',
+        '  · 확인할 것: 질문 카드. 질문을 크게, 답할 칸 「□ 예  □ 아니요」, 「예」이면 할 일을 작게. 다시 볼 때는 「확정 전」 딱지가 달린 작은 표로',
         '- 어두운 바탕 장은 표지를 포함해 두세 장만 쓰세요.',
         '- 아이콘: 먼저 할 일, 그 밖에 해당하는 개정, 꼭 설명할 개정의 할 일 판에 하나씩. 지름 0.6인치 원 안에 기본 도형 두세 개로 그리고 묶으세요. 달력은 네모와 윗띠와 점, 문서는 네모와 가로줄 셋, 사람은 원과 반원, 경고는 세모와 느낌표, 시계는 원과 두 선, 돈은 원과 ₩. 크기와 선 굵기는 모두 같게 하세요.',
         '- 쓰지 마세요: 제목 밑줄, 카드 한쪽 색 띠, 그림자, 이모지, 가운데 정렬한 긴 글, 이어지는 두 장의 같은 구성.',
@@ -144,6 +155,7 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
       ...(rate.basis ? [`  ${year}년 근거: ${rate.basis}`] : []),
     ]), ''] : []),
     ...(ppt ? guideLines(model.guides ?? []) : []),
+    ...(prenotices ? prenoticeLines(prenotices) : []),
     `■ 핵심 개정 ${items.length}건`,
     copyNewYear(items),
     ...(ppt ? items.filter(item => PPT_NOTES[item.id]).flatMap(item => ['', `■ 발표할 때 바로잡을 것: ${item.title}`, PPT_NOTES[item.id]]) : []),
