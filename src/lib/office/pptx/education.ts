@@ -194,7 +194,8 @@ function pickLessons(hazards: EducationSnapshot['hazards'], topN: number) {
     const first = group[0];
     const tasks = [...new Set(group.map(h => normalized(h.process)).filter(Boolean))];
     if (group.length === 1 && !tasks.length) return first;
-    const situation = tasks.length ? `${first.situation}\n작업  ${tasks.join(' · ')}` : first.situation;
+    const names = tasks.slice(0, 3).join(' · ') + (tasks.length > 3 ? ` 외 ${tasks.length - 3}개` : '');
+    const situation = names ? `${first.situation}\n작업  ${names}` : first.situation;
     const shared = group.every(h => h.measures.length === first.measures.length && h.measures.every((m, i) => m === first.measures[i]));
     // Repeat the label on each measure so it travels with the text across pages.
     const measures = shared ? first.measures : group.flatMap(h =>
