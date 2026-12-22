@@ -48,7 +48,9 @@ describe.each(ids)('%s prompt', id => {
 
   it('limits assumptions, separates the start date and prioritizes a file', () => {
     const rules = text.split('■ 바뀌는 숫자')[0];
-    expect(rules).toContain('해당(적용 시작 2028. 1. 1.)');
+    expect(rules).toContain('해당(과태료 시작 2028. 1. 1.)');
+    expect(rules).toContain('해당(적용 시작 날짜)');
+    expect(rules).toContain('의무가 미뤄졌다고 쓰지 마세요');
     expect(rules).toMatch(/시행일.*법 시행일 그대로/);
     expect(rules).toMatch(/피보험자 수·공사금액.*상시 근로자 수.*「해당 아님」.*「확인 필요 — ○○ 기준 확인」/);
     expect(rules).toMatch(/보험 가입·외국인 고용·도급.*가정하지/);
@@ -146,6 +148,6 @@ it('splits checklist rows per duty and forbids extra columns', () => {
 it('keeps penalty brackets in one row and puts start date in the applicability column', () => {
   const text = buildNewYearAiPrompt('checklist', source);
   expect(text).toMatch(/과태료 구간은 한 행에 모으세요/);
-  expect(text).toMatch(/적용 시작일은 「적용 여부」 칸에/);
+  expect(text).toMatch(/과태료만 나중에 붙으면 「적용 여부」 칸에 「해당\(과태료 시작 날짜\)」/);
   expect(text).not.toMatch(/[.。]「/);
 });

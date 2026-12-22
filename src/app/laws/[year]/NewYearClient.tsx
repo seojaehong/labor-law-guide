@@ -5,13 +5,15 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, ClipboardCopy, FileDown } from 'lucide-react';
 import type { NewYearArea } from '@/content/laws-newyear';
-import { copyRich, ddayLabel, download, fmtDate, todayKST } from '@/lib/laws/format';
+import { BYLINE } from '@/lib/byline';
+import { copyRich, ddayLabel, download, fmtDate, lawGoUrl, promulgationLabel, todayKST } from '@/lib/laws/format';
 import { copyNewYear, newYearDescription, type NewYearCard } from '@/lib/laws/newyear';
 import type { AnnualFont, NewYearDeckModel, NewYearStyle } from '@/lib/office/pptx/newyear';
 import type { TemplatePreview } from '@/lib/office/pptx/newyear-template';
 import TemplatePicker from './TemplatePicker';
 import SubscribeButton from '../SubscribeButton';
 import AiPromptPanel from './AiPromptPanel';
+import FeedbackForm from './FeedbackForm';
 
 const styles = {
   report: '보고서형', toss: '카드형', consulting: '컨설팅형', blue: '공공 보고서형(블루)',
@@ -26,10 +28,14 @@ type Props = {
   checked: string;
   model: NewYearDeckModel;
   areaLabels: Record<NewYearArea, string>;
+  /** 「하위법령 예고 현황」을 확인한 날. 예고가 없는 해면 빈 글자 */
+  prenoticesChecked: string;
+  /** 「바뀌는 숫자」 아래 급여 표 */
+  payroll: ReactNode;
   children: ReactNode;
 };
 
-export default function NewYearClient({ year, checked, model, areaLabels, children }: Props) {
+export default function NewYearClient({ year, checked, model, areaLabels, prenoticesChecked, payroll, children }: Props) {
   const { rates, items } = model;
   const [makingPpt, setMakingPpt] = useState(false);
   const [style, setStyle] = useState<NewYearStyle>('report');
@@ -41,6 +47,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
   const [area, setArea] = useState<string | null>(null);
   const [today, setToday] = useState('');
   const [message, setMessage] = useState('');
+  const [feedbackItem, setFeedbackItem] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -202,6 +209,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
           </div>
         </section>
       )}
+      {payroll}
       <section className="ny-core">
         <div className="ny-row">
           <h2 aria-live="polite">핵심 항목 {visible.length}건</h2>
@@ -279,12 +287,22 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
             </div>
             <h3>{item.title}</h3>
             <p className="mt-1 text-sm leading-relaxed text-[var(--lr-body)]">근거 {item.basisText}</p>
+            <ul className="ny-promul">
+              {item.events.filter(e => e.promulgations.length).map(e => (
+                <li key={e.id}>
+                  <a href={lawGoUrl(e.promulgations[0].mst, e.date)} target="_blank" rel="noreferrer">
+                    {e.law} {promulgationLabel(e)}
+                  </a>
+                </li>
+              ))}
+            </ul>
             <ul className="ny-points">{item.points.map(point => <li key={point}>{point}</li>)}</ul>
             <div className="ny-tasks">
               <p><b>해당:</b> {item.who}</p>
               <p><b>할 일:</b> {item.action}</p>
             </div>
-            {item.pending && <p className="ny-pending"><b>하위법령 확정 전</b> {item.pending}</p>}
+            {item.pending && <p className="ny-pending"><b>하위법령 확정 전</b> {item.pending}
+              {item.prenotice && <> <a href={`#prenotice-${item.prenotice}`}>예고안 보기</a></>}</p>}
             {item.terms?.length ? (
               <dl className="ny-terms">
                 {item.terms.map(([word, plain]) => (
@@ -298,13 +316,18 @@ export default function NewYearClient({ year, checked, model, areaLabels, childr
                   {e.law} · {fmtDate(e.date)}
                 </a>
               ))}
+              <a href="#feedback" onClick={() => setFeedbackItem(item.id)}>틀리거나 빠진 내용 알려 주기</a>
             </div>
           </article>
         ))}
       </section>
       {children}
+      <FeedbackForm year={year} items={items} item={feedbackItem} onItem={setFeedbackItem} />
       <footer className="lr-foot">
-        <p>출처: 국가법령정보센터(법제처) Open API. 법령 검수 전 참고 자료입니다.</p>
+        <p>만든 사람 {BYLINE} · 출처 국가법령정보센터(법제처) Open API</p>
+        <p>핵심 항목 {items.length}건은 {fmtDate(checked.replaceAll('-', ''))}에 법제처 원문과 맞춰 봤습니다.
+          {prenoticesChecked && <> 하위법령 예고 현황은 {fmtDate(prenoticesChecked.replaceAll('-', ''))}에 정부 공고로 확인했습니다.</>}
+          {' '}그 밖의 개정 목록은 자동으로 모은 것이라 따로 맞춰 보지 않았습니다.</p>
         <p>법적 효력은 관보와 <a href="https://www.law.go.kr" target="_blank" rel="noreferrer">국가법령정보센터</a> 원문을 따릅니다. 복사한 글에는 출처와 원문 링크가 붙습니다.</p>
         <div className="ny-row">
           <Link href="/laws">법령 개정 전체 보기 →</Link>

@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { RATES } from '@/content/rates';
 import data from '@/content/law-prenotices.json';
-import type { LawIndex } from '@/lib/laws/format';
+import { promulgationLabel, type LawIndex } from '@/lib/laws/format';
 import { buildNewYear, newYearGuides } from '@/lib/laws/newyear';
 import { longDate, noticeNumbers, prenoticeGuide, PRENOTICE_CAUTION, prenoticesFor, prenoticeStatus, type Prenotice } from '@/lib/laws/prenotices';
 import { extractPptx } from '@/lib/office/pptx/extract';
@@ -36,7 +36,7 @@ describe('확정된 내용으로 만든 표 세 장', () => {
   it('시행일과 숫자를 카드와 장부에서 채운다', () => {
     expect(guides.map(g => g.title)).toEqual(['우리 회사에 해당하는 것', '시기별 할 일', '고칠 규정과 서식']);
     const [who, when, papers] = guides;
-    expect(flat(who.rows[0][1])).toBe('최저임금 10,700원, 국민연금 10%, 고용·산재보험 월 보수 신고(1. 1.), 작업중지 요구(4. 28.)');
+    expect(flat(who.rows[0][1])).toBe('최저임금 10,700원, 국민연금 10%, 고용·산재보험 월 보수 신고(1. 1.), 위험성평가(지금도 의무), 작업중지 요구(4. 28.)');
     expect(when.rows.map(r => flat(r[0]))).toEqual(['1월 첫 급여 전', '1. 8. 전', '3. 15.까지', '4. 28. 전', '6. 10. 전', '7. 1. 전']);
     expect(flat(papers.rows.at(-1)![2])).toBe('1. 8. / 6. 10.');
     expect(JSON.stringify(guides)).not.toMatch(/[{][a-zA-Z-]+[}]/);
@@ -81,7 +81,7 @@ describe('하위법령 예고 현황', () => {
   });
   it('예고안 숫자를 카드와 요율 장부에 쓰지 않는다', () => {
     const cards = JSON.stringify(built.items.map(({ title, points, who, action, pending }) => ({ title, points, who, action, pending }))) + JSON.stringify(guides);
-    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '500억원']) expect(cards, value).not.toContain(value);
+    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '500억원', '1.41', '한 명당 3만원']) expect(cards, value).not.toContain(value);
     for (const key of ['ltcEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion'] as const) expect(RATES[key]).toHaveLength(1);
     expect(JSON.stringify(RATES)).not.toMatch(/139_?000|"value":(4997|10000)\b/);
   });
@@ -91,6 +91,22 @@ describe('하위법령 예고 현황', () => {
     const section = html.slice(html.indexOf('id="prenotices"'), html.indexOf('이 페이지에 싣지 않은 것'));
     expect(section).toContain(PRENOTICE_CAUTION);
     for (const p of items) for (const text of [p.title, p.proposal, noticeNumbers(p), prenoticeStatus(p), p.effective, `확인 ${longDate(p.checked)}`]) expect(section, p.id).toContain(text);
+  });
+  it('카드와 급여 표의 「예고안 보기」는 목록에 있는 항목으로만 간다', async () => {
+    const { default: Page } = await import('@/app/laws/[year]/page');
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ year: '2027' }) }));
+    const targets = [...html.matchAll(/href="#(prenotice-[a-z-]+)"/g)].map(m => m[1]);
+    const wanted = edition.items.filter(i => i.prenotice && items.some(p => p.id === i.prenotice)).length;
+    expect(targets.length).toBeGreaterThanOrEqual(wanted);
+    for (const id of targets) expect(html, id).toContain(`id="${id}"`);
+    for (const item of edition.items) if (item.prenotice) expect(item.pending, item.id).toBeTruthy();
+  });
+  it('카드마다 법령번호와 공포일이 보인다', async () => {
+    const { default: Page } = await import('@/app/laws/[year]/page');
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ year: '2027' }) }));
+    for (const item of built.items) for (const e of item.events) expect(html, item.id).toContain(`${e.law} ${promulgationLabel(e)}`);
+    expect(html).toContain('산업안전보건법 법률 제21374호(2026. 2. 19. 공포)');
+    expect(html).toContain('만든 사람 공인노무사 서재홍');
   });
 });
 

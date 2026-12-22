@@ -1,16 +1,17 @@
 import type { NewYearEdition, NewYearGuideSource, NewYearItem } from '@/content/laws-newyear';
-import { rateOn } from '@/content/rates';
+import { rateOn, staleRateKeys } from '@/content/rates';
 import { citation, headlineOf, type LawEvent, type LawIndex } from './format';
 
 export const newYearDescription = (year: number) =>
   `${year}년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.`;
 
-function formatBasis(item: NewYearItem, events: LawEvent[]): string {
+/** 근거는 카드의 이벤트이거나, 그해 1월 1일 전에 이미 시행된 이벤트여야 한다 */
+function formatBasis(item: NewYearItem, year: number, resolve: (id: string) => LawEvent): string {
   if (!item.basis?.length) throw new Error(item.id + ': missing basis');
   const laws = new Map<string, string[]>();
   for (const { event, articles } of item.basis) {
-    const source = events.find(e => e.id === event);
-    if (!source || !articles.length) throw new Error(item.id + ': invalid basis for ' + event);
+    const source = resolve(event);
+    if ((!item.events.includes(event) && source.date >= `${year}0101`) || !articles.length) throw new Error(item.id + ': invalid basis for ' + event);
     for (const article of articles) {
       if (!source.changes.some(change => change.article === article)) {
         throw new Error(item.id + ': unknown article ' + article + ' in ' + event);
@@ -64,7 +65,7 @@ export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
   const items = edition.items.map(item => {
     const events = item.events.map(within(`${year}0101`, `${year}1231`));
     if (!events.length) throw new Error(`/laws/${year}: no events for ${item.id}`);
-    return { ...item, basisText: formatBasis(item, events), events, date: events[0].date };
+    return { ...item, basisText: formatBasis(item, year, resolve), events, date: events[0].date };
   }).sort(byDate);
   const used = new Set(edition.items.flatMap(i => i.events));
   const inYear = index.events.filter(e => e.date >= `${year}0101` && e.date <= `${year}1231`);
@@ -75,6 +76,32 @@ export function buildNewYear(edition: NewYearEdition, index: LawIndex) {
   const recap = edition.recap.map(within(`${year - 1}0701`, `${year - 1}1231`)).sort(byDate).map(withHeadline);
   const counts = { items: items.length, others: others.length, total: inYear.length };
   return { rates, items, others, recap, counts, warnings };
+}
+
+/** 월 환산 기준 — 주 40시간에 유급 주휴시간을 더한 209시간 */
+const MONTHLY_HOURS = 209;
+
+/** 「1월 급여에 쓸 숫자」 — 그해 값을 확인하지 못한 줄은 전년 값과 함께 「확정 전」으로 둔다 */
+export function newYearPayroll({ year, payroll = [] }: NewYearEdition) {
+  const date = `${year}-01-01`;
+  const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+  const percent = (perMillion: number) => `${perMillion / 10_000}%`;
+  return payroll.map(({ label, key, format, employee, note, prenotice }) => {
+    const rate = key && rateOn(key, date);
+    const settled = !!rate && !staleRateKeys([key], date).length;
+    const before = key && rateOn(key, `${year - 1}-12-31`);
+    const show = (value: number) => format === 'won'
+      ? { total: won(value), employee: `월 ${won(value * MONTHLY_HOURS)} (주 40시간, ${MONTHLY_HOURS}시간)` }
+      : { total: percent(value * 2), employee: percent(value) };
+    const current = settled ? show(rate.value) : null;
+    return {
+      label, note, settled,
+      total: current?.total ?? null,
+      employee: employee ?? current?.employee ?? null,
+      previous: !settled && before ? show(before.value) : null,
+      prenotice: settled ? undefined : prenotice,
+    };
+  });
 }
 
 /** PT 표 한 장(빈칸을 모두 채운 것) */

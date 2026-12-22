@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <main className="layout-reading">
       <h1 className="t-h2" style={{ color: 'var(--color-text-primary)' }}>개인정보처리방침</h1>
-      <p className="mt-4 text-sm text-gray-600">시행일: 2026-12-20</p>
+      <p className="mt-4 text-sm text-gray-600">시행일: 2026-12-23</p>
 
       <div className="mt-8 space-y-4 text-sm leading-7 text-gray-800">
         <p>
@@ -67,6 +67,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>문의(/contact)</strong>: 이름, 연락처, 이메일, 문의 내용. 답변하기 위해 씁니다.
+          </li>
+          <li>
+            <strong>새해 법령 페이지 의견란(/laws/2027)</strong>: 의견 내용, 적은 경우 이메일. 내용을 확인하고 답변하기 위해 쓰며,
+            문의 메일과 같은 메일함에서 같은 기간 보관합니다.
           </li>
           <li>
             <strong>자동 수집</strong>: 접속 IP, 브라우저 정보, 접속 기록. 사이트 운영·보안과 이용 통계에 씁니다.
@@ -156,7 +160,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2 className={h2}>9. 변경</h2>
-        <p>이 방침을 바꾸면 시행일과 함께 이 화면에 알립니다. 이전 방침: 2026-12-17, 2026-11-09, 2026-04-20.</p>
+        <p>이 방침을 바꾸면 시행일과 함께 이 화면에 알립니다. 이전 방침: 2026-12-20, 2026-12-17, 2026-11-09, 2026-04-20.</p>
       </div>
     </main>
   );

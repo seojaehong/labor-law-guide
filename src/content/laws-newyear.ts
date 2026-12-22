@@ -31,6 +31,7 @@ export interface NewYearItem {
   area: NewYearArea;
   /** index.json 이벤트 id(법률ID-시행일). 첫 id 의 시행일이 카드 날짜다 */
   events: string[];
+  /** 근거 조문. 보통 이 카드의 이벤트이고, 이미 시행된 의무를 함께 적을 때만 그해 1월 1일 전의 이벤트를 쓴다 */
   basis: { event: string; articles: string[] }[];
   /** 한 줄 제목 — 무엇이 바뀌나 */
   title: string;
@@ -42,6 +43,8 @@ export interface NewYearItem {
   action: string;
   /** 하위법령 미확정 등 단서. 있으면 화면에 「확정 전」 표시 */
   pending?: string;
+  /** law-prenotices.json 의 항목 id. 「확정 전」 옆에서 그 예고안으로 건너간다. 예고안이 목록에서 빠지면 링크만 사라진다 */
+  prenotice?: string;
   /** 낱말 풀이 [낱말, 쉬운 뜻] — 낱말은 이 카드 글에 실제로 나와야 한다. 원문 문장은 고치지 않고 뜻만 덧붙인다 */
   terms?: [string, string][];
 }
@@ -59,11 +62,26 @@ export interface NewYearGuideSource {
   note?: string;
 }
 
+/** 「1월 급여에 쓸 숫자」 표 한 줄. 숫자는 장부에서 읽고, 장부가 그해 값을 확인하지 못했으면 화면이 「확정 전」으로 적는다 */
+export interface NewYearPayrollRow {
+  label: string;
+  /** 장부 키. 회사마다 요율이 달라 한 값으로 적을 수 없으면 비운다 */
+  key?: RateKey;
+  format: 'won' | 'perMillion';
+  /** 근로자 몫 칸에 숫자 대신 적을 말 */
+  employee?: string;
+  note?: string;
+  /** 확정 전일 때 건너갈 law-prenotices.json 항목 id */
+  prenotice?: string;
+}
+
 export interface NewYearEdition {
   year: number;
   /** 이 판을 사람이 원문과 맞춰 본 날(YYYY-MM-DD) */
   checked: string;
   rates: NewYearRate[];
+  /** 「바뀌는 숫자」 아래 급여 표 */
+  payroll?: NewYearPayrollRow[];
   items: NewYearItem[];
   /** 「지난 하반기 다시 보기」에 올릴 이벤트 id(전해 7.1.~12.31. 시행분 중 고른 것) */
   recap: string[];
@@ -81,22 +99,32 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
       { key: 'minWageHourly', label: '최저임금(시간급)', format: 'won', note: '2027년 1월 1일부터 12월 31일까지 적용' },
       { key: 'npsEmployeePerMillion', label: '국민연금 보험료율', format: 'perMillionToPercentTotal', note: '국민연금법 부칙에 따른 단계 인상. 사업장가입자는 사용자와 근로자가 절반씩 부담하고, 2033년까지 해마다 0.5%포인트씩 오릅니다' },
     ],
+    payroll: [
+      { label: '최저임금(시간급)', key: 'minWageHourly', format: 'won' },
+      { label: '국민연금', key: 'npsEmployeePerMillion', format: 'perMillion' },
+      { label: '건강보험', key: 'healthEmployeePerMillion', format: 'perMillion', note: '2026년과 같습니다' },
+      { label: '장기요양보험', key: 'ltcEmployeePerMillion', format: 'perMillion', note: '소득에 대한 비율입니다. 급여에서는 건강보험료에 비율을 곱해 뗍니다', prenotice: 'ltc-rate' },
+      { label: '고용보험(실업급여)', key: 'employmentEmployeePerMillion', format: 'perMillion', prenotice: 'employment-rate' },
+      { label: '산재보험', format: 'perMillion', employee: '없음(회사가 모두 부담)', note: '업종마다 다릅니다', prenotice: 'sanjae-rate' },
+    ],
     items: [
       {
         id: 'risk-assessment-fine',
         area: 'safety',
         events: ['001766-20270101', '003786-20270101'],
         basis: [
+          { event: '001766-20260601', articles: ['제36조'] },
           { event: '001766-20270101', articles: ['제175조'] },
           { event: '003786-20270101', articles: ['별표 35'] },
         ],
-        title: '위험성평가 의무를 어기면 과태료가 붙습니다',
+        title: '위험성평가는 지금도 의무이고, 과태료가 새로 붙습니다',
         points: [
+          '위험성평가는 회사 규모와 관계없이 지금도 해야 합니다. 과태료만 상시 50명 이상 사업장(건설업은 공사금액 50억원 이상)은 2027. 1. 1.부터, 그 미만은 2028. 1. 1.부터 붙습니다.',
           '위험성평가를 하지 않으면 1천만원 이하, 근로자를 참여시키지 않거나 근로자대표가 요구했는데 참여시키지 않은 경우, 평가 관련 사항을 근로자에게 알리지 않은 경우는 500만원 이하의 과태료 대상입니다.',
           '위험성평가 결과를 기록·보존하지 않으면 300만원 이하의 과태료 대상입니다.',
-          '상시 50명 이상 사업장(건설업은 공사금액 50억원 이상)은 2027. 1. 1.부터, 그 미만은 2028. 1. 1.부터 적용됩니다.',
+          '근로자대표가 요구하면 참여시키는 의무와 평가 내용을 근로자에게 알리는 의무는 2026. 6. 1. 이후 실시하는 위험성평가부터 적용됩니다.',
         ],
-        who: '모든 사업주(규모에 따라 적용 시작일이 다름)',
+        who: '모든 사업주(의무는 지금도 모두, 과태료는 규모에 따라 시작일이 다름)',
         action: '위험성평가 실시 기록, 근로자 참여 증빙, 결과를 알린 기록을 평가 때마다 남겨 두세요.',
       },
       {
@@ -113,6 +141,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '대통령령으로 정하는 업종·규모의 사업을 도급하는 도급인과 그 수급인',
         action: '2027년에 맺는 도급계약서에 임금비용 구분·매월 지급 조항을 넣을 수 있게 계약 양식을 준비하세요.',
         pending: '대상 업종·금액 규모·기간은 대통령령으로 정합니다.',
+        prenotice: 'contract-wage-split',
         terms: [['도급인', '일을 다른 업체에 맡기는 쪽(흔히 원청)'], ['수급인', '일을 맡아서 하는 업체(흔히 하청)']],
       },
       {
@@ -130,6 +159,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '고용보험·산재보험에 가입한 사업주',
         action: '급여 마감 일정에 매월 신고를 넣고, 2026년 보수총액 신고(3. 15.)도 일정에 올려 두세요.',
         pending: '신고 방법과 소득자료로 갈음하는 근로자 범위는 대통령령으로 정합니다.',
+        prenotice: 'monthly-wage-report',
         terms: [['노무제공자', '근로자는 아니지만 직접 일을 해 주고 대가를 받는 사람(보험설계사·택배기사 등)']],
       },
       {
@@ -147,6 +177,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '단시간·저소득 근로자를 쓰는 사업주',
         action: '단시간 근로자의 취득 신고 기준을 시행령 확정 뒤 다시 확인하세요.',
         pending: '소득 기준 금액은 대통령령으로 정합니다.',
+        prenotice: 'employment-income',
       },
       {
         id: 'foreign-worker-safety-training',
@@ -162,6 +193,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '외국인근로자를 채용하는 사업주',
         action: '외국인 채용 절차에 교육 이수 확인 단계를 넣으세요.',
         pending: '교육 시간·내용·방법은 고용노동부령으로 정합니다.',
+        prenotice: 'foreign-worker-training',
       },
       {
         id: 'construction-e-card',
@@ -191,6 +223,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '모든 사업장',
         action: '안전 관련 내부 신고 창구와 처리 기록을 정비하세요.',
         pending: '포상금 지급 기준·대상·절차는 대통령령으로 정합니다.',
+        prenotice: 'safety-report-reward',
       },
       {
         id: 'work-stop-right',
@@ -261,13 +294,14 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         ],
         title: '연차를 나눠 쓰겠다고 청구하면 주어야 합니다',
         points: [
-          '근로자가 대통령령으로 정하는 시간 단위·일수 범위에서 연차를 나눠 청구하면 사용자는 주어야 합니다.',
-          '나눠 쓰겠다는 청구를 거부하면 2년 이하의 징역 또는 2천만원 이하의 벌금, 연차를 이유로 불리하게 처우하면 500만원 이하의 벌금 대상입니다.',
-          '가사근로자에게는 시간 단위 분할 청구 조항을 적용하지 않습니다.',
+          '근로자가 대통령령으로 정하는 단위와 일수 범위에서 연차를 나눠 청구하면 사용자는 주어야 합니다. 다만 사업 운영에 막대한 지장이 있으면 그 시기를 바꿀 수 있습니다.',
+          '나눠 쓰겠다는 청구를 법에 어긋나게 거부하면 2년 이하의 징역 또는 2천만원 이하의 벌금, 연차를 이유로 불리하게 처우하면 500만원 이하의 벌금 대상입니다.',
+          '가사근로자에게는 연차를 나눠 청구하는 이 조항을 적용하지 않습니다.',
         ],
-        who: '연차휴가가 적용되는 사업장',
+        who: '상시 5명 이상 사업장',
         action: '나눠 쓰는 연차의 신청 절차를 취업규칙 초안에 잡아 두고, 시행령이 공포되면 단위와 일수를 확정하세요.',
         pending: '나눠 쓰는 단위와 일수는 대통령령으로 정합니다. 시행령은 아직 공포되지 않았습니다.',
+        prenotice: 'annual-leave-split',
       },
       {
         id: 'foreign-worker-housing',
@@ -309,6 +343,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         who: '산재를 당한 사회취약계층 근로자',
         action: '산재 신청 안내문에 공단 대리 지원 제도를 함께 알리세요.',
         pending: '지원 요건·대상·범위는 고용노동부령으로 정합니다.',
+        prenotice: 'sanjae-legal-aid',
       },
     ],
     recap: [
@@ -334,9 +369,9 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         head: ['우리 회사가', '먼저 볼 것'],
         ratio: [36, 64],
         rows: [
-          ['직원이 한 명이라도 있으면', '최저임금 {minWageHourly}, 국민연금 {npsEmployeePerMillion}, 고용·산재보험 월 보수 신고({monthly-wage-report}), 작업중지 요구({work-stop-right})'],
+          ['직원이 한 명이라도 있으면', '최저임금 {minWageHourly}, 국민연금 {npsEmployeePerMillion}, 고용·산재보험 월 보수 신고({monthly-wage-report}), 위험성평가(지금도 의무), 작업중지 요구({work-stop-right})'],
           ['5명 이상이면', '연차 나눠 쓰기({annual-leave-hourly})'],
-          ['50명 이상이면(건설업은 공사금액 50억원 이상)', '위험성평가 과태료({risk-assessment-fine})'],
+          ['50명 이상이면(건설업은 공사금액 50억원 이상)', '위험성평가 과태료({risk-assessment-fine}). 50명 미만은 과태료만 2028. 1. 1.부터입니다'],
           ['장애인 고용의무가 있으면(50명 이상)', '의무고용률 3.3%({disability-quota}). 부담금은 100명 이상부터 냅니다'],
           ['고용보험 피보험자가 평균 500명 이상이면', '재취업지원서비스({reemployment-service})'],
           ['짧게 일하는 직원이 있으면', '고용보험 소득 기준({employment-insurance-income})'],
@@ -380,7 +415,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
       },
     ],
     notIncluded: [
-      '최저임금(고시)과 국민연금 보험료율(법률 부칙의 단계 인상)은 위 「바뀌는 숫자」에만 보여 드립니다. 그 밖의 고시 숫자는 싣지 않았습니다.',
+      '급여 숫자는 「바뀌는 숫자」와 웹 페이지의 「1월 급여에 쓸 숫자」 표에 있는 것만 보여 드립니다. 국민연금 기준소득월액과 건강보험료의 상한·하한, 회사만 내는 고용안정·직업능력개발 보험료율은 싣지 않았습니다.',
       '행정규칙·고시(예: 사업장 위험성평가에 관한 지침), 출입국 체류자격 기준, 고용보험 지원금 운영 기준은 이 페이지의 수집 범위가 아닙니다.',
       '국회에서 심사 중인 법률안은 공포 전이라 싣지 않았습니다.',
       '하위법령 입법예고안의 금액과 기준은 확정 전이라 본문과 계산기에 쓰지 않고 「하위법령 예고 현황」에 따로 모았습니다.',
