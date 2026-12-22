@@ -89,6 +89,10 @@ export interface NewYearEdition {
   recap: string[];
   /** 「한눈에 보기」 다음에 싣는 PT 표 */
   guides?: NewYearGuideSource[];
+  /** PT 「한 장 요약」에 올릴 카드 id(중요한 순서). 문장은 카드에서 읽는다 */
+  brief?: string[];
+  /** PT 에만 싣는 표 — 공공기관과 대기업이 따로 볼 것 */
+  institution?: NewYearGuideSource;
   /** 이 판에 싣지 않은 것과 이유 */
   notIncluded: string[];
 }
@@ -105,7 +109,7 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
       { label: '최저임금(시간급)', key: 'minWageHourly', format: 'won', employee: '해당 없음' },
       { label: '국민연금', key: 'npsEmployeePerMillion', format: 'perMillion' },
       { label: '건강보험', key: 'healthEmployeePerMillion', format: 'perMillion', note: '2026년과 같습니다' },
-      { label: '장기요양보험', key: 'ltcEmployeePerMillion', format: 'perMillion', ofHealth: 'ltcToHealthPerMillion', note: '소득에 대한 비율입니다. 급여에서 뗄 때는 근로자 건강보험료에 「건강보험료의 ○%」로 적힌 비율을 곱합니다', prenotice: 'ltc-rate' },
+      { label: '장기요양보험', key: 'ltcEmployeePerMillion', format: 'perMillion', ofHealth: 'ltcToHealthPerMillion', note: '소득에 대한 비율입니다. 급여에서는 근로자 건강보험료에 괄호 안의 비율을 곱해 뗍니다', prenotice: 'ltc-rate' },
       { label: '고용보험(실업급여)', key: 'employmentEmployeePerMillion', format: 'perMillion', prenotice: 'employment-rate' },
       { label: '산재보험', format: 'perMillion', employee: '없음(회사가 모두 부담)', note: '업종마다 다릅니다', prenotice: 'sanjae-rate' },
     ],
@@ -422,6 +426,27 @@ export const NEW_YEAR_EDITIONS: NewYearEdition[] = [
         note: '대상과 금액을 시행령으로 정하는 항목은 공포를 확인한 뒤 문서에 적으세요.',
       },
     ],
+    brief: ['risk-assessment-fine', 'monthly-wage-report', 'contract-wage-split', 'work-stop-right', 'annual-leave-hourly'],
+    // 원문 확인 2026-12-22(국가법령정보센터):
+    //  장애인고용촉진 및 직업재활법 제27조제1항제3호·제28조의2제3호·제79조제1항제3호 — 2024년 이후 1천분의 38. 2027년에 바뀌는 것은 시행령 제25조(민간 사업주)뿐이다.
+    //  산업안전보건법 제10조의2제1항·제175조제4항제1호의2(2026. 8. 1. 시행), 시행령 제12조의2제1항(500명·1천200억원), 시행규칙 제8조의2제1항(매년 4월 30일까지, 대표자 확인).
+    //  근로기준법 제44조의4제1항제1호~제5호·제4항, 부칙(제21533호) 제2조 — 시행 뒤 맺는 도급계약부터.
+    //  약칭(장애인고용법, 고령자고용법)은 국가법령정보센터의 약칭이다. 재취업지원서비스는 카드 reemployment-service 와 같은 조문이다.
+    institution: {
+      id: 'institution',
+      title: '공공기관과 대기업이 따로 볼 것',
+      lead: '기관의 종류와 규모 때문에 기준이 다르거나 더 해야 하는 일입니다.',
+      head: ['누가', '무엇을', '언제', '근거 조문'],
+      ratio: [27, 38, 13, 22],
+      rows: [
+        ['공공기관, 지방공사·공단, 출자·출연기관', '장애인 의무고용률은 3.8%입니다. 2027년에 오르는 3.3%는 민간 사업주의 비율입니다.', '지금도 적용', '장애인고용법 제28조의2'],
+        ['국가, 지방자치단체', '공무원 정원의 3.8% 이상, 공무원이 아닌 근로자가 상시 50명 이상이면 그 근로자의 3.8% 이상을 장애인으로 고용합니다.', '지금도 적용', '장애인고용법 제27조·제79조'],
+        ['공공기관, 지방공사·공단, 상시 500명 이상 사업주(건설업은 연 1,200억원 이상)', '안전보건 현황을 공시합니다. 공시하지 않으면 1천만원 이하의 과태료 대상입니다.', '매년 4. 30.까지', '산업안전보건법 제10조의2·제175조, 시행령 제12조의2'],
+        ['국가, 지방자치단체, 공공기관, 지방공기업, 출자·출연기관 등 도급인', '임금비용을 구분해 매월 지급하고, 수급인이 전월 임금을 지급했는지 확인합니다.', '{contract-wage-split} 이후 계약', '근로기준법 제44조의4'],
+        ['고용보험 피보험자가 평균 500명 이상인 사업주', '이직 예정자에게 재취업지원서비스를 제공합니다.', '{reemployment-service}', '고령자고용법 시행령 제14조의2'],
+      ],
+      note: '임금비용 구분지급의 대상 업종, 금액, 기간은 대통령령이 공포된 뒤 확인하세요.',
+    },
     notIncluded: [
       '급여 숫자는 「바뀌는 숫자」와 웹 페이지의 「1월 급여에 쓸 숫자」 표에 있는 것만 보여 드립니다. 국민연금 기준소득월액과 건강보험료의 상한·하한, 회사만 내는 고용안정·직업능력개발 보험료율은 싣지 않았습니다.',
       '행정규칙·고시(예: 사업장 위험성평가에 관한 지침), 출입국 체류자격 기준, 고용보험 지원금 운영 기준은 이 페이지의 수집 범위가 아닙니다.',

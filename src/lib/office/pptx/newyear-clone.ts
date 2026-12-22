@@ -6,7 +6,7 @@ import { SITE_URL } from '../../constants';
 import { citation, fmtDate, lawGoUrl } from '../../laws/format';
 import { wrapLines } from './design/b3-geometry';
 import { takeLines } from './design/lists';
-import { DECK_FONT, embedFonts, rateDelta, type NewYearDeckModel, type NewYearOptions } from './newyear';
+import { DECK_FONT, deckGuides, embedFonts, rateDelta, type NewYearDeckModel, type NewYearOptions } from './newyear';
 import { textUnits } from './text-units';
 import { assemble, type ClonePage } from './template/clone';
 import { child, validateXml } from './template/package';
@@ -261,11 +261,11 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
 
   function guideSection({ title, lead, rows, head, note }: NonNullable<NewYearDeckModel['prenotices']>, marker: string) {
     section(title, lead, [
-      ...rows.map(([label, ...rest]) => ({ label, value: rest.map((value, i) => i ? head[i + 1] + ': ' + value.replace(/\n/g, ' · ') : value).join('\n'), size: 13 })),
+      ...rows.map(([label, ...rest]) => ({ label, value: rest.map((value, i) => i && value ? head[i + 1] + ': ' + value.replace(/\n/g, ' · ') : value).filter(Boolean).join('\n'), size: 13 })),
       ...(note ? [{ label: '확인', value: note, size: 13 }] : []),
     ], marker);
   }
-  model.guides?.forEach(guide => guideSection(guide, 'Ⅰ'));
+  deckGuides(model).forEach(guide => guideSection(guide, 'Ⅰ'));
 
   let multi = 0;
   model.items.forEach((item, i) => {

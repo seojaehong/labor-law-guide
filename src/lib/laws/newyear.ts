@@ -115,7 +115,39 @@ export function newYearPayroll({ year, payroll = [] }: NewYearEdition) {
 export type NewYearGuide = NewYearGuideSource;
 
 /** 표 칸의 {카드 id}·{장부 키} 를 시행일과 숫자로 채운다. 모르는 이름이면 멈춘다 — 날짜가 빠진 표를 내보내지 않는다 */
-export function newYearGuides(edition: NewYearEdition, { items, rates }: Pick<NewYearModel, 'rates'> & { items: { id: string; date: string }[] }): NewYearGuide[] {
+export function newYearGuides(edition: NewYearEdition, source: GuideInput): NewYearGuide[] {
+  return fillGuides(edition, edition.guides ?? [], source);
+}
+
+/** PT 에만 싣는 「공공기관과 대기업이 따로 볼 것」 */
+export function institutionGuide(edition: NewYearEdition, source: GuideInput): NewYearGuide | undefined {
+  return edition.institution && fillGuides(edition, [edition.institution], source)[0];
+}
+
+/** 화면의 「1월 급여에 쓸 숫자」를 PT 표로 옮긴다. 확정 전인 줄은 예고안 숫자 대신 전년 값을 적는다 */
+export function payrollGuide(edition: NewYearEdition): NewYearGuide | undefined {
+  const rows = newYearPayroll(edition);
+  if (!rows.length) return undefined;
+  const { year } = edition;
+  return {
+    id: 'payroll',
+    title: `${year}년 1월 급여에 쓸 숫자`,
+    lead: '회사와 근로자가 함께 내는 보험료율은 두 몫을 더한 값입니다.',
+    head: ['항목', `${year}년 값`, '근로자 몫', '알아둘 것'],
+    ratio: [19, 35, 19, 27],
+    rows: rows.map(({ label, note, settled, total, monthly, employee, multiplier, previous }) => [
+      label,
+      settled ? [total, monthly].filter(Boolean).join('\n') : ['확정 전', previous && `${year - 1}년 ${previous.total}`].filter(Boolean).join('\n'),
+      (employee ?? (previous ? `확정 전\n${year - 1}년 ${previous.employee}` : '확정 전')) + (multiplier ? `\n(${multiplier})` : ''),
+      note ?? '',
+    ]),
+    note: '확정 전인 요율은 공포나 고시를 확인한 뒤 급여에 쓰세요. 예고안은 「하위법령 예고 현황」에 있습니다.',
+  };
+}
+
+type GuideInput = Pick<NewYearModel, 'rates'> & { items: { id: string; date: string }[] };
+
+function fillGuides(edition: NewYearEdition, guides: NewYearGuideSource[], { items, rates }: GuideInput): NewYearGuide[] {
   // 월과 일 사이는 줄이 갈라지지 않는 빈칸(U+00A0)
   const values = new Map(items.map(({ id, date }) => [id, `${Number(date.slice(4, 6))}.\u00a0${Number(date.slice(6))}.`]));
   for (const { key, label } of edition.rates) {
@@ -127,7 +159,7 @@ export function newYearGuides(edition: NewYearEdition, { items, rates }: Pick<Ne
     if (!value) throw new Error(`/laws/${edition.year}: unknown guide value ${name}`);
     return value;
   });
-  return (edition.guides ?? []).map(guide => {
+  return guides.map(guide => {
     if (guide.ratio.length !== guide.head.length || guide.rows.some(row => row.length !== guide.head.length)) {
       throw new Error(`/laws/${edition.year}: guide ${guide.id} columns do not match`);
     }

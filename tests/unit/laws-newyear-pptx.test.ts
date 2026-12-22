@@ -40,7 +40,7 @@ describe('2027 annual deck', () => {
   it('defaults to report and preserves the former layout for the company fallback', async () => {
     const explicit = await makeNewYearPptx(model, { ...opts, style: 'report' });
     expect(Buffer.from(deck.bytes).equals(explicit.bytes)).toBe(true);
-    expect(deck.slides).toHaveLength(29);
+    expect(deck.slides).toHaveLength(30);
     const fallback = await makeCompanyDeck(model, opts);
     expect(createHash('sha256').update(fallback.bytes).digest('hex')).toBe(
       'de4c5df8db5e46c7e31753a78504e2bc4dd7518c9c80a4f19fddbbfdc74f2319',
@@ -71,7 +71,7 @@ describe('2027 annual deck', () => {
       const result = await makeNewYearPptx({ ...model, items: [{ ...card, action }] }, opts);
       const texts = await readPages(result.bytes);
       const page = texts[result.slides.findIndex(slide => slide.kind === 'item')];
-      expect(page.split('할 일\n')[1]).toBe(action.length === 1 ? steps[0] : '1. ' + steps[0] + ' 2. ' + steps[1]);
+      expect(page.split('할 일\n')[1].replace(/\s+/g, ' ')).toContain(action.length === 1 ? steps[0] : '1. ' + steps[0] + ' 2. ' + steps[1]);
     }
   });
 
@@ -121,10 +121,14 @@ describe('2027 annual deck', () => {
       const normalized = (s: string) => s.replace(/낱말 풀이\n/g, '낱말 풀이: ').replace(/\s+/g, ' ');
       const byKind = (kind: string) => normalized(texts.filter((_, i) => result.slides[i].kind === kind).join('\n'));
       const xml = (n: number) => zip.file(`ppt/slides/slide${n}.xml`)!.async('string');
-      expect(await xml(3)).toContain({ report: 'chevron', toss: '언제부터', consulting: 'So what', blue: '<a:gradFill>' }[style]);
-      expect(await xml(10)).toContain({ report: '적용 대상', toss: '얼마인가요?', consulting: '0A2342', blue: '무엇이 바뀌나' }[style]);
+      const first = (kind: string) => result.slides.find(s => s.kind === kind)!.index;
+      const fine = model.items.find(item => item.id === 'risk-assessment-fine')!;
+      const fineAt = result.slides.find(s => s.title === fine.title)!.index;
+      const overviewAt = first('overview');
+      expect(await xml(overviewAt)).toContain({ report: 'chevron', toss: '언제부터', consulting: '먼저 할 일', blue: '<a:gradFill>' }[style]);
+      expect(await xml(fineAt)).toContain({ report: '적용 대상', toss: '얼마인가요?', consulting: '0A2342', blue: '무엇이 바뀌나' }[style]);
       if (style === 'blue') {
-        for (const n of [1, 29]) {
+        for (const n of [1, result.slides.length]) {
           const dots = (await xml(n)).match(/<a:prstGeom prst="ellipse".*?<\/a:solidFill>/g) ?? [];
           expect(dots).toHaveLength(15);
           expect(dots.filter(dot => dot.includes('1E3A6E'))).toHaveLength(model.items.filter(i => i.date.startsWith('202701')).length);
@@ -135,9 +139,8 @@ describe('2027 annual deck', () => {
         }
         expect(links.join('')).not.toMatch(/\/image"[^>]+TargetMode="External"/);
       }
-      const fine = model.items.find(item => item.id === 'risk-assessment-fine')!;
-      expect(await xml(10)).toContain('<a:t>' + (style === 'blue' ? '✓ ' : '') + fine.action + '</a:t>');
-      if (style !== 'consulting') expect(await xml(3)).toContain('2/2에서 자세히');
+      expect(await xml(fineAt)).toContain('<a:t>' + fine.action + '</a:t>');
+      if (style !== 'consulting') expect(await xml(overviewAt)).toContain('2/2에서 자세히');
       expect(zip.file(/^ppt\/media\/.+\.svg$/).length).toBeGreaterThan(5);
       const chars = new Set<string>(JSON.parse(readFileSync(`${dir}/characters.json`, 'utf8')));
       expect([...new Set(texts.join(''))].filter(ch => ch !== '\n' && !chars.has(ch))).toEqual([]);
@@ -148,25 +151,27 @@ describe('2027 annual deck', () => {
         if (index > 1) expect(Math.max(...sizes)).toBeGreaterThanOrEqual(2400);
         expect(body).toContain(`typeface="${family}"`);
         expect(body).not.toContain('typeface="Pretendard"');
-        expect(body).not.toMatch(/wrap="none"|<a:(?:normAutofit|spAutoFit)\b/);
+        // 글을 고치면 줄이 저절로 다시 나뉘어야 한다. 표지 제목만 보기 좋게 문단을 나눈다.
+        expect(body).not.toMatch(/wrap="none"|<a:spAutoFit\b|<a:br\b/);
+        expect(body).toContain('type="title"');
+        if (index > 1) for (const ph of ['ftr', 'sldNum']) if (ph === 'sldNum' || !(style === 'blue' && index === result.slides.length)) expect(body, `${index} ${ph}`).toContain(`type="${ph}"`);
         for (const [shape] of body.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)) {
           if (!shape.includes('<a:t>')) continue;
           const [, x, y, w, h] = shape.match(/<a:off x="(-?\d+)" y="(-?\d+)"\s*\/><a:ext cx="(\d+)" cy="(\d+)"/)!.map(Number);
           expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
           expect(x + w).toBeLessThanOrEqual(13.33 * 914400);
           expect(y + h).toBeLessThanOrEqual(7.5 * 914400);
-          if (index === 3 && y > 0.6 * 914400 && y < 7 * 914400) {
+          if (index === overviewAt && y > 0.6 * 914400 && y < 7 * 914400) {
             expect(Number(shape.match(/\bsz="(\d+)"/)![1])).toBeGreaterThanOrEqual(1200);
           }
         }
       }
-      expect(await xml(6)).toContain('<a:br/>');
       for (const item of model.items) {
         const n = result.slides.find(s => s.kind === 'item' && s.title === item.title)!.index;
         const content = normalized(texts[n - 1]);
         expect(texts[n - 1]).toContain(item.basisText);
         const rels = await zip.file(`ppt/slides/_rels/slide${n}.xml.rels`)!.async('string');
-        expect(byKind('divider')).toContain(item.action);
+        expect(byKind('checklist')).toContain(item.action);
         expect(byKind('overview')).toContain(item.title);
         for (const value of [item.title, fmtDate(item.date), NEW_YEAR_AREA_LABEL[item.area], ...item.points, item.action,
           item.who, item.pending, item.terms?.length && termsLine(item.terms)]) {
@@ -251,7 +256,7 @@ describe('2027 annual deck', () => {
       expect(body).toMatch(/<a:srgbClr val="FFFFFF"\/><\/a:solidFill>[^<]*(?:<a:(?:latin|ea|cs) [^>]*\/>)*<\/a:rPr><a:t>[^<]* 시행<\/a:t>/);
     }
     const texts = await readPages(result.bytes);
-    const overview = texts.slice(2, 4);
+    const overview = company ? texts.slice(2, 4) : texts.slice(4, 6);
     expect(overview).toHaveLength(2);
     for (const page of overview) expect(model.items.filter(item => page.includes(item.title)).length).toBeGreaterThan(1);
     const chars = new Set<string>(JSON.parse(readFileSync('public/fonts/deck/characters.json', 'utf8')));
@@ -315,44 +320,33 @@ describe('2027 annual deck', () => {
     const count = (kind: string) => kinds.filter(k => k === kind).length;
     for (const kind of ['overview', 'others', 'recap']) expect(count(kind)).toBeGreaterThanOrEqual(1);
     expect(count('item')).toBeGreaterThanOrEqual(15);
-    expect(kinds.join(' ')).toMatch(/^cover rates (overview )+(divider (item )+)+(others )+(recap )+closing$/);
-    expect(pages).toHaveLength(3 + count('overview') + count('divider') + count('item') + count('others') + count('recap'));
+    expect(kinds.join(' ')).toMatch(/^cover summary contents rates (overview )+(checklist )+(item )+(others )+(recap )+closing$/);
+    expect(pages).toHaveLength(5 + count('overview') + count('checklist') + count('item') + count('others') + count('recap'));
     expect(deck.slides.map(s => s.index)).toEqual(pages.map((_, i) => i + 1));
     expect(deck.warnings).toEqual([]);
   });
 
-  it.each(['report', 'toss', 'consulting', 'blue'] as const)('starts each %s checklist at the top with one editable row per item', async style => {
+  it.each(['report', 'toss', 'consulting', 'blue'] as const)('lists every task once in the %s checklist with blank owner and due-date cells', async style => {
     const result = await makeNewYearPptx(model, { ...opts, style });
     const zip = await JSZip.loadAsync(result.bytes);
     const { slides } = await extractPptx(result.bytes);
-    const sizes = new Set<string>();
-    for (const { index, area } of result.slides.filter(s => s.kind === 'divider')) {
-      const items = model.items.filter(item => item.area === area);
-      const shapes = slides[index - 1].shapes;
-      const tables = shapes.flatMap(shape => shape.table ? [shape.table] : []);
+    const rows: string[][] = [];
+    for (const { index } of result.slides.filter(s => s.kind === 'checklist')) {
+      const tables = slides[index - 1].shapes.flatMap(shape => shape.table ? [shape.table] : []);
       expect(tables).toHaveLength(1);
-      expect(tables[0].map(([check, task, date, basis]) => [check, task, date, basis.replaceAll('\n', ' ')])).toEqual([
-        ['확인', '할 일', '시행일', '근거 조문'],
-        ...items.map(item => ['□', item.title + '\n' + item.action, fmtDate(item.date), item.basisText]),
-      ]);
+      expect(tables[0][0]).toEqual(['확인', '할 일', '시행일', '담당자', '완료일', '근거 조문']);
+      rows.push(...tables[0].slice(1));
       const xml = await zip.file(`ppt/slides/slide${index}.xml`)!.async('string');
       const frame = xml.match(/<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>/)![0];
-      expect(Number(frame.match(/<a:off x="\d+" y="(\d+)"/)![1])).toBeLessThanOrEqual(2.1 * 914400);
-      const rows = [...frame.matchAll(/<a:tr h="(\d+)">([\s\S]*?)<\/a:tr>/g)];
-      const headers = [...rows[0][2].matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)];
-      expect(headers).toHaveLength(4);
-      expect(Math.min(...headers.map(m => Number(m[1])))).toBeGreaterThanOrEqual(1200);
-      for (const [, , row] of rows.slice(1)) {
-        expect(row.match(/<a:tcPr [^>]*anchor="t"/g)).toHaveLength(4);
-        const [, title, action, date, basis] = [...row.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(m => m[1]);
-        expect(Number(title)).toBeLessThan(Number(action));
-        for (const size of [action, date, basis]) sizes.add(size);
-      }
-      if (items.length > 2) expect(new Set(rows.slice(1).map(r => r[1])).size).toBeGreaterThan(1);
-      if (items.length <= 2) expect(shapes.map(s => s.text)).toEqual(expect.arrayContaining(['담당자', '완료일']));
+      const [, y, h] = frame.match(/<a:off x="\d+" y="(\d+)"\s*\/><a:ext cx="\d+" cy="(\d+)"/)!.map(Number);
+      expect(y).toBeLessThanOrEqual(2.1 * 914400);
+      expect(y + h).toBeLessThanOrEqual(6.87 * 914400);
+      expect(Math.min(...[...frame.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)].map(m => Number(m[1])))).toBeGreaterThanOrEqual(1200);
     }
-    expect(sizes.size).toBe(1);
-    expect(['1300', '1400']).toContain([...sizes][0]);
+    const areas = Object.keys(NEW_YEAR_AREA_LABEL) as (keyof typeof NEW_YEAR_AREA_LABEL)[];
+    expect(rows.filter(([check]) => check === '□').map(row => row.map(cell => cell.replaceAll('\n', ' ')))).toEqual(
+      areas.flatMap(area => model.items.filter(item => item.area === area))
+        .map(item => ['□', `${item.title} ${item.action}`, fmtDate(item.date), '', '', item.basisText]));
   });
 
   it('continues oversized tasks without losing words or adding another checkbox', async () => {
@@ -360,31 +354,55 @@ describe('2027 annual deck', () => {
     const action = Array.from({ length: 45 }, (_, i) => `${i + 1} ${item.action}`).join(' ');
     const result = await makeNewYearPptx({ ...model, items: [{ ...item, action }] }, opts);
     const { slides } = await extractPptx(result.bytes);
-    const rows = result.slides.filter(s => s.kind === 'divider').flatMap(({ index }) =>
-      slides[index - 1].shapes.flatMap(s => s.table?.slice(1) ?? []));
+    const rows = result.slides.filter(s => s.kind === 'checklist').flatMap(({ index }) =>
+      slides[index - 1].shapes.flatMap(s => s.table?.slice(1) ?? [])).filter(([check]) => check === '□' || check === '→');
     expect(rows.length).toBeGreaterThan(1);
     expect(rows.filter(([check]) => check === '□')).toHaveLength(1);
     expect(rows.map(([, task]) => task.slice(item.title.length).trim()).join(' ')).toBe(action);
   });
 
-  it('groups cards in area order, preserving the dates and order inside each area', () => {
+  it('groups cards in area order and lists each group in the contents with its real page number', async () => {
     const areas = Object.entries(NEW_YEAR_AREA_LABEL).filter(([area]) => model.items.some(i => i.area === area));
-    const dividers = deck.slides.filter(s => s.kind === 'divider');
-    expect(dividers).toHaveLength(areas.length);
-    areas.forEach(([area, label], i) => {
-      const items = model.items.filter(item => item.area === area);
-      const divider = dividers[i];
-      expect(divider.area).toBe(area);
-      for (const token of [String(i + 1).padStart(2, '0'), label, `${items.length}건`]) {
-        expect(pages[divider.index - 1]).toContain(token);
-      }
-      const cards = deck.slides.slice(divider.index, dividers[i + 1]?.index).filter(s => s.kind === 'item');
-      expect(cards.map(c => c.title)).toEqual(items.map(item => item.title));
-      for (const card of cards) {
-        expect(card.area).toBe(area);
-        expect(pages[card.index - 1]).toContain(label);
-      }
+    const cards = deck.slides.filter(s => s.kind === 'item');
+    expect(cards.map(card => card.title)).toEqual(areas.flatMap(([area]) => model.items.filter(i => i.area === area).map(i => i.title)));
+    const contents = pages[deck.slides.findIndex(s => s.kind === 'contents')].split('\n');
+    const zip = await JSZip.loadAsync(deck.bytes);
+    const pres = await zip.file('ppt/presentation.xml')!.async('string');
+    for (const [area, label] of areas) {
+      const mine = cards.filter(card => card.area === area);
+      const at = contents.indexOf(label);
+      expect(contents.slice(at, at + 3)).toEqual([label, `${mine.length}건`, String(mine[0].index)]);
+      expect(pres).toMatch(new RegExp(`<p14:section name="\\d+   ${label}"`));
+      for (const card of mine) expect(pages[card.index - 1]).toContain(label);
+    }
+    for (const [name, kind] of [['바뀌는 숫자', 'rates'], ['한눈에 보기', 'overview'], ['할 일 점검표', 'checklist'], ['그 밖의 개정', 'others'], ['지난 하반기 다시 보기', 'recap'], ['이 자료에 싣지 않은 것', 'closing']]) {
+      expect(contents.slice(contents.indexOf(name), contents.indexOf(name) + 3), name).toContain(String(deck.slides.find(s => s.kind === kind)!.index));
+    }
+  });
+
+  it('opens with a conclusion taken from the data and leaves blanks for the organisation', async () => {
+    const jan = model.items.filter(item => item.date.startsWith('202701')).length;
+    expect(deck.slides[1]).toMatchObject({ kind: 'summary', title: `1월에 ${jan}건이 시행되고, 급여에 쓰는 숫자 ${model.rates.length}가지가 바뀝니다` });
+    const brief = ['work-stop-right', 'annual-leave-hourly'];
+    const result = await makeNewYearPptx({ ...model, brief }, opts);
+    const texts = await readPages(result.bytes);
+    for (const item of model.items) expect(texts[1].includes(item.action), item.id).toBe(brief.includes(item.id));
+    for (const blank of ['[기관명]', '[부서명]', '[작성일]']) expect(texts[0]).toContain(blank);
+    // 받은 기관의 자료로 보이도록 장마다 우리 이름을 붙이지 않는다.
+    texts.forEach((text, i) => {
+      expect(text, String(i + 1)).toContain('[기관명]');
+      expect(text.includes('일의무늬'), String(i + 1)).toBe(i === 0 || i === texts.length - 1);
     });
+    const zip = await JSZip.loadAsync(result.bytes);
+    for (const part of ['slideMasters/slideMaster1', 'slideLayouts/slideLayout1']) {
+      const xml = await zip.file(`ppt/${part}.xml`)!.async('string');
+      for (const type of ['title', 'ftr', 'sldNum']) expect(xml.match(new RegExp(`<p:ph type="${type}"`, 'g')), part).toHaveLength(1);
+      expect(xml).not.toContain('<p:hf');
+    }
+    for (const file of zip.file(/^ppt\/slides\/slide\d+\.xml$/)) {
+      const ids = [...(await file.async('string')).matchAll(/<p:cNvPr id="(\d+)"/g)].map(m => m[1]);
+      expect(new Set(ids).size, file.name).toBe(ids.length);
+    }
   });
 
   it('uses the actual counts, site address and page description on the cover', async () => {

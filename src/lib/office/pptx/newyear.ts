@@ -14,7 +14,7 @@ import { takeLines } from './design/lists';
 import { capacityOf, textUnits } from './text-units';
 import type { DeckPalette, TitleBox } from './template';
 import { contrast } from './template/palette';
-import { drawNewYear, type NewYearStyle } from './newyear-styles';
+import { drawNewYear, type DeckFrame, type NewYearStyle } from './newyear-styles';
 export type { NewYearStyle } from './newyear-styles';
 
 export const DECK_FONT = 'YE Deck Sans';
@@ -30,6 +30,12 @@ export type NewYearDeckModel = Pick<NewYearModel, 'rates' | 'warnings'> & {
   guides?: NewYearGuide[];
   /** 「이 페이지에 싣지 않은 것」 앞에 싣는 하위법령 예고 현황 */
   prenotices?: NewYearGuide;
+  /** 「한 장 요약」에 올릴 카드 id. 비우면 시행일이 빠른 다섯 장 */
+  brief?: string[];
+  /** 「1월 급여에 쓸 숫자」 표 */
+  payroll?: NewYearGuide;
+  /** 공공기관·대기업이 따로 볼 것 */
+  institution?: NewYearGuide;
 };
 export type NewYearOptions = {
   year: number; checked: string; today?: string; design?: DesignId;
@@ -40,6 +46,9 @@ export type NewYearOptions = {
   /** Reserved height at each edge, in EMU, before the breathing space. */
   safe?: { top: number; bottom: number };
 };
+/** 회사 양식에 싣는 표 순서 — 급여표, 우리 회사 표, 공공기관·대기업 표 */
+export const deckGuides = ({ payroll, guides = [], institution }: NewYearDeckModel): NewYearGuide[] =>
+  [payroll, ...guides, institution].filter(guide => !!guide);
 type SlideInfo = { index: number; kind: string; title: string; area?: NewYearArea };
 
 const defaults = {
@@ -88,8 +97,39 @@ export async function embedFonts(zip: JSZip, fonts: NonNullable<NewYearOptions['
     .replace(/<p:notesSz [^>]*\/>/, '$&' + list));
 }
 
+const emu = (inches: number) => Math.round(inches * 914400);
+
+/** 레이아웃과 마스터에도 제목·바닥글·쪽 번호 자리를 둔다. 새 장을 넣어도 같은 자리가 나오고, 「머리글/바닥글 > 모두 적용」이 동작한다 */
+function framePlaceholders({ title, org, no }: DeckFrame, face: string, master: boolean) {
+  return ([['title', '제목', title, 't', '제목을 넣으세요'], ['ftr', '기관명', org, 'r', '[기관명]'], ['sldNum', '쪽 번호', no, 'r', '']] as const).map(([type, name, b, align, sample], i) => {
+    const index = type === 'title' ? '' : ` sz="quarter" idx="${(master ? 2 : 10) + i}"`;
+    const run = `<a:solidFill><a:srgbClr val="${b.color}"/></a:solidFill><a:latin typeface="${face}"/><a:ea typeface="${face}"/><a:cs typeface="${face}"/>`;
+    return `<p:sp><p:nvSpPr><p:cNvPr id="${i + 2}" name="${name}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="${type}"${index}/></p:nvPr></p:nvSpPr>` +
+      `<p:spPr><a:xfrm><a:off x="${emu(b.x)}" y="${emu(b.y)}"/><a:ext cx="${emu(b.w)}" cy="${emu(b.h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+      `<p:txBody><a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"><a:normAutofit/></a:bodyPr><a:lstStyle><a:lvl1pPr algn="${align === 't' ? 'l' : 'r'}">` +
+      `<a:defRPr sz="${b.pt * 100}" b="${type === 'sldNum' ? 0 : 1}">${run}</a:defRPr></a:lvl1pPr></a:lstStyle><a:p>` +
+      (type === 'sldNum' ? '<a:fld id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}" type="slidenum"><a:rPr lang="ko-KR"/><a:t>‹#›</a:t></a:fld>'
+        : `<a:r><a:rPr lang="ko-KR"/><a:t>${sample}</a:t></a:r>`) + '</a:p></p:txBody></p:sp>';
+  }).join('');
+}
+
+/** 이름표가 붙은 글상자를 진짜 제목·바닥글 개체로 바꾸고, 겹치는 쪽 번호 id 를 고친다 */
+function toPlaceholders(xml: string, accent: string, face: string) {
+  const role = (from: string, name: string, ph: string) => {
+    xml = xml.replace(new RegExp(`(<p:cNvPr id="\\d+" name=")${from}(">[\\s\\S]*?</p:cNvPr>)<p:cNvSpPr/><p:nvPr></p:nvPr>`),
+      `$1${name}$2<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph ${ph}/></p:nvPr>`);
+  };
+  role('AnnualTitle', '제목', 'type="title"');
+  role('AnnualOrg', '기관명', 'type="ftr" sz="quarter" idx="11"');
+  xml = xml.replaceAll('<a:buSzPct val="100000"/>', `<a:buClr><a:srgbClr val="${accent}"/></a:buClr><a:buSzPct val="100000"/>`)
+    .replaceAll('<a:buFont typeface="+mj-lt"/>', `<a:buFont typeface="${face}"/>`);
+  return xml.replace(/<p:cNvPr id="25" name="Slide Number Placeholder 0"\/>/, () =>
+    `<p:cNvPr id="${1 + Math.max(...Array.from(xml.matchAll(/<p:cNvPr id="(\d+)"/g), m => Number(m[1])))}" name="쪽 번호"/>`)
+    .replace('<p:ph type="sldNum" sz="quarter" idx="4294967295"/>', '<p:ph type="sldNum" sz="quarter" idx="12"/>');
+}
+
 // PptxGenJS stamps core.xml and JSZip stamps every entry, including directories.
-async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions['fonts'], family?: AnnualFont) {
+async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions['fonts'], family?: AnnualFont, frame?: DeckFrame) {
   const zip = await JSZip.loadAsync(await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer);
   const path = 'docProps/core.xml';
   const core = await zip.file(path)!.async('string');
@@ -113,12 +153,28 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
   }
   zip.file(themePath, theme.replace(/(<a:(?:accent[1-6]|hlink|folHlink)><a:srgbClr val=")\w{6}/g,
     (_, prefix: string) => prefix + accent));
+  if (frame) {
+    const face = fonts ? family ?? DECK_FONT : '맑은 고딕';
+    for (const [dir, master] of [['slideMasters/slideMaster1', true], ['slideLayouts/slideLayout1', false]] as const) {
+      const file = `ppt/${dir}.xml`;
+      zip.file(file, (await zip.file(file)!.async('string'))
+        // 라이브러리가 넣은 쪽 번호 자리는 지우고 아래 것 하나만 둔다.
+        .replace(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*?name="Slide Number Placeholder 0"[\s\S]*?<\/p:sp>/, '')
+        .replace('</p:spTree>', framePlaceholders(frame, face, master) + '</p:spTree>')
+        .replace(/<p:hf\b[^>]*\/>/, '').replace('<p:cSld name="DEFAULT">', '<p:cSld name="제목과 바닥글">'));
+    }
+    // 구역 id 는 라이브러리가 무작위로 만든다. 같은 자료면 파일도 같아야 하므로 순서대로 매긴다.
+    const pres = 'ppt/presentation.xml';
+    let n = 0;
+    zip.file(pres, (await zip.file(pres)!.async('string')).replace(/(<p14:section name="[^"]*" id=")\{[^}]*\}/g,
+      (_, head: string) => `${head}{00000000-0000-4000-8000-${String(++n).padStart(12, '0')}}`));
+  }
   // PptxGenJS turns newlines into paragraphs. Keep the title and glossary as
   // single rich paragraphs, with formatted soft breaks after their lead runs.
   for (const entry of zip.file(/^ppt\/slides\/slide\d+\.xml$/)) {
     const xml = await entry.async('string');
     const br = fonts ? '<a:br/>' : '<a:br><a:rPr lang="ko-KR"/></a:br>';
-    let formatted = xml.replace(/(?:새해 |낱말 풀이: )<\/a:t><\/a:r>/g, match => match + br);
+    let formatted = frame ? toPlaceholders(xml, accent, fonts ? family ?? DECK_FONT : '맑은 고딕') : xml.replace(/(?:새해 |낱말 풀이: )<\/a:t><\/a:r>/g, match => match + br);
     // PptxGenJS has no gradient fill option. Only replace the named header band.
     if (xml.includes('name="AnnualBlueBand"')) {
       formatted = formatted.replace(/(<p:cNvPr [^>]*name="AnnualBlueBand"[\s\S]*?)<a:solidFill>.*?<\/a:solidFill>/,
@@ -138,7 +194,13 @@ async function writeDeck(pptx: PptxGenJS, accent: string, fonts: NewYearOptions[
     });
     // PptxGenJS does not expose line spacing for table cells. Both header
     // and body of the annual tables use the 12 pt supporting size.
-    if (fonts && xml.includes('<a:tbl>')) {
+    if (frame) {
+      // 줄 간격을 글자 크기에 맞춰 고정한다. 글꼴을 바꿔도 줄 높이가 달라지지 않는다.
+      formatted = formatted.replace(/<a:tc\b[^>]*>[\s\S]*?<\/a:tc>/g, cell => cell.replace(/(<a:pPr\b[^>]*>)(?!<a:lnSpc>)([\s\S]*?<\/a:p>)/g, (all, head: string, rest: string) => {
+        const size = Math.max(...Array.from(rest.matchAll(/\bsz="(\d+)"/g), m => Number(m[1])));
+        return head.endsWith('/>') || !Number.isFinite(size) ? all : `${head}<a:lnSpc><a:spcPts val="${Math.round(size * 1.25)}"/></a:lnSpc>${rest}`;
+      }));
+    } else if (fonts && xml.includes('<a:tbl>')) {
       formatted = formatted.replace(/<a:tc>[\s\S]*?<\/a:tc>/g, cell =>
         cell.replace(/<a:pPr\b[^>]*>(?!<a:lnSpc>)/g, '$&<a:lnSpc><a:spcPts val="1500"/></a:lnSpc>'));
     }
@@ -242,8 +304,8 @@ export async function makeNewYearPptx(input: DeckInput, opts: NewYearOptions & {
   neutralDocProps(pptx, title);
   pptx.layout = 'LAYOUT_WIDE';
   const face = opts.fonts ? opts.family ?? DECK_FONT : '맑은 고딕';
-  const { slides, warnings, accent } = drawNewYear(pptx, model, opts, title, face, rateDelta);
-  return { bytes: await writeDeck(pptx, accent, opts.fonts, opts.family), slides, warnings };
+  const { slides, warnings, accent, frame } = drawNewYear(pptx, model, opts, title, face, rateDelta);
+  return { bytes: await writeDeck(pptx, accent, opts.fonts, opts.family, frame), slides, warnings };
 }
 
 export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, palette, safe, fonts, artwork }: NewYearOptions) {
@@ -523,7 +585,7 @@ export async function makeCompanyDeck(model: NewYearDeckModel, { year, checked, 
     });
     for (const warning of notes) warnings.push(`${pages[0].no}~${pages.at(-1)!.no}장 ${warning}`);
   }
-  model.guides?.forEach(guide => guidePages('guide', guide));
+  deckGuides(model).forEach(guide => guidePages('guide', guide));
 
   let chapter = 0;
   for (const area of Object.keys(NEW_YEAR_AREA_LABEL) as NewYearArea[]) {

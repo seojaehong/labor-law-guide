@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { NEW_YEAR_AREA_LABEL, NEW_YEAR_EDITIONS, newYearEdition } from '@/content/laws-newyear';
 import { SITE_URL } from '@/lib/constants';
 import { fmtDate, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, newYearDescription, newYearGuides, newYearPayroll, type NewYearModel } from '@/lib/laws/newyear';
+import { buildNewYear, institutionGuide, newYearDescription, newYearGuides, newYearPayroll, payrollGuide, type NewYearModel } from '@/lib/laws/newyear';
 import { noticeNumbers, PRENOTICE_CAUTION, longDate, prenoticeGuide, prenoticesChecked, prenoticesFor, prenoticeStatus, type Prenotice } from '@/lib/laws/prenotices';
 import NewYearClient from './NewYearClient';
 import '../laws.css';
@@ -120,7 +120,8 @@ export default async function NewYearPage(props: Props) {
   }));
   const eventRow = ({ id, law, date, headline }: NewYearModel['others'][number]) => ({ id, law, date, headline });
   const model = { rates, items: cards, others: others.map(eventRow), recap: recap.map(eventRow), warnings,
-    guides: newYearGuides(edition, { items, rates }), prenotices: prenoticeGuide(year) };
+    guides: newYearGuides(edition, { items, rates }), prenotices: prenoticeGuide(year),
+    brief: edition.brief, payroll: payrollGuide(edition), institution: institutionGuide(edition, { items, rates }) };
   const payroll = newYearPayroll(edition);
   return (
     <div className="lr">
