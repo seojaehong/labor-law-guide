@@ -51,7 +51,9 @@ describe.each(ids)('%s prompt', id => {
 
   it('limits assumptions, separates the start date and prioritizes a file', () => {
     const rules = text.split('■ 바뀌는 숫자')[0];
-    expect(rules).toContain(id === 'ppt' ? '해당(과태료 시작 2028. 1. 1.)' : '해당(적용 시작 2028. 1. 1.)');
+    expect(rules).toContain('해당(과태료 시작 2028. 1. 1.)');
+    expect(rules).toContain('해당(적용 시작 날짜)');
+    expect(rules).toContain('의무가 미뤄졌다고 쓰지 마세요');
     expect(rules).toMatch(/시행일.*법 시행일 그대로/);
     if (id === 'ppt') expect(rules).toMatch(/공사금액.*상시 근로자 수.*「확인 필요 — ○○ 기준 확인」/);
     else expect(rules).toMatch(/피보험자 수·공사금액.*상시 근로자 수.*「해당 아님」.*「확인 필요 — ○○ 기준 확인」/);
@@ -62,7 +64,8 @@ describe.each(ids)('%s prompt', id => {
     expect(rules).toMatch(/파일 생성이 불가능할 때만.*채팅/);
     expect(rules).toContain('3줄 이내');
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
-    expect(text.length).toBeLessThanOrEqual({ client: 10284, notice: 11500, checklist: 10255, ppt: 16350 }[id] * 1.05);
+    // 2026-12-22: 카드에 과태료·벌칙 보완 문장을 넣으면서 길이 기준을 올렸다.
+    expect(text.length).toBeLessThanOrEqual({ client: 10600, notice: 11800, checklist: 10600, ppt: 16600 }[id] * 1.05);
   });
 
   it('keeps checklist rules specific to the checklist', () => {
@@ -148,7 +151,7 @@ it('splits checklist rows per duty and forbids extra columns', () => {
 it('keeps penalty brackets in one row and puts start date in the applicability column', () => {
   const text = buildNewYearAiPrompt('checklist', source);
   expect(text).toMatch(/과태료 구간은 한 행에 모으세요/);
-  expect(text).toMatch(/적용 시작일은 「적용 여부」 칸에/);
+  expect(text).toMatch(/과태료만 나중에 붙으면 「적용 여부」 칸에 「해당\(과태료 시작 날짜\)」/);
   expect(text).not.toMatch(/[.。]「/);
 });
 

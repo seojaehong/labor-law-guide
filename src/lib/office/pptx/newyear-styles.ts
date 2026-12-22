@@ -521,16 +521,17 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
   }
 
   function fineCard(item: NewYearCard, amounts: string[], section: string) {
-    const scope = item.points[2];
+    // 첫 줄은 누가 언제부터인지, 다음 두 줄은 과태료 세 구간, 그 뒤는 덧붙이는 설명이다
+    const [scope, first, second] = item.points;
     const { text, box, icon, bottom } = itemPage(item, section);
     const marks: Icon[] = ['ai_risk-assessment', 'ai_notice-posting', 'clipboard-list'];
     const top = report ? 2.47 : 1.95;
-    const points = item.points.slice(0, 2).join(' ');
+    const points = item.points.slice(1).join(' ');
     const limit = amounts.map(value => value + ' 이하');
     const labels = [
-      item.points[0].split(amounts[0])[0].trim(),
-      item.points[0].match(/\S+에게 \S+ 않은 경우(?=는 )/)?.[0] ?? '',
-      item.points[1].split(amounts[2])[0].trim(),
+      first.split(amounts[0])[0].trim(),
+      '참여시키지 않거나 알리지 않은 경우',
+      second.split(amounts[2])[0].trim(),
     ];
     const w = (width - 0.32) / 3;
     const cardH = report ? 0.97 : 1.27;
@@ -626,8 +627,8 @@ export function drawNewYear(pptx: PptxGenJS, model: NewYearDeckModel,
 
   function itemCard(item: NewYearCard, section: string) {
     if (blue && blueCard(item, section)) return;
-    const amounts = item.points.slice(0, 2).join(' ').match(/\d[\d,천]*만원(?= 이하)/g);
-    if (!blue && item.id === 'risk-assessment-fine' && amounts?.length === 3 && item.points.length === 3 &&
+    const amounts = item.points.slice(1, 3).join(' ').match(/\d[\d,천]*만원(?= 이하)/g);
+    if (!blue && item.id === 'risk-assessment-fine' && amounts?.length === 3 && item.points.length === 4 &&
       !item.pending && !item.terms?.length && item.action.length < 80) {
       fineCard(item, amounts, section);
       return;
