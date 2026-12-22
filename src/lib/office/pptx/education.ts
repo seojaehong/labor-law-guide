@@ -43,7 +43,7 @@ export interface EducationSnapshot {
   educationDate: string;
   course: EducationCourse;
   cycle?: string;
-  hazards: (TbmHazard & { process?: string })[];
+  hazards: TbmHazard[];
   cases?: EducationCase[];
   quiz?: EducationQuiz[];
   /**
@@ -134,10 +134,7 @@ function validate(s: unknown, opts: EducationOptions, photoErrors: readonly stri
   if (!Array.isArray(o.hazards) || !o.hazards.length) e.push('hazards: 위험요인이 하나 이상 있어야 한다 — 원장에서 먼저 고른다');
   else if (o.hazards.length > EDUCATION_MAX.hazards) e.push(`hazards: ${EDUCATION_MAX.hazards}개까지(받은 수 ${o.hazards.length})`);
   // 위험요인 모양은 TBM 과 같은 검사(고르는 순서 pick 이 seriousConcern·kind·빈도·강도를 읽는다)
-  else (o.hazards as unknown[]).forEach((h, i) => {
-    e.push(...hazardErrors(h, `hazards[${i}]`));
-    if (h && typeof h === 'object' && 'process' in h && !optStr(h.process)) e.push(`hazards[${i}].process: 글자여야 한다`);
-  });
+  else (o.hazards as unknown[]).forEach((h, i) => e.push(...hazardErrors(h, `hazards[${i}]`)));
   if (o.cases !== undefined) {
     if (!Array.isArray(o.cases)) e.push('cases: 배열이어야 한다');
     else if (o.cases.length > EDUCATION_MAX.cases) e.push(`cases: ${EDUCATION_MAX.cases}개까지`);
@@ -176,34 +173,6 @@ export function summarize(hazards: TbmHazard[]): EducationSummary {
   for (const h of hazards) if (h.consequence?.trim()) by.set(h.consequence.trim(), (by.get(h.consequence.trim()) ?? 0) + 1);
   const byConsequence = [...by.entries()].map((x, i) => ({ x, i })).sort((a, b) => b.x[1] - a.x[1] || a.i - b.i).map((v) => v.x);
   return { total: hazards.length, unacceptable: count('unacceptable'), conditional: count('conditional'), acceptable: count('acceptable'), unknown: count(undefined), byConsequence };
-}
-
-const normalized = (s = '') => s.normalize('NFC').trim().replace(/\s+/g, ' ');
-
-/** Rank before grouping so each lesson inherits its highest-priority hazard. */
-function pickLessons(hazards: EducationSnapshot['hazards'], topN: number) {
-  const groups = new Map<string, EducationSnapshot['hazards']>();
-  for (const h of pick(hazards, hazards.length).shown) {
-    const key = JSON.stringify([normalized(h.situation), normalized(h.cause)]);
-    const group = groups.get(key);
-    if (group) group.push(h);
-    else groups.set(key, [h]);
-  }
-  const ranked = [...groups.values()];
-  const selected = ranked.slice(0, topN);
-  const shown = selected.map(group => {
-    const first = group[0];
-    const tasks = [...new Set(group.map(h => normalized(h.process)).filter(Boolean))];
-    if (group.length === 1 && !tasks.length) return first;
-    const situation = tasks.length ? `${first.situation}\n작업  ${tasks.join(' · ')}` : first.situation;
-    const measures = group.length === 1 ? first.measures : [...new Set(group.flatMap(h => h.measures))];
-    const consequence = [...new Set(group.map(h => h.consequence).filter(Boolean))].join(' · ');
-    return { ...first, situation, measures, consequence };
-  });
-  // Preserve all source IDs for reporting and site photo links.
-  const remaining = ranked.length - shown.length;
-  const lead = remaining ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${remaining}건은 위험성평가표에서 확인` : undefined;
-  return { shown, sources: selected.flat(), omitted: ranked.slice(topN).flat(), lead };
 }
 
 export async function makeEducationPptx(snapshot: EducationSnapshot, opts: EducationOptions = {}): Promise<EducationPptxResult> {
@@ -266,7 +235,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     rows.map((row, ri) => row.map((cell) => ({ ...cell, options: { color: T.colors.text, margin, ...cell.options, border: [ri <= 1 ? RULE : INNER, NONE, ri === 0 || ri === rows.length - 1 ? RULE : INNER, NONE] } })));
 
   const summary = summarize(s.hazards);
-  const { shown, sources, omitted, lead } = pickLessons(s.hazards, topN);
+  const { shown, omitted } = pick(s.hazards, topN);
 
   // E1 표지 — 교육 종류·근거
   {
@@ -312,6 +281,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
 
   // E3 주요 위험과 대책 — TBM 과 같은 고르는 순서
   {
+    const lead = omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
     const w = fit([1.1, 3.6, 1.2, 3.6]);
     const accColor = (a?: string) => (a === 'unacceptable' ? T.colors.negative : a === 'conditional' ? T.colors.caution : a === 'acceptable' ? T.colors.positive : T.colors.muted);
     const tableTop = 1.6;
@@ -347,7 +317,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
 
   // E3 현장 사진 — E3 에 실린 위험의 사진(side site)을 두 장씩
   drawSitePages(
-    educationSite(s, sources, warnings),
+    educationSite(s, shown, warnings),
     (pi) => {
       const { slide, no } = newSlide('E3', pi === 0 ? '현장 사진' : '현장 사진 (계속)', SITE_LEAD);
       return { slide, no, box: { x: X0, y: 1.6, w: contentW, h: H - 0.75 - 1.6 } };
@@ -416,7 +386,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     bytes: new Uint8Array(out as ArrayBuffer),
     slides,
     summary,
-    shown: sources.map((h) => h.id),
+    shown: shown.map((h) => h.id),
     omitted: omitted.map((h) => h.id),
     overflowEstimates: overflow,
     warnings,
@@ -462,7 +432,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   };
   const titled = pagedTitle;
   const summary = summarize(s.hazards);
-  const { shown, sources, omitted, lead } = pickLessons(s.hazards, topN);
+  const { shown, omitted } = pick(s.hazards, topN);
   const ink2 = D.tokens.colors.ink2;
 
   // E1 표지 — 교육 종류·근거
@@ -520,6 +490,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
 
   // E3 주요 위험과 대책 — TBM 과 같은 고르는 순서
   {
+    const lead = omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
     const tone = (a?: string): 'negative' | 'caution' | 'positive' | 'ink2' => (a === 'unacceptable' ? 'negative' : a === 'conditional' ? 'caution' : a === 'acceptable' ? 'positive' : 'ink2');
     const spec: ListSpec = {
       code: 'E3',
@@ -562,7 +533,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   }
   // E3 현장 사진 — E3 에 실린 위험의 사진(side site)을 두 장씩
   drawSitePages(
-    educationSite(s, sources, warnings),
+    educationSite(s, shown, warnings),
     (pi, n) => {
       const p = page('E3', titled('현장 사진', pi, n), SITE_LEAD);
       return { slide: p.slide, no: p.no, box: designSiteBox(kit, p.box) };
@@ -634,5 +605,5 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   }
 
   const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, summary, shown: sources.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
+  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, summary, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
 }
