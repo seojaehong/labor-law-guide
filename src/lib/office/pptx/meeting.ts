@@ -324,7 +324,6 @@ export interface MeetingPptxResult {
 }
 
 const P4_ROWS_PER_SLIDE = 6;
-const P6_CARDS_PER_SLIDE = 4;
 // 표 장 쪽 나눔(G4 Act on 10) — 한 장에 넣는 행 수. 긴 글 칸이 있는 표는 적게, 짧은 칸뿐인 표는 많이
 const ROWS_PER_SLIDE = { P7: 8, P8: 10, P9: 8, P10: 14, F3: 8, F5: 8, F6: 6, F7: 10, F8: 12 } as const;
 
@@ -839,19 +838,33 @@ export async function makeMeetingPptx(
 
   // P6 신규·변경 후보(카드 2×2)
   if (pre) {
-    const cands = changedHazards(snapshot);
-    const pages: HazardItem[][] = [];
-    for (let i = 0; i < cands.length; i += P6_CARDS_PER_SLIDE) pages.push(cands.slice(i, i + P6_CARDS_PER_SLIDE));
-    if (!pages.length) pages.push([]);
+    const gapC = 0.3;
+    const cw = (contentW - gapC) / 2;
+    const top = 1.2;
+    const room = H - 0.75 - top;
+    const titlePt = T.typeScale.h2 - 1;
+    const perLine = capacityOf(cw - 0.45, titlePt, 1);
+    const cards = changedHazards(snapshot).map(h => {
+      const lines = wrapLines(h.situation, perLine);
+      // Preserve the legacy short title and reserve at least five detail lines.
+      const maxTitleH = room - 0.9 - 5 * FONT_PT * LINE_H * 1.15 / 72;
+      const titleH = h.situation.length <= 40 ? 0.5 : Math.min(maxTitleH, Math.max(0.5, Math.ceil(lines * titlePt * LINE_H) / 72));
+      return { h, titleH };
+    });
+    // A tall card occupies both grid rows. Keep the original grid for short cards.
+    const pages: (typeof cards)[] = [];
+    for (const pair of paginate(cards, 2)) {
+      const prev = pages[pages.length - 1];
+      if (prev?.length === 2 && [...prev, ...pair].every(c => c.titleH === 0.5)) prev.push(...pair);
+      else pages.push(pair);
+    }
     pages.forEach((items, pi) => {
-      const { slide, no } = newSlide('P6', pi === 0 ? 'P6 신규·변경 후보' : 'P6 신규·변경 후보 (계속)', uniq(items.map((h) => h.anchors)));
+      const { slide, no } = newSlide('P6', pi === 0 ? 'P6 신규·변경 후보' : 'P6 신규·변경 후보 (계속)', uniq(items.map(({ h }) => h.anchors)));
       if (!items.length) emptyNote(slide, '이번 회차 신규·변경 위험요인 후보가 없습니다');
       // 카드 2×2 — 머리 띠(신규/변경 칩 · 위험성 칩) + 제목(상황) + 라벨·값 본문. ID 는 카드 아래 작은 글씨(긴 UUID 가 제목을 차지하지 않게)
-      const gapC = 0.3;
-      const cw = (contentW - gapC) / 2;
-      const top = 1.2;
-      const ch = (H - 0.75 - top - gapC) / 2;
-      items.forEach((h, i) => {
+      items.forEach(({ h, titleH }, i) => {
+        const ch = titleH > 0.5 ? room : (room - gapC) / 2;
+        const bodyTop = 0.5 + titleH + (titleH > 0.5 ? 0.05 : 0);
         const x = X0 + (i % 2) * (cw + gapC);
         const y = top + Math.floor(i / 2) * (ch + gapC);
         const m = h.measures ?? {};
@@ -862,7 +875,7 @@ export async function makeMeetingPptx(
         slide.addText(isNew ? '신규' : '변경', { x: x + 0.25, y: y + 0.15, w: 0.65, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, align: 'center', valign: 'middle', color: T.colors.bg, fill: { color: kindColor } });
         const r = risk(h.frequency, h.severity);
         slide.addText(`빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${r ?? '-'}  ·  ${h.grade ?? '-'}`, { x: x + 1.0, y: y + 0.15, w: cw - 1.2, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, color: T.colors.primary, valign: 'middle' });
-        slide.addText(h.situation, { x: x + 0.25, y: y + 0.5, w: cw - 0.45, h: 0.5, fontFace, fontSize: T.typeScale.h2 - 1, bold: true, color: T.colors.primary, valign: 'top' });
+        slide.addText(h.situation, { x: x + 0.25, y: y + 0.5, w: cw - 0.45, h: titleH, fontFace, fontSize: titlePt, bold: true, color: T.colors.primary, valign: 'top' });
         const lab = (k: string, v?: string) => [
           { text: `${k}  `, options: { bold: true, color: T.colors.muted } },
           { text: `${v || '-'}\n`, options: { color: T.colors.text } },
@@ -875,7 +888,7 @@ export async function makeMeetingPptx(
             ...lab('대책·교육', m.education),
             ...lab('대책·관리', m.management),
           ],
-          { x: x + 0.25, y: y + 1.0, w: cw - 0.45, h: ch - 1.35, fontFace, fontSize: FONT_PT, valign: 'top', lineSpacingMultiple: 1.15 },
+          { x: x + 0.25, y: y + bodyTop, w: cw - 0.45, h: ch - bodyTop - 0.35, fontFace, fontSize: FONT_PT, valign: 'top', lineSpacingMultiple: 1.15 },
         );
         slide.addText(`${h.displayId?.trim() ? `번호 ${h.displayId.trim()}` : h.id}  ·  출처 ${h.sourceType ?? '-'}${h.tags?.length ? `  ·  ${h.tags.join('·')}` : ''}`, { x: x + 0.25, y: y + ch - 0.33, w: cw - 0.45, h: 0.25, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted, valign: 'middle' });
         for (const f of ['situation', 'cause', 'consequence'] as const) check(no, 'P6', h.id, f, h[f], cw - 0.45, 2);
