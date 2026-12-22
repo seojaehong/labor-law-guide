@@ -23,7 +23,7 @@ export default function AiPromptPanel(source: PromptSource) {
   const [result, setResult] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
 
   if (!active || source.year !== NEWYEAR_PROMO.year || !source.model.items.length) return null;
-  const guide = presentationGuide(target, source.year);
+  const guide = presentationGuide(target);
   const summary = [company.industry?.trim(), company.headcount?.trim()].filter(Boolean).join(' · ')
     || (company.rules?.trim() ? '기존 규정·관행' : '');
 
@@ -39,10 +39,10 @@ export default function AiPromptPanel(source: PromptSource) {
       <p className="mt-1 text-sm text-[var(--lr-body)]">
         프롬프트에 핵심 개정 {source.model.items.length}건과 출처가 담겨요.
       </p>
-      <fieldset className="mt-4 grid min-w-0 grid-cols-2 gap-2 max-[370px]:grid-cols-1 md:grid-cols-4" disabled={result === 'copying'}>
+      <fieldset className="mt-4 grid min-w-0 grid-cols-2 gap-2 max-[370px]:grid-cols-1 md:grid-cols-3" disabled={result === 'copying'}>
         <legend className="sr-only">만들 파일</legend>
         {PROMPT_TARGETS.map(({ id, label, description }) => (
-          <label key={id} className="min-h-11 cursor-pointer max-[370px]:flex max-[370px]:items-center max-[370px]:justify-between max-[370px]:gap-2 max-[370px]:p-2 rounded-xl border border-[var(--lr-hair)] p-3
+          <label key={id} className="min-h-11 cursor-pointer max-md:last:col-span-full max-[370px]:flex max-[370px]:items-center max-[370px]:justify-between max-[370px]:gap-2 max-[370px]:p-2 rounded-xl border border-[var(--lr-hair)] p-3
             hover:bg-[var(--lr-soft)] has-checked:border-[var(--lr-link-deep)] has-checked:bg-[var(--lr-link-soft)]
             has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--lr-link)]">
             <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold">
@@ -58,7 +58,7 @@ export default function AiPromptPanel(source: PromptSource) {
       <details className="group my-2">
         <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-1.5 rounded text-sm font-medium">
           {target === 'client' ? '고객사' : '우리 회사'} 정보 입력
-          <span className="text-[var(--lr-body)]">(선택)</span>
+          <span className="text-[var(--lr-body)]">{target === 'ppt' ? '(적으면 해당 항목만 골라요)' : '(선택)'}</span>
           <ChevronDown size={16} aria-hidden className="group-open:rotate-180" />
           {summary && <span className="wrap-anywhere text-[var(--lr-link-deep)] group-open:hidden">{summary} 입력됨</span>}
         </summary>
