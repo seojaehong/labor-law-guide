@@ -47,7 +47,10 @@ export function nativeTableLayout(
           return { ...c, text: wrapLines(label, per[i]) <= maxLines ? label : CONTINUED };
         }
         // 다 드는 칸은 원문 그대로(끝 공백도) — 넘치는 칸만 줄 경계에서 자른다
-        const [text, remaining] = wrapLines(rest[i], per[i]) <= maxLines ? [rest[i], ''] : takeLines(rest[i], per[i], maxLines);
+        const take = (src: string) => (wrapLines(src, per[i]) <= maxLines ? [src, ''] : takeLines(src, per[i], maxLines));
+        // 식별 칸이 제 글을 잇는 조각 — 앞에 「(계속)」. 표시 때문에 글이 한 자도 못 들어가면 표시 없이
+        let [text, remaining] = take(parts.length && i === o.carry ? `${CONTINUED} ${rest[i]}` : rest[i]);
+        if (parts.length && i === o.carry && remaining.trim().length >= rest[i].trim().length) [text, remaining] = take(rest[i]);
         rest[i] = remaining;
         return { ...c, text };
       });
