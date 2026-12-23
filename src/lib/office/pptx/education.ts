@@ -3,6 +3,7 @@
 //   제1호 가목(근로자 정기교육)·다목(채용 시 교육 및 작업내용 변경 시 교육) 「위험성 평가에 관한 사항」 · 고시 제17조②.
 // 문장은 입력 원문 그대로(지어 쓰지 않음). 사례는 입력이 준 것만, 출처를 장에 적는다. 서명부는 빈칸. fs·네트워크 없음.
 import PptxGenJS from 'pptxgenjs';
+import JSZip from 'jszip';
 import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
@@ -208,6 +209,49 @@ export function summarize(hazards: TbmHazard[]): EducationSummary {
   return { total: hazards.length, unacceptable: count('unacceptable'), conditional: count('conditional'), acceptable: count('acceptable'), unknown: count(undefined), byConsequence };
 }
 
+// PptxGenJS passes XML strings to JSZip, whose 16 KiB string chunks can split
+// a surrogate pair. Escape supplementary characters only after layout, then
+// write the restored XML as UTF-8 bytes. Keep the escape itself reversible.
+function lessonOutput(pptx: PptxGenJS) {
+  let escaped = false;
+  function protect(value: unknown): unknown {
+    if (typeof value === 'string') {
+      return value.replace(/[\uE000\u{10000}-\u{10FFFF}]/gu, ch => {
+        escaped = true;
+        return '\uE000' + ch.codePointAt(0)!.toString(16).padStart(6, '0');
+      });
+    }
+    if (Array.isArray(value)) return value.map(protect);
+    if (value && typeof value === 'object' && 'text' in value) return { ...value, text: protect(value.text) };
+    return value;
+  }
+  function addSlide() {
+    const slide = pptx.addSlide();
+    return new Proxy(slide, {
+      get(target, key, receiver) {
+        if (key === 'addTable' || key === 'addText' || key === 'addNotes') {
+          return (content: unknown, ...args: unknown[]) => Reflect.apply(target[key], target, [protect(content), ...args]);
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  }
+  async function write() {
+    const bytes = await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer;
+    if (!escaped) return bytes;
+    const zip = await JSZip.loadAsync(bytes);
+    for (const file of zip.file(/^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/)) {
+      const xml = await file.async('string');
+      if (!xml.includes('\uE000')) continue;
+      const restored = xml.replace(/<a:t>[^<]*<\/a:t>/g, run =>
+        run.replace(/\uE000([0-9a-f]{6})/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16))));
+      zip.file(file.name, new TextEncoder().encode(restored));
+    }
+    return zip.generateAsync({ type: 'arraybuffer' });
+  }
+  return { addSlide, write };
+}
+
 export async function makeEducationPptx(snapshot: EducationSnapshot, opts: EducationOptions = {}): Promise<EducationPptxResult> {
   // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
   const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
@@ -224,6 +268,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const course = COURSE[s.course];
   const warnings: string[] = [];
   const pptx = new PptxGenJS();
+  const output = lessonOutput(pptx);
   neutralDocProps(pptx, '위험성평가 교육');
   let W = 11.69;
   let H = 8.27;
@@ -245,7 +290,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const RULE = { type: 'solid' as const, pt: T.table.ruleLinePt, color: T.colors.primary };
 
   const newSlide = (code: string, title: string, lead?: string) => {
-    const slide = pptx.addSlide();
+    const slide = output.addSlide();
     const no = slides.length + 1;
     slides.push({ no, code, title });
     slide.background = { color: T.colors.bg };
@@ -414,10 +459,10 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     }
   }
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
+  const out = await output.write();
   return {
     ok: true,
-    bytes: new Uint8Array(out as ArrayBuffer),
+    bytes: new Uint8Array(out),
     slides,
     summary,
     shown: shown.map((h) => h.id),
@@ -438,6 +483,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   const overflow: OverflowEstimate[] = [];
   const slides: EducationSlideInfo[] = [];
   const pptx = new PptxGenJS();
+  const output = lessonOutput(pptx);
   neutralDocProps(pptx, '위험성평가 교육');
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
@@ -447,7 +493,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   // 결론 제목(보이는 기본 프리셋만) — 부르는 쪽이 입력에서 센 수·입력 글로 넘긴다. 숨김 프리셋은 받지 않는다
   const cd = isConclusionDesign(D);
   const page = (code: string, title: string, lead?: string, headline?: HeadlinePart[], conclusion?: string): Page => {
-    const slide = koSlide(pptx.addSlide());
+    const slide = koSlide(output.addSlide());
     const no = slides.length + 1;
     slides.push({ no, code, title });
     const box = drawHead(pptx, slide, D, S, {
@@ -638,6 +684,6 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
     }
   }
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, summary, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
+  const out = await output.write();
+  return { ok: true, bytes: new Uint8Array(out), slides, summary, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
 }

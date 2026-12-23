@@ -1,6 +1,7 @@
 // 기본(네이티브) 표 — 한 행이 한 장보다 클 때(줄바꿈 수십 개·아주 긴 문장) 줄 경계에서 이어지는 행으로 나눠 다음 장에 싣는다.
 // 검수(rev·rev2) 재현 입력: 대책 '조\n'×39+'치치'(40줄), 확정본 '조\n'×50+'치끝'(51줄), 5,001줄. 합성 입력만.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import JSZip from 'jszip';
 import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
 import { makeEducationPptx } from '../../src/lib/office/pptx/education';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
@@ -57,6 +58,45 @@ describe('기본 표 — 한 장보다 큰 한 행', () => {
       });
     }
   }
+
+  it('A4 교안 51줄씩 3건의 이모지와 ZIP 저장 전후 슬라이드 바이트가 일치한다', async () => {
+    const lines = (i: number) => Array.from({ length: 51 }, (_, j) => `대${i}-${j}😀`);
+    const hazards = [0, 1, 2].map(i => ({
+      id: 'H' + i, kind: 'new' as const, situation: '접촉' + i, cause: '시야', consequence: '충돌', measures: [lines(i).join('\n')],
+    }));
+    const before = new Map<string, Buffer>();
+    const file = vi.spyOn(JSZip.prototype, 'file');
+    let result;
+    try {
+      result = await makeEducationPptx({ ...educationBare(), hazards }, { layout: 'A4' });
+      for (const args of file.mock.calls as unknown[][]) {
+        const [name, data] = args;
+        if (typeof name === 'string' && /^ppt\/slides\/slide\d+\.xml$/.test(name)) {
+          if (typeof data === 'string' || data instanceof Uint8Array) before.set(name, Buffer.from(data));
+        }
+      }
+    } finally {
+      file.mockRestore();
+    }
+    const zip = await JSZip.loadAsync(result.bytes!);
+    expect(before.size).toBe(result.slides.length);
+    const output: string[] = [];
+    for (const [name, raw] of before) {
+      const bytes = await zip.file(name)!.async('nodebuffer');
+      expect(bytes.equals(raw), name).toBe(true);
+      output.push(...(bytes.toString('utf8').match(/대\d+-\d+😀/gu) ?? []));
+    }
+    expect(output).toEqual([0, 1, 2].flatMap(lines));
+  });
+
+  it.each(['👍🏽', '👩‍🚒', 'e\u0301'])('교안은 결합 문자 %s 전체를 한 장에 둔다', async glyph => {
+    const source = glyph.repeat(700);
+    const deck = await readDeck(await make('교육', source));
+    const parts = deckTables(deck).filter(t => t.code === 'E3').flatMap(t => t.rows.slice(1).map(row => row[3]));
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) expect(part.replaceAll(glyph, '')).toBe('');
+    expect(parts.join('')).toBe(source);
+  });
 
   it('한 장에 드는 행은 나누지 않는다 — 12줄 대책', async () => {
     const measure = '조\n'.repeat(11) + '치치';

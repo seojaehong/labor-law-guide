@@ -272,6 +272,8 @@ export function fitKeepCols(d: DeckDesign, s: DesignScale, spec: ListSpec, rows:
   return { spec: { ...spec, cols: spec.cols.map((col, i) => ({ ...col, ratio: out[i] })) }, short };
 }
 
+const graphemes = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+
 /** 글을 앞에서부터 perLine 글자 줄 maxLines 줄에 드는 만큼 — 띄어쓰기·줄바꿈 경계에서(낱말 하나가 한 줄보다 길면 글자 경계) */
 export function takeLines(text: string, perLine: number, maxLines: number, prefix = ''): [string, string] {
   const parts = text.split(/(\s+)/);
@@ -285,11 +287,10 @@ export function takeLines(text: string, perLine: number, maxLines: number, prefi
     if (!head.trim()) {
       // 낱말 하나가 칸보다 길다 — 글자 경계에서
       let cut = '';
-      for (const ch of parts[i]) {
-        if (wrapLines(prefix + cut + ch, perLine) > maxLines) break;
-        cut += ch;
+      for (const { segment } of graphemes.segment(parts[i])) {
+        if (cut && wrapLines(prefix + cut + segment, perLine) > maxLines) break;
+        cut += segment;
       }
-      cut = cut || [...parts[i]][0];
       return [cut, parts[i].slice(cut.length) + parts.slice(i + 1).join('')];
     }
     return [head.trimEnd(), parts.slice(i).join('').trimStart()];
@@ -299,8 +300,11 @@ export function takeLines(text: string, perLine: number, maxLines: number, prefi
 
 /** 경고·오류 글에 싣는 행 id — 앞 20자까지(재해 유형처럼 입력 글이 id 인 목록에서 경고가 입력만큼 길어지지 않게) */
 export function shortId(id: string): string {
-  const cs = [...String(id)];
-  return cs.length > 20 ? `${cs.slice(0, 20).join('')}…` : String(id);
+  let count = 0;
+  for (const { index } of graphemes.segment(String(id))) {
+    if (count++ === 20) return String(id).slice(0, index) + '…';
+  }
+  return String(id);
 }
 
 /** 한 행을 나눠 싣는 최대 행 수 */
