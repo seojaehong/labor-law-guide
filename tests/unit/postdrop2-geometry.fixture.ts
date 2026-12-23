@@ -57,7 +57,10 @@ export function textHeight(xml: string, width: number) {
   for (const p of paragraphs(xml)) {
     const s = text(p.replace(/<a:br\b[^>]*\/>/g, '<a:t>\n</a:t>')).trimEnd();
     if (!s) continue;
-    const pt = Math.max(...[...p.matchAll(/ sz="(\d+)"/g)].map((m) => +m[1] / 100));
+    // 글자 크기 = 문단 안 런(a:rPr)에서 가장 큰 값. 문단 끝 표식(a:endParaRPr)은 세지 않는다 — PptxGenJS 는 글 상자 첫 런의 크기를
+    // 모든 문단의 끝 표식에 적는데, PowerPoint 실측(261223 BoundHeight: TBM 블록 41.8pt = 17pt 한 줄 + 12pt 한 줄)에서 끝 표식 크기는 줄 높이를 키우지 않았다.
+    const runs = [...p.matchAll(/<a:rPr\b[^>]* sz="(\d+)"/g)];
+    const pt = Math.max(...(runs.length ? runs : [...p.matchAll(/ sz="(\d+)"/g)]).map((m) => +m[1] / 100));
     if (!(pt > 0 && width > 0)) throw new Error('Missing text size or width: ' + s.slice(0, 16));
     const spacing = Number(p.match(/<a:spcPct val="(\d+)"/)?.[1] ?? 100000) / 100000;
     const capacity = capacityOf(width / INCH, pt, 1);

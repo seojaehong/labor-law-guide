@@ -10,8 +10,8 @@ import { bodyRoomFor, drawHead } from './design/head';
 import { isConclusionDesign } from './design/conclusion';
 import { koSlide } from './design/lang';
 import { LINE_H, wrapLines } from './design/b3-geometry';
-import { nativeTableLayout } from './design/native-table';
-import { drawSign, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
+import { CONTINUED, nativeTableLayout } from './design/native-table';
+import { DeckWorkloadError, MAX_SPLIT_ROWS, drawSign, fitKeepCols, listLayout, shortId, takeLines, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
@@ -359,40 +359,142 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     const bottom = H - 0.95;
     const blockH = Math.min(2.1, (bottom - top) / shown.length);
     const extra: { cells: { text: string }[] }[] = [];
-    shown.forEach((h, k) => {
-      const y = top + k * blockH;
+    const tw = leftW - 0.45;
+    const heightPt = (text: string, pt: number) => wrapLines(text, capacityOf(tw, pt, 1)) * pt * LINE_H * T.lineSpacing;
+    const MOVED = '다음 장의 대책 표 참조';
+    const plans = shown.map((h, k) => {
       const bar = h.acceptability === 'unacceptable' ? T.colors.negative : h.acceptability === 'conditional' ? T.colors.caution : T.colors.accent;
-      slide.addShape(pptx.ShapeType.rect, { x: X0, y, w: leftW, h: blockH - 0.12, fill: { color: T.colors.band }, line: { color: T.colors.band, width: 0 } });
-      slide.addShape(pptx.ShapeType.rect, { x: X0, y, w: 0.08, h: blockH - 0.12, fill: { color: bar }, line: { color: bar, width: 0 } });
       const chips = [
         h.acceptability && h.acceptability !== 'acceptable' ? ACC_LABEL[h.acceptability] : '',
         h.kind === 'new' ? '신규' : h.kind === 'changed' ? '변경' : '',
         h.seriousConcern ? '중대재해 우려' : '',
       ].filter(Boolean);
       const cc = [h.cause, h.consequence].filter(Boolean).join(' → ');
-      const tw = leftW - 0.45;
       const measures = h.measures.length ? h.measures.join('  /  ') : '-';
-      const heightPt = (text: string, pt: number) => wrapLines(text, capacityOf(tw, pt, 1)) * pt * LINE_H * T.lineSpacing;
       const measureH = heightPt(`대책  ${measures}`, BODY_PT);
-      const fixedH = heightPt(`${k + 1}  ${h.situation}`, SITU_PT) + (cc ? heightPt(cc, T.typeScale.body) : 0);
+      // 상태 글은 상황 글과 같은 문단에 이어 적는다 — 줄 수는 그 문단에서 가장 큰 글자로 잰다
+      const fixedH = heightPt(`${k + 1}  ${h.situation}${chips.length ? `   ${chips.join(' · ')}` : ''}`, SITU_PT) + (cc ? heightPt(cc, T.typeScale.body) : 0);
       const move = measureH > heightPt('대책', BODY_PT) && fixedH + measureH > (blockH - 0.28) * 72;
       if (move) {
         for (const text of h.measures) extra.push({ cells: [{ text: String(k + 1) }, { text: h.situation }, { text }] });
       }
-      slide.addText(
-        [
-          { text: `${k + 1}  `, options: { bold: true, color: bar, fontSize: SITU_PT } },
-          { text: h.situation, options: { bold: true, color: T.colors.primary, fontSize: SITU_PT, breakLine: !chips.length } },
-          ...(chips.length ? [{ text: `   ${chips.join(' · ')}`, options: { bold: true, color: bar, fontSize: T.typeScale.kicker, breakLine: true } }] : []),
-          ...(cc ? [{ text: cc, options: { color: T.colors.muted, fontSize: T.typeScale.body, breakLine: true } }] : []),
-          { text: '대책  ', options: { bold: true, color: T.colors.text, fontSize: BODY_PT } },
-          { text: move ? '다음 장의 대책 표 참조' : measures, options: { color: T.colors.text, fontSize: BODY_PT } },
-        ],
-        { x: X0 + 0.25, y: y + 0.08, w: tw, h: blockH - 0.28, fontFace, valign: 'top', lineSpacingMultiple: T.lineSpacing },
-      );
-      check(no, code, h.id, 'situation', h.situation, tw, SITU_PT, 2);
-      if (!move) check(no, code, h.id, 'measures', measures, tw, BODY_PT, 2);
+      return { h, k, bar, chips, cc, measures, move, need: fixedH + (move ? heightPt(`대책  ${MOVED}`, BODY_PT) : measureH) };
     });
+    type Plan = (typeof plans)[number];
+    const drawBlock = (target: typeof slide, y: number, bh: number, bar: string, runs: unknown[]) => {
+      target.addShape(pptx.ShapeType.rect, { x: X0, y, w: leftW, h: bh - 0.12, fill: { color: T.colors.band }, line: { color: T.colors.band, width: 0 } });
+      target.addShape(pptx.ShapeType.rect, { x: X0, y, w: 0.08, h: bh - 0.12, fill: { color: bar }, line: { color: bar, width: 0 } });
+      target.addText(runs as never, { x: X0 + 0.25, y: y + 0.08, w: tw, h: bh - 0.28, fontFace, valign: 'top', lineSpacingMultiple: T.lineSpacing });
+    };
+    const inlineRuns = ({ h, k, bar, chips, cc, measures, move }: Plan) => [
+      { text: `${k + 1}  `, options: { bold: true, color: bar, fontSize: SITU_PT } },
+      { text: h.situation, options: { bold: true, color: T.colors.primary, fontSize: SITU_PT, breakLine: !chips.length } },
+      ...(chips.length ? [{ text: `   ${chips.join(' · ')}`, options: { bold: true, color: bar, fontSize: T.typeScale.kicker, breakLine: true } }] : []),
+      ...(cc ? [{ text: cc, options: { color: T.colors.muted, fontSize: T.typeScale.body, breakLine: true } }] : []),
+      { text: '대책  ', options: { bold: true, color: T.colors.text, fontSize: BODY_PT } },
+      { text: move ? MOVED : measures, options: { color: T.colors.text, fontSize: BODY_PT } },
+    ];
+    // 블록 글이 균등 높이에 다 들면 예전 배치 그대로. 넘치면 블록 높이를 글에 맞추고, 한 장에 안 들면 이어지는 장으로 넘긴다
+    const tall = plans.some(p => p.need > (blockH - 0.28) * 72);
+    /** 이어지는 장에 그릴 블록 묶음(넘칠 때만) */
+    const morePages: { y: number; bh: number; bar: string; runs: unknown[] }[][] = [];
+    if (!tall) {
+      for (const p of plans) {
+        drawBlock(slide, top + p.k * blockH, blockH, p.bar, inlineRuns(p));
+        check(no, code, p.h.id, 'situation', p.h.situation, tw, SITU_PT, 2);
+        if (!p.move) check(no, code, p.h.id, 'measures', p.measures, tw, BODY_PT, 2);
+      }
+    } else {
+      const room = bottom - top;
+      const roomPt = (room - 0.28) * 72;
+      type Frag = { mark: string; lead: string; text: string; pt: number; kind: 'situ' | 'chips' | 'cc' | 'tail' };
+      const blocks: { p: Plan; part: number; needPt: number; runs: unknown[] }[] = [];
+      for (const p of plans) {
+        // 한 장 높이에 드는 블록 — 문단 구성은 예전 그대로
+        if (p.need <= roomPt) {
+          blocks.push({ p, part: 0, needPt: p.need, runs: inlineRuns(p) });
+          continue;
+        }
+        // 한 장보다 긴 블록 — 글을 줄이지 않고 문단을 줄 경계에서 나눠 이어지는 블록으로(이으면 원문)
+        const queue: Omit<Frag, 'mark'>[] = [
+          { lead: `${p.k + 1}  `, text: p.h.situation, pt: SITU_PT, kind: 'situ' },
+          ...(p.chips.length ? [{ lead: '', text: p.chips.join(' · '), pt: T.typeScale.kicker, kind: 'chips' as const }] : []),
+          ...(p.cc ? [{ lead: '', text: p.cc, pt: T.typeScale.body, kind: 'cc' as const }] : []),
+          { lead: '대책  ', text: p.move ? MOVED : p.measures, pt: BODY_PT, kind: 'tail' },
+        ];
+        let parts = 0;
+        while (queue.length) {
+          if (parts >= MAX_SPLIT_ROWS) throw new DeckWorkloadError(`${code}: ${shortId(p.h.id)} 카드 글이 ${MAX_SPLIT_ROWS}블록으로 나눠도 다 들지 않는다 — 일부만 싣지 않고 멈췄다, 입력에서 줄여 주세요`);
+          const frags: Frag[] = [];
+          let avail = roomPt;
+          while (queue.length) {
+            const q = queue[0];
+            const mark = parts && !frags.length ? `${p.k + 1} ${CONTINUED}  ` : '';
+            const per = capacityOf(tw, q.pt, 1);
+            const lineH = q.pt * LINE_H * T.lineSpacing;
+            const full = mark + q.lead + q.text;
+            const lines = wrapLines(full, per);
+            const fit = Math.floor(avail / lineH);
+            if (lines <= fit) {
+              frags.push({ ...q, mark });
+              queue.shift();
+              avail -= lines * lineH;
+              continue;
+            }
+            // 새 블록에는 통째로 드는 문단은 자르지 않고 다음 블록으로
+            if (fit < 1 || (frags.length && lines * lineH <= roomPt)) break;
+            const [head, rest] = takeLines(full, per, fit);
+            frags.push({ ...q, mark, text: head.slice((mark + q.lead).length) });
+            queue[0] = { ...q, lead: '', text: rest };
+            avail -= wrapLines(head, per) * lineH;
+            break;
+          }
+          const colorOf = { situ: T.colors.primary, chips: p.bar, cc: T.colors.muted, tail: T.colors.text };
+          const runs = frags.flatMap((f, fi) => {
+            const out = [
+              ...(f.mark ? [{ text: f.mark, options: { bold: true, color: p.bar, fontSize: f.pt } }] : []),
+              ...(f.lead ? [{ text: f.lead, options: { bold: true, color: f.kind === 'situ' ? p.bar : T.colors.text, fontSize: f.pt } }] : []),
+              ...(f.text ? [{ text: f.text, options: { bold: f.kind === 'situ' || f.kind === 'chips', color: colorOf[f.kind], fontSize: f.pt } }] : []),
+            ] as { text: string; options: Record<string, unknown> }[];
+            if (fi < frags.length - 1 && out.length) out[out.length - 1].options.breakLine = true;
+            return out;
+          });
+          blocks.push({ p, part: parts, needPt: roomPt - avail, runs });
+          parts++;
+        }
+        warnings.push(`${code}: ${shortId(p.h.id)} 카드 글이 한 장 높이를 넘어 이어지는 블록 ${parts}개에 나눠 실었다(원문 그대로)`);
+      }
+      // 장 나누기 — 블록 높이 = 글 높이 + 여백. 한 장에 다 들면 남는 높이를 고르게 나눈다(블록마다 2.1in 까지)
+      const pages: (typeof blocks)[] = [[]];
+      let used = 0;
+      for (const b of blocks) {
+        const bh = b.needPt / 72 + 0.28;
+        if (pages[pages.length - 1].length && used + bh > room + 1e-6) {
+          pages.push([]);
+          used = 0;
+        }
+        pages[pages.length - 1].push(b);
+        used += bh;
+      }
+      const spare = pages.length === 1 ? (room - used) / blocks.length : 0;
+      pages.forEach((page, pi) => {
+        let y = top;
+        const placed = page.map(b => {
+          const need = b.needPt / 72 + 0.28;
+          const bh = need + Math.max(0, Math.min(spare, 2.1 - need));
+          const at = { y, bh, bar: b.p.bar, runs: b.runs };
+          y += bh;
+          return at;
+        });
+        if (pi === 0) for (const b of placed) drawBlock(slide, b.y, b.bh, b.bar, b.runs);
+        else morePages.push(placed);
+      });
+      if (pages.length > 1) warnings.push(`${code}: 위험 블록이 한 장에 다 들지 않아 이어지는 장 ${pages.length - 1}장에 실었다`);
+      for (const p of plans) {
+        check(no, code, p.h.id, 'situation', p.h.situation, tw, SITU_PT, 2);
+        if (!p.move) check(no, code, p.h.id, 'measures', p.measures, tw, BODY_PT, 2);
+      }
+    }
     const seriousNote = seriousOmitted(task.id, omitted, warnings);
     if (omitted.length) {
       slide.addText(`외 ${omitted.length}건${seriousNote} — 위험성평가표에서 확인`, { x: X0, y: bottom - 0.02, w: leftW, h: 0.3, fontFace, fontSize: T.typeScale.body, color: T.colors.muted });
@@ -424,6 +526,16 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
 
     // 꼬리
     closeSlide(slide, no, anchors);
+
+    // 이어지는 위험 블록 장(블록 글이 한 장을 넘을 때만)
+    for (const placed of morePages) {
+      const pno = slides.length + 1;
+      const t = `${title} ${CONTINUED}`;
+      slides.push({ no: pno, code, taskId: task.id, title: t, anchors });
+      const ps = openSlide(t);
+      for (const b of placed) drawBlock(ps, b.y, b.bh, b.bar, b.runs);
+      closeSlide(ps, pno, anchors);
+    }
 
     // Keep questions and signatures on the card; move complete measures together.
     if (extra.length) {
