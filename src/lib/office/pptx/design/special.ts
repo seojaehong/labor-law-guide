@@ -172,12 +172,15 @@ function dlSubH(s: DesignScale, sub: string, w: number): number {
 }
 const segsH = (d: DeckDesign, segs: readonly Seg[]) => segs.reduce((t, g, i) => t + (i ? DL.segGap : 0) + th(g.lines, segStyle(d, g.kind).px), 0);
 
+/** 싣는 대책 글 — 공백뿐이면 「-」, 아니면 원문 그대로(앞뒤 공백·줄바꿈 포함) */
+const measureText = (v: unknown): string => (String(v ?? '').trim() ? String(v) : '-');
+
 /** 대책 한 건을 열 높이(avail)에 드는 조각으로 — 낱말 경계에서 나누고, 이으면 원문(나눈 자리의 띄어쓰기만 걷힘) */
 function dlPieces(d: DeckDesign, s: DesignScale, it: DeadlineItem, other: boolean, w: number, avail: number): Seg[][] {
-  // 빈 값 판정은 앞뒤 공백을 걷고(공백뿐이면 「-」), 싣는 글도 걷은 글
+  // 빈 값 판정은 앞뒤 공백을 걷고(공백뿐이면 「-」). 대책 글은 사람이 쓴 그대로 — 앞뒤 공백도 걷지 않는다
   const src: { kind: SegKind; text: string }[] = [
     ...(other ? [{ kind: 'due' as const, text: String(it.due).trim() }] : []),
-    { kind: 'measure', text: String(it.measure ?? '').trim() || '-' },
+    { kind: 'measure', text: measureText(it.measure) },
     { kind: 'owner', text: String(it.owner ?? '').trim() || '-' },
   ];
   const out: Seg[][] = [[]];
@@ -361,7 +364,7 @@ const posInt = (v: unknown): v is number => typeof v === 'number' && Number.isSa
 /** 대책 대상 — targetId, 없으면 대책 id */
 const targetOf = (a: PlanAction) => a.targetId ?? a.id;
 /** 대책 한 건 — 「대책 (담당 · 기한)」, 빈 담당은 「-」, 빈 기한은 「기한 없음」(앞뒤 공백을 걷어 판정) */
-const measureLine = (a: PlanAction) => `${String(a.measure ?? '').trim() || '-'} (${String(a.owner ?? '').trim() || '-'} · ${String(a.due ?? '').trim() || '기한 없음'})`;
+const measureLine = (a: PlanAction) => `${measureText(a.measure)} (${String(a.owner ?? '').trim() || '-'} · ${String(a.due ?? '').trim() || '기한 없음'})`;
 /** 등급 글 끝 괄호 안 수 — 「보통 (7)」 → 7. 양의 정수만 */
 function gradeNumber(g: unknown): number | undefined {
   const m = typeof g === 'string' ? g.trim().match(/\((\d+)\)$/) : null;
@@ -770,7 +773,7 @@ export function dateQuoteOf(s: PlanSnapshot): DateQuote | null {
     quote: /^[“"][\s\S]*[”"]$/.test(text) && text.length > 1 ? text : `“${text}”`,
     by: [op.from, rel].map((t) => (typeof t === 'string' ? t.trim() : '')).filter(Boolean).join('  /  '),
     period: period || undefined,
-    measures: linked.map((x) => String(x.a.measure ?? '').trim() || '-'),
+    measures: linked.map((x) => measureText(x.a.measure)),
     measureNotes: linked.map((x) => measureLine(x.a)),
   };
 }
