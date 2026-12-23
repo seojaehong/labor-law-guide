@@ -44,7 +44,8 @@ export interface EducationSnapshot {
   educationDate: string;
   course: EducationCourse;
   cycle?: string;
-  hazards: TbmHazard[];
+  /** process(선택) = 이 위험이 나오는 작업 이름 — E3 에서 같은 위험을 한 행으로 묶을 때 그 행에 함께 적는다. 글자가 아니면 적지 않는다 */
+  hazards: (TbmHazard & { process?: string })[];
   cases?: EducationCase[];
   quiz?: EducationQuiz[];
   /**
@@ -116,6 +117,37 @@ function educationSite(s: EducationSnapshot, shown: TbmHazard[], warnings: strin
   return shots;
 }
 const SITE_LEAD = '꼭 알아야 할 위험의 현장 사진';
+
+/** E3 한 행 — h = 표에 적는 위험(묶음의 첫 건), ids = 묶인 위험요인 id, note = 위험 칸에 덧붙이는 줄(없으면 빈 글) */
+interface LessonRow {
+  h: TbmHazard;
+  ids: string[];
+  note: string;
+}
+/**
+ * E3 에 실을 행 — 작업만 다르고 같은 위험(상황·원인)이며 표에 적는 값(허용 여부·재해 유형·대책)까지 같은 위험요인은 한 행으로 묶는다.
+ * 묶기는 표를 그리는 자리에서만 한다: 고르기(topN)·요약·사진·척도 장은 원래 위험요인 그대로다. 같은지는 NFC·앞뒤 공백·연속 공백을 정리한 글로 본다.
+ * 작업 이름(process)은 글자일 때만, 겹치지 않게 모두 적는다. 표에 적는 값이 하나라도 다르면 묶지 않는다(행마다 제 작업 이름)
+ */
+function lessonRows(shown: TbmHazard[], warnings: string[]): LessonRow[] {
+  const norm = (v: unknown) => (typeof v === 'string' ? v.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
+  const groups = new Map<string, { h: TbmHazard; ids: string[]; tasks: string[] }>();
+  for (const h of shown) {
+    const key = JSON.stringify([norm(h.situation), norm(h.cause), h.acceptability ?? '', norm(h.consequence), h.measures.map(norm)]);
+    const g = groups.get(key) ?? { h, ids: [], tasks: [] };
+    groups.set(key, g);
+    g.ids.push(h.id);
+    const task = norm((h as { process?: unknown }).process);
+    if (task && !g.tasks.includes(task)) g.tasks.push(task);
+  }
+  return [...groups.values()].map(({ h, ids, tasks }) => {
+    if (ids.length > 1) warnings.push(`E3: 같은 위험 ${ids.length}건(${ids.map(shortId).join('·')})을 한 행으로 묶었다${tasks.length ? ` — 작업 ${tasks.length}개를 함께 적었다` : ''}`);
+    // 작업 이름 수가 묶인 건수보다 적으면(이름이 없거나 같은 이름) 건수도 적는다 — 「N건」 안내와 행 수가 어긋나 보이지 않게
+    const parts = [tasks.length ? `작업: ${tasks.join(' · ')}` : '', ids.length > 1 && tasks.length < ids.length ? `같은 위험 ${ids.length}건` : ''].filter(Boolean);
+    return { h, ids, note: parts.join(' · ') };
+  });
+}
+const withNote = (text: string, note: string) => (note ? `${text}\n${note}` : text);
 
 /** photoErrors = 사진 목록 읽기(readDeckPhotos)의 오류 — 사진은 make 에서 한 번만 읽는다 */
 function validate(s: unknown, opts: EducationOptions, photoErrors: readonly string[]): string[] {
@@ -289,13 +321,13 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     const margin = [4, 6, 4, 6];
     const header = head(['허용 여부', '위험', '재해 유형', '대책']);
     const layout = nativeTableLayout(header, w, BODY, H - 0.6 - tableTop, margin);
-    const rows = shown.flatMap(h => {
+    const rows = lessonRows(shown, warnings).flatMap(({ h, note }) => {
       const groups = measureGroups(h.measures, ' / ', text => layout.fits(3, text));
       return groups.map(text => ({
         id: h.id,
         cells: [
           { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
-          { text: h.situation },
+          { text: withNote(h.situation, note) },
           { text: h.consequence || '-', options: { align: 'center' } },
           { text: h.measures.length ? text : '-' },
         ],
@@ -503,11 +535,11 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
         { key: 'measures', caption: '대책', ratio: 3.6 },
       ],
     };
-    const rows: ListRow[] = shown.map((h) => ({
+    const rows: ListRow[] = lessonRows(shown, warnings).map(({ h, note }) => ({
       id: h.id,
       cells: [
         { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', bold: true, color: tone(h.acceptability) },
-        { text: h.situation, bold: true },
+        { text: withNote(h.situation, note), bold: true },
         { text: h.consequence || '-' },
         { text: h.measures.length ? h.measures.join(' / ') : '-', measures: h.measures },
       ],
