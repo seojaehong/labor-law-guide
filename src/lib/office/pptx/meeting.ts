@@ -776,15 +776,20 @@ export async function makeMeetingPptx(
   // P4 전회 이행 현황(6행씩)
   if (pre) {
     const colW = fit([snapshot.prior.some(p => p.displayId?.trim()) ? 1.0 : 0.6, 2.0, 0.45, 0.45, 0.8, 1.6, 1.0, 0.95, 0.7, 1.5, 1.0]);
-    const pages: PriorItem[][] = [];
-    for (let i = 0; i < snapshot.prior.length; i += P4_ROWS_PER_SLIDE) pages.push(snapshot.prior.slice(i, i + P4_ROWS_PER_SLIDE));
-    if (!pages.length) pages.push([]);
+    // 6행씩 — 행 높이를 재어 장에 안 들면 더 일찍 넘기고, 한 행이 장보다 크면 줄 경계에서 나눈다(짧은 글은 예전 행 수 그대로)
+    const header = head([labels.heading, '위험요인', '빈도', '강도', '등급', '전회 대책', '1차 조치자', '기한', '상태', '조치결과', '2차 확인자']);
+    const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
+    const pages = layout.pages(
+      snapshot.prior.map(p => ({ p, cells: [c(priorLabel(p)), c(p.hazard), c(p.frequency), c(p.severity), c(p.grade), c(p.measure), c(p.owner), c(p.due), sc(p.status), c(p.result), c(p.verifier)] })),
+      P4_ROWS_PER_SLIDE,
+      { carry: 0, context: 'P4', idOf: r => r.p.id, onSplit: (r, n) => void warnings.push(`P4: ${shortId(r.p.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) },
+    );
     pages.forEach((items, pi) => {
       const title = pi === 0 ? 'P4 전회 이행 현황' : 'P4 전회 이행 현황 (계속)';
-      const { slide, no } = newSlide('P4', title, uniq(items.map((p) => p.anchors)));
-      const rows: Cell[][] = [head([labels.heading, '위험요인', '빈도', '강도', '등급', '전회 대책', '1차 조치자', '기한', '상태', '조치결과', '2차 확인자'])];
-      for (const p of items) {
-        rows.push([c(priorLabel(p)), c(p.hazard), c(p.frequency), c(p.severity), c(p.grade), c(p.measure), c(p.owner), c(p.due), sc(p.status), c(p.result), c(p.verifier)]);
+      const { slide, no } = newSlide('P4', title, uniq(items.map(({ p }) => p.anchors)));
+      const rows: Cell[][] = [header, ...items.map(item => item.cells)];
+      for (const { p, part } of items) {
+        if (part) continue;
         check(no, 'P4', p.id, 'hazard', p.hazard, colW[1], 4);
         check(no, 'P4', p.id, 'measure', p.measure, colW[5], 4);
         check(no, 'P4', p.id, 'result', p.result, colW[9], 4);
@@ -1218,18 +1223,27 @@ export async function makeMeetingPptx(
     }
 
     // F5 보류·재평가
-    paginate(deferred, ROWS_PER_SLIDE.F5).forEach((items, pi) => {
-      const anchors = uniq(items.flatMap((d) => [d.anchors, refAnchors(d.id)]));
-      const { slide, no } = newSlide('F5', pi === 0 ? 'F5 보류·재평가' : 'F5 보류·재평가 (계속)', anchors);
+    {
       const colW = [0.8, 3.6, contentW - 6.2, 1.8];
-      const rows: Cell[][] = [head([labels.heading, '위험요인', '보류 사유', '재평가 기한'])];
-      for (const d of items) {
-        rows.push([c(labels.reference(d.id)), c(hazardOf(d.id, d.hazard)), c(d.reason), c(d.reevaluateBy)]);
-        check(no, 'F5', d.id, 'reason', d.reason, colW[2], 3);
-      }
-      if (!items.length) rows.push([c('보류 항목 없음'), c(''), c(''), c('')]);
-      table(slide, rows, colW, 1.15);
-    });
+      const header = head([labels.heading, '위험요인', '보류 사유', '재평가 기한']);
+      const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
+      const pages = layout.pages(
+        deferred.map(d => ({ d, cells: [c(labels.reference(d.id)), c(hazardOf(d.id, d.hazard)), c(d.reason), c(d.reevaluateBy)] })),
+        ROWS_PER_SLIDE.F5,
+        { carry: 0, context: 'F5', idOf: r => r.d.id, onSplit: (r, n) => void warnings.push(`F5: ${shortId(r.d.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) },
+      );
+      pages.forEach((items, pi) => {
+        const anchors = uniq(items.flatMap(({ d }) => [d.anchors, refAnchors(d.id)]));
+        const { slide, no } = newSlide('F5', pi === 0 ? 'F5 보류·재평가' : 'F5 보류·재평가 (계속)', anchors);
+        const rows: Cell[][] = [header, ...items.map(item => item.cells)];
+        for (const { d, part } of items) {
+          if (part) continue;
+          check(no, 'F5', d.id, 'reason', d.reason, colW[2], 3);
+        }
+        if (!items.length) rows.push([c('보류 항목 없음'), c(''), c(''), c('')]);
+        table(slide, rows, colW, 1.15);
+      });
+    }
 
     // F6 우수 사례(선택 — 없으면 장을 만들지 않는다)
     if (best.length) {

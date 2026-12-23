@@ -482,12 +482,19 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       s.prior.map((p) => ({ id: p.id, cells: [{ text: p.hazard || '-', bold: true }, { text: p.status || '-', bold: true, color: statusTone(p.status) }, { text: p.result || '-' }] })),
       '지난 회차에서 넘어온 조치 없음',
     );
-  else paginate(s.prior, ROWS.B5).forEach((page, pi, all) => {
-    const { slide } = newSlide('B5', `지난번 대책은 어떻게 됐나${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`);
-    if (!page.length) return emptyNote(slide, '지난 회차에서 넘어온 조치 없음', 1.75);
+  else {
+    // 8행씩 — 행 높이를 재어 장에 안 들면 더 일찍 넘기고, 한 행이 장보다 크면 줄 경계에서 나눈다(짧은 글은 예전 행 수 그대로)
+    const w = fit([4.4, 1.2, 3.6]);
+    const header = head(['위험', '상태', '조치 결과']);
     const color = (st: string) => (st === '완료' ? T.colors.positive : st === '미완료' || st === '기한초과' ? T.colors.negative : st === '재조치' ? T.colors.caution : P.text);
-    table(slide, [head(['위험', '상태', '조치 결과']), ...page.map((p) => [c(p.hazard), { text: p.status || '-', options: { bold: true, align: 'center', color: color(p.status) } }, c(p.result)])], fit([4.4, 1.2, 3.6]), 1.6);
-  });
+    const rows = s.prior.map((p) => ({ p, cells: [c(p.hazard), { text: p.status || '-', options: { bold: true, align: 'center', color: color(p.status) } }, c(p.result)] }));
+    const split = { carry: 0, context: 'B5', idOf: (r: (typeof rows)[number]) => r.p.id, onSplit: (r: (typeof rows)[number], n: number) => void warnings.push(`B5: ${shortId(r.p.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
+    nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin).pages(rows, ROWS.B5, split).forEach((page, pi, all) => {
+      const { slide } = newSlide('B5', `지난번 대책은 어떻게 됐나${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`);
+      if (!page.length) return emptyNote(slide, '지난 회차에서 넘어온 조치 없음', 1.75);
+      table(slide, [header, ...page.map((row) => row.cells)], w, 1.6);
+    });
+  }
   // B5 뒤 — 완료된 지난 대책의 조치 전·후 사진(한 대책에 한 장, 왼쪽 조치 전 · 오른쪽 조치 후)
   for (const ba of plan.beforeAfter) sitePages('B5', ba.shots, () => '지난번 대책 — 조치 전·후', ba.item.hazard?.trim() || ba.item.id);
 
@@ -502,11 +509,17 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       deferred.map((d) => ({ id: d.id, cells: [{ text: d.hazard ?? situationOf.get(d.id) ?? priorOf.get(d.id) ?? d.id, bold: true }, { text: d.reason || '-' }, { text: d.reevaluateBy || '-' }] })),
       '다음 회차로 미룬 것 없음',
     );
-  else paginate(deferred, ROWS.B6).forEach((page, pi, all) => {
-    const { slide } = newSlide('B6', `다음으로 미룬 것${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B6_LEAD);
-    if (!page.length) return emptyNote(slide, '다음 회차로 미룬 것 없음', 1.75);
-    table(slide, [head(['위험', '미룬 이유', '다시 볼 날']), ...page.map((d) => [c(d.hazard ?? situationOf.get(d.id) ?? priorOf.get(d.id) ?? d.id), c(d.reason), c(d.reevaluateBy)])], fit([3.8, 3.8, 1.4]), 1.6);
-  });
+  else {
+    const w = fit([3.8, 3.8, 1.4]);
+    const header = head(['위험', '미룬 이유', '다시 볼 날']);
+    const rows = deferred.map((d) => ({ d, cells: [c(d.hazard ?? situationOf.get(d.id) ?? priorOf.get(d.id) ?? d.id), c(d.reason), c(d.reevaluateBy)] }));
+    const split = { carry: 0, context: 'B6', idOf: (r: (typeof rows)[number]) => r.d.id, onSplit: (r: (typeof rows)[number], n: number) => void warnings.push(`B6: ${shortId(r.d.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
+    nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin).pages(rows, ROWS.B6, split).forEach((page, pi, all) => {
+      const { slide } = newSlide('B6', `다음으로 미룬 것${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B6_LEAD);
+      if (!page.length) return emptyNote(slide, '다음 회차로 미룬 것 없음', 1.75);
+      table(slide, [header, ...page.map((row) => row.cells)], w, 1.6);
+    });
+  }
 
   // B7 공유 확인 서명(빈칸)
   const B7_LEAD = '위 내용을 듣거나 읽었으면 서명해 주세요. 새로 오셨거나 작업이 바뀐 분은 작업 전에 확인합니다.';
