@@ -99,6 +99,12 @@ function PayrollTable({ year, rows, linked }: { year: number; rows: ReturnType<t
         </tbody>
       </table>
       <p>확정 전인 요율은 공포나 고시를 확인한 뒤 급여에 쓰세요.</p>
+      {/* 새해 법령 페이지 독자를 계산기로 잇는다(261224 마케팅). 법령 문장·숫자는 건드리지 않는다 */}
+      <p className="ny-payroll-tools">
+        직원 한 명의 1월 급여로 바로 맞춰 보기:{' '}
+        <a href="/tools/min-wage">최저임금 확인 계산기</a>{' · '}
+        <a href="/tools/take-home-pay">실수령액 계산기</a>
+      </p>
     </section>
   );
 }
