@@ -71,6 +71,12 @@ describe('교육 교안 E3 — 같은 위험 묶기', () => {
     expect(count(scale, situation)).toBe(2);
   });
 
+  it.each([undefined, 'editorial', 'consulting'] as const)('%s 작업명은 XML 1.0 금지 문자만 제거한다', async design => {
+    const { table } = await lesson([hazard('H', '반입\uFFFF\u0002\uFFFE\uD800작업👍🏽')], { design });
+    expect(table).toContain('작업: 반입작업👍🏽');
+    expect(table).not.toMatch(/[\uFFFF\uFFFE\u0002\uFFFD]/u);
+  });
+
   it('작업 이름이 없는 서로 다른 위험은 예전 표 그대로 — 위험 칸에 덧붙는 글이 없다', async () => {
     const { table, r } = await lesson([0, 1, 2].map((i) => hazard('H-' + i, undefined, { situation: '서로 다른 위험 ' + i })));
     expect(table).not.toContain('작업:');

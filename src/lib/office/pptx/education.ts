@@ -18,7 +18,7 @@ import { drawSign, shortId, splitTallRow, tableRowBudget, type ListRow, type Lis
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
 import { LINE_H, measureGroups, wrapLines } from './design/b3-geometry';
 import { nativeTableLayout } from './design/native-table';
-import { PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
+import { cleanXmlText, PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteShot } from './site-photos';
 
 export const EDUCATION_TEMPLATE_VERSION = 'education-v0';
@@ -138,7 +138,7 @@ function lessonRows(shown: TbmHazard[], warnings: string[]): LessonRow[] {
     const g = groups.get(key) ?? { h, ids: [], tasks: [] };
     groups.set(key, g);
     g.ids.push(h.id);
-    const task = norm((h as { process?: unknown }).process);
+    const task = norm(cleanXmlText((h as { process?: unknown }).process));
     if (task && !g.tasks.includes(task)) g.tasks.push(task);
   }
   return [...groups.values()].map(({ h, ids, tasks }) => {
