@@ -65,6 +65,76 @@ async function workbook(spec: XlsxSpec) {
 }
 
 describe('makeXlsxFromSpec — 사양으로 서식 만들기', () => {
+  it('rejects out-of-bounds and reversed references with the offending addresses', async () => {
+    const merges = ['A1048577:B1048577', 'XFD1:XFE1', 'A3:B2', '$C$1:$B$2'];
+    const ranges = ['A1048577:A1048578', 'XFE2', 'A5:A4', 'B2:A2'];
+    const freezes = ['XFE1', 'A1048577'];
+    const titles = ['9:2', '1:1048577'];
+    const result = await makeXlsxFromSpec({ sheets: freezes.map((freeze, i) => ({
+      name: `표${i}`, columns: [{ key: 'a', header: '항목' }], freeze,
+      merges, validations: ranges.map(range => ({ range, list: ['상'] })),
+      print: { orientation: 'portrait', paper: 'A4', printTitlesRows: titles[i] },
+    })) });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    for (const address of [...merges, ...ranges, ...freezes, ...titles]) {
+      expect(result.errors.some(error => error.endsWith(address)), address).toBe(true);
+    }
+  });
+
+  it('accepts inclusive Excel limits, absolute addresses and single-cell validations', async () => {
+    const result = await makeXlsxFromSpec({ sheets: [{
+      name: '표', columns: [{ key: 'a', header: '항목' }],
+      merges: ['$B$1:$C$1'], validations: [{ range: '$XFD$1048576', list: ['상'] }],
+      freeze: '$B$2', print: { orientation: 'portrait', paper: 'A4', printTitlesRows: '1048576:1048576' },
+      rows: [{ a: '가'.repeat(32_767) }],
+    }] });
+    if (!result.ok) throw new Error(result.errors.join('\n'));
+    const zip = await JSZip.loadAsync(result.bytes);
+    const sheet = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+    expect(sheet).toMatch(/sqref="XFD1048576(?::XFD1048576)?"/);
+    expect(await zip.file('xl/sharedStrings.xml')!.async('string')).toContain('가'.repeat(32_767));
+  });
+
+  it('rejects oversized cell text in every part of a sheet before writing', async () => {
+    const long = '가'.repeat(32_768);
+    const result = await makeXlsxFromSpec({ sheets: [{
+      name: '표', title: long, columns: [{ key: 'a', header: long, group: long }, { key: 'b', header: 'B' }],
+      info: [{ label: long, value: long }], headerRows: [[long]], rows: [{ a: long }], notes: [long],
+    }] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors).toHaveLength(8);
+      for (const error of result.errors) expect(error).toMatch(/32,?767/);
+    }
+  });
+
+  it('keeps info within one or two columns without shifting the data', async () => {
+    const columns = [{ key: 'a', header: '번호', width: 10 }, { key: 'b', header: '작업' }];
+    const info = [{ label: '사업장', value: '제1공장' }];
+    const [one, two] = (await workbook({ sheets: [1, 2].map(n => ({
+      name: `표${n}`, title: '제목', info, columns: columns.slice(0, n), rows: [{ a: 1 }],
+    })) })).worksheets;
+    expect(two.columnCount).toBe(2);
+    expect([two.getCell('A2').value, two.getCell('B2').value]).toEqual(['사업장', '제1공장']);
+    expect(one.columnCount).toBe(1);
+    expect(one.getCell('A2').value).toBe('사업장: 제1공장');
+    expect(one.getRow(2).height).toBeGreaterThan(24);
+    for (const ws of [one, two]) {
+      expect(ws.getCell('A3').value).toBe('번호');
+      expect(ws.getCell('A4').value).toBe(1);
+    }
+  });
+
+  it('checks the combined length of single-column info including its separator', async () => {
+    const value = 'x'.repeat(32_765);
+    const result = await makeXlsxFromSpec({ sheets: [{
+      name: '표', columns: [{ key: 'a', header: 'A' }], info: [{ label: 'L', value }],
+    }] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors[0]).toMatch(/32,?767/);
+  });
+
   it('preserves worksheet XML from 660ae8ee when report options are omitted', async () => {
     const result = await makeXlsxFromSpec(SPEC);
     if (!result.ok) throw new Error(result.errors.join('\n'));

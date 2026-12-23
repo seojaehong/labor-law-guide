@@ -2,6 +2,7 @@
 // Layout: title, info, custom headers, groups, column headers, data, notes.
 import ExcelJS from 'exceljs';
 import type { FillValue } from './fill';
+import { EXCEL_MAX_ROWS, parseCellAddress } from './workload';
 
 export interface XlsxSpecColumn {
   key: string;
@@ -38,9 +39,7 @@ export interface XlsxSpec {
 
 export type MakeXlsxResult = { ok: true; bytes: Uint8Array } | { ok: false; errors: string[] };
 
-const CELL_RE = /^\$?[A-Z]{1,3}\$?[1-9]\d*$/;
-const RANGE_RE = /^\$?[A-Z]{1,3}\$?[1-9]\d*(?::\$?[A-Z]{1,3}\$?[1-9]\d*)?$/;
-const MERGE_RE = /^\$?[A-Z]{1,3}\$?[1-9]\d*:\$?[A-Z]{1,3}\$?[1-9]\d*$/;
+const MAX_CELL_TEXT = 32_767;
 const BAD_SHEET_CHARS = /[\\/?*[\]:]/;
 
 const FONT = { name: '맑은 고딕', size: 10 };
@@ -124,12 +123,31 @@ function addHeaders(ws: ExcelJS.Worksheet, sheet: XlsxSpecSheet, start: number) 
   return head.number + 1;
 }
 
+function rangeError(ref: string, allowSingle: boolean): string | undefined {
+  if (typeof ref !== 'string') return '주소가 문자열이 아닙니다';
+  const parts = ref.split(':');
+  if (parts.length !== 2 && !(allowSingle && parts.length === 1)) return '형식이 틀렸습니다';
+  const start = parseCellAddress(parts[0]);
+  const end = parts.length === 1 ? start : parseCellAddress(parts[1]);
+  if (!start || !end) return '주소가 엑셀 한계를 넘거나 형식이 틀렸습니다';
+  if (start.row > end.row || start.col > end.col) return '시작과 끝의 순서가 뒤집혔습니다';
+}
+
+function infoLabel(item: { label: string; value: string }, columns: number): string {
+  return columns === 1 ? `${item.label}: ${item.value}` : item.label;
+}
+
 function validate(spec: XlsxSpec): string[] {
   const errors: string[] = [];
   if (!spec || !Array.isArray(spec.sheets) || spec.sheets.length === 0) return ['시트가 하나도 없습니다.'];
   const seen = new Set<string>();
   spec.sheets.forEach((s, i) => {
     const at = `sheets[${i}]${s?.name ? `(${s.name})` : ''}`;
+    const checkText = (value: unknown, path: string) => {
+      if (typeof value === 'string' && value.length > MAX_CELL_TEXT)
+        errors.push(`${at}: ${path} 한 칸의 글이 ${MAX_CELL_TEXT}자를 넘습니다(${value.length}자).`);
+    };
+    checkText(s?.title, 'title');
     const name = typeof s?.name === 'string' ? s.name.trim() : '';
     if (!name) errors.push(`${at}: 시트 이름이 비어 있습니다.`);
     else {
@@ -141,7 +159,9 @@ function validate(spec: XlsxSpec): string[] {
     const cols = Array.isArray(s?.columns) ? s.columns : [];
     if (cols.length === 0) errors.push(`${at}: 열이 없습니다.`);
     const keys = new Set<string>();
-    for (const c of cols) {
+    for (const [ci, c] of cols.entries()) {
+      checkText(c?.header, `columns[${ci}].header`);
+      checkText(c?.group, `columns[${ci}].group`);
       if (!c?.key) errors.push(`${at}: 열 key 가 비어 있습니다.`);
       else if (keys.has(c.key)) errors.push(`${at}: 열 key 중복: ${c.key}`);
       else keys.add(c.key);
@@ -158,29 +178,48 @@ function validate(spec: XlsxSpec): string[] {
       errors.push(`${at}: rowHeight 는 0보다 크고 409 이하여야 합니다.`);
     if (s?.info !== undefined && (!Array.isArray(s.info) || s.info.some(x => typeof x?.label !== 'string' || typeof x?.value !== 'string')))
       errors.push(`${at}: info 의 label 과 value 는 문자열이어야 합니다.`);
+    else s?.info?.forEach((item, index) => {
+      checkText(infoLabel(item, cols.length), cols.length === 1 ? `info[${index}]` : `info[${index}].label`);
+      if (cols.length > 1) checkText(item.value, `info[${index}].value`);
+    });
     if (s?.notes !== undefined && (!Array.isArray(s.notes) || s.notes.some(x => typeof x !== 'string')))
       errors.push(`${at}: notes 는 문자열 배열이어야 합니다.`);
-    for (const m of s?.merges ?? []) if (!MERGE_RE.test(m)) errors.push(`${at}: 병합 범위 형식이 틀렸습니다: ${m}`);
+    else s?.notes?.forEach((note, index) => checkText(note, `notes[${index}]`));
+    if (s?.headerRows !== undefined && (!Array.isArray(s.headerRows) || !s.headerRows.every(Array.isArray)))
+      errors.push(`${at}: headerRows 는 행별 배열이어야 합니다.`);
+    else s?.headerRows?.forEach((row, ri) => row.forEach((value, ci) => checkText(value, `headerRows[${ri}][${ci}]`)));
+    for (const m of s?.merges ?? []) {
+      const reason = rangeError(m, false);
+      if (reason) errors.push(`${at}: 병합 범위 ${reason}: ${m}`);
+    }
     for (const v of s?.validations ?? []) {
-      if (!RANGE_RE.test(v?.range ?? '')) errors.push(`${at}: 유효성 범위 형식이 틀렸습니다: ${v?.range}`);
+      const reason = rangeError(v?.range, true);
+      if (reason) errors.push(`${at}: 유효성 범위 ${reason}: ${v?.range}`);
       const list = Array.isArray(v?.list) ? v.list : [];
       if (list.length === 0) errors.push(`${at}: 유효성 ${v?.range} 목록이 비어 있습니다.`);
       else if (list.some((x) => /[,"]/.test(String(x)))) errors.push(`${at}: 유효성 ${v.range} 목록 항목에 쉼표·따옴표가 있습니다.`);
       else if (list.join(',').length > 255) errors.push(`${at}: 유효성 ${v.range} 목록이 255자를 넘습니다.`);
     }
-    if (s?.freeze !== undefined && !CELL_RE.test(s.freeze)) errors.push(`${at}: 틀고정 칸 주소가 틀렸습니다: ${s.freeze}`);
+    if (s?.freeze !== undefined && !parseCellAddress(s.freeze))
+      errors.push(`${at}: 틀고정 칸 주소가 엑셀 한계를 넘거나 형식이 틀렸습니다: ${s.freeze}`);
     if (s?.print) {
       if (s.print.footer !== undefined && s.print.footer !== 'page') errors.push(`${at}: footer 는 page 만 지원합니다.`);
       if (s.print.orientation !== 'landscape' && s.print.orientation !== 'portrait')
         errors.push(`${at}: 인쇄 방향은 landscape·portrait 만 됩니다.`);
       if (s.print.paper !== 'A4') errors.push(`${at}: 용지는 A4 만 지원합니다.`);
-      if (s.print.printTitlesRows !== undefined && !/^[1-9]\d*:[1-9]\d*$/.test(s.print.printTitlesRows))
-        errors.push(`${at}: 인쇄제목 행 형식이 틀렸습니다(예 1:2): ${s.print.printTitlesRows}`);
+      if (s.print.printTitlesRows !== undefined) {
+        const rows = /^([1-9]\d*):([1-9]\d*)$/.exec(s.print.printTitlesRows);
+        if (!rows || Number(rows[1]) > Number(rows[2]) || Number(rows[2]) > EXCEL_MAX_ROWS)
+          errors.push(`${at}: 인쇄제목 행은 1~${EXCEL_MAX_ROWS} 사이에서 시작 행이 끝 행 이하여야 합니다(예 1:2): ${s.print.printTitlesRows}`);
+      }
       if (s.print.fitToWidth !== undefined && !(Number.isInteger(s.print.fitToWidth) && s.print.fitToWidth >= 1))
         errors.push(`${at}: fitToWidth 는 1 이상 정수여야 합니다.`);
     }
     (s?.rows ?? []).forEach((r, ri) => {
-      for (const k of Object.keys(r ?? {})) if (!keys.has(k)) errors.push(`${at}: rows[${ri}] 에 없는 열 key: ${k}`);
+      for (const k of Object.keys(r ?? {})) {
+        if (!keys.has(k)) errors.push(`${at}: rows[${ri}] 에 없는 열 key: ${k}`);
+        else checkText(r[k], `rows[${ri}].${k}`);
+      }
     });
   });
   return errors;
@@ -217,17 +256,22 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
       }
       for (const item of s.info ?? []) {
         const label = ws.getCell(r, 1);
-        label.value = item.label;
+        label.value = infoLabel(item, n);
         label.font = { ...FONT, bold: true };
         label.fill = solid('FFE9EDF1');
         label.alignment = { vertical: 'middle', wrapText: true };
+        if (n === 1) {
+          ws.getRow(r).height = textHeight(label.text, fullWidth);
+          r++;
+          continue;
+        }
         const value = ws.getCell(r, 2);
         value.value = item.value;
         value.font = FONT;
         value.alignment = { vertical: 'middle', wrapText: true };
         if (n > 2) ws.mergeCells(r, 2, r, n);
         const firstWidth = s.columns[0].width ?? 9;
-        ws.getRow(r).height = Math.max(textHeight(item.label, firstWidth), textHeight(item.value, n > 1 ? fullWidth - firstWidth : 9));
+        ws.getRow(r).height = Math.max(textHeight(item.label, firstWidth), textHeight(item.value, fullWidth - firstWidth));
         r++;
       }
       for (const hr of s.headerRows ?? []) {
@@ -286,8 +330,10 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
 
       for (const m of s.merges ?? []) ws.mergeCells(m);
       for (const v of s.validations ?? []) {
+        // ExcelJS probes one column to the right of single cells, beyond XFD.
+        const ref = v.range.replace(/\$/g, '');
         (ws as unknown as { dataValidations: { add(range: string, v: unknown): void } }).dataValidations.add(
-          v.range.replace(/\$/g, ''),
+          /^XFD\d+$/.test(ref) ? `${ref}:${ref}` : ref,
           { type: 'list', allowBlank: true, formulae: [`"${v.list.join(',')}"`] },
         );
       }

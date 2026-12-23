@@ -102,7 +102,8 @@ export async function extractXlsxRows(bytes: Uint8Array, opts: ExtractXlsxOption
   for (let c = 1; c <= colCount; c++) {
     const cell = hRow.getCell(c);
     const letter = cell.address.replace(/\d+$/, '');
-    let name = cell.isMerged && cell.master.address !== cell.address ? '' : val(cell) === null ? '' : String(val(cell)).trim();
+    const master = cell.master;
+    let name = master.col === cell.col ? String(val(master) ?? '').trim() : '';
     if (!name) name = letter;
     if (seen.has(name)) {
       warnings.push(`머리 「${name}」 가 겹쳐 ${cell.address} 를 「${name}#${letter}」 로 씁니다.`);
