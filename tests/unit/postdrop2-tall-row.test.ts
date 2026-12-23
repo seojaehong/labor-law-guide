@@ -131,13 +131,17 @@ describe('기본 표 — 한 장보다 큰 한 행', () => {
     }
   });
 
-  it('전파본 대책 201행은 일반 행이어도 중단한다', async () => {
+  it('전파본 200행은 허용하고 단일 표와 여러 표 모두 201행에서 중단한다', async () => {
     const snapshot = {
-      ...meetingFinalEmpty(), prior: [], hazards: [{ id: 'H', situation: '차량', kind: 'new' as const }],
+      ...meetingFinalEmpty(), prior: [], hazards: [{ id: 'H', situation: '차량', cause: '사각지대', consequence: '접촉', kind: 'new' as const }],
       actions: Array.from({ length: 201 }, (_, i) => ({ id: 'AC' + i, targetId: 'H', measure: '대책 ' + i, owner: '담당', due: '2027-01-10' })),
     };
     for (const design of [undefined, 'editorial', 'consulting'] as const) {
-      await expect(makeBroadcastPptx(snapshot, { design }).then(r => r.slides.length)).rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
+      const limit = { ...snapshot, actions: snapshot.actions.slice(0, 200), deferred: [] };
+      expect((await makeBroadcastPptx(limit, { design })).ok).toBe(true);
+      for (const over of [snapshot, { ...limit, deferred: [{ id: 'H', hazard: '차량', reason: '확인 중' }] }]) {
+        await expect(makeBroadcastPptx(over, { design }).then(r => r.slides.length)).rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
+      }
     }
   });
 
