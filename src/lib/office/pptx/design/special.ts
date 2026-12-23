@@ -215,7 +215,8 @@ function dlPieces(d: DeckDesign, s: DesignScale, it: DeadlineItem, other: boolea
 
 /**
  * 기한별 열 장 나누기 — 5열씩 묶고, 열마다 본문 높이에 드는 만큼 싣고 남은 것은 다음 장(그 장에는 이어지는 열만).
- * 좁은 열에서 대책 한 건이 열 높이를 넘으면 그 묶음의 열 수를 줄여(기한별로 장을 나눠) 문장을 한 덩이로 싣는다.
+ * 좁은 열에서 대책 한 건이 열 높이를 넘으면 그 묶음의 열 수를 줄여(기한별로 장을 나눠) 문장을 한 덩이로 싣는다 —
+ * 한 열 전체 폭으로도 안 드는 글은 열을 줄여도 얻는 것이 없으니 세지 않는다(그 글만 있으면 다섯 열 그대로).
  * 한 건의 글이 열 높이를 넘으면 낱말 경계에서 나눠 이어 싣는다. 모든 대책은 어느 장엔가 정확히 한 번(조각을 이으면 원문)
  */
 export function planDeadlines(d: DeckDesign, s: DesignScale, items: readonly DeadlineItem[], roomPx: number): DeadlinePlan {
@@ -225,20 +226,21 @@ export function planDeadlines(d: DeckDesign, s: DesignScale, items: readonly Dea
   const pages: DeadlinePage[] = [];
   const split: { id: string; parts: number }[] = [];
   const narrowed: number[] = [];
-  /** 이 폭에서 열 높이를 넘어 잘리는 대책이 있는가 */
-  const cuts = (block: typeof cols): boolean => {
+  /** 이 묶음의 열 폭에서 열 높이를 넘어 잘리는 대책 수 */
+  const cuts = (block: typeof cols): number => {
     const w = (W - (block.length - 1) * DL.gut) / block.length;
     const headH = Math.max(...block.map((c) => dlBigH(s, c, w) + 6 + dlSubH(s, dlSub({ sub: c.sub, cont: true }), w)));
     const avail = roomPx - headH - DL.headGap - DL.noteH;
-    return block.some((c) => c.items.some((it) => dlPieces(d, s, it, c.kind === 'other', w, avail).length > 1));
+    return block.reduce((n, c) => n + c.items.filter((it) => dlPieces(d, s, it, c.kind === 'other', w, avail).length > 1).length, 0);
   };
+  /** 한 열 전체 폭으로도 잘리는 대책 수 — 열을 줄여도 남는 것 */
+  const stuck = (block: typeof cols): number => block.reduce((n, c) => n + cuts([c]), 0);
   for (let b = 0, size = 0; b < cols.length; b += size) {
     size = Math.min(DL.cols, cols.length - b);
-    // 다섯 열에 다 들면 예전 그대로. 잘리는 대책이 있으면 열을 하나씩 덜어 본다 — 한 열로도 안 들면 줄 경계에서 나눈다
-    if (cuts(cols.slice(b, b + size))) {
-      while (size > 1 && cuts(cols.slice(b, b + size))) size--;
-      narrowed.push(size);
-    }
+    // 다섯 열에 다 들면 예전 그대로. 열을 줄이면 온전해지는 대책이 있을 때만 하나씩 덜어 본다 — 한 열로도 안 드는 글은 줄 경계에서 나눈다
+    const full = size;
+    while (size > 1 && cuts(cols.slice(b, b + size)) > stuck(cols.slice(b, b + size))) size--;
+    if (size < full) narrowed.push(size);
     const block = cols.slice(b, b + size);
     const w = (W - (block.length - 1) * DL.gut) / block.length;
     // 머리 높이 — 「(이어서)」가 붙어도 들게, 같은 묶음은 같은 높이

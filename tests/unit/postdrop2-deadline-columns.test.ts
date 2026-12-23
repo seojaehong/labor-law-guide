@@ -45,6 +45,42 @@ describe('전파본 기한별 열 — 긴 대책', () => {
       expect(all.split('곰').length - 1).toBe(39);
       expect(all).toContain('솔솔');
       expect(r.warnings?.some((w) => w.includes('조각으로 나눠'))).toBe(true);
+      // 열 수를 줄여도 얻는 것이 없으니 다섯 열 그대로 — 다른 기한 네 개가 뒷장으로 밀리지 않는다
+      expect(r.warnings?.filter((w) => w.includes('열 수를 줄여')) ?? []).toEqual([]);
+      // 나눈 대책의 담당은 끝 조각에, 나머지 넷은 첫 장에
+      for (let i = 1; i < 5; i++) expect(pages[0].join('\n'), '첫 장의 담당' + i).toContain('담당' + i);
+      expect(all).toContain('담당0');
+    });
+
+    it(`${design}: 검수 재현 입력(줄바꿈 36줄 + 70자 대책 넷)도 다섯 열 그대로 두고 36줄만 나눈다`, async () => {
+      const lines = '조\n'.repeat(35) + '치치';
+      const others = [1, 2, 3, 4].map((i) => '대책' + i + '점검 '.repeat(14));
+      const r = await makeBroadcastPptx(snapshot([lines, ...others]), { design });
+      const pages = await deadlineShapes(r);
+      const all = pages.flat().join('\n');
+      expect(all.split('조').length - 1).toBe(35);
+      expect(all).toContain('치치');
+      expect(r.warnings?.filter((w) => w.includes('열 수를 줄여')) ?? []).toEqual([]);
+      // 나눈 대책의 담당은 끝 조각에, 나머지 넷은 첫 장에
+      for (let i = 1; i < 5; i++) expect(pages[0].join('\n'), '첫 장의 담당' + i).toContain('담당' + i);
+      expect(all).toContain('담당0');
+      // 나머지 네 대책은 잘리지 않는다
+      const cut = (r.warnings ?? []).filter((w) => w.includes('조각으로 나눠'));
+      expect(cut).toHaveLength(1);
+      expect(cut[0]).toContain('A-0');
+    });
+
+    it(`${design}: 잘리는 긴 글과 어느 폭에서도 안 드는 40줄이 함께 있으면, 긴 글이 온전해지는 데까지만 열을 줄인다`, async () => {
+      const lines = '곰\n'.repeat(39) + '솔솔';
+      const r = await makeBroadcastPptx(snapshot([prose, lines, ...shorts.slice(0, 3)]), { design });
+      const pages = await deadlineShapes(r);
+      const holding = pages.flat().filter((t) => t.includes('첫머리') || t.includes('끝맺음'));
+      expect(holding).toHaveLength(1);
+      expect(squeeze(holding[0])).toBe(squeeze(prose));
+      const cut = (r.warnings ?? []).filter((w) => w.includes('조각으로 나눠'));
+      expect(cut).toHaveLength(1);
+      expect(cut[0]).toContain('A-1');
+      expect(r.warnings?.some((w) => w.includes('열 수를 줄여'))).toBe(true);
     });
 
     it(`${design}: 짧은 대책 다섯 건은 한 장 다섯 열 그대로`, async () => {
