@@ -380,6 +380,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       drawDeadlinePage({ ...kit, slide }, box, page, room);
     });
     if (plan.raw.length) warnings.push(`B3(${D.id}): 기한 ${plan.raw.map((t) => `「${shortId(t)}」`).join('·')} 은 날짜로 읽지 못해 「그 밖의 기한」 열에 글 그대로 적었다(요일 없음)`);
+    if (plan.narrowed.length) warnings.push(`B3(${D.id}): 대책 글이 다섯 열 폭에서는 열 높이를 넘어 잘려, 기한 열 수를 줄여(${plan.narrowed.join('·')}열) 문장을 한 덩이로 실었다`);
     for (const x of plan.split) warnings.push(`B3(${D.id}): ${shortId(x.id)} 대책 글이 기한 열 한 장 높이를 넘어 ${x.parts}조각으로 나눠 이어지는 장에 실었다(원문 그대로)`);
     if (plan.pages.length > 1) warnings.push(`B3(${D.id}): 대책 ${actions.length}건 · 열 ${plan.dueCount}개 — 기한별 열 한 장에 다 들지 않아 「외 ${plan.pages[0].remaining}건」 표기 후 다음 장으로 이어 ${plan.pages.length}장`);
     // 위험요인별 조치 계획 — (대상 위험, 위험 글)마다 한 행 · 대책 칸에 담당·기한 · 대책 전·뒤 점수(규칙은 actionPlan). 결론 제목(기한)은 이 장에 맞지 않아 싣지 않는다
