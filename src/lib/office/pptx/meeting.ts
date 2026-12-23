@@ -852,7 +852,8 @@ export async function makeMeetingPptx(
     /** 라벨·값 한 문단 — k 가 빈 글이면 앞 카드에서 이어지는 값 */
     type Para = { k: string; v: string };
     /** part = 한 위험을 여러 카드에 나눠 실을 때의 조각 번호(0부터) */
-    type Card = { h: HazardItem; title: string; titleH: number; tall: boolean; paras: Para[]; part: number };
+    /** flow = 카드 한 장보다 긴 글을 나눈 조각 */
+    type Card = { h: HazardItem; title: string; titleH: number; tall: boolean; paras: Para[]; part: number; flow?: true };
     const paraText = (p: Para) => `${p.k ? `${p.k}  ` : ''}${p.v}`;
     const paraLines = (p: Para) => wrapLines(paraText(p), perBody);
     const bodyTopOf = (titleH: number) => 0.5 + titleH + (titleH > 0.5 ? 0.05 : 0);
@@ -904,7 +905,7 @@ export async function makeMeetingPptx(
           queue[0] = { k: '', v: next };
           break;
         }
-        out.push({ h, title, titleH: pieceH, tall: true, paras: body, part: out.length });
+        out.push({ h, title, titleH: pieceH, tall: true, paras: body, part: out.length, flow: true });
       }
       if (out.length > 1) warnings.push(`P6: ${shortId(h.id)} 카드 글이 카드 한 장 높이를 넘어 이어지는 카드 ${out.length}장에 나눠 실었다(원문 그대로)`);
       return out;
@@ -920,7 +921,7 @@ export async function makeMeetingPptx(
       const { slide, no } = newSlide('P6', pi === 0 ? 'P6 신규·변경 후보' : 'P6 신규·변경 후보 (계속)', uniq(items.map(({ h }) => h.anchors)));
       if (!items.length) emptyNote(slide, '이번 회차 신규·변경 위험요인 후보가 없습니다');
       // 카드 2×2 — 머리 띠(신규/변경 칩 · 위험성 칩) + 제목(상황) + 라벨·값 본문. ID 는 카드 아래 작은 글씨(긴 UUID 가 제목을 차지하지 않게)
-      items.forEach(({ h, title, titleH, tall, paras, part }, i) => {
+      items.forEach(({ h, title, titleH, tall, paras, part, flow }, i) => {
         const ch = tall ? room : (room - gapC) / 2;
         // 이어지는 카드에서 제목 조각이 없으면 본문을 머리 띠 바로 아래에
         const bodyTop = title ? (part || titleH < 0.5 ? 0.5 + titleH + 0.05 : bodyTopOf(titleH)) : 0.5;
@@ -934,9 +935,10 @@ export async function makeMeetingPptx(
         const r = risk(h.frequency, h.severity);
         slide.addText(`빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${r ?? '-'}  ·  ${h.grade ?? '-'}${part ? `  ·  ${CONTINUED}` : ''}`, { x: x + 1.0, y: y + 0.15, w: cw - 1.2, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, color: T.colors.primary, valign: 'middle' });
         if (title) slide.addText(title, { x: x + 0.25, y: y + 0.5, w: cw - 0.45, h: titleH, fontFace, fontSize: titlePt, bold: true, color: T.colors.primary, valign: 'top' });
-        const lab = (p: Para) => [
+        // 나눈 조각은 상자를 글 높이에 맞춰 채운다 — 마지막 문단 뒤에 빈 줄을 두지 않는다(PowerPoint 실측: 빈 줄만큼 상자를 넘었다)
+        const lab = (p: Para, pi: number) => [
           ...(p.k ? [{ text: `${p.k}  `, options: { bold: true, color: T.colors.muted } }] : []),
-          { text: `${p.v}\n`, options: { color: T.colors.text } },
+          { text: flow && pi === paras.length - 1 ? p.v : `${p.v}\n`, options: { color: T.colors.text } },
         ];
         if (paras.length)
           slide.addText(paras.flatMap(lab), { x: x + 0.25, y: y + bodyTop, w: cw - 0.45, h: ch - bodyTop - 0.35, fontFace, fontSize: FONT_PT, valign: 'top', lineSpacingMultiple: 1.15 });
