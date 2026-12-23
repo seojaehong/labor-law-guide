@@ -13,7 +13,7 @@ import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/pa
 import { b3PageLayout } from './design/b3-geometry';
 import { nativeTableLayout } from './design/native-table';
 import { koSlide } from './design/lang';
-import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
+import { drawListEmpty, drawSign, shortId, tableRowBudget, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
 import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualOf, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
 import { STEP_OFFSET, actionPlan, dateQuoteOf, drawDateQuote, drawDeadlinePage, drawSteps, fitDateQuote, meetingDateOf, planDeadlines } from './design/special';
@@ -137,6 +137,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const warnings: string[] = [...plan.warnings];
   const pptx = new PptxGenJS();
+  const countRows = tableRowBudget();
   neutralDocProps(pptx, '위험성평가 결과 전파');
   let W = 11.69;
   let H = 8.27;
@@ -290,6 +291,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       code,
       spec,
       rows,
+      countRows: code === 'B5' || code === 'B6' ? countRows : undefined,
       cap: ROWS[code],
       emptyText,
       roomPx: roomPxOf(D!, S!, !!lead),
@@ -370,7 +372,9 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const ask = '기한 전이라도 위험하면 바로 알려 주세요.';
     const lead = !actions.length ? B3_LEAD : dash && bd.length ? `빈 ${dash}은 「-」, 빈 기한은 「기한 없음」 열에 두었습니다. ${ask}` : dash ? `비어 있는 ${dash} 칸은 「-」로 두었습니다. ${ask}` : bd.length ? `기한이 빈 대책은 「기한 없음」 열에 두었습니다. ${ask}` : B3_LEAD;
     const room = roomPxOf(D, S, true);
+    countRows('B3', actions.length);
     const plan = planDeadlines(D, S, actions.map((a) => ({ id: a.id, measure: a.measure ?? '', owner: a.owner ?? '', due: a.due ?? '' })), room);
+    for (const part of plan.split) countRows('B3', part.parts - 1);
     if (!plan.pages.length) {
       const { slide, box } = newSlide('B3', '이번에 정한 대책', lead);
       drawListEmpty({ ...kit, slide }, box, '이번 회의에서 새로 정한 대책 없음');
@@ -415,6 +419,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     if (slot.part === 'deadline-timeline') items = [...items].sort((x, y) => (x.due === '-' ? 1 : y.due === '-' ? -1 : x.due < y.due ? -1 : x.due > y.due ? 1 : 0));
     // 본문 높이(px) — 늘린 칸까지 넣어 한 장에 드는지 잰다
     const roomPx = (H - S.y(1080 - D.foot.y) - S.y((D.foot.rule ? D.foot.rulePx + 8 : 0) + 16) - S.y(D.head.bodyTopWithLead)) / S.k;
+    countRows('B3', items.length);
     const plan = planDesignB3(items, slot.maxItems, slot.shrunkMaxItems, (page, more, shrunk) => b3PageLayout(D, S, page, { shrunk, more: more ? 1 : 0 }).total <= roomPx);
     plan.pages.forEach((page, pi, all) => {
       const { slide, no, box } = newSlide('B3', `이번에 정한 대책${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B3_LEAD);
@@ -436,7 +441,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   } else {
     const w = fit([3.2, 3.4, 1.8, 1.3]);
     const header = head(['대상 위험', '대책', '담당', '기한']);
-    const layout = nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin);
+    const layout = nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin, countRows);
     const rows = actions.map(a => ({ a, cells: [c(hazardOf(a)), c(a.measure), c(a.owner), c(a.due)] }));
     const split = { carry: 0, context: 'B3', idOf: (r: (typeof rows)[number]) => r.a.id, onSplit: (r: (typeof rows)[number], n: number) => void warnings.push(`B3: ${shortId(r.a.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
     layout.pages(rows, ROWS.B3, split).forEach((page, pi, all) => {
@@ -489,7 +494,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const color = (st: string) => (st === '완료' ? T.colors.positive : st === '미완료' || st === '기한초과' ? T.colors.negative : st === '재조치' ? T.colors.caution : P.text);
     const rows = s.prior.map((p) => ({ p, cells: [c(p.hazard), { text: p.status || '-', options: { bold: true, align: 'center', color: color(p.status) } }, c(p.result)] }));
     const split = { carry: 0, context: 'B5', idOf: (r: (typeof rows)[number]) => r.p.id, onSplit: (r: (typeof rows)[number], n: number) => void warnings.push(`B5: ${shortId(r.p.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
-    nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin).pages(rows, ROWS.B5, split).forEach((page, pi, all) => {
+    nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin, countRows).pages(rows, ROWS.B5, split).forEach((page, pi, all) => {
       const { slide } = newSlide('B5', `지난번 대책은 어떻게 됐나${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`);
       if (!page.length) return emptyNote(slide, '지난 회차에서 넘어온 조치 없음', 1.75);
       table(slide, [header, ...page.map((row) => row.cells)], w, 1.6);
@@ -514,7 +519,7 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const header = head(['위험', '미룬 이유', '다시 볼 날']);
     const rows = deferred.map((d) => ({ d, cells: [c(d.hazard ?? situationOf.get(d.id) ?? priorOf.get(d.id) ?? d.id), c(d.reason), c(d.reevaluateBy)] }));
     const split = { carry: 0, context: 'B6', idOf: (r: (typeof rows)[number]) => r.d.id, onSplit: (r: (typeof rows)[number], n: number) => void warnings.push(`B6: ${shortId(r.d.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
-    nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin).pages(rows, ROWS.B6, split).forEach((page, pi, all) => {
+    nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin, countRows).pages(rows, ROWS.B6, split).forEach((page, pi, all) => {
       const { slide } = newSlide('B6', `다음으로 미룬 것${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B6_LEAD);
       if (!page.length) return emptyNote(slide, '다음 회차로 미룬 것 없음', 1.75);
       table(slide, [header, ...page.map((row) => row.cells)], w, 1.6);

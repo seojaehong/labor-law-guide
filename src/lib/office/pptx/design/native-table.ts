@@ -22,7 +22,7 @@ export interface NativeSplit<T> {
 /** Native tables use inch widths and point margins. Reserve the header on every page. */
 export function nativeTableLayout(
   header: { text: string }[], widths: number[], fontPt: number, roomIn: number,
-  margin: number[],
+  margin: number[], countRows: (code: string, rows: number) => void,
 ) {
   const [top, right, bottom, left] = margin;
   const per = widths.map(w => capacityOf(w - (left + right) / 72, fontPt, 1));
@@ -66,7 +66,11 @@ export function nativeTableLayout(
       const pages: (T & { part?: number })[][] = [];
       let page: (T & { part?: number })[] = [];
       let used = 0;
-      for (const row of rows.flatMap(r => split(r, o))) {
+      for (const row of rows.flatMap(r => {
+        const parts = split(r, o);
+        countRows(o.context ?? '표', parts.length);
+        return parts;
+      })) {
         const h = height(row.cells);
         if (page.length && (page.length >= cap || used + h > room)) {
           pages.push(page);

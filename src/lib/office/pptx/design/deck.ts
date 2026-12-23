@@ -59,6 +59,7 @@ export interface ListPagesArgs {
   warnings: string[];
   /** 장마다 목록 시작을 본문 위에서 이만큼 내린다(px) — 목록 위에 다른 부품이 있을 때 */
   offsetPx?: number;
+  countRows?: (code: string, rows: number) => void;
 }
 
 /**
@@ -75,6 +76,7 @@ export function listPages(a: ListPagesArgs): Page[] {
   // 한 행만으로 본문 높이를 넘는 행 — 낱말 경계에서 이어지는 행으로 나눠 다음 장에(글은 그대로, 이으면 원문)
   const rows = a.rows.flatMap((r) => {
     const parts = splitTallRow(kit.d, kit.s, spec, r, room);
+    a.countRows?.(code, parts.length);
     if (parts.length > 1) a.warnings.push(`${code}(${kit.d.id}): ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${parts.length}행으로 나눠 이어지는 장에 실었다`);
     return parts;
   });

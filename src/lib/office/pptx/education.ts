@@ -8,13 +8,13 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
-import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
+import { DESIGN_IDS, designScale, designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
 import { scalePages } from './design/special';
 import { isConclusionDesign } from './design/conclusion';
 import { drawB1, type Kpi } from './design/parts';
 import { koSlide } from './design/lang';
-import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
+import { drawSign, shortId, splitTallRow, tableRowBudget, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
 import { LINE_H, measureGroups, wrapLines } from './design/b3-geometry';
 import { nativeTableLayout } from './design/native-table';
@@ -209,6 +209,76 @@ export function summarize(hazards: TbmHazard[]): EducationSummary {
   return { total: hazards.length, unacceptable: count('unacceptable'), conditional: count('conditional'), acceptable: count('acceptable'), unknown: count(undefined), byConsequence };
 }
 
+// A single acceptance rule even when a different design or the default aspect
+// ratio changes line capacity. Compare complete plans, never sum alternatives.
+function lessonPlan(shown: TbmHazard[], lead: boolean, opts: EducationOptions, warnings: string[]) {
+  const groupsForTable = lessonRows(shown, warnings);
+  const nativeWarnings: string[] = [];
+  const W = opts.layout === '16:9' ? 13.33 : 11.69;
+  const H = opts.layout === '16:9' ? 7.5 : 8.27;
+  const BODY = T.typeScale.body + 2;
+  const countRows = tableRowBudget();
+  const tone = (a?: string): 'negative' | 'caution' | 'positive' | 'ink2' => (a === 'unacceptable' ? 'negative' : a === 'conditional' ? 'caution' : a === 'acceptable' ? 'positive' : 'ink2');
+  const spec: ListSpec = {
+    code: 'E3',
+    cols: [
+      { key: 'acceptability', caption: '허용 여부', ratio: 1.1, status: true },
+      { key: 'situation', caption: '위험', ratio: 3.6, dot: true },
+      { key: 'consequence', caption: '재해 유형', ratio: 1.2 },
+      { key: 'measures', caption: '대책', ratio: 3.6 },
+    ],
+  };
+  const listRows: ListRow[] = groupsForTable.map(({ h, note }) => ({
+    id: h.id,
+    cells: [
+      { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', bold: true, color: tone(h.acceptability) },
+      { text: withNote(h.situation, note), bold: true },
+      { text: h.consequence || '-' },
+      { text: h.measures.length ? h.measures.join(' / ') : '-', measures: h.measures },
+    ],
+  }));
+  const widths = () => {
+    const sum = spec.cols.reduce((n, c) => n + c.ratio, 0);
+    return spec.cols.map(c => (c.ratio / sum) * (W - 0.9));
+  };
+  const accColor = (a?: string) => (a === 'unacceptable' ? T.colors.negative : a === 'conditional' ? T.colors.caution : a === 'acceptable' ? T.colors.positive : T.colors.muted);
+  const tableTop = 1.6;
+  const margin = [4, 6, 4, 6];
+  const header = spec.cols.map(c => ({ text: c.caption }));
+  const native = () => nativeTableLayout(header, widths(), BODY, H - 0.6 - tableTop, margin, countRows);
+  let layout = native();
+  // For a type longer than a full page, use vacant measure width instead
+  // of multiplying rows in the narrowest column. Keep ordinary widths intact.
+  if (listRows.some(r => !layout.fits(2, r.cells[2].text)) && listRows.every(r => layout.fits(2, r.cells[3].text))) {
+    [spec.cols[2].ratio, spec.cols[3].ratio] = [spec.cols[3].ratio, spec.cols[2].ratio];
+    layout = native();
+  }
+  const w = widths();
+  const rows = groupsForTable.flatMap(({ h, note }) => {
+    const groups = measureGroups(h.measures, ' / ', text => layout.fits(3, text));
+    return groups.map(text => ({
+      id: h.id,
+      cells: [
+        { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
+        { text: withNote(h.situation, note) },
+        { text: h.consequence || '-', options: { align: 'center' } },
+        { text: h.measures.length ? text : '-' },
+      ],
+    }));
+  });
+  const split = { carry: 1, context: 'E3', idOf: (r: { id: string }) => r.id, onSplit: (r: { id: string }, n: number) => void nativeWarnings.push(`E3: ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
+  const pages = layout.pages(rows, Infinity, split);
+  if (!opts.design) warnings.push(...nativeWarnings);
+  const scale = opts.layout === 'A4' ? designScale(11.69, 8.27) : designScale(13.33, 7.5);
+  for (const id of DESIGN_IDS) {
+    const design = getDeckDesign(id);
+    const room = roomPxOf(design, scale, lead);
+    const check = tableRowBudget();
+    for (const row of listRows) check('E3', splitTallRow(design, scale, spec, row, room).length);
+  }
+  return { spec, listRows, w, tableTop, margin, rows, pages, tone };
+}
+
 // PptxGenJS passes XML strings to JSZip, whose 16 KiB string chunks can split
 // a surrogate pair. Escape supplementary characters only after layout, then
 // write the restored XML as UTF-8 bytes. Keep the escape itself reversible.
@@ -360,26 +430,9 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   // E3 주요 위험과 대책 — TBM 과 같은 고르는 순서
   {
     const lead = omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
-    const w = fit([1.1, 3.6, 1.2, 3.6]);
-    const accColor = (a?: string) => (a === 'unacceptable' ? T.colors.negative : a === 'conditional' ? T.colors.caution : a === 'acceptable' ? T.colors.positive : T.colors.muted);
-    const tableTop = 1.6;
-    const margin = [4, 6, 4, 6];
-    const header = head(['허용 여부', '위험', '재해 유형', '대책']);
-    const layout = nativeTableLayout(header, w, BODY, H - 0.6 - tableTop, margin);
-    const rows = lessonRows(shown, warnings).flatMap(({ h, note }) => {
-      const groups = measureGroups(h.measures, ' / ', text => layout.fits(3, text));
-      return groups.map(text => ({
-        id: h.id,
-        cells: [
-          { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
-          { text: withNote(h.situation, note) },
-          { text: h.consequence || '-', options: { align: 'center' } },
-          { text: h.measures.length ? text : '-' },
-        ],
-      }));
-    });
-    const split = { carry: 1, context: 'E3', idOf: (r: { id: string }) => r.id, onSplit: (r: { id: string }, n: number) => void warnings.push(`E3: ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
-    layout.pages(rows, Infinity, split).forEach((page, pi, pages) => {
+    const { w, tableTop, margin, rows, pages, spec } = lessonPlan(shown, !!lead, opts, warnings);
+    const header = head(spec.cols.map(c => c.caption));
+    pages.forEach((page, pi, pages) => {
       const { slide, no } = newSlide('E3', pagedTitle('꼭 알아야 할 위험과 대책', pi, pages.length), lead);
       slide.addTable(style([header, ...page.map(row => row.cells)], margin) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
       const capacity = capacityOf(w[3], BODY, 3);
@@ -571,25 +624,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   // E3 주요 위험과 대책 — TBM 과 같은 고르는 순서
   {
     const lead = omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
-    const tone = (a?: string): 'negative' | 'caution' | 'positive' | 'ink2' => (a === 'unacceptable' ? 'negative' : a === 'conditional' ? 'caution' : a === 'acceptable' ? 'positive' : 'ink2');
-    const spec: ListSpec = {
-      code: 'E3',
-      cols: [
-        { key: 'acceptability', caption: '허용 여부', ratio: 1.1, status: true },
-        { key: 'situation', caption: '위험', ratio: 3.6, dot: true },
-        { key: 'consequence', caption: '재해 유형', ratio: 1.2 },
-        { key: 'measures', caption: '대책', ratio: 3.6 },
-      ],
-    };
-    const rows: ListRow[] = lessonRows(shown, warnings).map(({ h, note }) => ({
-      id: h.id,
-      cells: [
-        { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', bold: true, color: tone(h.acceptability) },
-        { text: withNote(h.situation, note), bold: true },
-        { text: h.consequence || '-' },
-        { text: h.measures.length ? h.measures.join(' / ') : '-', measures: h.measures },
-      ],
-    }));
+    const { spec, listRows: rows, tone } = lessonPlan(shown, !!lead, opts, warnings);
     listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead, undefined, shown.length ? `꼭 알아야 할 위험 ${shown.length}건` : undefined) });
     // E3 빈도·강도 점 척도(위험 4건까지 표, 5건부터 두 단 카드) — 보이는 기본 프리셋만, E3 에 실린 위험만. 대책 뒤 값은 교안에 싣지 않는다 · 알약 = 허용 여부
     if (cd) {

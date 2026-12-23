@@ -112,6 +112,35 @@ describe('기본 표 — 한 장보다 큰 한 행', () => {
     }
   });
 
+  for (const design of [undefined, 'editorial', 'consulting'] as const) {
+    it(`교안 ${design ?? '기본'}은 대책 묶음과 위험을 합쳐 200행 상한을 적용한다`, async () => {
+      const measures = Array.from({ length: 101 }, (_, i) => '가\n'.repeat(25) + '표식' + i);
+      for (const groups of [[measures], [measures.slice(0, 50), measures.slice(50)]]) {
+        const hazards = groups.map((items, i) => ({ id: 'H' + i, situation: '운반' + i, measures: items }));
+        await expect(makeEducationPptx({ ...educationBare(), hazards }, { design }).then(r => r.slides.length)).rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
+      }
+    });
+  }
+
+  it('A4 25줄 대책의 200행 경계는 디자인과 무관하다', async () => {
+    const measures = Array.from({ length: 101 }, (_, i) => '조\n'.repeat(24) + '끝' + i);
+    const snapshot = { ...educationBare(), hazards: [{ id: 'H', situation: '운반', measures }] };
+    for (const design of ['editorial', 'consulting', undefined] as const) {
+      await expect(makeEducationPptx(snapshot, { design, layout: 'A4' }).then(r => r.slides.length), design ?? '기본')
+        .rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
+    }
+  });
+
+  it('전파본 대책 201행은 일반 행이어도 중단한다', async () => {
+    const snapshot = {
+      ...meetingFinalEmpty(), prior: [], hazards: [{ id: 'H', situation: '차량', kind: 'new' as const }],
+      actions: Array.from({ length: 201 }, (_, i) => ({ id: 'AC' + i, targetId: 'H', measure: '대책 ' + i, owner: '담당', due: '2027-01-10' })),
+    };
+    for (const design of [undefined, 'editorial', 'consulting'] as const) {
+      await expect(makeBroadcastPptx(snapshot, { design }).then(r => r.slides.length)).rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
+    }
+  });
+
   it('5,001줄 대책은 일부만 싣지 않고 작업량 상한 오류로 멈춘다(기본·프리셋 같은 규칙)', async () => {
     const huge = '가\n'.repeat(5000) + '끝';
     for (const design of [undefined, 'editorial'] as const) {

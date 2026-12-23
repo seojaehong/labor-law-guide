@@ -316,6 +316,17 @@ export class DeckWorkloadError extends Error {
   readonly code = 'WORKLOAD_TOO_LARGE' as const;
 }
 
+// One counter per deck. Count final data rows, never headers, signatures or layout probes.
+export function tableRowBudget() {
+  let total = 0;
+  return (code: string, rows: number) => {
+    total += rows;
+    if (total > MAX_SPLIT_ROWS) {
+      throw new DeckWorkloadError(`${code}: 덱의 표 본문이 총 ${MAX_SPLIT_ROWS}행을 넘어 생성을 중단했습니다.`);
+    }
+  };
+}
+
 /** Split cells to a common line budget, preserving the row identity in both table renderers. */
 export function splitRowAtLines(spec: ListSpec, row: ListRow, per: number[], maxLines: number, context = spec.code): ListRow[] {
   const out: ListRow[] = [];

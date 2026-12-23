@@ -10,7 +10,7 @@ import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from
 import { attendanceCountPrefix, blankDecisionWarnings, isConclusionDesign, meetingConclusions, residualOf, residualSuffix, residualWarnings, type Conclusions } from './design/conclusion';
 import { scalePages } from './design/special';
 import { koSlide } from './design/lang';
-import { DeckWorkloadError, MAX_SPLIT_ROWS, drawList, drawListEmpty, fitKeepCols, listLayout, shortId, splitRowAtLines, takeLines, type ListRow, type ListSpec } from './design/lists';
+import { DeckWorkloadError, MAX_SPLIT_ROWS, drawList, drawListEmpty, fitKeepCols, listLayout, shortId, tableRowBudget, splitRowAtLines, takeLines, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { CONTINUED, nativeTableLayout } from './design/native-table';
@@ -564,6 +564,7 @@ export async function makeMeetingPptx(
   if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap, plan);
 
   const pptx = new PptxGenJS();
+  const countRows = tableRowBudget();
   neutralDocProps(pptx, DOC_TITLE);
   let W = 11.69;
   let H = 8.27;
@@ -778,7 +779,7 @@ export async function makeMeetingPptx(
     const colW = fit([snapshot.prior.some(p => p.displayId?.trim()) ? 1.0 : 0.6, 2.0, 0.45, 0.45, 0.8, 1.6, 1.0, 0.95, 0.7, 1.5, 1.0]);
     // 6행씩 — 행 높이를 재어 장에 안 들면 더 일찍 넘기고, 한 행이 장보다 크면 줄 경계에서 나눈다(짧은 글은 예전 행 수 그대로)
     const header = head([labels.heading, '위험요인', '빈도', '강도', '등급', '전회 대책', '1차 조치자', '기한', '상태', '조치결과', '2차 확인자']);
-    const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
+    const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin, countRows);
     const pages = layout.pages(
       snapshot.prior.map(p => ({ p, cells: [c(priorLabel(p)), c(p.hazard), c(p.frequency), c(p.severity), c(p.grade), c(p.measure), c(p.owner), c(p.due), sc(p.status), c(p.result), c(p.verifier)] })),
       P4_ROWS_PER_SLIDE,
@@ -1173,7 +1174,7 @@ export async function makeMeetingPptx(
     {
       const colW = [0.8, 0.9, 2.4, contentW - 8.5, 1.6, 1.0, 1.8];
       const header = head([labels.heading, `대상 ${labels.heading}`, '위험요인', '대책', '1차 조치자', '기한', '2차 확인자']);
-      const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
+      const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin, countRows);
       const pages = layout.pages(actions.map(a => {
         const tid = a.targetId ?? a.id;
         const hz = hazardOf(tid, a.hazard);
@@ -1226,7 +1227,7 @@ export async function makeMeetingPptx(
     {
       const colW = [0.8, 3.6, contentW - 6.2, 1.8];
       const header = head([labels.heading, '위험요인', '보류 사유', '재평가 기한']);
-      const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
+      const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin, countRows);
       const pages = layout.pages(
         deferred.map(d => ({ d, cells: [c(labels.reference(d.id)), c(hazardOf(d.id, d.hazard)), c(d.reason), c(d.reevaluateBy)] })),
         ROWS_PER_SLIDE.F5,
@@ -1264,7 +1265,7 @@ export async function makeMeetingPptx(
     {
       const colW = [0.8, 3.2, contentW - 7.2, 1.0, 1.0, 1.2];
       const header = head([labels.heading, '위험요인', '대책·비고', '기한', '상태', '척도']);
-      const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
+      const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin, countRows);
       const pages = layout.pages(carry.map(p => ({
         p, cells: [c(carryLabel(snapshot, p)), c(p.hazard), c(p.measure ?? p.result), c(p.due), c(p.status), c(p.scaleId ?? '미상')],
       })), ROWS_PER_SLIDE.F7, { carry: 0, context: 'F7', idOf: r => r.p.id, onSplit: (r, n) => void warnings.push(`F7: ${shortId(r.p.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) });
@@ -1409,6 +1410,7 @@ async function makeMeetingDesign(
   const siteShown = plan.site;
   const fontFace = opts.fontFace ?? T.fonts.fallback;
   const pptx = new PptxGenJS();
+  const countRows = tableRowBudget();
   neutralDocProps(pptx, DOC_TITLE);
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
@@ -1462,6 +1464,7 @@ async function makeMeetingDesign(
     return listPages({
       kit,
       code,
+      countRows: ['P4', 'F4', 'F5', 'F7'].includes(code) ? countRows : undefined,
       spec: { ...spec, code },
       rows: items.map((x) => x.row),
       cap,

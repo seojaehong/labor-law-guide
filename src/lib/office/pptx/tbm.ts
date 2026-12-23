@@ -11,7 +11,7 @@ import { isConclusionDesign } from './design/conclusion';
 import { koSlide } from './design/lang';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { CONTINUED, nativeTableLayout } from './design/native-table';
-import { DeckWorkloadError, MAX_SPLIT_ROWS, drawSign, fitKeepCols, listLayout, shortId, takeLines, type ListRow, type ListSpec } from './design/lists';
+import { DeckWorkloadError, MAX_SPLIT_ROWS, drawSign, fitKeepCols, listLayout, shortId, tableRowBudget, takeLines, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
@@ -277,6 +277,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
   const anchorMap = new Map((snapshot.anchors ?? []).map((a) => [a.id, a]));
 
   const pptx = new PptxGenJS();
+  const countRows = tableRowBudget();
   neutralDocProps(pptx, '작업 전 안전점검(TBM)');
   let W = 11.69;
   let H = 8.27;
@@ -546,7 +547,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       const header = ['번호', '위험', '대책'].map(headCell);
       const colW = [0.8, contentW * 0.3, contentW * 0.7 - 0.8];
       const margin: [number, number, number, number] = [4, 6, 4, 6];
-      const layout = nativeTableLayout(header, colW, BODY_PT, H - 0.6 - top, margin);
+      const layout = nativeTableLayout(header, colW, BODY_PT, H - 0.6 - top, margin, countRows);
       const split = { carry: 1, context: code, onSplit: (_r: unknown, n: number) => void warnings.push(`${code}: 대책 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
       layout.pages(extra, Infinity, split).forEach((page, pi) => {
         const pno = slides.length + 1;
@@ -635,6 +636,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
   const picks: TbmPick[] = [];
   const anchorMap = new Map((snapshot.anchors ?? []).map((a) => [a.id, a]));
   const pptx = new PptxGenJS();
+  const countRows = tableRowBudget();
   neutralDocProps(pptx, '작업 전 안전점검(TBM)');
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
@@ -692,7 +694,7 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
       return listLayout(D, S, fitted, [{ id: h.id, cells }]).total > roomPx;
     }));
     const pages = listPages({
-      kit, code, cap: maxHazards, emptyText: '', overflow, warnings,
+      kit, code, countRows, cap: maxHazards, emptyText: '', overflow, warnings,
       roomPx, spec: { ...spec, dense }, rows,
       newPage: (pi, n) => page(pi, n),
     });
