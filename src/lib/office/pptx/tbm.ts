@@ -362,7 +362,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     const extra: { cells: { text: string }[] }[] = [];
     const tw = leftW - 0.45;
     const heightPt = (text: string, pt: number) => wrapLines(text, capacityOf(tw, pt, 1)) * pt * LINE_H * T.lineSpacing;
-    const MOVED = '뒤쪽 대책 표 참조';
+    const nextTable = '다음 장의 대책 표 참조';
     const plans = shown.map((h, k) => {
       const bar = h.acceptability === 'unacceptable' ? T.colors.negative : h.acceptability === 'conditional' ? T.colors.caution : T.colors.accent;
       const chips = [
@@ -379,7 +379,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       if (move) {
         for (const text of h.measures) extra.push({ cells: [{ text: String(k + 1) }, { text: h.situation }, { text }] });
       }
-      return { h, k, bar, chips, cc, measures, move, need: fixedH + (move ? heightPt(`대책  ${MOVED}`, BODY_PT) : measureH) };
+      return { h, k, bar, chips, cc, measures, move, need: fixedH + (move ? heightPt(`대책  ${nextTable}`, BODY_PT) : measureH) };
     });
     type Plan = (typeof plans)[number];
     const drawBlock = (target: typeof slide, y: number, bh: number, bar: string, runs: unknown[]) => {
@@ -387,16 +387,17 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       target.addShape(pptx.ShapeType.rect, { x: X0, y, w: 0.08, h: bh - 0.12, fill: { color: bar }, line: { color: bar, width: 0 } });
       target.addText(runs as never, { x: X0 + 0.25, y: y + 0.08, w: tw, h: bh - 0.28, fontFace, valign: 'top', lineSpacingMultiple: T.lineSpacing });
     };
+    const tall = plans.some(p => p.need > (blockH - 0.28) * 72);
+    const notice = tall ? '뒤쪽 대책 표 참조' : nextTable;
     const inlineRuns = ({ h, k, bar, chips, cc, measures, move }: Plan) => [
       { text: `${k + 1}  `, options: { bold: true, color: bar, fontSize: SITU_PT } },
       { text: h.situation, options: { bold: true, color: T.colors.primary, fontSize: SITU_PT, breakLine: !chips.length } },
       ...(chips.length ? [{ text: `   ${chips.join(' · ')}`, options: { bold: true, color: bar, fontSize: T.typeScale.kicker, breakLine: true } }] : []),
       ...(cc ? [{ text: cc, options: { color: T.colors.muted, fontSize: T.typeScale.body, breakLine: true } }] : []),
       { text: '대책  ', options: { bold: true, color: T.colors.text, fontSize: BODY_PT } },
-      { text: move ? MOVED : measures, options: { color: T.colors.text, fontSize: BODY_PT } },
+      { text: move ? notice : measures, options: { color: T.colors.text, fontSize: BODY_PT } },
     ];
     // 블록 글이 균등 높이에 다 들면 예전 배치 그대로. 넘치면 블록 높이를 글에 맞추고, 한 장에 안 들면 이어지는 장으로 넘긴다
-    const tall = plans.some(p => p.need > (blockH - 0.28) * 72);
     /** 이어지는 장에 그릴 블록 묶음(넘칠 때만) */
     const morePages: { y: number; bh: number; bar: string; runs: unknown[] }[][] = [];
     if (!tall) {
@@ -421,7 +422,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
           { lead: `${p.k + 1}  `, text: p.h.situation, pt: SITU_PT, kind: 'situ' },
           ...(p.chips.length ? [{ lead: '', text: p.chips.join(' · '), pt: T.typeScale.kicker, kind: 'chips' as const }] : []),
           ...(p.cc ? [{ lead: '', text: p.cc, pt: T.typeScale.body, kind: 'cc' as const }] : []),
-          { lead: '대책  ', text: p.move ? MOVED : p.measures, pt: BODY_PT, kind: 'tail' },
+          { lead: '대책  ', text: p.move ? notice : p.measures, pt: BODY_PT, kind: 'tail' },
         ];
         let parts = 0;
         while (queue.length) {

@@ -79,6 +79,14 @@ describe('TBM 카드 — 상태 글·긴 글 높이', () => {
     });
   }
 
+  it('대책 표가 바로 다음 장일 때는 기존 안내를 유지한다', async () => {
+    const deck = await readDeck(await makeTbmPptx(card([
+      { situation: '접촉', measures: ['반사경 '.repeat(54)] },
+    ], false)));
+    expect(deck.slides[1].title).toMatch(/— 대책$/);
+    expect(cellText(deck.slides[0].xml)).toContain('다음 장의 대책 표 참조');
+  });
+
   it('대책 표가 여러 장 뒤에 있으면 안내와 두 번째 위험의 넘침 위치가 실제 장과 맞는다', async () => {
     const result = await makeTbmPptx(card([
       { situation: '접촉', measures: ['반사경 '.repeat(54)] },
