@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
 import { meetingPreEmpty } from './office-pptx-decks.fixture';
-import { cellText, readDeck, shapeProblems, tablesOutside } from './postdrop2-geometry.fixture';
+import { box, cellText, PT, readDeck, shapeProblems, tablesOutside } from './postdrop2-geometry.fixture';
 
 type Extra = { cause?: string; consequence?: string; measures?: { technical?: string; education?: string; management?: string } };
 const pre = (situations: string[], extra: Extra = {}) => ({
@@ -55,6 +55,22 @@ describe('P6 검토안 카드 — 여러 줄 제목', () => {
       expect(count(all, technical.replace(/\s+/g, '')), '대책 원문 두 건').toBe(2);
     });
   }
+
+  it('빈 제목 첫 카드의 원인 좌표는 A4 158.4pt다', async () => {
+    const deck = await readDeck(await makeMeetingPptx(pre(['']), { kind: 'pre', layout: 'A4' }));
+    const xml = deck.slides.find(s => p6(s.code))!.xml;
+    const shapes = xml.match(/<p:sp>[\s\S]*?<\/p:sp>/g) ?? [];
+    expect(box(shapes.find(s => cellText(s).includes('합성시야가림'))!).y / PT).toBeCloseTo(158.4);
+  });
+
+  it('원인 라벨과 긴 값의 시작을 한 카드에 싣는다', async () => {
+    const deck = await readDeck(await makeMeetingPptx(pre(['단순'], { cause: '원'.repeat(2000) }), { kind: 'pre' }));
+    const slides = deck.slides.filter(s => p6(s.code));
+    const shapes = slides.flatMap(s => s.xml.match(/<p:sp>[\s\S]*?<\/p:sp>/g) ?? []).map(cellText);
+    expect(shapes.find(s => s.startsWith('원인'))).toMatch(/^원인\s+원+/);
+    expect(count(shapes.join(''), '원')).toBe(2001);
+    expect(shapeProblems(deck, p6)).toEqual([]);
+  });
 
   it('두 줄까지의 제목과 짧은 본문은 2×2 카드 그대로 — 한 장에 네 건', async () => {
     const r = await makeMeetingPptx(pre(['위험 하나', '갑'.repeat(40), '위험 셋', '을'.repeat(26) + ' ' + '병'.repeat(13)]), { kind: 'pre' });

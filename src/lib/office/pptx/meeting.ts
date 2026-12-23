@@ -906,8 +906,9 @@ export async function makeMeetingPptx(
           // 새 카드에는 통째로 드는 문단은 자르지 않고 다음 카드로
           if (fit < 1 || ((title || body.length) && need <= Math.floor(availPt / bodyLinePt))) break;
           const label = p.k ? `${p.k}  ` : '';
-          const [head, next] = takeLines(label + p.v, perBody, fit);
-          body.push({ k: p.k, v: head.slice(label.length) });
+          const [head, next] = takeLines(p.v, perBody, fit, label);
+          if ((title || body.length) && (!head.trim() || wrapLines(label + head, perBody) > fit)) break;
+          body.push({ k: p.k, v: head });
           queue[0] = { k: '', v: next };
           break;
         }
@@ -930,7 +931,7 @@ export async function makeMeetingPptx(
       items.forEach(({ h, title, titleH, tall, paras, part, flow }, i) => {
         const ch = tall ? room : (room - gapC) / 2;
         // 이어지는 카드에서 제목 조각이 없으면 본문을 머리 띠 바로 아래에
-        const bodyTop = title ? (part || titleH < 0.5 ? 0.5 + titleH + 0.05 : bodyTopOf(titleH)) : 0.5;
+        const bodyTop = flow ? (title ? 0.55 + titleH : 0.5) : bodyTopOf(titleH);
         const x = X0 + (i % 2) * (cw + gapC);
         const y = top + Math.floor(i / 2) * (ch + gapC);
         const isNew = h.kind === 'new';
@@ -940,7 +941,7 @@ export async function makeMeetingPptx(
         slide.addText(isNew ? '신규' : '변경', { x: x + 0.25, y: y + 0.15, w: 0.65, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, align: 'center', valign: 'middle', color: T.colors.bg, fill: { color: kindColor } });
         const r = risk(h.frequency, h.severity);
         slide.addText(`빈도 ${h.frequency ?? '-'} × 강도 ${h.severity ?? '-'} = ${r ?? '-'}  ·  ${h.grade ?? '-'}${part ? `  ·  ${CONTINUED}` : ''}`, { x: x + 1.0, y: y + 0.15, w: cw - 1.2, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, color: T.colors.primary, valign: 'middle' });
-        if (title) slide.addText(title, { x: x + 0.25, y: y + 0.5, w: cw - 0.45, h: titleH, fontFace, fontSize: titlePt, bold: true, color: T.colors.primary, valign: 'top' });
+        if (title || !flow) slide.addText(title, { x: x + 0.25, y: y + 0.5, w: cw - 0.45, h: titleH, fontFace, fontSize: titlePt, bold: true, color: T.colors.primary, valign: 'top' });
         // 나눈 조각은 상자를 글 높이에 맞춰 채운다 — 마지막 문단 뒤에 빈 줄을 두지 않는다(PowerPoint 실측: 빈 줄만큼 상자를 넘었다)
         const lab = (p: Para, pi: number) => [
           ...(p.k ? [{ text: `${p.k}  `, options: { bold: true, color: T.colors.muted } }] : []),
