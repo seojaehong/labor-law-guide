@@ -24,7 +24,8 @@ const RULES: { href: string; words: string[] }[] = [
   { href: '/tools/wage-delay-interest', words: ['지연이자'] },
   { href: '/tools/holiday-pay', words: ['공휴일', '노동절', '근로자의날'] },
   { href: '/tools/childcare-reduction', words: ['육아기근로시간단축', '육아기단축'] },
-  { href: '/tools/hr-forms', words: ['육아휴직', '출산전후휴가', '가족돌봄'] },
+  // 배우자 출산휴가 글이 통상임금 계산기로 새던 것을 막는다(빙 인용 상위 글, 261223 마케팅). 법 개정(2026. 9. 18.)으로 바뀐 이름도 함께 센다
+  { href: '/tools/hr-forms', words: ['육아휴직', '출산전후휴가', '가족돌봄', '배우자출산휴가', '배우자출산전후휴가'] },
   { href: '/tools/contractor-check', words: ['프리랜서', '근로자성', '3.3%'] },
   { href: '/tools/contract-check', words: ['근로계약서'] },
   { href: '/tools/pay-proration', words: ['일할계산'] },

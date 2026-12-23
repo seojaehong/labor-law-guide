@@ -28,6 +28,20 @@ describe('pickRelatedTools', () => {
     expect(r[0]?.href).toBe('/tools/weekly-holiday-pay');
   });
 
+  it('배우자 출산휴가 글은 모성보호 서식 도구를 먼저 고른다', () => {
+    const r = pickRelatedTools({
+      title: '배우자 출산휴가 20일, 실무에서 놓치기 쉬운 것들',
+      tags: ['배우자출산휴가', '남녀고용평등법'],
+      content: '휴가 기간 급여는 통상임금으로 준다. 통상임금 기준이다.',
+    });
+    expect(r[0]?.href).toBe('/tools/hr-forms');
+  });
+
+  it('배우자 출산전후휴가로 바뀐 이름도 찾는다', () => {
+    const r = pickRelatedTools({ title: '배우자 출산전후휴가 신청 기한', tags: [], content: '' });
+    expect(r[0]?.href).toBe('/tools/hr-forms');
+  });
+
   it('최대 두 개까지만 돌려준다', () => {
     const r = pickRelatedTools({ title: '퇴직금 연차 최저임금 주휴수당 통상임금', tags: [], content: '' });
     expect(r).toHaveLength(2);
