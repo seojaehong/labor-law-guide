@@ -29,6 +29,21 @@ test('counts PPT downloads and copies even when recording fails', async ({ page,
   ]);
 });
 
+test('counts how far a company template got', async ({ page }) => {
+  const sent = await open(page);
+  const input = page.locator('input[accept=".pptx"]');
+  await input.setInputFiles({ name: 'broken.pptx', mimeType: 'application/octet-stream', buffer: Buffer.from('not a pptx') });
+  await page.getByRole('dialog').getByRole('button', { name: '닫기' }).click();
+  await input.setInputFiles('tests/fixtures/office/newyear-company.pptx');
+  await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.getByRole('button', { name: '이대로 만들기', exact: true }).click(),
+  ]);
+  await expect.poll(() => sent).toEqual([
+    { action: 'ppt-company-open', ok: false }, { action: 'ppt-company-open', ok: true }, { action: 'ppt-company-3', ok: true },
+  ]);
+});
+
 test('counts prompt copies without the company details typed in', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.clock.install({ time: new Date('2027-01-01T00:00:00+09:00') });

@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('POST /api/laws/usage', () => {
-  it.each(['ppt-blue-square', 'ppt-company', 'prompt-client', 'prompt-ppt', 'copy-all', 'copy-item'])('%s 를 횟수로만 남긴다', async action => {
+  it.each(['ppt-blue-square', 'ppt-company-open', 'ppt-company-0', 'ppt-company-3', 'prompt-client', 'prompt-ppt', 'copy-all', 'copy-item'])('%s 를 횟수로만 남긴다', async action => {
     expect((await post({ action, ok: true, file: 'secret.pptx', text: '입력한 글' })).status).toBe(204);
     expect(io.from).toHaveBeenCalledWith('tool_usage_events');
     // 표에 가는 값 전체. 방문자·파일·입력값이 끼면 여기서 걸린다
@@ -32,9 +32,13 @@ describe('POST /api/laws/usage', () => {
     expect(io.insert.mock.calls[0][0].tool_id).toMatch(/^[a-z][a-z0-9_-]{0,79}$/);
   });
 
-  it('실패도 한 번으로 세되 표가 받는 오류 코드만 쓴다', async () => {
-    expect((await post({ action: 'copy-all', ok: false })).status).toBe(204);
-    expect(io.insert.mock.calls[0][0]).toMatchObject({ result: 'error', error_code: 'internal_error' });
+  // 코드는 표 제약(20261205_tool_usage_events.sql)이 받는 값이어야 한다
+  it.each([
+    ['copy-all', 'blocked'], ['prompt-client', 'blocked'], ['ppt-company-open', 'parse_failed'],
+    ['ppt-company', 'internal_error'], ['ppt-report-present', 'internal_error'],
+  ])('%s 실패는 %s 로 나눠 센다', async (action, code) => {
+    expect((await post({ action, ok: false })).status).toBe(204);
+    expect(io.insert.mock.calls[0][0]).toMatchObject({ result: 'error', error_code: code });
   });
 
   it.each([[{ action: 'other', ok: true }], [{ action: 'copy-all' }], [{ action: 'copy-all', ok: 'yes' }], [null], ['{']])('모르는 요청 %# 은 남기지 않는다', async body => {

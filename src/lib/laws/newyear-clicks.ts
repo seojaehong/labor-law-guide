@@ -6,12 +6,13 @@ const styles = ['report', 'toss', 'consulting', 'blue'] as const satisfies reado
 const fonts = ['present', 'square'] as const;
 
 export type NewYearClick =
-  | `ppt-${NewYearStyle}-${typeof fonts[number]}` | 'ppt-company'
+  | `ppt-${NewYearStyle}-${typeof fonts[number]}` | 'ppt-company' | 'ppt-company-open' | `ppt-company-${0 | 1 | 2 | 3}`
   | `prompt-${PromptTarget}` | 'copy-all' | 'copy-item';
 
 const clicks = new Set<string>([
   ...styles.flatMap(style => fonts.map(font => `ppt-${style}-${font}` as const)),
-  'ppt-company',
+  // open 은 고른 파일을 읽었나, 숫자는 만든 결과(0 기본 · 1 회사색상 · 2 회사장식 · 3 회사양식), 숫자 없는 것은 만들기 실패
+  'ppt-company-open', 'ppt-company-0', 'ppt-company-1', 'ppt-company-2', 'ppt-company-3', 'ppt-company',
   ...PROMPT_TARGETS.map(target => `prompt-${target.id}` as const),
   'copy-all', 'copy-item',
 ] satisfies NewYearClick[]);

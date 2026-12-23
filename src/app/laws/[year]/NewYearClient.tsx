@@ -118,14 +118,19 @@ export default function NewYearClient({ year, checked, model, areaLabels, prenot
   }
 
   async function openTemplate(file: File) {
-    if (!/\.pptx$/i.test(file.name)) return toast('.pptx 파일만 사용할 수 있습니다.');
-    if (file.size > 80 * 1024 ** 2) return toast('80MB 이하의 PPTX 파일을 골라 주세요.');
+    const refusal = !/\.pptx$/i.test(file.name) ? '.pptx 파일만 사용할 수 있습니다.'
+      : file.size > 80 * 1024 ** 2 ? '80MB 이하의 PPTX 파일을 골라 주세요.' : '';
+    if (refusal) {
+      recordNewYearClick('ppt-company-open', false);
+      return toast(refusal);
+    }
     setMakingPpt(true);
     setPickerError('');
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const { inspect, previewTemplate } = await import('@/lib/office/pptx/newyear-template');
       const source = await inspect(bytes);
+      recordNewYearClick('ppt-company-open', true);
       try {
         setUpload({ source, preview: await previewTemplate(source) });
       } catch (error) {
@@ -135,6 +140,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, prenot
       }
     } catch (error) {
       console.error('Template read failed', error);
+      recordNewYearClick('ppt-company-open', false);
       setUpload({});
       setPickerError('파일을 열지 못했습니다. 다른 양식을 고르거나 기본 PPT로 받아 주세요.');
     } finally {
@@ -176,7 +182,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, prenot
       if (systemFont) notices.push('글꼴을 받지 못해 맑은 고딕으로 만들었습니다.');
       download(`${year}_새해_달라지는_노동관계법령${suffix}.pptx`, new Uint8Array(bytes),
         'application/vnd.openxmlformats-officedocument.presentationml.presentation');
-      recordNewYearClick(action, true);
+      recordNewYearClick('level' in result ? `ppt-company-${result.level}` : action, true);
       if (upload) closePicker();
       if (notices.length) toast(notices.join(' '));
     } catch (error) {

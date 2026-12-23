@@ -51,10 +51,10 @@ async function persist(row: UsageRow) {
 }
 
 /** 브라우저에서 끝난 일을 센다. 이름은 부르는 쪽이 정해진 목록으로 거른 뒤 넘긴다. */
-export function recordBrowserUsage(toolId: string, ok: boolean) {
+export function recordBrowserUsage(toolId: string, failure?: Exclude<UsageCode, 'rate_limited'>) {
   return persist({
-    tool_id: toolId, path_kind: 'browser', result: ok ? 'ok' : 'error',
-    error_code: ok ? null : 'internal_error', duration_ms: 0, created_at: new Date().toISOString(),
+    tool_id: toolId, path_kind: 'browser', result: failure ? 'error' : 'ok',
+    error_code: failure ?? null, duration_ms: 0, created_at: new Date().toISOString(),
   });
 }
 

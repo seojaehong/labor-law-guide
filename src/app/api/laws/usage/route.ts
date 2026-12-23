@@ -11,6 +11,12 @@ export async function POST(req: Request) {
   if (!body || typeof body !== 'object' || !('action' in body) || !('ok' in body)
     || !isNewYearClick(body.action) || typeof body.ok !== 'boolean') return reply(400);
   // 미리보기와 로컬 시험이 방문자 숫자에 섞이지 않게 운영에서만 쓴다
-  if (process.env.VERCEL_ENV === 'production') await recordBrowserUsage(`laws-newyear-${body.action}`, body.ok);
+  if (process.env.VERCEL_ENV === 'production') {
+    // 복사 실패는 대개 방문자 브라우저의 클립보드 권한, 파일 열기 실패는 올린 파일 탓이라 우리 고장과 나눈다
+    const failure = body.action.startsWith('ppt-')
+      ? body.action === 'ppt-company-open' ? 'parse_failed' : 'internal_error'
+      : 'blocked';
+    await recordBrowserUsage(`laws-newyear-${body.action}`, body.ok ? undefined : failure);
+  }
   return reply(204);
 }
