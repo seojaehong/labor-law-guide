@@ -87,6 +87,17 @@ describe('TBM 카드 — 상태 글·긴 글 높이', () => {
     expect(deckText(deck)).not.toContain('(계속)');
   });
 
+  it('공백 없는 상황 500자를 블록마다 소비하고 한 번씩만 싣는다', async () => {
+    const situation = '가'.repeat(500);
+    const deck = await readDeck(await makeTbmPptx({
+      ...tbm(), tasks: [{ id: 'T', process: '운반', hazards: [{ id: 'H', situation, measures: ['통로 분리'] }] }],
+    }));
+    const pieces = deck.slides.map(s => cellText(s.xml).match(/가{2,}/g)?.join('')).filter(Boolean);
+    expect(pieces.length).toBeGreaterThan(1);
+    expect(pieces.join('')).toBe(situation);
+    expect(shapeProblems(deck, cards)).toEqual([]);
+  });
+
   it('카드 한 장을 넘는 상황 글은 200조각 상한에서 멈춘다', async () => {
     await expect(makeTbmPptx(card([{ situation: '가\n'.repeat(6000) + '끝', measures: ['통로 분리'] }]))).rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
   });

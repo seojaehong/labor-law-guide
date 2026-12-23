@@ -273,12 +273,12 @@ export function fitKeepCols(d: DeckDesign, s: DesignScale, spec: ListSpec, rows:
 }
 
 /** 글을 앞에서부터 perLine 글자 줄 maxLines 줄에 드는 만큼 — 띄어쓰기·줄바꿈 경계에서(낱말 하나가 한 줄보다 길면 글자 경계) */
-export function takeLines(text: string, perLine: number, maxLines: number): [string, string] {
+export function takeLines(text: string, perLine: number, maxLines: number, prefix = ''): [string, string] {
   const parts = text.split(/(\s+)/);
   let head = '';
   for (let i = 0; i < parts.length; i++) {
     const cand = head + parts[i];
-    if (wrapLines(cand.trimEnd(), perLine) <= maxLines) {
+    if (wrapLines(prefix + cand.trimEnd(), perLine) <= maxLines) {
       head = cand;
       continue;
     }
@@ -286,7 +286,7 @@ export function takeLines(text: string, perLine: number, maxLines: number): [str
       // 낱말 하나가 칸보다 길다 — 글자 경계에서
       let cut = '';
       for (const ch of parts[i]) {
-        if (wrapLines(cut + ch, perLine) > maxLines) break;
+        if (wrapLines(prefix + cut + ch, perLine) > maxLines) break;
         cut += ch;
       }
       cut = cut || [...parts[i]][0];

@@ -443,10 +443,14 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
             }
             // 새 블록에는 통째로 드는 문단은 자르지 않고 다음 블록으로
             if (fit < 1 || (frags.length && lines * lineH <= roomPt)) break;
-            const [head, rest] = takeLines(full, per, fit);
-            frags.push({ ...q, mark, text: head.slice((mark + q.lead).length) });
+            // Measure the prefix without consuming it as source text.
+            const prefix = mark + q.lead;
+            const [head, rest] = takeLines(q.text, per, fit, prefix);
+            const used = wrapLines(prefix + head, per);
+            if (frags.length && used > fit) break;
+            frags.push({ ...q, mark, text: head });
             queue[0] = { ...q, lead: '', text: rest };
-            avail -= wrapLines(head, per) * lineH;
+            avail -= used * lineH;
             break;
           }
           const colorOf = { situ: T.colors.primary, chips: p.bar, cc: T.colors.muted, tail: T.colors.text };
