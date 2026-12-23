@@ -12,7 +12,8 @@ import { scalePages } from './design/special';
 import { koSlide } from './design/lang';
 import { drawList, drawListEmpty, fitKeepCols, listLayout, shortId, splitRowAtLines, type ListRow, type ListSpec } from './design/lists';
 import { drawB1, type Kpi } from './design/parts';
-import { LINE_H, nativeTableLayout, wrapLines } from './design/b3-geometry';
+import { LINE_H, wrapLines } from './design/b3-geometry';
+import { nativeTableLayout } from './design/native-table';
 import { calloutHeight, checkCallout, drawCallout, drawPlannedList, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, planListPages, recordChecks, statusTone, type CalloutPart, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
 import { photoAlt, photoCaption, photoImage, readDeckPhotos, type DeckPhoto, type ReadyPhoto } from './photo';
@@ -1122,12 +1123,13 @@ export async function makeMeetingPptx(
         const tid = a.targetId ?? a.id;
         const hz = hazardOf(tid, a.hazard);
         return { a, tid, hz, cells: [{ text: labels.rowId(a.id, [tid]) }, c(labels.reference(tid)), c(hz), c(a.measure), c(a.owner), c(a.due), c(a.verifier)] };
-      }), P4_ROWS_PER_SLIDE);
+      }), P4_ROWS_PER_SLIDE, { carry: 0, context: 'F4', idOf: r => r.a.id, onSplit: (r, n) => void warnings.push(`F4: ${shortId(r.a.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) });
       pages.forEach((items, pi) => {
         const anchors = uniq(items.flatMap(({ a, tid }) => [a.anchors, refAnchors(tid)]));
         const { slide, no } = newSlide('F4', pi === 0 ? 'F4 조치 계획' : 'F4 조치 계획 (계속)', anchors);
         const rows: Cell[][] = [header, ...items.map(item => item.cells)];
-        for (const { a, hz } of items) {
+        for (const { a, hz, part } of items) {
+          if (part) continue;
           check(no, 'F4', a.id, 'hazard', hz, colW[2], 4);
           check(no, 'F4', a.id, 'measure', a.measure, colW[3], 4);
         }
@@ -1201,11 +1203,12 @@ export async function makeMeetingPptx(
       const layout = nativeTableLayout(header, colW, FONT_PT, H - 0.6 - 1.15, tableMargin);
       const pages = layout.pages(carry.map(p => ({
         p, cells: [c(carryLabel(snapshot, p)), c(p.hazard), c(p.measure ?? p.result), c(p.due), c(p.status), c(p.scaleId ?? '미상')],
-      })), ROWS_PER_SLIDE.F7);
+      })), ROWS_PER_SLIDE.F7, { carry: 0, context: 'F7', idOf: r => r.p.id, onSplit: (r, n) => void warnings.push(`F7: ${shortId(r.p.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) });
       pages.forEach((items, pi) => {
         const { slide, no } = newSlide('F7', pi === 0 ? 'F7 다음 회차로 넘길 목록' : 'F7 다음 회차로 넘길 목록 (계속)', uniq(items.map(({ p }) => p.anchors)));
         const rows: Cell[][] = [header, ...items.map(item => item.cells)];
-        for (const { p } of items) {
+        for (const { p, part } of items) {
+          if (part) continue;
           check(no, 'F7', p.id, 'hazard', p.hazard, colW[1], 3);
         }
         if (!items.length) rows.push([c('이월 항목 없음'), c(''), c(''), c(''), c(''), c('')]);

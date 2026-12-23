@@ -9,7 +9,8 @@ import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type Desi
 import { bodyRoomFor, drawHead } from './design/head';
 import { isConclusionDesign } from './design/conclusion';
 import { koSlide } from './design/lang';
-import { LINE_H, nativeTableLayout, wrapLines } from './design/b3-geometry';
+import { LINE_H, wrapLines } from './design/b3-geometry';
+import { nativeTableLayout } from './design/native-table';
 import { drawSign, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
@@ -430,7 +431,8 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       const colW = [0.8, contentW * 0.3, contentW * 0.7 - 0.8];
       const margin: [number, number, number, number] = [4, 6, 4, 6];
       const layout = nativeTableLayout(header, colW, BODY_PT, H - 0.6 - top, margin);
-      layout.pages(extra).forEach((page, pi) => {
+      const split = { carry: 1, context: code, onSplit: (_r: unknown, n: number) => void warnings.push(`${code}: 대책 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
+      layout.pages(extra, Infinity, split).forEach((page, pi) => {
         const pno = slides.length + 1;
         const t = `${title} — 대책${pi ? ' (계속)' : ''}`;
         slides.push({ no: pno, code, taskId: task.id, title: t, anchors });

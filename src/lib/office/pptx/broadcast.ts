@@ -10,7 +10,8 @@ import { capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, text
 import { broadcastKpis, designValueError, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
 import { drawHead, type HeadBox } from './design/head';
 import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/parts';
-import { b3PageLayout, nativeTableLayout } from './design/b3-geometry';
+import { b3PageLayout } from './design/b3-geometry';
+import { nativeTableLayout } from './design/native-table';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
@@ -436,11 +437,12 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
     const header = head(['대상 위험', '대책', '담당', '기한']);
     const layout = nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin);
     const rows = actions.map(a => ({ a, cells: [c(hazardOf(a)), c(a.measure), c(a.owner), c(a.due)] }));
-    layout.pages(rows, ROWS.B3).forEach((page, pi, all) => {
+    const split = { carry: 0, context: 'B3', idOf: (r: (typeof rows)[number]) => r.a.id, onSplit: (r: (typeof rows)[number], n: number) => void warnings.push(`B3: ${shortId(r.a.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
+    layout.pages(rows, ROWS.B3, split).forEach((page, pi, all) => {
       const { slide, no } = newSlide('B3', `이번에 정한 대책${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B3_LEAD);
       if (!page.length) return emptyNote(slide, '이번 회의에서 새로 정한 대책 없음');
       table(slide, [header, ...page.map(row => row.cells)], w);
-      page.forEach(({ a }) => check(no, 'B3', a.id, 'measure', a.measure, w[1], 2));
+      page.forEach(({ a, part }) => !part && check(no, 'B3', a.id, 'measure', a.measure, w[1], 2));
     });
   }
 

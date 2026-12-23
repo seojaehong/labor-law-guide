@@ -1,0 +1,95 @@
+// 기본(네이티브) 표 — 한 행이 한 장보다 클 때(줄바꿈 수십 개·아주 긴 문장) 줄 경계에서 이어지는 행으로 나눠 다음 장에 싣는다.
+// 검수(rev·rev2) 재현 입력: 대책 '조\n'×39+'치치'(40줄), 확정본 '조\n'×50+'치끝'(51줄), 5,001줄. 합성 입력만.
+import { describe, expect, it } from 'vitest';
+import { makeBroadcastPptx } from '../../src/lib/office/pptx/broadcast';
+import { makeEducationPptx } from '../../src/lib/office/pptx/education';
+import { makeMeetingPptx } from '../../src/lib/office/pptx/meeting';
+import { makeTbmPptx } from '../../src/lib/office/pptx/tbm';
+import type { DesignId } from '../../src/lib/office/pptx/design/index';
+import { educationBare, meetingFinalEmpty, tbm } from './office-pptx-decks.fixture';
+import { deckTables, readDeck, tablesOutside, type DeckResult } from './postdrop2-geometry.fixture';
+
+type Kind = 'TBM' | '교육' | '확정본' | '전파본';
+const CODES: Record<Kind, string[]> = { TBM: ['T1'], 교육: ['E3'], 확정본: ['F4', 'F7'], 전파본: ['B3'] };
+
+function make(kind: Kind, measure: string, design?: DesignId): Promise<DeckResult> {
+  const o = design ? { design } : {};
+  const hazard = { id: 'H-0', situation: '운반 위험', cause: '시야 가림', consequence: '부딪힘', kind: 'new' as const, measures: [measure] };
+  if (kind === 'TBM') return makeTbmPptx({ ...tbm(), tasks: [{ id: 'T-1', process: '운반 작업', hazards: [hazard] }] }, o);
+  if (kind === '교육') return makeEducationPptx({ ...educationBare(), hazards: [hazard] }, o);
+  const snapshot = {
+    ...meetingFinalEmpty(), prior: [],
+    hazards: [{ id: 'H-0', situation: '운반 위험', cause: '시야 가림', consequence: '부딪힘', kind: 'new' as const }],
+    actions: [{ id: 'A-0', targetId: 'H-0', measure, owner: '담당', due: '2027-01-10' }],
+  };
+  return kind === '확정본' ? makeMeetingPptx(snapshot, { kind: 'final', ...o }) : makeBroadcastPptx(snapshot, o);
+}
+
+const squeeze = (s: string) => s.replace(/\s+/g, '');
+const lines40 = '조\n'.repeat(39) + '치치';
+const lines51 = '조\n'.repeat(50) + '치끝';
+const sentence = '점검 기록 '.repeat(500) + '끝';
+const sibling = '곰\n'.repeat(39) + '솔솔';
+
+describe('기본 표 — 한 장보다 큰 한 행', () => {
+  for (const kind of ['TBM', '교육', '확정본', '전파본'] as const) {
+    for (const [name, measure] of [['40줄', lines40], ['51줄', lines51], ['띄어 쓴 3,001자', sentence]] as const) {
+      it(`${kind} ${name} 대책은 줄 경계에서 나눠 모든 표가 장 안에 있고 머리행·원문·「(계속)」 표시를 지킨다`, async () => {
+        const r = await make(kind, measure);
+        const deck = await readDeck(r);
+        expect(tablesOutside(deck)).toEqual([]);
+        for (const code of CODES[kind]) {
+          const parts = deckTables(deck).filter((t) => t.code === code && !t.rows[0].includes('서명'));
+          expect(parts.length, code + ' 대책 표 장 수').toBeGreaterThan(1);
+          const header = parts[0].rows[0];
+          const column = header.findIndex((cell) => cell.startsWith('대책'));
+          expect(column, code + ' 대책 열').toBeGreaterThanOrEqual(0);
+          for (const t of parts) expect(t.rows[0], `${code} ${t.no}장 머리행`).toEqual(header);
+          // 조각을 이으면 원문(나눈 자리의 띄어쓰기·줄바꿈만 걷힌다) — 글자 하나도 빠지거나 바뀌지 않는다
+          const pieces = parts.flatMap((t) => t.rows.slice(1).map((row) => row[column]));
+          expect(squeeze(pieces.join('')), code + ' 원문').toBe(squeeze(measure));
+          for (const piece of pieces) expect(piece.trim(), code + ' 빈 조각 없음').not.toBe('');
+          // 이어지는 장 — 제목이나 행에 이어짐 표시
+          for (const t of parts.slice(1)) expect(t.title + t.rows[1].join(' '), `${code} ${t.no}장 이어짐 표시`).toMatch(/\(계속\)|\(\d+\/\d+\)/);
+          for (const t of parts.slice(1)) expect(t.rows[1].join(' '), `${code} ${t.no}장 행 이어짐 표시`).toContain('(계속)');
+        }
+        expect(r.warnings?.some((w) => w.includes('나눠')), '나눔 경고').toBe(true);
+      });
+    }
+  }
+
+  it('한 장에 드는 행은 나누지 않는다 — 12줄 대책', async () => {
+    const measure = '조\n'.repeat(11) + '치치';
+    for (const kind of ['TBM', '교육', '확정본', '전파본'] as const) {
+      const r = await make(kind, measure);
+      const deck = await readDeck(r);
+      expect(tablesOutside(deck)).toEqual([]);
+      for (const code of CODES[kind]) {
+        const cells = deckTables(deck).filter((t) => t.code === code).flatMap((t) => t.rows.slice(1).flat());
+        expect(cells.filter((c) => c === measure), kind + ' ' + code + ' 원문 그대로 한 칸').toHaveLength(1);
+        expect(cells.some((c) => c.includes('(계속)')), kind + ' ' + code).toBe(false);
+      }
+    }
+  });
+
+  it('5,001줄 대책은 일부만 싣지 않고 작업량 상한 오류로 멈춘다(기본·프리셋 같은 규칙)', async () => {
+    const huge = '가\n'.repeat(5000) + '끝';
+    for (const design of [undefined, 'editorial'] as const) {
+      await expect(make('교육', huge, design), String(design)).rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
+    }
+    await expect(make('전파본', huge)).rejects.toMatchObject({ code: 'WORKLOAD_TOO_LARGE' });
+  });
+});
+
+describe('프리셋 표 — 40줄 대책(형제 경로, 기존 동작 고정)', () => {
+  for (const [kind, design] of [['교육', 'editorial'], ['전파본', 'editorial'], ['확정본', 'editorial'], ['TBM', 'quiet']] as const) {
+    it(`${kind}(${design}) 은 표가 장 안에 있고 원문을 잃지 않는다`, async () => {
+      const deck = await readDeck(await make(kind, sibling, design));
+      expect(tablesOutside(deck)).toEqual([]);
+      const all = deckTables(deck).flatMap((t) => t.rows.flat()).join('');
+      // 확정본은 조치 계획(F4)과 넘길 목록(F7) 두 표에 같은 대책이 실린다
+      expect(all.split('곰').length - 1, '곰 39자').toBe(kind === '확정본' ? 78 : 39);
+      expect(all).toContain('솔솔');
+    });
+  }
+});

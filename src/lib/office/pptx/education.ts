@@ -13,9 +13,10 @@ import { scalePages } from './design/special';
 import { isConclusionDesign } from './design/conclusion';
 import { drawB1, type Kpi } from './design/parts';
 import { koSlide } from './design/lang';
-import { drawSign, type ListRow, type ListSpec } from './design/lists';
+import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
-import { LINE_H, measureGroups, nativeTableLayout, wrapLines } from './design/b3-geometry';
+import { LINE_H, measureGroups, wrapLines } from './design/b3-geometry';
+import { nativeTableLayout } from './design/native-table';
 import { PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteShot } from './site-photos';
 
@@ -300,7 +301,8 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
         ],
       }));
     });
-    layout.pages(rows).forEach((page, pi, pages) => {
+    const split = { carry: 1, context: 'E3', idOf: (r: { id: string }) => r.id, onSplit: (r: { id: string }, n: number) => void warnings.push(`E3: ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
+    layout.pages(rows, Infinity, split).forEach((page, pi, pages) => {
       const { slide, no } = newSlide('E3', pagedTitle('꼭 알아야 할 위험과 대책', pi, pages.length), lead);
       slide.addTable(style([header, ...page.map(row => row.cells)], margin) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
       const capacity = capacityOf(w[3], BODY, 3);
