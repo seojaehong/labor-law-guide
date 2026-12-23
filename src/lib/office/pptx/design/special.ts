@@ -174,12 +174,12 @@ function dlSubH(s: DesignScale, sub: string, w: number): number {
 }
 const segsH = (d: DeckDesign, segs: readonly Seg[]) => segs.reduce((t, g, i) => t + (i ? DL.segGap : 0) + th(g.lines, segStyle(d, g.kind).px), 0);
 
-/** 싣는 대책 글 — 공백뿐이면 「-」, 아니면 원문 그대로(앞뒤 공백·줄바꿈 포함) */
-const measureText = (v: unknown): string => (String(v ?? '').trim() ? String(v) : '-');
+/** 싣는 대책 글 — 공백뿐이면 「-」, 아니면 앞 공백(전각 들여쓰기 등 보이는 것)·줄바꿈을 그대로 두고 끝 공백(보이지 않는 것)만 걷는다 */
+const measureText = (v: unknown): string => String(v ?? '').trimEnd() || '-';
 
 /** 대책 한 건을 열 높이(avail)에 드는 조각으로 — 낱말 경계에서 나누고, 이으면 원문(나눈 자리의 띄어쓰기만 걷힘) */
 function dlPieces(d: DeckDesign, s: DesignScale, it: DeadlineItem, other: boolean, w: number, avail: number): Seg[][] {
-  // 빈 값 판정은 앞뒤 공백을 걷고(공백뿐이면 「-」). 대책 글은 사람이 쓴 그대로 — 앞뒤 공백도 걷지 않는다
+  // 빈 값 판정은 앞뒤 공백을 걷고(공백뿐이면 「-」). 대책 글은 앞 공백(들여쓰기)을 그대로 두고 끝 공백만 걷는다
   const src: { kind: SegKind; text: string }[] = [
     ...(other ? [{ kind: 'due' as const, text: String(it.due).trim() }] : []),
     { kind: 'measure', text: measureText(it.measure) },
