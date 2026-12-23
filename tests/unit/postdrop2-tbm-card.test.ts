@@ -79,6 +79,20 @@ describe('TBM 카드 — 상태 글·긴 글 높이', () => {
     });
   }
 
+  it('대책 표가 여러 장 뒤에 있으면 안내와 두 번째 위험의 넘침 위치가 실제 장과 맞는다', async () => {
+    const result = await makeTbmPptx(card([
+      { situation: '접촉', measures: ['반사경 '.repeat(54)] },
+      { situation: '굴\n'.repeat(39) + '마지막', measures: ['통로 분리'] },
+    ], false));
+    const deck = await readDeck(result);
+    const table = deck.slides.find(s => s.title.endsWith('— 대책'))!;
+    expect(table.no).toBeGreaterThan(2);
+    expect.soft(cellText(deck.slides[0].xml)).toContain('뒤쪽 대책 표');
+    const second = deck.slides.find(s => cellText(s.xml).includes('굴'))!;
+    expect(second.no).toBeGreaterThan(1);
+    expect(result.overflowEstimates.find(x => x.ref === 'H-1' && x.field === 'situation')?.slide).toBe(second.no);
+  });
+
   it('짧은 카드는 그대로 — 작업마다 한 장, 이어지는 장 없음', async () => {
     const r = await makeTbmPptx(card([0, 1, 2].map((i) => ({ situation: '끼임 위험 ' + i, measures: ['덮개 설치'] })), false));
     expect(r.slides.filter((s) => s.code === 'T1')).toHaveLength(1);

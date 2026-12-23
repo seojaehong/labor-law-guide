@@ -362,7 +362,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     const extra: { cells: { text: string }[] }[] = [];
     const tw = leftW - 0.45;
     const heightPt = (text: string, pt: number) => wrapLines(text, capacityOf(tw, pt, 1)) * pt * LINE_H * T.lineSpacing;
-    const MOVED = '다음 장의 대책 표 참조';
+    const MOVED = '뒤쪽 대책 표 참조';
     const plans = shown.map((h, k) => {
       const bar = h.acceptability === 'unacceptable' ? T.colors.negative : h.acceptability === 'conditional' ? T.colors.caution : T.colors.accent;
       const chips = [
@@ -409,11 +409,11 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       const room = bottom - top;
       const roomPt = (room - 0.28) * 72;
       type Frag = { mark: string; lead: string; text: string; pt: number; kind: 'situ' | 'chips' | 'cc' | 'tail' };
-      const blocks: { p: Plan; part: number; needPt: number; runs: unknown[] }[] = [];
+      const blocks: { p: Plan; part: number; needPt: number; runs: unknown[]; hasMeasures: boolean }[] = [];
       for (const p of plans) {
         // 한 장 높이에 드는 블록 — 문단 구성은 예전 그대로
         if (p.need <= roomPt) {
-          blocks.push({ p, part: 0, needPt: p.need, runs: inlineRuns(p) });
+          blocks.push({ p, part: 0, needPt: p.need, runs: inlineRuns(p), hasMeasures: !p.move });
           continue;
         }
         // 한 장보다 긴 블록 — 글을 줄이지 않고 문단을 줄 경계에서 나눠 이어지는 블록으로(이으면 원문)
@@ -464,7 +464,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
             if (fi < frags.length - 1 && out.length) out[out.length - 1].options.breakLine = true;
             return out;
           });
-          blocks.push({ p, part: parts, needPt: roomPt - avail, runs });
+          blocks.push({ p, part: parts, needPt: roomPt - avail, runs, hasMeasures: !p.move && frags.some(f => f.kind === 'tail' && f.lead) });
           parts++;
         }
         warnings.push(`${code}: ${shortId(p.h.id)} 카드 글이 한 장 높이를 넘어 이어지는 블록 ${parts}개에 나눠 실었다(원문 그대로)`);
@@ -485,6 +485,9 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       pages.forEach((page, pi) => {
         let y = top;
         const placed = page.map(b => {
+          const { h, measures } = b.p;
+          if (!b.part) check(no + pi, code, h.id, 'situation', h.situation, tw, SITU_PT, 2);
+          if (b.hasMeasures) check(no + pi, code, h.id, 'measures', measures, tw, BODY_PT, 2);
           const need = b.needPt / 72 + 0.28;
           const bh = need + Math.max(0, Math.min(spare, 2.1 - need));
           const at = { y, bh, bar: b.p.bar, runs: b.runs };
@@ -495,10 +498,6 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
         else morePages.push(placed);
       });
       if (pages.length > 1) warnings.push(`${code}: 위험 블록이 한 장에 다 들지 않아 이어지는 장 ${pages.length - 1}장에 실었다`);
-      for (const p of plans) {
-        check(no, code, p.h.id, 'situation', p.h.situation, tw, SITU_PT, 2);
-        if (!p.move) check(no, code, p.h.id, 'measures', p.measures, tw, BODY_PT, 2);
-      }
     }
     const seriousNote = seriousOmitted(task.id, omitted, warnings);
     if (omitted.length) {

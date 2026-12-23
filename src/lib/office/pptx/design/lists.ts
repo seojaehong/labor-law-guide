@@ -287,11 +287,11 @@ export function takeLines(text: string, perLine: number, maxLines: number, prefi
     if (!head.trim()) {
       // 낱말 하나가 칸보다 길다 — 글자 경계에서
       let cut = '';
-      for (const { segment } of graphemes.segment(parts[i])) {
+      for (const { segment } of graphemes.segment(cand)) {
         if (cut && wrapLines(prefix + cut + segment, perLine) > maxLines) break;
         cut += segment;
       }
-      return [cut, parts[i].slice(cut.length) + parts.slice(i + 1).join('')];
+      return [cut, text.slice(cut.length)];
     }
     return [head.trimEnd(), parts.slice(i).join('').trimStart()];
   }

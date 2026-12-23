@@ -9,6 +9,19 @@ import { deckTables, readDeck, tablesOutside } from './postdrop2-geometry.fixtur
 const situation = '곰\n'.repeat(39) + '솔솔';
 
 describe('기본 표 — 식별 칸이 나뉘는 행', () => {
+  it('교육 E3 중간 조각은 긴 낱말 앞에 계속을 붙이고 첫 들여쓰기와 개행을 보존한다', async () => {
+    const measure = '　\n\n' + '가'.repeat(1600);
+    for (const h of [{ situation: '굴'.repeat(2000) }, { situation: 'A', process: '굴'.repeat(600) }]) {
+      const deck = await readDeck(await makeEducationPptx({
+        ...educationBare(), hazards: [{ ...h, id: 'H', measures: [measure] }],
+      }));
+      const cells = deckTables(deck).filter(t => t.code === 'E3').flatMap(t => t.rows.slice(1));
+      for (const row of cells.slice(1)) expect.soft(row[1]).toContain('(계속)');
+      expect(cells.map(row => row[3]).join('')).toBe(measure);
+      expect(tablesOutside(deck)).toEqual([]);
+    }
+  });
+
   it('교육 E3: 40줄 위험 상황', async () => {
     const r = await makeEducationPptx({ ...educationBare(), hazards: [{ id: 'H-0', situation, cause: '시야 가림', consequence: '부딪힘', kind: 'new' as const, measures: ['통로 분리'] }] });
     const d = await readDeck(r);
