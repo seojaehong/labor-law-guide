@@ -84,6 +84,39 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## 평이한 말 검사에 참고한 공개 프로젝트
+
+`lib/prose/norms.mjs`의 선택 검사 `plain`을 만들 때 아래 검사 범주를 참고했습니다. 정규식과 예문은 k-labor에서 새로 작성했습니다.
+
+- [hjongc/humanizer-kr](https://github.com/hjongc/humanizer-kr) · [MIT](https://github.com/hjongc/humanizer-kr/blob/main/LICENSE) · `korean-source-rules.md`의 겹친 말(S4)과 이중 피동(S8)
+- [leeandev/stop-slop-ko](https://github.com/leeandev/stop-slop-ko) · [MIT](https://github.com/leeandev/stop-slop-ko/blob/main/LICENSE) · `slop_scan.py`의 「되어지다」 계열 이중 피동(`TL_DOEEOJI`)
+- [im-not-ai](#im-not-ai-humanize-korean) · `metrics_v2.py`의 이중 피동 집계(`double_passive_count`). MIT 고지는 위 im-not-ai 절에 있습니다.
+
+```
+MIT License
+
+Copyright (c) 2026 humanizer-kr contributors
+Copyright (c) 2026 leeandev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## 묶어 넣은 라이브러리 (office 묶음)
 
 `dist/server.mjs` 에 아래 라이브러리를 그대로 묶어 넣습니다. 두 라이브러리 모두 MIT 이며 전문은 각 패키지의 `LICENSE` 와 같습니다.

@@ -436,11 +436,12 @@ export function registerDocs(server) {
         '쉼표: > 인용·# 제목·그림 줄과 “ ” ‘ ’ 「 」 " " 안(quote 와 상관없이 늘 뺀다). | 표 줄과 [관련 …] 줄은 본다. warnOnly 를 켜면 쉼표 걸림을 B 로 낸다(PDF 에서 뽑은 글처럼 인용 표시가 사라진 글). ' +
         '문서 안 일관성 검사 둘은 checks 에 적어야만 돈다(B 만, 규정이 아니라 업무 문서 관행): listEnd = 같은 목록(- · * · 1. · 1) 줄, 항목 3개 이상)에서 대부분 문장(~다.)으로 끝나는데 몇 항목만 서술어 없이 끝나거나 그 반대(소수가 1/3 이하일 때만, 끝 괄호는 떼고 그 앞말로 판단), abbrev = 「한국」+X 꼴 기관 정식 명칭이 있는데 X 를 「(이하 「X」)」 정의 없이 쓴 곳과 기관 약칭을 정의보다 앞에서 쓴 곳(따옴표 안·> 인용·# 제목 줄은 빼고 표 줄은 본다). ' +
         'spell(표기)도 checks 에 적어야만 돈다(B 만): 맞춤법 본문·표준어가 한 꼴만 인정하는 낱말(됬·되요→돼요·함으로서→함으로써·몇 일→며칠·할께→할게·할려고→하려고·탐탁치→탐탁지·댓가→대가·환률→환율 등)을 띄어쓰기와 같은 줄에서 찾는다. ' +
+        'plain(평이한 말)을 checks 에 넣으면 이중 피동(되어지다·보여지다·잊혀지다)과 겹친 말(약 10명 정도·매주마다·미리 예약하다)을 띄어쓰기와 같은 줄에서 찾아 B 로 알리고, 고칠 말은 걸린 표현에 맞춰 준다. 수량에 단위가 없거나(약 20 정도) 뜻이 둘인 낱말(약·사전·매)이 다른 뜻으로 읽힐 수 있는 꼴은 알리지 않는다. ' +
         '검사마다 counts(전부 센 수)와 hits(500건까지, A 먼저, 넘으면 truncated)를 준다. 주민등록번호 모양이 있으면 점검하지 않고 rrnLines(줄 번호만)로 알린다. 모델을 부르지 않고, 문서 글을 밖으로 보내지 않는다.',
       inputSchema: {
         text: TEXT_SCHEMA.describe('점검할 문서 글(md 또는 평문, 40만 자까지)'),
-        checks: NORM_CHECKS_SCHEMA.optional().describe('spacing(띄어쓰기) / punct(문장 부호) / comma(연결어미 뒤 쉼표) / listEnd(목록 끝맺음) / abbrev(기관 약칭) / spell(표기). 비우면 앞의 셋(listEnd·abbrev·spell 은 적어야 돈다)'),
-        quote: z.boolean().optional().describe('켜면 > 인용 줄과 “ ” 원문 인용도 본다(띄어쓰기·문장 부호만. 쉼표는 늘 인용을 뺀다). 기본 끔'),
+        checks: NORM_CHECKS_SCHEMA.optional().describe('spacing(띄어쓰기) / punct(문장 부호) / comma(연결어미 뒤 쉼표) / listEnd(목록 끝맺음) / abbrev(기관 약칭) / spell(표기) / plain(이중 피동·겹친 말). 비우면 앞의 셋(listEnd·abbrev·spell·plain 은 적어야 돈다)'),
+        quote: z.boolean().optional().describe('켜면 띄어쓰기(spacing)·문장 부호(punct)·표기(spell)·평이한 말(plain) 검사에서 > 인용 줄과 “ ” 원문 인용도 본다. 쉼표·목록 끝맺음·기관 약칭에는 영향이 없다. 기본 끔'),
         warnOnly: z.boolean().optional().describe('켜면 쉼표 걸림을 B(경고)로 낸다. 기본 끔'),
         wrapped: z.boolean().optional().describe('PDF 에서 뽑은 글처럼 쪽 너비로 줄이 끊긴 글이면 켠다. 문단 안 줄을 이어 보고, 이은 자리를 덮는 걸림은 B 와 lineBreak:true 로 낸다(원문에 그 자리 빈칸이 있었는지 알 수 없다). 줄·칸은 원래 줄 기준. 기본 끔'),
         genre: GENRE_SCHEMA.optional().describe('legal 이면 연결어미 뒤 쉼표를 B 로 낸다(긴 법률 문장의 쉼표는 읽기를 돕기도 한다). 비우면 종전처럼 A'),
