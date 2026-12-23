@@ -7,6 +7,7 @@ import {
   buildNewYearAiPrompt, presentationGuide, PROMPT_TARGETS,
   type CompanyInfo, type PromptSource, type PromptTarget,
 } from '@/lib/laws/newyear-ai-prompt';
+import { recordNewYearClick } from '@/lib/laws/newyear-clicks';
 import { NEWYEAR_PROMO } from '@/lib/laws/newyear-promo';
 import { useNewYearPromo } from '@/lib/laws/use-newyear-promo';
 
@@ -31,6 +32,7 @@ export default function AiPromptPanel(source: PromptSource) {
     setResult('copying');
     const ok = await copyRich(buildNewYearAiPrompt(target, source, company));
     setResult(ok ? 'copied' : 'error');
+    recordNewYearClick(`prompt-${target}`, ok);
   }
 
   return (

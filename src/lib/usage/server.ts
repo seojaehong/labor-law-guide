@@ -31,7 +31,7 @@ function reportUnavailable() {
 
 type UsageRow = {
   tool_id: string;
-  path_kind: PathKind;
+  path_kind: PathKind | 'browser';
   result: UsageResult;
   error_code: UsageCode | null;
   duration_ms: number;
@@ -48,6 +48,14 @@ async function persist(row: UsageRow) {
   } catch {
     reportUnavailable();
   }
+}
+
+/** 브라우저에서 끝난 일을 센다. 이름은 부르는 쪽이 정해진 목록으로 거른 뒤 넘긴다. */
+export function recordBrowserUsage(toolId: string, ok: boolean) {
+  return persist({
+    tool_id: toolId, path_kind: 'browser', result: ok ? 'ok' : 'error',
+    error_code: ok ? null : 'internal_error', duration_ms: 0, created_at: new Date().toISOString(),
+  });
 }
 
 type UsageOptions = { registeredMcpTools?: ReadonlySet<string>; signal?: AbortSignal; startedAt?: number };
