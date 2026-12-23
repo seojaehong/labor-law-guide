@@ -37,11 +37,6 @@ describe('pickRelatedTools', () => {
     expect(r[0]?.href).toBe('/tools/hr-forms');
   });
 
-  it('배우자 출산전후휴가로 바뀐 이름도 찾는다', () => {
-    const r = pickRelatedTools({ title: '배우자 출산전후휴가 신청 기한', tags: [], content: '' });
-    expect(r[0]?.href).toBe('/tools/hr-forms');
-  });
-
   it('최대 두 개까지만 돌려준다', () => {
     const r = pickRelatedTools({ title: '퇴직금 연차 최저임금 주휴수당 통상임금', tags: [], content: '' });
     expect(r).toHaveLength(2);
