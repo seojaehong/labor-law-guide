@@ -57,6 +57,26 @@ describe('교육 교안 E3 — 같은 위험 묶기', () => {
     });
   }
 
+  for (const design of [undefined, 'editorial', 'consulting'] as const) {
+    it(`${design ?? '기본'} 대책은 개행과 들여쓰기까지 같아야 묶는다`, async () => {
+      const measures = ['잠금 후 확인', '잠금\n　후 확인', '잠금  후 확인'];
+      const { table } = await lesson(measures.map((text, i) => hazard('H' + i, '작업' + i, { measures: [text] })), { design });
+      expect(count(table, situation)).toBe(3);
+      for (const text of measures) expect(table).toContain(text);
+    });
+
+    it(`${design ?? '기본'} 같은 위험을 묶은 행이 다음 장으로 넘어가면 계속을 표시한다`, async () => {
+      const measures = ['가\n'.repeat(17) + '가끝', '나\n'.repeat(17) + '나끝'];
+      const { e3, table } = await lesson(['반입', '출하'].map((task, i) => hazard('H' + i, task, { measures })), { design });
+      const rows = e3.filter(s => s.title.startsWith('꼭 알아야 할 위험과 대책'));
+      expect(rows.length).toBeGreaterThan(1);
+      expect(cellText(rows[0].xml)).not.toContain('(계속)');
+      for (const page of rows.slice(1)) expect(cellText(page.xml)).toContain('(계속)');
+      expect(count(table, '가끝')).toBe(1);
+      expect(count(table, '나끝')).toBe(1);
+    });
+  }
+
   it('고르기(topN)는 묶기 전 위험요인 기준 그대로 — topN 1 이면 한 건만 싣고 나머지 수를 알린다', async () => {
     const { table, all } = await lesson([hazard('H-1', '자재 반입'), hazard('H-2', '제품 출하'), hazard('H-3', '팔레트 적재', { situation: '다른 위험' })], { topN: 1 });
     expect(count(table, situation)).toBe(1);

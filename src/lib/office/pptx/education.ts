@@ -17,7 +17,7 @@ import { koSlide } from './design/lang';
 import { drawSign, shortId, splitTallRow, tableRowBudget, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
 import { LINE_H, measureGroups, wrapLines } from './design/b3-geometry';
-import { nativeTableLayout } from './design/native-table';
+import { CONTINUED, nativeTableLayout } from './design/native-table';
 import { cleanXmlText, PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteShot } from './site-photos';
 
@@ -127,14 +127,14 @@ interface LessonRow {
 }
 /**
  * E3 에 실을 행 — 작업만 다르고 같은 위험(상황·원인)이며 표에 적는 값(허용 여부·재해 유형·대책)까지 같은 위험요인은 한 행으로 묶는다.
- * 묶기는 표를 그리는 자리에서만 한다: 고르기(topN)·요약·사진·척도 장은 원래 위험요인 그대로다. 같은지는 NFC·앞뒤 공백·연속 공백을 정리한 글로 본다.
+ * 묶기는 표를 그리는 자리에서만 한다: 고르기(topN)·요약·사진·척도 장은 원래 위험요인 그대로다. 대책은 원문 배열 그대로 비교하고 나머지 글은 NFC·공백을 정리한다.
  * 작업 이름(process)은 글자일 때만, 겹치지 않게 모두 적는다. 표에 적는 값이 하나라도 다르면 묶지 않는다(행마다 제 작업 이름)
  */
 function lessonRows(shown: TbmHazard[], warnings: string[]): LessonRow[] {
   const norm = (v: unknown) => (typeof v === 'string' ? v.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
   const groups = new Map<string, { h: TbmHazard; ids: string[]; tasks: string[] }>();
   for (const h of shown) {
-    const key = JSON.stringify([norm(h.situation), norm(h.cause), h.acceptability ?? '', norm(h.consequence), h.measures.map(norm)]);
+    const key = JSON.stringify([norm(h.situation), norm(h.cause), h.acceptability ?? '', norm(h.consequence), h.measures]);
     const g = groups.get(key) ?? { h, ids: [], tasks: [] };
     groups.set(key, g);
     g.ids.push(h.id);
@@ -228,11 +228,11 @@ function lessonPlan(shown: TbmHazard[], lead: boolean, opts: EducationOptions, w
       { key: 'measures', caption: '대책', ratio: 3.6 },
     ],
   };
-  const listRows: ListRow[] = groupsForTable.map(({ h, note }) => ({
+  const listRows: ListRow[] = groupsForTable.map(({ h, note, ids }) => ({
     id: h.id,
     cells: [
       { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', bold: true, color: tone(h.acceptability) },
-      { text: withNote(h.situation, note), bold: true },
+      { text: withNote(h.situation, note), bold: true, continuation: ids.length > 1 ? CONTINUED : undefined },
       { text: h.consequence || '-' },
       { text: h.measures.length ? h.measures.join(' / ') : '-', measures: h.measures },
     ],
@@ -254,13 +254,13 @@ function lessonPlan(shown: TbmHazard[], lead: boolean, opts: EducationOptions, w
     layout = native();
   }
   const w = widths();
-  const rows = groupsForTable.flatMap(({ h, note }) => {
+  const rows = groupsForTable.flatMap(({ h, note, ids }) => {
     const groups = measureGroups(h.measures, ' / ', text => layout.fits(3, text));
-    return groups.map(text => ({
+    return groups.map((text, group) => ({
       id: h.id,
       cells: [
         { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
-        { text: withNote(h.situation, note) },
+        { text: (group && ids.length > 1 ? CONTINUED + ' ' : '') + withNote(h.situation, note) },
         { text: h.consequence || '-', options: { align: 'center' } },
         { text: h.measures.length ? text : '-' },
       ],
