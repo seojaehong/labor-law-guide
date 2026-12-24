@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkOne, connectStdio, evaluate, getPath, insideRepo, loadCases, moneyAppears } from '../lib.mjs';
+import { checkOne, connectStdio, evaluate, getPath, insideRepo, loadCases, moneyAppears, judge } from '../lib.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const example = resolve(here, '../example/format-example.json');
@@ -84,4 +84,151 @@ test('가짜 서버로 끝까지 — 판정·사람 개입·도구 없음·기�
   } finally {
     client.close();
   }
+});
+
+// 오류와 값 일치를 별개로 확인한다. 아래는 전부 가상 응답이다.
+test('오류·미확정은 일치한 값이 있어도 통과하지 않는다', () => {
+  const cases = [
+  [
+    "number on failed result",
+    {
+      "expect": [
+        {
+          "path": "result.sum",
+          "equals": 2
+        }
+      ]
+    },
+    {
+      "data": {
+        "result": {
+          "sum": 2
+        },
+        "ok": false
+      },
+      "text": "",
+      "isError": true
+    },
+    "error"
+  ],
+  [
+    "internal error",
+    {
+      "expect": [
+        {
+          "invalid": true
+        }
+      ]
+    },
+    {
+      "data": {},
+      "rpcError": {
+        "code": -32603
+      },
+      "isError": true,
+      "text": ""
+    },
+    "error"
+  ],
+  [
+    "needs",
+    {
+      "expect": [
+        {
+          "path": "result.sum",
+          "equals": 2
+        }
+      ]
+    },
+    {
+      "data": {
+        "needs": [
+          "x"
+        ],
+        "result": {
+          "sum": 2
+        }
+      },
+      "text": ""
+    },
+    "needs-human"
+  ],
+  [
+    "valid",
+    {
+      "expect": [
+        {
+          "path": "result.sum",
+          "equals": 2
+        }
+      ]
+    },
+    {
+      "data": {
+        "result": {
+          "sum": 2
+        },
+        "ok": true
+      },
+      "text": ""
+    },
+    "pass"
+  ],
+  [
+    "invalid params",
+    {
+      "expect": [
+        {
+          "invalid": true
+        }
+      ]
+    },
+    {
+      "data": {},
+      "rpcError": {
+        "code": -32602
+      },
+      "isError": true,
+      "text": ""
+    },
+    "pass"
+  ],
+  [
+    "ambiguous business error",
+    {
+      "expect": [
+        {
+          "invalid": true
+        }
+      ]
+    },
+    {
+      "data": {
+        "ok": false
+      },
+      "text": ""
+    },
+    "error"
+  ],
+  [
+    "unexpected reject",
+    {
+      "expect": [
+        {
+          "invalid": false
+        }
+      ]
+    },
+    {
+      "data": {},
+      "rpcError": {
+        "code": -32602
+      },
+      "isError": true,
+      "text": ""
+    },
+    "error"
+  ]
+];
+  for (const [name, c, res, want] of cases) assert.equal(judge(c, res).status, want, name);
 });
