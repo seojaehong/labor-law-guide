@@ -53,6 +53,7 @@ SOFTWARE.
   - 표제어는 고칠 말 글에 실었다. `skip_genres` 는 우리 장르로 옮겼다(일반 → general, 보고서 → consulting, 논문은 대응 장르가 없어 쓰지 않음). 제외어를 후보 앞뒤 12글자 안에서 찾는 방식은 `scripts/lexical_layer.py` 를 따랐다(단 창은 줄 안에서만 본다 — 상류는 글 전체).
   - 등급(전부 B)·법률 트랙 keep/change 판정(keep 5항목은 `skipGenres: [legal, official]`)·사유·출력 방식과 규칙 실행기(`lib/prose/check.mjs`)는 k-labor 가 새로 썼다.
 - 추가 흡수(v1.5): 커밋 2b38e63(https://github.com/epoko77-ai/im-not-ai/commit/2b38e63, MIT) · `lexicon.json` v1.5 197항목 중 30항목 — ISS-001~ISS-013(영어 직역 표현)과 빗댄 말 계열 WEB-007·008·014·021·022·023·026·027·030·032·033·035·037·039·040·042·043. 우리 문서(의견서·발송본·컨설팅 보고서·내부 메모·산재 판례 등 약 1,300건)에 돌려 정당한 용법에 걸린 항목(WEB-001·002·005·017·018·036·048, ISS-014)은 넣지 않았다. 좁은 식 `regex` 와 `regex_exclude` 를 그대로 옮기되 WEB-033 은 「맞닿아 있-」만 보도록 좁혔다(「맞닿은 행」처럼 문자 그대로 쓴 꼴 제외). 등급(B)·사유·고칠 말 문구는 k-labor 가 새로 썼다(상류 `how`·`change_when` 문장은 옮기지 않았다).
+- 법률 글 AI 팩(`lib/prose/legal-ai-pack.json`, 2026-12-19) — `density` 의 「A가 아니라 B」 대구 표층형 식 `kl-D-antithesis` 는 같은 판(c07df14) `metrics_v2.py` 의 `_ANTITHESIS_RE` 를 그대로 옮겼다(윤문 대조 `preserve.mjs` 와 같은 식). 구조 알림(`checks.structure` — 문장 길이 고름·문단 길이 고름·문단 첫머리 나열·접속 표지)과 나열·줄표 밀도 알림은 상류의 구조·리듬 범주(나열·대구·줄표·문장 리듬)를 참고해 k-labor 가 새로 쓴 지표다. 상류 코드·문턱값은 옮기지 않았고, 문턱은 판례·노동부 회신(사람 글)과 AI 글 빈도로 k-labor 가 정했다. 관용구 규칙(`kl-AI-*`)·묶음 올리기는 k-labor 것이다.
 - 시험 픽스처: 같은 145항목(v1.3 115 + v1.5 30)의 합성 예문(`test_positive`·`test_negative`·`test_detect_neg`)을 그대로 `tests/fixtures/prose/imnotai-lexicon-examples.json` 에 옮겼다(저장소 시험용 — npm 판에는 들어가지 않는다).
 - 윤문 뒤 보존 대조(`lib/prose/preserve.mjs`, `docs` 묶음 `check_rewrite`) — 같은 판(c07df14)의 `scripts/checks.py`·`scripts/verify_gates.py`·`scripts/restore_modality.py`·`skills/humanize-korean/references/metrics_v2.py` 를 보고 새로 썼다.
   - 옮긴 것: 당위·추측 표지 사전(`verify_gates.py` 의 `DEONTIC_RE`·`HEDGE_RE` 갈래 — 「-아/어/여야」 앞 음절을 받침 없는 열린 음절로 좁히는 조건 포함)과 대구 표층형 식(`metrics_v2.py` `_ANTITHESIS_RE`). 표지 사전에는 법령 글 꼴(아니 된다·서는 안 된다·지 못한다 / 사료된다·볼 여지·기 어렵)을 더했고, 「듯하」는 활용형(듯한·듯합니다)까지 받게 넓혔다.
@@ -63,6 +64,39 @@ SOFTWARE.
 MIT License
 
 Copyright (c) 2026 epoko77-ai
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## 평이한 말 검사에 참고한 공개 프로젝트
+
+`lib/prose/norms.mjs`의 선택 검사 `plain`을 만들 때 아래 검사 범주를 참고했습니다. 정규식과 예문은 k-labor에서 새로 작성했습니다.
+
+- [hjongc/humanizer-kr](https://github.com/hjongc/humanizer-kr) · [MIT](https://github.com/hjongc/humanizer-kr/blob/main/LICENSE) · `korean-source-rules.md`의 겹친 말(S4)과 이중 피동(S8)
+- [leeandev/stop-slop-ko](https://github.com/leeandev/stop-slop-ko) · [MIT](https://github.com/leeandev/stop-slop-ko/blob/main/LICENSE) · `slop_scan.py`의 「되어지다」 계열 이중 피동(`TL_DOEEOJI`)
+- [im-not-ai](#im-not-ai-humanize-korean) · `metrics_v2.py`의 이중 피동 집계(`double_passive_count`). MIT 고지는 위 im-not-ai 절에 있습니다.
+
+```
+MIT License
+
+Copyright (c) 2026 humanizer-kr contributors
+Copyright (c) 2026 leeandev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

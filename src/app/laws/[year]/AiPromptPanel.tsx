@@ -7,6 +7,7 @@ import {
   buildNewYearAiPrompt, presentationGuide, PROMPT_TARGETS,
   type CompanyInfo, type PromptSource, type PromptTarget,
 } from '@/lib/laws/newyear-ai-prompt';
+import { recordNewYearClick } from '@/lib/laws/newyear-clicks';
 import { NEWYEAR_PROMO } from '@/lib/laws/newyear-promo';
 import { useNewYearPromo } from '@/lib/laws/use-newyear-promo';
 
@@ -23,7 +24,7 @@ export default function AiPromptPanel(source: PromptSource) {
   const [result, setResult] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
 
   if (!active || source.year !== NEWYEAR_PROMO.year || !source.model.items.length) return null;
-  const guide = presentationGuide(target, source.year);
+  const guide = presentationGuide(target);
   const summary = [company.industry?.trim(), company.headcount?.trim()].filter(Boolean).join(' · ')
     || (company.rules?.trim() ? '기존 규정·관행' : '');
 
@@ -31,6 +32,7 @@ export default function AiPromptPanel(source: PromptSource) {
     setResult('copying');
     const ok = await copyRich(buildNewYearAiPrompt(target, source, company));
     setResult(ok ? 'copied' : 'error');
+    recordNewYearClick(`prompt-${target}`, ok);
   }
 
   return (
@@ -58,7 +60,7 @@ export default function AiPromptPanel(source: PromptSource) {
       <details className="group my-2">
         <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-1.5 rounded text-sm font-medium">
           {target === 'client' ? '고객사' : '우리 회사'} 정보 입력
-          <span className="text-[var(--lr-body)]">(선택)</span>
+          <span className="text-[var(--lr-body)]">{target === 'ppt' ? '(적으면 해당 항목만 골라요)' : '(선택)'}</span>
           <ChevronDown size={16} aria-hidden className="group-open:rotate-180" />
           {summary && <span className="wrap-anywhere text-[var(--lr-link-deep)] group-open:hidden">{summary} 입력됨</span>}
         </summary>

@@ -577,6 +577,7 @@
 .ny-export label:has(:checked) { color: var(--lr-link-deep); font-weight: 700; }
 .ny-export label:has(:checked) img { outline: 2px solid currentColor; }
 .ny-export .ny-row { margin-top: 18px; align-items: end; gap: 14px; }
+.ny-export .ny-howto { margin-top: 12px; font-size: 13px; color: var(--lr-mute); word-break: keep-all; }
 .ny-fonts { grid-template-columns: 1fr 1fr; gap: 6px; }
 .ny-fonts label { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; min-height: 44px; border-radius: 10px; border: 1px solid var(--lr-hair); }
 .ny-fonts label:has(:checked) { border-color: currentColor; }
@@ -632,6 +633,29 @@
 .ny-tasks p { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 4px; }
 .ny-tasks p + p { margin-top: 6px; }
 .ny-tasks b { color: var(--lr-link-deep); font-weight: 600; }
+.ny-promul { margin-top: 2px; font-size: 13px; line-height: 1.7; color: var(--lr-body); }
+.ny-promul a { text-decoration: underline; text-underline-offset: 3px; }
+.ny-payroll { margin-top: 28px; }
+.ny-payroll table { width: 100%; margin-top: 14px; border-collapse: collapse; font-size: 15px; line-height: 1.6; background: var(--lr-canvas); border: 1px solid var(--lr-hair); }
+.ny-payroll :is(th, td) { padding: 10px 14px; text-align: left; vertical-align: top; border-top: 1px solid var(--lr-hair); font-variant-numeric: tabular-nums; }
+.ny-payroll th { font-weight: 600; }
+.ny-payroll thead th { font-size: 13px; color: var(--lr-body); background: var(--lr-soft-2); }
+.ny-payroll small { display: block; font-size: 13px; font-weight: 400; color: var(--lr-body); }
+.ny-payroll a, .ny-pending a { color: var(--lr-link-deep); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.ny-payroll td a { display: inline-block; font-size: 13px; }
+.ny-payroll > p { margin-top: 8px; font-size: 13px; color: var(--lr-body); }
+.ny-unsettled { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--lr-warn-deep); background: var(--lr-warn-soft); }
+.ny-feedback { border-top: 1px solid var(--lr-hair); padding: 28px 0; scroll-margin-top: 88px; }
+.ny-feedback > p { margin-top: 6px; font-size: 15px; }
+.ny-feedback form { display: grid; gap: 6px; margin-top: 14px; }
+.ny-feedback label { margin-top: 8px; font-size: 14px; font-weight: 600; }
+.ny-feedback :is(select, textarea, input) { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--lr-hair-strong); border-radius: 8px; background: var(--lr-canvas); color: var(--lr-ink); font: inherit; font-size: 16px; }
+.ny-feedback :is(select, textarea, input):focus-visible { outline: 2px solid var(--lr-link); outline-offset: 2px; }
+.ny-feedback-note { font-size: 13px; color: var(--lr-body); }
+.ny-feedback-note a { text-decoration: underline; text-underline-offset: 3px; }
+.ny-feedback-error { font-size: 14px; color: var(--lr-error-deep); }
+.ny-feedback-sent { font-size: 14px; color: var(--lr-link-deep); }
+.ny-feedback .lr-btn { justify-self: start; margin-top: 8px; }
 .ny-pending { font-size: 14px; margin-top: 14px; }
 .ny-pending b { display: inline-block; padding: 2px 8px; border-radius: 6px; margin-right: 4px; color: var(--lr-warn-deep); background: var(--lr-warn-soft); }
 .ny-terms { font-size: 13px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--lr-soft-2); display: grid; gap: 4px; }
@@ -652,12 +676,22 @@
 .ny-event strong { color: var(--lr-link-deep); font-weight: 600; }
 .ny-exclusions { border-top: 1px solid var(--lr-hair); padding-top: 28px; font-size: 15px; }
 .ny-exclusions h2 { font-size: 17px; }
+.ny-prenotices { border-top: 1px solid var(--lr-hair); padding: 28px 0; scroll-margin-top: 88px; }
+.ny-prenotices ul { margin-top: 10px; }
+.ny-prenotices li { padding: 14px 0; border-top: 1px solid var(--lr-hair); scroll-margin-top: 88px; }
+.ny-prenotices li:target { background: var(--lr-warn-soft); }
+.ny-prenotices li:first-child { border-top: 0; }
+.ny-prenotices h3 { font-size: 16px; font-weight: 600; }
+.ny-prenotices li p { margin-top: 4px; font-size: 15px; line-height: 1.7; }
+.ny-prenotices li .ny-notice { font-size: 13px; color: var(--lr-body); }
 .ny-wrap .lr-foot { margin-top: 32px; padding-top: 24px; }
 .ny-wrap .lr-foot .ny-row { margin-top: 16px; justify-content: flex-end; gap: 12px 20px; }
 .ny-wrap .lr-foot .ny-row > a { margin-right: auto; font-size: 15px; color: var(--lr-link-deep); }
 @media (min-width: 701px) { .ny-wrap .lr-sub-pop { top: auto; bottom: calc(100% + 8px); max-height: 75dvh; overflow-y: auto; } }
 @media (max-width: 600px) {
   .ny-card, .ny-rate { padding: 16px; border-radius: 14px; }
+  .ny-payroll :is(th, td) { padding: 9px 8px; }
+  .ny-payroll table { font-size: 14px; }
   .ny-card h3, .ny-wrap h2 { font-size: 19px; }
   .ny-value { gap: 8px; font-size: 18px; }
   .ny-value strong { font-size: 24px; }

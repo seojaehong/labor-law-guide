@@ -2,7 +2,7 @@
 // 결과 문장은 사이트가 쓰는 문구 모듈(src/app/tools/*/copy.ts)이 있으면 그것을, 없으면 사이트 화면 문장을 옮겨 쓴다.
 // ★ 전부 읽기 전용이다. 파일·네트워크를 건드리지 않고 주민등록번호를 받지 않는다 — 원격판에 그대로 실을 수 있다(calcRemoteSafe).
 import { z } from 'zod';
-import { rateOn } from '@/content/rates';
+import { rateOn, staleRateNotice } from '@/content/rates';
 import { checkMinWage } from '@/lib/calc/min-wage';
 import { calcWeeklyHoliday } from '@/lib/calc/weekly-holiday';
 import {
@@ -295,8 +295,10 @@ export function registerCalc(server) {
         const g = targetTakeHome === undefined ? null : grossForTakeHome(targetTakeHome, opts, rates);
         const r = g ? g.result : calcTakeHomePay({ ...opts, pay: input.pay }, rates);
         const rateKeys = ['npsEmployeePerMillion', 'healthEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion', 'mealNonTaxMonthly'];
+        const rateNotice = staleRateNotice([...rateKeys, 'healthPremiumFloor', 'healthPremiumCap'], on);
         return text({
           ok: true, date: on,
+          ...(rateNotice ? { rateNotice } : {}),
           ...(g ? { reverse: { targetTakeHome: g.target, pay: g.gross, exact: g.exact, takeHome: g.result.takeHome } } : {}),
           headline: g ? [...thReverseHeadline(g), ...thHeadline(r)] : thHeadline(r),
           items: thItems(r),

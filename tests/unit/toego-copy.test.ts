@@ -113,3 +113,11 @@ describe('퇴고 화면 글', () => {
     }
   });
 });
+
+it('서버 점검을 켠 배포의 메타 설명은 「서버로 보내지 않습니다」라고 하지 않고, 처리방침에 퇴고 AI 점검이 있다', async () => {
+  const { META_SERVER_DESCRIPTION } = await import('../../src/app/tools/toego/copy');
+  expect(META_SERVER_DESCRIPTION).not.toContain('보내지 않습니다');
+  expect(META_SERVER_DESCRIPTION).toContain('서버로 보냅니다');
+  const { readFileSync } = await import('node:fs');
+  expect(readFileSync('src/app/privacy/page.tsx', 'utf8')).toContain('퇴고 AI 점검(/tools/toego');
+});

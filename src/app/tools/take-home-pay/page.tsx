@@ -3,6 +3,7 @@ import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToolShell from '@/components/tool/ToolShell';
 import TakeHomePayClient from './TakeHomePayClient';
+import { TAKE_HOME_PAY_FAQ } from '@/content/tool-faq';
 
 export const metadata: Metadata = publicMetadata({
   title: '실수령액 계산기 | 4대보험·소득세를 뺀 월급 | 일의 무늬',
@@ -37,6 +38,7 @@ export default function TakeHomePayPage() {
         '고용보험 및 산업재해보상보험의 보험료징수 등에 관한 법률 제13조제2항·제3항, 시행령 제12조제1항제2호 — 보수 × 실업급여 보험료율의 절반, 65세 이후 새로 고용되면 실업급여 보험료를 걷지 않음',
         '국민연금법 제117조·국민건강보험법 제107조·국고금관리법 제47조제1항 — 10원 미만 버림',
       ]}
+      faq={TAKE_HOME_PAY_FAQ}
     >
       <TakeHomePayClient />
     </ToolShell>

@@ -6,7 +6,7 @@ import { SITE_URL } from '../../constants';
 import { citation, fmtDate, lawGoUrl } from '../../laws/format';
 import { wrapLines } from './design/b3-geometry';
 import { takeLines } from './design/lists';
-import { DECK_FONT, embedFonts, rateDelta, type NewYearDeckModel, type NewYearOptions } from './newyear';
+import { DECK_FONT, deckGuides, embedFonts, rateDelta, type NewYearDeckModel, type NewYearOptions } from './newyear';
 import { textUnits } from './text-units';
 import { assemble, type ClonePage } from './template/clone';
 import { child, validateXml } from './template/package';
@@ -259,6 +259,14 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
     });
   }
 
+  function guideSection({ title, lead, rows, head, note }: NonNullable<NewYearDeckModel['prenotices']>, marker: string) {
+    section(title, lead, [
+      ...rows.map(([label, ...rest]) => ({ label, value: rest.map((value, i) => i && value ? head[i + 1] + ': ' + value.replace(/\n/g, ' · ') : value).filter(Boolean).join('\n'), size: 13 })),
+      ...(note ? [{ label: '확인', value: note, size: 13 }] : []),
+    ], marker);
+  }
+  deckGuides(model).forEach(guide => guideSection(guide, 'Ⅰ'));
+
   let multi = 0;
   model.items.forEach((item, i) => {
     const heading = '핵심 개정 ' + number(i);
@@ -406,6 +414,8 @@ export async function cloneAnnualDeck(source: Source, model: NewYearDeckModel, o
       label: fmtDate(e.date), value: e.law + '  ·  ' + e.headline, size: 13,
     })), 'Ⅳ');
   }
+  // Every continuation slide repeats the title, so the draft status goes there.
+  if (model.prenotices) guideSection({ ...model.prenotices, title: model.prenotices.title + ' · 확정 전' }, 'Ⅳ');
   section('이 자료에 싣지 않은 것', meta, [
     ...(newYearEdition(year)?.notIncluded ?? []).map((value, i) => ({ label: number(i), value })),
     { label: '원문 확인', value: '법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.' },

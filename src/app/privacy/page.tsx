@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <main className="layout-reading">
       <h1 className="t-h2" style={{ color: 'var(--color-text-primary)' }}>개인정보처리방침</h1>
-      <p className="mt-4 text-sm text-gray-600">시행일: 2026-12-17</p>
+      <p className="mt-4 text-sm text-gray-600">시행일: 2026-12-22</p>
 
       <div className="mt-8 space-y-4 text-sm leading-7 text-gray-800">
         <p>
@@ -53,6 +53,11 @@ export default function PrivacyPage() {
             보냅니다. 점검 기록은 남기며, 본문은 이용자가 보관에 동의한 경우에만 저장합니다.
           </li>
           <li>
+            <strong>퇴고 AI 점검(/tools/toego, AI 도구 연결)</strong>: 점검할 글. 이용자가 AI 점검을 켜거나 연결한 AI 도구에서
+            점검을 부를 때만 사이트 서버로 받아 문체를 점검합니다. 점검 규칙은 서버 안에서 돌며 AI 업체로 보내지 않고,
+            글과 결과를 저장하지 않습니다. AI 점검을 켜지 않은 기본 점검은 브라우저 안에서만 돕니다.
+          </li>
+          <li>
             <strong>사업장 관할 찾기</strong>: 사업자등록번호·주소. 공공데이터포털(근로복지공단) 조회에만 쓰고
             저장하지 않습니다. 4대보험 서식의 주민등록번호는 브라우저 밖으로 나가지 않습니다.
           </li>
@@ -62,6 +67,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>문의(/contact)</strong>: 이름, 연락처, 이메일, 문의 내용. 답변하기 위해 씁니다.
+          </li>
+          <li>
+            <strong>새해 법령 페이지 의견란(/laws/2027)</strong>: 의견 내용, 적은 경우 이메일. 내용을 확인하고 답변하기 위해 쓰며,
+            문의 메일과 같은 메일함에서 같은 기간 보관합니다.
           </li>
           <li>
             <strong>자동 수집</strong>: 접속 IP, 브라우저 정보, 접속 기록. 사이트 운영·보안과 이용 통계에 씁니다.
@@ -94,17 +103,17 @@ export default function PrivacyPage() {
           방법은 암호화된 네트워크 전송입니다.
         </p>
         <ul className="list-disc space-y-2 pl-5">
-          <li><strong>Vercel Inc.</strong>(미국 법인, 서버 싱가포르) — 사이트 운영. 모든 요청과 접속 기록.</li>
+          <li><strong>Vercel Inc.</strong>(미국 법인, 서버 싱가포르·일부 기능 서울) — 사이트 운영. 모든 요청과 접속 기록, 퇴고 AI 점검에 보낸 글.</li>
           <li><strong>Supabase Inc.</strong>(미국 법인, 서버 싱가포르) — 데이터 저장. 2절의 저장 항목.</li>
-          <li><strong>Cloudflare, Inc.</strong>(미국) — 네트워크 전달, 자동화(봇) 차단. 접속 IP와 브라우저 신호. AI 질문·계약서 파일·규정 정비·취업규칙 점검 화면은 접속만으로 봇 확인이 동작합니다.</li>
+          <li><strong>Cloudflare, Inc.</strong>(미국) — 네트워크 전달, 자동화(봇) 차단. 접속 IP와 브라우저 신호, 사이트와 주고받는 내용(전달만 합니다). AI 질문·계약서 파일·규정 정비·취업규칙 점검 화면은 접속만으로 봇 확인이 동작합니다.</li>
           <li><strong>Anthropic PBC</strong>(미국) — AI 답변·문서 읽기. 대화 내용, 검색어, 사건 설명, 계약서 파일, 스캔 쪽 이미지, 취업규칙 본문.</li>
           <li><strong>OpenAI, L.L.C.</strong>(미국) — AI 답변·검색. 질문, 검색어, 사건 설명.</li>
           <li><strong>Google LLC</strong>(미국 법인) — AI 답변(Vertex AI·Gemini, 대화 내용·사건 설명), 이용 통계(Google Analytics, 접속 정보).</li>
           <li><strong>TypeSafe AI, Inc.</strong>(미국) — AI 질문에 맞는 안내 글 고르기. 질문과 안내 글 후보 제목.</li>
-          <li><strong>Resend, Inc.</strong>(미국) — 메일 발송. 이메일 주소, 문의 내용, 소식지 수신 기록.</li>
+          <li><strong>Resend, Inc.</strong>(미국) — 메일 발송. 이메일 주소, 문의 내용, 새해 법령 페이지 의견, 소식지 수신 기록.</li>
         </ul>
         <p>
-          국외 이전을 원하지 않으면 해당 기능(AI 질문, 검색, 파일 자동 입력, 취업규칙 점검, 소식지, 문의)을 쓰지
+          국외 이전을 원하지 않으면 해당 기능(AI 질문, 검색, 파일 자동 입력, 취업규칙 점검, 퇴고 AI 점검, 소식지, 문의, 새해 법령 페이지 의견란)을 쓰지
           않으면 됩니다. 브라우저 안에서 도는 계산기와 서식 도구는 그대로 쓸 수 있습니다. 다만 사이트 접속 자체는
           위 운영·전달 업체를 거칩니다.
         </p>
@@ -151,7 +160,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2 className={h2}>9. 변경</h2>
-        <p>이 방침을 바꾸면 시행일과 함께 이 화면에 알립니다. 이전 방침: 2026-11-09, 2026-04-20.</p>
+        <p>이 방침을 바꾸면 시행일과 함께 이 화면에 알립니다. 이전 방침: 2026-12-20, 2026-12-17, 2026-11-09, 2026-04-20.</p>
       </div>
     </main>
   );

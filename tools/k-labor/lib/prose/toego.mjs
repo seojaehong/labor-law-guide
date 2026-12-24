@@ -55,14 +55,17 @@ export const NORM_CHECKS_SCHEMA = z.array(z.enum(NORM_CHECKS_ALL));
 // 의미범주 장르·AI 수사 트랙은 원 검사기처럼 아무 이름이나 받는다(의미범주는 팩에 허용 낱말이 없는 장르면 허용 없이, AI 수사는 모르는 트랙이면 legal)
 export const LABEL_SCHEMA = z.string().min(1).max(32);
 
-/** check_prose 응답 객체(주민번호 검사 뒤). 오류 글에 팩 내용이 실리지 않게 — 응답은 고정 코드, stderr 에는 오류 종류와 「at」 줄만 */
-export function proseResult(a, set = undefined) {
+/**
+ * check_prose 응답 객체(주민번호 검사 뒤). 오류 글에 팩 내용이 실리지 않게 — 응답은 고정 코드, stderr 에는 오류 종류와 「at」 줄만
+ * @param {any} a @param {any} [set] @param {boolean} [allowFull] 비우면 env PROSE_ALLOW_FULL. 서버(사이트) 경로는 false
+ */
+export function proseResult(a, set = undefined, allowFull = undefined) {
   try {
     const s = set ?? loadPackSet();
     // 부른 장르 이름 그대로 넘긴다 — check 가 official 을 general 로 접되, 규칙의 skipGenres 는 official 을 따로 본다.
     // 응답 genre 는 접은 장르(종전 그대로), requestedGenre 는 부른 이름 — 다시 부를 때는 requestedGenre 를 쓴다
     const requestedGenre = a.genre ?? 'legal';
-    const r = checkProse(a.text, { packs: s.packs, skipped: s.skipped, genre: requestedGenre, detail: a.detail });
+    const r = checkProse(a.text, { packs: s.packs, skipped: s.skipped, genre: requestedGenre, detail: a.detail, allowFull });
     return { ok: !r.incomplete, genre: foldGenre(requestedGenre), requestedGenre, ...r };
   } catch (e) {
     console.error('[check_prose]', stackOnly(e));
@@ -73,7 +76,7 @@ export function proseResult(a, set = undefined) {
 /** check_norms 응답 객체(주민번호 검사 뒤) */
 export function normsResult(a) {
   try {
-    return { ok: true, ...checkNorms(a.text, { checks: a.checks, quote: a.quote, warnOnly: a.warnOnly }) };
+    return { ok: true, ...checkNorms(a.text, { checks: a.checks, quote: a.quote, warnOnly: a.warnOnly, wrapped: a.wrapped, genre: a.genre }) };
   } catch (e) {
     console.error('[check_norms]', stackOnly(e));
     return { ok: false, error: 'NORMS_CHECK_FAILED' };
@@ -86,12 +89,13 @@ function refMaker(pack) {
   return (id) => crypto.createHash('sha256').update(`${salt}|${pack}|${id}`).digest('hex').slice(0, 8);
 }
 
-export function semanticResult(a, set = undefined) {
-  return semanticFromSet(a, set ?? loadPackSet(), process.env.PROSE_ALLOW_FULL === '1', refMaker);
+// allowFull 을 주지 않으면 env PROSE_ALLOW_FULL 을 따른다. 서버(사이트) 경로는 false 를 넘겨 env 와 상관없이 막는다
+export function semanticResult(a, set = undefined, allowFull = process.env.PROSE_ALLOW_FULL === '1') {
+  return semanticFromSet(a, set ?? loadPackSet(), allowFull, refMaker);
 }
 
-export function rhetoricResult(a, set = undefined) {
-  return rhetoricFromSet(a, set ?? loadPackSet(), process.env.PROSE_ALLOW_FULL === '1', refMaker);
+export function rhetoricResult(a, set = undefined, allowFull = process.env.PROSE_ALLOW_FULL === '1') {
+  return rhetoricFromSet(a, set ?? loadPackSet(), allowFull, refMaker);
 }
 
 // 모르는 키는 받지 않는다(strict) — 「qoute」 같은 오타가 조용히 기본값으로 돌지 않게
@@ -103,6 +107,8 @@ const TOEGO_INPUT = z.object({
     checks: NORM_CHECKS_SCHEMA.optional(),
     quote: z.boolean().optional(),
     warnOnly: z.boolean().optional(),
+    // 쪽 너비로 끊긴 글(PDF 추출본) — 이은 줄 자리의 걸림은 B·lineBreak
+    wrapped: z.boolean().optional(),
   }).strict().optional(),
   // 의미범주는 글을 따로 받을 수 있다(HTML 원고 — 게이트가 말풍선 메모와 태그 뺀 글을 만들어 넘긴다)
   semantic: z.object({ genre: LABEL_SCHEMA.optional(), text: TEXT_SCHEMA.optional() }).strict().optional(),
@@ -132,7 +138,8 @@ export function runToego(raw, { publicOnly = false } = {}) {
   const prose = proseResult({ text: a.text, genre: a.genre, detail: a.detail }, set);
   const paragraphs = a.genre === 'deck' ? deckLines(a.text) : undefined;
   const text = paragraphs ? paragraphs.join('\n') : a.text;
-  const norms = normsResult({ text, ...(a.norms ?? {}) });
+  // 공개 규범은 문체와 같은 장르로 본다(법률 서면이면 연결어미 뒤 쉼표가 B)
+  const norms = normsResult({ text, ...(a.norms ?? {}), genre: a.genre ?? 'legal' });
   const out = { ok: false, prose, norms };
   if (a.semantic) out.semantic = semanticResult({ text: a.semantic.text ?? text, genre: a.semantic.genre, detail: a.detail }, set);
   if (a.rhetoric) out.rhetoric = rhetoricResult({ text, paragraphs, track: a.rhetoric.track, detail: a.detail, allA: a.rhetoric.allA }, set);

@@ -8,6 +8,7 @@ import {
   AFTER_LEAD, AFTER_RECOGNITION, CHECK_HEADLINE, CHECK_NOTES, HOMETAX_LINK, HOMETAX_URL, INPUT_GUIDE, MONEY_NOTES, NOTICE, OUT_OF_SCOPE,
   answerLabel, formulaLines, itemSentence, itemTag, moneyHeadline, moneyRows,
 } from '@/app/tools/contractor-check/copy';
+import { moneyStaleNotice } from '@/app/tools/contractor-check/result';
 import { bannedHits, RESULT_BANNED, SERVICE_BANNED } from '@/lib/tool-kit/banned';
 import { todayKst } from '@/lib/tool-kit';
 import { text } from '../../lib/common.mjs';
@@ -103,9 +104,11 @@ export function register(server) {
             moneyError = e instanceof Error ? e.message : String(e);
           }
         }
+        const rateNotice = r ? moneyStaleNotice(r, date) : null;
         return text({
           ok: true,
           date,
+          ...(rateNotice ? { rateNotice } : {}),
           headline: cleanAll([...CHECK_HEADLINE, ...(r ? moneyLines(r, a.date) : [])]),
           items: items.map((i) => ({
             id: i.id,

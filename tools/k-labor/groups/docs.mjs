@@ -1,7 +1,7 @@
 // 문서 묶음 — 마크다운 원고를 한글(hwpx) 파일로 만든다.
 //   make_hwpx_from_markdown  md → hwpx(프리셋 internal·tribunal). 변환 규칙은 src/lib/md-hwpx
 //   read_hwp_as_markdown · fill_hwp_form · patch_hwp_from_markdown  한글 읽기·서식 채우기·되쓰기(lib/hangul-kordoc.mjs, kordoc)
-//   check_prose  퇴고 문체 점검 — 규칙·검출식은 팩(JSON): lib/prose/generic-pack.json + env PROSE_PACK_DIR(261123)
+//   check_prose  퇴고 문체 점검 — 규칙·검출식은 팩(JSON): lib/prose/generic-pack.json·legal-ai-pack.json + env PROSE_PACK_DIR(261123·261219)
 //   check_norms  퇴고 공개 규범 점검 — 한글 맞춤법 제5장 띄어쓰기·부록 문장 부호·연결어미 뒤 쉼표(lib/prose/norms.mjs, 261124) + 적어야 도는 문서 안 일관성(목록 끝맺음·기관 약칭, 261125)
 //   check_semantic · check_rhetoric  퇴고 의미범주·AI 수사 점검 — 식·낱말·규칙은 비공개 팩의 semantic·rhetoric 절에만 있다(261124)
 //   check_rewrite  퇴고 윤문 전후 보존 대조 — 수치·인용·[관련 …] 블록·법령 용어·당위/추측·대구 + 글자 변경률(lib/prose/preserve.mjs, 261124)
@@ -398,14 +398,14 @@ export function registerDocs(server) {
     }),
   );
 
-  // ── 퇴고 — 문서 문체 점검(결정론). 규칙은 팩(JSON): 범용 팩 + env PROSE_PACK_DIR 의 팩
+  // ── 퇴고 — 문서 문체 점검(결정론). 규칙은 팩(JSON): 범용 팩·법률 글 AI 팩 + env PROSE_PACK_DIR 의 팩
   server.registerTool(
     'check_prose',
     {
       title: '퇴고: 문서 문체 점검(규칙 팩)',
       description:
         '의견서·보고서·강의안 같은 업무 문서에서 비유·구어 표현, 번역투, AI 문체 상투어, 서식 위반을 줄·칸 단위로 찾는다. > 인용 줄과 [관련 판결] 줄은 원문이라 본문 규칙을 보지 않는다. 표 칸의 「」·“ ” 안은 원문으로 보고 가린다. ' +
-        'A = 고칠 표현, B = 문맥을 보고 판단할 표현. 빈도·문장 길이·종결어미 반복 같은 알림은 notes 에 따로 준다. 걸린 곳이 많으면 hits 는 500건까지(A 먼저, 같은 등급은 앞의 것부터) 싣고 truncated 로 알린다(counts 는 전부 센 수). 규칙은 범용 팩(im-not-ai 유래)과 이 PC 의 PROSE_PACK_DIR 팩에서 읽는다. 읽지 못하거나 점검 중 멈춘 팩이 있으면 그 팩을 빼고 ok:false·incomplete:true 와 skipped(고정 코드)로 알린다. ' +
+        'A = 고칠 표현, B = 문맥을 보고 판단할 표현. 빈도·문장 길이·종결어미 반복 같은 알림은 notes 에 따로 준다. 걸린 곳이 많으면 hits 는 500건까지(A 먼저, 같은 등급은 앞의 것부터) 싣고 truncated 로 알린다(counts 는 전부 센 수). 규칙은 범용 팩(im-not-ai 유래)·법률 글 AI 팩(AI 관용구·줄표는 B, legal 에서 몰리면 A 로 올리고 notes 에 escalate · 구조 알림 structure.*)과 이 PC 의 PROSE_PACK_DIR 팩에서 읽는다. 읽지 못하거나 점검 중 멈춘 팩이 있으면 그 팩을 빼고 ok:false·incomplete:true 와 skipped(고정 코드)로 알린다. ' +
         '공개 팩의 걸림에는 걸린 글자·고칠 말·규칙 이름이 붙는다. 비공개 팩은 위치·등급·짧은 사유만 주고(PROSE_ALLOW_FULL=1 인 PC 에서는 전부), full 을 달라고 했는데 줄였으면 withheld 로 알린다. 주민등록번호 모양이 있으면 점검하지 않고 rrnLines(줄 번호만)로 알린다. 모델을 부르지 않고, 문서 글을 밖으로 보내지 않는다.',
       inputSchema: {
         text: PROSE_TEXT_SCHEMA.describe('문서 글(40만 자까지). deck은 한 줄에 한 문단 또는 PPTX 문단 배열 [{slide, shape, text}]. slide는 장 번호, shape는 도형 번호.'),
@@ -436,12 +436,15 @@ export function registerDocs(server) {
         '쉼표: > 인용·# 제목·그림 줄과 “ ” ‘ ’ 「 」 " " 안(quote 와 상관없이 늘 뺀다). | 표 줄과 [관련 …] 줄은 본다. warnOnly 를 켜면 쉼표 걸림을 B 로 낸다(PDF 에서 뽑은 글처럼 인용 표시가 사라진 글). ' +
         '문서 안 일관성 검사 둘은 checks 에 적어야만 돈다(B 만, 규정이 아니라 업무 문서 관행): listEnd = 같은 목록(- · * · 1. · 1) 줄, 항목 3개 이상)에서 대부분 문장(~다.)으로 끝나는데 몇 항목만 서술어 없이 끝나거나 그 반대(소수가 1/3 이하일 때만, 끝 괄호는 떼고 그 앞말로 판단), abbrev = 「한국」+X 꼴 기관 정식 명칭이 있는데 X 를 「(이하 「X」)」 정의 없이 쓴 곳과 기관 약칭을 정의보다 앞에서 쓴 곳(따옴표 안·> 인용·# 제목 줄은 빼고 표 줄은 본다). ' +
         'spell(표기)도 checks 에 적어야만 돈다(B 만): 맞춤법 본문·표준어가 한 꼴만 인정하는 낱말(됬·되요→돼요·함으로서→함으로써·몇 일→며칠·할께→할게·할려고→하려고·탐탁치→탐탁지·댓가→대가·환률→환율 등)을 띄어쓰기와 같은 줄에서 찾는다. ' +
+        'plain(평이한 말)을 checks 에 넣으면 이중 피동(되어지다·보여지다·잊혀지다)과 겹친 말(약 10명 정도·매주마다·미리 예약하다)을 띄어쓰기와 같은 줄에서 찾아 B 로 알리고, 고칠 말은 걸린 표현에 맞춰 준다. 수량에 단위가 없거나(약 20 정도) 뜻이 둘인 낱말(약·사전·매)이 다른 뜻으로 읽힐 수 있는 꼴은 알리지 않는다. ' +
         '검사마다 counts(전부 센 수)와 hits(500건까지, A 먼저, 넘으면 truncated)를 준다. 주민등록번호 모양이 있으면 점검하지 않고 rrnLines(줄 번호만)로 알린다. 모델을 부르지 않고, 문서 글을 밖으로 보내지 않는다.',
       inputSchema: {
         text: TEXT_SCHEMA.describe('점검할 문서 글(md 또는 평문, 40만 자까지)'),
-        checks: NORM_CHECKS_SCHEMA.optional().describe('spacing(띄어쓰기) / punct(문장 부호) / comma(연결어미 뒤 쉼표) / listEnd(목록 끝맺음) / abbrev(기관 약칭) / spell(표기). 비우면 앞의 셋(listEnd·abbrev·spell 은 적어야 돈다)'),
-        quote: z.boolean().optional().describe('켜면 > 인용 줄과 “ ” 원문 인용도 본다(띄어쓰기·문장 부호만. 쉼표는 늘 인용을 뺀다). 기본 끔'),
+        checks: NORM_CHECKS_SCHEMA.optional().describe('spacing(띄어쓰기) / punct(문장 부호) / comma(연결어미 뒤 쉼표) / listEnd(목록 끝맺음) / abbrev(기관 약칭) / spell(표기) / plain(이중 피동·겹친 말). 비우면 앞의 셋(listEnd·abbrev·spell·plain 은 적어야 돈다)'),
+        quote: z.boolean().optional().describe('켜면 띄어쓰기(spacing)·문장 부호(punct)·표기(spell)·평이한 말(plain) 검사에서 > 인용 줄과 “ ” 원문 인용도 본다. 쉼표·목록 끝맺음·기관 약칭에는 영향이 없다. 기본 끔'),
         warnOnly: z.boolean().optional().describe('켜면 쉼표 걸림을 B(경고)로 낸다. 기본 끔'),
+        wrapped: z.boolean().optional().describe('PDF 에서 뽑은 글처럼 쪽 너비로 줄이 끊긴 글이면 켠다. 문단 안 줄을 이어 보고, 이은 자리를 덮는 걸림은 B 와 lineBreak:true 로 낸다(원문에 그 자리 빈칸이 있었는지 알 수 없다). 줄·칸은 원래 줄 기준. 기본 끔'),
+        genre: GENRE_SCHEMA.optional().describe('legal 이면 연결어미 뒤 쉼표를 B 로 낸다(긴 법률 문장의 쉼표는 읽기를 돕기도 한다). 비우면 종전처럼 A'),
       },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },

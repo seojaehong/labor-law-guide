@@ -16,6 +16,8 @@ import { MAX_MCP_BODY_BYTES, MAX_MCP_TOOL_ELEMENTS, createMcpIpLimiter, mcpError
 import { registerRemoteFiles, remoteFilesTools } from '../../../../../tools/k-labor/lib/remote-files.mjs';
 import { docFilesConfig, noteOidcToken, type DocFilesConfig } from '@/lib/mcp/doc-files';
 import { accessTokenClaims, verifyAccessToken, wwwAuthenticate } from '@/lib/mcp/oauth';
+import { notePackOidc, serverPackConfig } from '@/lib/toego/server-pack';
+import { registerServerToego, SERVER_TOEGO_TOOL } from '@/lib/toego/server-mcp';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -25,7 +27,7 @@ export const maxDuration = 60;
 
 const retryAfterSeconds = createMcpIpLimiter();
 const publicTools = new Set<string>(REMOTE_TOOLS);
-const registeredTools = new Set<string>([...REMOTE_TOOLS, ...sanctionTools, ...remoteFilesTools, 'mcp']);
+const registeredTools = new Set<string>([...REMOTE_TOOLS, ...sanctionTools, ...remoteFilesTools, SERVER_TOEGO_TOOL, 'mcp']);
 const fileTools = new Set<string>(remoteFilesTools);
 
 // clientName = 앱이 로그인(동적 등록) 때 밝힌 이름. 쪽 그림을 보여 주는 방식 고르기에만 쓴다(tools/k-labor/lib/agent-display.mjs).
@@ -59,6 +61,9 @@ export async function POST(request: Request) {
     return recordRejection(mcpError(503, -32000, 'Remote MCP is not enabled'), 'blocked');
   }
   const ip = extractIp(request);
+  // 퇴고 서버 점검(비공개 팩)은 설정이 다 있을 때만 — 없으면 도구 목록에도 없다
+  const toego = serverPackConfig();
+  if (toego) notePackOidc(request);
   const wait = ip === 'unknown' ? null : retryAfterSeconds(ip);
   if (wait !== null) {
     // Preserve the rate limit before any body read. The tool name is unknown.
@@ -76,22 +81,24 @@ export async function POST(request: Request) {
     return recordRejection(mcpError(500, -32603, 'Internal error'), 'internal_error');
   }
   if (!data || typeof data !== 'object' || !('method' in data) || data.method !== 'tools/call' || !('id' in data)) {
-    const response = await dispatch(request, data, authorized, files);
+    const response = await dispatch(request, data, authorized, files, { toego, ip });
     return response.ok ? response : recordRejection(response, response.status >= 500 ? 'internal_error' : 'invalid_request');
   }
   const params = 'params' in data ? data.params : undefined;
   const name = params && typeof params === 'object' && 'name' in params ? params.name : undefined;
-  const allowed = typeof name === 'string' && (publicTools.has(name) || (authorized && sanctionTools.includes(name)) || (files !== null && fileTools.has(name)));
+  const allowed = typeof name === 'string' && (publicTools.has(name) || (authorized && sanctionTools.includes(name)) || (files !== null && fileTools.has(name)) || (toego !== null && name === SERVER_TOEGO_TOOL));
   return withToolUsage(allowed ? name : 'mcp', 'mcp', async (usage) => {
     // The SDK can return HTTP 200 when it rejects a call before the handler.
     let failure: UsageCode | null = 'invalid_request';
-    const response = await dispatch(request, data, authorized, files, (code) => { failure = code; });
-    if (response.ok && failure) usage.setOutcome('error', failure);
+    const response = await dispatch(request, data, authorized, files, { toego, ip }, (code) => { failure = code; });
+    if (response.ok && failure) usage.setOutcome((failure as UsageCode) === 'rate_limited' ? 'limited' : 'error', failure);
     return response;
   }, usageOptions);
 }
 
-async function dispatch(request: Request, data: unknown, authorized: boolean, files: Files | null, onResult?: (code: UsageCode | null) => void) {
+type Toego = { toego: ReturnType<typeof serverPackConfig>; ip: string };
+
+async function dispatch(request: Request, data: unknown, authorized: boolean, files: Files | null, extra: Toego, onResult?: (code: UsageCode | null) => void) {
   // 요청마다 분리한다. SDK의 입력 요소 상한은 기본값이 무제한이므로 반드시 지정한다.
   const server = new McpServer(
     { name: 'k-labor', version: pkg.version },
@@ -114,6 +121,7 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
     registerRemote(registry);
     // 양정 사례는 1차에 우리만 — 토큰이 맞을 때만 등록한다(REMOTE_TOOLS 밖).
     if (authorized) registerSanction(registry, { fetchCases: fetchSanctionCases });
+    if (extra.toego) registerServerToego(registry, { cfg: extra.toego, ip: extra.ip });
     // 고객 파일 도구는 로그인한 /api/mcp/files 에만 — 저장 칸은 로그인 식별자로 나뉜다.
     if (files) {
       const { cfg, sub, clientName } = files;

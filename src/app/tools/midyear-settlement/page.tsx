@@ -3,6 +3,7 @@ import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToolShell from '@/components/tool/ToolShell';
 import MidyearSettlementClient from './MidyearSettlementClient';
+import { MIDYEAR_SETTLEMENT_FAQ } from '@/content/tool-faq';
 import { HOMETAX_LINK, HOMETAX_URL } from './copy';
 import { WITHHOLDING_NOTICE } from '@/lib/tool-kit/tax-notice';
 
@@ -39,6 +40,7 @@ export default function MidyearSettlementPage() {
         '소득세법 제86조 제1호 — 1천원 미만 원천징수세액은 징수하지 않음. 더 낼 소득세가 그런 경우는 그 방식 금액에 징수하지 않는다고 적음. 지방소득세에 따로 걸리는지는 확인하지 못해 계산한 금액을 보여 줌',
         '2026년 귀속 기준, 조문 확인 2026. 10. 29.',
       ]}
+      faq={MIDYEAR_SETTLEMENT_FAQ}
       basisNote={
         <>
           {WITHHOLDING_NOTICE}{' '}

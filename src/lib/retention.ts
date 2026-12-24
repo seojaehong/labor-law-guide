@@ -13,7 +13,7 @@ const days = (table: string) => {
 export function retentionPlan(now: Date): Step[] {
   const cut = (table: string) => new Date(now.getTime() - days(table) * 86_400_000).toISOString();
   return [
-    { table: 'tool_usage_events', column: 'created_at', before: new Date(now.getTime() - 180 * 86_400_000).toISOString() },
+    { table: 'tool_usage_events', column: 'created_at', before: cut('tool_usage_events') },
     { table: 'chat_logs', column: 'created_at', before: cut('chat_logs') },
     // 묶음을 지우면 방문자 기록(question_cluster_hits)도 외래키 ON DELETE CASCADE 로 같이 지워진다.
     { table: 'question_clusters', column: 'last_asked_at', before: cut('question_clusters') },

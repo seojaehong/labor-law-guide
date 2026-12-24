@@ -24,7 +24,9 @@ const RULES: { href: string; words: string[] }[] = [
   { href: '/tools/wage-delay-interest', words: ['지연이자'] },
   { href: '/tools/holiday-pay', words: ['공휴일', '노동절', '근로자의날'] },
   { href: '/tools/childcare-reduction', words: ['육아기근로시간단축', '육아기단축'] },
-  { href: '/tools/hr-forms', words: ['육아휴직', '출산전후휴가', '가족돌봄'] },
+  // 배우자 출산휴가 글이 통상임금 계산기로 새던 것을 막는다(빙 인용 상위 글, 261223 마케팅).
+  // 2026. 9. 18. 시행 이름 「배우자 출산전후휴가」는 띄어쓰기를 지우면 「출산전후휴가」로 이미 걸린다
+  { href: '/tools/hr-forms', words: ['육아휴직', '출산전후휴가', '가족돌봄', '배우자출산휴가'] },
   { href: '/tools/contractor-check', words: ['프리랜서', '근로자성', '3.3%'] },
   { href: '/tools/contract-check', words: ['근로계약서'] },
   { href: '/tools/pay-proration', words: ['일할계산'] },
@@ -38,6 +40,21 @@ export interface RelatedTool {
 }
 
 const squash = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+
+/** 모든 규칙의 낱말(띄어쓰기 없앰). 넓은 말을 셀 때 그 말을 품은 좁은 말을 먼저 지우는 데 쓴다 */
+const ALL_WORDS = RULES.flatMap((r) => r.words.map((w) => w.replace(/\s+/g, '').toLowerCase()));
+
+/**
+ * hay 에서 needle 을 센다. 단 needle 을 품은 더 긴 낱말(「연차」에 대한 「연차수당」)은 먼저 지운다.
+ * 그러지 않으면 「연차수당」 글에서 「연차」 계산기가 같은 글자를 한 번 더 세어 앞질렀다(서버1 검수, 12/19).
+ */
+function countOwn(hay: string, needle: string): number {
+  let h = hay;
+  for (const longer of ALL_WORDS) {
+    if (longer !== needle && longer.length > needle.length && longer.includes(needle)) h = h.split(longer).join(' ');
+  }
+  return count(h, needle);
+}
 
 function count(hay: string, needle: string): number {
   if (!needle) return 0;
@@ -66,10 +83,10 @@ export function pickRelatedTools(
     let score = 0;
     let strong = false;
     for (const w of rule.words.map(squash)) {
-      const t = count(title, w);
-      const g = count(tags, w);
+      const t = countOwn(title, w);
+      const g = countOwn(tags, w);
       if (t || g) strong = true;
-      score += t * 5 + g * 3 + Math.min(count(body, w), 5);
+      score += t * 5 + g * 3 + Math.min(countOwn(body, w), 5);
     }
     return { rule, order, score, strong };
   })

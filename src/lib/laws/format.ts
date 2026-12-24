@@ -129,8 +129,14 @@ export function lawGoUrl(mst: string | null, date: string): string {
 
 /** 모든 복사물 끝에 붙는 출처 */
 export function citation(law: string, p: Promulgation | undefined, date: string, lawKind = '법률'): string {
-  const no = p ? ` ${lawKind} 제${p.no}호(${fmtDate(p.date)} 공포),` : '';
+  const no = p ? ` ${promulgationLabel({ lawKind, promulgations: [p] })},` : '';
   return `근거: 「${law}」${no} ${fmtDate(date)} 시행\n출처: 국가법령정보센터(법제처) ${lawGoUrl(p?.mst ?? null, date)}`;
+}
+
+/** 「법률 제21374호(2026. 2. 19. 공포)」 */
+export function promulgationLabel({ lawKind, promulgations }: Pick<LawEvent, 'lawKind' | 'promulgations'>): string {
+  const [p] = promulgations;
+  return p ? `${lawKind} 제${p.no}호(${fmtDate(p.date)} 공포)` : '';
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

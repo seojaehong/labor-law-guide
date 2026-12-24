@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { NEW_YEAR_EDITIONS, type NewYearEdition } from '@/content/laws-newyear';
+import { staleRateKeys } from '@/content/rates';
 import { citation, headlineOf, type LawEvent, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, copyNewYear, termsLine } from '@/lib/laws/newyear';
+import { buildNewYear, copyNewYear, newYearPayroll, termsLine } from '@/lib/laws/newyear';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 const edition: NewYearEdition = {
@@ -102,7 +103,8 @@ it('checks every basis against its own event and rejects an unrelated article', 
     expect(item.basis, item.id).toBeDefined();
     expect(item.basis.length).toBeGreaterThan(0);
     for (const { event, articles } of item.basis) {
-      expect(item.events).toContain(event);
+      // 카드의 이벤트가 아니면 그해 전에 이미 시행된 조문이어야 한다
+      if (!item.events.includes(event)) expect(real.events.find(e => e.id === event)!.date < '20270101', event).toBe(true);
       expect(articles.length).toBeGreaterThan(0);
       const changes = real.events.find(e => e.id === event)!.changes;
       for (const article of articles) expect(changes.map(c => c.article), event).toContain(article);
@@ -113,11 +115,58 @@ it('checks every basis against its own event and rejects an unrelated article', 
   expect(() => buildNewYear(bad, real)).toThrow(/제999조/);
 });
 
+it('rejects a basis event of the same year that the card does not list', () => {
+  const real = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
+  const bad = structuredClone(NEW_YEAR_EDITIONS.find(e => e.year === 2027)!);
+  const card = bad.items.find(i => i.id === 'disability-quota')!;
+  card.basis.push({ event: '001766-20270428', articles: ['제51조'] });
+  expect(() => buildNewYear(bad, real)).toThrow(/disability-quota: invalid basis/);
+});
+
+it('위험성평가 카드는 의무가 이미 있다는 말로 시작하고 과태료만 늦게 시작한다고 적는다', () => {
+  const card = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!.items.find(i => i.id === 'risk-assessment-fine')!;
+  expect(card.points[0]).toMatch(/규모와 관계없이 지금도 해야 합니다.*과태료만.*50명 이상.*2027\. 1\. 1\..*2028\. 1\. 1\./);
+  expect(card.title).toContain('지금도 의무');
+});
+
+it('연차 카드와 목록 제목은 정해지지 않은 단위를 「시간 단위」로 적지 않고 시기 변경을 함께 적는다', () => {
+  const issue = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
+  const card = issue.items.find(i => i.id === 'annual-leave-hourly')!;
+  expect(JSON.stringify(card)).not.toMatch(/시간 ?단위/);
+  expect(card.points[0]).toMatch(/막대한 지장.*시기를 바꿀 수 있습니다/);
+  const real = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
+  const headlines = JSON.parse(readFileSync('scripts/laws/headlines.json', 'utf8')) as Record<string, string>;
+  for (const id of card.events) {
+    expect(headlines[id]).not.toMatch(/시간 ?단위/);
+    expect(real.events.find(e => e.id === id)!.headline).toBe(headlines[id]);
+  }
+});
+
+describe('1월 급여 표', () => {
+  const issue = NEW_YEAR_EDITIONS.find(e => e.year === 2027)!;
+  const rows = new Map(newYearPayroll(issue).map(row => [row.label, row]));
+  it('확정된 값은 장부에서 채우고 월 환산액을 함께 보인다', () => {
+    expect(rows.get('최저임금(시간급)')).toMatchObject({ settled: true, total: '10,700원', monthly: '월 2,236,300원(주 40시간, 209시간)', employee: '해당 없음' });
+    expect(rows.get('국민연금')).toMatchObject({ settled: true, total: '10%', employee: '5%' });
+    expect(rows.get('건강보험')).toMatchObject({ settled: true, total: '7.19%', employee: '3.595%' });
+  });
+  it('장부가 새해 값을 확인하지 못한 줄은 전년 값으로만 보이고 예고안으로 잇는다', () => {
+    const key = 'employmentEmployeePerMillion';
+    const row = { label: '고용', key, format: 'perMillion', prenotice: 'employment-rate' } as const;
+    const [open] = newYearPayroll({ ...issue, payroll: [row] });
+    // 요율이 공포돼 장부가 바뀌면 같은 줄이 저절로 확정으로 바뀐다
+    if (staleRateKeys([key], '2027-01-01').length) {
+      expect(open).toMatchObject({ settled: false, total: null, employee: null, previous: { total: '1.8%', employee: '0.9%' }, prenotice: 'employment-rate' });
+    } else expect(open).toMatchObject({ settled: true, previous: null, prenotice: undefined });
+    expect(rows.get('산재보험')).toMatchObject({ settled: false, total: null, previous: null, employee: '없음(회사가 모두 부담)' });
+  });
+});
+
 it('formats the same article references for the page and copies', () => {
   const real = JSON.parse(readFileSync('public/data/laws/index.json', 'utf8')) as LawIndex;
   const { items } = buildNewYear(NEW_YEAR_EDITIONS.find(e => e.year === 2027)!, real);
   const labels = new Map(items.map(item => [item.id, item.basisText]));
-  expect(labels.get('risk-assessment-fine')).toBe('산업안전보건법 제175조, 같은 법 시행령 별표 35');
+  expect(labels.get('risk-assessment-fine')).toBe('산업안전보건법 제36조·제175조, 같은 법 시행령 별표 35');
   expect(labels.get('annual-leave-hourly')).toBe('근로기준법 제60조·제61조, 가사근로자의 고용개선 등에 관한 법률 제6조');
   expect(labels.get('contract-wage-split')).toBe('근로기준법 제44조의4');
   for (const item of items) expect(copyNewYear([item])).toContain('근거 조문: ' + item.basisText);
