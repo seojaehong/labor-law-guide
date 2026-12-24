@@ -41,7 +41,9 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 vi.mock('@/components/SubscribeForm', () => ({ default: () => null }));
-import DecisionPage from '@/app/decisions/[id]/page';
+import DecisionPage, { generateMetadata } from '@/app/decisions/[id]/page';
+// 원문 없는 법원 판례 숨김(HIDE_COURT_WITHOUT_SOURCE)을 끈 채로 종전 화면을 본다 — 숨김은 decision-verified-source 의 별도 시험이 본다.
+process.env.HIDE_COURT_WITHOUT_SOURCE = 'false';
 
 const longCollected = (label: string) => ({ full_text_clean: `${label} `.repeat(200), full_text_raw: null, body_sections: [], completeness_flag: 'partial', coverage_ratio: 1, parse_version: 'bigcase-v2' });
 const verifiedRow = {
@@ -259,4 +261,34 @@ it('without any source document keeps the AI summary fallback and its markers', 
   expect(html).not.toContain('AI 정리 보기 · 원문 아님');
   expect(summaryBlock(html)).toBeNull();
   expectSummaryUnavailable(html);
+});
+
+it('with the hide switch on, a court case without any original shows only a notice and is not indexed', async () => {
+  process.env.HIDE_COURT_WITHOUT_SOURCE = 'true';
+  try {
+    const html = await render();
+    expect(html).toContain('판결문 원문을 다시 모으는 중이에요');
+    expect(html).not.toContain('AI 정리 · 판결문 원문 아님');
+    expect(html).not.toContain('서비스 내 정리본');
+    expect(html).not.toContain('합성 AI 정리');
+    const meta = await generateMetadata({ params: Promise.resolve({ id: 'bc_verified' }) });
+    expect(JSON.stringify(meta.robots)).toContain('"index":false');
+    expect(String(meta.title)).toContain('판결문 원문 수집 중');
+  } finally {
+    process.env.HIDE_COURT_WITHOUT_SOURCE = 'false';
+  }
+});
+
+it('with the hide switch on, a court case with an original is shown and indexed as before', async () => {
+  process.env.HIDE_COURT_WITHOUT_SOURCE = 'true';
+  try {
+    db.verified = [verifiedRow];
+    const html = await render();
+    expect(html).not.toContain('판결문 원문을 다시 모으는 중이에요');
+    expect(html).toContain('판결 전문 · 주문·이유·서명 확인');
+    const meta = await generateMetadata({ params: Promise.resolve({ id: 'bc_verified' }) });
+    expect(JSON.stringify(meta.robots ?? {})).not.toContain('"index":false');
+  } finally {
+    process.env.HIDE_COURT_WITHOUT_SOURCE = 'false';
+  }
 });
