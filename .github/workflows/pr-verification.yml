@@ -1,0 +1,123 @@
+name: PR verification
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No branch protection or required-check changes in this PR.
+# Full suite remains a visible, non-required diagnostic while #522 is triaged.
+# It is NOT marked continue-on-error and no test files are excluded.
+concurrency:
+  group: pr-verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  types-and-severance:
+    name: Typecheck and recovered severance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/k-labor/package-lock.json
+      - name: Install lockfile dependencies
+        id: install
+        run: |
+          node --version
+          npm --version
+          npm ci --no-audit --no-fund
+          npm ci --prefix tools/k-labor --no-audit --no-fund
+      - name: Generate Next route types
+        run: npx --no-install next typegen
+      - name: Typecheck
+        run: npx --no-install tsc --noEmit --incremental false
+      - name: Recovered severance regression tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        # design-final-cleanup also tests an unrelated known CSS failure; full job below
+        # runs that file unfiltered. This job asserts the specific restored calculator path.
+        run: |
+          npx --no-install vitest run \
+            tests/unit/calc-retirement-tax-unify.test.ts \
+            tests/unit/calc-seams.test.ts \
+            tests/unit/severance-calendar.test.ts \
+            tests/unit/severance-d2d3-261126.test.ts \
+            tests/unit/severance-design-261124.test.ts \
+            tests/unit/severance-engine-sync.test.ts \
+            tests/unit/severance-g4-261126.test.ts \
+            tests/unit/severance-r2-261127.test.ts \
+            tests/unit/severance-tax-withholding-p3.test.ts \
+            tests/unit/severance-validation.test.ts \
+            tests/unit/severance-script-selection.test.ts
+  full-unit-diagnostic:
+    name: Full unit suite (diagnostic, no exclusions)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/k-labor/package-lock.json
+      - name: Install lockfile dependencies
+        run: |
+          node --version
+          npm --version
+          npm ci --no-audit --no-fund
+          npm ci --prefix tools/k-labor --no-audit --no-fund
+      - name: Run full configured Vitest suite
+        run: |
+          mkdir -p ci-results
+          npx --no-install vitest run --reporter=default --reporter=json --outputFile=ci-results/vitest.json
+      - name: Record actual counts
+        if: ${{ always() }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = 'ci-results/vitest.json';
+          const summary = process.env.GITHUB_STEP_SUMMARY;
+          if (!fs.existsSync(path)) {
+            fs.appendFileSync(summary, 'No Vitest JSON result: installation, execution, or reporting failed. See the job status and logs.\n');
+            process.exitCode = 1;
+          } else {
+            const r = JSON.parse(fs.readFileSync(path, 'utf8'));
+            const lines = [
+              '## Full unit diagnostic · #522',
+              'Total: ' + r.numTotalTests,
+              'Passed: ' + r.numPassedTests,
+              'Failed: ' + r.numFailedTests,
+              'Skipped/pending: ' + r.numPendingTests,
+              'Failed suites (Vitest count): ' + r.numFailedTestSuites,
+              '',
+              'Failed files:',
+              ...r.testResults.filter(t => t.status === 'failed').map(t => '- ' + t.name.replace(process.cwd() + '/', '') + ': ' + t.assertionResults.filter(a => a.status === 'failed').length + ' failed assertions'),
+              '',
+              'A file that fails collection may report zero assertions. Known failures are tracked in docs/ci-unit-baseline-20261224.md and #522. No test was excluded here; conditional skips remain visible.',
+            ];
+            fs.appendFileSync(summary, lines.join('\n') + '\n');
+          }
+          NODE
+      - name: Preserve test report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: ci-results/vitest.json
+          if-no-files-found: warn
+          retention-days: 7
