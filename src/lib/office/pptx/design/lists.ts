@@ -10,7 +10,7 @@
 import type { DeckPptx, DeckSlide } from './slide-types';
 import type { DeckDesign, DesignColorKey, DesignScale } from './index';
 import { color, type HeadBox } from './head';
-import { LINE_H, linesOf, wrapLines } from './b3-geometry';
+import { LINE_H, linesOf, measureGroups, wrapLines } from './b3-geometry';
 import { capacityOf, textUnits } from '../text-units';
 
 export type ListFamily = 'hairline' | 'grid' | 'rowcard' | 'chipcard' | 'storycard' | 'editorial' | 'consult';
@@ -68,6 +68,8 @@ export interface ListCol {
 }
 export interface ListCell {
   text: string;
+  /** Source entries for a combined measures cell, before adding separators. */
+  measures?: readonly string[];
   color?: DesignColorKey;
   bold?: boolean;
 }
@@ -340,6 +342,20 @@ export function splitRowAtLines(spec: ListSpec, row: ListRow, per: number[], max
  */
 export function splitTallRow(d: DeckDesign, s: DesignScale, spec: ListSpec, row: ListRow, roomPx: number): ListRow[] {
   if (listLayout(d, s, spec, [row]).total <= roomPx) return [row];
+  const column = row.cells.findIndex(cell => (cell.measures?.length ?? 0) > 1);
+  if (column >= 0) {
+    const cell = row.cells[column];
+    const withText = (text: string): ListRow => ({
+      ...row, cells: row.cells.map((c, i) => i === column ? { ...c, text, measures: undefined } : c),
+    });
+    const groups = measureGroups(cell.measures!, ' / ', text => listLayout(d, s, spec, [withText(text)]).total <= roomPx);
+    const parts: ListRow[] = [];
+    for (const text of groups) {
+      parts.push(...splitTallRow(d, s, spec, withText(text), roomPx));
+      if (parts.length > MAX_SPLIT_ROWS) throw new DeckWorkloadError(`${spec.code}(${d.id}): ${shortId(row.id)} 대책이 ${MAX_SPLIT_ROWS}행을 넘어 생성을 중단했습니다.`);
+    }
+    return parts;
+  }
   const m = metrics(d, spec);
   const L = listLayout(d, s, spec, [row]);
   const per = spec.cols.map((_, i) => capacityOf(s.x(L.textW[i]), s.pt(m.px), 1));

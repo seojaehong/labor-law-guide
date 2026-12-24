@@ -10,7 +10,7 @@ import { capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, text
 import { broadcastKpis, designValueError, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
 import { drawHead, type HeadBox } from './design/head';
 import { drawB1, drawB3Page, type ActionItem, type TextCheck } from './design/parts';
-import { b3PageLayout } from './design/b3-geometry';
+import { b3PageLayout, nativeTableLayout } from './design/b3-geometry';
 import { koSlide } from './design/lang';
 import { drawListEmpty, drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { listPages, roomPxOf, statusTone } from './design/deck';
@@ -195,9 +195,10 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   };
   const c = (v: string | number | undefined | null) => ({ text: v === undefined || v === null || v === '' ? '-' : String(v) });
   const head = (labels: string[]) => labels.map((t) => ({ text: t, options: { bold: true, fill: { color: P.headFill }, color: P.headText, align: 'center' } }));
+  const tableMargin = [4, 6, 4, 6];
   const table = (slide: ReturnType<typeof pptx.addSlide>, rows: { text: string; options?: Record<string, unknown> }[][], colW: number[], y = 1.6) => {
     const styled = rows.map((row, ri) =>
-      row.map((cell) => ({ ...cell, options: { color: P.text, margin: [4, 6, 4, 6], ...cell.options, border: [ri <= 1 ? RULE : INNER, NONE, ri === 0 || ri === rows.length - 1 ? RULE : INNER, NONE] } })),
+      row.map((cell) => ({ ...cell, options: { color: P.text, margin: tableMargin, ...cell.options, border: [ri <= 1 ? RULE : INNER, NONE, ri === 0 || ri === rows.length - 1 ? RULE : INNER, NONE] } })),
     );
     slide.addTable(styled as never, { x: X0, y, w: colW.reduce((a, b) => a + b, 0), colW, fontFace, fontSize: BODY, valign: 'middle' });
   };
@@ -431,12 +432,15 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
       );
     }
   } else {
-    paginate(actions, ROWS.B3).forEach((page, pi, all) => {
+    const w = fit([3.2, 3.4, 1.8, 1.3]);
+    const header = head(['대상 위험', '대책', '담당', '기한']);
+    const layout = nativeTableLayout(header, w, BODY, H - 0.6 - 1.6, tableMargin);
+    const rows = actions.map(a => ({ a, cells: [c(hazardOf(a)), c(a.measure), c(a.owner), c(a.due)] }));
+    layout.pages(rows, ROWS.B3).forEach((page, pi, all) => {
       const { slide, no } = newSlide('B3', `이번에 정한 대책${all.length > 1 ? ` (${pi + 1}/${all.length})` : ''}`, B3_LEAD);
       if (!page.length) return emptyNote(slide, '이번 회의에서 새로 정한 대책 없음');
-      const w = fit([3.2, 3.4, 1.8, 1.3]);
-      table(slide, [head(['대상 위험', '대책', '담당', '기한']), ...page.map((a) => [c(hazardOf(a)), c(a.measure), c(a.owner), c(a.due)])], w);
-      page.forEach((a) => check(no, 'B3', a.id, 'measure', a.measure, w[1], 2));
+      table(slide, [header, ...page.map(row => row.cells)], w);
+      page.forEach(({ a }) => check(no, 'B3', a.id, 'measure', a.measure, w[1], 2));
     });
   }
 

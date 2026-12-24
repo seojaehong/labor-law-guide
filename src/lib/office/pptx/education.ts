@@ -15,7 +15,7 @@ import { drawB1, type Kpi } from './design/parts';
 import { koSlide } from './design/lang';
 import { drawSign, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
-import { LINE_H, wrapLines } from './design/b3-geometry';
+import { LINE_H, measureGroups, nativeTableLayout, wrapLines } from './design/b3-geometry';
 import { PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteShot } from './site-photos';
 
@@ -281,35 +281,38 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
 
   // E3 주요 위험과 대책 — TBM 과 같은 고르는 순서
   {
-    const { slide, no } = newSlide('E3', '꼭 알아야 할 위험과 대책', omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined);
+    const lead = omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
     const w = fit([1.1, 3.6, 1.2, 3.6]);
     const accColor = (a?: string) => (a === 'unacceptable' ? T.colors.negative : a === 'conditional' ? T.colors.caution : a === 'acceptable' ? T.colors.positive : T.colors.muted);
-    const rows = shown.map((h) => [
-      { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
-      { text: h.situation },
-      { text: h.consequence || '-', options: { align: 'center' } },
-      { text: h.measures.length ? h.measures.join(' / ') : '-' },
-    ]);
     const tableTop = 1.6;
-    slide.addTable(style([head(['허용 여부', '위험', '재해 유형', '대책']), ...rows], [4, 6, 4, 6]) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
-    shown.forEach((h) => {
-      const text = h.measures.join(' / ');
-      const capacity = capacityOf(w[3], BODY, 3);
-      if (textUnits(text) > capacity) overflow.push({ slide: no, code: 'E3', ref: h.id, field: 'measures', chars: text.length, capacity });
+    const margin = [4, 6, 4, 6];
+    const header = head(['허용 여부', '위험', '재해 유형', '대책']);
+    const layout = nativeTableLayout(header, w, BODY, H - 0.6 - tableTop, margin);
+    const rows = shown.flatMap(h => {
+      const groups = measureGroups(h.measures, ' / ', text => layout.fits(3, text));
+      return groups.map(text => ({
+        id: h.id,
+        cells: [
+          { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
+          { text: h.situation },
+          { text: h.consequence || '-', options: { align: 'center' } },
+          { text: h.measures.length ? text : '-' },
+        ],
+      }));
     });
-    // 표 전체 높이 어림 — 행마다 가장 긴 칸의 줄 수 × 줄높이 + 칸 위아래 여백(4pt+4pt). 바닥줄(H - 0.5)을 넘으면 넘침 후보(장 나누기는 하지 않는다)
-    const rowIn = (lines: number) => (lines * BODY * LINE_H + 8) / 72;
-    const linesOf = (t: string, wi: number) => Math.max(1, Math.ceil(textUnits(t) / Math.max(1, capacityOf(w[wi], BODY, 1))));
-    const rowHeights = rows.map((row) => rowIn(Math.max(...row.map((c, ci) => linesOf(c.text, ci)))));
-    const room = H - 0.5 - tableTop;
-    const est = rowIn(1) + rowHeights.reduce((a, b) => a + b, 0);
-    if (est > room) {
-      let fitRows = 0;
-      for (let acc = rowIn(1); fitRows < rowHeights.length && acc + rowHeights[fitRows] <= room; fitRows++) acc += rowHeights[fitRows];
-      // chars = 실은 행 수, capacity = 본문 높이에 드는 행 수(어림)
-      overflow.push({ slide: no, code: 'E3', ref: 'table', field: 'table', chars: rows.length, capacity: fitRows });
-      warnings.push(`E3 ${no}장: 표 ${rows.length}행(어림 높이 ${est.toFixed(1)}in)이 본문 높이(${room.toFixed(1)}in)를 넘을 수 있다 — topN 을 줄이거나 위험·대책 글을 줄여 주세요`);
-    }
+    layout.pages(rows).forEach((page, pi, pages) => {
+      const { slide, no } = newSlide('E3', pagedTitle('꼭 알아야 할 위험과 대책', pi, pages.length), lead);
+      slide.addTable(style([header, ...page.map(row => row.cells)], margin) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
+      const capacity = capacityOf(w[3], BODY, 3);
+      for (const { id, cells } of page) {
+        const text = cells[3].text;
+        if (textUnits(text) > capacity) overflow.push({ slide: no, code: 'E3', ref: id, field: 'measures', chars: text.length, capacity });
+      }
+      if (pi === 0 && pages.length > 1) {
+        overflow.push({ slide: no, code: 'E3', ref: 'table', field: 'table', chars: rows.length, capacity: page.length });
+        warnings.push(`E3 ${no}장: 표 ${rows.length}행이 본문 높이를 넘어 ${pages.length}장에 나누어 실었습니다.`);
+      }
+    });
   }
 
   // E3 현장 사진 — E3 에 실린 위험의 사진(side site)을 두 장씩
@@ -504,7 +507,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
         { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', bold: true, color: tone(h.acceptability) },
         { text: h.situation, bold: true },
         { text: h.consequence || '-' },
-        { text: h.measures.length ? h.measures.join(' / ') : '-' },
+        { text: h.measures.length ? h.measures.join(' / ') : '-', measures: h.measures },
       ],
     }));
     listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead, undefined, shown.length ? `꼭 알아야 할 위험 ${shown.length}건` : undefined) });
