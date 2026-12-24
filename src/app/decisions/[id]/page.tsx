@@ -1,6 +1,6 @@
 import { pickRelatedTools } from "@/lib/related-tools";
 import RelatedToolsCard from "@/components/RelatedToolsCard";
-import { normalizeHoldingSummary, isFullyCovered } from "@/lib/holding-summary";
+import { normalizeHoldingSummary, isFullyCovered, sentenceOverlapRatio } from "@/lib/holding-summary";
 import OfficialSourceLink from "@/components/OfficialSourceLink";
 import { realCaseNumber } from "@/app/decisions/SearchResults";
 import { publicMetadata } from '@/lib/public-metadata';
@@ -33,6 +33,7 @@ import { SITE_URL, BRAND_NAME } from "@/lib/constants";
 import DecisionExportBar from "@/components/decision-detail/DecisionExportBar";
 import VerifiedJudgmentSections from "@/components/decision-detail/VerifiedJudgmentSections";
 import VerbatimHolding from "@/components/decision-detail/VerbatimHolding";
+import ReasonFoldText, { type ReasonFold } from "@/components/decision-detail/ReasonFoldText";
 import { decisionExportPageUrl, exportAttrs, type ExportMeta } from "@/lib/decision-export";
 import { extractJudgmentPart, findReasonText, isLongHolding } from "@/lib/judgment-reason";
 import { publicSourceUrl } from "@/lib/public-source-url";
@@ -253,13 +254,18 @@ function validSourceSections(value: unknown): LawgoSection[] {
   return value.filter((section): section is LawgoSection => section && typeof section.text === "string" && section.text.trim().length > 0 && (!section.title || typeof section.title === "string") && !isPaywallText(section.text) && !isPyReprText(section.text));
 }
 
-function renderLawgoSections(sections: LawgoSection[]) {
+function renderLawgoSections(sections: LawgoSection[], fold?: ReasonFold | null) {
   return sections.filter((section) => section && typeof section.text === "string" && (!section.title || typeof section.title === "string")).map((section, index) => {
     const title = section.title ? unwrapSourceAnnotations(section.title) : "";
     return (
       <div key={`${section.type || "body"}-${section.index ?? index}`} className="mb-5 last:mb-0">
         {section.title ? <h3 className="font-semibold text-sm mb-2">{title}</h3> : null}
-        <p {...exportAttrs("section", title, false, section.type === "head")} className="reading-prose whitespace-pre-wrap break-words overflow-x-auto">{unwrapSourceAnnotations(section.text || "")}</p>
+        <ReasonFoldText
+          text={unwrapSourceAnnotations(section.text || "")}
+          fold={fold}
+          exportProps={exportAttrs("section", title, false, section.type === "head")}
+          className="reading-prose whitespace-pre-wrap break-words overflow-x-auto"
+        />
       </div>
     );
   });
@@ -596,6 +602,10 @@ export default async function DecisionPage({
     const hasHoldingPoints = holdingPointsText.length > 0;
     const hasSummary = summaryText.length > 0;
     const hasSourceSection = hasRealFulltext || hasHoldingPoints;
+    // 원문이 없으면 위 「AI 정리」(summary)와 아래 「서비스 내 정리본」(holding_points)이 함께 보인다.
+    // 위 글 문장의 절반 이상이 아래에 그대로 있으면 아래를 접어 둔다(글자는 그대로, 펼치면 보인다).
+    const pointsRepeatSummary = !hasRealFulltext && hasSummary && hasDetailedHoldingPoints
+      && sentenceOverlapRatio(summaryText, holdingPointsText) >= 0.5;
     // 요지는 판결문 이유 가운데 판단 부분을 원문 글자 그대로 옮긴 것이다(낱말 거름·치환 없음). 화면의 이유 절·수집 본문과
     // 같은 글자(주석 표지만 걷은 것)에서 잘라 내므로 전문의 부분 문자열이다. 원문에서 이유를 찾지 못하면 요지가 없다.
     const reasonText = hasRealFulltext
@@ -607,6 +617,15 @@ export default async function DecisionPage({
     const verbatimHolding = reasonText ? extractJudgmentPart(reasonText) : "";
     // 판단 부분을 가려내지 못하면 이유 전체가 요지다 — 사실관계·주장이 들어 있을 수 있어 안내문을 달리한다.
     const holdingIsWholeReason = Boolean(reasonText) && verbatimHolding.trim() === reasonText!.trim();
+    // 요지는 아래 판결문 이유에서 옮긴 글자라 아래에 한 번 더 나온다 — 아래 이유를 접어 두고 펼치면 보인다(글자는 그대로).
+    const reasonFold: ReasonFold | null = verbatimHolding && reasonText
+      ? {
+          reason: reasonText,
+          label: holdingIsWholeReason
+            ? "판결 이유 펼치기 · 위 요지와 같은 글이에요"
+            : "판결 이유 펼치기 · 위 요지(판단 부분)가 이 안에 들어 있어요",
+        }
+      : null;
     // 저장된 요약(holding_summary·summary)과 holding_points 는 AI 정리다 — 요지로 내보내지 않는다.
     // 원문이 있으면 접힌 「AI 정리 보기」에서 드래그 인용만 받고, 원문이 없으면 holding_points 만 AI 표시를 단 절로 내보낸다.
     const caseMeta: ExportMeta = {
@@ -737,19 +756,19 @@ export default async function DecisionPage({
             {selectedVerified ? (
               <Card className="p-4 sm:p-6 mb-4">
                 <h3 className="font-semibold text-sm">판결 전문</h3>
-                <VerifiedJudgmentSections sections={bodySections} fullText={unwrapSourceAnnotations(realFulltext)} />
+                <VerifiedJudgmentSections sections={bodySections} fullText={unwrapSourceAnnotations(realFulltext)} fold={reasonFold} />
               </Card>
             ) : bodySections.length > 0 ? (
               <Card className="p-4 mb-4">
                 <h3 className="font-semibold text-sm mb-3">확보한 수집 본문</h3>
-                <div>{renderLawgoSections(bodySections)}</div>
+                <div>{renderLawgoSections(bodySections, reasonFold)}</div>
                 {/* 위 구획과 같은 수집본이라 전문·내려받기에는 다시 싣지 않고 드래그 인용만 받는다(quote). */}
                 {realFulltext ? <details className="mt-4"><summary>같은 수집본의 저장 텍스트 보기 · 완전성 미확인</summary><p {...exportAttrs("quote", "", false)} className="reading-prose whitespace-pre-wrap break-words">{unwrapSourceAnnotations(realFulltext)}</p></details> : null}
               </Card>
             ) : realFulltext ? (
               <Card className="p-4 mb-4">
                 <h3 className="font-semibold text-sm mb-3">확보한 수집 본문</h3>
-                <p {...exportAttrs("section", "", false)} className="reading-prose whitespace-pre-wrap">{unwrapSourceAnnotations(realFulltext)}</p>
+                <ReasonFoldText text={unwrapSourceAnnotations(realFulltext)} fold={reasonFold} exportProps={exportAttrs("section", "", false)} className="reading-prose whitespace-pre-wrap" />
               </Card>
             ) : hasDetailedHoldingPoints ? (
               <Card className="p-4 mb-4 bg-muted/40">
@@ -757,7 +776,14 @@ export default async function DecisionPage({
                 <p className="text-xs text-muted-foreground mb-3">
                   법원 원문을 확보하지 못해 AI가 정리한 요약본으로 표시합니다.
                 </p>
-                <div {...exportAttrs("section", "서비스 내 정리본", true)}>{renderHoldingBlocks(holdingPointsText)}</div>
+                {pointsRepeatSummary ? (
+                  <details className="rounded-lg border bg-background/60 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium text-muted-foreground">정리본 펼치기 · 위 「AI 정리」와 문장이 절반 넘게 같아요</summary>
+                    <div {...exportAttrs("section", "서비스 내 정리본", true)} className="mt-3">{renderHoldingBlocks(holdingPointsText)}</div>
+                  </details>
+                ) : (
+                  <div {...exportAttrs("section", "서비스 내 정리본", true)}>{renderHoldingBlocks(holdingPointsText)}</div>
+                )}
               </Card>
             ) : (
               <Card className="p-4 mb-4 bg-muted/40">

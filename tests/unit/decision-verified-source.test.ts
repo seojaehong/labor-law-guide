@@ -130,8 +130,12 @@ it('the duplicate summary in the fallback card is quotable and marked AI', async
 
 /** 요지 상자(data-export="summary")의 글자 */
 const summaryBlock = (html: string) => html.match(/<p[^>]*data-export="summary"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
-/** 검증 전문 이유 절의 글자 */
-const reasonBlock = (html: string) => html.match(/<p data-export="section" data-export-title="이유"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
+/** 검증 전문 이유 절의 글자 — 요지와 겹쳐 접힌 이유는 펼치기 문구(내보내기 제외)를 빼고 앞뒤 글자를 잇는다 */
+const reasonBlock = (html: string) => {
+  const folded = html.match(/<div data-export="section" data-export-title="이유"[^>]*>([\s\S]*?)<details[^>]*><summary data-export-skip=""[^>]*>[\s\S]*?<\/summary><div class="mt-3">([\s\S]*?)<\/div><\/details><\/div>/);
+  if (folded) return folded[1] + folded[2];
+  return html.match(/<p data-export="section" data-export-title="이유"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
+};
 /** 요지 복사를 쓸 수 없다는 까닭이 단추에 붙었는가 */
 const expectSummaryUnavailable = (html: string) => {
   const tag = buttonTag(html, '요지 복사');
@@ -184,6 +188,9 @@ it('the 요지 skips the fact and claim headings of a numbered 이유 and keeps 
   expect(summary).toBe(reason.slice(reason.indexOf('3. 판단')));
   expect(reasonBlock(html)).toBe(reason);
   expect(reasonBlock(html)!.includes(summary!)).toBe(true);
+  // 아래 전문의 이유 절은 위 요지와 겹쳐 닫힌 채로 접혀 있다 — 글자는 그대로 HTML 에 있다.
+  expect(html).toMatch(/<summary data-export-skip=""[^>]*>판결 이유 펼치기 · 위 요지\(판단 부분\)가 이 안에 들어 있어요<\/summary>/);
+  expect(html).not.toMatch(/<details[^>]*\sopen/);
   expect(html).toContain('판결문 이유 가운데 판단 부분을 고치지 않고 그대로 옮겼습니다. 사실관계·주장은 아래 전문에서 확인하세요.');
   expect(html).not.toContain('이유 전체를 고치지 않고');
   // 짧은 요지는 접지 않는다.
