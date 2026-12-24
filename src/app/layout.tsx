@@ -196,6 +196,8 @@ export default function RootLayout({
                 { href: '/decisions?type=admin', label: '행정해석' },
               ] },
               { title: '실무도구·문의', links: [
+                // 261224 마케팅 — 퇴직금 계산기는 대표 도구라 「검토 중」 묶음에서 옮겼다(재홍님 승인). 10/4 묶음을 만들 때 둔 자리였고 따로 적힌 이유는 없었다
+                { href: '/tools/severance.html', label: '퇴직금 계산' },
                 { href: '/tools/holiday-pay', label: '공휴일·노동절 수당 참고 계산' },
                 { href: '/duties', label: '사업장 규모별 사업주 의무' },
                 { href: '/contact', label: '서비스 문의' },
@@ -205,7 +207,6 @@ export default function RootLayout({
                 { href: '/faq', label: 'FAQ' },
                 { href: '/tools/contract-check', label: '근로계약서 점검' },
                 { href: '/tools/contract-write', label: '근로계약서 작성' },
-                { href: '/tools/severance.html', label: '퇴직금 계산' },
                 { href: '/subsidy', label: '지원금 안내' },
                 { href: '/ai', label: '근거 자료 찾기' },
               ] },
