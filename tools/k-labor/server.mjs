@@ -55,6 +55,7 @@ function usage() {
     '',
     '사용: k-labor mcp [--groups 묶음,묶음]',
     '      k-labor call <도구이름> <인자.json> [--groups 묶음]   (도구 하나를 셸에서 부른다, 결과 = stdout)',
+    '      k-labor setup [앱] [--local] [--json]   (에이전트 앱별 연결 안내 — 붙여 넣을 명령·설정만 보여 주고 설정 파일은 바꾸지 않음)',
     '      환경변수 LLG_MCP_GROUPS=묶음,묶음 도 됩니다(--groups 가 우선).',
     '',
     '묶음:',
@@ -64,6 +65,26 @@ function usage() {
 }
 
 const argv = process.argv.slice(2);
+
+// setup — 에이전트 앱별 연결 안내(사이트 /ai-tools 와 같은 자료). 사용자 기기의 설정 파일은 건드리지 않는다. 도구 등록보다 먼저 끝낸다.
+if (argv[0] === 'setup') {
+  const { agentApps, findAgentApp, renderAgentList, renderAgentSetup } = await import('./lib/agent-apps.mjs');
+  const rest = argv.slice(1);
+  const name = rest.find((a) => !a.startsWith('--'));
+  const asJson = rest.includes('--json');
+  const apps = agentApps();
+  if (!name) {
+    console.log(asJson ? JSON.stringify(apps, null, 2) : renderAgentList(apps));
+    process.exit(0);
+  }
+  const app = findAgentApp(name, apps);
+  if (!app) { console.error(`모르는 앱: ${name}\n\n${renderAgentList(apps)}`); process.exit(2); }
+  const local = rest.includes('--local');
+  const r = renderAgentSetup(app, { local });
+  if (asJson) console.log(JSON.stringify({ ok: r.ok, local, ...app }, null, 2));
+  else (r.ok ? console.log : console.error)(r.text);
+  process.exit(r.ok ? 0 : 2);
+}
 let cmd = 'mcp';
 let groupsArg = process.env.LLG_MCP_GROUPS || '';
 let callTool = '';
