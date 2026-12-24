@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -18,7 +19,7 @@ import { POST } from '@/app/api/tools/calc/route';
 // 기대값은 조문 식(소득세법 §48①·②, §14⑥, §55①·②, 국고금 관리법 §47, 지방세법 §103의13①)을 분수·정수로 푼 값이다(합성 입력).
 
 const html = readFileSync(build.HTML, 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = extractSeveranceScript(html);
 const context = vm.createContext({ document: { addEventListener() {} } });
 vm.runInContext(script, context);
 const run = <T,>(expr: string): T => JSON.parse(vm.runInContext(`JSON.stringify(${expr})`, context));

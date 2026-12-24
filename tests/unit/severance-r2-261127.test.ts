@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 // 261127 G4 2차 검수(PR #298) — 퇴직금 반영분의 남은 결함. 판정표 G4_판정표_R2_261127.md #298 R11~R20. 값은 모두 합성.
 //   R11(A1)  /api/tools/calc excluded_wage:null 을 0 으로 보아 16,898,116원 — null 은 빈칸이라 멈춘다.
 //   R12(A8)  hours_changed:"true"(문자열)를 「변경 없음」으로 계산 — 인자 형을 본다.
@@ -26,8 +27,8 @@ import { exitResultView } from '@/app/exit/result';
 import { registerCalc } from '../../tools/k-labor/groups/calc.mjs';
 
 const html = readFileSync(resolve('public/tools/severance.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
-/** severance.html 첫 스크립트를 vm 에서 돌린다. store = localStorage 처음 내용 */
+const script = extractSeveranceScript(html);
+/** severance.html 계산기 스크립트를 vm 에서 돌린다. store = localStorage 처음 내용 */
 function run(expression: string, store: Record<string, string> = {}) {
   const ls = `{ _d: ${JSON.stringify(store)}, getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } }`;
   const program = `const vm = require('node:vm'); const context = vm.createContext({document:{addEventListener(){}}, localStorage: ${ls}}); vm.runInContext(${JSON.stringify(script)}, context); console.log(JSON.stringify(vm.runInContext(${JSON.stringify(expression)}, context)));`;
