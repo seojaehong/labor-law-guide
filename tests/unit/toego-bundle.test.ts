@@ -60,7 +60,7 @@ describe('브라우저 묶음', () => {
       { court: '대법원', caseNo: '2099다1', date: '2099-01-09' },
       { court: '서울고등법원', caseNo: '2097나2', date: '2098-02-02' },
     ]);
-    const found = { [mod.caseKey('대법원', '2099다1')]: { court: '대법원', date: '2099-01-09', text: '해고가 정당하려면 사회통념상 고용관계를 계속할 수 없을 정도여야 한다.', source: '법제처' } };
+    const found = { [mod.caseKey('대법원', '2099다1', '2099-01-09')]: { court: '대법원', date: '2099-01-09', text: '해고가 정당하려면 사회통념상 고용관계를 계속할 수 없을 정도여야 한다.', source: '법제처' } };
     const r = await mod.checkCitationsBrowser(doc, found);
     expect(r.ok).toBe(true);
     if (!r.ok) return;

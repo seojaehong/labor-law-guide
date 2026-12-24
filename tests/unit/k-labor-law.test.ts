@@ -328,10 +328,10 @@ describe('law 도구', () => {
     const r = await run('check_citations', { text: doc });
     expect(r.ok).toBe(true);
     expect(r.rows).toEqual([expect.objectContaining({ kind: 'inline', line: 2, caseNo: '2023다216777', verdict: '일치', quoted: true })]);
-    expect(r.caseChecks.map((c: { caseNo: string; status: string }) => [c.caseNo, c.status])).toEqual([['2023다216777', '확인'], ['2098나1', '전문 못 찾음']]);
-    expect(r.caseCounts).toEqual({ 확인: 1, '전문 못 찾음': 1 });
+    expect(r.caseChecks.map((c: { caseNo: string; status: string }) => [c.caseNo, c.status])).toEqual([['2023다216777', '확인'], ['2023다216777', '선고일 다름'], ['2098나1', '전문 못 찾음']]);
+    expect(r.caseCounts).toEqual({ 확인: 1, '선고일 다름': 1, '전문 못 찾음': 1 });
     expect(JSON.stringify(calls)).not.toMatch(/근로자에게|통상임금을/);
-    expect(calls.filter((c) => c.nb).map((c) => c.nb)).toEqual(['2023다216777', '2098나1']);
+    expect(calls.filter((c) => c.nb).map((c) => c.nb)).toEqual(['2023다216777', '2023다216777', '2098나1']);
   });
 
   it('check_citations — LAW_OC 가 없으면 사이트 판례 전문 중계에 사건번호만 묻는다(K_LABOR_PREC_BASE=off 면 묻지 않는다)', async () => {

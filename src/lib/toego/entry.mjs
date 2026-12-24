@@ -11,7 +11,7 @@ import { PUBLIC_PACK_SET, semanticFromSet, rhetoricFromSet } from '../../../tool
 import { checkNorms } from '../../../tools/k-labor/lib/prose/norms.mjs';
 import { rrnLines } from '../../../tools/k-labor/lib/common.mjs';
 import { checkRewrite as compare } from '../../../tools/k-labor/lib/prose/preserve.mjs';
-import { checkCitations, listCitedCases } from '../../../tools/k-labor/lib/cite-check.mjs';
+import { checkCitations, listCitedCases, caseKey as citationCaseKey } from '../../../tools/k-labor/lib/cite-check.mjs';
 
 /** @import { ToegoResult } from "./engine.bundle.mjs" */
 export const TOEGO_GENRES = ['legal', 'consulting', 'lecture', 'general', 'official'];
@@ -101,7 +101,7 @@ export function citedCases(text) {
 }
 
 /** 판례 전문 열쇠 — 화면이 받은 전문을 이 열쇠로 넘긴다 */
-export const caseKey = (court, caseNo) => `${String(court ?? '').replace(/\s/g, '')}|${caseNo}`;
+export const caseKey = citationCaseKey;
 
 /**
  * 받은 전문으로 대조한다. found[caseKey] = { court, date, text, source } | null(못 받음). 열쇠가 없으면 못 받은 것으로 본다.
@@ -111,6 +111,6 @@ export const caseKey = (court, caseNo) => `${String(court ?? '').replace(/\s/g, 
 export async function checkCitationsBrowser(text, found) {
   const stop = reviewPrivacyStop(text);
   if (stop) return stop;
-  const r = await checkCitations(text, { fetchBody: async (court, caseNo) => found?.[caseKey(court, caseNo)] ?? null });
+  const r = await checkCitations(text, { fetchBody: async (court, caseNo, { date } = {}) => found?.[caseKey(court, caseNo, date)] ?? null });
   return { ok: true, ...r };
 }

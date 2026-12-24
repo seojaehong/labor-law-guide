@@ -92,5 +92,5 @@ export type CitationResult =
   | { ok: false; error?: string; rrnLines?: number[] }
   | { ok: true; rows: CitationRow[]; counts: Record<string, number>; caseChecks: CaseCheck[]; caseCounts: Record<string, number> };
 export function citedCases(text: string): CitedCase[];
-export function caseKey(court: string, caseNo: string): string;
+export function caseKey(court: string, caseNo: string, date?: string | null): string;
 export function checkCitationsBrowser(text: string, found: Record<string, FoundBody>): Promise<CitationResult>;
