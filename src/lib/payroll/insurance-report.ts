@@ -262,7 +262,7 @@ export async function makeInsuranceReport(
       const fromLedger = ledgerTotals[p.name];
       const t: PayTotals | undefined = given ?? fromLedger;
       if (given && payTotals) payTotals.byName[p.name] = { ...given, months: [], missingPeriods: [], source: 'given' };
-      if (!t || t.thisYear === undefined) needs.push(`${p.name}: 해당연도 보수총액(건강·고용·산재)이 없어 칸을 비웠습니다 — ${fromLedger?.missingPeriods.length ? `임금대장이 빠진 달(${fromLedger.missingPeriods.join(', ')})을 넣어 주세요.` : '임금대장(ledgers) 또는 합계(totals)를 주세요.'}`);
+      if (!t || t.thisYear === undefined) needs.push(`${p.name}: 해당연도 보수총액(건강·고용·산재)이 없어 칸을 비웠습니다 — ${fromLedger?.missingPeriods.length ? `임금대장 또는 대상자 행이 확인되지 않은 달(${fromLedger.missingPeriods.join(', ')})을 확인해 주세요.` : '임금대장(ledgers) 또는 합계(totals)를 주세요.'}`);
       if (fromLedger && !given && fromLedger.thisYear !== undefined && !fromLedger.months.some((m) => m.period.startsWith(lossDate.slice(0, 4)))) notes.push('해당연도 임금대장에 이 사람 줄이 없어 보수총액이 0입니다 — 이름(별칭)을 확인해 주세요.');
       if (fromLedger && !given && fromLedger.thisYearMonths === 0) notes.push('건강보험 부과 달이 없어(1일이 아닌 입사 후 같은 달 퇴사 등) 건강보험 근무개월수가 0입니다.');
       if (t && t.thisYear !== undefined && t.thisYearMonths === undefined) needs.push(`${p.name}: 건강보험 해당연도 근무개월수가 없습니다.`);

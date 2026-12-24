@@ -36,6 +36,14 @@ async function ledger(period: string): Promise<PayLedger> {
 async function ledgers(skip: string[] = []): Promise<PayLedger[]> {
   return Promise.all(monthsBetween('2025-03', '2026-11').filter((p) => !skip.includes(p)).map(ledger));
 }
+async function octoberLedger(explicitZero: boolean): Promise<PayLedger> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('급여대장');
+  ws.addRow(['번호', '이름', '기본급', '식대', '차량유지비', '지급합계']);
+  ws.addRow([1, '기존1', 3_000_000, 0, 0, 3_000_000]);
+  if (explicitZero) ws.addRow([2, '퇴사1', 0, 0, 0, 0]);
+  return { period: '2026-10', bytes: await toBytes(wb) };
+}
 const SITE = { reports: REPORTS, aliasMap: { '퇴사2(단시간)': '퇴사2' } };
 async function sheet(bytes: Uint8Array) {
   const wb = new ExcelJS.Workbook();
@@ -126,6 +134,26 @@ describe('상실신고서에 이어 붙이기', () => {
     if (!r.ok) return;
     expect(r.needs.join()).toMatch(/2026-05/);
     expect((await sheet(r.bytes)).getCell('K2').value).toBeNull();
+  });
+
+  it('재직 중 파일은 있지만 대상자 행만 누락되면 해당 연도 보수를 비우고 명시적인 0원 행은 허용한다', async () => {
+    for (const explicitZero of [false, true]) {
+      const r = await makeInsuranceReport(await roster(), null, { sheet: '직원현황', headerRow: 1 }, {
+        kind: 'loss', period: '2026-11', names: ['퇴사1'], site: SITE,
+        ledgers: [...await ledgers(['2026-10']), await octoberLedger(explicitZero)], ledgerConfig: LEDGER,
+      });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const ws = await sheet(r.bytes);
+      const total = r.payTotals?.byName['퇴사1'];
+      expect(total?.missingPeriods).toEqual(explicitZero ? [] : ['2026-10']);
+      expect(r.warnings.some((w) => w.code === 'LEDGER_PERSON_MISSING')).toBe(!explicitZero);
+      expect(ws.getCell('K2').value).toBe(explicitZero ? 10 * 2_500_000 : null);
+      expect(ws.getCell('R2').value).toBe(explicitZero ? 10 * 2_500_000 : null);
+      expect(ws.getCell('U2').value).toBe(explicitZero ? 10 * 2_500_000 : null);
+      expect(ws.getCell('M2').value).toBe(24_500_000);
+      if (!explicitZero) expect(r.needs.join()).toContain('2026-10');
+    }
   });
 
   it('ledgerConfig 없이 임금대장만 주면 거절한다', async () => {
