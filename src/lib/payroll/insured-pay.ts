@@ -48,7 +48,7 @@ export interface InsuredPayTotals {
   prevYearMonths?: number;
   /** 근거 — 달별 보수(그 사람 줄이 있던 달만) */
   months: { period: string; pay: number; nonTaxable: number; insured: number }[];
-  /** 대장이 빠진 달(근무기간 안인데 그 달 대장이 없음) */
+  /** 근무기간 안인데 대장 또는 대상자 행을 확인하지 못한 달 */
   missingPeriods: string[];
 }
 
@@ -152,7 +152,15 @@ export async function sumInsuredPay(
         const m = byPeriod.get(per);
         if (!m) { missing++; t.missingPeriods.push(per); continue; }
         const row = m.get(p.name);
-        if (!row) continue;
+        // 입사일이 확인된 재직기간에는 행 누락을 0원으로 가정하지 않는다.
+        // 실제 0원인 달은 합계가 0인 대상자 행으로 확인할 수 있다.
+        if (!row) {
+          if (p.hireDate) {
+            missing++; t.missingPeriods.push(per);
+            warnings.push({ code: 'LEDGER_PERSON_MISSING', message: `${p.name}: ${per} 임금대장에서 대상자 행을 찾지 못했습니다(실제 0원인지 누락인지 확인해 주세요).` });
+          }
+          continue;
+        }
         any = true;
         const insured = row.pay - row.nonTaxable;
         sum += insured;
@@ -167,13 +175,13 @@ export async function sumInsuredPay(
         else { t.prevYear = Math.round(sum); t.healthPrevYear = Math.round(healthSum); t.prevYearMonths = months; }
       }
     }
-    if (t.missingPeriods.length) warnings.push({ code: 'LEDGER_MISSING_MONTHS', message: `${p.name}: 근무기간 중 임금대장이 없는 달(${t.missingPeriods.join(', ')}) — 그해 보수총액을 비웠습니다.` });
+    if (t.missingPeriods.length) warnings.push({ code: 'LEDGER_MISSING_MONTHS', message: `${p.name}: 근무기간 중 임금대장 또는 대상자 행을 확인하지 못한 달(${t.missingPeriods.join(', ')}) — 그해 보수총액을 비웠습니다.` });
     totals[p.name] = t;
   }
   const f = { ...DEFAULT_PAY_LEDGER_FIELDS, ...(cfg.fields ?? {}) };
   const basis = [
     `보수 = 「${f.pay.join('·')}」 칸 − 「${f.nonTaxable.join('·')}」 칸(맞는 비과세 칸은 모두 뺌). 건강·고용·산재 모두 근로소득에서 비과세를 뺀 금액을 보수로 보는 같은 기준.`,
-    '귀속 달 기준으로 더함(지급일이 아니라 임금대장의 귀속 달). 근무기간 중 대장이 빠진 달이 있으면 그해 합계를 비움.',
+    '귀속 달 기준으로 더함(지급일이 아니라 임금대장의 귀속 달). 근무기간 중 대장 누락 또는 확인된 재직자의 행 누락이 있으면 그해 합계를 비움.',
     `보수총액 = 그해 근무기간 보수 전부(건강·고용·산재 같음)${(cfg.healthExcludeHireMonth ?? false) ? '. 다만 설정에 따라 건강보험은 1일이 아닌 입사 달 보수를 뺌' : '. 1일이 아닌 입사 달도 보수는 넣고, 그달은 보험료만 붙지 않음'}.`,
     '건강보험 근무개월수 = 보험료가 붙는 달 — 1일 취득은 그달부터, 아니면 다음 달부터 상실일 전날이 속한 달까지(국민건강보험법 제69조 제2항).',
   ].join(' ');
