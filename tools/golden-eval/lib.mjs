@@ -112,7 +112,7 @@ export function moneyAppears(text, won) {
 export function checkOne(e, res) {
   const k = kindOf(e);
   if (k === 'invalid') {
-    const rejected = res.rpcError?.code === -32602 || res.isError || res.data?.ok === false;
+    const rejected = res.rpcError?.code === -32602;
     return { check: 'invalid', ok: e.invalid ? rejected : !rejected, actual: rejected ? 'rejected' : 'accepted' };
   }
   if (k === 'money') return { check: 'money', ok: moneyAppears(res.text, e.money), actual: null };
@@ -139,10 +139,16 @@ export function asksHuman(res, results) {
 /** 사례 하나의 판정: pass · fail · needs-human · error. tool-missing 은 호출 전에 정한다. */
 export function judge(c, res) {
   if (res.transportError) return { status: 'error', checks: [], humanNeeded: false, error: res.transportError };
+  const expectsRejection = c.expect.every((e) => kindOf(e) === 'invalid' && e.invalid === true);
+  const explicitRejection = res.rpcError?.code === -32602;
+  // An internal failure or an untyped tool error cannot prove input validation.
+  if ((res.rpcError || res.isError || res.data?.ok === false) && !(expectsRejection && explicitRejection)) {
+    return { status: 'error', checks: [], humanNeeded: false, error: '도구 오류 또는 판정 불가 응답' };
+  }
   const checks = c.expect.map((e) => checkOne(e, res));
   const allOk = checks.every((r) => r.ok);
   const humanNeeded = asksHuman(res, checks);
-  const status = allOk ? 'pass' : humanNeeded ? 'needs-human' : 'fail';
+  const status = humanNeeded ? 'needs-human' : allOk ? 'pass' : 'fail';
   return { status, checks, humanNeeded };
 }
 
