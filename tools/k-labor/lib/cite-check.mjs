@@ -298,6 +298,7 @@ export async function checkCitations(text, { bodies = {}, fetchBody } = {}) {
   let lookupError;
   const get = async (court, no, date) => {
     if (bodies[no]) return { court: null, date: null, text: bodies[no], source: '붙여 넣은 전문' };
+    // 조회 결과 자체가 요청일에 따라 달라진다(drfFetchBody). 서로 다른 요청일은 공유하지 않는다.
     const ck = caseKey(court, no, date);
     if (!cache.has(ck)) {
       cache.set(ck, fetchBody
@@ -328,7 +329,8 @@ export async function checkCitations(text, { bodies = {}, fetchBody } = {}) {
     else if (date && got.date && got.date !== date) status = CASE.DATE_DIFF;
     else if (!courtKey(court) || !courtKey(got.court) || !date || !got.date) status = CASE.UNVERIFIED;
     else status = CASE.OK;
-    checks.set(ck, { line, court, caseNo, citedDate: date ?? null, foundCourt: got?.court ?? null, foundDate: got?.date ?? null, status, source: got?.source ?? null });
+    checks.set(ck, { line, court, caseNo, citedDate: date ?? null, foundCourt: got?.court ?? null, foundDate: got?.date ?? null, status, source: got?.source ?? null,
+      ...(status === CASE.UNVERIFIED && bodies[caseNo] ? { statusDetail: '사용자가 붙여 넣은 전문과 글자만 대조했습니다. 전문의 출처·법원·선고일은 확인하지 않았습니다.' } : {}) });
   };
 
   for (const b of parseCitationBlocks(text)) {

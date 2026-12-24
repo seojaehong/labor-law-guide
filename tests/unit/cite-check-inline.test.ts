@@ -124,6 +124,20 @@ describe('본문 인용 대조', () => {
     const manual = await checkCitations(doc, { bodies: { '2099다1': BODY_1 } });
     expect(manual.caseChecks.map(c => c.status)).toEqual([CASE.UNVERIFIED, CASE.UNVERIFIED]);
     expect(manual.rows.every(row => row.verdict === VERDICT.SAME)).toBe(true);
+    expect(manual.caseChecks.every(c => c.statusDetail?.includes('전문의 출처·법원·선고일은 확인하지 않았습니다'))).toBe(true);
+  });
+
+  it('같은 사건번호의 서로 다른 선고일별 전문을 각각 조회한다', async () => {
+    const a = BODY_1.split('\n')[1];
+    const b = BODY_2;
+    const doc = `“${a}”라고 하였습니다(대법원 2099. 1. 9. 선고 2099다1 판결).\n“${b}”라고 하였습니다(대법원 2099. 1. 10. 선고 2099다1 판결).`;
+    const provider = vi.fn(async (court: string, no: string, { date }: { date?: string | null } = {}) => ({
+      court, date, text: date === '2099-01-09' ? a : b, source: '합성',
+    }));
+    const result = await checkCitations(doc, { fetchBody: provider });
+    expect(provider.mock.calls.map(c => c[2]?.date)).toEqual(['2099-01-09', '2099-01-10']);
+    expect(result.caseChecks.map(c => c.status)).toEqual([CASE.OK, CASE.OK]);
+    expect(result.rows.map(r => r.verdict)).toEqual([VERDICT.SAME, VERDICT.SAME]);
   });
 
   it('다른 법원 판결만 있으면 대조하지 않고 따로 알린다', async () => {

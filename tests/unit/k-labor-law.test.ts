@@ -312,6 +312,8 @@ describe('law 도구', () => {
     const p = await run('check_citations', { text: doc, bodies: { '2099구합2': '… 원고의 행위는 회사의 질서를 크게 어지럽힌 것으로서 그 비위 정도가 가볍지 않다. …' } });
     expect(p.rows[1]).toMatchObject({ caseNo: '2099구합2', verdict: '일치', source: '붙여 넣은 전문' });
     expect(calls.some((c) => c.nb === '2099구합2')).toBe(false);
+    expect(p.caseChecks.find((c: { caseNo: string }) => c.caseNo === '2099구합2')).toMatchObject({ status: '법원·선고일 정보 일부 미확인', statusDetail: expect.stringContaining('전문의 출처·법원·선고일은 확인하지 않았습니다') });
+    expect(p.notice).toContain('붙여 넣은 전문은 글자 대조만 가능합니다');
     const stop = await run('check_citations', { text: `${doc}\n900101-1234567` });
     expect(stop.ok).toBe(false);
     const none = await run('check_citations', { text: '판례 블록이 없는 글' });

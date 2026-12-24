@@ -86,7 +86,7 @@ export type CitationRow = {
 };
 export type CaseCheck = {
   line: number; court: string; caseNo: string; citedDate: string | null; foundCourt: string | null; foundDate: string | null;
-  status: string; source: string | null;
+  status: string; source: string | null; statusDetail?: string;
 };
 export type FoundBody = { court?: string | null; date?: string | null; text?: string | null; source?: string } | null;
 export type CitationResult =

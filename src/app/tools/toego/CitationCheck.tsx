@@ -81,6 +81,7 @@ export default function CitationCheck({ text }: { text: string }) {
                     {`${c.line}${CITE.lineLabel} · ${c.court} ${c.citedDate ?? ''} ${c.caseNo} — ${c.status}`}
                     {c.status === '선고일 다름' && c.foundDate ? ` (전문 ${c.foundDate})` : ''}
                     {c.status !== '확인' && c.foundCourt && c.foundCourt !== c.court ? ` (전문 ${c.foundCourt})` : ''}
+                    {c.statusDetail && <span className="block text-xs">{c.statusDetail}</span>}
                   </p>
                 </li>
               ))}

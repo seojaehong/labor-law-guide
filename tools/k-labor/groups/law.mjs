@@ -509,6 +509,7 @@ export function registerLaw(server) {
         if (r.lookupError) notices.push(`전문 조회를 다 하지 못했습니다: ${r.lookupError}`);
         if (lookup.via === 'off') notices.push('K_LABOR_PREC_BASE=off 라 붙여 넣은 전문만 썼습니다.');
         if (r.counts[VERDICT.NOT_FOUND] || r.caseCounts[CASE.NOT_FOUND]) notices.push(NOT_FOUND_NOTE);
+        if (r.caseChecks.some((c) => c.statusDetail)) notices.push('붙여 넣은 전문은 글자 대조만 가능합니다. 일치하더라도 전문의 출처·법원·선고일은 확인한 것이 아닙니다.');
         return text({
           ok: true,
           counts: r.counts,
