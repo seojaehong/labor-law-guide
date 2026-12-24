@@ -188,8 +188,8 @@ it('the 요지 skips the fact and claim headings of a numbered 이유 and keeps 
   expect(summary).toBe(reason.slice(reason.indexOf('3. 판단')));
   expect(reasonBlock(html)).toBe(reason);
   expect(reasonBlock(html)!.includes(summary!)).toBe(true);
-  // 아래 전문의 이유 절은 위 요지와 겹쳐 닫힌 채로 접혀 있다 — 글자는 그대로 HTML 에 있다.
-  expect(html).toMatch(/<summary data-export-skip=""[^>]*>판결 이유 펼치기 · 위 요지\(판단 부분\)가 이 안에 들어 있어요<\/summary>/);
+  // 요지가 판단 부분만이면 사실관계·주장이 아래에만 있으니 아래 이유를 접지 않는다.
+  expect(html).not.toContain('판결 이유 펼치기');
   expect(html).not.toMatch(/<details[^>]*\sopen/);
   expect(html).toContain('판결문 이유 가운데 판단 부분을 고치지 않고 그대로 옮겼습니다. 사실관계·주장은 아래 전문에서 확인하세요.');
   expect(html).not.toContain('이유 전체를 고치지 않고');

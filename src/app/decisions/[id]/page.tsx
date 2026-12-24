@@ -617,14 +617,10 @@ export default async function DecisionPage({
     const verbatimHolding = reasonText ? extractJudgmentPart(reasonText) : "";
     // 판단 부분을 가려내지 못하면 이유 전체가 요지다 — 사실관계·주장이 들어 있을 수 있어 안내문을 달리한다.
     const holdingIsWholeReason = Boolean(reasonText) && verbatimHolding.trim() === reasonText!.trim();
-    // 요지는 아래 판결문 이유에서 옮긴 글자라 아래에 한 번 더 나온다 — 아래 이유를 접어 두고 펼치면 보인다(글자는 그대로).
-    const reasonFold: ReasonFold | null = verbatimHolding && reasonText
-      ? {
-          reason: reasonText,
-          label: holdingIsWholeReason
-            ? "판결 이유 펼치기 · 위 요지와 같은 글이에요"
-            : "판결 이유 펼치기 · 위 요지(판단 부분)가 이 안에 들어 있어요",
-        }
+    // 요지가 이유 전체일 때만 아래 이유를 접는다 — 위 요지에 같은 글이 그대로 보이니 접어도 잃는 글이 없다(글자는 HTML 에 그대로).
+    // 요지가 판단 부분만이면 사실관계·주장은 아래에만 있으니 펼친 채 둔다(서버1 검토 2026-12-25: 원문 있는 판례 226/227 이 접히던 범위를 좁힘).
+    const reasonFold: ReasonFold | null = verbatimHolding && reasonText && holdingIsWholeReason
+      ? { reason: reasonText, label: "판결 이유 펼치기 · 위 요지와 같은 글입니다" }
       : null;
     // 저장된 요약(holding_summary·summary)과 holding_points 는 AI 정리다 — 요지로 내보내지 않는다.
     // 원문이 있으면 접힌 「AI 정리 보기」에서 드래그 인용만 받고, 원문이 없으면 holding_points 만 AI 표시를 단 절로 내보낸다.
@@ -778,7 +774,7 @@ export default async function DecisionPage({
                 </p>
                 {pointsRepeatSummary ? (
                   <details className="rounded-lg border bg-background/60 px-3 py-2">
-                    <summary className="cursor-pointer text-sm font-medium text-muted-foreground">정리본 펼치기 · 위 「AI 정리」와 문장이 절반 넘게 같아요</summary>
+                    <summary className="cursor-pointer text-sm font-medium text-muted-foreground">정리본 펼치기 · 위 「AI 정리」와 겹치는 글입니다</summary>
                     <div {...exportAttrs("section", "서비스 내 정리본", true)} className="mt-3">{renderHoldingBlocks(holdingPointsText)}</div>
                   </details>
                 ) : (
