@@ -4,7 +4,7 @@ import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { compareRow } from "@/lib/leave/annual-leave";
-import { usageDeadline } from "@/lib/leave/leave-expiry";
+import { usageDeadlineForDays } from "@/lib/leave/leave-expiry";
 import { buildText, looksLikeHeader, parseLines, readGrid, rosterFromRows } from "@/lib/leave/leave-sheet";
 import { isLeaveCalculationError, leaveTsv, leaveExportRow } from "@/lib/leave/leave-export";
 import { downloadXlsx } from "@/lib/leave/leave-xlsx";
@@ -426,7 +426,7 @@ export function LeaveInput() {
                   }
                   const res = x.result!;
                   const hasRecorded = r.recordedDays !== null;
-                  const deadline = usageDeadline(r.hireDate, asOf);
+                  const deadline = usageDeadlineForDays(r.hireDate, asOf, res.calculatedDays);
                   return (
                     <tr key={i} data-diff={hasRecorded && res.verdict === "diff" ? "true" : undefined}>
                       <td data-label="이름">{r.name}</td>
