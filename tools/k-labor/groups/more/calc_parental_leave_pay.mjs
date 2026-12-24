@@ -31,6 +31,12 @@ function headline(r) {
     const ded = b.deduction ? ` (감액 ${won(b.deduction)})` : '';
     lines.push(r.kind === 'spouse' ? `${b.days}일: ${ins}${emp}.` : `${r.kind === 'parental' ? `${b.index}개월째` : `${b.index}번째 30일`} ${dot(b.from)}~${dot(b.to)}: ${ins}${ded}${emp}.`);
   }
+  if (r.scenario?.status === 'estimate') {
+    const e = r.scenario.estimatedTotals;
+    lines.push(`${r.scenario.warning} 참고 추정 합계: 고용보험 ${won(e.insurance)} · 회사 ${won(e.employerPay)} · 근로자 ${won(e.worker)}. 가정 상한 ${won(r.scenario.assumedCap.cap)}.`);
+  } else if (r.scenario?.status === 'unavailable') {
+    lines.push(`${r.scenario.warning} ${r.scenario.reason}`);
+  }
   if (r.unconfirmed.length) lines.push(`미확정: ${r.unconfirmed.join(' · ')}.`);
   const unmet = r.eligibility.filter((c) => c.status === 'unmet').length;
   const check = r.eligibility.filter((c) => c.status === 'check').length;
@@ -47,7 +53,7 @@ export function register(server) {
         '출산전후휴가·유산·사산휴가·배우자 출산휴가 급여(고용보험법 제75조·제76조, 시행령 제101조·제104조)와 육아휴직 급여(시행령 제95조·제95조의3·제98조)를 계산한다. ' +
         '출산전후·유산·사산휴가는 30일 단위로 고용보험 급여와 회사가 줄 차액(우선지원대상기업이 아니면 첫 60일·다태아 75일은 회사가 통상임금 전액)을 나눠 내고, ' +
         '고용보험 급여는 시작일 기준 통상임금(하한 = 시작일 당시 시간급 최저임금)에 그날이 속한 해의 상한을 붙인다. 해를 넘기면 바뀌는 날 앞뒤로 일할하고, 회사 몫은 그날 통상임금(최저임금 인상 반영)을 달력 월 일수로 일할한다. ' +
-        '2027년 상한은 고시 원문을 확인하지 못해 미확정(null)으로 두고, 확인한 값을 capOverride 로 넣으면 그 값으로 센다. ' +
+        '2027년 상한은 고시 원문을 확인하지 못해 미확정(null)으로 두고, 확인한 값을 capOverride 로 넣으면 그 값으로 센다. estimate2027=true 를 명시한 적격 입력에 한해 2026년 상한 유지 가정의 참고 추정을 별도 scenario 로 내며, 확정 합계·기간 금액의 미확정(null)은 유지한다. ' +
         '육아휴직은 1개월 단위로 1~3개월 250만원·4~6개월 200만원·7개월부터 80% 160만원(하한 70만원), 부모 함께 육아휴직(250~450만원)·한부모(첫 3개월 300만원)를 고른다. ' +
         '빠진 사실은 금액 없이 needs 로 묻고, 기본값은 assumptions 에 적는다. 이름·주민등록번호를 받지 않는다.',
       inputSchema: {
@@ -67,6 +73,7 @@ export function register(server) {
         employerPaidMonthly: z.number().optional().describe('육아휴직 중 회사가 육아휴직을 이유로 매월 주는 금품(원) — 넣으면 감액(시행령 제98조)을 반영한다'),
         wageChanges: z.array(z.object({ from: z.string().describe(`바뀐 날 ${DATE}`), monthly: z.number().describe('바뀐 월 통상임금(원)') })).optional().describe('휴가 중 통상임금이 바뀐 날과 금액 — 회사 몫에만 반영한다'),
         capOverride: z.object({ from: z.string().describe(`시행일 ${DATE}`), cap: z.number().describe('상한(출산전후·유산·사산은 30일분, 배우자는 20일분, 원)') }).optional().describe('아직 표에 없는 해의 상한을 고시로 확인했을 때만'),
+        estimate2027: z.boolean().optional().describe('2027년 고시 미확정 시 마지막 확인 상한 유지 가정의 참고 추정을 별도 요청한다. 실제 지급액이 아니며 확정 금액에는 반영하지 않는다.'),
         insuredDays180: z.boolean().optional().describe('고용보험 피보험 단위기간 180일 이상이면 true'),
       },
       annotations: READ_ONLY,
@@ -79,7 +86,7 @@ export function register(server) {
           headline: headline(r),
           needs: r.needs,
           assumptions: r.assumptions,
-          result: { status: r.status, kind: r.kind, base: r.base, period: r.period, blocks: r.blocks, totals: r.totals, unconfirmed: r.unconfirmed, eligibility: r.eligibility },
+          result: { status: r.status, kind: r.kind, base: r.base, period: r.period, blocks: r.blocks, totals: r.totals, scenario: r.scenario, unconfirmed: r.unconfirmed, eligibility: r.eligibility },
           basis: r.sources,
           rulesCheckedOn: r.rulesCheckedOn,
         });

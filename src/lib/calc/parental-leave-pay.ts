@@ -5,7 +5,7 @@
 //     배우자 출산휴가 84쪽(상한 1,607,650원, 예시 1,913,870원·1,604,800원), 육아휴직 급여 224~234쪽(시행령 제95조·제95조의3·제98조·부칙 제35100호).
 //   · 인사담당자를 위한 일·가정양립지원규정 매뉴얼(2026, 5판) — 출산전후휴가 상한 220만원·회사 차액 예시(40~42쪽), 배우자 상한 1,684,210원·예시.
 //   · 2026년 상한 = 출산전후휴가 급여등 상한액 고시(고용노동부 고시 제2025-124호, 2025. 12. 30. 발령, 2026. 1. 1. 시행).
-//   · 2027년 상한은 원문을 확인하지 못했다(공고 제2026-491호 첨부 — 내려받지 못함). 표에 null 로 두고 「미확정」으로 낸다.
+//   · 2027년 확정 상한 고시 원문 미확인. 2026년 상한 고시 제2026-78호(2026. 11. 27. 시행)는 2026. 12. 31.까지 효력. 확정값 표는 null 유지.
 // 공통 형식(./needs.ts) — 결론을 바꾸는 빈 사실은 needs, 금액만 바꾸는 기본값은 assumptions. 상태어 표 = docs/engine-needs-assumptions-261127.md.
 import { addDays as dAddDays, fmtDate, parseYmd, periodLastDay, spanDays as dSpanDays, toYmd } from '@/lib/hr-forms/dates';
 import type { Assumption, Need } from './needs';
@@ -139,6 +139,8 @@ export interface ParentalLeavePayInput {
   wageChanges?: WageChange[];
   /** 아직 고시가 없는 해의 상한을 확인했을 때 직접 넣는다(출산전후·유산·사산은 30일분, 배우자는 20일분) */
   capOverride?: { from: string; cap: number };
+  /** 2027년 상한 미확정 시 2026년 상한 유지 조건으로 별도 참고 추정을 요청한다. */
+  estimate2027?: boolean;
   /** 피보험 단위기간 180일 이상(출산전후·유산·사산·배우자는 휴가 끝난 날 이전, 육아휴직은 시작일 이전) */
   insuredDays180?: boolean;
 }
@@ -172,6 +174,18 @@ export interface PayBlock {
   note: string;
 }
 
+type BenefitTotals = { insurance: number | null; employerPay: number | null; worker: number | null };
+
+export type CapScenario =
+  | { status: 'unavailable'; warning: string; reason: string }
+  | {
+      status: 'estimate';
+      warning: string;
+      assumedCap: { from: '2027-01-01'; cap: number; basis: string };
+      estimatedTotals: BenefitTotals;
+      estimatedBlocks: Array<Pick<PayBlock, 'index' | 'from' | 'to' | 'days' | 'insurance' | 'employerPay'>>;
+    };
+
 export interface ParentalLeavePayResult {
   status: 'ok' | 'needs-input';
   kind: LeaveKind | null;
@@ -190,7 +204,9 @@ export interface ParentalLeavePayResult {
   } | null;
   period: { from: string; to: string; days: number } | null;
   blocks: PayBlock[];
-  totals: { insurance: number | null; employerPay: number | null; worker: number | null };
+  totals: BenefitTotals;
+  /** 명시적으로 요청한 미확정 상한 가정의 참고값. 확정 금액 필드와 섞지 않는다. */
+  scenario: CapScenario | null;
   /** 원문을 확인하지 못해 비운 값 */
   unconfirmed: string[];
   eligibility: EligibilityCheck[];
@@ -465,6 +481,37 @@ function calcParental(c: Ctx): { blocks: PayBlock[]; period: ParentalLeavePayRes
   return { blocks, period: { from: start, to: end, days: spanDays(start, end) } };
 }
 
+const ESTIMATE_WARNING = '2027년 상한 고시 미확정. 2026년 상한 수준이 유지된다고 가정한 참고 추정이며 실제 지급액이 아닙니다. 상한 하락이나 적용례 변경 가능성이 있습니다. 급여·신고에 확정 금액으로 쓰지 마세요.';
+
+function capScenario(input: ParentalLeavePayInput, result: ParentalLeavePayResult): CapScenario | null {
+  if (input.estimate2027 !== true) return null;
+  const unavailable = (reason: string): CapScenario => ({ status: 'unavailable', warning: '2027년 상한 가정 추정을 제공하지 않습니다.', reason });
+  if (result.status !== 'ok' || !result.base || !result.period) return unavailable('계산에 필요한 입력을 확인해 주세요.');
+  if (result.kind === 'parental') return unavailable('이 추정은 출산전후·유산·사산휴가와 배우자 출산휴가의 상한에 한정됩니다.');
+  if (input.capOverride) return unavailable('직접 입력한 상한과 이전 상한 가정을 혼용하지 않습니다.');
+  if (result.totals.insurance !== null) return unavailable('상한 미확정으로 보류된 고용보험 급여가 없습니다.');
+  if (input.insuredDays180 !== true) return unavailable('피보험 단위기간 180일 이상 여부를 먼저 확인해 주세요.');
+  if (result.period.from >= '2028-01-01' || result.period.to >= '2028-01-01') return unavailable('근거가 없는 2028년 이후 기간은 추정하지 않습니다.');
+  const rules = result.kind === 'spouse' ? SPOUSE_CAP_RULES : MATERNITY_CAP_RULES;
+  const previous = ruleAt(rules, '2026-12-31');
+  const unknown = ruleAt(rules, '2027-01-01');
+  if (!previous || previous.cap === null || unknown?.cap !== null) return unavailable('직전 상한 또는 2027년 미확정 판을 확인할 수 없습니다.');
+  // 배우자 급여는 비교 단위도 20일(실제 사용일수가 아닌 전체 기준)로 맞춘다.
+  const baseAtCapUnit = result.kind === 'spouse'
+    ? (result.base.used / (input.monthlyPaidHours ?? 209)) * (input.dailyHours ?? 8) * SPOUSE_MAX_DAYS
+    : result.base.used;
+  if (baseAtCapUnit > previous.cap) return unavailable('급여의 기준 통상임금(하한 반영)이 마지막 확인 상한을 초과합니다.');
+  // 확정 결과를 변경하지 않고 계산 로직만 공유한다. override는 내부 시나리오 계산에만 쓰인다.
+  const estimate = calcParentalLeavePay({ ...input, estimate2027: false, capOverride: { from: '2027-01-01', cap: previous.cap } });
+  if (estimate.totals.insurance === null || estimate.totals.employerPay === null || estimate.totals.worker === null) return unavailable('가정 계산으로도 금액을 정할 수 없습니다.');
+  return {
+    status: 'estimate', warning: ESTIMATE_WARNING,
+    assumedCap: { from: '2027-01-01', cap: previous.cap, basis: `${previous.source} / 고용노동부고시 제2026-78호(2026. 11. 27. 시행, 2026. 12. 31.까지 효력)` },
+    estimatedTotals: estimate.totals,
+    estimatedBlocks: estimate.blocks.map(({ index, from, to, days, insurance, employerPay }) => ({ index, from, to, days, insurance, employerPay })),
+  };
+}
+
 export function calcParentalLeavePay(input: ParentalLeavePayInput): ParentalLeavePayResult {
   validate(input);
   const needs: Need[] = [];
@@ -486,7 +533,7 @@ export function calcParentalLeavePay(input: ParentalLeavePayInput): ParentalLeav
   const sources: string[] = [];
   const empty = (status: ParentalLeavePayResult['status']): ParentalLeavePayResult => ({
     status, kind, kindLabel: kind ? KIND_LABEL[kind] : null, needs, assumptions, base: null, period: null, blocks: [],
-    totals: { insurance: null, employerPay: null, worker: null }, unconfirmed, eligibility: [], sources, rulesCheckedOn: RULES_CHECKED_ON,
+    totals: { insurance: null, employerPay: null, worker: null }, scenario: input.estimate2027 === true ? { status: 'unavailable', warning: '2027년 상한 가정 추정을 제공하지 않습니다.', reason: '계산에 필요한 입력을 확인해 주세요.' } : null, unconfirmed, eligibility: [], sources, rulesCheckedOn: RULES_CHECKED_ON,
   });
   if (needs.length) return empty('needs-input');
   const start = input.startDate as string;
@@ -520,7 +567,7 @@ export function calcParentalLeavePay(input: ParentalLeavePayInput): ParentalLeav
     input.insuredDays180 === undefined ? '넣지 않았습니다. 180일이 안 되면 고용보험 급여가 나오지 않고, 출산전후휴가 최초 60일(다태아 75일)은 회사가 통상임금 전액을 줍니다.' : input.insuredDays180 ? '넣은 사실로 충족합니다.' : '180일 미만이라 고용보험 급여가 나오지 않습니다. 회사 유급 의무는 그대로입니다.', basis180));
   if (k === 'spouse') eligibility.push(chk('priorityFirm', '우선지원대상기업', input.priorityFirm ? 'met' : 'unmet', input.priorityFirm ? '고용보험이 20일분까지 지급합니다.' : '대규모기업은 고용보험 급여가 없고 회사가 20일분 통상임금을 줍니다.', '고용보험법 제75조·제76조'));
   if (k === 'parental' && input.parentalMode === 'both-parents') eligibility.push(chk('bothParents18m', '자녀 생후 18개월 안에 부모가 모두 육아휴직', 'check', '각자의 육아휴직 시작일이 자녀 생후 18개월 안인지 확인합니다(업무편람 233쪽). 이 계산은 그렇다고 보고 셌습니다.', '고용보험법 시행령 제95조의3제1항'));
-  return {
+  const result: ParentalLeavePayResult = {
     status: 'ok', kind, kindLabel: KIND_LABEL[k], needs, assumptions: assumptions.filter((a, i) => assumptions.findIndex((b) => b.key === a.key) === i), base: k === 'parental' ? { monthlyOrdinaryWage: c.wage, minHourly: null, floorMonthly: null, floored: false, used: c.wage } : base,
     period: out.period, blocks: out.blocks,
     totals: {
@@ -528,6 +575,8 @@ export function calcParentalLeavePay(input: ParentalLeavePayInput): ParentalLeav
       employerPay,
       worker: insurance === null || employerPay === null ? null : insurance + employerPay,
     },
-    unconfirmed: [...new Set(unconfirmed)], eligibility, sources: [...new Set(sources)], rulesCheckedOn: RULES_CHECKED_ON,
+    scenario: null, unconfirmed: [...new Set(unconfirmed)], eligibility, sources: [...new Set(sources)], rulesCheckedOn: RULES_CHECKED_ON,
   };
+  result.scenario = capScenario(input, result);
+  return result;
 }
