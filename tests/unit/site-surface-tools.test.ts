@@ -8,6 +8,13 @@ describe('SiteSurface 의 Suspense 경계', () => {
     expect(src).toContain("pathname === '/tools'");
     expect(src).toContain("pathname.startsWith('/tools/')");
   });
+  it('새해 법령 페이지(/laws/연도)는 경계 밖, /laws 목록은 경계 안이다', () => {
+    expect(src).toContain(String.raw`/^\/laws\/\d{4}$/.test(pathname)`);
+    const pattern = /^\/laws\/\d{4}$/;
+    expect(pattern.test('/laws/2027')).toBe(true);
+    expect(pattern.test('/laws')).toBe(false);
+    expect(pattern.test('/laws/2027/x')).toBe(false);
+  });
   it('판례 목록(/cases)과 판례·행정해석 상세는 경계 밖이고, 상세에 따로 loading 경계가 없다', () => {
     expect(src).toContain("pathname === '/cases'");
     expect(src).toContain("pathname.startsWith('/decisions/')");
