@@ -38,8 +38,7 @@
   "expect": [
     { "path": "result.totals.insurance", "equals": 6600000 },
     { "path": "result.totals.employerPay", "equals": 516667, "tolerance": 10 },
-    { "money": 516667 },
-    { "invalid": true }
+    { "money": 516667 }
   ],
   "source": { "kind": "manual-example", "doc": "2026 일·가정 양립 매뉴얼", "page": "45쪽", "note": "손계산" },
   "author": "노무사 이름",
@@ -47,7 +46,7 @@
 }
 ```
 
-- `expect` 종류: `equals`(경로의 값이 같다, 숫자는 `tolerance` 원 이내) · `contains`(배열·글에 들어 있다) · `money`(응답 글 어딘가에 그 금액이 나온다) · `invalid`(입력 오류로 거절해야 한다).
+- `expect` 종류: `equals`(경로의 값이 같다, 숫자는 `tolerance` 원 이내) · `contains`(배열·글에 들어 있다) · `money`(응답 글 어딘가에 그 금액이 나온다) · `invalid`(입력 오류로 거절해야 한다). 입력 오류 사례는 성공 결과와 섞지 말고 별도로 작성한다. `invalid:true` 는 명시적 JSON-RPC -32602만 통과시키며, 분류되지 않은 도구 오류(단순 `isError`·`ok:false`)는 오류로 남긴다. 미확정 응답은 값이 일치해도 완료로 세지 않는다.
 - `path` 는 도구 응답 JSON 경로다(`result.blocks[0].insurance`). 응답 모양이 바뀌면 사례도 고쳐야 하니, 모양에 덜 묶이고 싶으면 `money` 를 쓴다.
 - `review.status`: `needs-review`(검토 전) · `approved`(노무사 확인) · `rejected`(채점에서 뺌). 성적표는 검토 끝난 사례만의 완료율을 따로 낸다. `--only-approved` 면 검토 끝난 사례만 채점한다.
 - `source.kind`: `manual-example`(매뉴얼 예시 그대로) · `rule-derived`(조문 산식으로 손계산) · `practitioner`(노무사가 실무 사례로 작성).
