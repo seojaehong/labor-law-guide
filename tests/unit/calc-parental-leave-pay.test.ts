@@ -76,14 +76,12 @@ describe('출산전후휴가 급여 — 매뉴얼(2026) 40쪽 사례', () => {
 });
 
 describe('출산전후휴가가 해를 넘길 때', () => {
-  it('최저임금 근로자 2026. 12. 1. 시작 — 고용보험은 시작일 기준 2,156,880원 그대로, 1월 최저임금 인상분은 회사가 (둘째 30일 4,719원)', () => {
+  it('최저임금 근로자 2026. 12. 1. 시작 — 2026년 보험액만 표시, 2027년 상한과 회사 차액은 미확정', () => {
     const r = calcParentalLeavePay({ ...MAT, monthlyOrdinaryWage: 2_156_880, startDate: '2026-12-01' });
-    expect(r.blocks.map((b) => b.insurance)).toEqual([2_156_880, 2_156_880, 2_156_880]);
-    expect(r.blocks.map((b) => b.employerPay)).toEqual([0, 4_719, 0]);
-    const keys = r.assumptions.map((a) => a.key);
-    expect(keys).toContain('employerMinWage'); // 2027 최저임금 10,700원 × 209 = 2,236,300원으로 셌다
-    expect(keys).toContain('capUnconfirmed'); // 2027 상한 미확정이지만 220만 이하라 전액
-    expect(r.unconfirmed).toEqual([]);
+    expect(r.blocks.map((b) => b.insurance)).toEqual([2_156_880, null, null]);
+    expect(r.blocks.map((b) => b.employerPay)).toEqual([0, null, 0]);
+    expect(r.assumptions.map((a) => a.key)).toContain('employerMinWage');
+    expect(r.unconfirmed.join(' ')).toMatch(/2027/);
   });
 
   it('상한을 넘는 근로자가 2027년으로 넘어가면 그 30일의 고용보험 금액은 미확정(null)', () => {
@@ -278,4 +276,13 @@ describe('MCP calc_parental_leave_pay', () => {
       expect(bannedHits(JSON.stringify(await mcp(a)))).toEqual([]);
     }
   });
+});
+
+
+it('배우자 출산휴가 2027년 상한 미확정이면 기존 상한 이하라도 보험액을 확정하지 않는다', () => {
+  const input = { kind: 'spouse' as const, priorityFirm: true, monthlyOrdinaryWage: 2_200_000, leaveDays: 10, dailyHours: 6 };
+  expect(calcParentalLeavePay({ ...input, startDate: '2026-12-01' }).totals.insurance).toBe(631_570);
+  const unknown = calcParentalLeavePay({ ...input, startDate: '2027-01-01' });
+  expect(unknown.totals).toEqual({ insurance: null, employerPay: null, worker: null });
+  expect(unknown.unconfirmed.join(' ')).toMatch(/2027/);
 });
