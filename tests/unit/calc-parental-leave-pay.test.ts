@@ -286,3 +286,64 @@ it('배우자 출산휴가 2027년 상한 미확정이면 기존 상한 이하�
   expect(unknown.totals).toEqual({ insurance: null, employerPay: null, worker: null });
   expect(unknown.unconfirmed.join(' ')).toMatch(/2027/);
 });
+
+
+describe('2027 상한 가정은 선택한 경우만 별도 참고 추정', () => {
+  const low = { ...MAT, monthlyOrdinaryWage: 2_156_880, startDate: '2026-12-01', insuredDays180: true };
+  it('선택 전후 확정 합계·기간은 동일, 추정은 별도', () => {
+    const original = calcParentalLeavePay(low);
+    const r = calcParentalLeavePay({ ...low, estimate2027: true });
+    expect(original.scenario).toBeNull();
+    expect(r.totals).toEqual(original.totals);
+    expect(r.blocks).toEqual(original.blocks);
+    expect(r.totals.insurance).toBeNull();
+    expect(r.blocks[1].insurance).toBeNull();
+    expect(r.blocks[1].employerPay).toBeNull();
+    expect(r.scenario).toMatchObject({ status: 'estimate', assumedCap: { cap: 2_200_000 }, estimatedTotals: { insurance: 6_470_640 }, warning: expect.stringContaining('실제 지급액이 아닙니다') });
+    const scenario = r.scenario;
+    if (scenario?.status !== 'estimate') throw new Error('scenario expected');
+    expect(scenario.estimatedBlocks[1].insurance).toBe(2_156_880);
+    expect(scenario.estimatedBlocks[1].employerPay).not.toBeNull();
+  });
+  it('시작 최저임금 하한을 적용한 뒤 비교하고, 상한 초과 금액·미확인 자격·2028년 기간·직접 상한을 추정하지 않는다', () => {
+    for (const input of [
+      { ...low, monthlyOrdinaryWage: 3_000_000 },
+      { ...low, monthlyOrdinaryWage: 1_000_000, startDate: '2027-01-01' },
+      { ...low, insuredDays180: undefined },
+      { ...low, startDate: '2027-12-01' },
+      { ...low, capOverride: { from: '2027-01-01', cap: 2_250_000 } },
+    ]) {
+      expect(calcParentalLeavePay({ ...input, estimate2027: true }).scenario).toMatchObject({ status: 'unavailable', reason: expect.any(String) });
+    }
+  });
+  it('30일 묶음 내부 연도 변경 일할·기존 보험 미수급·추가 입력 구분', () => {
+    const mid = calcParentalLeavePay({ ...low, startDate: '2026-12-14', estimate2027: true });
+    expect(mid.blocks[0].crossesCapChange).toBe(true);
+    expect(mid.blocks[0].insurance).toBeNull();
+    expect(mid.scenario).toMatchObject({ status: 'estimate', estimatedTotals: { insurance: 6_470_640 } });
+    expect(calcParentalLeavePay({ ...low, estimate2027: false }).scenario).toBeNull();
+    expect(calcParentalLeavePay({ ...low, insuredDays180: false, estimate2027: true }).scenario).toMatchObject({ status: 'unavailable' });
+    expect(calcParentalLeavePay({ kind: 'maternity', estimate2027: true }).scenario).toMatchObject({ status: 'unavailable' });
+    const override = calcParentalLeavePay({ ...low, estimate2027: true, capOverride: { from: '2027-01-01', cap: 2_250_000 } });
+    expect(override.totals.insurance).toBe(6_470_640);
+    expect(override.scenario).toMatchObject({ status: 'unavailable' });
+  });
+  it('배우자: 실제 10일액이 아니라 20일 환산 상한과 하한을 비교', () => {
+    const input = { kind: 'spouse' as const, priorityFirm: true, monthlyOrdinaryWage: 2_200_000, startDate: '2027-01-01', leaveDays: 10, dailyHours: 6, insuredDays180: true, estimate2027: true };
+    const r = calcParentalLeavePay(input);
+    expect(r.totals).toEqual({ insurance: null, employerPay: null, worker: null });
+    expect(r.scenario).toMatchObject({ status: 'estimate', estimatedTotals: { insurance: 642_000 } });
+    expect(calcParentalLeavePay({ ...input, dailyHours: 8 }).scenario).toMatchObject({ status: 'unavailable' });
+  });
+  it('MCP: 별도 추정 선택 시만 경고와 금액이 한 문장에, 구조화 확정 필드는 null', async () => {
+    const plain = await mcp(low);
+    const r = await mcp({ ...low, estimate2027: true });
+    expect(plain.result.scenario).toBeNull();
+    expect(r.result.totals).toEqual(plain.result.totals);
+    expect(r.result.blocks).toEqual(plain.result.blocks);
+    expect(r.result.scenario.status).toBe('estimate');
+    expect(r.headline[1]).toContain('미확정');
+    expect(r.headline.some((line: string) => line.includes('실제 지급액이 아닙니다') && line.includes('6,470,640원'))).toBe(true);
+    expect(bannedHits(JSON.stringify(r))).toEqual([]);
+  });
+});
