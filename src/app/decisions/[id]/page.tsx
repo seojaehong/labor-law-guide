@@ -42,7 +42,7 @@ import { screenSourceRow } from "@/lib/source-self-scrape";
 // 검증 전문 — 주문·이유·서명까지 들어 있는지 대조해 적재한 행(제공처 bigcase·local·ilabor).
 const VERIFIED_PARSE_VERSION = "local-verified-v1";
 
-// 판결문 원문을 확보하지 못한 법원 판례(bc_)는 AI 정리를 내보이지 않고 「원문 수집 중」 안내만 보이며 색인하지 않는다(2026-12-25).
+// 판결문 원문을 확보하지 못한 법원 판례(bc_)는 AI 정리를 내보이지 않고 「원문 미확보」 안내만 보이며 색인하지 않는다(2026-12-25).
 // 데이터는 지우지 않는다 — 원문 행이 들어오면 그 판례는 저절로 다시 보인다. 되돌리려면 환경변수 HIDE_COURT_WITHOUT_SOURCE=false.
 const hideCourtWithoutSource = () => process.env.HIDE_COURT_WITHOUT_SOURCE !== "false";
 
@@ -109,8 +109,8 @@ export async function generateMetadata({
     const source = await loadCourtSource(id);
     if (!source.realFulltext && source.bodySections.length === 0) {
       return publicMetadata({
-        title: `${caseNum ? `${caseNum} ` : ""}판결문 원문 수집 중`.slice(0, 45),
-        description: "판결문 원문을 다시 모으는 중인 판례입니다. 원문이 들어오면 다시 보입니다.",
+        title: `${caseNum ? `${caseNum} ` : ""}판결문 원문 미확보`.slice(0, 45),
+        description: "판결문 원문을 아직 확보하지 못한 판례입니다. 원문이 들어오면 이 주소에서 다시 보입니다.",
         alternates: { canonical },
         robots: { index: false, follow: true },
       });
@@ -629,9 +629,9 @@ export default async function DecisionPage({
               {c.case_number ? ` | ${c.case_number}` : ""}
             </p>
             <Card className="p-5 mb-6 bg-muted/30">
-              <h2 className="font-semibold mb-2">판결문 원문을 다시 모으는 중이에요</h2>
+              <h2 className="font-semibold mb-2">판결문 원문을 아직 확보하지 못했습니다</h2>
               <p className="text-sm text-muted-foreground">
-                이 판례는 판결문 원문을 아직 확보하지 못해 내용을 잠시 내렸어요. 원문이 들어오면 이 주소에서 다시 볼 수 있어요.
+                이 판례는 판결문 원문을 확보하지 못해 내용을 내렸습니다. 원문이 들어오면 이 주소에서 다시 볼 수 있습니다.
               </p>
               <p className="mt-3 text-sm">
                 <OfficialSourceLink urls={[c.original_url, c.url]} />
