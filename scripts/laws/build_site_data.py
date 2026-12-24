@@ -90,9 +90,8 @@ def korea_today(now: datetime | None = None) -> date:
 
 
 def event_reason(step: dict) -> str:
-    """동일 시행일의 타법개정·자법개정이 섞이면 마지막 전문 이유가 전체 이유가 아니다."""
-    kinds = {p["제개정구분"] for p in step["공포"]}
-    if "타법개정" in kinds and len(kinds) > 1:
+    """동일 시행일의 공포가 여러 건이면 마지막 전문 이유를 전체에 귀속하지 않는다."""
+    if len(step["공포"]) > 1:
         return "같은 시행일에 여러 공포가 있으므로 각 공포의 제·개정이유를 원문에서 구분 확인해야 합니다."
     return summary(step.get("제개정이유", []))
 
