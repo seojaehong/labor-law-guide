@@ -14,15 +14,19 @@ export default function SiteSurface({ children }: { children: React.ReactNode })
   // 본문을 못 읽을 수 있어, 판정례 목록처럼 처음부터 <main> 안에 그린다. 문장은 바꾸지 않는다.
   // 261224 마케팅 — 새해 법령 페이지(/laws/2027 처럼 연도 하나)도 같은 이유로 경계 밖에 둔다. 남은 날(D-8)과 분야
   // 필터는 NewYearClient 의 useEffect 안에서 읽으므로 첫 렌더는 서버와 같다. /laws 목록은 그대로 둔다.
-  // 🔴 경계 밖 경로(/decisions·/cases/*·/tools·/tools/*·/laws/연도·/blog·/blog/*)는 hydration 불일치가 화면 전체로 번진다.
+  // 🔴 경계 밖 경로(/decisions·/decisions/*·/interpretations/*·/cases·/cases/*·/tools·/tools/*·/laws/연도·/blog·/blog/*)는 hydration 불일치가 화면 전체로 번진다.
   //    렌더 중에 new Date()·Date.now()·localStorage·window 를 읽지 말고, 필요하면 useEffect 안에서 읽는다.
+  // 261224 마케팅 — 판례 화면(/cases 목록, /decisions/번호·/interpretations/번호 상세)도 같은 이유로 경계 밖에 둔다.
+  // 상세 화면은 decisions/[id]/loading.tsx 가 따로 Suspense 를 만들어 본문을 숨은 칸으로 보냈으므로 그 파일도 뺐다.
+  // 판례 쪽 클라이언트 컴포넌트(복사·내보내기·판시 접기)는 document·navigator·Date 를 처리기와 useEffect 안에서만 쓴다.
   // 261224 마케팅 — 글 목록(/blog)과 글 화면(/blog/글주소)도 같은 이유로 경계 밖에 둔다. 네이버 방문이 가장 많은 화면이다.
   // 글 쪽 클라이언트 컴포넌트(BlogClient·SubscribeForm·SubscribeImpression)는 보기 방식·구독 기록을 useEffect 와 처리기 안에서만
   // 읽는다. 날짜는 서버 컴포넌트에서 Asia/Seoul 로 고정해 그린다. /blog/category/* 는 그대로 둔다. 따로 근거가 있어서가 아니라
   // 이번에 확인하지 않은 화면이라 범위에서 뺐다(12/24 에 열어 본 /blog/category/labor 는 404 였다).
+  const caseView = pathname === '/cases' || pathname.startsWith('/decisions/') || pathname.startsWith('/interpretations/');
   const blogView = pathname === '/blog' || (pathname.startsWith('/blog/') && !pathname.startsWith('/blog/category/'));
   const outsideBoundary = pathname === '/decisions' || pathname.startsWith('/cases/') || pathname === '/tools' || pathname.startsWith('/tools/')
-    || /^\/laws\/\d{4}$/.test(pathname) || blogView;
+    || /^\/laws\/\d{4}$/.test(pathname) || caseView || blogView;
   const content = outsideBoundary ? children : <Suspense fallback={null}>{children}</Suspense>;
   return <div className={privateView ? 'private-surface' : 'public-surface'} data-family={family}>{content}</div>;
 }
