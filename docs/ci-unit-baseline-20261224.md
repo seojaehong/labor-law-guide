@@ -51,3 +51,22 @@ npx --no-install next typegen
 npx --no-install tsc --noEmit --incremental false
 npx --no-install vitest run --reporter=default --reporter=json --outputFile=ci-results/vitest.json
 ```
+
+## First Actions execution (run 51582675549, head 271f86d5)
+
+- Focused job passed 221/221, types generated and typecheck passed.
+- Full diagnostic: **9,583 passed / 13 failed / 30 skipped / 2 todo = 9,628**;
+  469 files: 456 passed, 6 failed (including 2 collection failures), 7 skipped.
+  JSON artifact uploaded. No failures were suppressed.
+- Collection failures: client-usage-outcomes (missing generated browser bundle)
+  and howto-pages (missing release tags). The diagnostic now fetches full history
+  and tags, verifies the historical source object used by the tests and builds
+  the browser bundle with the repository's build-toego-browser script.
+- interpretation-answer-first: 10 TypeErrors (master is not a function).
+  The test actually uses pinned source **bdd38fdd**, not moving master. Its
+  public source exports a default async function. Full history is now fetched
+  and the exact object checked; whether this resolves dynamic-import failures
+  requires another run. No expectation or baseline function changed.
+- Other failures: article-cache-routes (1), CSS 44px (1), office-pptx-clone text (1).
+
+Rerun and reconcile each result. No skip list or change to business code.

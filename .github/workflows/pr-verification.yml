@@ -68,6 +68,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'
@@ -76,12 +78,22 @@ jobs:
             package-lock.json
             tools/k-labor/package-lock.json
       - name: Install lockfile dependencies
+        id: install
         run: |
           node --version
           npm --version
           npm ci --no-audit --no-fund
           npm ci --prefix tools/k-labor --no-audit --no-fund
+      - name: Verify historical test inputs
+        run: |
+          git cat-file -e 'bdd38fdd:src/app/interpretations/[id]/page.tsx'
+          test -n "$(git tag --list 'k-labor-v*')"
+          git rev-parse refs/remotes/origin/master
+      - name: Build the browser proofreading bundle
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/build-toego-browser.mjs
       - name: Run full configured Vitest suite
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           mkdir -p ci-results
           npx --no-install vitest run --reporter=default --reporter=json --outputFile=ci-results/vitest.json
