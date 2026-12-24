@@ -5,7 +5,7 @@
 import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import {
-  simulate, CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP,
+  simulate, CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP, companySteps, LEGAL_MIN_AGE,
   type PayBasis,
   type AgeStep, type Boundary, type Scenario, type SimResult,
 } from '@/lib/calc/retirement-plan';
@@ -57,6 +57,9 @@ export default function RetirementPlanClient() {
   // 🔴 특위 중재안(2026-12-02 보도자료)은 「2027년 준비기간을 거쳐 2028년부터 재고용」이다.
   //    연도를 안 보면 2028년 전에 정년에 이르는 사람에게도 재고용이 붙어 인원·비용이 과대 추정된다.
   const [rehireFrom, setRehireFrom] = useState('2028');
+  // 🔴 60 은 법정 최저다(고령자고용법 §19①). 회사는 61·62·65세로 정할 수 있다.
+  //    2026-12-02 또치 지적을 반영해 사내 정년을 따로 받는다 — 비우면 60세로 가정한다.
+  const [companyAge, setCompanyAge] = useState('60');
   const [tab, setTab] = useState<'year' | 'group' | 'person'>('year');
   // 🔴 기본값을 두지 않는다 — 고르지 않으면 금액을 내지 않는다
   const [payBasis, setPayBasis] = useState<PayBasis | ''>('');
@@ -66,8 +69,13 @@ export default function RetirementPlanClient() {
   const employerRate = useRate ? Number(rate) : undefined;
 
   const scenarios = useMemo<Scenario[]>(() => {
-    const out: Scenario[] = [{ key: 'cur', label: '현행 60세', steps: CURRENT_STEPS }];
-    const steps: AgeStep[] = [{ fromYear: 0, age: 60 }, ...rows.filter((r) => r.fromYear > 0 && r.age > 0)];
+    const base = companySteps(Number(companyAge));
+    const baseAge = base[0].age;
+    const curLabel = baseAge === LEGAL_MIN_AGE
+      ? `현행(법정 최저 ${LEGAL_MIN_AGE}세 가정)`
+      : `현행(사내 정년 ${baseAge}세)`;
+    const out: Scenario[] = [{ key: 'cur', label: curLabel, steps: base }];
+    const steps: AgeStep[] = [...base, ...rows.filter((r) => r.fromYear > 0 && r.age > 0)];
     if (onExt) out.push({ key: 'ext', label: '단계적 연장안', steps });
     if (onRehire) {
       const years = Math.max(0, Number(rehireYears) || 0);
@@ -76,12 +84,12 @@ export default function RetirementPlanClient() {
       out.push({
         key: 're',
         label: `재고용(${fromYear > 0 ? `${fromYear}년부터 · ` : ''}정년 후 ${years}년 · 임금 ${payRate}%)`,
-        steps: CURRENT_STEPS,
+        steps: base,
         rehire: { years, payRate, fromYear },
       });
     }
     return out;
-  }, [rows, onExt, onRehire, rehireYears, rehirePay, rehireFrom]);
+  }, [rows, onExt, onRehire, rehireYears, rehirePay, rehireFrom, companyAge]);
 
   const span = useMemo(() => {
     if (!parsed.rows.length) return { from: 2027, to: 2040 };
@@ -220,13 +228,21 @@ export default function RetirementPlanClient() {
         <div className="mt-4 space-y-2">
           <p className="text-sm font-semibold" style={ink}>정년 도달일을 언제로 보나</p>
           <div className="flex flex-wrap gap-1">
-            {([['monthEnd', '생월 말일'], ['yearEnd', '그 해 말일']] as [Boundary, string][]).map(([v, l]) => (
+            {([['monthEnd', '생월 말일'], ['yearEnd', '그 해 말일'], ['birthMonthStart', '생일']] as [Boundary, string][]).map(([v, l]) => (
               <button key={v} type="button" aria-pressed={boundary === v} className="min-h-[44px] rounded-md border px-3 text-sm font-semibold" style={chip(boundary === v)} onClick={() => setBoundary(v)}>
                 {l}
               </button>
             ))}
           </div>
-          <p className={small} style={muted}>취업규칙에 적힌 대로 고릅니다. 생년월일을 받지 않으므로 생일 당일은 고를 수 없습니다.</p>
+          <p className={small} style={muted}>
+            <strong>여기서 일정이 최대 1년 갈립니다.</strong> 정년이 몇 세인지보다 먼저, 취업규칙에 정년 도달일을
+            어떻게 적어 뒀는지 확인하세요. 「그 해 말일」이면 같은 해에 태어난 사람이 12월 31일에 몰리고,
+            「생일」·「생월 말일」이면 그 사람 생월로 흩어집니다.
+          </p>
+          <p className={small} style={muted}>
+            「생일」을 고르면 <strong>생월 1일</strong>로 계산합니다 — 생년월일을 받지 않으므로 그 달에서 가장 이른 날을 씁니다.
+            실제 생일은 이보다 늦으니 아래 기한은 실제보다 이르게 나오고, 이 날짜에 맞추면 늦지 않습니다.
+          </p>
         </div>
 
         <div className="mt-4 space-y-2">
@@ -245,6 +261,23 @@ export default function RetirementPlanClient() {
         </div>
 
         <div className="mt-5 space-y-3">
+          <p className="text-sm font-semibold" style={ink}>지금 우리 회사 정년</p>
+          <div className="flex flex-wrap items-center gap-2 rounded-md border p-3" style={{ borderColor: 'var(--color-border)' }}>
+            <span className={small} style={muted}>취업규칙에 적힌 정년</span>
+            <input value={companyAge} onChange={(e) => setCompanyAge(e.target.value)} inputMode="numeric" aria-label="사내 정년(세)" className={`${inputCls} w-20 tabular-nums`} />
+            <span className={small} style={muted}>세</span>
+            <p className={`${small} w-full`} style={muted}>
+              <strong>60세는 법정 최저입니다.</strong> 고령자고용법 제19조 제1항은 「정년을 60세 <strong>이상으로</strong>
+              정하여야 한다」고만 합니다 — 회사가 61·62·65세로 정했다면 그 값을 넣으십시오.
+              비워 두면 60세로 가정합니다.
+            </p>
+            <p className={`${small} w-full`} style={muted}>
+              사내 정년이 법정 단계보다 높으면 <strong>그 해까지는 사내 정년이 그대로 유지됩니다.</strong>
+              제도가 올리는 것은 최저선이기 때문입니다. 예를 들어 정년이 63세면 단계적 연장안에서도
+              2033년(63세)까지는 63세이고 2035년(64세)부터 올라갑니다.
+            </p>
+          </div>
+
           <p className="text-sm font-semibold" style={ink}>겹쳐 볼 시나리오</p>
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
             <input type="checkbox" checked={onExt} onChange={(e) => setOnExt(e.target.checked)} />
@@ -281,7 +314,7 @@ export default function RetirementPlanClient() {
 
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
             <input type="checkbox" checked={onRehire} onChange={(e) => setOnRehire(e.target.checked)} />
-            <span className="text-sm" style={ink}>정년 후 재고용 <span style={muted}>(정년은 현행 60세 그대로 두고 다시 쓰는 경우)</span></span>
+            <span className="text-sm" style={ink}>정년 후 재고용 <span style={muted}>(정년은 사내 정년 그대로 두고 다시 쓰는 경우)</span></span>
           </label>
           {onRehire ? (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-3" style={{ borderColor: 'var(--color-border)' }}>
@@ -297,9 +330,23 @@ export default function RetirementPlanClient() {
                 재고용 기간이 1년 이상이면 그 기간에 대한 퇴직금이 한 번 더 발생합니다. 결과에 그렇게 반영됩니다.
               </p>
               <p className={`${small} w-full`} style={muted}>
-                <strong>시작 연도 전에 정년에 이르는 사람에게는 재고용이 붙지 않습니다.</strong> 특위 중재안은
+                <strong>시작 연도 전에 정년에 이르는 사람에게는 재고용이 붙지 않습니다.</strong> 특위안은
                 2027년 준비기간을 거쳐 2028년부터이므로 기본값을 2028로 두었습니다. 회사가 이미 재고용을
                 하고 있어 세대를 가리지 않는다면 <strong>0</strong>을 넣으십시오.
+              </p>
+              <p className={`${small} w-full`} style={muted}>
+                재고용까지 합친 <strong>최종 고용 연령은 65세를 넘기지 않습니다.</strong> 특위안에서 재고용은
+                2028년 61세(1968년생)에 시작해 2036년 65세(1972년생)로 끝나고,
+                <strong>1973년생부터는 법정 정년 자체가 65세라 재고용이 없습니다.</strong>
+                그래서 정년이 이미 65세인 해에는 재고용 기간이 0이 됩니다.
+              </p>
+              <p className={`${small} w-full`} style={muted}>
+                재고용이 붙는 사람에게는 명단에 <strong>절차 기한 두 개</strong>가 함께 나옵니다 —
+                재고용 절차·방법 안내는 <strong>정년 도달일 3개월 전까지</strong>,
+                재고용에서 제외할 사람에게 사유를 적은 <strong>서면 통지는 30일 전까지</strong>입니다.
+                회사가 제외 기준과 심사표를 만들어 두어야 하는 시점은 안내 기한보다 앞입니다.
+                <strong> 아직 법이 아닙니다</strong> — 2026년 12월 3일 발의된 고령자고용법 개정안 기준이고,
+                노사 양쪽이 반대한 조항이 남아 있습니다.
               </p>
             </div>
           ) : null}
@@ -493,6 +540,11 @@ export default function RetirementPlanClient() {
                               근속 {p.serviceYears}년 · 퇴직금 {money(p.severance)}
                               {p.rehireLastWorkDate ? ` → 재고용 ${p.rehireLastWorkDate}까지, 퇴직금 ${money(p.rehireSeverance ?? null)}` : ''}
                             </div>
+                            {p.rehireNoticeDue ? (
+                              <div className="text-xs" style={muted}>
+                                안내 {p.rehireNoticeDue}까지 · 제외 서면통지 {p.rehireExclusionDue}까지
+                              </div>
+                            ) : null}
                             {p.note ? <div className="text-xs" style={muted}>{p.note}</div> : null}
                           </td>
                         );
