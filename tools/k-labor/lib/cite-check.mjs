@@ -25,6 +25,7 @@ export const VERDICT = {
 export const CASE = {
   OK: '확인',
   DATE_DIFF: '선고일 다름',
+  UNVERIFIED: '법원·선고일 정보 일부 미확인',
   NOT_FOUND: VERDICT.NOT_FOUND,
   OTHER_COURT: VERDICT.OTHER_COURT,
 };
@@ -43,6 +44,9 @@ export const key = (s) => String(s ?? '').replace(CITE_TAG, '').replace(BRACKET,
 export function courtKey(s) {
   return String(s ?? '').replace(/[\s()（）]/g, '').replace('고법', '고등법원').replace('지법', '지방법원').replace('행법', '행정법원');
 }
+
+/** 동일 사건번호라도 인용 선고일이 다르면 각각 확인한다. */
+export const caseKey = (court, caseNo, date = null) => `${courtKey(court)}|${caseNo}|${date ?? ''}`;
 
 function headCourt(head) {
   const m = /([가-힣]+(?:법원|고법|지법|행법|위원회)(?:\s*\([가-힣]+\))?(?:\s*[가-힣]+지원)?)/.exec(head ?? '');
@@ -294,7 +298,7 @@ export async function checkCitations(text, { bodies = {}, fetchBody } = {}) {
   let lookupError;
   const get = async (court, no, date) => {
     if (bodies[no]) return { court: null, date: null, text: bodies[no], source: '붙여 넣은 전문' };
-    const ck = `${courtKey(court)}|${no}`;
+    const ck = caseKey(court, no, date);
     if (!cache.has(ck)) {
       cache.set(ck, fetchBody
         ? fetchBody(court, no, { date }).catch((e) => {
@@ -314,7 +318,7 @@ export async function checkCitations(text, { bodies = {}, fetchBody } = {}) {
   /** @type {Map<string, any>} */
   const checks = new Map();
   const noteCase = async (line, court, caseNo, date) => {
-    const ck = `${courtKey(court)}|${caseNo}`;
+    const ck = caseKey(court, caseNo, date);
     if (checks.has(ck)) return;
     checks.set(ck, null);
     const got = await get(court, caseNo, date);
@@ -322,6 +326,7 @@ export async function checkCitations(text, { bodies = {}, fetchBody } = {}) {
     if (!got || (!otherCourt(court, got) && !got.text)) status = CASE.NOT_FOUND;
     else if (otherCourt(court, got)) status = CASE.OTHER_COURT;
     else if (date && got.date && got.date !== date) status = CASE.DATE_DIFF;
+    else if (!courtKey(court) || !courtKey(got.court) || !date || !got.date) status = CASE.UNVERIFIED;
     else status = CASE.OK;
     checks.set(ck, { line, court, caseNo, citedDate: date ?? null, foundCourt: got?.court ?? null, foundDate: got?.date ?? null, status, source: got?.source ?? null });
   };
@@ -391,7 +396,7 @@ export async function checkCitations(text, { bodies = {}, fetchBody } = {}) {
 export function listCitedCases(text) {
   const seen = new Map();
   const add = (court, caseNo, date) => {
-    const k = `${courtKey(court)}|${caseNo}`;
+    const k = caseKey(court, caseNo, date);
     if (!seen.has(k)) seen.set(k, { court, caseNo, date });
   };
   for (const b of parseCitationBlocks(text)) {

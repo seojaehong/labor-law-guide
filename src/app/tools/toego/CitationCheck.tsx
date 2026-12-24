@@ -45,7 +45,7 @@ export default function CitationCheck({ text }: { text: string }) {
         // 설정이 없거나 한도를 넘었으면 남은 사건은 묻지 않는다
         if (problem === 'notConfigured' || problem === 'limited') break;
         const got = await fetchBody(c);
-        found[caseKey(c.court, c.caseNo)] = got.body;
+        found[caseKey(c.court, c.caseNo, c.date)] = got.body;
         problem = got.problem ?? problem;
       }
       setResult({ count: cases.length, r: await checkCitationsBrowser(text, found), problem });
@@ -76,7 +76,7 @@ export default function CitationCheck({ text }: { text: string }) {
             <h4 className="mb-1 mt-4 text-sm font-semibold">{CITE.casesHeading}</h4>
             <ul className="toego-hits">
               {r.caseChecks.map((c) => (
-                <li key={`${c.court}|${c.caseNo}`}>
+                <li key={caseKey(c.court, c.caseNo, c.citedDate)}>
                   <p className="text-sm">
                     {`${c.line}${CITE.lineLabel} · ${c.court} ${c.citedDate ?? ''} ${c.caseNo} — ${c.status}`}
                     {c.status === '선고일 다름' && c.foundDate ? ` (전문 ${c.foundDate})` : ''}
@@ -98,7 +98,7 @@ export default function CitationCheck({ text }: { text: string }) {
                         <span className="toego-piece">{`「${x.piece}」`}</span>
                       </div>
                       <p className="mt-1 text-xs" style={{ color: 'var(--grey-700)' }}>
-                        {`${x.line}${CITE.lineLabel} · ${x.court} ${x.caseNo}${x.ratio !== null && x.ratio < 1 ? ` · ${CITE.similarity} ${x.ratio}` : ''}`}
+                        {`${x.line}${CITE.lineLabel} · ${x.court} ${x.date ?? ''} ${x.caseNo}${x.ratio !== null && x.ratio < 1 ? ` · ${CITE.similarity} ${x.ratio}` : ''}`}
                       </p>
                       {x.near && x.verdict !== '일치' && <p className="mt-0.5 text-xs" style={{ color: 'var(--grey-700)' }}>{`전문: ${x.near}`}</p>}
                     </li>

@@ -116,6 +116,16 @@ describe('본문 인용 대조', () => {
     expect(JSON.stringify(r)).not.toMatch(/없는 판결|존재하지|검증 완료|적법/);
   });
 
+  it('동일 사건번호라도 다른 인용일은 각각 확인하고 붙여 넣은 글의 서지정보는 확인하지 않는다', async () => {
+    const doc = ['2099. 1. 9.', '2099. 1. 10.'].map(date => `“${BODY_1.split('\n')[1]}”라고 하였습니다(대법원 ${date} 선고 2099다1 판결).`).join('\n');
+    expect(listCitedCases(doc).map(c => c.date)).toEqual(['2099-01-09', '2099-01-10']);
+    const r = await checkCitations(doc, { fetchBody });
+    expect(r.caseChecks.map(c => c.status)).toEqual([CASE.OK, CASE.DATE_DIFF]);
+    const manual = await checkCitations(doc, { bodies: { '2099다1': BODY_1 } });
+    expect(manual.caseChecks.map(c => c.status)).toEqual([CASE.UNVERIFIED, CASE.UNVERIFIED]);
+    expect(manual.rows.every(row => row.verdict === VERDICT.SAME)).toBe(true);
+  });
+
   it('다른 법원 판결만 있으면 대조하지 않고 따로 알린다', async () => {
     const r = await checkCitations('근로자가 무단결근을 반복한 것은 근로계약상 의무를 저버린 것입니다(대전고등법원 2095. 2. 2. 선고 2094나9 판결).', {
       fetchBody: async () => ({ court: '청주지방법원', date: '2095-02-02', text: BODY_2, source: '법제처' }),
