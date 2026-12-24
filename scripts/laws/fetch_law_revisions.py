@@ -15,7 +15,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -133,7 +133,7 @@ def collect(name: str, since: str, aliases: list[str] = (), id_hint: str | None 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--since", default=(date.today() - timedelta(days=365)).strftime("%Y%m%d"))
+    ap.add_argument("--since", default=(datetime.now(timezone(timedelta(hours=9))).date() - timedelta(days=365)).strftime("%Y%m%d"))
     args = ap.parse_args()
 
     targets = json.loads(TARGETS.read_text(encoding="utf-8"))["laws"]
@@ -175,7 +175,7 @@ def main():
     out.sort(key=lambda r: (r["시행일"] or "", r["법령명"]), reverse=True)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps({
-        "generated": date.today().isoformat(),
+        "generated": datetime.now(timezone(timedelta(hours=9))).date().isoformat(),
         "since": args.since,
         "source": "법제처 국가법령정보 Open API target=eflaw",
         "unresolved": unresolved,
