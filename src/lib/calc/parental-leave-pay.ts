@@ -310,7 +310,6 @@ function calcMaternity(c: Ctx, base: ReturnType<typeof baseOf>): { blocks: PayBl
   const end = addDays(start, total - 1);
   const priority = input.priorityFirm as boolean;
   const caps = withOverride(MATERNITY_CAP_RULES, input.capOverride);
-  const lastKnown = [...caps].reverse().find((r) => r.cap !== null)!;
   // n번째 날(1부터)이 고용보험 지급일인가 — 우선지원 = 전 기간, 그 밖 = 유급 일수를 넘는 날(한도까지)
   const insured = (n: number) => !c.noInsurance && (priority || (n > paid && n <= paid + insuredLimit));
   const raised = new Set<string>();
@@ -333,11 +332,12 @@ function calcMaternity(c: Ctx, base: ReturnType<typeof baseOf>): { blocks: PayBl
       const rule = ruleAt(caps, r.from)!;
       capNotes.add(rule.source);
       if (rule.cap === null) {
-        if (base.used > (lastKnown.cap as number)) { unknown = true; unconfirmed.push(`${dot(r.from)}~${dot(r.to)} 고용보험 상한(${rule.source})`); continue; }
-        assumptions.push({ key: 'capUnconfirmed', value: lastKnown.cap as number, note: `${dot(r.from)}부터 적용할 상한 고시를 확인하지 못했습니다. 기준 통상임금(${won(base.used)})이 확인된 마지막 상한(${won(lastKnown.cap as number)}) 이하이고 상한은 지금까지 내려간 적이 없어 통상임금 전액으로 셌습니다.` });
+        unknown = true;
+        unconfirmed.push(`${dot(r.from)}~${dot(r.to)} 고용보험 상한(${rule.source})`);
+        continue;
       }
-      const m = rule.cap === null ? base.used : Math.min(base.used, rule.cap);
-      if (rule.cap !== null && base.used > rule.cap) capped = true;
+      const m = Math.min(base.used, rule.cap);
+      if (base.used > rule.cap) capped = true;
       const part = (m * r.days) / 30;
       exact += part;
       // 회사 유급일과 겹치는 고용보험분
@@ -388,13 +388,8 @@ function calcSpouse(c: Ctx, base: ReturnType<typeof baseOf>): { blocks: PayBlock
   let capped = false;
   if (priority && !c.noInsurance) {
     if (rule.cap === null) {
-      const last = [...caps].reverse().find((r) => r.cap !== null)!;
-      const lastCap = ((last.cap as number) * days) / SPOUSE_MAX_DAYS;
-      if (exactBase > lastCap) { insurance = null; unconfirmed.push(`${dot(start)} 시작 배우자 출산휴가 급여 상한(${rule.source})`); }
-      else {
-        insurance = floor10(exactBase);
-        assumptions.push({ key: 'capUnconfirmed', value: last.cap as number, note: `${dot(start)}에 적용할 상한 고시를 확인하지 못했습니다. 통상임금 해당액이 확인된 마지막 상한 이하라 전액으로 셌습니다.` });
-      }
+      insurance = null;
+      unconfirmed.push(`${dot(start)} 시작 배우자 출산휴가 급여 상한(${rule.source})`);
     } else {
       const capPart = (rule.cap * days) / SPOUSE_MAX_DAYS;
       capped = exactBase > capPart;
