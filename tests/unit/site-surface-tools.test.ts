@@ -1,0 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// 261224 마케팅 — 도구 화면 본문이 첫 HTML 의 <main> 안에 있어야 검색 수집기가 읽는다.
+describe('SiteSurface 의 Suspense 경계', () => {
+  const src = readFileSync('src/components/SiteSurface.tsx', 'utf8');
+  it('계산·점검 도구(/tools, /tools/*)는 경계 밖에 그린다', () => {
+    expect(src).toContain("pathname === '/tools'");
+    expect(src).toContain("pathname.startsWith('/tools/')");
+  });
+  it('판정례 목록과 사건 화면은 종전대로 경계 밖이다', () => {
+    expect(src).toContain("pathname === '/decisions'");
+    expect(src).toContain("pathname.startsWith('/cases/')");
+  });
+});

@@ -9,6 +9,12 @@ export default function SiteSurface({ children }: { children: React.ReactNode })
   // Keep hydration retries inside this boundary instead of reusing the surface's DOM cursor.
   // The server-rendered decisions collection must remain visible without JS.
   // A case lookup must finish before streaming to preserve its HTTP 404.
-  const content = (pathname === '/decisions' || pathname.startsWith('/cases/')) ? children : <Suspense fallback={null}>{children}</Suspense>;
+  // 261224 마케팅 — 계산·점검 도구(/tools, /tools/*)도 경계 밖에 둔다. 경계 안에 있으면 첫 HTML 의 <main> 은 비고
+  // 본문(제목·설명·계산 예시·질문 답)이 <div hidden> 에 들어갔다가 스크립트로 옮겨진다. 스크립트를 덜 돌리는 검색 수집기가
+  // 본문을 못 읽을 수 있어, 판정례 목록처럼 처음부터 <main> 안에 그린다. 문장은 바꾸지 않는다.
+  // 🔴 경계 밖 경로(/decisions·/cases/*·/tools·/tools/*)는 hydration 불일치가 화면 전체로 번진다.
+  //    렌더 중에 new Date()·Date.now()·localStorage·window 를 읽지 말고, 필요하면 useEffect 안에서 읽는다.
+  const outsideBoundary = pathname === '/decisions' || pathname.startsWith('/cases/') || pathname === '/tools' || pathname.startsWith('/tools/');
+  const content = outsideBoundary ? children : <Suspense fallback={null}>{children}</Suspense>;
   return <div className={privateView ? 'private-surface' : 'public-surface'} data-family={family}>{content}</div>;
 }
