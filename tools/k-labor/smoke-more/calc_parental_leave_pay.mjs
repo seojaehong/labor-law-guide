@@ -12,6 +12,10 @@ export default async function (callNew, check) {
   const u = await callNew(N, { kind: 'maternity', monthlyOrdinaryWage: 5_000_000, startDate: '2026-12-01', priorityFirm: true, birthType: 'single', insuredDays180: true });
   check(`parental 2027 상한 미확정(${u.headline?.[1]})`, u.ok && u.result?.totals?.insurance === null && u.result.unconfirmed.length > 0);
 
+  const e = await callNew(N, { kind: 'maternity', monthlyOrdinaryWage: 2_156_880, startDate: '2026-12-01', priorityFirm: true, birthType: 'single', insuredDays180: true, estimate2027: true });
+  check('parental 2027 참고 추정 분리', e.ok && e.result?.totals?.insurance === null && e.result?.scenario?.status === 'estimate'
+    && e.result.scenario.estimatedTotals.insurance === 6_470_640 && e.headline?.some((line) => line.includes('실제 지급액이 아닙니다') && line.includes('6,470,640원')));
+
   // 배우자 출산휴가 2026: 월 300만·15일 → 1,263,150
   const s = await callNew(N, { kind: 'spouse', monthlyOrdinaryWage: 3_000_000, startDate: '2026-03-02', priorityFirm: true, leaveDays: 15, insuredDays180: true });
   check(`parental 배우자 15일 1,263,150(${s.headline?.[1]})`, s.ok && s.result?.totals?.insurance === 1_263_150);
