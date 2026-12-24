@@ -27,6 +27,7 @@ import { getDecisionSourceLabel, resolveDecisionSourceContract, type DecisionSou
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import type { Metadata } from "next";
 import SubscribeForm from "@/components/SubscribeForm";
 import { SITE_URL, BRAND_NAME } from "@/lib/constants";
@@ -41,6 +42,10 @@ import { screenSourceRow } from "@/lib/source-self-scrape";
 
 // 검증 전문 — 주문·이유·서명까지 들어 있는지 대조해 적재한 행(제공처 bigcase·local·ilabor).
 const VERIFIED_PARSE_VERSION = "local-verified-v1";
+
+// 판결문 원문을 확보하지 못한 법원 판례(bc_)는 AI 정리를 내보이지 않고 「원문 미확보」 안내만 보이며 색인하지 않는다(2026-12-25).
+// 데이터는 지우지 않는다 — 원문 행이 들어오면 그 판례는 저절로 다시 보인다. 되돌리려면 환경변수 HIDE_COURT_WITHOUT_SOURCE=false.
+const hideCourtWithoutSource = () => process.env.HIDE_COURT_WITHOUT_SOURCE !== "false";
 
 function isVerifiedSourceRow(row: { parse_version?: unknown; completeness_flag?: unknown } | null | undefined): boolean {
   return Boolean(row) && row?.parse_version === VERIFIED_PARSE_VERSION && row?.completeness_flag === "full";
@@ -99,6 +104,19 @@ export async function generateMetadata({
   const keyIssue = typeof d.key_issue === "string" ? stripMd(d.key_issue).slice(0, 60) : "";
   // 법원 판례의 holding_summary 는 AI 정리다 — 검색 결과에 요지처럼 보이지 않게 설명문에 쓰지 않는다(요지는 원문만).
   const holding = !isCourtCase && typeof d.holding_summary === "string" ? stripMd(d.holding_summary).slice(0, 120) : "";
+
+  // 원문이 없는 법원 판례는 안내만 보이므로 색인하지 않는다(화면과 같은 원문 선택 규칙).
+  if (hideCourtWithoutSource() && isCourtCase && id.startsWith("bc_")) {
+    const source = await loadCourtSource(id);
+    if (!source.realFulltext && source.bodySections.length === 0) {
+      return publicMetadata({
+        title: `${caseNum ? `${caseNum} ` : ""}판결문 원문 미확보`.slice(0, 45),
+        description: "판결문 원문을 아직 확보하지 못한 판례입니다. 원문이 들어오면 이 주소에서 다시 보입니다.",
+        alternates: { canonical },
+        robots: { index: false, follow: true },
+      });
+    }
+  }
 
   // 본문이 비었거나 페이월/파싱실패 텍스트인 행은 색인시키지 않는다.
   // 이런 페이지가 대량으로 색인되면 사이트 전체 평가가 깎인다.
@@ -270,6 +288,87 @@ function renderLawgoSections(sections: LawgoSection[], fold?: ReasonFold | null)
     );
   });
 }
+
+/**
+ * 법원 판례(bc_) 원문 고르기 — 화면과 메타데이터(색인 여부)가 같은 규칙을 쓴다. 요청 하나에서 한 번만 읽는다.
+ */
+const loadCourtSource = cache(async (id: string): Promise<{ realFulltext: string; bodySections: LawgoSection[]; selectedVerified: boolean }> => {
+  // 진짜 원본 본문 — decision_source_documents에 BigCase 26,498건이 raw 1,000자+ 보유.
+  // nlrc_decisions의 holding_points는 AI 요약본이라 원본 노출 시 이걸 우선 사용.
+  const sourceColumns = "source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
+  const [{ data: sourceDocs }, { data: verifiedDocs }] = await Promise.all([
+    supabase
+      .from("decision_source_documents")
+      .select(sourceColumns)
+      .eq("internal_decision_id", id)
+      .eq("source_provider", "bigcase")
+      .order("coverage_ratio", { ascending: false })
+      .limit(5),
+    // 검증 전문은 bigcase 밖(local·ilabor)에도 있고 coverage 1.0 동률이 많다 — limit 5 경쟁에서 밀리지 않게 따로 가져온다.
+    // full 조건은 limit 앞에서 건다(뒤에서 거르면 partial 행이 limit 을 채워 full 행이 밀린다).
+    // 제공처가 여럿이면 coverage 가 모두 1.0 이라 순서가 정해지지 않는다 — 제공처 이름으로 고정한다.
+    supabase
+      .from("decision_source_documents")
+      .select(sourceColumns)
+      .eq("internal_decision_id", id)
+      .eq("parse_version", VERIFIED_PARSE_VERSION)
+      .eq("completeness_flag", "full")
+      .order("coverage_ratio", { ascending: false })
+      .order("source_provider", { ascending: true })
+      .limit(3),
+  ]);
+
+  // 검증 조회로 온 행 중 검증 조건을 다 갖춘 것만 쓴다 — 그 밖의 행은 종전 선택 규칙을 그대로 탄다.
+  // 우리 사이트를 긁어 원천처럼 저장한 행(recollect-v3, source_url = 우리 상세 페이지)은 버리고,
+  // 바깥 원천 본문 끝에 붙은 화면 글자는 걷는다 — 본문·이유 절·요지가 모두 이 docs 에서 나온다.
+  const docs = [...(verifiedDocs ?? []).filter(isVerifiedSourceRow), ...(sourceDocs ?? [])]
+    .map(screenSourceRow)
+    .filter((d): d is NonNullable<typeof d> => d !== null);
+  // 진짜 판결문 선택 — clean 1000자+ 또는 raw 1000자+ 중 페이월/PyRepr 거부.
+  // 우선순위: (1) Array.isArray(body_sections)인 row가 가장 깨끗 (dict는 ingestion 오류 흔적, 2,453건).
+  // (2) clean이 PyRepr 형식인 row(2,774건)는 다음 row로 폴백 — coverage_ratio 무시.
+  // (3) full_text_raw는 페이월/네비게이션 HTML 통째 저장 케이스가 많아 후순위.
+  let realFulltext = "";
+  let bodySections: LawgoSection[] = [];
+  let selectedVerified = false;
+
+  const listRowFirst = [...docs].sort((a, b) => {
+    const aVerified = isVerifiedSourceRow(a) ? 1 : 0;
+    const bVerified = isVerifiedSourceRow(b) ? 1 : 0;
+    if (aVerified !== bVerified) return bVerified - aVerified;
+    const aIsList = validSourceSections(a.body_sections).length > 0 ? 1 : 0;
+    const bIsList = validSourceSections(b.body_sections).length > 0 ? 1 : 0;
+    if (aIsList !== bIsList) return bIsList - aIsList;
+    const aCov = typeof a.coverage_ratio === "number" ? a.coverage_ratio : 0;
+    const bCov = typeof b.coverage_ratio === "number" ? b.coverage_ratio : 0;
+    return bCov - aCov;
+  });
+
+  for (const d of listRowFirst) {
+    const clean = typeof d.full_text_clean === "string" ? d.full_text_clean.trim() : "";
+    const verified = isVerifiedSourceRow(d);
+    // 검증 전문은 짧은 판결(심리불속행 기각 등)도 전문이다 — 1,000자 하한을 두지 않는다.
+    if (clean.length >= (verified ? 1 : 1000) && !isPaywallText(clean) && !isPyReprText(clean)) {
+      realFulltext = clean;
+      const sections = validSourceSections(d.body_sections);
+      if (sections.length > 0) bodySections = sections;
+      selectedVerified = verified;
+      break;
+    }
+  }
+  if (!realFulltext) {
+    for (const d of listRowFirst) {
+      const raw = typeof d.full_text_raw === "string" ? d.full_text_raw.trim() : "";
+      if (raw.length >= 1000 && !isPaywallText(raw) && !isPyReprText(raw)) {
+        realFulltext = raw;
+        const sections = validSourceSections(d.body_sections);
+        if (sections.length > 0) bodySections = sections;
+        break;
+      }
+    }
+  }
+  return { realFulltext, bodySections, selectedVerified };
+});
 
 export default async function DecisionPage({
   params,
@@ -520,81 +619,42 @@ export default async function DecisionPage({
       return <div className="p-8">판결을 찾을 수 없습니다.</div>;
     }
 
-    // 진짜 원본 본문 — decision_source_documents에 BigCase 26,498건이 raw 1,000자+ 보유.
-    // nlrc_decisions의 holding_points는 AI 요약본이라 원본 노출 시 이걸 우선 사용.
-    const sourceColumns = "source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
-    const [{ data: sourceDocs }, { data: verifiedDocs }] = await Promise.all([
-      supabase
-        .from("decision_source_documents")
-        .select(sourceColumns)
-        .eq("internal_decision_id", id)
-        .eq("source_provider", "bigcase")
-        .order("coverage_ratio", { ascending: false })
-        .limit(5),
-      // 검증 전문은 bigcase 밖(local·ilabor)에도 있고 coverage 1.0 동률이 많다 — limit 5 경쟁에서 밀리지 않게 따로 가져온다.
-      // full 조건은 limit 앞에서 건다(뒤에서 거르면 partial 행이 limit 을 채워 full 행이 밀린다).
-      // 제공처가 여럿이면 coverage 가 모두 1.0 이라 순서가 정해지지 않는다 — 제공처 이름으로 고정한다.
-      supabase
-        .from("decision_source_documents")
-        .select(sourceColumns)
-        .eq("internal_decision_id", id)
-        .eq("parse_version", VERIFIED_PARSE_VERSION)
-        .eq("completeness_flag", "full")
-        .order("coverage_ratio", { ascending: false })
-        .order("source_provider", { ascending: true })
-        .limit(3),
-    ]);
-
-    // 검증 조회로 온 행 중 검증 조건을 다 갖춘 것만 쓴다 — 그 밖의 행은 종전 선택 규칙을 그대로 탄다.
-    // 우리 사이트를 긁어 원천처럼 저장한 행(recollect-v3, source_url = 우리 상세 페이지)은 버리고,
-    // 바깥 원천 본문 끝에 붙은 화면 글자는 걷는다 — 본문·이유 절·요지가 모두 이 docs 에서 나온다.
-    const docs = [...(verifiedDocs ?? []).filter(isVerifiedSourceRow), ...(sourceDocs ?? [])]
-      .map(screenSourceRow)
-      .filter((d): d is NonNullable<typeof d> => d !== null);
-    // 진짜 판결문 선택 — clean 1000자+ 또는 raw 1000자+ 중 페이월/PyRepr 거부.
-    // 우선순위: (1) Array.isArray(body_sections)인 row가 가장 깨끗 (dict는 ingestion 오류 흔적, 2,453건).
-    // (2) clean이 PyRepr 형식인 row(2,774건)는 다음 row로 폴백 — coverage_ratio 무시.
-    // (3) full_text_raw는 페이월/네비게이션 HTML 통째 저장 케이스가 많아 후순위.
-    let realFulltext = "";
-    let bodySections: LawgoSection[] = [];
-    let selectedVerified = false;
-
-    const listRowFirst = [...docs].sort((a, b) => {
-      const aVerified = isVerifiedSourceRow(a) ? 1 : 0;
-      const bVerified = isVerifiedSourceRow(b) ? 1 : 0;
-      if (aVerified !== bVerified) return bVerified - aVerified;
-      const aIsList = validSourceSections(a.body_sections).length > 0 ? 1 : 0;
-      const bIsList = validSourceSections(b.body_sections).length > 0 ? 1 : 0;
-      if (aIsList !== bIsList) return bIsList - aIsList;
-      const aCov = typeof a.coverage_ratio === "number" ? a.coverage_ratio : 0;
-      const bCov = typeof b.coverage_ratio === "number" ? b.coverage_ratio : 0;
-      return bCov - aCov;
-    });
-
-    for (const d of listRowFirst) {
-      const clean = typeof d.full_text_clean === "string" ? d.full_text_clean.trim() : "";
-      const verified = isVerifiedSourceRow(d);
-      // 검증 전문은 짧은 판결(심리불속행 기각 등)도 전문이다 — 1,000자 하한을 두지 않는다.
-      if (clean.length >= (verified ? 1 : 1000) && !isPaywallText(clean) && !isPyReprText(clean)) {
-        realFulltext = clean;
-        const sections = validSourceSections(d.body_sections);
-        if (sections.length > 0) bodySections = sections;
-        selectedVerified = verified;
-        break;
-      }
-    }
-    if (!realFulltext) {
-      for (const d of listRowFirst) {
-        const raw = typeof d.full_text_raw === "string" ? d.full_text_raw.trim() : "";
-        if (raw.length >= 1000 && !isPaywallText(raw) && !isPyReprText(raw)) {
-          realFulltext = raw;
-          const sections = validSourceSections(d.body_sections);
-          if (sections.length > 0) bodySections = sections;
-          break;
-        }
-      }
-    }
+    const { realFulltext, bodySections, selectedVerified } = await loadCourtSource(id);
     const hasRealFulltext = realFulltext.length > 0 || bodySections.length > 0;
+
+    if (hideCourtWithoutSource() && !hasRealFulltext) {
+      return (
+        <main className="min-h-screen bg-background">
+          <div className="layout-reading">
+            <Link href="/decisions" className="text-sm text-muted-foreground hover:text-primary mb-4 inline-block">
+              &larr; 검색으로
+            </Link>
+            <h1 className="t-h2 mb-2" style={{ color: 'var(--color-text-primary)' }}>{c.title}</h1>
+            <p className="text-sm text-muted-foreground mb-6">
+              {c.court} | {decisionDate(c.decision_date) || '날짜 미확인'}
+              {c.case_number ? ` | ${c.case_number}` : ""}
+            </p>
+            <Card className="p-5 mb-6 bg-muted/30">
+              <h2 className="font-semibold mb-2">판결문 원문을 아직 확보하지 못했습니다</h2>
+              <p className="text-sm text-muted-foreground">
+                이 판례는 판결문 원문을 확보하지 못해 내용을 내렸습니다. 원문이 들어오면 이 주소에서 다시 볼 수 있습니다.
+              </p>
+              <p className="mt-3 text-sm">
+                <OfficialSourceLink urls={[c.original_url, c.url]} />
+              </p>
+            </Card>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Link href="/decisions?type=court" className="inline-flex items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted">
+                다른 법원 판례 찾기
+              </Link>
+              <Link href="/ai" className="inline-flex items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted">
+                근거 자료 찾기
+              </Link>
+            </div>
+          </div>
+        </main>
+      );
+    }
 
     const holdingPointsText = typeof c.holding_points === "string" ? c.holding_points.trim() : "";
     const summaryText = typeof c.summary === "string" ? c.summary.trim() : "";

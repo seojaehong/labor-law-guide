@@ -40,6 +40,8 @@ vi.mock('@/lib/supabase', () => ({
 vi.mock('@/components/SubscribeForm', () => ({ default: () => null }));
 
 import DecisionPage from '@/app/decisions/[id]/page';
+// 원문 없는 법원 판례 숨김(HIDE_COURT_WITHOUT_SOURCE)을 끈 채로 종전 화면을 본다 — 숨김은 decision-verified-source 의 별도 시험이 본다.
+process.env.HIDE_COURT_WITHOUT_SOURCE = 'false';
 import MarkdownSnippet from '@/components/decision-detail/MarkdownSnippet';
 
 const sourceUrl = 'https://example.invalid/judgment?case=synthetic&section=legal';

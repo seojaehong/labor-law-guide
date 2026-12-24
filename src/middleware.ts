@@ -60,6 +60,13 @@ function isUnknownCategoryPath(pathname: string): boolean {
   return !isBlogCategory(value)
 }
 
+// 법원 판례(/decisions/bc_…)에는 X-Robots-Tag: all 을 붙이지 않는다(2026-12-25).
+// 원문이 없는 판례는 페이지가 메타 noindex 를 내는데, 같은 응답에 all 이 붙으면 신호가 엇갈려 보인다.
+// all 은 기본값과 같아서 빼도 원문 있는 판례의 색인에는 영향이 없다. 원문 여부는 DB 를 봐야 알 수 있어 여기서 가리지 않는다.
+function allowAllRobotsHeader(pathname: string): boolean {
+  return !pathname.startsWith('/decisions/bc_')
+}
+
 export function middleware(request: NextRequest) {
   // Cloudflare 가 앞단에 있으므로 nextUrl.host 가 아니라 Host 헤더를 본다.
   const host = (request.headers.get('host') || '').toLowerCase().split(':')[0]
@@ -137,13 +144,13 @@ export function middleware(request: NextRequest) {
     response.headers.set('Vary', 'Accept')
     response.headers.set('X-Markdown-Available', 'true')
     response.headers.set('Content-Signal', 'ai-train=yes, search=yes, ai-input=yes')
-    response.headers.set('X-Robots-Tag', 'all')
+    if (allowAllRobotsHeader(pathname)) response.headers.set('X-Robots-Tag', 'all')
     return response
   }
 
   const response = NextResponse.next()
   response.headers.set('Content-Signal', 'ai-train=yes, search=yes, ai-input=yes')
-  response.headers.set('X-Robots-Tag', 'all')
+  if (allowAllRobotsHeader(pathname)) response.headers.set('X-Robots-Tag', 'all')
   response.headers.set('Vary', 'Accept')
   return response
 }
