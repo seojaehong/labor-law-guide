@@ -7,7 +7,7 @@ import { LEAVE_PAY_FAQ } from '@/content/tool-faq';
 import LeavePayClient from './LeavePayClient';
 
 export const metadata: Metadata = publicMetadata({
-  title: '연차수당 계산기 | 미사용 연차 × 1일 통상임금 | 일의 무늬',
+  title: '연차수당 계산기 | 남은 연차 수당 바로 계산 | 일의 무늬',
   description:
     '남은 연차 일수와 임금을 넣으면 미사용 연차수당을 계산합니다. 1일 통상임금 = 시간급 × 1일 소정근로시간, 퇴직 시 입사일 기준 발생 누계, 단시간 근로자는 남은 시간 × 시간급(근로기준법 제60조, 시행령 제6조).',
   keywords: ['연차수당 계산기', '미사용 연차수당', '퇴직 연차수당', '연차수당 통상임금', '단시간 근로자 연차수당'],
