@@ -412,6 +412,20 @@ export default function ContractCheckClient() {
               onChange={(v) => patch({ fivePlus: v })}
             />
           </Field>
+          <Field
+            label="근로자가 만 18세 미만입니까?"
+            hint="만 18세 미만이면 근로시간 한도·야간근로 제한·친권자 동의서 같은 연소자 특칙을 함께 확인합니다."
+          >
+            <Choice
+              options={[
+                { value: 'no', label: '만 18세 이상' },
+                { value: 'yes', label: '만 18세 미만' },
+                { value: '', label: '모름·건너뛰기' },
+              ]}
+              value={form.minor}
+              onChange={(v) => patch({ minor: v })}
+            />
+          </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field missing={miss('startDate')} label="계약 시작일">
               <TextInput

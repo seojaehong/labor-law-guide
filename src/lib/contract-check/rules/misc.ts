@@ -6,9 +6,11 @@
 // INCLUSIVE-WAGE: inclusive_wage=true → risk (고정 스케줄이면 산정 가능)
 // MINWAGE-PROBATION: 감액 후 임금을 최저임금과 같은 계산으로 보므로(261124 P1) 규칙 본문은 wage.ts 에 있다. 결과 순서를 지키려고
 //   engine 이 runMiscRules 에 넘겨 이 자리(연소자 앞)에서 돈다 — 규칙 파일끼리 import 하지 않는다
-// MINOR-WORKER: is_minor=true → risk, 아니면 ok
+// MINOR-WORKER: is_minor=true → risk, false → ok. null 이면 생년월일과 계약 시작일(없으면 입사일)로 만 나이를 세어 판정하고,
+//   그것도 없으면 needs_data — 미상을 「연소자 아님」으로 확정하지 않는다(#428 1번)
 
 import type { Contract, Finding } from '../types';
+import { minorStatus } from '../minor';
 import { makeFinding, type RuleFn } from './index';
 
 export const RETROACTIVE_LIMIT_DAYS = 30;
@@ -53,14 +55,18 @@ export const ruleInclusiveWage: RuleFn = (contract) => {
 };
 
 export const ruleMinorWorker: RuleFn = (contract) => {
-  if (contract.employee?.is_minor) {
+  const { minor, age } = minorStatus(contract);
+  if (minor === true) {
     return makeFinding(
       'MINOR-WORKER',
       'risk',
-      '연소자 — 근로시간 상한·야간근로 제한·친권자 동의서·가족관계증명 비치 특칙 점검 필요',
+      `연소자${age != null ? `(생년월일 기준 계약 시작 때 만 ${age}세)` : ''} — 근로시간 상한·야간근로 제한·친권자 동의서·가족관계증명 비치 특칙 점검 필요`,
     );
   }
-  return makeFinding('MINOR-WORKER', 'ok', '연소자 아님');
+  if (minor === false) {
+    return makeFinding('MINOR-WORKER', 'ok', age != null ? `연소자 아님(생년월일 기준 계약 시작 때 만 ${age}세)` : '연소자 아님');
+  }
+  return makeFinding('MINOR-WORKER', 'needs_data', '연소자 여부 미기재 — 만 18세 미만이면 근로시간·야간근로 제한·친권자 동의서 특칙 확인 필요');
 };
 
 /** 기타 규칙 실행. minwageProbation = wage.ts 의 ruleMinwageProbation(engine 이 넘긴다) */

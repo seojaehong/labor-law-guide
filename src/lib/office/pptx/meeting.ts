@@ -15,6 +15,7 @@ import { drawB1, type Kpi } from './design/parts';
 import { LINE_H, wrapLines } from './design/b3-geometry';
 import { calloutHeight, checkCallout, drawCallout, drawPlannedList, listPages, pagedTitle, pickLayout, placeImage, placeImageIn, planListPages, recordChecks, statusTone, type CalloutPart, type Kit, type Page } from './design/deck';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
+import { writeDeck } from './shape-ids';
 import { photoAlt, photoCaption, photoImage, readDeckPhotos, type DeckPhoto, type ReadyPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteCheck, type SiteHazard, type SiteShot } from './site-photos';
 
@@ -1014,10 +1015,10 @@ export async function makeMeetingPptx(
 
   const carryOver = pre ? undefined : buildFinal();
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
+  const out = await writeDeck(pptx);
   return {
     ok: true,
-    bytes: new Uint8Array(out as ArrayBuffer),
+    bytes: out,
     slides,
     overflowEstimates: overflow,
     ...(pre ? { changes } : { carryOver }),
@@ -1865,8 +1866,8 @@ async function makeMeetingDesign(
     );
   }
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, overflowEstimates: overflow, ...(pre ? { changes } : { carryOver }), warnings };
+  const out = await writeDeck(pptx);
+  return { ok: true, bytes: out, slides, overflowEstimates: overflow, ...(pre ? { changes } : { carryOver }), warnings };
 }
 
 /** 값이 undefined 인 키를 뺀다(이월 목록을 prior[] 입력으로 깔끔하게) */
