@@ -70,6 +70,8 @@ export interface ListCell {
   text: string;
   /** Source entries for a combined measures cell, before adding separators. */
   measures?: readonly string[];
+  /** Prefix the identifying cell of each additional row of a merged group. */
+  continuation?: string;
   color?: DesignColorKey;
   bold?: boolean;
 }
@@ -272,25 +274,26 @@ export function fitKeepCols(d: DeckDesign, s: DesignScale, spec: ListSpec, rows:
   return { spec: { ...spec, cols: spec.cols.map((col, i) => ({ ...col, ratio: out[i] })) }, short };
 }
 
+const graphemes = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+
 /** 글을 앞에서부터 perLine 글자 줄 maxLines 줄에 드는 만큼 — 띄어쓰기·줄바꿈 경계에서(낱말 하나가 한 줄보다 길면 글자 경계) */
-export function takeLines(text: string, perLine: number, maxLines: number): [string, string] {
+export function takeLines(text: string, perLine: number, maxLines: number, prefix = ''): [string, string] {
   const parts = text.split(/(\s+)/);
   let head = '';
   for (let i = 0; i < parts.length; i++) {
     const cand = head + parts[i];
-    if (wrapLines(cand.trimEnd(), perLine) <= maxLines) {
+    if (wrapLines(prefix + cand.trimEnd(), perLine) <= maxLines) {
       head = cand;
       continue;
     }
     if (!head.trim()) {
       // 낱말 하나가 칸보다 길다 — 글자 경계에서
       let cut = '';
-      for (const ch of parts[i]) {
-        if (wrapLines(cut + ch, perLine) > maxLines) break;
-        cut += ch;
+      for (const { segment } of graphemes.segment(cand)) {
+        if (cut && wrapLines(prefix + cut + segment, perLine) > maxLines) break;
+        cut += segment;
       }
-      cut = cut || [...parts[i]][0];
-      return [cut, parts[i].slice(cut.length) + parts.slice(i + 1).join('')];
+      return [cut, text.slice(cut.length)];
     }
     return [head.trimEnd(), parts.slice(i).join('').trimStart()];
   }
@@ -299,8 +302,11 @@ export function takeLines(text: string, perLine: number, maxLines: number): [str
 
 /** 경고·오류 글에 싣는 행 id — 앞 20자까지(재해 유형처럼 입력 글이 id 인 목록에서 경고가 입력만큼 길어지지 않게) */
 export function shortId(id: string): string {
-  const cs = [...String(id)];
-  return cs.length > 20 ? `${cs.slice(0, 20).join('')}…` : String(id);
+  let count = 0;
+  for (const { index } of graphemes.segment(String(id))) {
+    if (count++ === 20) return String(id).slice(0, index) + '…';
+  }
+  return String(id);
 }
 
 /** 한 행을 나눠 싣는 최대 행 수 */
@@ -310,6 +316,17 @@ const CARRY_MARK = '(이어서)';
 /** 덱 작업량 상한에 닿음 — 일부만 싣지 않고 멈춘다. 라이브러리 입구(office/index.ts)가 WORKLOAD_TOO_LARGE 로 돌려준다 */
 export class DeckWorkloadError extends Error {
   readonly code = 'WORKLOAD_TOO_LARGE' as const;
+}
+
+// One counter per deck. Count final data rows, never headers, signatures or layout probes.
+export function tableRowBudget() {
+  let total = 0;
+  return (code: string, rows: number) => {
+    total += rows;
+    if (total > MAX_SPLIT_ROWS) {
+      throw new DeckWorkloadError(`${code}: 덱의 표 본문이 총 ${MAX_SPLIT_ROWS}행을 넘어 생성을 중단했습니다.`);
+    }
+  };
 }
 
 /** Split cells to a common line budget, preserving the row identity in both table renderers. */
@@ -326,9 +343,10 @@ export function splitRowAtLines(spec: ListSpec, row: ListRow, per: number[], max
           return { ...c, text: takeLines(label, per[i], maxLines)[1] ? CARRY_MARK : label };
         }
       }
-      const [text, remaining] = takeLines(rest[i], per[i], maxLines);
+      const prefix = out.length && c.continuation ? c.continuation + (rest[i] ? ' ' : '') : '';
+      const [text, remaining] = takeLines(rest[i], per[i], maxLines, prefix);
       rest[i] = remaining;
-      return { ...c, text };
+      return { ...c, text: prefix + text };
     });
     out.push({ id: row.id, cells });
   } while (rest.some(Boolean));
@@ -351,7 +369,10 @@ export function splitTallRow(d: DeckDesign, s: DesignScale, spec: ListSpec, row:
     const groups = measureGroups(cell.measures!, ' / ', text => listLayout(d, s, spec, [withText(text)]).total <= roomPx);
     const parts: ListRow[] = [];
     for (const text of groups) {
-      parts.push(...splitTallRow(d, s, spec, withText(text), roomPx));
+      const group = withText(text);
+      if (parts.length) group.cells = group.cells.map(c =>
+        c.continuation ? { ...c, text: c.continuation + ' ' + c.text } : c);
+      parts.push(...splitTallRow(d, s, spec, group, roomPx));
       if (parts.length > MAX_SPLIT_ROWS) throw new DeckWorkloadError(`${spec.code}(${d.id}): ${shortId(row.id)} 대책이 ${MAX_SPLIT_ROWS}행을 넘어 생성을 중단했습니다.`);
     }
     return parts;

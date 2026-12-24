@@ -8,7 +8,7 @@ import { drawList, drawListEmpty, fitKeepCols, listCapacity, listFamily, planLis
 import { capacityOf, textUnits } from '../text-units';
 import type { OverflowEstimate } from '../meeting';
 import { iconLabel, iconPngData, isDeckIconName, type DeckIconName } from './icons';
-import { isReadPhoto, readPhoto, type PhotoMime, type PhotoOrientation } from '../photo';
+import { cleanXmlText, isReadPhoto, readPhoto, type PhotoMime, type PhotoOrientation } from '../photo';
 
 export interface Kit {
   pptx: DeckPptx;
@@ -59,6 +59,7 @@ export interface ListPagesArgs {
   warnings: string[];
   /** 장마다 목록 시작을 본문 위에서 이만큼 내린다(px) — 목록 위에 다른 부품이 있을 때 */
   offsetPx?: number;
+  countRows?: (code: string, rows: number) => void;
 }
 
 /**
@@ -75,6 +76,7 @@ export function listPages(a: ListPagesArgs): Page[] {
   // 한 행만으로 본문 높이를 넘는 행 — 낱말 경계에서 이어지는 행으로 나눠 다음 장에(글은 그대로, 이으면 원문)
   const rows = a.rows.flatMap((r) => {
     const parts = splitTallRow(kit.d, kit.s, spec, r, room);
+    a.countRows?.(code, parts.length);
     if (parts.length > 1) a.warnings.push(`${code}(${kit.d.id}): ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${parts.length}행으로 나눠 이어지는 장에 실었다`);
     return parts;
   });
@@ -189,8 +191,6 @@ const ORIENT: Record<PhotoOrientation, { rotate: number; flipH: boolean; flipV: 
 };
 /** 도형 이름(img:<name>) 꼴 — 입력 글이 이름으로 새지 않게 영문 소문자·숫자·- 만 */
 const IMAGE_NAME = /^[a-z0-9-]{1,40}$/;
-// XML 1.0 에 쓸 수 없는 글자(제어 글자 · U+FFFE·U+FFFF · 짝 없는 대리 글자) — 그대로 실으면 장 XML 이 깨져 파일이 안 열린다
-const XML_BAD = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
 
 /**
  * 대체 텍스트 정리 — XML 에 못 쓰는 글자는 지우고, 줄바꿈·탭은 빈칸 하나로 바꾼다.
@@ -198,7 +198,7 @@ const XML_BAD = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/g
  * 정리하고 빈 칸이면 TypeError.
  */
 function cleanAlt(alt: unknown, what: string): string {
-  const a = typeof alt === 'string' ? alt.replace(XML_BAD, '').replace(/\r\n?|[\n\t]/g, ' ') : '';
+  const a = cleanXmlText(alt).replace(/\r\n?|[\n\t]/g, ' ');
   if (!a.trim()) throw new TypeError(`${what} 대체 텍스트(alt)는 빈 칸 아닌 글자여야 한다`);
   return a;
 }

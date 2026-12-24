@@ -597,9 +597,13 @@ export const PHOTOS_MAX = 200;
 // XML 1.0 에 쓸 수 없는 글자(제어 글자 · U+FFFE·U+FFFF · 짝 없는 대리 글자)
 const XML_BAD = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
 
+export function cleanXmlText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(XML_BAD, '') : '';
+}
+
 /** caption 정리 — 줄바꿈·탭은 빈칸, XML 에 못 쓰는 글자는 지운다. 남는 글이 없으면 빈 글(= caption 없음) */
 export function photoCaption(p: { caption?: unknown }): string {
-  return typeof p.caption === 'string' ? p.caption.replace(XML_BAD, '').replace(/\r\n?|[\n\t]/g, ' ').trim() : '';
+  return cleanXmlText(p.caption).replace(/\r\n?|[\n\t]/g, ' ').trim();
 }
 
 /** 그릴 그림 — 검사를 지난 사진(ReadyPhoto)은 정리한 그림 그대로, 아니면 mime 이 없을 때 바이트로 판정 */

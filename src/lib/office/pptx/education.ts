@@ -3,20 +3,22 @@
 //   제1호 가목(근로자 정기교육)·다목(채용 시 교육 및 작업내용 변경 시 교육) 「위험성 평가에 관한 사항」 · 고시 제17조②.
 // 문장은 입력 원문 그대로(지어 쓰지 않음). 사례는 입력이 준 것만, 출처를 장에 적는다. 서명부는 빈칸. fs·네트워크 없음.
 import PptxGenJS from 'pptxgenjs';
+import JSZip from 'jszip';
 import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
-import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
+import { DESIGN_IDS, designScale, designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
 import { scalePages } from './design/special';
 import { isConclusionDesign } from './design/conclusion';
 import { drawB1, type Kpi } from './design/parts';
 import { koSlide } from './design/lang';
-import { drawSign, type ListRow, type ListSpec } from './design/lists';
+import { drawSign, shortId, splitTallRow, tableRowBudget, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pagedTitle, pickLayout, recordChecks, roomPxOf, type Kit, type Page } from './design/deck';
-import { LINE_H, measureGroups, nativeTableLayout, wrapLines } from './design/b3-geometry';
-import { PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
+import { LINE_H, measureGroups, wrapLines } from './design/b3-geometry';
+import { CONTINUED, nativeTableLayout } from './design/native-table';
+import { cleanXmlText, PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteShot } from './site-photos';
 
 export const EDUCATION_TEMPLATE_VERSION = 'education-v0';
@@ -43,7 +45,8 @@ export interface EducationSnapshot {
   educationDate: string;
   course: EducationCourse;
   cycle?: string;
-  hazards: TbmHazard[];
+  /** process(선택) = 이 위험이 나오는 작업 이름 — E3 에서 같은 위험을 한 행으로 묶을 때 그 행에 함께 적는다. 글자가 아니면 적지 않는다 */
+  hazards: (TbmHazard & { process?: string })[];
   cases?: EducationCase[];
   quiz?: EducationQuiz[];
   /**
@@ -116,6 +119,37 @@ function educationSite(s: EducationSnapshot, shown: TbmHazard[], warnings: strin
 }
 const SITE_LEAD = '꼭 알아야 할 위험의 현장 사진';
 
+/** E3 한 행 — h = 표에 적는 위험(묶음의 첫 건), ids = 묶인 위험요인 id, note = 위험 칸에 덧붙이는 줄(없으면 빈 글) */
+interface LessonRow {
+  h: TbmHazard;
+  ids: string[];
+  note: string;
+}
+/**
+ * E3 에 실을 행 — 작업만 다르고 같은 위험(상황·원인)이며 표에 적는 값(허용 여부·재해 유형·대책)까지 같은 위험요인은 한 행으로 묶는다.
+ * 묶기는 표를 그리는 자리에서만 한다: 고르기(topN)·요약·사진·척도 장은 원래 위험요인 그대로다. 대책은 원문 배열 그대로 비교하고 나머지 글은 NFC·공백을 정리한다.
+ * 작업 이름(process)은 글자일 때만, 겹치지 않게 모두 적는다. 표에 적는 값이 하나라도 다르면 묶지 않는다(행마다 제 작업 이름)
+ */
+function lessonRows(shown: TbmHazard[], warnings: string[]): LessonRow[] {
+  const norm = (v: unknown) => (typeof v === 'string' ? v.normalize('NFC').trim().replace(/\s+/g, ' ') : '');
+  const groups = new Map<string, { h: TbmHazard; ids: string[]; tasks: string[] }>();
+  for (const h of shown) {
+    const key = JSON.stringify([norm(h.situation), norm(h.cause), h.acceptability ?? '', norm(h.consequence), h.measures]);
+    const g = groups.get(key) ?? { h, ids: [], tasks: [] };
+    groups.set(key, g);
+    g.ids.push(h.id);
+    const task = norm(cleanXmlText((h as { process?: unknown }).process));
+    if (task && !g.tasks.includes(task)) g.tasks.push(task);
+  }
+  return [...groups.values()].map(({ h, ids, tasks }) => {
+    if (ids.length > 1) warnings.push(`E3: 같은 위험 ${ids.length}건(${ids.map(shortId).join('·')})을 한 행으로 묶었다${tasks.length ? ` — 작업 ${tasks.length}개를 함께 적었다` : ''}`);
+    // 작업 이름 수가 묶인 건수보다 적으면(이름이 없거나 같은 이름) 건수도 적는다 — 「N건」 안내와 행 수가 어긋나 보이지 않게
+    const parts = [tasks.length ? `작업: ${tasks.join(' · ')}` : '', ids.length > 1 && tasks.length < ids.length ? `같은 위험 ${ids.length}건` : ''].filter(Boolean);
+    return { h, ids, note: parts.join(' · ') };
+  });
+}
+const withNote = (text: string, note: string) => (note ? `${text}\n${note}` : text);
+
 /** photoErrors = 사진 목록 읽기(readDeckPhotos)의 오류 — 사진은 make 에서 한 번만 읽는다 */
 function validate(s: unknown, opts: EducationOptions, photoErrors: readonly string[]): string[] {
   const e: string[] = deckOptErrors(opts);
@@ -175,6 +209,119 @@ export function summarize(hazards: TbmHazard[]): EducationSummary {
   return { total: hazards.length, unacceptable: count('unacceptable'), conditional: count('conditional'), acceptable: count('acceptable'), unknown: count(undefined), byConsequence };
 }
 
+// A single acceptance rule even when a different design or the default aspect
+// ratio changes line capacity. Compare complete plans, never sum alternatives.
+function lessonPlan(shown: TbmHazard[], lead: boolean, opts: EducationOptions, warnings: string[]) {
+  const groupsForTable = lessonRows(shown, warnings);
+  const nativeWarnings: string[] = [];
+  const W = opts.layout === '16:9' ? 13.33 : 11.69;
+  const H = opts.layout === '16:9' ? 7.5 : 8.27;
+  const BODY = T.typeScale.body + 2;
+  const countRows = tableRowBudget();
+  const tone = (a?: string): 'negative' | 'caution' | 'positive' | 'ink2' => (a === 'unacceptable' ? 'negative' : a === 'conditional' ? 'caution' : a === 'acceptable' ? 'positive' : 'ink2');
+  const spec: ListSpec = {
+    code: 'E3',
+    cols: [
+      { key: 'acceptability', caption: '허용 여부', ratio: 1.1, status: true },
+      { key: 'situation', caption: '위험', ratio: 3.6, dot: true },
+      { key: 'consequence', caption: '재해 유형', ratio: 1.2 },
+      { key: 'measures', caption: '대책', ratio: 3.6 },
+    ],
+  };
+  const listRows: ListRow[] = groupsForTable.map(({ h, note, ids }) => ({
+    id: h.id,
+    cells: [
+      { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', bold: true, color: tone(h.acceptability) },
+      { text: withNote(h.situation, note), bold: true, continuation: ids.length > 1 ? CONTINUED : undefined },
+      { text: h.consequence || '-' },
+      { text: h.measures.length ? h.measures.join(' / ') : '-', measures: h.measures },
+    ],
+  }));
+  const widths = () => {
+    const sum = spec.cols.reduce((n, c) => n + c.ratio, 0);
+    return spec.cols.map(c => (c.ratio / sum) * (W - 0.9));
+  };
+  const accColor = (a?: string) => (a === 'unacceptable' ? T.colors.negative : a === 'conditional' ? T.colors.caution : a === 'acceptable' ? T.colors.positive : T.colors.muted);
+  const tableTop = 1.6;
+  const margin = [4, 6, 4, 6];
+  const header = spec.cols.map(c => ({ text: c.caption }));
+  const native = () => nativeTableLayout(header, widths(), BODY, H - 0.6 - tableTop, margin, countRows);
+  let layout = native();
+  // For a type longer than a full page, use vacant measure width instead
+  // of multiplying rows in the narrowest column. Keep ordinary widths intact.
+  if (listRows.some(r => !layout.fits(2, r.cells[2].text)) && listRows.every(r => layout.fits(2, r.cells[3].text))) {
+    [spec.cols[2].ratio, spec.cols[3].ratio] = [spec.cols[3].ratio, spec.cols[2].ratio];
+    layout = native();
+  }
+  const w = widths();
+  const rows = groupsForTable.flatMap(({ h, note, ids }) => {
+    const groups = measureGroups(h.measures, ' / ', text => layout.fits(3, text));
+    return groups.map((text, group) => ({
+      id: h.id,
+      cells: [
+        { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
+        { text: (group && ids.length > 1 ? CONTINUED + ' ' : '') + withNote(h.situation, note) },
+        { text: h.consequence || '-', options: { align: 'center' } },
+        { text: h.measures.length ? text : '-' },
+      ],
+    }));
+  });
+  const split = { carry: 1, context: 'E3', idOf: (r: { id: string }) => r.id, onSplit: (r: { id: string }, n: number) => void nativeWarnings.push(`E3: ${shortId(r.id)} 한 행의 글이 본문 높이를 넘어 ${n}행으로 나눠 이어지는 장에 실었다(원문 그대로)`) };
+  const pages = layout.pages(rows, Infinity, split);
+  if (!opts.design) warnings.push(...nativeWarnings);
+  const scale = opts.layout === 'A4' ? designScale(11.69, 8.27) : designScale(13.33, 7.5);
+  for (const id of DESIGN_IDS) {
+    const design = getDeckDesign(id);
+    const room = roomPxOf(design, scale, lead);
+    const check = tableRowBudget();
+    for (const row of listRows) check('E3', splitTallRow(design, scale, spec, row, room).length);
+  }
+  return { spec, listRows, w, tableTop, margin, rows, pages, tone };
+}
+
+// PptxGenJS passes XML strings to JSZip, whose 16 KiB string chunks can split
+// a surrogate pair. Escape supplementary characters only after layout, then
+// write the restored XML as UTF-8 bytes. Keep the escape itself reversible.
+function lessonOutput(pptx: PptxGenJS) {
+  let escaped = false;
+  function protect(value: unknown): unknown {
+    if (typeof value === 'string') {
+      return value.replace(/[\uE000\u{10000}-\u{10FFFF}]/gu, ch => {
+        escaped = true;
+        return '\uE000' + ch.codePointAt(0)!.toString(16).padStart(6, '0');
+      });
+    }
+    if (Array.isArray(value)) return value.map(protect);
+    if (value && typeof value === 'object' && 'text' in value) return { ...value, text: protect(value.text) };
+    return value;
+  }
+  function addSlide() {
+    const slide = pptx.addSlide();
+    return new Proxy(slide, {
+      get(target, key, receiver) {
+        if (key === 'addTable' || key === 'addText' || key === 'addNotes') {
+          return (content: unknown, ...args: unknown[]) => Reflect.apply(target[key], target, [protect(content), ...args]);
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  }
+  async function write() {
+    const bytes = await pptx.write({ outputType: 'arraybuffer' }) as ArrayBuffer;
+    if (!escaped) return bytes;
+    const zip = await JSZip.loadAsync(bytes);
+    for (const file of zip.file(/^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/)) {
+      const xml = await file.async('string');
+      if (!xml.includes('\uE000')) continue;
+      const restored = xml.replace(/<a:t>[^<]*<\/a:t>/g, run =>
+        run.replace(/\uE000([0-9a-f]{6})/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16))));
+      zip.file(file.name, new TextEncoder().encode(restored));
+    }
+    return zip.generateAsync({ type: 'arraybuffer' });
+  }
+  return { addSlide, write };
+}
+
 export async function makeEducationPptx(snapshot: EducationSnapshot, opts: EducationOptions = {}): Promise<EducationPptxResult> {
   // 사진은 여기서 한 번 읽는다 — 검사를 지난 사진은 정리한 그림을 붙여 그리기에 넘긴다
   const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
@@ -191,6 +338,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const course = COURSE[s.course];
   const warnings: string[] = [];
   const pptx = new PptxGenJS();
+  const output = lessonOutput(pptx);
   neutralDocProps(pptx, '위험성평가 교육');
   let W = 11.69;
   let H = 8.27;
@@ -212,7 +360,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const RULE = { type: 'solid' as const, pt: T.table.ruleLinePt, color: T.colors.primary };
 
   const newSlide = (code: string, title: string, lead?: string) => {
-    const slide = pptx.addSlide();
+    const slide = output.addSlide();
     const no = slides.length + 1;
     slides.push({ no, code, title });
     slide.background = { color: T.colors.bg };
@@ -282,25 +430,9 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   // E3 주요 위험과 대책 — TBM 과 같은 고르는 순서
   {
     const lead = omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
-    const w = fit([1.1, 3.6, 1.2, 3.6]);
-    const accColor = (a?: string) => (a === 'unacceptable' ? T.colors.negative : a === 'conditional' ? T.colors.caution : a === 'acceptable' ? T.colors.positive : T.colors.muted);
-    const tableTop = 1.6;
-    const margin = [4, 6, 4, 6];
-    const header = head(['허용 여부', '위험', '재해 유형', '대책']);
-    const layout = nativeTableLayout(header, w, BODY, H - 0.6 - tableTop, margin);
-    const rows = shown.flatMap(h => {
-      const groups = measureGroups(h.measures, ' / ', text => layout.fits(3, text));
-      return groups.map(text => ({
-        id: h.id,
-        cells: [
-          { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', options: { bold: true, align: 'center', color: accColor(h.acceptability) } },
-          { text: h.situation },
-          { text: h.consequence || '-', options: { align: 'center' } },
-          { text: h.measures.length ? text : '-' },
-        ],
-      }));
-    });
-    layout.pages(rows).forEach((page, pi, pages) => {
+    const { w, tableTop, margin, rows, pages, spec } = lessonPlan(shown, !!lead, opts, warnings);
+    const header = head(spec.cols.map(c => c.caption));
+    pages.forEach((page, pi, pages) => {
       const { slide, no } = newSlide('E3', pagedTitle('꼭 알아야 할 위험과 대책', pi, pages.length), lead);
       slide.addTable(style([header, ...page.map(row => row.cells)], margin) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
       const capacity = capacityOf(w[3], BODY, 3);
@@ -380,10 +512,10 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     }
   }
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
+  const out = await output.write();
   return {
     ok: true,
-    bytes: new Uint8Array(out as ArrayBuffer),
+    bytes: new Uint8Array(out),
     slides,
     summary,
     shown: shown.map((h) => h.id),
@@ -404,6 +536,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   const overflow: OverflowEstimate[] = [];
   const slides: EducationSlideInfo[] = [];
   const pptx = new PptxGenJS();
+  const output = lessonOutput(pptx);
   neutralDocProps(pptx, '위험성평가 교육');
   const { S } = pickLayout(pptx, opts.layout, true);
   const kit: Kit = { pptx, d: D, s: S, fontFace };
@@ -413,7 +546,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   // 결론 제목(보이는 기본 프리셋만) — 부르는 쪽이 입력에서 센 수·입력 글로 넘긴다. 숨김 프리셋은 받지 않는다
   const cd = isConclusionDesign(D);
   const page = (code: string, title: string, lead?: string, headline?: HeadlinePart[], conclusion?: string): Page => {
-    const slide = koSlide(pptx.addSlide());
+    const slide = koSlide(output.addSlide());
     const no = slides.length + 1;
     slides.push({ no, code, title });
     const box = drawHead(pptx, slide, D, S, {
@@ -491,25 +624,7 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
   // E3 주요 위험과 대책 — TBM 과 같은 고르는 순서
   {
     const lead = omitted.length ? `위험이 큰 순서로 ${shown.length}건 — 나머지 ${omitted.length}건은 위험성평가표에서 확인` : undefined;
-    const tone = (a?: string): 'negative' | 'caution' | 'positive' | 'ink2' => (a === 'unacceptable' ? 'negative' : a === 'conditional' ? 'caution' : a === 'acceptable' ? 'positive' : 'ink2');
-    const spec: ListSpec = {
-      code: 'E3',
-      cols: [
-        { key: 'acceptability', caption: '허용 여부', ratio: 1.1, status: true },
-        { key: 'situation', caption: '위험', ratio: 3.6, dot: true },
-        { key: 'consequence', caption: '재해 유형', ratio: 1.2 },
-        { key: 'measures', caption: '대책', ratio: 3.6 },
-      ],
-    };
-    const rows: ListRow[] = shown.map((h) => ({
-      id: h.id,
-      cells: [
-        { text: h.acceptability ? ACC_LABEL[h.acceptability] : '-', bold: true, color: tone(h.acceptability) },
-        { text: h.situation, bold: true },
-        { text: h.consequence || '-' },
-        { text: h.measures.length ? h.measures.join(' / ') : '-', measures: h.measures },
-      ],
-    }));
+    const { spec, listRows: rows, tone } = lessonPlan(shown, !!lead, opts, warnings);
     listPages({ kit, code: 'E3', spec, rows, cap: 12, emptyText: '', overflow, warnings, roomPx: roomPxOf(D, S, !!lead), newPage: (pi, n) => page('E3', titled('꼭 알아야 할 위험과 대책', pi, n), lead, undefined, shown.length ? `꼭 알아야 할 위험 ${shown.length}건` : undefined) });
     // E3 빈도·강도 점 척도(위험 4건까지 표, 5건부터 두 단 카드) — 보이는 기본 프리셋만, E3 에 실린 위험만. 대책 뒤 값은 교안에 싣지 않는다 · 알약 = 허용 여부
     if (cd) {
@@ -604,6 +719,6 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
     }
   }
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, summary, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
+  const out = await output.write();
+  return { ok: true, bytes: new Uint8Array(out), slides, summary, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
 }
