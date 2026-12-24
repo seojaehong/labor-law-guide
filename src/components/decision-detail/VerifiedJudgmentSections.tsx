@@ -1,5 +1,6 @@
 import { unwrapSourceAnnotations } from "@/lib/legal-display-text";
 import { exportAttrs, splitHeadLine } from "@/lib/decision-export";
+import ReasonFoldText, { type ReasonFold } from "@/components/decision-detail/ReasonFoldText";
 
 // 검증 전문(parse_version local-verified-v1)의 절을 읽기 좋게 그린다.
 //   머리(type head, 제목 없음) — 작은 회색 글씨의 표제·값 표
@@ -40,13 +41,9 @@ function HeadBlock({ text, id }: { text: string; id: string }) {
   );
 }
 
-export default function VerifiedJudgmentSections({ sections, fullText }: { sections: JudgmentSection[]; fullText: string }) {
+export default function VerifiedJudgmentSections({ sections, fullText, fold }: { sections: JudgmentSection[]; fullText: string; fold?: ReasonFold | null }) {
   if (sections.length === 0) {
-    return (
-      <p {...exportAttrs("section", "", false)} className="reading-prose whitespace-pre-wrap break-words">
-        {fullText}
-      </p>
-    );
+    return <ReasonFoldText text={fullText} fold={fold} exportProps={exportAttrs("section", "", false)} className="reading-prose whitespace-pre-wrap break-words" />;
   }
 
   const parts = sections.map((section, index) => ({
@@ -91,9 +88,7 @@ export default function VerifiedJudgmentSections({ sections, fullText }: { secti
                 </p>
               </div>
             ) : (
-              <p {...exportAttrs("section", part.title, false)} className="reading-prose whitespace-pre-wrap break-words">
-                {part.text}
-              </p>
+              <ReasonFoldText text={part.text} fold={fold} exportProps={exportAttrs("section", part.title, false)} className="reading-prose whitespace-pre-wrap break-words" />
             )}
           </section>
         );
