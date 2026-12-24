@@ -15,6 +15,10 @@ describe('SiteSurface 의 Suspense 경계', () => {
     expect(pattern.test('/laws')).toBe(false);
     expect(pattern.test('/laws/2027/x')).toBe(false);
   });
+  it('글 목록과 글 화면은 경계 밖, 글 분류 화면은 경계 안이다', () => {
+    expect(src).toContain("pathname === '/blog'");
+    expect(src).toContain("pathname.startsWith('/blog/') && !pathname.startsWith('/blog/category/')");
+  });
   it('판정례 목록과 사건 화면은 종전대로 경계 밖이다', () => {
     expect(src).toContain("pathname === '/decisions'");
     expect(src).toContain("pathname.startsWith('/cases/')");
