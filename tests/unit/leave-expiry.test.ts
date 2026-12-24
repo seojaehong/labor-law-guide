@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { usageDeadline } from '@/lib/leave/leave-expiry';
+import { usageDeadline, usageDeadlineForDays } from '@/lib/leave/leave-expiry';
 import { calculateEntitlement } from '@/lib/leave/annual-leave';
 
 describe('usageDeadline — 입사일 기준 사용 기한(근로기준법 제60조제7항)', () => {
@@ -44,4 +44,11 @@ describe('usageDeadline — 입사일 기준 사용 기한(근로기준법 제60
     expect(usageDeadline('2026-12-18', '2026-12-17')).toBeNull();
     expect(usageDeadline('', '2026-12-17')).toBeNull();
   });
+});
+
+
+test('발생일수가 0인 행은 기한을 표시하지 않고 양수인 행만 기존 기한을 표시한다', () => {
+  expect(usageDeadlineForDays('2026-01-01', '2026-01-01', 0)).toBeNull();
+  expect(usageDeadlineForDays('2026-01-01', '2027-01-01', 0)).toBeNull();
+  expect(usageDeadlineForDays('2026-01-01', '2026-02-01', 1)).toEqual(usageDeadline('2026-01-01', '2026-02-01'));
 });
