@@ -1,10 +1,11 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
 const file = resolve('public/tools/severance.html');
-const script = readFileSync(file, 'utf8').match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = extractSeveranceScript(readFileSync(file, 'utf8'));
 // [입사일, 마지막 근무일] — 퇴직일(산정사유발생일)은 그 다음 날(2026-01-01, 2024-03-01, …)
 const dates = [
   ['2023-01-01', '2025-12-31'],

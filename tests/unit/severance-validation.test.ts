@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -6,7 +7,7 @@ import { resolve } from 'node:path';
 // /tools/severance.html — 잘못 넣은 값은 사라지는 토스트가 아니라 버튼 옆 글(aria-live)로 알린다(261112 운영 실측:
 // 빈칸·abc·날짜 순서·2023-13-45 는 2.5초 토스트만 뜨고, -100 은 그대로 계산됐다).
 const html = readFileSync(resolve('public/tools/severance.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = extractSeveranceScript(html);
 
 function run(expression: string) {
   const program = `const vm = require('node:vm'); const context = vm.createContext({document:{addEventListener(){}}}); vm.runInContext(${JSON.stringify(script)}, context); console.log(JSON.stringify(vm.runInContext(${JSON.stringify(expression)}, context)));`;

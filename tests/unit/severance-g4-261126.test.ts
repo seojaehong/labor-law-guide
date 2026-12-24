@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -16,7 +17,7 @@ import { registerCalc } from '../../tools/k-labor/groups/calc.mjs';
 // 값은 모두 합성.
 
 const html = readFileSync(resolve('public/tools/severance.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = extractSeveranceScript(html);
 function run(expression: string) {
   const program = `const vm = require('node:vm'); const context = vm.createContext({document:{addEventListener(){}}}); vm.runInContext(${JSON.stringify(script)}, context); console.log(JSON.stringify(vm.runInContext(${JSON.stringify(expression)}, context)));`;
   return JSON.parse(execFileSync(process.execPath, ['-'], { input: program, encoding: 'utf8' }));

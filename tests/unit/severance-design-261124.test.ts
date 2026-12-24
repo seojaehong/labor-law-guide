@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -8,7 +9,7 @@ import vm from 'node:vm';
 
 const html = readFileSync(resolve('public/tools/severance.html'), 'utf8');
 const css = readFileSync(resolve('public/tools/severance-brand.css'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = extractSeveranceScript(html);
 
 function fresh(store: Record<string, string> = {}) {
   const localStorage = {
