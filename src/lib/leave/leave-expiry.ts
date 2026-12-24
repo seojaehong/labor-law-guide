@@ -75,3 +75,9 @@ export function usageDeadline(hireDate: string, asOf: string): UsageDeadline | n
     firstYearMonthly,
   };
 }
+
+
+/** 발생 일수가 없는 행에는 사용할 연차 기한을 표시하지 않는다. */
+export function usageDeadlineForDays(hireDate: string, asOf: string, calculatedDays: number): UsageDeadline | null {
+  return calculatedDays > 0 ? usageDeadline(hireDate, asOf) : null;
+}
