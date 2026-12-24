@@ -12,13 +12,16 @@ export default function SiteSurface({ children }: { children: React.ReactNode })
   // 261224 마케팅 — 계산·점검 도구(/tools, /tools/*)도 경계 밖에 둔다. 경계 안에 있으면 첫 HTML 의 <main> 은 비고
   // 본문(제목·설명·계산 예시·질문 답)이 <div hidden> 에 들어갔다가 스크립트로 옮겨진다. 스크립트를 덜 돌리는 검색 수집기가
   // 본문을 못 읽을 수 있어, 판정례 목록처럼 처음부터 <main> 안에 그린다. 문장은 바꾸지 않는다.
-  // 🔴 경계 밖 경로(/decisions·/cases/*·/tools·/tools/*·/blog·/blog/*)는 hydration 불일치가 화면 전체로 번진다.
+  // 261224 마케팅 — 새해 법령 페이지(/laws/2027 처럼 연도 하나)도 같은 이유로 경계 밖에 둔다. 남은 날(D-8)과 분야
+  // 필터는 NewYearClient 의 useEffect 안에서 읽으므로 첫 렌더는 서버와 같다. /laws 목록은 그대로 둔다.
+  // 🔴 경계 밖 경로(/decisions·/cases/*·/tools·/tools/*·/laws/연도·/blog·/blog/*)는 hydration 불일치가 화면 전체로 번진다.
   //    렌더 중에 new Date()·Date.now()·localStorage·window 를 읽지 말고, 필요하면 useEffect 안에서 읽는다.
   // 261224 마케팅 — 글 목록(/blog)과 글 화면(/blog/글주소)도 같은 이유로 경계 밖에 둔다. 네이버 방문이 가장 많은 화면이다.
   // 글 쪽 클라이언트 컴포넌트(BlogClient·SubscribeForm·SubscribeImpression)는 보기 방식·구독 기록을 useEffect 와 처리기 안에서만
   // 읽는다. 날짜는 서버 컴포넌트에서 Asia/Seoul 로 고정해 그린다. /blog/category/* 는 그대로 둔다.
   const blogView = pathname === '/blog' || (pathname.startsWith('/blog/') && !pathname.startsWith('/blog/category/'));
-  const outsideBoundary = pathname === '/decisions' || pathname.startsWith('/cases/') || pathname === '/tools' || pathname.startsWith('/tools/') || blogView;
+  const outsideBoundary = pathname === '/decisions' || pathname.startsWith('/cases/') || pathname === '/tools' || pathname.startsWith('/tools/')
+    || /^\/laws\/\d{4}$/.test(pathname) || blogView;
   const content = outsideBoundary ? children : <Suspense fallback={null}>{children}</Suspense>;
   return <div className={privateView ? 'private-surface' : 'public-surface'} data-family={family}>{content}</div>;
 }
