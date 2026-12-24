@@ -4,6 +4,7 @@ import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { compareRow } from "@/lib/leave/annual-leave";
+import { usageDeadlineForDays } from "@/lib/leave/leave-expiry";
 import { buildText, looksLikeHeader, parseLines, readGrid, rosterFromRows } from "@/lib/leave/leave-sheet";
 import { isLeaveCalculationError, leaveTsv, leaveExportRow } from "@/lib/leave/leave-export";
 import { downloadXlsx } from "@/lib/leave/leave-xlsx";
@@ -400,6 +401,7 @@ export function LeaveInput() {
                   <th>이름</th>
                   <th>입사일</th>
                   <th className="num">부여일수</th>
+                  <th>사용 기한</th>
                   <th className="num">대장</th>
                   <th>대조 결과</th>
                   <th>적용 근거</th>
@@ -415,6 +417,7 @@ export function LeaveInput() {
                         <td data-label="이름">{r.name || "—"}</td>
                         <td data-label="입사일">{r.hireDate || "—"}</td>
                         <td className="num" data-label="부여일수">—</td>
+                        <td data-label="사용 기한">—</td>
                         <td className="num" data-label="대장">{exported[3] === "" ? "—" : exported[3]}</td>
                         <td data-label="대조 결과">계산 불가</td>
                         <td className="basis" data-label="근거">{exported[6]}</td>
@@ -423,12 +426,26 @@ export function LeaveInput() {
                   }
                   const res = x.result!;
                   const hasRecorded = r.recordedDays !== null;
+                  const deadline = usageDeadlineForDays(r.hireDate, asOf, res.calculatedDays);
                   return (
                     <tr key={i} data-diff={hasRecorded && res.verdict === "diff" ? "true" : undefined}>
                       <td data-label="이름">{r.name}</td>
                       <td data-label="입사일">{r.hireDate}</td>
                       <td className="num" data-label="부여일수">
                         <strong>{res.calculatedDays}</strong>
+                      </td>
+                      <td data-label="사용 기한">
+                        {deadline ? (
+                          <>
+                            {deadline.lastUsableDay}까지
+                            <br />
+                            <span className="lv-input__muted">
+                              {deadline.daysLeft === 0 ? "기준일이 마지막 날" : `기준일부터 ${deadline.daysLeft}일`}
+                            </span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="num" data-label="대장">
                         {hasRecorded ? r.recordedDays : (r.recordedRaw ?? "—")}
@@ -533,6 +550,19 @@ export function LeaveInput() {
           <p className="lv-input__note">
             부여일수는 <strong>기준일이 속한 연차년도</strong> 기준입니다. 입사 후 누계나
             잔여일수가 아니므로, 대장과 비교할 때는 같은 기간·같은 기준인지 확인해 주세요.
+          </p>
+
+          <p className="lv-input__note">
+            <strong>사용 기한</strong>은 입사일 기준으로 그 연차를 쓸 수 있는 마지막 날입니다. 쓰지
+            않고 기한이 지나면 연차는 없어집니다(근로기준법 제60조제7항). 입사 1년 미만의 월 단위
+            연차는 회계연도로 운영해도 최초 1년이 끝나는 날까지이고, 회계연도 운영 시 1년 이상
+            연차는 보통 12월 31일까지입니다. 회사 책임으로 쓰지 못한 연차는 없어지지 않습니다.
+          </p>
+          <p className="lv-input__note">
+            연차가 없어져도 회사가 사용촉진(제61조)을 하지 않았으면 남은 일수만큼 수당을
+            지급합니다. 촉진을 했다면 절차를 그대로 밟은 경우에 한해 지급 의무가 없을 수 있습니다 —
+            날짜는 <a href="/tools/leave/advanced">사용촉진 일정</a>에서, 금액과 예외는{" "}
+            <a href="/tools/leave-pay">연차수당</a>에서 확인합니다.
           </p>
         </>
       )}
