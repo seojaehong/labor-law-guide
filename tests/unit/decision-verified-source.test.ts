@@ -271,26 +271,28 @@ it('without any source document keeps the AI summary fallback and its markers', 
   expectSummaryUnavailable(html);
 });
 
-it('shows an LBOX full text when no bigcase row has one, and says it came from LBOX', async () => {
-  db.lbox = [{ ...longCollected('엘박스 판결 본문'), source_provider: 'lbox', source_url: 'https://lbox.kr/v2/case/합성' }];
+it('shows an LBOX full text when no bigcase row has one, without naming a provider', async () => {
+  db.lbox = [{ ...longCollected('합성 엘박스행 본문'), source_provider: 'lbox', source_url: 'https://lbox.kr/v2/case/합성' }];
   const html = await render();
-  expect(html).toContain('엘박스 판결 본문');
-  expect(html).toContain('아래 본문은 엘박스(LBOX)에서 받은 판결문입니다.');
+  expect(html).toContain('합성 엘박스행 본문');
+  // 수집처 이름은 화면에 적지 않는다(본문 글자를 뺀 나머지에 엘박스·LBOX 가 없어야 한다).
+  const withoutBody = html.split('합성 엘박스행 본문').join('');
+  expect(withoutBody).not.toContain('엘박스');
+  expect(withoutBody).not.toContain('LBOX');
   expect(html).toContain('수집 본문 · 완전성 미확인');
   expect(db.filters).toContainEqual({ internal_decision_id: 'bc_verified', source_provider: 'lbox' });
 });
 
-it('does not name LBOX when the shown text came from bigcase', async () => {
-  db.bigcase = [{ ...longCollected('빅케이스 판결 본문'), source_provider: 'bigcase' }];
-  db.lbox = [];
+it('prefers the bigcase text when both bigcase and LBOX rows have one', async () => {
+  db.bigcase = [{ ...longCollected('합성 빅케이스행 본문'), source_provider: 'bigcase' }];
+  db.lbox = [{ ...longCollected('합성 엘박스행 본문'), source_provider: 'lbox' }];
   const html = await render();
-  expect(html).toContain('빅케이스 판결 본문');
-  expect(html).not.toContain('엘박스(LBOX)');
+  expect(html).toContain('합성 빅케이스행 본문');
+  expect(html).not.toContain('합성 엘박스행 본문');
 });
 
 it('drops an LBOX row that only holds our own page, like any other collected row', async () => {
-  db.lbox = [{ ...longCollected('엘박스 판결 본문'), source_provider: 'lbox', source_url: 'https://yellowenvelope.kr/decisions/bc_verified' }];
+  db.lbox = [{ ...longCollected('합성 엘박스행 본문'), source_provider: 'lbox', source_url: 'https://yellowenvelope.kr/decisions/bc_verified' }];
   const html = await render();
-  expect(html).not.toContain('엘박스 판결 본문');
-  expect(html).not.toContain('엘박스(LBOX)');
+  expect(html).not.toContain('합성 엘박스행 본문');
 });

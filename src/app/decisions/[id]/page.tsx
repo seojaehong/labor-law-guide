@@ -524,7 +524,7 @@ export default async function DecisionPage({
 
     // 진짜 원본 본문 — decision_source_documents에 BigCase 26,498건이 raw 1,000자+ 보유.
     // nlrc_decisions의 holding_points는 AI 요약본이라 원본 노출 시 이걸 우선 사용.
-    const sourceColumns = "source_provider, source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
+    const sourceColumns = "source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
     const [{ data: sourceDocs }, { data: verifiedDocs }, { data: lboxDocs }] = await Promise.all([
       supabase
         .from("decision_source_documents")
@@ -545,7 +545,7 @@ export default async function DecisionPage({
         .order("coverage_ratio", { ascending: false })
         .order("source_provider", { ascending: true })
         .limit(3),
-      // 엘박스(LBOX)에서 받은 판결 전문. 빅케이스 행과 같은 선택 규칙을 타고, 고르면 수집처를 「엘박스」로 밝힌다.
+      // 엘박스(LBOX)에서 받은 판결 전문. 빅케이스 행과 같은 선택 규칙을 탄다(빅케이스 본문이 있으면 그쪽이 먼저). 화면에 수집처 이름은 적지 않는다.
       supabase
         .from("decision_source_documents")
         .select(sourceColumns)
@@ -568,7 +568,6 @@ export default async function DecisionPage({
     let realFulltext = "";
     let bodySections: LawgoSection[] = [];
     let selectedVerified = false;
-    let selectedProvider = "";
 
     const listRowFirst = [...docs].sort((a, b) => {
       const aVerified = isVerifiedSourceRow(a) ? 1 : 0;
@@ -591,7 +590,6 @@ export default async function DecisionPage({
         const sections = validSourceSections(d.body_sections);
         if (sections.length > 0) bodySections = sections;
         selectedVerified = verified;
-        selectedProvider = typeof d.source_provider === "string" ? d.source_provider : "";
         break;
       }
     }
@@ -602,7 +600,6 @@ export default async function DecisionPage({
           realFulltext = raw;
           const sections = validSourceSections(d.body_sections);
           if (sections.length > 0) bodySections = sections;
-          selectedProvider = typeof d.source_provider === "string" ? d.source_provider : "";
           break;
         }
       }
@@ -761,11 +758,6 @@ export default async function DecisionPage({
             <p className="mb-3 text-sm">
               <OfficialSourceLink urls={[c.original_url, c.url]} />
             </p>
-            {hasRealFulltext && selectedProvider === LBOX_PROVIDER ? (
-              <p className="mb-3 text-sm text-muted-foreground" data-collected-provider="lbox">
-                아래 본문은 엘박스(LBOX)에서 받은 판결문입니다.
-              </p>
-            ) : null}
 
             {selectedVerified ? (
               <Card className="p-4 sm:p-6 mb-4">
