@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// 판례 화면이 원문 표를 서버 키 모듈(server-only)로 읽는다 — 시험에서는 빈 모듈로 갈아 끼운다.
+vi.mock('server-only', () => ({}));
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
