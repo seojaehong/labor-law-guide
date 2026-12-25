@@ -11,6 +11,7 @@ import { PUBLIC_PACK_SET, semanticFromSet, rhetoricFromSet } from '../../../tool
 import { checkNorms } from '../../../tools/k-labor/lib/prose/norms.mjs';
 import { rrnLines } from '../../../tools/k-labor/lib/common.mjs';
 import { checkRewrite as compare } from '../../../tools/k-labor/lib/prose/preserve.mjs';
+import { checkCitations, listCitedCases, caseKey as citationCaseKey } from '../../../tools/k-labor/lib/cite-check.mjs';
 
 /** @import { ToegoResult } from "./engine.bundle.mjs" */
 export const TOEGO_GENRES = ['legal', 'consulting', 'lecture', 'general', 'official'];
@@ -92,4 +93,30 @@ export function runToegoBrowser(raw) {
   const track = requestedGenre === 'consulting' ? 'consult' : requestedGenre === 'lecture' ? 'lecture' : 'legal';
   const rhetoric = rhetoricFromSet({ text, track }, PUBLIC_PACK_SET);
   return { ok: Boolean(prose.ok && norms.ok && semantic.ok && rhetoric.ok), prose, norms, semantic, rhetoric };
+}
+
+// ── 판례 인용 대조(261219) — 사건 목록 뽑기와 글자 대조는 브라우저에서 한다. 전문은 화면이 사건번호·법원·선고일만 사이트 중계
+//    (/api/tools/precedent)에 물어 받아 넘긴다. 이 묶음 안에는 망 호출이 없다(bodies 로만 받는다).
+const MAX_CASES = 40;
+
+/** 대조할 사건 목록 — { court, caseNo, date }. 40건까지
+ * @param {string} text */
+export function citedCases(text) {
+  if (typeof text !== 'string' || !text || !textFits(text)) return [];
+  return listCitedCases(text).slice(0, MAX_CASES);
+}
+
+/** 판례 전문 열쇠 — 화면이 받은 전문을 이 열쇠로 넘긴다 */
+export const caseKey = citationCaseKey;
+
+/**
+ * 받은 전문으로 대조한다. found[caseKey] = { court, date, text, source } | null(못 받음). 열쇠가 없으면 못 받은 것으로 본다.
+ * @param {string} text
+ * @param {Record<string, { court?: string|null, date?: string|null, text?: string|null, source?: string } | null>} found
+ */
+export async function checkCitationsBrowser(text, found) {
+  const stop = reviewPrivacyStop(text);
+  if (stop) return stop;
+  const r = await checkCitations(text, { fetchBody: async (court, caseNo, { date } = {}) => found?.[caseKey(court, caseNo, date)] ?? null });
+  return { ok: true, ...r };
 }

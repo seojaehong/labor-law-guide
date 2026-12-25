@@ -14,7 +14,8 @@
 //   get_decision           기관 결정문 본문                lawService.do target=DECISION[source].target
 //   search_admin_rules     행정규칙 검색                   lawSearch.do  target=admrul
 //   get_admin_rule         행정규칙 본문                   lawService.do target=admrul
-//   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123)
+//   check_citations        판례 인용 대조(글자 대조)       lib/cite-check.mjs — 법제처에는 사건번호만 보낸다(261123).
+//                          [관련 판결] 블록과 본문 괄호 인용을 함께 본다. LAW_OC 가 없으면 사이트 중계(/api/tools/precedent)에 사건번호만 묻는다(261219)
 //   get_law_articles       조문 원문 여러 개(한 시점)       lawSearch.do target=eflaw → lawService.do target=eflaw(판 본문 1번)
 //   get_upcoming_changes   시행 예정 개정과 바뀌는 조문     lawSearch.do target=eflaw(nw) → 예정일 전날 판·예정일 판 전문 비교(261202)
 //   verify_law_citations   문서의 조문 인용 대조(실존·삭제·항·호·목) lib/law-cite.mjs — 법제처에는 목록(lib/law-names.mjs)의 법령 이름만 보낸다(261201)
@@ -44,7 +45,8 @@ import {
   searchAdminRules, fetchAdminRule,
 } from '../lib/law-open.mjs';
 import { DECISION, fetchDecision, searchDecisions } from '../lib/law-decisions.mjs';
-import { checkCitations, drfFetchBody, NOT_FOUND_NOTE, parseCitationBlocks, VERDICT } from '../lib/cite-check.mjs';
+import { CASE, checkCitations, drfFetchBody, listCitedCases, NOT_FOUND_NOTE, siteFetchBody, VERDICT } from '../lib/cite-check.mjs';
+import { lawOc } from '../lib/law-drf.mjs';
 import { articleUnits, BLOCKING, judgeUnit, parseLawCitations, REVIEW } from '../lib/law-cite.mjs';
 
 export const lawTools = [
@@ -55,6 +57,17 @@ export const lawTools = [
   'get_three_tier_comparison', 'get_law_hierarchy',
   'search_ordinances', 'get_ordinance', 'explain_legal_term', 'search_articles_by_situation',
 ];
+
+// 판례 전문을 어디서 받나 — 키(LAW_OC)나 법제처 중계(LAW_PROXY_URL·LAW_PROXY_TOKEN)가 있으면 직접, 없으면 사이트 중계.
+// 사이트 중계 주소는 K_LABOR_PREC_BASE(기본 https://yellowenvelope.kr), off 면 붙여 넣은 전문만 쓴다.
+export const PREC_SITE = 'https://yellowenvelope.kr';
+export function citationLookup(env = process.env) {
+  if ((env.LAW_PROXY_URL || '').trim() && (env.LAW_PROXY_TOKEN || '').trim()) return { via: 'direct', fetchBody: drfFetchBody };
+  if (lawOc()) return { via: 'direct', fetchBody: drfFetchBody };
+  const base = (env.K_LABOR_PREC_BASE || '').trim() || PREC_SITE;
+  if (base === 'off') return { via: 'off', fetchBody: undefined };
+  return { via: 'site', base, fetchBody: siteFetchBody(base) };
+}
 
 const READ_ONLY_LIVE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const fail = (error, extra = {}) => text({ ok: false, error, ...extra });
@@ -475,11 +488,13 @@ export function registerLaw(server) {
     {
       title: '판례 인용 대조(법제처 전문·붙여 넣은 전문)',
       description:
-        '문서의 「[관련 판결] 법원 선고일 사건번호 판결」 블록마다 인용 조각이 그 판결 전문에 글자 그대로 있는지 대조한다. 공백·따옴표·문장부호 차이는 무시하고, 「(중략)」·「…」로 끊긴 조각은 따로 본다. ' +
-        '전문은 bodies(사건번호 → 붙여 넣은 전문)를 먼저 쓰고, 없으면 법제처 Open API 에서 받는다(env LAW_OC 필요, 대법원 판결은 대부분 있고 하급심은 대부분 없다). 법제처에는 사건번호만 보낸다. ' +
-        '결과 = 일치 · 근사(유사도 0.85 이상) · 불일치 · 전문 못 찾음 · 같은 사건번호의 다른 법원 판결만 있음 · 요약(대조 제외). 모델을 부르지 않는 글자 대조다.',
+        '문서의 판례 인용이 그 판결 전문에 글자 그대로 있는지 대조한다. 두 꼴을 읽는다 — 「[관련 판결] 법원 선고일 사건번호 판결」 블록과, 본문 괄호 인용(예: 「…라고 하였습니다(대법원 2023. 7. 13. 선고 2020다12345 판결)」, 한 괄호의 여러 사건·노동위원회 판정 포함). ' +
+        '본문 인용은 그 앞 문장(따옴표가 있으면 따옴표 안)을 조각으로 본다. 공백·따옴표·문장부호 차이는 무시하고, 「(중략)」·「…」로 끊긴 조각은 따로 본다. ' +
+        '사건마다 전문의 법원·선고일이 인용과 맞는지도 본다(caseChecks: 확인 · 선고일 다름 · 법원·선고일 정보 일부 미확인 · 전문 못 찾음 · 같은 사건번호의 다른 법원 판결만 있음). ' +
+        '전문은 bodies(사건번호 → 붙여 넣은 전문)를 먼저 쓰고, 없으면 법제처 Open API 에서 받는다. env LAW_OC 가 있으면 법제처를 직접 부르고, 없으면 yellowenvelope.kr 의 판례 전문 중계에 사건번호·법원·선고일만 묻는다(K_LABOR_PREC_BASE=off 로 끈다). 문서 글은 어디에도 보내지 않는다. ' +
+        '결과 = 일치 · 근사(유사도 0.85 이상) · 불일치 · 따옴표 없는 서술(대조 제외) · 전문 못 찾음 · 같은 사건번호의 다른 법원 판결만 있음 · 요약(대조 제외). 모델을 부르지 않는 글자 대조다.',
       inputSchema: {
-        text: z.string().min(1).max(400_000).describe('대조할 문서 글(md 또는 평문). [관련 판결] 머리줄과 그 아래 인용 줄이 있어야 한다'),
+        text: z.string().min(1).max(400_000).describe('대조할 문서 글(md 또는 평문). [관련 판결] 블록이나 본문 괄호 판례 인용이 있어야 한다'),
         bodies: z.record(z.string().max(40), z.string().max(400_000)).optional().describe('붙여 넣은 판결 전문 — 사건번호(예: 2023구합12345) → 전문'),
       },
       annotations: READ_ONLY_LIVE,
@@ -487,14 +502,22 @@ export function registerLaw(server) {
     async (a) => {
       if (argsLookLikeRrn(a)) return fail(RRN_STOP);
       try {
-        if (!parseCitationBlocks(a.text).length) return fail('「[관련 판결] 법원 선고일 사건번호 판결」 머리줄을 찾지 못했습니다. 머리줄 아래에 인용 줄을 두어 주세요.');
-        const r = await checkCitations(a.text, { bodies: a.bodies ?? {}, fetchBody: drfFetchBody });
+        if (!listCitedCases(a.text).length) return fail('판례 인용을 찾지 못했습니다. 「(대법원 2023. 7. 13. 선고 2020다12345 판결)」처럼 법원과 사건번호를 함께 적은 인용이나 「[관련 판결] 법원 선고일 사건번호 판결」 머리줄을 읽습니다.');
+        const lookup = citationLookup();
+        const r = await checkCitations(a.text, { bodies: a.bodies ?? {}, fetchBody: lookup.fetchBody });
+        const notices = [];
+        if (r.lookupError) notices.push(`전문 조회를 다 하지 못했습니다: ${r.lookupError}`);
+        if (lookup.via === 'off') notices.push('K_LABOR_PREC_BASE=off 라 붙여 넣은 전문만 썼습니다.');
+        if (r.counts[VERDICT.NOT_FOUND] || r.caseCounts[CASE.NOT_FOUND]) notices.push(NOT_FOUND_NOTE);
+        if (r.caseChecks.some((c) => c.statusDetail)) notices.push('붙여 넣은 전문은 글자 대조만 가능합니다. 일치하더라도 전문의 출처·법원·선고일은 확인한 것이 아닙니다.');
         return text({
           ok: true,
           counts: r.counts,
+          caseCounts: r.caseCounts,
           rows: r.rows,
-          ...(r.counts[VERDICT.NOT_FOUND] ? { notice: NOT_FOUND_NOTE } : {}),
-          source: src(),
+          caseChecks: r.caseChecks,
+          ...(notices.length ? { notice: notices.join(' ') } : {}),
+          source: lookup.via === 'site' ? `${src()} · ${new URL(lookup.base).host} 판례 전문 중계(사건번호만 보냄)` : src(),
         });
       } catch (err) {
         return fail(errMsg(err));
