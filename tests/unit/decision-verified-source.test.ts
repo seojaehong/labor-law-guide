@@ -10,6 +10,7 @@ const baseDecision = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
   decision: {} as Record<string, unknown>,
   bigcase: [] as Record<string, unknown>[],
+  lbox: [] as Record<string, unknown>[],
   verified: [] as Record<string, unknown>[],
   filters: [] as Record<string, unknown>[],
   orders: [] as Record<string, string[]>[],
@@ -25,6 +26,7 @@ vi.mock('@/lib/supabase', () => ({
         if (table === 'nlrc_decisions') return db.decision;
         if (table !== 'decision_source_documents') return null;
         if (filters.parse_version === 'local-verified-v1') return db.verified;
+        if (filters.source_provider === 'lbox') return db.lbox;
         return filters.source_provider === 'bigcase' ? db.bigcase : [];
       };
       const chain: Record<string, unknown> = {};
@@ -60,6 +62,7 @@ const render = async () => renderToStaticMarkup(await DecisionPage({ params: Pro
 beforeEach(() => {
   db.decision = { ...baseDecision };
   db.bigcase = [];
+  db.lbox = [];
   db.verified = [];
   db.filters = [];
   db.orders = [];
@@ -266,4 +269,28 @@ it('without any source document keeps the AI summary fallback and its markers', 
   expect(html).not.toContain('AI 정리 보기 · 원문 아님');
   expect(summaryBlock(html)).toBeNull();
   expectSummaryUnavailable(html);
+});
+
+it('shows an LBOX full text when no bigcase row has one, and says it came from LBOX', async () => {
+  db.lbox = [{ ...longCollected('엘박스 판결 본문'), source_provider: 'lbox', source_url: 'https://lbox.kr/v2/case/합성' }];
+  const html = await render();
+  expect(html).toContain('엘박스 판결 본문');
+  expect(html).toContain('아래 본문은 엘박스(LBOX)에서 받은 판결문입니다.');
+  expect(html).toContain('수집 본문 · 완전성 미확인');
+  expect(db.filters).toContainEqual({ internal_decision_id: 'bc_verified', source_provider: 'lbox' });
+});
+
+it('does not name LBOX when the shown text came from bigcase', async () => {
+  db.bigcase = [{ ...longCollected('빅케이스 판결 본문'), source_provider: 'bigcase' }];
+  db.lbox = [];
+  const html = await render();
+  expect(html).toContain('빅케이스 판결 본문');
+  expect(html).not.toContain('엘박스(LBOX)');
+});
+
+it('drops an LBOX row that only holds our own page, like any other collected row', async () => {
+  db.lbox = [{ ...longCollected('엘박스 판결 본문'), source_provider: 'lbox', source_url: 'https://yellowenvelope.kr/decisions/bc_verified' }];
+  const html = await render();
+  expect(html).not.toContain('엘박스 판결 본문');
+  expect(html).not.toContain('엘박스(LBOX)');
 });

@@ -41,6 +41,8 @@ import { screenSourceRow } from "@/lib/source-self-scrape";
 
 // 검증 전문 — 주문·이유·서명까지 들어 있는지 대조해 적재한 행(제공처 bigcase·local·ilabor).
 const VERIFIED_PARSE_VERSION = "local-verified-v1";
+// 엘박스에서 받은 판결 전문의 제공처 이름(decision_source_documents.source_provider).
+const LBOX_PROVIDER = "lbox";
 
 function isVerifiedSourceRow(row: { parse_version?: unknown; completeness_flag?: unknown } | null | undefined): boolean {
   return Boolean(row) && row?.parse_version === VERIFIED_PARSE_VERSION && row?.completeness_flag === "full";
@@ -522,8 +524,8 @@ export default async function DecisionPage({
 
     // 진짜 원본 본문 — decision_source_documents에 BigCase 26,498건이 raw 1,000자+ 보유.
     // nlrc_decisions의 holding_points는 AI 요약본이라 원본 노출 시 이걸 우선 사용.
-    const sourceColumns = "source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
-    const [{ data: sourceDocs }, { data: verifiedDocs }] = await Promise.all([
+    const sourceColumns = "source_provider, source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
+    const [{ data: sourceDocs }, { data: verifiedDocs }, { data: lboxDocs }] = await Promise.all([
       supabase
         .from("decision_source_documents")
         .select(sourceColumns)
@@ -543,12 +545,20 @@ export default async function DecisionPage({
         .order("coverage_ratio", { ascending: false })
         .order("source_provider", { ascending: true })
         .limit(3),
+      // 엘박스(LBOX)에서 받은 판결 전문. 빅케이스 행과 같은 선택 규칙을 타고, 고르면 수집처를 「엘박스」로 밝힌다.
+      supabase
+        .from("decision_source_documents")
+        .select(sourceColumns)
+        .eq("internal_decision_id", id)
+        .eq("source_provider", LBOX_PROVIDER)
+        .order("coverage_ratio", { ascending: false })
+        .limit(3),
     ]);
 
     // 검증 조회로 온 행 중 검증 조건을 다 갖춘 것만 쓴다 — 그 밖의 행은 종전 선택 규칙을 그대로 탄다.
     // 우리 사이트를 긁어 원천처럼 저장한 행(recollect-v3, source_url = 우리 상세 페이지)은 버리고,
     // 바깥 원천 본문 끝에 붙은 화면 글자는 걷는다 — 본문·이유 절·요지가 모두 이 docs 에서 나온다.
-    const docs = [...(verifiedDocs ?? []).filter(isVerifiedSourceRow), ...(sourceDocs ?? [])]
+    const docs = [...(verifiedDocs ?? []).filter(isVerifiedSourceRow), ...(sourceDocs ?? []), ...(lboxDocs ?? [])]
       .map(screenSourceRow)
       .filter((d): d is NonNullable<typeof d> => d !== null);
     // 진짜 판결문 선택 — clean 1000자+ 또는 raw 1000자+ 중 페이월/PyRepr 거부.
@@ -558,6 +568,7 @@ export default async function DecisionPage({
     let realFulltext = "";
     let bodySections: LawgoSection[] = [];
     let selectedVerified = false;
+    let selectedProvider = "";
 
     const listRowFirst = [...docs].sort((a, b) => {
       const aVerified = isVerifiedSourceRow(a) ? 1 : 0;
@@ -580,6 +591,7 @@ export default async function DecisionPage({
         const sections = validSourceSections(d.body_sections);
         if (sections.length > 0) bodySections = sections;
         selectedVerified = verified;
+        selectedProvider = typeof d.source_provider === "string" ? d.source_provider : "";
         break;
       }
     }
@@ -590,6 +602,7 @@ export default async function DecisionPage({
           realFulltext = raw;
           const sections = validSourceSections(d.body_sections);
           if (sections.length > 0) bodySections = sections;
+          selectedProvider = typeof d.source_provider === "string" ? d.source_provider : "";
           break;
         }
       }
@@ -748,6 +761,11 @@ export default async function DecisionPage({
             <p className="mb-3 text-sm">
               <OfficialSourceLink urls={[c.original_url, c.url]} />
             </p>
+            {hasRealFulltext && selectedProvider === LBOX_PROVIDER ? (
+              <p className="mb-3 text-sm text-muted-foreground" data-collected-provider="lbox">
+                아래 본문은 엘박스(LBOX)에서 받은 판결문입니다.
+              </p>
+            ) : null}
 
             {selectedVerified ? (
               <Card className="p-4 sm:p-6 mb-4">
