@@ -38,6 +38,7 @@ import { decisionExportPageUrl, exportAttrs, type ExportMeta } from "@/lib/decis
 import { extractJudgmentPart, findReasonText, isLongHolding } from "@/lib/judgment-reason";
 import { publicSourceUrl } from "@/lib/public-source-url";
 import { screenSourceRow } from "@/lib/source-self-scrape";
+import { sourceDocumentsDb } from "@/lib/source-documents-db";
 
 // 검증 전문 — 주문·이유·서명까지 들어 있는지 대조해 적재한 행(제공처 bigcase·local·ilabor).
 const VERIFIED_PARSE_VERSION = "local-verified-v1";
@@ -525,8 +526,10 @@ export default async function DecisionPage({
     // 진짜 원본 본문 — decision_source_documents에 BigCase 26,498건이 raw 1,000자+ 보유.
     // nlrc_decisions의 holding_points는 AI 요약본이라 원본 노출 시 이걸 우선 사용.
     const sourceColumns = "source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
+    // 원문 표는 서버 키로 읽는다(anon 공개를 닫을 수 있게) — src/lib/source-documents-db.ts
+    const sourceDb = sourceDocumentsDb();
     const [{ data: sourceDocs }, { data: verifiedDocs }, { data: lboxDocs }] = await Promise.all([
-      supabase
+      sourceDb
         .from("decision_source_documents")
         .select(sourceColumns)
         .eq("internal_decision_id", id)
@@ -536,7 +539,7 @@ export default async function DecisionPage({
       // 검증 전문은 bigcase 밖(local·ilabor)에도 있고 coverage 1.0 동률이 많다 — limit 5 경쟁에서 밀리지 않게 따로 가져온다.
       // full 조건은 limit 앞에서 건다(뒤에서 거르면 partial 행이 limit 을 채워 full 행이 밀린다).
       // 제공처가 여럿이면 coverage 가 모두 1.0 이라 순서가 정해지지 않는다 — 제공처 이름으로 고정한다.
-      supabase
+      sourceDb
         .from("decision_source_documents")
         .select(sourceColumns)
         .eq("internal_decision_id", id)
@@ -546,7 +549,7 @@ export default async function DecisionPage({
         .order("source_provider", { ascending: true })
         .limit(3),
       // 엘박스(LBOX)에서 받은 판결 전문. 빅케이스 행과 같은 선택 규칙을 탄다(빅케이스 본문이 있으면 그쪽이 먼저). 화면에 수집처 이름은 적지 않는다.
-      supabase
+      sourceDb
         .from("decision_source_documents")
         .select(sourceColumns)
         .eq("internal_decision_id", id)
