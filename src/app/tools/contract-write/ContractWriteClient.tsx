@@ -1,7 +1,8 @@
 'use client';
 
 // 근로계약서 작성 — 입력 → 임금 구성 설계 → 점검 규칙 되먹임 → 엑셀·한글·PDF 내려받기.
-// 🔒 전부 브라우저 안에서 한다. 서버로 보내는 것은 PDF 글꼴 파일을 받아오는 요청(같은 사이트의 정적 파일) 하나뿐이다.
+// 🔒 계산과 파일 만들기는 전부 브라우저 안에서 한다. 서버 요청은 둘뿐이고 입력값은 싣지 않는다 —
+// PDF 글꼴 파일(같은 사이트의 정적 파일) 받기와, 끝낸 기록(처음·다시, 용도 답의 이름만. lib/contract-write/finish.ts).
 // 사업장 카드(WorkplacePicker)는 사용자가 「카드에 저장」을 누를 때만 이 브라우저 저장소에 쓴다(leave-workspaces 와 같은 정책).
 // 최근 입력(RecentInputs)은 파일을 내려받을 때 1건 남는다(작성일 제외, tool-history — 기본 sessionStorage, 기억하기를 켜면 localStorage).
 
@@ -12,6 +13,7 @@ import { ruleName } from '@/lib/contract-check/present';
 import { designFromForm, publicText, reviewWritten } from '@/lib/contract-write/contract';
 import { type Rounding } from '@/lib/contract-write/design';
 import { buildContractDocument } from '@/lib/contract-write/document';
+import { markFinish, recordFinish } from '@/lib/contract-write/finish';
 import { hoursText, wonText } from '@/lib/contract-write/text';
 import { addHistory } from '@/lib/tool-history';
 import { download } from '@/lib/tool-kit/download';
@@ -21,6 +23,7 @@ import type { WeekDay } from '@/lib/contract-write/contract';
 import { WorkplacePicker } from '@/components/workplace/WorkplacePicker';
 
 import { CARD_COPY } from './cardState';
+import { FinishQuestion } from './FinishQuestion';
 import { absorbOptions, amountInput, effectiveAbsorb, INITIAL, toWriteForm, WEEK_DAYS, type WriteState } from './formState';
 import { HISTORY_TOOL, historyLabel, toHistoryState } from './historyState';
 import { RecentInputs } from './RecentInputs';
@@ -102,6 +105,8 @@ export default function ContractWriteClient() {
   const [cardSelectionVersion, setCardSelectionVersion] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 처음 끝낸 직후의 질문. 입력을 고쳐 결과가 잠깐 사라져도 다시 열리지 않게 여기에 둔다 */
+  const [question, setQuestion] = useState<'open' | 'answered' | null>(null);
   const patch = (p: Partial<WriteState>) => setS((prev) => ({ ...prev, ...p }));
   const loadHistory = (state: WriteState) => {
     setS(state);
@@ -147,6 +152,9 @@ export default function ContractWriteClient() {
       // 파일을 만든 뒤에만 남긴다 — 작성일은 빼고(불러오면 오늘), 계산 결과는 남기지 않는다
       addHistory(HISTORY_TOOL, historyLabel(s), toHistoryState(s));
       recordBrowserToolUsage('contract-write', 'ok');
+      const finish = markFinish();
+      if (finish) recordFinish(finish);
+      if (finish === 'first') setQuestion('open');
     } catch (e) {
       recordBrowserToolUsage('contract-write', 'error');
       setError(`파일을 만들지 못했습니다: ${e instanceof Error ? e.message : String(e)}`);
@@ -161,6 +169,7 @@ export default function ContractWriteClient() {
     <div className="space-y-5">
       <p className="rounded-lg px-3 py-2 text-xs leading-relaxed" style={{ backgroundColor: 'var(--grey-100)', color: 'var(--grey-700)' }}>
         {CARD_COPY.pageNotice}
+        <strong className="mt-1 block">{CARD_COPY.sharedPc}</strong>
       </p>
 
       <WorkplacePicker key={cardSelectionVersion} state={s} onPatch={patch} />
@@ -395,6 +404,16 @@ export default function ContractWriteClient() {
               ))}
             </div>
             {error && <p className="text-sm" style={{ color: 'var(--color-warn-ink)' }}>{error}</p>}
+            {question && (
+              <FinishQuestion
+                answered={question === 'answered'}
+                onAnswer={(answer) => {
+                  recordFinish(answer);
+                  setQuestion('answered');
+                }}
+                onSkip={() => setQuestion(null)}
+              />
+            )}
           </>
         )}
       </section>

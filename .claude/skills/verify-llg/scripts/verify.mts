@@ -938,6 +938,12 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       // 의정부 주4 회귀 표본(261103 교정) — 기대값 = tests/unit/contract-write-design.test.ts·contract-write-document.test.ts
       const sent: string[] = [];
       p.on('request', (r: Request) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
+      // 드라이브가 운영의 처음·다시·용도 답 숫자에 섞이지 않게 기록 주소만 막고, 보낸 본문을 본다
+      const finishes: string[] = [];
+      await p.route('**/api/tools/contract-write/usage', async (route: Route) => {
+        finishes.push(route.request().postData() ?? '');
+        await route.fulfill({ status: 204 });
+      });
       await p.waitForFunction(() => Object.keys(document.querySelector('input[aria-label="사업체명"]') ?? {}).some((k) => k.startsWith('__reactProps')));
       step('빈 입력 — 필요한 칸 안내', /입력이 필요합니다: 사업체명, 근로자 성명, 계약 시작일, 근무장소, 업무, 월 임금 총액/, await answer(p, '#cw-result'));
       await p.getByLabel('사업체명', { exact: true }).fill('합성테스트 사업장');
@@ -974,6 +980,10 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         writeFileSync(resolve(OUT, `contract-write-${width}.${ext}`), buf);
         step(`${ext} 내려받음`, magic, buf.subarray(0, magic.length).toString());
       }
+      // 끝낸 기록 — 세 파일을 받아도 처음 1건, 질문은 한 번
+      await p.getByRole('button', { name: '시험 삼아', exact: true }).click();
+      step('끝낸 뒤 질문 — 답하면 닫힌다', /답을 받았습니다\./, await answer(p, '#cw-result'));
+      step('끝낸 기록은 이름만', '{"event":"first"} {"event":"trial"}', finishes.join(' '));
       // 야간(261103 전수 개선) — 22:30 퇴근이면 22:00~22:30 야간 가산 항목이 생긴다
       await p.getByLabel('퇴근 시각', { exact: true }).fill('22:30');
       step('22:30 퇴근 — 야간근로수당 항목', /야간근로수당 \d/, await answer(p, '#cw-result'));
