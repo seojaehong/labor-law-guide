@@ -32,6 +32,23 @@ async function makeSheet(dataRows = 3): Promise<Uint8Array> {
 }
 
 describe('extractXlsxRows — 원문 위치 붙은 행 추출', () => {
+  it('inherits only same-column merged headers and keeps horizontal continuations unnamed', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('평가표');
+    ws.getRow(3).values = ['번호', '작업', '현재 위험성'];
+    ws.mergeCells('A3:A4');
+    ws.mergeCells('B3:B4');
+    ws.mergeCells('C3:D3');
+    ws.getCell('C4').value = '등급';
+    ws.getCell('D4').value = '허용 여부';
+    ws.getRow(5).values = [1, '설비 청소', '상', '불가'];
+    const bytes = new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
+    expect((await extractXlsxRows(bytes, { headerRow: 3 })).headers).toEqual(['번호', '작업', '현재 위험성', 'D']);
+    const result = await extractXlsxRows(bytes, { headerRow: 4 });
+    expect(result.headers).toEqual(['번호', '작업', '등급', '허용 여부']);
+    expect(result.rows[0].cells['작업']).toEqual({ cell: 'B5', raw: '설비 청소' });
+  });
+
   it('머리행을 읽고 문자 등급을 글자 그대로 남긴다', async () => {
     const r = await extractXlsxRows(await makeSheet(), { sheet: '평가표', headerRow: 2 });
     expect(r.ok).toBe(true);

@@ -1,4 +1,6 @@
-import { normalizeHoldingSummary, isFullyCovered } from "@/lib/holding-summary";
+import { pickRelatedTools } from "@/lib/related-tools";
+import RelatedToolsCard from "@/components/RelatedToolsCard";
+import { normalizeHoldingSummary, isFullyCovered, sentenceOverlapRatio } from "@/lib/holding-summary";
 import OfficialSourceLink from "@/components/OfficialSourceLink";
 import { realCaseNumber } from "@/app/decisions/SearchResults";
 import { publicMetadata } from '@/lib/public-metadata';
@@ -31,13 +33,17 @@ import { SITE_URL, BRAND_NAME } from "@/lib/constants";
 import DecisionExportBar from "@/components/decision-detail/DecisionExportBar";
 import VerifiedJudgmentSections from "@/components/decision-detail/VerifiedJudgmentSections";
 import VerbatimHolding from "@/components/decision-detail/VerbatimHolding";
+import ReasonFoldText, { type ReasonFold } from "@/components/decision-detail/ReasonFoldText";
 import { decisionExportPageUrl, exportAttrs, type ExportMeta } from "@/lib/decision-export";
 import { extractJudgmentPart, findReasonText, isLongHolding } from "@/lib/judgment-reason";
 import { publicSourceUrl } from "@/lib/public-source-url";
 import { screenSourceRow } from "@/lib/source-self-scrape";
+import { sourceDocumentsDb } from "@/lib/source-documents-db";
 
 // 검증 전문 — 주문·이유·서명까지 들어 있는지 대조해 적재한 행(제공처 bigcase·local·ilabor).
 const VERIFIED_PARSE_VERSION = "local-verified-v1";
+// 엘박스에서 받은 판결 전문의 제공처 이름(decision_source_documents.source_provider).
+const LBOX_PROVIDER = "lbox";
 
 function isVerifiedSourceRow(row: { parse_version?: unknown; completeness_flag?: unknown } | null | undefined): boolean {
   return Boolean(row) && row?.parse_version === VERIFIED_PARSE_VERSION && row?.completeness_flag === "full";
@@ -251,13 +257,18 @@ function validSourceSections(value: unknown): LawgoSection[] {
   return value.filter((section): section is LawgoSection => section && typeof section.text === "string" && section.text.trim().length > 0 && (!section.title || typeof section.title === "string") && !isPaywallText(section.text) && !isPyReprText(section.text));
 }
 
-function renderLawgoSections(sections: LawgoSection[]) {
+function renderLawgoSections(sections: LawgoSection[], fold?: ReasonFold | null) {
   return sections.filter((section) => section && typeof section.text === "string" && (!section.title || typeof section.title === "string")).map((section, index) => {
     const title = section.title ? unwrapSourceAnnotations(section.title) : "";
     return (
       <div key={`${section.type || "body"}-${section.index ?? index}`} className="mb-5 last:mb-0">
         {section.title ? <h3 className="font-semibold text-sm mb-2">{title}</h3> : null}
-        <p {...exportAttrs("section", title, false, section.type === "head")} className="reading-prose whitespace-pre-wrap break-words overflow-x-auto">{unwrapSourceAnnotations(section.text || "")}</p>
+        <ReasonFoldText
+          text={unwrapSourceAnnotations(section.text || "")}
+          fold={fold}
+          exportProps={exportAttrs("section", title, false, section.type === "head")}
+          className="reading-prose whitespace-pre-wrap break-words overflow-x-auto"
+        />
       </div>
     );
   });
@@ -515,8 +526,10 @@ export default async function DecisionPage({
     // 진짜 원본 본문 — decision_source_documents에 BigCase 26,498건이 raw 1,000자+ 보유.
     // nlrc_decisions의 holding_points는 AI 요약본이라 원본 노출 시 이걸 우선 사용.
     const sourceColumns = "source_url, full_text_raw, full_text_clean, body_sections, completeness_flag, coverage_ratio, parse_version";
-    const [{ data: sourceDocs }, { data: verifiedDocs }] = await Promise.all([
-      supabase
+    // 원문 표는 서버 키로 읽는다(anon 공개를 닫을 수 있게) — src/lib/source-documents-db.ts
+    const sourceDb = sourceDocumentsDb();
+    const [{ data: sourceDocs }, { data: verifiedDocs }, { data: lboxDocs }] = await Promise.all([
+      sourceDb
         .from("decision_source_documents")
         .select(sourceColumns)
         .eq("internal_decision_id", id)
@@ -526,7 +539,7 @@ export default async function DecisionPage({
       // 검증 전문은 bigcase 밖(local·ilabor)에도 있고 coverage 1.0 동률이 많다 — limit 5 경쟁에서 밀리지 않게 따로 가져온다.
       // full 조건은 limit 앞에서 건다(뒤에서 거르면 partial 행이 limit 을 채워 full 행이 밀린다).
       // 제공처가 여럿이면 coverage 가 모두 1.0 이라 순서가 정해지지 않는다 — 제공처 이름으로 고정한다.
-      supabase
+      sourceDb
         .from("decision_source_documents")
         .select(sourceColumns)
         .eq("internal_decision_id", id)
@@ -535,12 +548,20 @@ export default async function DecisionPage({
         .order("coverage_ratio", { ascending: false })
         .order("source_provider", { ascending: true })
         .limit(3),
+      // 엘박스(LBOX)에서 받은 판결 전문. 빅케이스 행과 같은 선택 규칙을 탄다(빅케이스 본문이 있으면 그쪽이 먼저). 화면에 수집처 이름은 적지 않는다.
+      sourceDb
+        .from("decision_source_documents")
+        .select(sourceColumns)
+        .eq("internal_decision_id", id)
+        .eq("source_provider", LBOX_PROVIDER)
+        .order("coverage_ratio", { ascending: false })
+        .limit(3),
     ]);
 
     // 검증 조회로 온 행 중 검증 조건을 다 갖춘 것만 쓴다 — 그 밖의 행은 종전 선택 규칙을 그대로 탄다.
     // 우리 사이트를 긁어 원천처럼 저장한 행(recollect-v3, source_url = 우리 상세 페이지)은 버리고,
     // 바깥 원천 본문 끝에 붙은 화면 글자는 걷는다 — 본문·이유 절·요지가 모두 이 docs 에서 나온다.
-    const docs = [...(verifiedDocs ?? []).filter(isVerifiedSourceRow), ...(sourceDocs ?? [])]
+    const docs = [...(verifiedDocs ?? []).filter(isVerifiedSourceRow), ...(sourceDocs ?? []), ...(lboxDocs ?? [])]
       .map(screenSourceRow)
       .filter((d): d is NonNullable<typeof d> => d !== null);
     // 진짜 판결문 선택 — clean 1000자+ 또는 raw 1000자+ 중 페이월/PyRepr 거부.
@@ -594,6 +615,10 @@ export default async function DecisionPage({
     const hasHoldingPoints = holdingPointsText.length > 0;
     const hasSummary = summaryText.length > 0;
     const hasSourceSection = hasRealFulltext || hasHoldingPoints;
+    // 원문이 없으면 위 「AI 정리」(summary)와 아래 「서비스 내 정리본」(holding_points)이 함께 보인다.
+    // 위 글 문장의 절반 이상이 아래에 그대로 있으면 아래를 접어 둔다(글자는 그대로, 펼치면 보인다).
+    const pointsRepeatSummary = !hasRealFulltext && hasSummary && hasDetailedHoldingPoints
+      && sentenceOverlapRatio(summaryText, holdingPointsText) >= 0.5;
     // 요지는 판결문 이유 가운데 판단 부분을 원문 글자 그대로 옮긴 것이다(낱말 거름·치환 없음). 화면의 이유 절·수집 본문과
     // 같은 글자(주석 표지만 걷은 것)에서 잘라 내므로 전문의 부분 문자열이다. 원문에서 이유를 찾지 못하면 요지가 없다.
     const reasonText = hasRealFulltext
@@ -605,6 +630,11 @@ export default async function DecisionPage({
     const verbatimHolding = reasonText ? extractJudgmentPart(reasonText) : "";
     // 판단 부분을 가려내지 못하면 이유 전체가 요지다 — 사실관계·주장이 들어 있을 수 있어 안내문을 달리한다.
     const holdingIsWholeReason = Boolean(reasonText) && verbatimHolding.trim() === reasonText!.trim();
+    // 요지가 이유 전체일 때만 아래 이유를 접는다 — 위 요지에 같은 글이 그대로 보이니 접어도 잃는 글이 없다(글자는 HTML 에 그대로).
+    // 요지가 판단 부분만이면 사실관계·주장은 아래에만 있으니 펼친 채 둔다(서버1 검토 2026-12-25: 원문 있는 판례 226/227 이 접히던 범위를 좁힘).
+    const reasonFold: ReasonFold | null = verbatimHolding && reasonText && holdingIsWholeReason
+      ? { reason: reasonText, label: "판결 이유 펼치기 · 위 요지와 같은 글입니다" }
+      : null;
     // 저장된 요약(holding_summary·summary)과 holding_points 는 AI 정리다 — 요지로 내보내지 않는다.
     // 원문이 있으면 접힌 「AI 정리 보기」에서 드래그 인용만 받고, 원문이 없으면 holding_points 만 AI 표시를 단 절로 내보낸다.
     const caseMeta: ExportMeta = {
@@ -735,19 +765,19 @@ export default async function DecisionPage({
             {selectedVerified ? (
               <Card className="p-4 sm:p-6 mb-4">
                 <h3 className="font-semibold text-sm">판결 전문</h3>
-                <VerifiedJudgmentSections sections={bodySections} fullText={unwrapSourceAnnotations(realFulltext)} />
+                <VerifiedJudgmentSections sections={bodySections} fullText={unwrapSourceAnnotations(realFulltext)} fold={reasonFold} />
               </Card>
             ) : bodySections.length > 0 ? (
               <Card className="p-4 mb-4">
                 <h3 className="font-semibold text-sm mb-3">확보한 수집 본문</h3>
-                <div>{renderLawgoSections(bodySections)}</div>
+                <div>{renderLawgoSections(bodySections, reasonFold)}</div>
                 {/* 위 구획과 같은 수집본이라 전문·내려받기에는 다시 싣지 않고 드래그 인용만 받는다(quote). */}
                 {realFulltext ? <details className="mt-4"><summary>같은 수집본의 저장 텍스트 보기 · 완전성 미확인</summary><p {...exportAttrs("quote", "", false)} className="reading-prose whitespace-pre-wrap break-words">{unwrapSourceAnnotations(realFulltext)}</p></details> : null}
               </Card>
             ) : realFulltext ? (
               <Card className="p-4 mb-4">
                 <h3 className="font-semibold text-sm mb-3">확보한 수집 본문</h3>
-                <p {...exportAttrs("section", "", false)} className="reading-prose whitespace-pre-wrap">{unwrapSourceAnnotations(realFulltext)}</p>
+                <ReasonFoldText text={unwrapSourceAnnotations(realFulltext)} fold={reasonFold} exportProps={exportAttrs("section", "", false)} className="reading-prose whitespace-pre-wrap" />
               </Card>
             ) : hasDetailedHoldingPoints ? (
               <Card className="p-4 mb-4 bg-muted/40">
@@ -755,7 +785,14 @@ export default async function DecisionPage({
                 <p className="text-xs text-muted-foreground mb-3">
                   법원 원문을 확보하지 못해 AI가 정리한 요약본으로 표시합니다.
                 </p>
-                <div {...exportAttrs("section", "서비스 내 정리본", true)}>{renderHoldingBlocks(holdingPointsText)}</div>
+                {pointsRepeatSummary ? (
+                  <details className="rounded-lg border bg-background/60 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium text-muted-foreground">정리본 펼치기 · 위 「AI 정리」와 겹치는 글입니다</summary>
+                    <div {...exportAttrs("section", "서비스 내 정리본", true)} className="mt-3">{renderHoldingBlocks(holdingPointsText)}</div>
+                  </details>
+                ) : (
+                  <div {...exportAttrs("section", "서비스 내 정리본", true)}>{renderHoldingBlocks(holdingPointsText)}</div>
+                )}
               </Card>
             ) : (
               <Card className="p-4 mb-4 bg-muted/40">
@@ -813,6 +850,14 @@ export default async function DecisionPage({
   const summaryDifferentFromKeyIssue = hasSummary && !isFullyCovered(holdingSummaryText, bestKeyIssueText);
   const hasSourceSection = hasHoldingPoints || Boolean(d.url);
   const showSummaryCard = hasSummary && summaryDifferentFromKeyIssue;
+  // 판정례 내용에 맞는 도구(블로그 글과 같은 규칙, 태그만 뺌). 맞는 게 없으면 카드를 그리지 않는다.
+  const relatedTools = pickRelatedTools({
+    title: d.title || "",
+    // 판정례 태그는 사람이 고른 주제가 아니라 기계적으로 붙은 메타데이터라(근로자 95%·부당해고 91%)
+    // 화면에 보이지 않는 말로 도구가 붙는다. 화면에 보이는 글자(제목·쟁점·요약·사유)만 근거로 삼는다.
+    tags: null,
+    content: [keyIssueText, holdingSummaryText, holdingPointsText].join(" "),
+  });
   // 노동위 판정례 화면은 판정문 원문이 아니라 저장된 요약·쟁점·사유 글자만 보인다. 이 글자들이 AI 정리인지
   // 원천(판정요지) 그대로인지 데이터로 확인되지 않아, 원문으로 내보내지 않도록 AI 정리 표시를 단다.
   const nlrcMeta: ExportMeta = {
@@ -940,6 +985,8 @@ export default async function DecisionPage({
               </Link>
             </div>
           </Card>
+
+          <RelatedToolsCard tools={relatedTools} place="bottom" heading="이 판정례와 관련된 도구" actionLabel="열어 보기" />
 
           <SubscribeForm source="decision-footer" sourceSlug={d.id ? String(d.id) : undefined} />
         </section>

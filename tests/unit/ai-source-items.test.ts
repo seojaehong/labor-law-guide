@@ -60,3 +60,12 @@ it('해설 글은 문장 전체가 아니라 첫 내용어로 찾는다', async 
   expect(items).toEqual([expect.objectContaining({ type: 'BLOG', id: 'leave-guide', title: '연차휴가 계산 해설', href: '/blog/leave-guide' })]);
   expect(await buildBlogSources(db, '?')).toEqual([]);
 });
+
+it('공공데이터포털 질의회시에서 온 행정해석은 목록에 출처를 적는다', async () => {
+  const interp = await buildInterpretationsContext(rpc([
+    { id: 'dg15167750-42', title: '연차 사용 촉진', case_number: '근로기준정책과-123', decision_date: '2024-03-05', url: 'https://www.data.go.kr/data/15167750/fileData.do', answer_summary: '회시' },
+    { id: '임금근로시간과-956', title: '노동절 휴일대체', case_number: '임금근로시간과-956', decision_date: '2020-01-01', url: 'https://www.law.go.kr/LSW/cgmExpcInfoP.do?cgmExpcDatSeq=1&ofiClsCd=350101' },
+  ]), [0]);
+  expect(interp.items?.[0].meta).toBe('근로기준정책과-123 · 2024-03-05 · 공공데이터포털 노동포털 질의회시');
+  expect(interp.items?.[1].meta).not.toContain('공공데이터');
+});

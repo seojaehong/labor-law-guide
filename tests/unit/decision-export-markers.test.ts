@@ -1,4 +1,6 @@
 import { expect, it, vi } from 'vitest';
+// 판례 화면이 원문 표를 서버 키 모듈(server-only)로 읽는다 — 시험에서는 빈 모듈로 갈아 끼운다.
+vi.mock('server-only', () => ({}));
 import { renderToStaticMarkup } from 'react-dom/server';
 
 // 판례·판정례·행정해석 상세에 복사·내려받기 표지(data-export)가 맞는 상자에 붙는지 본다.
@@ -74,8 +76,11 @@ it('case detail marks summary and detail as AI and references as plain data', as
 
 it('interpretation detail exposes inquiry, answer and collected body sections', async () => {
   const html = renderToStaticMarkup(await InterpretationPage({ params: Promise.resolve({ id: 'ml_marker' }) }));
-  bar.forEach(label => expect(html).toContain(label));
-  expect(html).toContain('「[관련 행정해석] …」');
+  expect(html).toContain('전체 복사');
+  expect(html).toContain('더보기');
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).not.toContain('.jsonl 내려받기');
+  expect(html).not.toContain('「[관련 행정해석] …」');
   expect(html).toContain('data-export="section summary" data-export-title="질의 요지" data-export-ai="false"');
   expect(html).toContain('data-export="section summary" data-export-title="회시 요지" data-export-ai="false"');
   expect(html).toContain('data-export="section" data-export-title="본문" data-export-ai="false"');

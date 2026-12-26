@@ -3,6 +3,7 @@ import { type Retrieval } from './result';
 import { citationHref } from '../citations';
 import { excerpt, joinMeta, type SourceItem } from '../sources';
 import { decisionDate } from '@/lib/decision-date';
+import { datasetAttribution } from '@/lib/same-question/moel-qna-dataset';
 
 const MIN_SIMILARITY = 0.35;
 
@@ -66,7 +67,8 @@ export async function buildInterpretationsContext(
       id: String(it.id),
       title: it.title,
       href: citationHref({ type: 'INTERP', id: String(it.id) }),
-      meta: joinMeta(it.case_number, decisionDate(it.decision_date)),
+      // 공공데이터포털 질의회시(15167750)에서 가져온 행은 출처를 적는다. 이용조건 전문은 상세 페이지에 있다.
+      meta: joinMeta(it.case_number, decisionDate(it.decision_date), datasetAttribution(it.url) ? '공공데이터포털 노동포털 질의회시' : undefined),
       excerpt: excerpt(it.answer_summary || it.inquiry_summary),
     }));
     return { ctx, evidenceIds: interps.map(row => String(row.id)), items, rows: interps.length, via: 'rpc', status: 'ok' };

@@ -50,13 +50,25 @@ const specSchema = z
         z.object({
           name: z.string().max(100),
           title: z.string().max(400).optional(),
-          columns: z.array(z.object({ key: z.string().max(100), header: z.string().max(400), width: z.number().min(0).max(255).optional(), wrap: z.boolean().optional() })).max(200),
+          style: z.literal('report').optional(),
+          info: z.array(z.object({ label: z.string().max(400), value: z.string().max(32767) })).max(200).optional(),
+          rowHeight: z.number().positive().max(409).optional(),
+          notes: z.array(z.string().max(32767)).max(200).optional(),
+          columns: z.array(z.object({
+            key: z.string().max(100),
+            header: z.string().max(400),
+            width: z.number().min(0).max(255).optional(),
+            wrap: z.boolean().optional(),
+            align: z.enum(['left', 'center', 'right']).optional(),
+            group: z.string().max(400).optional(),
+            tones: z.record(z.string(), z.enum(['red', 'amber', 'green', 'gray'])).optional(),
+          })).max(200),
           headerRows: z.array(z.array(z.string().max(400).nullable()).max(200)).max(20).optional(),
           merges: z.array(z.string().max(30)).max(1000).optional(),
           validations: z.array(z.object({ range: z.string().max(30), list: z.array(z.string().max(255)).max(100) })).max(200).optional(),
           freeze: z.string().max(20).optional(),
           print: z
-            .object({ orientation: z.enum(['landscape', 'portrait']), paper: z.literal('A4'), fitToWidth: z.number().int().min(1).max(10).optional(), printTitlesRows: z.string().max(20).optional() })
+            .object({ orientation: z.enum(['landscape', 'portrait']), paper: z.literal('A4'), fitToWidth: z.number().int().min(1).max(10).optional(), printTitlesRows: z.string().max(20).optional(), footer: z.literal('page').optional() })
             .optional(),
           rows: z.array(z.record(z.string().max(100), value.optional())).max(50_000).optional(),
         }),

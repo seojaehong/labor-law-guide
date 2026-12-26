@@ -25,7 +25,7 @@ import { registerOffice, officeTools } from './groups/office.mjs';
 import { registerPayroll, payrollTools } from './groups/payroll.mjs';
 import { registerFiles, filesTools } from './groups/files.mjs';
 
-const VERSION = '0.3.5';
+const VERSION = '0.3.8';
 
 // 새 도구 묶음은 여기에 한 줄 더한다.
 const GROUPS = {

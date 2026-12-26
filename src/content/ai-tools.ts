@@ -31,7 +31,7 @@ export const AI_PACKAGES: AiPackage[] = [
   {
     id: 'k-labor',
     title: '노동 업무 도구 (k-labor)',
-    description: 'Korean labor tools: NHIS report forms, employment contracts, wage/leave/tax calculators, work rules.',
+    description: 'Korean labor law tools: wage, severance, leave and tax calculators, contract checks, HR forms.',
     mcpName: 'io.github.seojaehong/k-labor',
     npm: 'k-labor',
     repo: 'https://github.com/seojaehong/labor-law-guide',

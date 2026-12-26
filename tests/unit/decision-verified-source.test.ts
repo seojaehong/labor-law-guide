@@ -1,4 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+// 판례 화면이 원문 표를 서버 키 모듈(server-only)로 읽는다 — 시험에서는 빈 모듈로 갈아 끼운다.
+vi.mock('server-only', () => ({}));
 import { renderToStaticMarkup } from 'react-dom/server';
 
 // 검증 전문(parse_version local-verified-v1) 선택과 표시. 조회마다 걸린 필터를 보고 다른 행을 돌려준다.
@@ -10,6 +12,7 @@ const baseDecision = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
   decision: {} as Record<string, unknown>,
   bigcase: [] as Record<string, unknown>[],
+  lbox: [] as Record<string, unknown>[],
   verified: [] as Record<string, unknown>[],
   filters: [] as Record<string, unknown>[],
   orders: [] as Record<string, string[]>[],
@@ -25,6 +28,7 @@ vi.mock('@/lib/supabase', () => ({
         if (table === 'nlrc_decisions') return db.decision;
         if (table !== 'decision_source_documents') return null;
         if (filters.parse_version === 'local-verified-v1') return db.verified;
+        if (filters.source_provider === 'lbox') return db.lbox;
         return filters.source_provider === 'bigcase' ? db.bigcase : [];
       };
       const chain: Record<string, unknown> = {};
@@ -60,6 +64,7 @@ const render = async () => renderToStaticMarkup(await DecisionPage({ params: Pro
 beforeEach(() => {
   db.decision = { ...baseDecision };
   db.bigcase = [];
+  db.lbox = [];
   db.verified = [];
   db.filters = [];
   db.orders = [];
@@ -130,8 +135,12 @@ it('the duplicate summary in the fallback card is quotable and marked AI', async
 
 /** 요지 상자(data-export="summary")의 글자 */
 const summaryBlock = (html: string) => html.match(/<p[^>]*data-export="summary"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
-/** 검증 전문 이유 절의 글자 */
-const reasonBlock = (html: string) => html.match(/<p data-export="section" data-export-title="이유"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
+/** 검증 전문 이유 절의 글자 — 요지와 겹쳐 접힌 이유는 펼치기 문구(내보내기 제외)를 빼고 앞뒤 글자를 잇는다 */
+const reasonBlock = (html: string) => {
+  const folded = html.match(/<div data-export="section" data-export-title="이유"[^>]*>([\s\S]*?)<details[^>]*><summary data-export-skip=""[^>]*>[\s\S]*?<\/summary><div class="mt-3">([\s\S]*?)<\/div><\/details><\/div>/);
+  if (folded) return folded[1] + folded[2];
+  return html.match(/<p data-export="section" data-export-title="이유"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? null;
+};
 /** 요지 복사를 쓸 수 없다는 까닭이 단추에 붙었는가 */
 const expectSummaryUnavailable = (html: string) => {
   const tag = buttonTag(html, '요지 복사');
@@ -184,6 +193,9 @@ it('the 요지 skips the fact and claim headings of a numbered 이유 and keeps 
   expect(summary).toBe(reason.slice(reason.indexOf('3. 판단')));
   expect(reasonBlock(html)).toBe(reason);
   expect(reasonBlock(html)!.includes(summary!)).toBe(true);
+  // 요지가 판단 부분만이면 사실관계·주장이 아래에만 있으니 아래 이유를 접지 않는다.
+  expect(html).not.toContain('판결 이유 펼치기');
+  expect(html).not.toMatch(/<details[^>]*\sopen/);
   expect(html).toContain('판결문 이유 가운데 판단 부분을 고치지 않고 그대로 옮겼습니다. 사실관계·주장은 아래 전문에서 확인하세요.');
   expect(html).not.toContain('이유 전체를 고치지 않고');
   // 짧은 요지는 접지 않는다.
@@ -259,4 +271,30 @@ it('without any source document keeps the AI summary fallback and its markers', 
   expect(html).not.toContain('AI 정리 보기 · 원문 아님');
   expect(summaryBlock(html)).toBeNull();
   expectSummaryUnavailable(html);
+});
+
+it('shows an LBOX full text when no bigcase row has one, without naming a provider', async () => {
+  db.lbox = [{ ...longCollected('합성 엘박스행 본문'), source_provider: 'lbox', source_url: 'https://lbox.kr/v2/case/합성' }];
+  const html = await render();
+  expect(html).toContain('합성 엘박스행 본문');
+  // 수집처 이름은 화면에 적지 않는다(본문 글자를 뺀 나머지에 엘박스·LBOX 가 없어야 한다).
+  const withoutBody = html.split('합성 엘박스행 본문').join('');
+  expect(withoutBody).not.toContain('엘박스');
+  expect(withoutBody).not.toContain('LBOX');
+  expect(html).toContain('수집 본문 · 완전성 미확인');
+  expect(db.filters).toContainEqual({ internal_decision_id: 'bc_verified', source_provider: 'lbox' });
+});
+
+it('prefers the bigcase text when both bigcase and LBOX rows have one', async () => {
+  db.bigcase = [{ ...longCollected('합성 빅케이스행 본문'), source_provider: 'bigcase' }];
+  db.lbox = [{ ...longCollected('합성 엘박스행 본문'), source_provider: 'lbox' }];
+  const html = await render();
+  expect(html).toContain('합성 빅케이스행 본문');
+  expect(html).not.toContain('합성 엘박스행 본문');
+});
+
+it('drops an LBOX row that only holds our own page, like any other collected row', async () => {
+  db.lbox = [{ ...longCollected('합성 엘박스행 본문'), source_provider: 'lbox', source_url: 'https://yellowenvelope.kr/decisions/bc_verified' }];
+  const html = await render();
+  expect(html).not.toContain('합성 엘박스행 본문');
 });

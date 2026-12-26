@@ -9,7 +9,7 @@ import { REMOTE_OFFICE_LIMITS, REMOTE_OFFICE_MAX_INPUT_BYTES as MAX_REMOTE_INPUT
 const MAX_REMOTE_UNZIPPED_BYTES = REMOTE_OFFICE_LIMITS.maxUnzippedBytes;
 
 type Handler = (a: Record<string, unknown>) => Promise<{ content: { text: string }[] }>;
-type Cfg = { title?: string; annotations?: Record<string, boolean> };
+type Cfg = { inputSchema?: { spec?: { parse(input: unknown): unknown } }; title?: string; annotations?: Record<string, boolean> };
 const tools = new Map<string, Handler>();
 const cfgs = new Map<string, Cfg>();
 registerOffice({
@@ -36,6 +36,20 @@ const SPEC = {
     },
   ],
 };
+
+it.each(['make_xlsx_from_spec', 'make_xlsx_from_spec_bytes'])('%s retains report options through Zod', name => {
+  const schema = cfgs.get(name)!.inputSchema!.spec!;
+  const sheet = {
+    ...SPEC.sheets[0], style: 'report', info: [{ label: '이름', value: '합성' }],
+    columns: [{ key: 'a', header: 'A', group: '평가', align: 'center', tones: { 상: 'red', 중: 'amber', 하: 'green', 기타: 'gray' } }],
+    notes: ['안내'], rowHeight: 60, print: { ...SPEC.sheets[0].print, footer: 'page' },
+  };
+  expect(schema.parse({ sheets: [sheet] })).toEqual({ sheets: [sheet] });
+  for (const change of [
+    { style: 'unknown' }, { rowHeight: 410 }, { rowHeight: 0 }, { print: { ...sheet.print, footer: 'unknown' } },
+    { columns: [{ ...sheet.columns[0], align: 'unknown' }] }, { columns: [{ ...sheet.columns[0], tones: { 상: 'unknown' } }] },
+  ]) expect(() => schema.parse({ sheets: [{ ...sheet, ...change }] })).toThrow();
+});
 
 const withDir = async (fn: (dir: string) => Promise<void>) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'k-labor-office-'));

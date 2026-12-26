@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { PromotionInput } from "@/components/leave/PromotionInput";
 import { UsageInput } from "@/components/leave/UsageInput";
+import { LEAVE_SPLIT_2027 } from "@/lib/leave/leave-usage";
 
 export const metadata = {
   title: "사용촉진 일정 · 반차 환산 | 일의 무늬",
@@ -92,6 +93,7 @@ export default function AdvancedPage() {
             부여가 법 취지에 부합한다고 봅니다(임금근로시간과-2819)
           </li>
           <li>반차·반반차는 법정 제도가 아니라 취업규칙·노사합의 사항입니다</li>
+          <li>{LEAVE_SPLIT_2027}</li>
         </ul>
         <p className="lv-scope__footer">
           입력값 기준의 참고 계산입니다. 임금채권 확정이나 분쟁 사안은 별도 검토가 필요합니다.</p>

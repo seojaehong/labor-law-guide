@@ -17,7 +17,7 @@ const webTools = new Set([
   'ordinary-wage-context', 'rules-review-ocr', 'severance-context', 'work-rules-precise',
   'work-rules-precise-feedback', 'a2a-search', 'analyze', 'harassment', 'sanction',
   'chat', 'cases', 'search', 'sanction-cases', 'pkb-search', 'faq-search',
-  'search_blog', 'suggest_case_analyzer', 'chat-tool-dispatch',
+  'search_blog', 'suggest_case_analyzer', 'chat-tool-dispatch', 'toego-server',
 ]);
 const mcpBoundary = new Set(['mcp']);
 
@@ -31,7 +31,7 @@ function reportUnavailable() {
 
 type UsageRow = {
   tool_id: string;
-  path_kind: PathKind;
+  path_kind: PathKind | 'browser';
   result: UsageResult;
   error_code: UsageCode | null;
   duration_ms: number;
@@ -48,6 +48,14 @@ async function persist(row: UsageRow) {
   } catch {
     reportUnavailable();
   }
+}
+
+/** 브라우저에서 끝난 일을 센다. 이름은 부르는 쪽이 정해진 목록으로 거른 뒤 넘긴다. */
+export function recordBrowserUsage(toolId: string, failure?: Exclude<UsageCode, 'rate_limited'>) {
+  return persist({
+    tool_id: toolId, path_kind: 'browser', result: failure ? 'error' : 'ok',
+    error_code: failure ?? null, duration_ms: 0, created_at: new Date().toISOString(),
+  });
 }
 
 type UsageOptions = { registeredMcpTools?: ReadonlySet<string>; signal?: AbortSignal; startedAt?: number };

@@ -2,7 +2,7 @@
 
 import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
-import { calcTakeHomePay, takeHomeRatesOn, type TakeHomeInput } from '@/lib/calc/take-home-pay';
+import { calcTakeHomePay, grossForTakeHome, takeHomeRatesOn, type GrossForTakeHome, type TakeHomeInput, type TakeHomeResult } from '@/lib/calc/take-home-pay';
 import FoldedDetail from '@/components/tool/FoldedDetail';
 import ResultBlock from '@/components/tool-result/ResultBlock';
 import { card, choiceLabel, inputCls, ink, muted, small, todayKst } from '@/lib/tool-kit';
@@ -10,6 +10,8 @@ import { HOMETAX_LINE, HOMETAX_URL, NOTICE, OUT_OF_SCOPE, formulaLines } from '.
 import { takeHomeView } from './result';
 
 type Ratio = NonNullable<TakeHomeInput['ratio']>;
+/** gross = 세전 → 세후(실수령액) · net = 세후 → 세전 역산 */
+type Mode = 'gross' | 'net';
 const RATIOS: Ratio[] = [80, 100, 120];
 
 const num = (s: string) => Number(s.replace(/,/g, '').trim() || '0');
@@ -17,7 +19,9 @@ const num = (s: string) => Number(s.replace(/,/g, '').trim() || '0');
 export default function TakeHomePayClient() {
   const today = useMemo(() => todayKst(), []);
   const rates = useMemo(() => takeHomeRatesOn(today), [today]);
+  const [mode, setMode] = useState<Mode>('gross');
   const [pay, setPay] = useState('3000000');
+  const [target, setTarget] = useState('2500000');
   const [meal, setMeal] = useState('200000');
   const [other, setOther] = useState('');
   const [family, setFamily] = useState('1');
@@ -26,28 +30,46 @@ export default function TakeHomePayClient() {
   const [npsExempt, setNpsExempt] = useState(false);
   const [employmentExempt, setEmploymentExempt] = useState(false);
 
-  const out = useMemo(() => {
+  const out = useMemo((): { r: TakeHomeResult; reverse?: GrossForTakeHome } | { error: string } => {
     if (!rates) return { error: '오늘 날짜에 맞는 보험료율·기준이 아직 반영되지 않았습니다.' };
+    const opts = { meal: num(meal), otherNonTax: num(other), family: num(family), children: num(children), ratio, npsExempt, employmentExempt };
     try {
-      return {
-        r: calcTakeHomePay(
-          { pay: num(pay), meal: num(meal), otherNonTax: num(other), family: num(family), children: num(children), ratio, npsExempt, employmentExempt },
-          rates,
-        ),
-      };
+      if (mode === 'net') {
+        const g = grossForTakeHome(num(target), opts, rates);
+        return { r: g.result, reverse: g };
+      }
+      return { r: calcTakeHomePay({ ...opts, pay: num(pay) }, rates) };
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [rates, pay, meal, other, family, children, ratio, npsExempt, employmentExempt]);
+  }, [rates, mode, pay, target, meal, other, family, children, ratio, npsExempt, employmentExempt]);
 
   const markEdited = useCalculationUsage('take-home-pay', 'r' in out);
   return (
     <div onChangeCapture={markEdited} className="space-y-4">
       <section className={`${card} grid gap-4 sm:grid-cols-2`}>
-        <label className={`${small} sm:col-span-2`} style={muted}>
-          월 급여(원, 세전, 식대 등 비과세 포함 그달 받기로 한 금액 전부)
-          <input inputMode="numeric" className={inputCls} value={pay} onChange={(e) => setPay(e.target.value)} />
-        </label>
+        <fieldset className={`${small} sm:col-span-2`} style={muted}>
+          <legend className="mb-1">무엇을 구하나</legend>
+          <div className="flex flex-wrap gap-4">
+            <label className={choiceLabel}>
+              <input type="radio" name="mode" checked={mode === 'gross'} onChange={() => setMode('gross')} /> 월 급여로 실수령액 구하기
+            </label>
+            <label className={choiceLabel}>
+              <input type="radio" name="mode" checked={mode === 'net'} onChange={() => setMode('net')} /> 실수령액으로 월 급여(세전) 구하기
+            </label>
+          </div>
+        </fieldset>
+        {mode === 'gross' ? (
+          <label className={`${small} sm:col-span-2`} style={muted}>
+            월 급여(원, 세전, 식대 등 비과세 포함 그달 받기로 한 금액 전부)
+            <input inputMode="numeric" className={inputCls} value={pay} onChange={(e) => setPay(e.target.value)} />
+          </label>
+        ) : (
+          <label className={`${small} sm:col-span-2`} style={muted}>
+            받고 싶은 실수령액(원, 세후). 식대·가족 수 등 아래 입력을 반영해 월 급여(세전)를 원 단위로 찾습니다
+            <input inputMode="numeric" className={inputCls} value={target} onChange={(e) => setTarget(e.target.value)} />
+          </label>
+        )}
         <label className={small} style={muted}>
           식대(원, 식사를 따로 제공받지 않는 경우)
           <input inputMode="numeric" className={inputCls} value={meal} onChange={(e) => setMeal(e.target.value)} />
@@ -90,7 +112,7 @@ export default function TakeHomePayClient() {
       ) : (
         <>
           {/* 고지는 결과 블록(먹 반전) 안에 — 글자색은 블록에서 물려받는다(회색으로 덮으면 안 보인다). 글자는 copy.ts 그대로 */}
-          <ResultBlock view={takeHomeView({ r: out.r!, date: today })}>
+          <ResultBlock view={takeHomeView({ r: out.r, date: today, reverse: out.reverse })}>
             <p className={`${small} mt-3`}>
               {NOTICE}{' '}
               <a href={HOMETAX_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{HOMETAX_LINE}</a>
@@ -98,7 +120,7 @@ export default function TakeHomePayClient() {
           </ResultBlock>
           <FoldedDetail summary="산식">
             <ul className={`${small} list-disc space-y-1 pl-5`} style={muted}>
-              {formulaLines(out.r!, rates!).map((l) => <li key={l}>{l}</li>)}
+              {formulaLines(out.r, rates!).map((l) => <li key={l}>{l}</li>)}
             </ul>
           </FoldedDetail>
         </>
@@ -107,6 +129,7 @@ export default function TakeHomePayClient() {
       <FoldedDetail summary="무엇을 넣나">
         <ul className={`${small} list-disc space-y-1 pl-5`} style={muted}>
           <li>월 급여: 기본급·수당·식대 등 그달 받기로 한 세전 금액 전부입니다. 연장·야간·휴일 수당도 넣습니다.</li>
+          <li>받고 싶은 실수령액: 「실수령액으로 월 급여 구하기」를 고르면, 4대보험·소득세를 뗀 뒤 그 금액이 정확히 남는 가장 적은 월 급여(세전)를 원 단위로 찾고 공제 내역도 함께 보여 줍니다.</li>
           <li>식대: 회사가 식사를 따로 주지 않을 때 받는 식대입니다. 월 20만원까지만 비과세이고 넘는 부분은 과세로 셉니다(소득세법 제12조제3호러목).</li>
           <li>그 밖의 비과세: 6세 이하 자녀 보육수당(자녀 1명당 월 20만원까지), 본인 차량을 업무에 쓰고 받는 자가운전보조금(월 20만원까지)처럼 비과세 한도 안의 금액만 넣습니다.</li>
           <li>공제대상가족: 본인과 배우자를 각각 1명으로 세고, 기본공제 대상 부양가족을 더합니다(별표2 제2호).</li>

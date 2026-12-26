@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { publicMetadata } from '@/lib/public-metadata';
 import { SITE_URL } from '@/lib/constants';
 import ToegoTrial from './ToegoTrial';
-import { BEFORE_AFTER, CATCH, EDITOR_REVIEW, HERO, MCP, META, PRIVACY, WHAT_WE_CATCH } from './copy';
+import { BEFORE_AFTER, CATCH, EDITOR_REVIEW, HERO, MCP, META, META_SERVER_DESCRIPTION, PRIVACY, PRIVACY_SERVER, WHAT_WE_CATCH } from './copy';
+import { serverPackEnabled } from '@/lib/toego/server-pack';
 import './toego.css';
 
 // 퇴고 소개·체험. 점검은 ToegoTrial 이 브라우저 안에서 돌린다(엔진 판정 함수 묶음 — src/lib/toego).
@@ -11,14 +12,17 @@ import './toego.css';
 
 const PAGE_URL = `${SITE_URL}/tools/toego`;
 
+// 화면과 같은 조건으로 고른다 — 켜진 배포에서 「서버로 보내지 않습니다」가 남지 않게
+const description = serverPackEnabled() ? META_SERVER_DESCRIPTION : META.description;
+
 export const metadata: Metadata = publicMetadata({
   title: META.title,
-  description: META.description,
+  description,
   keywords: META.keywords,
   alternates: { canonical: PAGE_URL },
   openGraph: {
     title: META.ogTitle,
-    description: META.description,
+    description,
     url: PAGE_URL,
     type: 'website',
     locale: 'ko_KR',
@@ -30,6 +34,9 @@ const ink = { color: 'var(--color-text-primary)' };
 const muted = { color: 'var(--grey-700)' };
 
 export default function ToegoPage() {
+  // 서버 AI 점검은 설정이 다 있을 때만 — 없으면 화면·안내가 지금 그대로다(배포 때 환경변수로 정해진다)
+  const server = serverPackEnabled();
+  const privacy = server ? PRIVACY_SERVER : PRIVACY;
   return (
     <div className="layout-tool">
       <div className="mb-6">
@@ -40,10 +47,10 @@ export default function ToegoPage() {
       <h1 className="t-h2 mb-2" style={ink}>{HERO.title}</h1>
       <p className="text-base leading-relaxed" style={ink}>{HERO.lead}</p>
       <p className="mb-6 mt-1 text-sm" style={muted}>
-        <a href="#toego-privacy" className="underline underline-offset-2">{HERO.note}</a>
+        <a href="#toego-privacy" className="underline underline-offset-2">{server ? PRIVACY_SERVER.heading : HERO.note}</a>
       </p>
 
-      <ToegoTrial />
+      <ToegoTrial serverCheck={server} />
       <p><Link href="/hwp-editor" prefetch={false} className="text-sm font-semibold text-[var(--color-accent-ink)] underline underline-offset-2">{EDITOR_REVIEW.link}</Link></p>
 
       <section aria-labelledby="toego-catch" className="mt-14">
@@ -99,9 +106,9 @@ export default function ToegoPage() {
       </section>
 
       <section id="toego-privacy" aria-labelledby="toego-privacy-h" className="mt-14 rounded-xl bg-[var(--grey-100)] p-5">
-        <h2 id="toego-privacy-h" className="t-h3 mb-3" style={ink}>{PRIVACY.heading}</h2>
+        <h2 id="toego-privacy-h" className="t-h3 mb-3" style={ink}>{privacy.heading}</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed" style={ink}>
-          {PRIVACY.items.map((p) => <li key={p}>{p}</li>)}
+          {privacy.items.map((p) => <li key={p}>{p}</li>)}
         </ul>
       </section>
     </div>

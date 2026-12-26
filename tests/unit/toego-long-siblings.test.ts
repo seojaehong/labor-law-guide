@@ -84,9 +84,10 @@ const fixed = [
   ['escaped', '| 머리 | 기준 |\r\n|---|---|\r\n| 😀 \\| 근로자 5인 이상, 10인 미만 | 비고 |', [[3, 15]]],
 ] as const;
 
+// 웹·작업자는 법률 장르(기본값)로 본다 — 공개 도구에도 같은 장르를 준다(261219: 법률 서면은 연결어미 뒤 쉼표가 B)
 async function sameNorms(text: string) {
-  const expected = { ok: true, ...checkNorms(text) };
-  expect(await publicResult('check_norms', { text })).toEqual(expected);
+  const expected = { ok: true, ...checkNorms(text, { genre: 'legal' }) };
+  expect(await publicResult('check_norms', { text, genre: 'legal' })).toEqual(expected);
   expect(browser.runToegoBrowser({ text }).norms).toEqual(expected);
   expect((await fromWorker(text)).norms).toEqual(expected);
   return expected.comma;
@@ -104,7 +105,7 @@ it.each(longIds)('four norms paths and both rewrite paths agree on %s', async id
   const rewrite = checkRewrite(before, after);
   expect(await publicResult('check_rewrite', { before, after })).toEqual({ ok: true, ...rewrite });
   if (id === 'formal-4000') {
-    expect(comma).toMatchObject({ counts: { A: 2000, B: 0 }, truncated: true });
+    expect(comma).toMatchObject({ counts: { A: 0, B: 2000 }, truncated: true });
     expect(comma.hits).toHaveLength(500);
   }
   if (id === 'candidates-101') {
@@ -117,7 +118,7 @@ it.each(longIds)('four norms paths and both rewrite paths agree on %s', async id
 
 it.each([500, 501])('preserves the warning cap across all four paths at %i', async n => {
   const comma = await sameNorms(Array(n).fill('| 잔여 0인 이상, 회의 |').join('\n'));
-  expect(comma.counts.A).toBe(n);
+  expect(comma.counts.B).toBe(n);
   expect(comma.hits).toHaveLength(500);
   expect(comma.hits.at(-1).line).toBe(500);
   expect(comma.truncated === true).toBe(n > 500);

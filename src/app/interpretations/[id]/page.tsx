@@ -7,13 +7,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { supabaseServer } from '@/lib/supabase-server';
 import { SITE_URL } from '@/lib/constants';
-import { formatDecisionDate, getPreferredSummary, getPreferredDetail } from '@/components/decision-detail/utils';
+import { formatDecisionDate } from '@/components/decision-detail/utils';
 import { decisionDate } from '@/lib/decision-date';
 import TagRow from '@/components/decision-detail/TagRow';
+import BlockCopyButton from '@/components/decision-detail/BlockCopyButton';
 import DecisionExportBar from '@/components/decision-detail/DecisionExportBar';
 import { exportAttrs, type ExportMeta } from '@/lib/decision-export';
 import { publicSourceUrl } from '@/lib/public-source-url';
-import { unwrapSourceAnnotations } from '@/lib/legal-display-text';
+import { interpretationSections } from '@/lib/interpretation-sections';
+import { datasetAttribution, MOEL_QNA_DATASET } from '@/lib/same-question/moel-qna-dataset';
 import {
   ArrowLeft,
   Calendar,
@@ -156,12 +158,13 @@ export default async function InterpretationDetailPage({
 
   const related = await getRelatedInterpretations(item.id, item.keywords_matched);
   // 수집 글자에 남은 law_cite 주석을 걷어 낸 글자를 화면과 복사·내려받기에 함께 쓴다.
-  const summary = unwrapSourceAnnotations(getPreferredSummary(item));
-  const detail = unwrapSourceAnnotations(getPreferredDetail(item));
-  const collectedBody = item.collected_body ? unwrapSourceAnnotations(item.collected_body) : '';
+  const { inquiry, answer, body, answerFirst, answerExportTitle, showDetailNotice } = interpretationSections('collected_body' in item
+    ? { inquiry_summary: item.summary, answer_summary: item.holding_points, full_text: item.collected_body }
+    : item);
+  // 법제처 원문을 받은 행정해석(molab)은 줄바꿈이 문단 구조라 그대로 보여 준다.
+  const sourceLines = 'collected_body' in item;
   const dateStr = formatDecisionDate(item.decision_date);
   const pageUrl = `${SITE_URL}/interpretations/${encodeURIComponent(item.id)}`;
-  const showDetail = Boolean(detail && detail !== summary);
   // 질의·회시 요약은 화면이 「수집 내용」「저장된 요약」으로 밝힌 글자다(AI 정리라는 표시가 없다).
   // 요약이라 원문으로는 내보내지 않고, 별도 수집 본문이 있을 때만 text_kind 를 원문으로 둔다.
   const exportMeta: ExportMeta = {
@@ -175,6 +178,15 @@ export default async function InterpretationDetailPage({
     pageUrl,
     textKind: item.collected_body ? '원문' : '정리본',
   };
+
+  const copySource = {
+    docNumber: exportMeta.caseNumber,
+    date: item.decision_date,
+    url: exportMeta.sourceUrl ?? pageUrl,
+  };
+  const inquiryHeading = '질의·요약 (수집 내용)';
+  const answerHeading = answerExportTitle === '질의 요지' ? '질의·회시 요약 (수집 내용)' : '회시·판단 요약 (수집 내용)';
+  const bodyHeading = '별도로 확보한 수집 본문';
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -261,54 +273,79 @@ export default async function InterpretationDetailPage({
             </header>
 
             <div className="editorial-source"><OfficialSourceLink urls={[item.original_url,item.url]} /></div>
+            {datasetAttribution(item.original_url) && (
+              <p className="mb-2 text-sm" style={{ color: 'var(--grey-700)' }}>
+                출처: <a href={MOEL_QNA_DATASET.pageUrl} target="_blank" rel="noopener noreferrer" className="underline">{datasetAttribution(item.original_url)}</a>.
+                제공기관이 비식별 처리한 자료라 원문과 다를 수 있다고 밝혔습니다.
+              </p>
+            )}
 
-            <p className="mb-4 text-sm" style={{ color: 'var(--grey-700)' }}>수집 내용입니다. 전문 여부와 구획·문단·표의 원형 보존은 확인되지 않았으며, 앞뒤 누락이나 단어 공백 손상이 있을 수 있습니다. 원문 출처와 대조하세요.</p>
+            <details className="mb-4 space-y-3 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+              <summary className="cursor-pointer">수집한 글이라 원문과 다를 수 있어요. 원문과 대조하세요.</summary>
+              <p>수집 내용입니다. 전문 여부와 구획·문단·표의 원형 보존은 확인되지 않았으며, 앞뒤 누락이나 단어 공백 손상이 있을 수 있습니다. 원문 출처와 대조하세요.</p>
+              {showDetailNotice && <p>저장된 요약입니다. HTML 형식은 안전하게 표시하지만 잘린 내용을 복구하거나 전문임을 보증하지 않습니다. 별도 수집 본문이 있으면 아래에서 확인하세요.</p>}
+              {item.collected_body && <p>위 요약과 별도로 저장된 본문입니다. 원본 완전성·구획 보존은 미확인입니다. HTML의 실행 요소는 표시하지 않습니다.</p>}
+            </details>
 
             <DecisionExportBar
+              compact
               meta={exportMeta}
-              hasSections={Boolean(summary || showDetail || item.collected_body)}
-              hasSummary={Boolean(summary || showDetail)}
+              hasSections={Boolean(inquiry || answer || body)}
+              hasSummary={Boolean(inquiry || answer)}
             />
 
-            {summary && (
+            {/* 질의·회시가 따로 저장된 글만 — 순서·복사 결과는 그대로 두고 회시로 건너뛰는 길만 준다 */}
+            {answerFirst && (
+              <a
+                href="#interpretation-answer"
+                className="mb-6 inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-semibold"
+                style={{ color: 'var(--color-text-primary)', borderColor: 'var(--color-border)' }}
+              >
+                회시 바로 보기
+              </a>
+            )}
+
+            {inquiry && (
               <section className="editorial-evidence">
-                <h2 className="text-[15px] font-bold mb-3" style={{ color: 'var(--color-text-primary)' }}>
-                  질의·요약 (수집 내용)
-                </h2>
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <h2 className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{inquiryHeading}</h2>
+                  <BlockCopyButton heading={inquiryHeading} {...copySource} />
+                </div>
                 <div
                   className="editorial-evidence-body"
                   {...exportAttrs('section summary', '질의 요지', false)}
                 >
-                  <CollectedSourceBody text={summary} anchorScope="interpretation-inquiry" />
+                  <CollectedSourceBody text={inquiry} anchorScope="interpretation-inquiry" sourceLines={sourceLines} />
                 </div>
               </section>
             )}
 
-            {showDetail && (
-              <section className="editorial-evidence">
-                <h2 className="text-[15px] font-bold mb-3" style={{ color: 'var(--color-text-primary)' }}>
-                  회시·판단 요약 (수집 내용)
-                </h2>
+            {answer && (
+              <section className="editorial-evidence" id="interpretation-answer" tabIndex={-1} aria-labelledby="interpretation-answer-heading" style={{ scrollMarginTop: 'var(--reading-anchor-offset)' }}>
+                <div className="mb-3 flex items-start justify-between gap-2">
+                  <h2 id="interpretation-answer-heading" className="min-w-0 text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>{answerHeading}</h2>
+                  <BlockCopyButton heading={answerHeading} {...copySource} />
+                </div>
                 <div
                   className="editorial-evidence-body"
+                  {...(answerExportTitle
+                    ? exportAttrs('section summary', answerExportTitle, false)
+                    : exportAttrs('quote', answerHeading, false))}
                 >
-                  <p className="mb-3 text-sm">저장된 요약입니다. HTML 형식은 안전하게 표시하지만 잘린 내용을 복구하거나 전문임을 보증하지 않습니다. 별도 수집 본문이 있으면 아래에서 확인하세요.</p>
-                  <div {...exportAttrs('section summary', '회시 요지', false)}>
-                    <CollectedSourceBody text={detail} anchorScope="interpretation-answer" />
-                  </div>
+                  <CollectedSourceBody text={answer} anchorScope="interpretation-answer" sourceLines={sourceLines} />
                 </div>
               </section>
             )}
 
-
-
-            {item.collected_body ? <section className="editorial-evidence" id="collected-source-body">
-              <h2 className="text-[15px] font-bold mb-3">별도로 확보한 수집 본문</h2>
-              <p className="mb-3 text-sm">위 요약과 별도로 저장된 본문입니다. 원본 완전성·구획 보존은 미확인입니다. HTML의 실행 요소는 표시하지 않습니다.</p>
-              <div {...exportAttrs('section', '본문', false)}>
-                <CollectedSourceBody text={collectedBody} anchorScope="interpretation-body"/>
+            {body && <section className="editorial-evidence" id="collected-source-body">
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <h2 className="min-w-0 text-[15px] font-bold">{bodyHeading}</h2>
+                <BlockCopyButton heading={bodyHeading} {...copySource} />
               </div>
-            </section> : null}
+              <div {...exportAttrs('section', '본문', false)}>
+                <CollectedSourceBody text={body} anchorScope="interpretation-body"/>
+              </div>
+            </section>}
 
             {related.length > 0 && (
               <section className="mt-10 pt-8" style={{ borderTop: '1px solid var(--color-border)' }}>

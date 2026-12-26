@@ -14,10 +14,25 @@ export const preflight = () => new Response(null, { status: 204, headers: CORS }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/**
+ * form-action 에 더할 돌아갈 주소. 코드 확인 POST 는 클라이언트의 redirect_uri 로 302 하는데,
+ * 브라우저는 폼 제출 뒤의 리다이렉트에도 form-action 을 적용하므로 'self' 만 두면 앱으로 못 돌아간다.
+ * http(s) 는 origin 만, 그 밖의 스킴(myapp: 같은 앱 주소)은 스킴만 더한다. 이상한 값은 더하지 않는다.
+ */
+export function formActionSource(redirectUri?: string): string | undefined {
+  if (!redirectUri) return undefined;
+  let u: URL;
+  try { u = new URL(redirectUri); } catch { return undefined; }
+  if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
+  return /^[a-z][a-z0-9+.-]*:$/.test(u.protocol) ? u.protocol : undefined;
+}
+
 /** 로그인 화면(이메일 → 코드). 남의 사이트 안에 끼워 넣지 못하게 막는다 */
-export function loginPage({ step, request, challenge, clientName, message }: {
-  step: 'email' | 'code' | 'error'; request?: string; challenge?: string; clientName?: string; message?: string;
+export function loginPage({ step, request, challenge, clientName, message, redirectUri }: {
+  step: 'email' | 'code' | 'error'; request?: string; challenge?: string; clientName?: string; message?: string; redirectUri?: string;
 }) {
+  const back = step === 'error' ? undefined : formActionSource(redirectUri);
+  const formAction = back ? `form-action 'self' ${back}` : "form-action 'self'";
   const who = clientName ? `<p class="who">「${esc(clientName)}」이(가) 일의 무늬 문서 도구를 쓰려고 합니다.</p>` : '';
   const note = message ? `<p class="msg">${esc(message)}</p>` : '';
   const hidden = (n: string, v?: string) => (v ? `<input type="hidden" name="${n}" value="${esc(v)}">` : '');
@@ -43,7 +58,7 @@ button{margin-top:14px;width:100%;padding:11px;font-size:16px;border:0;border-ra
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
       'x-frame-options': 'DENY',
-      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'content-security-policy': `default-src 'none'; style-src 'unsafe-inline'; ${formAction}; frame-ancestors 'none'; base-uri 'none'`,
       'referrer-policy': 'no-referrer',
     },
   });

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// 판례 화면이 원문 표를 서버 키 모듈(server-only)로 읽는다 — 시험에서는 빈 모듈로 갈아 끼운다.
+vi.mock('server-only', () => ({}));
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -142,11 +144,12 @@ describe('DecisionPage removes source annotations at every actual body renderer'
     absent.forEach(text => expect(html).not.toContain(text));
     expect(html).toContain('판결요지의 법문도 보존한다.');
     expectNoAnnotations(html);
-    // 수집본 조회 + 검증 전문(local-verified-v1) 조회 — 두 번째 조회가 돌려준 행은 검증 조건을 갖춘 것만 쓴다.
-    expect(database.tables).toEqual(['cases', 'nlrc_decisions', 'decision_source_documents', 'decision_source_documents']);
+    // 수집본(빅케이스) 조회 + 검증 전문(local-verified-v1) 조회 + 엘박스 조회(#534) — 두 번째 조회가 돌려준 행은 검증 조건을 갖춘 것만 쓴다.
+    expect(database.tables).toEqual(['cases', 'nlrc_decisions', 'decision_source_documents', 'decision_source_documents', 'decision_source_documents']);
     expect(database.filters).toContainEqual(['decision_source_documents', 'internal_decision_id', 'bc_annotation_fixture']);
     expect(database.filters).toContainEqual(['decision_source_documents', 'source_provider', 'bigcase']);
     expect(database.filters).toContainEqual(['decision_source_documents', 'parse_version', 'local-verified-v1']);
+    expect(database.filters).toContainEqual(['decision_source_documents', 'source_provider', 'lbox']);
     expect({ decision: database.decision, documents: database.documents }).toEqual(storedBefore);
     expect(database.decision?.url).toBe(sourceUrl);
   });

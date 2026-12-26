@@ -163,10 +163,10 @@ describe('세무 위험 표지 — 결과 블록 안에 글자 그대로', () =>
 });
 
 describe('라디오·체크 라벨은 44px 히트 영역(choiceLabel)', () => {
-  it('비율 라디오(map 한 줄) + 체크 둘', () => {
+  it('구하는 것 라디오 둘 + 비율 라디오(map 한 줄) + 체크 둘', () => {
     const src = readFileSync(CLIENT, 'utf8');
     const labels = [...src.matchAll(/<label[^>]*>\s*<input type="(?:radio|checkbox)"/g)].map((m) => m[0]);
-    expect(labels.length).toBe(3);
+    expect(labels.length).toBe(5);
     for (const l of labels) expect(l).toContain('choiceLabel');
   });
 });

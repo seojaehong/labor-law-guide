@@ -1,18 +1,18 @@
 import { stackOnly } from '../common.mjs';
-import { GENERIC_PACK, HIT_CAP } from './check.mjs';
+import { BUILTIN_PACKS, GENERIC_PACK, HIT_CAP } from './check.mjs';
 import { checkRhetoric, compileRhetoricPack, RHETORIC_TRACKS } from './rhetoric.mjs';
 import { checkSemantic, compileSemanticPack } from './semantic.mjs';
 import { publicSource } from './public-source.mjs';
 
 // Only an explicit public-only call selects the bundled sections. Folder-based callers keep their original pack policy.
-export const PUBLIC_PACK_SET = { packs: [GENERIC_PACK], skipped: [] };
+export const PUBLIC_PACK_SET = { packs: [...BUILTIN_PACKS], skipped: [] };
 const SECTION_CACHE = new WeakMap(); // 팩 객체(파일 바이트가 같으면 같은 객체) → 절별 컴파일 결과
 
 function pickSection(set, key) {
   // 읽지 못한 팩이 있으면 그 팩에 절이 있었을 수 있다 — 고른 결과를 믿지 않는다
   if (set.skipped.length) return { code: 'PACK_SKIPPED', skipped: set.skipped };
   if (set === PUBLIC_PACK_SET) return { raw: GENERIC_PACK };
-  const found = set.packs.slice(1).filter((p) => p && typeof p === 'object' && Object.hasOwn(p, key));
+  const found = set.packs.filter((p) => !BUILTIN_PACKS.includes(p) && p && typeof p === 'object' && Object.hasOwn(p, key));
   if (!found.length) return { code: 'NO_PRIVATE_PACK' };
   if (found.length > 1) return { code: 'PACK_SECTION_DUP' };
   return { raw: found[0] };
@@ -87,7 +87,14 @@ export function rhetoricFromSet(a, set, allowFull = false, makeRef) {
   try {
     const sec = sectionOr(set, 'rhetoric', compileRhetoricPack, 'check_rhetoric');
     if (sec.fail) return { ...sec.fail, track, ...named };
-    const r = checkRhetoric(a.text, { pack: sec.pack, track, source: set === PUBLIC_PACK_SET ? publicSource(a.text) : undefined });
+    // A slide has no reading order across shapes. Reset sentence context at each
+    // paragraph, but retain one document-wide hit cap and one set of references.
+    const r = { hits: [], chars: 0 };
+    for (const [i, text] of (a.paragraphs ?? [a.text]).entries()) {
+      const part = checkRhetoric(text, { pack: sec.pack, track, source: set === PUBLIC_PACK_SET ? publicSource(text) : undefined });
+      r.chars += part.chars;
+      for (const hit of part.hits) r.hits.push(a.paragraphs ? { ...hit, line: i + 1 } : hit);
+    }
     const counts = { A: 0, B: 0 };
     for (const h of r.hits) counts[h.grade === 'A' ? 'A' : 'B']++;
     // 500건을 넘으면 A 를 먼저 채우고 남는 칸에 B — 싣는 순서는 검사기가 낸 순서 그대로

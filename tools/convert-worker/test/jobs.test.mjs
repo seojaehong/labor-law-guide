@@ -121,6 +121,31 @@ describe('POST /jobs — 서명 URL 방식', () => {
     assert.ok(Array.isArray(r.json.warnings));
   });
 
+  test('xlsx.make forwards report options through the worker thread', { skip: noOffice }, async () => {
+    const sheet = {
+      name: '표', style: 'report', info: [{ label: '항목', value: '설명' }],
+      columns: [{ key: 'a', header: 'A' }, { key: 'b', header: 'B', group: '평가', align: 'right', tones: { 상: 'red' } }],
+      rows: [{ b: '상' }], rowHeight: 60, notes: ['안내'],
+      print: { orientation: 'landscape', paper: 'A4', footer: 'page' },
+    };
+    const r = await job(w.url, {
+      op: 'xlsx.make', outputUrl: `${st.base}/obj/out/report.xlsx`, args: { spec: { sheets: [sheet] } },
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const { default: ExcelJS } = await import('exceljs');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(st.objects.get('/obj/out/report.xlsx'));
+    const [ws] = wb.worksheets;
+    assert.equal(ws.getCell('B1').value, '설명');
+    assert.equal(ws.getCell('B2').value, '평가');
+    assert.equal(ws.getCell('B4').alignment.horizontal, 'right');
+    assert.equal(ws.getCell('B4').fill.pattern, 'solid');
+    assert.equal(ws.getRow(4).height, 60);
+    assert.equal(ws.getCell('A6').value, '안내');
+    assert.equal(ws.views[0].showGridLines, false);
+    assert.equal(ws.headerFooter.oddFooter, '&C&P / &N');
+  });
+
   test('xlsx.fill — inputUrl 을 GET, 채운 파일을 PUT, 보존 보고를 JSON 으로', { skip: noOffice }, async () => {
     const tpl = st.objects.get('/obj/out/made.xlsx');
     st.objects.set('/obj/in/tpl.xlsx', tpl);

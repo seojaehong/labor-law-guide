@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mail, Check, AlertCircle } from 'lucide-react';
 import { captureFirstTouch, readFirstTouch } from '@/lib/first-touch';
-import { rememberSubscribePrompt } from '@/lib/subscribe-prompt';
+import { rememberSubscribePrompt, SUBSCRIBED_EVENT } from '@/lib/subscribe-prompt';
 import type { SubscribeSource } from '@/lib/subscribe-sources';
 
 interface SubscribeFormProps {
@@ -77,6 +77,7 @@ export default function SubscribeForm({ source, sourceSlug, variant = 'full' }: 
         return;
       }
       rememberSubscribePrompt(true);
+      window.dispatchEvent(new CustomEvent(SUBSCRIBED_EVENT, { detail: source }));
       setStatus('success');
       setEmail('');
       setConsent(false);

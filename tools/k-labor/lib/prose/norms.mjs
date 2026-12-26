@@ -182,14 +182,170 @@ export const SPELL_RULES = [
   ['(?:할인|출산|증가|감소|비|환|백분|이자|규|선|운|분배)률|(?:이직|퇴직|합격|출석|참석|취업|실업|성장|입학|사망|발생|진학|가입|적중|달성|경쟁|정확|응답|재직|이용)율', '모음·ㄴ 받침 뒤는 「율」, 그 밖은 「률」이다(할인율·이직률)', 'B', '제11항 붙임 1 다만'],
 ];
 
+// ── 평이한 말(261220, 다음 판 261223) — 이중 피동과 겹친 말. checks 에 'plain' 을 적어야만 돈다. 「만들어지다·이루어지다·밝혀지다·알려지다」는 맞는 말이라 없다.
+// ★ 정밀도가 먼저다 — 뜻이 둘인 낱말(약 藥/約 · 사전 辭典/事前 · 매 枚/每)은 다른 뜻이 문법으로 성립하지 않는 꼴에서만 잡는다. 놓침은 둔다.
+//   식이 후보를 찾고, 다섯째 칸의 함수가 걸림 앞뒤(고정 길이 창)를 보아 사유를 주거나 버린다(null).
+//   사유는 걸린 말로만 짓는다(닫혀졌 → 닫혔, 「대략」과 「안팎」) — 원문에 없는 말이나 다른 동사의 예를 권하지 않는다.
+// ★ 「기간 + 동안」 꼴은 넣지 않는다 — 판결문에도 흔한 표현이라 알림이 소음이 된다.
+const HAN = (ch) => ch >= '가' && ch <= '힣';
+const jong = (ch) => (HAN(ch) ? (ch.charCodeAt(0) - 0xac00) % 28 : 0); // 받침 번호(없으면 0, ㄴ 4 · ㄹ 8 · ㅂ 17 · ㅆ 20)
+const addJong = (s, j) => s.slice(0, -1) + String.fromCharCode(s.charCodeAt(s.length - 1) + j); // 받침 없는 끝 음절에 받침을 붙인다
+const josa = (word, withJong, without) => (jong(word.slice(-1)) ? withJong : without);
+
+// 이중 피동 — 피동사 어간(보이-·닫히-) 뒤 「-어지다」. 고칠 말은 걸린 활용에 맞춘다
+const PASSIVE = { 보여: '보이', 잊혀: '잊히', 쓰여: '쓰이', 쓰이어: '쓰이', 놓여: '놓이', 나뉘어: '나뉘', 읽혀: '읽히', 닫혀: '닫히', 묶여: '묶이', 바뀌어: '바뀌', 모여: '모이', 담겨: '담기', 잡혀: '잡히', 찢겨: '찢기', 꺾여: '꺾이' };
+const PASSIVE_TAIL = '(?:지[는고며면지다던기거]|진(?!행)|졌|집니다|져|질(?![가-힣])|질(?=(?:지(?:도|는|를|가|에)?|까(?:요|봐)?|수록)(?![가-힣])))';
+/** 「-어」 꼴 어간 + 「지-」 활용 → 피동사 하나의 활용. connective = 놓여·되어, base = 놓이·되 */
+function singlePassive(connective, base, tail) {
+  if (tail === '져') return connective;
+  if (tail === '졌') return addJong(connective, 20);
+  if (tail === '진') return addJong(base, 4);
+  if (tail === '질') return addJong(base, 8);
+  if (tail === '집니다') return `${addJong(base, 17)}니다`;
+  return base + tail.slice(1);
+}
+// 보이다·읽히다·잡히다·쓰이다는 사동사이기도 하다 — 「…에게 보여졌다」는 사동사의 피동일 수 있어, 바로 앞에 여격이 있으면 보지 않는다
+const CAUSATIVE_TOO = new Set(['보여', '읽혀', '잡혀', '쓰여', '쓰이어']);
+const DATIVE_WIN = 20;
+const DATIVE = /(?:에게|한테|(?<!함)께)[는도만]?\s/u;
+const passiveReason = (word, connective, base) => `이중 피동 — 「${base}다」의 활용 꼴로 쓴다(${word} → ${singlePassive(connective, base, word.slice(connective.length))})`;
+
+// 걸림 바로 앞 낱말 — 창 길이를 고정해 긴 한 줄에서도 걸림마다 같은 값만 든다
+const PREV_WIN = 14;
+function prevWord(s, idx) {
+  let b = idx;
+  const floor = Math.max(0, idx - PREV_WIN);
+  while (b > floor && WS.has(s[b - 1])) b--;
+  let a = b;
+  while (a > floor && !WS.has(s[a - 1])) a--;
+  return { word: s.slice(a, b) };
+}
+// 관형사(닫힌 부류) — 뒤에 오는 말은 명사다. 한 음절 관형사(이·그·저·새·각·한·두 …)는 음절 수로 따로 거른다
+const DETERMINERS = new Set(['이런', '그런', '저런', '어떤', '무슨', '어느', '다른', '모든', '여러', '아무', '온갖', '이러한', '그러한', '저러한']);
+const hangulOnly = (w) => [...w].every(HAN);
+/**
+ * 앞말이 뒤 낱말을 어떻게 맞는가 —
+ *   head 절 머리(앞말 없음·문장 부호·목록 표지 뒤) / det 관형사(뒤 낱말은 명사) / obj 목적격 「를」 / word 그 밖의 낱말
+ */
+function prevKind(s, idx) {
+  const { word } = prevWord(s, idx);
+  if (!word) return 'head';
+  const last = word.slice(-1);
+  if (!HAN(last)) {
+    // 영문·숫자로 끝나거나 한글 낱말에 닫는 괄호가 붙은 것은 낱말이다(2024 · A동 · 인원(외부)). 그 밖의 부호(, . : - ※ 여는 괄호 · 「1)」)는 절 머리
+    if (/[0-9A-Za-z%]/u.test(last)) return 'word';
+    return /[)\]」』”’]/u.test(last) && [...word].some(HAN) ? 'word' : 'head';
+  }
+  if (hangulOnly(word) && (word.length === 1 || DETERMINERS.has(word))) return 'det';
+  if (last === '를' && HAN(word.slice(-2, -1)) && !jong(word.slice(-2, -1))) return 'obj';
+  return 'word';
+}
+/** 조사로 끝난 낱말인가 — 조사는 앞 음절의 받침에 맞아야 한다(직원이·회사가·휴관을·해고를). 와/과·도·만·의는 명사 끝과 꼴이 같아 보지 않는다(백과·제도) */
+function afterParticle(word) {
+  if (!hangulOnly(word) || word.length < 2) return false;
+  const last = word.slice(-1);
+  const pen = jong(word.slice(-2, -1));
+  if (last === '을' || last === '이') return pen > 0;
+  if (last === '를' || last === '가') return pen === 0;
+  // 「-은·-는」은 관형형과 꼴이 같다 — 받침 뒤 「는」(먹는)·두 음절(받은·쓰는)·「-하는·-되는·-받은」은 뺀다
+  if (last === '는') return pen === 0 && word.length >= 3 && !/[하되]는$/u.test(word);
+  if (last === '은') return pen > 0 && word.length >= 3 && !word.endsWith('받은');
+  if (last === '에' || last === '께') return true;
+  if (last === '로') return pen === 0 || pen === 8;
+  return /(?:에서|에게|까지|부터)$/u.test(word) && word.length >= 3;
+}
+/** 관형형일 수 있는 꼴인가 — 끝 음절 받침이 ㄴ·ㄹ(받은·먹는·구입한·복용할). 조사 「은·는·을·를」로 볼 수 있는 여러 음절 낱말(시간은·참석자는)은 뺀다 */
+function adnominalShaped(word) {
+  const last = word.slice(-1);
+  const j = jong(last);
+  if (j !== 4 && j !== 8) return false;
+  return !(afterParticle(word) && (last !== '을' || word.length >= 3));
+}
+
+// 「약 … 정도」 — 꼬리 뒤는 낱말 끝이거나 받침에 맞는 조사·서술격이어야 한다(「내외과」「내외부」「정도검사」는 한 낱말)
+const APPROX_COPULA = '이다|입니다|이며|이고|였다|였습니다|였고|였으며|였음|이었다|이었습니다|이었고|이었으며|이었음|임';
+const approxCopula = new RegExp(`^(?:${APPROX_COPULA})(?![가-힣])`, 'u');
+const approxEndOpen = new RegExp(`^(?:[가는를로의에도만씩]|${APPROX_COPULA})?(?![가-힣])`, 'u'); // 정도·내외
+const approxEndClosed = new RegExp(`^(?:[이은을의에도만씩]|으로|${APPROX_COPULA})?(?![가-힣])`, 'u'); // 가량·쯤·안팎
+const APPROX_UNIT = '개월|시간|명|건|일|년|분|원|%|회'; // 약품을 세는 단위(개·알·정·포·병·봉·캡슐·주)는 없다
+const approxParts = new RegExp(`^(약|대략)\\s?[\\d.,]{1,40}(\\s?)(${APPROX_UNIT})(\\s?)(정도|가량|쯤|내외|안팎)$`, 'u');
+const AFTER_WIN = 8;
+function approxReason(h) {
+  const m = approxParts.exec(h.m0);
+  if (!m) return null;
+  const [, head, gapUnit, unit, gapTail, tail] = m;
+  // 「약 5 일정도」 — 띄어 쓴 수 뒤에 붙은 「일정도」는 「일정 + 도」일 수 있다
+  if (tail === '정도' && gapUnit && !gapTail) return null;
+  const after = h.s.slice(h.idx + h.m0.length, h.idx + h.m0.length + AFTER_WIN);
+  if (!(jong(tail.slice(-1)) ? approxEndClosed : approxEndOpen).test(after)) return null;
+  if (head === '약') {
+    // 약(藥)이 설 수 있는 자리를 뺀다 — 관형사 뒤는 늘 명사다. 그 밖의 낱말 뒤(받은 약·감기 약·식후에 약)는
+    // 사람을 세거나(명), 수량이 서술어이고(… 정도이다) 앞말이 관형형 꼴이 아닐 때만 어림의 「약」으로 본다. 절 머리와 목적어(-를) 뒤는 그대로 본다
+    const kind = prevKind(h.s, h.idx);
+    if (kind === 'det') return null;
+    if (kind === 'word' && unit !== '명' && (!approxCopula.test(after) || adnominalShaped(prevWord(h.s, h.idx).word))) return null;
+  }
+  return `「${head}」과 「${tail}」${josa(tail, '은', '는')} 뜻이 겹친다 — 「${head}」을 빼거나 「${tail}」${josa(tail, '을', '를')} 뺀다`;
+}
+
+// 「매 … 마다」 — 띄어 쓴 「매」 앞이 수(3 매·한 매·여러 매)면 장수를 세는 단위다
+const COUNT_WORD = /^(?:[0-9]+|[한두세네석넉서너몇열수]|다섯|여섯|일곱|여덟|아홉|스무|여러|수?[일이삼사오육칠팔구십백천]{1,6}|열[한두세네])$/u;
+const everyParts = /^매(\s?)(주|월|년|일|달|회|분기|시간|학기|끼)/u;
+const EVERY_SPACED = new Set(['분기', '학기']); // 「매 분기」는 띄어 쓴다(매주·매월·매년·매일·매달·매회·매시간·매끼는 한 낱말)
+const EVERY_NATIVE = { 년: '해', 일: '날' }; // 「마다」 앞에서는 「해마다·날마다」
+function everyReason(h) {
+  const m = everyParts.exec(h.m0);
+  if (!m) return null;
+  if (m[1] && COUNT_WORD.test(prevWord(h.s, h.idx).word)) return null;
+  return `「매」와 「마다」는 뜻이 겹친다 — 「매${EVERY_SPACED.has(m[2]) ? ' ' : ''}${m[2]}」 또는 「${EVERY_NATIVE[m[2]] ?? m[2]}마다」로 쓴다`;
+}
+
+// 「미리·사전에 + 예-」 — 용언 꼴만 본다. 활용은 낱말 끝까지 확인한다(예약할인·예상한도·예고해지·예상하중은 명사)
+const FORE_VERB = '(?:(?:하(?:다|고|며|면|여|지|기|는|게|자|던|도록|거나|려고|려면|므로|고자|면서|지만|여야|여서|세요|십시오)|한(?:다(?:고|는|면)?)?|할|합니다|해(?:서|야|도|요)?'
+  + '|되(?:다|고|며|면|어|지|기|는|게|던|도록|거나|므로|어야|어서)|된(?:다(?:고|는|면)?)?|될|됩니다|돼(?:서|야|도)?)(?![가-힣])'
+  + '|(?:하였|했|되었|됐)[가-힣]{1,4}(?![가-힣])|[함됨](?=[.;)]|\\s?$))';
+// 「사전에」가 「미리」인 자리 — 절 머리이거나 조사로 끝난 말 뒤(휴관을 사전에·관리자는 사전에). 맨 명사·관형어 뒤의 「사전」은 책이다(용어 사전에·그 사전에)
+function foreReason(h) {
+  const head = h.m0.startsWith('미리') ? '미리' : '사전에';
+  if (head === '사전에' && prevKind(h.s, h.idx) !== 'head' && !afterParticle(prevWord(h.s, h.idx).word)) return null;
+  return `「${h.m0.slice(-2)}」에 미리라는 뜻이 있다 — 「${head}」를 뺀다`;
+}
+
+// [식, 사유(기본), 등급, 근거, 걸림 → 사유 | null]
+export const PLAIN_RULES = [
+  [`되어${PASSIVE_TAIL}`, '이중 피동 — 「되다」의 활용 꼴로 쓴다', 'B', '이중 피동', (h) => passiveReason(h.m0, '되어', '되')],
+  // 앞에 한글이 붙으면 다른 동사다(내보여졌다 = 「내보이다」의 피동)
+  [`(?<![가-힣])(?:${Object.keys(PASSIVE).join('|')})${PASSIVE_TAIL}`, '이중 피동 — 피동사에 「-어지다」를 또 붙였다', 'B', '이중 피동', (h) => {
+    const connective = Object.keys(PASSIVE).find((k) => h.m0.startsWith(k));
+    if (!connective) return null;
+    if (CAUSATIVE_TOO.has(connective) && DATIVE.test(h.s.slice(Math.max(0, h.idx - DATIVE_WIN), h.idx))) return null;
+    return passiveReason(h.m0, connective, PASSIVE[connective]);
+  }],
+  // 수량에는 단위가 있어야 한다 — 맨 숫자 뒤 「정도」는 알약을 세는 「정 + 도」일 수 있다. 천 단위 쉼표·소수는 수로 읽는다
+  [`(?<![가-힣])(?:약|대략)\\s?(?:\\d{1,3}(?:,\\d{3}){1,5}|\\d{1,12})(?:\\.\\d{1,6})?\\s?(?:${APPROX_UNIT})\\s?(?:정도|가량|쯤|내외|안팎)`, '어림을 나타내는 말이 겹쳤다 — 하나만 쓴다', 'B', '겹친 말', approxReason],
+  // 「마다」 뒤는 낱말 끝이어야 한다(마다하지 않고)
+  ['(?<![가-힣\\d])매\\s?(?:주|월|년|일|달|회|분기|시간|학기|끼)\\s?마다(?![가-힣])', '「매」와 「마다」는 하나만 쓴다', 'B', '겹친 말', everyReason],
+  [`(?<![가-힣])(?:미리|사전에)\\s(?:예고|예방|예약|예상|예측)(?=${FORE_VERB})`, '「예-」에 미리라는 뜻이 있다', 'B', '겹친 말', foreReason],
+];
+
 // ── 문장 부호(부록) — 따옴표 안을 글자로 채운 줄에 보는 것
+// Require peers on both sides of the first comma to avoid splitting a noun phrase.
+const PARALLEL_NOUNS = [
+  '(?:주의|경고|견책|감봉|감급|정직|강등|해임|파면|해고)',
+  ...['비', '료', '금', '수당'].map(suffix => `[가-힣]{1,8}${suffix}`),
+];
 export const PUNCT_RULES = [
+  ...PARALLEL_NOUNS.map(noun => [
+    `(?<![가-힣])${noun}[ \\t]+${noun}(?=,[ \\t]*${noun},[ \\t]*${noun}(?![가-힣]))`,
+    '첫 두 항목이 별개라면 사이에 쉼표를 넣는다', 'B', '§4 (1) 열거',
+  ]),
   [',\\s*(?:……|…|\\.\\.\\.)', '줄임표 앞에 쉼표를 쓰지 않는다', 'A', '§4 (1) 다만 (나)'],
   // 파이썬 원본은 \s+, — 공백 덩어리 첫 칸에서만 시작해도 걸림은 같다(덩어리 중간에서 시작하는 걸림은 첫 칸 걸림에 앞선다).
   // 덩어리 칸마다 끝까지 훑는 되짚기(덩어리 길이의 제곱)를 없앤다
   ['(?<!\\s)\\s+,', '쉼표 앞을 띄우지 않는다 — 쉼표는 앞말에 붙여 쓴다', 'A', '§4 띄어쓰기'],
   ['[가-힣A-Za-z0-9)\\]]\\s+\\.(?:\\s|$)', '마침표 앞을 띄우지 않는다', 'A', '§1 띄어쓰기'],
-  ['\\(\\s|\\s\\)', '괄호는 안쪽을 띄우지 않는다', 'A', '§10 띄어쓰기'],
+  // 「성명 ( )」처럼 일부러 비워 둔 칸(괄호 안이 빈칸뿐)은 보지 않는다(261219 답변서 측정)
+  ['\\((?!\\s*\\))\\s|(?<=[^\\s(])\\s+\\)', '괄호는 안쪽을 띄우지 않는다', 'A', '§10 띄어쓰기'],
   [',,|、', '쉼표를 겹쳐 쓰거나 일본식 모점을 쓰지 않는다', 'A', '§4'],
   ['[가-힣]\\s+:', '쌍점은 앞말에 붙여 쓴다', 'A', '§6 띄어쓰기'],
   [',\\s*(?:그리고|및)\\s', '열거 끝의 「그리고·및」 앞에는 쉼표를 쓰지 않는 것이 자연스럽다(기능 중복)', 'B', '§4 (1) 해설'],
@@ -197,7 +353,8 @@ export const PUNCT_RULES = [
   ['(?<!\\d)\\d,\\d(?!\\d)', '이웃하는 수를 나타내는 쉼표 뒤는 띄운다(5, 6세기)', 'B', '§4 (3)'],
   ['\\.\\.\\.(?!\\.)', '줄임표는 「……」로 쓴다(마침표 세 개가 아니다)', 'B', '§21'],
   ['[가-힣]ㆍ[가-힣][^,\\n]{0,20},\\s*[가-힣]{1,10}ㆍ', '한 열거 안에서 가운뎃점과 쉼표를 섞으면 층위가 흐려진다', 'B', '§5 (1)'],
-  ['[가-힣]\\s+\\((?!주|註)', '괄호는 앞말에 붙여 쓴다 — 조문 표제(제52조 (징계))는 무시', 'B', '§10 띄어쓰기'],
+  // 조문 표제(제52조 (징계))·증거 표기(갑 제1호증 (근로계약서))는 관행이라 보지 않는다. 빈 칸(성명 ( ))도 보지 않는다(261219 답변서 측정)
+  ['[가-힣](?<!제\\s?\\d{1,4}\\s?조)(?<!호증)\\s+\\((?!주|註|\\s*\\))', '괄호는 앞말에 붙여 쓴다(조문 표제·증거 표기는 보지 않는다)', 'B', '§10 띄어쓰기'],
 ];
 // 따옴표의 띄어쓰기는 원문 그대로 본다(채우면 경계 안쪽 공백까지 사라진다)
 export const PUNCT_RAW_RULES = [
@@ -217,7 +374,9 @@ const COMMA_ENDS = ['고', '며', '으며', '이며', '하며', '으나', '이�
   '다만', '또한', '한편', '그러나', '따라서', '반면', '특히', '이어', '그리고', '나아가', '아울러', '이후', '뒤', '때',
   '이상', '있어', '없어', '아니나', '기보다', '않아', '하되', '으되'];
 // 「경고, 견책」처럼 「고」로 끝나는 명사는 어미로 보지 않는다
-const COMMA_NOUN_GO = ['경고', '해고', '사고', '보고', '참고', '신고', '광고', '재고', '최고', '원고', '피고', '창고', '권고', '공고', '등고', '마감고', '잔고', '노고', '기고', '탈고'];
+const COMMA_NOUN_GO = ['경고', '해고', '사고', '보고', '참고', '신고', '광고', '재고', '최고', '원고', '피고', '창고', '권고', '공고', '등고', '마감고', '잔고', '노고', '탈고'];
+// 어절 전체가 이 낱말일 때만 명사다 — 앞에 글자가 붙으면 「생기고·남기고·맡기고·옮기고」처럼 동사 활용이 대부분이다
+const COMMA_NOUN_GO_WHOLE = ['기고', '투고', '제고'];
 // 위 명사와 끝이 같아도 동사 활용이면 어미다 — 「살피고」(살피다)·「살펴보고」「알아보고」(-아/-어 + 보다)
 const COMMA_VERB_GO = [
   ['피고', ['살']],
@@ -233,6 +392,7 @@ const COMMA_RULE = { reason: '연결어미 뒤 쉼표는 뺀다(쉼표가 꼭 �
 
 const compiled = {
   spacing: SPACING_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
+  plain: PLAIN_RULES.map(([re, reason, grade, basis, fix]) => ({ rx: rx(re), reason, grade, basis, fix })),
   spell: SPELL_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
   punct: PUNCT_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
   punctRaw: PUNCT_RAW_RULES.map(([re, reason, grade, basis]) => ({ rx: rx(re), reason, grade, basis })),
@@ -244,6 +404,8 @@ const compiled = {
 };
 const COMMA_A = { grade: 'A', ...COMMA_RULE };
 const COMMA_B = { grade: 'B', ...COMMA_RULE };
+// 법률 서면(genre legal)은 문장이 길어 연결어미 뒤 쉼표가 읽기를 돕는 곳이 많다 — 관행 지적이라 B(문맥 확인)로 낸다(261219 답변서 측정)
+const COMMA_LEGAL = { grade: 'B', reason: '연결어미 뒤 쉼표는 꼭 필요한 곳이 아니면 뺀다 — 긴 법률 문장에서 읽기를 돕는 쉼표는 둔다', basis: COMMA_RULE.basis };
 
 // 인용 가리기 — 파이썬 re.sub(r'“[^”]*”|…', 같은 길이 공백, line) 과 같다. 여는 부호마다 닫는 부호까지 정규식이 훑으면
 // 닫히지 않는 여는 부호가 많은 줄에서 제곱이 된다(따옴표 5만 개 194초) → 닫는 부호의 마지막 위치를 먼저 구해 한 번만 훑는다
@@ -284,8 +446,8 @@ const SPLITLINES = /[\n\v\f\x1c-\x1e\x85\u2028\u2029]/;
 
 /** checks 를 비우면 도는 검사(종전 셋 — 발송 게이트·퇴고 체험 화면이 기대는 기본값) */
 export const NORM_CHECKS = ['spacing', 'punct', 'comma'];
-/** 문서 안 일관성(261125)·표기(261204) — checks 에 이름을 적어야만 돈다 */
-export const NORM_OPT_CHECKS = ['listEnd', 'abbrev', 'spell'];
+/** Optional checks run only when explicitly requested. */
+export const NORM_OPT_CHECKS = ['listEnd', 'abbrev', 'spell', 'plain'];
 /** 받는 검사 이름 전부(입력 검사용) */
 export const NORM_CHECKS_ALL = [...NORM_CHECKS, ...NORM_OPT_CHECKS];
 export const NORM_CAP = 500;
@@ -310,14 +472,89 @@ function fillQuoted(line) {
 const raw = (line, s, m, r, before, after, lead = 0) => ({ line, s, idx: m.index, m0: m[0], r, before, after, lead });
 const materialize = (h) => ({
   line: h.line,
-  col: colOf(h.s, h.idx) + h.lead,
+  col: h.col ?? colOf(h.s, h.idx) + h.lead,
   len: cpLen(h.m0),
   grade: h.r.grade,
   word: h.m0,
   reason: h.r.reason,
   basis: h.r.basis,
   ctx: around(h.s, h.idx, h.idx + h.m0.length, h.before, h.after),
+  ...(h.lineBreak ? { lineBreak: true } : {}),
 });
+
+// ── 쪽 너비로 끊긴 글(wrapped, 261219) — PDF 에서 뽑은 글은 문장 중간에서 줄이 바뀐다. 문단 안의 줄을 빈칸 하나로 이어 보되,
+// 원문에 그 자리 빈칸이 있었는지는 알 수 없다(「서면\n으로」·「제\n81조」). 그래서 이은 자리를 덮는 걸림은 확신하지 않는다 —
+// 등급을 B(문맥 확인)로 낮추고 lineBreak:true 를 붙인다. 걸림의 줄·칸은 원래 줄로 되돌려 준다.
+// 줄은 잇지 않는 쪽으로 판단한다: 빈 줄·제목·표·인용·코드 울타리 줄, 문장·머리말이 끝난 줄(. ? ! : ;) 뒤, 목록 표지로 시작하는 줄 앞.
+const WRAP_HOLD = ['#', '|', '>', '---', '```', '~~~', '[관련', '[질의', '![', '<<'];
+const WRAP_END = /[.?!。:;]$/u;
+const WRAP_ITEM = /^(?:\d{1,3}[.)]|[가-하][.)]|\(\d{1,3}\)|\([가-하]\)|[①-⑳]|[-•·※□○■▶◦*](?!\d))/u;
+const rstrip = (s) => {
+  let b = s.length;
+  while (b > 0 && WS.has(s[b - 1])) b--;
+  return s.slice(0, b);
+};
+
+// sep = 이은 자리에 넣을 글자. 빈칸을 넣은 판과 붙인 판을 둘 다 보아, 한쪽에서만 나는 걸림을 확신하지 않는다
+function reflow(lines, sep = ' ') {
+  const out = [];
+  let cur = null;
+  lines.forEach((ln, i) => {
+    const s = strip(ln);
+    const hold = !s || WRAP_HOLD.some((p) => s.startsWith(p));
+    if (cur?.open && !hold && !WRAP_ITEM.test(s)) {
+      const base = rstrip(cur.text);
+      const at = cpLen(base);
+      const lw = leadWs(ln);
+      cur.text = `${base}${sep}${ln.slice(lw)}`;
+      cur.joins.push(at);
+      cur.segs.push({ orig: i, start: at + sep.length, lead: lw ? cpLen(ln.slice(0, lw)) : 0 });
+    } else {
+      cur = { text: ln, joins: [], segs: [{ orig: i, start: 0, lead: 0 }] };
+      out.push(cur);
+    }
+    cur.open = !hold && !WRAP_END.test(s);
+  });
+  return { lines: out.map((p) => p.text), paras: out };
+}
+
+const lineBreakHit = (h) => {
+  h.lineBreak = true;
+  h.r = { ...h.r, grade: 'B', reason: `줄이 바뀐 자리라 원문에 빈칸이 있는지 확인 — ${h.r.reason}` };
+  return h;
+};
+
+/** 이은 줄의 걸림을 원래 줄·칸으로 되돌린다. 이은 자리를 덮으면 B·lineBreak, 바로 옆이면 near 표시(둘러보기가 이은 자리를 보았을 수 있다) */
+function unwrapHit(h, wrap, mark = true) {
+  const p = wrap.paras[h.line - 1];
+  if (p.segs.length === 1) {
+    h.line = p.segs[0].orig + 1;
+    return h;
+  }
+  const c0 = colOf(h.s, h.idx) + h.lead - 1;
+  const len = cpLen(h.m0);
+  let seg = p.segs[0];
+  for (const g of p.segs) if (g.start <= c0) seg = g;
+  h.line = seg.orig + 1;
+  h.col = c0 - seg.start + seg.lead + 1;
+  if (!mark) return h;
+  if (p.joins.some((j) => j >= c0 && j < c0 + len)) return lineBreakHit(h);
+  // 줄 끝에서 끝나는 부호 걸림(없고,⏎다만)은 그 줄만으로도 나는 걸림이다
+  h.near = p.joins.some((j) => (c0 + len === j && !/[,.;:!?]$/u.test(h.m0)) || c0 === j + 1);
+  return h;
+}
+
+/** 빈칸을 넣은 판의 걸림 가운데 이은 자리 옆인 것은, 붙인 판에도 같은 자리·사유로 날 때만 확신한다 */
+function settle(wide, tight, wrap, wrapTight) {
+  const hits = wide.map((h) => unwrapHit(h, wrap));
+  if (!hits.some((h) => h.near)) return hits;
+  const seen = new Set(tight.map((h) => unwrapHit(h, wrapTight, false)).map((h) => `${h.line}|${h.col ?? colOf(h.s, h.idx) + h.lead}|${h.r.reason}`));
+  return hits.map((h) => {
+    const near = h.near;
+    delete h.near;
+    return near && !seen.has(`${h.line}|${h.col ?? colOf(h.s, h.idx) + h.lead}|${h.r.reason}`) ? lineBreakHit(h) : h;
+  });
+}
 
 // 표기(spell)도 띄어쓰기와 같은 줄을 본다(제목·표·[관련] 줄, > 인용, “ ” 인용은 quote 를 켜야 본다)
 function spacing(lines, quote, rules = compiled.spacing) {
@@ -330,6 +567,16 @@ function spacing(lines, quote, rules = compiled.spacing) {
     for (const r of rules) for (const m of execAll(r.rx, line)) out.push(raw(i + 1, line, m, r, 8, 8));
   });
   return out;
+}
+
+// 평이한 말 — 띄어쓰기와 같은 줄에서 후보를 찾고, 규칙마다의 함수가 앞뒤를 보아 사유를 주거나 버린다
+function plain(lines, quote) {
+  return spacing(lines, quote, compiled.plain).filter((h) => {
+    const reason = h.r.fix(h);
+    if (!reason) return false;
+    h.r = { grade: h.r.grade, basis: h.r.basis, reason };
+    return true;
+  });
 }
 
 function punct(lines, quote) {
@@ -370,10 +617,9 @@ function tableMinimums(line) {
   return positions;
 }
 
-function comma(lines, warnOnly) {
+function comma(lines, r) {
   const rows = tableRows(lines);
   const out = [];
-  const r = warnOnly ? COMMA_B : COMMA_A;
   lines.forEach((ln, i) => {
     const s = strip(ln);
     if (!s || COMMA_SKIP.some((p) => s.startsWith(p)) || s.includes('이상과 같이,')) return;
@@ -393,7 +639,7 @@ function comma(lines, warnOnly) {
         while (next < contractions.length && contractions[next].end <= commaIndex) shift = contractions[next++].delta;
         if (proved.has(commaIndex + shift)) continue;
       }
-      if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || compiled.digitEnd.test(end)) continue;
+      if ((COMMA_NOUN_GO.some((x) => w.endsWith(x)) && !isVerbGo(w)) || COMMA_NOUN_GO_WHOLE.includes(w) || compiled.digitEnd.test(end)) continue;
       out.push(raw(i + 1, h, m, r, 12, 10));
     }
   });
@@ -425,8 +671,7 @@ const indentOf = (ws) => {
   return n;
 };
 
-/** 항목 끝맺음 — 'sent'(문장) / 'noun'(서술어 없음) / null(판단하지 않음: 빈 항목·쌍점으로 끝나는 머리 항목) */
-function endKind(text) {
+function trimListTail(text) {
   let s = text;
   for (;;) {
     let b = s.length;
@@ -445,6 +690,10 @@ function endKind(text) {
     if (j < 0) break;
     s = s.slice(0, j);
   }
+  return s;
+}
+
+function endKind(s) {
   if (!s) return null;
   const c = lastCp(s);
   if (c === ':' || c === '：') return null;
@@ -468,7 +717,13 @@ function lastWord(s) {
 function judgeList(g, out) {
   const judged = [];
   for (const it of g.items) {
-    const k = endKind(it.parts.join(' '));
+    const k = endKind(trimListTail(it.parts.join(' ')));
+    const ending = /(?:할[ \t]+것(?:을[ \t]+권함)?|한[ \t]+것)$/u.exec(trimListTail(it.raw));
+    if (ending) {
+      out.push(raw(it.line, it.raw, ending, {
+        grade: 'B', reason: '목록 끝에서 행동이나 판단을 직접 서술한다', basis: LIST_BASIS,
+      }, 16, 8));
+    }
     if (k) judged.push({ it, k });
   }
   const n = judged.length;
@@ -716,9 +971,11 @@ function pack(all, cap) {
 
 /**
  * @param {string} text
- * @param {{ checks?: ('spacing'|'punct'|'comma'|'listEnd'|'abbrev'|'spell')[], quote?: boolean, warnOnly?: boolean, cap?: number }} [o]
- *   checks — 비우면 spacing·punct·comma. listEnd(목록 끝맺음)·abbrev(기관 약칭)·spell(표기)은 적어야만 돈다.
- *   quote — > 인용 줄과 “ ” 원문 인용도 본다(띄어쓰기·문장 부호. 쉼표·listEnd·abbrev 는 늘 인용을 뺀다). warnOnly — 쉼표 걸림을 B 로(PDF·PPTX 추출본).
+ * @param {{ checks?: ('spacing'|'punct'|'comma'|'listEnd'|'abbrev'|'spell'|'plain')[], quote?: boolean, warnOnly?: boolean, wrapped?: boolean, genre?: string, cap?: number }} [o]
+ *   checks — 비우면 spacing·punct·comma. listEnd(목록 끝맺음)·abbrev(기관 약칭)·spell(표기)·plain(평이한 말)은 적어야만 돈다.
+ *   quote — > 인용 줄과 “ ” 원문 인용도 본다(spacing·punct·spell·plain. 쉼표·listEnd·abbrev 는 늘 인용을 뺀다). warnOnly — 쉼표 걸림을 B 로(PDF·PPTX 추출본).
+ *   wrapped — 쪽 너비로 끊긴 글(PDF 추출본). 문단 안 줄을 이어 보고, 이은 자리를 덮는 걸림은 B·lineBreak:true(줄·칸은 원래 줄 기준).
+ *   genre — 'legal' 이면 연결어미 뒤 쉼표를 B 로(긴 법률 문장의 쉼표는 읽기를 돕기도 한다). listEnd·abbrev 는 둘 다 영향이 없다.
  */
 export function checkNorms(text, o = {}) {
   const checks = o.checks?.length ? o.checks : NORM_CHECKS;
@@ -726,14 +983,23 @@ export function checkNorms(text, o = {}) {
   // 파이썬 read_text 처럼 줄 끝을 \n 으로 맞춘다. 띄어쓰기·문장 부호는 splitlines(\v \f \x1c-\x1e \x85 U+2028 U+2029 도 줄 나눔), 쉼표는 \n 만
   const t = String(text ?? '').replace(/\r\n?/g, '\n');
   const out = {};
+  // wrapped 면 띄어쓰기·문장 부호·표기·쉼표를 문단으로 이은 줄에서 보고(줄 나눔은 splitlines 하나로), 걸림은 원래 줄로 되돌린다
+  const wrap = o.wrapped ? reflow(t.split(SPLITLINES)) : null;
+  const wrapTight = o.wrapped ? reflow(t.split(SPLITLINES), '') : null;
+  // run(lines) 은 검사 하나 — 이은 글이면 빈칸 판과 붙인 판을 둘 다 돌린다
+  // 이은 자리가 하나도 없으면 붙인 판은 돌리지 않는다
+  const joined = !!wrap?.paras.some((p) => p.joins.length);
+  const fix2 = (run, plain) => (!wrap ? run(plain) : joined ? settle(run(wrap.lines), run(wrapTight.lines), wrap, wrapTight) : run(wrap.lines).map((h) => unwrapHit(h, wrap)));
+  const commaRule = o.warnOnly ? COMMA_B : o.genre === 'legal' ? COMMA_LEGAL : COMMA_A;
   try {
-    if (checks.includes('spacing') || checks.includes('punct') || checks.includes('spell')) {
+    if (checks.includes('spacing') || checks.includes('punct') || checks.includes('spell') || checks.includes('plain')) {
       const lines = t.split(SPLITLINES);
-      if (checks.includes('spacing')) out.spacing = pack(spacing(lines, !!o.quote), cap);
-      if (checks.includes('punct')) out.punct = pack(punct(lines, !!o.quote), cap);
-      if (checks.includes('spell')) out.spell = pack(spacing(lines, !!o.quote, compiled.spell), cap);
+      if (checks.includes('spacing')) out.spacing = pack(fix2((ls) => spacing(ls, !!o.quote), lines), cap);
+      if (checks.includes('punct')) out.punct = pack(fix2((ls) => punct(ls, !!o.quote), lines), cap);
+      if (checks.includes('spell')) out.spell = pack(fix2((ls) => spacing(ls, !!o.quote, compiled.spell), lines), cap);
+      if (checks.includes('plain')) out.plain = pack(fix2((ls) => plain(ls, !!o.quote), lines), cap);
     }
-    if (checks.includes('comma')) out.comma = pack(comma(t.split('\n'), !!o.warnOnly), cap);
+    if (checks.includes('comma')) out.comma = pack(fix2((ls) => comma(ls, commaRule), t.split('\n')), cap);
     if (checks.includes('listEnd') || checks.includes('abbrev')) {
       const lines = t.split('\n');
       if (checks.includes('listEnd')) out.listEnd = pack(listEnd(lines), cap);

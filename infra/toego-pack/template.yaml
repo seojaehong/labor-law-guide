@@ -1,0 +1,105 @@
+# 퇴고 비공개 팩 저장소 — S3 서울(ap-northeast-2) 비공개 버킷 + Vercel OIDC 읽기 전용 역할.
+# ★ 이 파일은 만들어 두기만 했다. 실제로 만드는 것은 AWS 계정 주인이 README.md 순서대로 한다.
+# ★ 문서 파일 버킷(k-labor-docs-…)과 따로 둔다 — 그쪽은 모든 객체가 하루 뒤 지워진다.
+# ★ Vercel OIDC 공급자는 문서 파일 도구(infra/doc-files)가 이미 만들었으므로 여기서는 만들지 않는다.
+#
+#   aws cloudformation deploy --region ap-northeast-2 --template-file infra/toego-pack/template.yaml \
+#     --stack-name k-labor-toego-pack --capabilities CAPABILITY_NAMED_IAM
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 퇴고 비공개 팩 — 서울 비공개 버킷과 사이트(운영 배포)만 읽는 역할
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: k-labor-toego-pack-752308549009-apne2
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'
+  PackKey:
+    Type: String
+    Default: prose-pack.json
+    Description: 팩 묶음 객체 키(Vercel TOEGO_PACK_KEY 와 같게)
+  TeamSlug:
+    Type: String
+    Default: seojaehongs-projects
+  ProjectName:
+    Type: String
+    Default: labor-law-guide
+
+Resources:
+  PackBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: true
+      # 팩을 잘못 올렸을 때 되돌릴 수 있게 버전을 남긴다(예전 판은 90일 뒤 지운다)
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: old-versions-90d
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 90
+
+  PackBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PackBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt PackBucket.Arn
+              - !Sub '${PackBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  PackReaderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub 'k-labor-toego-pack-${ProjectName}'
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument: !Sub |
+        {
+          "Version": "2012-10-17",
+          "Statement": [{
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::${AWS::AccountId}:oidc-provider/oidc.vercel.com/${TeamSlug}" },
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            "Condition": { "StringEquals": {
+              "oidc.vercel.com/${TeamSlug}:aud": "https://vercel.com/${TeamSlug}",
+              "oidc.vercel.com/${TeamSlug}:sub": "owner:${TeamSlug}:project:${ProjectName}:environment:production"
+            } }
+          }]
+        }
+      Policies:
+        - PolicyName: read-pack-object-only
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${PackBucket.Arn}/${PackKey}'
+
+Outputs:
+  Bucket:
+    Value: !Ref PackBucket
+  RoleArn:
+    Value: !GetAtt PackReaderRole.Arn

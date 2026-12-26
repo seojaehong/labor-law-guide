@@ -2,14 +2,14 @@
 // 결과 문장은 사이트가 쓰는 문구 모듈(src/app/tools/*/copy.ts)이 있으면 그것을, 없으면 사이트 화면 문장을 옮겨 쓴다.
 // ★ 전부 읽기 전용이다. 파일·네트워크를 건드리지 않고 주민등록번호를 받지 않는다 — 원격판에 그대로 실을 수 있다(calcRemoteSafe).
 import { z } from 'zod';
-import { rateOn } from '@/content/rates';
+import { rateOn, staleRateNotice } from '@/content/rates';
 import { checkMinWage } from '@/lib/calc/min-wage';
 import { calcWeeklyHoliday } from '@/lib/calc/weekly-holiday';
 import {
   ENDED_BASIS as WHP_ENDED_BASIS, ENDED_VERDICT as WHP_ENDED, JOINED_BASIS as WHP_JOINED_BASIS, JOINED_NEXT as WHP_JOINED_NEXT,
   JOINED_VERDICT as WHP_JOINED,
 } from '@/app/tools/weekly-holiday-pay/result';
-import { calcTakeHomePay, takeHomeRatesOn } from '@/lib/calc/take-home-pay';
+import { calcTakeHomePay, grossForTakeHome, takeHomeRatesOn } from '@/lib/calc/take-home-pay';
 import { WITHHOLDING_REVISION } from '@/lib/calc/wage-withholding-2026-02-27';
 import { calcNoticePay } from '@/lib/calc/notice-pay';
 import { calcLeavePay } from '@/lib/calc/leave-pay';
@@ -17,7 +17,7 @@ import { answerPlan, explainDate, explainLeave, parseIsoDate } from '@/lib/headc
 import { todayKst } from '@/lib/tool-kit';
 import { headline as hcHeadline, whyLines as hcWhy, leaveLines as hcLeave, tenLine as hcTen, basisLine as hcBasis,
   leaveMonthsHead as hcLeaveHead, leaveMonthLine as hcLeaveMonth } from '@/app/tools/headcount/copy';
-import { headline as thHeadline, items as thItems, formulaLines as thFormula, NOTICE as TH_NOTICE } from '@/app/tools/take-home-pay/copy';
+import { headline as thHeadline, reverseHeadline as thReverseHeadline, items as thItems, formulaLines as thFormula, NOTICE as TH_NOTICE } from '@/app/tools/take-home-pay/copy';
 import { headline as lpHeadline, formulaLines as lpFormula, effectLines as lpEffect } from '@/app/tools/leave-pay/copy';
 import { calcSeverance, HOURS_CHANGED_MESSAGE, WEEKLY_HOURS_NEED } from '@/lib/calc/severance';
 import { calcHolidayPayChecked } from '@/lib/holiday-pay';
@@ -267,9 +267,10 @@ export function registerCalc(server) {
     {
       title: '실수령액 계산',
       description:
-        '월 급여에서 4대보험 근로자 몫(국민연금·건강보험·장기요양·고용보험)과 근로소득세(간이세액표)·지방소득세를 빼 예상 실수령액을 낸다(사이트 /tools/take-home-pay 와 같은 엔진). 요율은 date 에 적용되는 값을 쓴다. 월 과세 급여 1,000만원 초과분 소득세는 계산하지 않는다.',
+        '월 급여에서 4대보험 근로자 몫(국민연금·건강보험·장기요양·고용보험)과 근로소득세(간이세액표)·지방소득세를 빼 예상 실수령액을 낸다(사이트 /tools/take-home-pay 와 같은 엔진). 거꾸로 「세후 얼마면 세전 얼마」는 pay 대신 targetTakeHome 을 넣으면 한 번에 원 단위로 찾는다(실수령액이 목표와 정확히 같아지는 가장 작은 월 급여, reverse.exact) — pay 를 바꿔 가며 여러 번 부르지 않는다. 요율은 date 에 적용되는 값을 쓴다. 월 과세 급여 1,000만원 초과분 소득세는 계산하지 않는다.',
       inputSchema: {
-        pay: z.number().int().describe('월 급여(세전, 비과세 포함 지급 총액, 원)'),
+        pay: z.number().int().optional().describe('월 급여(세전, 비과세 포함 지급 총액, 원). targetTakeHome 과 둘 중 하나만 넣는다'),
+        targetTakeHome: z.number().int().optional().describe('목표 실수령액(세후, 원). 넣으면 이 실수령액이 되는 월 급여(세전)를 찾는다 — pay 는 비운다. 식대·비과세·가족 등 다른 입력은 그대로 반영한다'),
         meal: z.number().int().optional().describe('식대(식사를 따로 제공받지 않는 경우, 월 20만원까지 비과세)'),
         otherNonTax: z.number().int().optional().describe('그 밖의 비과세 금액(한도 안의 금액)'),
         family: z.number().int().optional().describe('공제대상가족 수(본인 포함, 기본 1)'),
@@ -281,16 +282,25 @@ export function registerCalc(server) {
       },
       annotations: READ_ONLY,
     },
-    async ({ date, ...input }) =>
+    async ({ date, targetTakeHome, ...input }) =>
       run(() => {
         const on = date ?? todayKst();
+        if ((input.pay === undefined) === (targetTakeHome === undefined)) {
+          return text({ ok: false, error: 'pay(세전 월 급여)와 targetTakeHome(목표 실수령액) 가운데 하나만 넣어 주세요.' });
+        }
         const rates = takeHomeRatesOn(on);
         if (!rates) return text({ ok: false, error: `${on} 기준 보험료율·간이세액표가 없어 계산할 수 없습니다.` });
-        const r = calcTakeHomePay({ ...input, family: input.family ?? 1 }, rates);
+        const opts = { ...input, family: input.family ?? 1 };
+        // 역산 — 실수령액이 목표 이상이 되는 가장 작은 월 급여. 그 급여의 실수령액은 목표와 원 단위까지 같다(exact)
+        const g = targetTakeHome === undefined ? null : grossForTakeHome(targetTakeHome, opts, rates);
+        const r = g ? g.result : calcTakeHomePay({ ...opts, pay: input.pay }, rates);
         const rateKeys = ['npsEmployeePerMillion', 'healthEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion', 'mealNonTaxMonthly'];
+        const rateNotice = staleRateNotice([...rateKeys, 'healthPremiumFloor', 'healthPremiumCap'], on);
         return text({
           ok: true, date: on,
-          headline: thHeadline(r),
+          ...(rateNotice ? { rateNotice } : {}),
+          ...(g ? { reverse: { targetTakeHome: g.target, pay: g.gross, exact: g.exact, takeHome: g.result.takeHome } } : {}),
+          headline: g ? [...thReverseHeadline(g), ...thHeadline(r)] : thHeadline(r),
           items: thItems(r),
           formula: thFormula(r, rates),
           result: r,

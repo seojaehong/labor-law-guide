@@ -8,7 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -83,8 +83,21 @@ def public_rule(rule: dict) -> dict:
     return {key: value for key, value in rule.items() if key in PUBLIC_RULE_FIELDS}
 
 
+def korea_today(now: datetime | None = None) -> date:
+    """법령의 시행일 비교는 서버 위치가 아니라 한국 날짜로 한다."""
+    kst = timezone(timedelta(hours=9))
+    return (now if now is not None else datetime.now(kst)).astimezone(kst).date()
+
+
+def event_reason(step: dict) -> str:
+    """동일 시행일의 공포가 여러 건이면 마지막 전문 이유를 전체에 귀속하지 않는다."""
+    if len(step["공포"]) > 1:
+        return "같은 시행일에 여러 공포가 있으므로 각 공포의 제·개정이유를 원문에서 구분 확인해야 합니다."
+    return summary(step.get("제개정이유", []))
+
+
 def main():
-    today = date.today().strftime("%Y%m%d")
+    today = korea_today().strftime("%Y%m%d")
     scope = {t["name"].replace("·", "ㆍ"): t.get("scope") for t in TARGETS}
     rules_by = {}
     for r in RULES["rules"]:
@@ -125,7 +138,7 @@ def main():
         for s in d["단계"]:
             if not s["변경"]:
                 continue
-            reason = summary(s.get("제개정이유", []))
+            reason = event_reason(s)
             kinds = [p["제개정구분"] for p in s["공포"]]
             ev_id = f"{law_id}-{s['시행일']}"
             rules = rules_by.get((law_id, s["시행일"]), [])

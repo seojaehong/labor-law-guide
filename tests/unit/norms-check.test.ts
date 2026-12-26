@@ -304,14 +304,15 @@ describe('check_norms — 띄어쓰기(제5장)', () => {
 describe('check_norms — 문장 부호(부록)', () => {
   it('파이썬 punct_check 와 같은 걸림 — 따옴표 안은 글자로 채워 보고, 따옴표 띄어쓰기는 원문으로 본다', () => {
     const r = checkNorms(PUNCT, { checks: ['punct'] }).punct;
-    expect(r.counts).toEqual({ A: 12, B: 6 });
+    // 261219 — 조문 표제(제52조 (징계))는 파이썬 원본과 달리 잡지 않는다(사유 문구가 「무시」라 하던 것을 판정으로 옮김)
+    expect(r.counts).toEqual({ A: 12, B: 5 });
     expect(r.hits.map((h: { grade: string; line: number; word: string }) => [h.grade, h.line, h.word])).toEqual([
       ['A', 3, ', ……'], ['A', 4, ' ,'], ['A', 5, '음 .'], ['A', 6, '( '], ['A', 6, ' )'], ['A', 7, ',,'], ['A', 7, '、'], ['A', 8, '간 :'],
       ['A', 9, '“ '], ['A', 9, ' ”'], ['A', 10, '‘ '], ['A', 10, ' ’'],
-      ['B', 12, ', 그리고 '], ['B', 13, '5,6'], ['B', 14, '...'], ['B', 15, '가ㆍ나와 다, 라ㆍ'], ['B', 16, '조 ('], ['B', 16, '사 ('],
+      ['B', 12, ', 그리고 '], ['B', 13, '5,6'], ['B', 14, '...'], ['B', 15, '가ㆍ나와 다, 라ㆍ'], ['B', 16, '사 ('],
     ]);
     expect(r.hits[12]).toMatchObject({ ctx: '사과, 배, 그리고 귤이 있음.', basis: '§4 (1) 해설' });
-    expect(r.hits[17]).toMatchObject({ ctx: '조 (징계)와 가상 회사 (본사)임.' });
+    expect(r.hits[16]).toMatchObject({ ctx: '조 (징계)와 가상 회사 (본사)임.' });
   });
 
   it('quote 를 켜면 > 줄과 따옴표 안도 본다', () => {
@@ -385,6 +386,19 @@ describe('check_norms — 연결어미 뒤 쉼표', () => {
     ].join('\n');
     const r = checkNorms(src, { checks: ['comma'] }).comma;
     expect(r.hits.map((h: { line: number }) => h.line)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('「기고」 앞에 글자가 붙으면 동사 활용(생기고·남기고·맡기고)이라 어미로 본다 — 어절 전체가 「기고」「투고」일 때만 명사', () => {
+    const src = [
+      '출산전후휴가가 생기고, 유급휴가도 늘어남.',
+      '기록을 남기고, 회신하였음.',
+      '업무를 맡기고, 결과를 받음.',
+      '자료를 살펴보고, 회신하였음.',
+      '신문 기고, 강연 등 외부 활동을 함.',
+      '학회지 투고, 심사를 거침.',
+    ].join('\n');
+    const r = checkNorms(src, { checks: ['comma'] }).comma;
+    expect(r.hits.map((h: { line: number }) => h.line)).toEqual([1, 2, 3, 4]);
   });
 
   it('줄은 \\n 으로만 나눈다(파이썬 split("\\n"))', () => {

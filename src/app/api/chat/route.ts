@@ -27,6 +27,7 @@ import { IncompleteGenerationError } from '@/lib/chat/completion';
 import { activeConversation } from '@/lib/ai/conversation-query';
 import { buildBlogSources } from '@/lib/chat/context/blog';
 import { faqSourceItems, type SourceItem } from '@/lib/chat/sources';
+import { recordSameQuestion, type SameQuestionResult } from '@/lib/same-question/record';
 
 // Next.js segment config: literal value 필수 (import const 불가)
 export const maxDuration = 60;
@@ -200,12 +201,19 @@ export async function POST(req: NextRequest) {
       ? withTimeout(buildBlogSources(supabase, lastUserMsg.content), RETRIEVAL_TIMEOUT_MS, '해설 글 검색', [])
       : Promise.resolve([]);
 
+    // 「나랑 같은 질문을 한 사람들」 — 검색과 나란히 돌고, 실패·지연이면 숫자 없이 간다(record.ts).
+    let sameQuestionPromise: Promise<SameQuestionResult | null> = Promise.resolve(null);
+
     // (2) 임베딩이 필요한 검색들
     if (lastUserMsg) {
       const queryEmbedding = await withTimeout(
         getQueryEmbedding(searchQuery), RETRIEVAL_TIMEOUT_MS, '임베딩', null
       );
       mark.emb = Date.now() - t0;
+      // 같은 임베딩을 쓴다(유료 호출을 늘리지 않는다). 질문 원문은 저장하지 않고 지운 앞부분만 넘긴다.
+      sameQuestionPromise = recordSameQuestion(db, {
+        embedding: queryEmbedding, question: lastUserMsg.content, ipHash: ipHashed,
+      });
 
       const emptyFaq = {
         context: '',
@@ -322,6 +330,7 @@ export async function POST(req: NextRequest) {
 
     // (3) 병렬로 돌던 것을 회수한다. 해설 글은 목록 맨 뒤에 붙인다(요약 프롬프트에는 넣지 않는다).
     sources = [...sources, ...(await blogPromise)];
+    const sameQuestion = await sameQuestionPromise;
 
     // /ai 화면은 질문마다 한 건만 보낸다. 여러 턴이 와도 지시어 해석에만 쓴다.
     const multiturnHint =
@@ -344,7 +353,9 @@ export async function POST(req: NextRequest) {
     const stream = new ReadableStream({
       async start(controller) {
         try {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ evidence, sources })}\n\n`));
+        // 묶음 번호·대표 문구는 보내지 않는다. 「나 말고 몇 명」 숫자만 간다.
+        const first = sameQuestion ? { evidence, sources, sameQuestion: { others: sameQuestion.others } } : { evidence, sources };
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(first)}\n\n`));
         if (!summaryReady) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: '자료 요약 기능이 준비되지 않았습니다.' })}\n\n`));
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));

@@ -1,5 +1,5 @@
 // 실수령액 계산기의 문장은 모두 여기서 만든다. 시험이 allCopy() 전부를 금지어로 훑는다.
-import type { TakeHomeRates, TakeHomeResult } from '@/lib/calc/take-home-pay';
+import type { GrossForTakeHome, TakeHomeRates, TakeHomeResult } from '@/lib/calc/take-home-pay';
 import { WITHHOLDING_NOTICE } from '@/lib/tool-kit/tax-notice';
 
 export const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
@@ -22,6 +22,17 @@ export function headline(r: TakeHomeResult): string[] {
     `예상 실수령액은 ${won(r.takeHome)}입니다.`,
     `월 급여 ${won(r.pay)}에서 4대보험 ${won(r.insurance)}과 소득세·지방소득세 ${won(r.tax.incomeTax + r.tax.localTax)}을 뺐습니다.`,
   ];
+}
+
+/** 세후 → 세전 역산의 첫 문장. 뒤에 그 월 급여로 다시 계산한 headline 이 붙는다 */
+export function reverseHeadline(g: GrossForTakeHome): string[] {
+  if (g.exact) {
+    return [
+      `실수령액 ${won(g.target)}이 되는 월 급여(세전)는 ${won(g.gross)}로 예상됩니다.`,
+      `이보다 1원이라도 적으면 실수령액이 ${won(g.target)}에 못 미칩니다.`,
+    ];
+  }
+  return [`실수령액이 ${won(g.target)} 이상이 되는 가장 작은 월 급여(세전)는 ${won(g.gross)}이고, 이때 실수령액은 ${won(g.result.takeHome)}입니다.`];
 }
 
 export interface Item {
@@ -110,7 +121,6 @@ export const OUT_OF_SCOPE = [
   '외국인 근로자의 국민연금·건강보험 특례',
   '국외근로·생산직 연장근로수당처럼 요건을 따져야 하는 비과세',
   '두루누리 사회보험료 지원, 중소기업 취업자 소득세 감면 같은 감면·지원',
-  '받는 금액에서 세전 급여를 거꾸로 구하는 계산',
   '연말정산에서 더 내거나 돌려받을 금액',
 ];
 

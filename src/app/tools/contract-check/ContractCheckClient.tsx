@@ -6,10 +6,11 @@
 // 모르는 항목은 건너뛰기 허용(needs_data).
 
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
-import { useId, useState } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ChevronRight, Printer, ShieldCheck } from 'lucide-react';
 import { checkContract } from '@/lib/contract-check/engine';
+import { wageExamples } from '@/lib/contract-check/examples';
 import { normalize } from '@/lib/contract-check/normalize';
 import {
   RESULT_DISCLAIMER,
@@ -22,6 +23,7 @@ import {
   sortFindings,
 } from '@/lib/contract-check/present';
 import type { Finding, FindingStatus } from '@/lib/contract-check/types';
+import { todayKST } from '@/lib/laws/format';
 import PhotoUploadCard from './PhotoUploadCard';
 import { REAL_FILE_INPUT } from '@/lib/real-file-gate';
 import { applyExtracted, keepFormOnlyFields } from './extractMap';
@@ -280,7 +282,12 @@ function StatusBadge({ status }: { status: FindingStatus }) {
 
 // ── 메인 컴포넌트 ─────────────────────────────────────────────────────
 
+const noSubscribe = () => () => {};
+
 export default function ContractCheckClient() {
+  // 정적 화면이라 서버에서는 날짜를 모른다 — 보기 숫자는 브라우저에서 오늘 날짜로 채운다
+  const today = useSyncExternalStore(noSubscribe, () => todayKST(), () => '');
+  const examples = wageExamples(today);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<FormState>(INITIAL);
   const [findings, setFindings] = useState<Finding[] | null>(null);
@@ -481,7 +488,7 @@ export default function ContractCheckClient() {
                 ariaLabel="월급여 총액"
                 numeric
                 suffix="원"
-                placeholder="예: 2,200,000"
+                placeholder="예: 2,500,000"
                 value={form.monthlyTotal}
                 onChange={(v) => patch({ monthlyTotal: v })}
               />
@@ -492,7 +499,7 @@ export default function ContractCheckClient() {
                   ariaLabel="시급"
                   numeric
                   suffix="원"
-                  placeholder="예: 10,320"
+                  placeholder={examples.hourly}
                   value={form.hourlyWage}
                   onChange={(v) => patch({ hourlyWage: v })}
                 />
@@ -503,7 +510,7 @@ export default function ContractCheckClient() {
                   ariaLabel="기본급"
                   numeric
                   suffix="원"
-                  placeholder="예: 2,096,270"
+                  placeholder={examples.base}
                   value={form.baseWage}
                   onChange={(v) => patch({ baseWage: v })}
                 />

@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { formatPublicationDate } from '@/lib/publication-date';
 import { ArrowRight, Mail, Search } from 'lucide-react';
+import { NEWYEAR_PROMO } from '@/lib/laws/newyear-promo';
+import { useNewYearPromo } from '@/lib/laws/use-newyear-promo';
 import SubscribeForm from '@/components/SubscribeForm';
 import { HOME_PICKS, TOOL_GROUPS, TOOL_INDEX } from '@/content/tools-groups';
 import '@/components/editorial-home.css';
@@ -18,6 +20,7 @@ interface LatestBlogArticle {
 }
 
 type HomeClientProps = {
+  newYearCount?: number;
   totalCases: number;
   totalAdmin: number;
   totalNews: number;
@@ -44,8 +47,9 @@ function BlogCategoryBadge({ category }: { category: string }) {
   return <span className="editorial-category">{category === 'general' ? '일반' : category}</span>;
 }
 
-export default function HomeClient({ totalCases, totalAdmin, latestBlogArticles, topicPicksSlot }: HomeClientProps) {
+export default function HomeClient({ newYearCount, totalCases, totalAdmin, latestBlogArticles, topicPicksSlot }: HomeClientProps) {
   // 정보는 맨 아래 3건(대표 1 + 보조 2)만 싣는다.
+  const showPromo = useNewYearPromo();
   const [featured, ...supporting] = latestBlogArticles.slice(0, 3);
 
   return (
@@ -56,6 +60,19 @@ export default function HomeClient({ totalCases, totalAdmin, latestBlogArticles,
         <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed" style={sub}>
           자주 세는 금액과 퇴사 기한을 바로 확인합니다. 결과에는 근거 조문을 함께 적습니다.
         </p>
+
+        {showPromo && (
+          <Link
+            href={NEWYEAR_PROMO.href}
+            className="mt-4 flex min-h-[44px] items-center justify-between gap-3 rounded-lg bg-[#285e77] px-4 py-3 text-white transition-colors hover:bg-[#214d62] [word-break:keep-all]"
+          >
+            <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1 leading-snug">
+              <strong className="text-[15px] sm:text-base">{NEWYEAR_PROMO.title}</strong>
+              <span className="text-sm">{newYearCount ? `핵심 ${newYearCount}건 · ` : ''}시행일·할 일 · PPT로 받기</span>
+            </span>
+            <ArrowRight size={18} aria-hidden="true" className="shrink-0" />
+          </Link>
+        )}
 
         {/* 🔴 261209 — 뉴스레터 입구를 위로 하나 올린다. 재홍님 「조금더 가시성 있고 쉽게」(12/08).
             종전 입구는 셋 다 화면 맨 아래였다(홈 하단·글 하단·판례 상세 하단). 홈 하단 상자는

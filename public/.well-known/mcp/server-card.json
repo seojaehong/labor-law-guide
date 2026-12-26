@@ -14,7 +14,7 @@
     {
       "name": "io.github.seojaehong/k-labor",
       "title": "노동 업무 도구 (k-labor)",
-      "description": "Korean labor tools: NHIS report forms, employment contracts, wage/leave/tax calculators, work rules.",
+      "description": "Korean labor law tools: wage, severance, leave and tax calculators, contract checks, HR forms.",
       "repository": { "url": "https://github.com/seojaehong/labor-law-guide", "source": "github" },
       "websiteUrl": "https://yellowenvelope.kr/ai-tools",
       "packages": [{ "registryType": "npm", "identifier": "k-labor", "transport": { "type": "stdio" } }],

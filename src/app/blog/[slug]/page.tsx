@@ -16,10 +16,14 @@ import { ArrowLeft, Calendar, User, Tag, BookOpen, ArrowRight, MessageSquare, Cl
 import { getCategoryColor } from '@/lib/category-colors';
 import { extractFaqFromContent } from '@/lib/faq-extractor';
 import SubscribeForm from '@/components/SubscribeForm';
+import ArticleMidSubscribe from '@/components/ArticleMidSubscribe';
+import { splitAtMiddleHeading } from '@/lib/split-article';
 import AuthorFooter from '@/components/AuthorFooter';
 import ReadingMarkdownLink from '@/components/ReadingMarkdownLink';
 import { themedProps } from '@/lib/blog-authored-style';
 import { getCurrentTopicPicks } from '@/lib/topic-picks';
+import { pickRelatedTools } from '@/lib/related-tools';
+import RelatedToolsCard from '@/components/RelatedToolsCard';
 
 export const dynamicParams = true;
 export const revalidate = 86400; // ISR: 24시간 — 개별 글은 거의 안 바뀜
@@ -204,8 +208,59 @@ export default async function BlogArticlePage({
     ],
   };
 
+  // 글 주제에 맞는 계산기 — 글 독자를 도구로 잇는다(261219 마케팅)
+  const relatedTools = pickRelatedTools({ title: article.title, tags: article.tags, content: article.content });
+
   // FAQ 스키마 자동 추출 (AEO 최적화)
   const faqs = extractFaqFromContent(article.content);
+  // 본문을 두 번 그릴 수 있게 한 덩이로 묶는다 — 중간 구독 상자(#403) 때문.
+  // components 맵이 길어 복사하면 둘이 어긋난다. 한 곳에서만 고치게 둔다.
+  const renderBody = (md: string) => (
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[rehypeRaw, [rehypeSanitize, {
+              ...defaultSchema,
+              tagNames: [...(defaultSchema.tagNames || []), 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'input', 'div'],
+              attributes: {
+                ...defaultSchema.attributes,
+                th: [...(defaultSchema.attributes?.th || []), 'style'],
+                td: [...(defaultSchema.attributes?.td || []), 'style'],
+                tr: [...(defaultSchema.attributes?.tr || []), 'style'],
+                table: [...(defaultSchema.attributes?.table || []), 'style'],
+                div: [...(defaultSchema.attributes?.div || []), 'style'],
+                input: ['type', 'checked', 'disabled'],
+              },
+            }]]}
+            components={{
+              h1: ({ children, id, className }) => <h1 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h1'}>{children}</h1>,
+              h2: ({ children, id, className }) => <h2 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h2'}>{children}</h2>,
+              h3: ({ children, id, className }) => <h3 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h3'}>{children}</h3>,
+              h4: ({ children, id, className }) => <h4 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h4'}>{children}</h4>,
+              p: ({ children }) => <p className="blog-p">{children}</p>,
+              ul: ({ children }) => <ul className="blog-ul">{children}</ul>,
+              ol: ({ children }) => <ol className="blog-ol">{children}</ol>,
+              li: ({ children, id }) => <li id={id} className="blog-li">{children}</li>,
+              a: (props) => <ReadingMarkdownLink {...props} variant="blog" />,
+              strong: ({ children }) => <strong className="blog-strong">{children}</strong>,
+              code: ({ children }) => <code className="blog-code">{children}</code>,
+              blockquote: ({ children }) => <blockquote className="blog-blockquote">{children}</blockquote>,
+              hr: () => <hr className="blog-hr" />,
+              table: ({ children, ...props }) => <div className="reading-table-scroll" role="region" aria-label="본문 표" tabIndex={0}><table {...props}>{children}</table></div>,
+              // 본문에 박힌 라이트용 고정 색(강조 상자·표 행·칸)을 테마 토큰으로 — 다크 대비 1.01:1(261124)
+              div: (props) => <div {...themedProps('div', props)} />,
+              tr: (props) => <tr {...themedProps('tr', props)} />,
+              td: (props) => <td {...themedProps('td', props)} />,
+              th: (props) => <th {...themedProps('th', props)} />,
+            }}
+          >
+            {md}
+          </ReactMarkdown>
+  );
+  // 데일리 브리핑만 중간에 상자를 넣는다. 제목 경계가 없으면 넣지 않는다(본문 보호).
+  const midSplit = article.slug.startsWith('daily-')
+    ? splitAtMiddleHeading(article.content || '')
+    : null;
+
   if (faqs.length > 0) {
     (jsonLd['@graph'] as Record<string, unknown>[]).push({
       '@type': 'FAQPage',
@@ -301,50 +356,24 @@ export default async function BlogArticlePage({
               )}
             </header>
 
+            <RelatedToolsCard tools={relatedTools} place="top" />
+
             {/* Article Content */}
             <div
               className="blog-content"
             >
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                rehypePlugins={[rehypeRaw, [rehypeSanitize, {
-                  ...defaultSchema,
-                  tagNames: [...(defaultSchema.tagNames || []), 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'input', 'div'],
-                  attributes: {
-                    ...defaultSchema.attributes,
-                    th: [...(defaultSchema.attributes?.th || []), 'style'],
-                    td: [...(defaultSchema.attributes?.td || []), 'style'],
-                    tr: [...(defaultSchema.attributes?.tr || []), 'style'],
-                    table: [...(defaultSchema.attributes?.table || []), 'style'],
-                    div: [...(defaultSchema.attributes?.div || []), 'style'],
-                    input: ['type', 'checked', 'disabled'],
-                  },
-                }]]}
-                components={{
-                  h1: ({ children, id, className }) => <h1 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h1'}>{children}</h1>,
-                  h2: ({ children, id, className }) => <h2 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h2'}>{children}</h2>,
-                  h3: ({ children, id, className }) => <h3 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h3'}>{children}</h3>,
-                  h4: ({ children, id, className }) => <h4 id={id} className={className === 'sr-only' ? 'sr-only' : 'blog-h4'}>{children}</h4>,
-                  p: ({ children }) => <p className="blog-p">{children}</p>,
-                  ul: ({ children }) => <ul className="blog-ul">{children}</ul>,
-                  ol: ({ children }) => <ol className="blog-ol">{children}</ol>,
-                  li: ({ children, id }) => <li id={id} className="blog-li">{children}</li>,
-                  a: (props) => <ReadingMarkdownLink {...props} variant="blog" />,
-                  strong: ({ children }) => <strong className="blog-strong">{children}</strong>,
-                  code: ({ children }) => <code className="blog-code">{children}</code>,
-                  blockquote: ({ children }) => <blockquote className="blog-blockquote">{children}</blockquote>,
-                  hr: () => <hr className="blog-hr" />,
-                  table: ({ children, ...props }) => <div className="reading-table-scroll" role="region" aria-label="본문 표" tabIndex={0}><table {...props}>{children}</table></div>,
-                  // 본문에 박힌 라이트용 고정 색(강조 상자·표 행·칸)을 테마 토큰으로 — 다크 대비 1.01:1(261124)
-                  div: (props) => <div {...themedProps('div', props)} />,
-                  tr: (props) => <tr {...themedProps('tr', props)} />,
-                  td: (props) => <td {...themedProps('td', props)} />,
-                  th: (props) => <th {...themedProps('th', props)} />,
-                }}
-              >
-                {article.content}
-              </ReactMarkdown>
+              {midSplit ? (
+                <>
+                  {renderBody(midSplit.head)}
+                  <ArticleMidSubscribe slug={article.slug} />
+                  {renderBody(midSplit.tail)}
+                </>
+              ) : (
+                renderBody(article.content || '')
+              )}
             </div>
+
+            <RelatedToolsCard tools={relatedTools} place="bottom" />
 
             {/* 필자 — 261110. 글이 매체처럼만 읽히던 것을 사람 이름으로 받친다 */}
             <AuthorFooter />
