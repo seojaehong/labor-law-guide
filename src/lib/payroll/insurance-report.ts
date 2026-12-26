@@ -226,7 +226,7 @@ export async function makeInsuranceReport(
       const pension = age === null || age < 60;
       if (!pension) notes.push(`입사일 기준 만 ${age}세 — 국민연금 취득 칸을 비웠습니다.`);
       if (age !== null && age < 18) notes.push(`입사일 기준 만 ${age}세 — 18세 미만 국민연금 가입 여부를 확인해 주세요.`);
-      if (age !== null && age >= 65) notes.push(`입사일 기준 만 ${age}세 — 65세 이후 고용은 실업급여 적용 제외입니다. 고용보험 부과구분을 확인해 주세요.`);
+      if (age !== null && age >= 65) notes.push(`입사일 기준 만 ${age}세 — 65세 이후 새로 고용된 경우는 실업급여 적용 제외입니다(65세 전부터 피보험자격을 유지하다 계속 고용되면 해당하지 않음). 고용보험 부과구분을 확인해 주세요.`);
       let pay = p.pay !== null ? Math.round(p.pay) : null;
       if (pay === null && rep.defaultMonthlyPay) { pay = Math.round(rep.defaultMonthlyPay); notes.push('대장에 보수가 없어 사업장 기본 보수월액을 넣었습니다.'); }
       if (pay === null) needs.push(`${p.name}: 보수월액을 대장에서 읽지 못했습니다(사업장 기본 보수월액도 없음).`);
