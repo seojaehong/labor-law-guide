@@ -629,7 +629,7 @@ function pushDrawings(opened: OpenedXlsx, sheetPath: string, at: number, n: numb
 
 /** workbook.xml 의 calcPr 에 fullCalcOnLoad="1" — 없으면 CT_Workbook 순서 자리(아래 원소들 앞)에 만든다 */
 const AFTER_CALCPR = ['oleSize', 'customWorkbookViews', 'pivotCaches', 'smartTagPr', 'smartTagTypes', 'webPublishing', 'fileRecoveryPr', 'webPublishObjects', 'extLst'];
-function setFullCalcOnLoad(text: string): string {
+export function setFullCalcOnLoad(text: string): string {
   const body = text.startsWith('﻿') ? text.slice(1) : text;
   const pr = spreadsheetPrefix(body);
   const p = pr.ok ? pr.prefix : '';
