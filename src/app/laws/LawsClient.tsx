@@ -9,6 +9,7 @@ import {
 import RulesCheck from './RulesCheck';
 import CalendarView from './CalendarView';
 import SubscribeButton from './SubscribeButton';
+import LawDataFreshness from './LawDataFreshness';
 import { diffArticle, type Row } from '@/lib/laws/diff';
 import { readLawHash, writeLawUrl } from '@/lib/laws/url-state';
 import {
@@ -272,7 +273,8 @@ export default function LawsClient({ index }: { index: LawIndex }) {
     <div className="lr">
       <div className="lr-wrap">
         <header className="lr-hero">
-          <div className="lr-eyebrow">법령 개정 · 노동관계법령 {index.lawCount}개 법률과 하위법령 {index.subCount}개 · 법제처 원문 기준 · {index.generated} 갱신</div>
+          <div className="lr-eyebrow">법령 개정 · 노동관계법령 {index.lawCount}개 법률과 하위법령 {index.subCount}개 · 법제처 원문 기준</div>
+          <LawDataFreshness generated={index.generated} />
           <h1 className="lr-h1">노동관계법령 개정 현황</h1>
           <p className="lr-lead">시행 예정 개정 <b>{upcoming.length}건</b>의 시행일, 개정 내용과 관련 조문을 확인합니다. 취업규칙 관련 항목은 별도로 점검할 수 있습니다.</p>
           <p className="lr-review-note">법령 검수 전 · 개정 제목과 취업규칙 문안은 원문 대조와 전문가 검토가 필요합니다.</p>
