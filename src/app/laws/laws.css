@@ -644,6 +644,7 @@
 .ny-payroll a, .ny-pending a { color: var(--lr-link-deep); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .ny-payroll td a { display: inline-block; font-size: 13px; }
 .ny-payroll > p { margin-top: 8px; font-size: 13px; color: var(--lr-body); }
+.ny-payroll > p.ny-payroll-answer { margin-top: 10px; font-size: 15px; line-height: 1.6; color: inherit; }
 .ny-unsettled { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--lr-warn-deep); background: var(--lr-warn-soft); }
 .ny-feedback { border-top: 1px solid var(--lr-hair); padding: 28px 0; scroll-margin-top: 88px; }
 .ny-feedback > p { margin-top: 6px; font-size: 15px; }

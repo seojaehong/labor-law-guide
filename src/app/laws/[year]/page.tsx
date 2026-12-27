@@ -73,10 +73,49 @@ function PrenoticeList({ items }: { items: Prenotice[] }) {
   );
 }
 
+type PayrollRows = ReturnType<typeof newYearPayroll>;
+
+/** 화면 표의 값만 써서 한 문장으로 답한다(261227 마케팅). 새 숫자를 만들지 않는다 */
+function payrollAnswer(year: number, rows: PayrollRows) {
+  const settled = rows.filter(r => r.settled && r.total);
+  const pending = rows.filter(r => !r.settled);
+  const share = (r: PayrollRows[number]) => r.employee && r.employee.endsWith('%') ? `(근로자 ${r.employee})` : '';
+  const lines = settled.map(r => `${r.label}은 ${r.total}${r.monthly ? `, ${r.monthly}` : share(r)}입니다.`);
+  if (pending.length) lines.push(`${pending.map(r => r.label).join(', ')}은 아직 확정 전입니다.`);
+  return lines.length ? `${year}년 1월 1일 기준 ${lines.join(' ')}` : '';
+}
+
+/** FAQ 구조화 데이터 — 화면에 보이는 표와 카드 글만 옮긴다 */
+function faqJsonLd(year: number, rows: PayrollRows, items: NewYearModel['items']) {
+  const payroll = rows.filter(r => r.settled && r.total).map(r => ({
+    '@type': 'Question',
+    name: `${year}년 ${r.label}, 얼마인가요?`,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: [
+        `${year}년 ${r.label}: ${r.total}${r.monthly ? `(${r.monthly})` : ''}.`,
+        r.employee && r.employee !== '해당 없음' ? `근로자 몫: ${r.employee}${r.multiplier ? `(${r.multiplier})` : ''}.` : '',
+        r.note ? `${r.note}.` : '',
+      ].filter(Boolean).join(' '),
+    },
+  }));
+  const cards = items.map(item => ({
+    '@type': 'Question',
+    name: `${year}년 바뀌는 것: ${item.title}`,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: [...item.points, ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []), `해당: ${item.who}.`, `할 일: ${item.action}`].join(' '),
+    },
+  }));
+  const mainEntity = [...payroll, ...cards];
+  return mainEntity.length ? { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity } : null;
+}
+
 function PayrollTable({ year, rows, linked }: { year: number; rows: ReturnType<typeof newYearPayroll>; linked: Set<string> }) {
   return (
     <section id="payroll" className="ny-payroll" aria-labelledby="ny-payroll-title">
       <h2 id="ny-payroll-title">{year}년 1월 급여에 쓸 숫자</h2>
+      {payrollAnswer(year, rows) && <p className="ny-payroll-answer">{payrollAnswer(year, rows)}</p>}
       <table>
         <thead><tr><th scope="col">항목</th><th scope="col">{year}년 값</th><th scope="col">근로자 몫</th></tr></thead>
         <tbody>
@@ -129,8 +168,10 @@ export default async function NewYearPage(props: Props) {
     guides: newYearGuides(edition, { items, rates }), prenotices: prenoticeGuide(year),
     brief: edition.brief, payroll: payrollGuide(edition), institution: institutionGuide(edition, { items, rates }) };
   const payroll = newYearPayroll(edition);
+  const faq = faqJsonLd(year, payroll, items);
   return (
     <div className="lr">
+      {faq && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, '\\u003c') }} />}
       <div className="lr-wrap ny-wrap">
         <NewYearClient year={year} checked={checked} model={model} areaLabels={NEW_YEAR_AREA_LABEL}
           prenoticesChecked={prenoticesChecked(prenotices)}
