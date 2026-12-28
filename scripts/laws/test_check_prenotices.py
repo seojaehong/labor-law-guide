@@ -16,14 +16,14 @@ def rev(day, no="37000", kind="일부개정"):
     return {"공포일": day, "공포번호": no, "제개정구분": kind}
 
 
-def center(step="법제처 심사", end="2026. 8. 19.", no="고용노동부공고 제2026-357호", calls=None):
+def center(step="법제처 심사", end="2026. 8. 19.", no="고용노동부공고 제2026-357호", calls=None, day="20261229"):
     def get(url):
         if calls is not None:
             calls.append(url)
         if "ogLmPp" in url:
             return f"<list><row><ogLmPpSeq>1</ogLmPpSeq><pntcNo>{no}</pntcNo><asndOfiNm>고용노동부</asndOfiNm><edYd>{end}</edYd><mappingLbicId>77</mappingLbicId></row></list>"
         return (f"<list><row><lbicId>76</lbicId><lbPrcStsNm>공포</lbPrcStsNm></row>"
-                f"<row><lbicId>77</lbicId><lbPrcStsNm>{step}</lbPrcStsNm><lbPrcStsDt>20261229</lbPrcStsDt></row></list>")
+                f"<row><lbicId>77</lbicId><lbPrcStsNm>{step}</lbPrcStsNm><lbPrcStsDt>{day}</lbPrcStsDt></row></list>")
     return Center("test", get)
 
 
@@ -55,12 +55,34 @@ class Prenotices(unittest.TestCase):
         self.assertEqual(update(new, "2027-01-11", lambda *_: rows)[1], [])
 
     def test_center_reads_deadline_and_state_of_the_same_bill(self):
-        new, changes, _ = update(DATA_1, "2027-01-04", None, center("공포", "2026. 8. 21."))
+        new, changes, _ = update(DATA_1, "2027-01-04", lambda *_: [rev("20261229")], center("공포", "2026. 8. 21."))
         item = new["items"][0]
         self.assertEqual(item["notices"][0]["to"], "2026-08-21")
-        self.assertEqual((item["state"], item["promulgated"]["date"]), ("promulgated", "2026-12-29"))
-        self.assertEqual(len(changes), 2)
+        self.assertEqual((item["state"], item["promulgated"]), ("promulgated", {"no": "37000", "date": "2026-12-29"}))
+        self.assertEqual(len(changes), 3)  # 마감일·상태·공포본 후보
         self.assertEqual(update(DATA_1, "2027-01-04", None, center("철회"))[0]["items"][0]["state"], "withdrawn")
+
+    def test_step_named_promulgation_needs_a_matching_decree(self):
+        """단계 이름에 「공포」가 있어도 법제처에 그 날짜의 새 공포본이 없으면 「공포 전」"""
+        cases = {
+            "국무회의 의결일이 공포일로 온다(장기요양보험료율)": ("20261222", [rev("20260512", "36325")]),
+            "확인한 날보다 앞선 다른 개정(근로기준법 시행령 제36906호)": ("20261207", [rev("20261207", "36906")]),
+            "같은 날 타법개정뿐": ("20261229", [rev("20261229", "37001", "타법개정")]),
+            "날짜가 비어 있다": ("", [rev("20261229")]),
+        }
+        for why, (day, rows) in cases.items():
+            for step in ("공포", "공포 대기", "공포안 재가"):
+                with self.subTest(why=why, step=step):
+                    item = update(DATA_1, "2026-12-28", lambda *_: rows, center(step, "2026. 8. 21.", day=day))[0]["items"][0]
+                    self.assertEqual(item["state"], "pending")
+                    self.assertNotIn("promulgated", item)
+                    self.assertEqual(item["notices"][0]["to"], "2026-08-21")
+        # 법제처를 읽지 못하는 날에도 바꾸지 않고 까닭을 남긴다
+        new, changes, problems = update(DATA_1, "2026-12-28", None, center("공포"))
+        self.assertIs(new, DATA_1)
+        self.assertEqual((changes, len(problems)), ([], 1))
+        # 확인한 날과 같은 날에 공포된 것은 놓치지 않는다
+        self.assertEqual(update(DATA_1, "2026-12-28", lambda *_: [rev("20261222")], center("공포", day="20261222"))[0]["items"][0]["state"], "promulgated")
 
     def test_other_notice_number_and_failures_change_nothing(self):
         new, changes, problems = update(DATA_1, "2027-01-04", None, center("공포", no="고용노동부공고 제2025-357호"))
@@ -81,8 +103,8 @@ class Prenotices(unittest.TestCase):
                 serial = "358" if "pntcNo2=358" in url else "357"
                 return f"<l><r><ogLmPpSeq>1</ogLmPpSeq><pntcNo>2026-{serial}</pntcNo><edYd>20260819</edYd><mappingLbicId>{serial}</mappingLbicId></r></l>"
             return "<l><r><lbicId>357</lbicId><lbPrcStsNm>공포</lbPrcStsNm><lbPrcStsDt>20261229</lbPrcStsDt></r><r><lbicId>358</lbicId><lbPrcStsNm>심사</lbPrcStsNm></r></l>"
-        _, changes, _ = update({"items": [{**ITEM, "notices": [ITEM["notices"][0], rule]}]}, "2027-01-04", None, Center("test", get))
-        self.assertEqual(changes, [])
+        new, _, _ = update({"items": [{**ITEM, "notices": [ITEM["notices"][0], rule]}]}, "2027-01-04", lambda *_: [rev("20261229")], Center("test", get))
+        self.assertEqual(new["items"][0]["state"], "pending")
 
     def test_report_never_claims_numbers_and_hides_the_id(self):
         text = report(["x"], ["y"], False)
