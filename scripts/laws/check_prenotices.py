@@ -9,7 +9,8 @@
      같은 시행령이 다른 일로 바뀌었을 수도 있어 state 는 바꾸지 않고 found(후보)로만 남긴다.
   2) 국민참여입법센터 정보공개 서비스 — 공고 번호로 입법예고를 찾아 마감일을 맞추고, 입법현황에서 그 법령안의 공포·철회를 본다.
      이용 신청을 한 이용자 ID 가 LAWMAKING_OC 에 있을 때만 읽는다. 없으면 1)만 돌고 그렇다고 적는다.
-     ⚠️ 2)는 공개된 이용 안내의 칸 이름으로 짰고 실제 응답으로 돌려 본 적이 없다(ID 가 없었다). 첫 실행은 DRY_RUN=1 로 본다.
+     센터의 단계 이름에 「공포」가 있다는 것만으로는 「공포됨」으로 바꾸지 않는다. 2026-12-28 첫 실행에서 국무회의 의결일(장기요양보험료율)과
+     같은 시행령의 다른 개정(근로기준법 시행령 제36906호)이 「공포됨」으로 들어왔다. 1)에 그 날짜의 공포본이 있을 때만 바꾼다.
 
     python3 scripts/laws/check_prenotices.py --report /tmp/changes.md    # 바뀐 것이 있을 때만 파일을 고치고 보고를 쓴다
 """
@@ -83,7 +84,17 @@ class Center:
         return None
 
 
-def apply_center(item: dict, center: Center, log: list[str]) -> bool:
+def promulgation(item: dict, notice: dict, day: str | None, revisions_of) -> tuple[str, str] | None:
+    """센터가 말한 공포일에 같은 시행령·시행규칙이 실제로 공포됐으면 (공포일, 공포번호). 확인한 날보다 앞선 공포본은 예고한 개정이 아니다"""
+    if not day or day < item["checked"] or not notice["decreeId"] or not revisions_of:
+        return None
+    for r in revisions_of(notice["decreeId"], notice["decree"]):
+        if iso(r.get("공포일")) == day and r.get("제개정구분") != "타법개정":
+            return day, str(r.get("공포번호"))
+    return None
+
+
+def apply_center(item: dict, center: Center, log: list[str], revisions_of=None) -> bool:
     """공고 하나하나를 맞춰 본다. 모두 찾았으면 True"""
     complete, states = True, []
     for n in item["notices"]:
@@ -101,7 +112,11 @@ def apply_center(item: dict, center: Center, log: list[str]) -> bool:
         row = center.progress(n["decree"], bill) if bill else None
         step = (row or {}).get("lbPrcStsNm", "")
         if "공포" in step:
-            states.append(("promulgated", iso(row.get("lbPrcStsDt"))))
+            day = iso(row.get("lbPrcStsDt"))
+            proof = promulgation(item, n, day, revisions_of)
+            states.append(("promulgated", proof) if proof else ("pending", None))
+            if not proof:
+                log.append(f"{item['title']}: 입법센터 단계는 「{step}」({day or '날짜 없음'})인데 법제처에 맞는 새 공포본이 없어 「공포 전」으로 두었습니다")
         elif "철회" in step or "폐기" in step:
             states.append(("withdrawn", None))
         else:
@@ -110,9 +125,9 @@ def apply_center(item: dict, center: Center, log: list[str]) -> bool:
     kinds = {s for s, _ in states}
     if complete and states and len(kinds) == 1 and item["state"] == "pending" and kinds != {"pending"}:
         item["state"] = kinds.pop()
-        dates = [d for _, d in states if d]
-        if item["state"] == "promulgated" and dates:
-            item["promulgated"] = {"no": "", "date": max(dates)}
+        if item["state"] == "promulgated":
+            proofs = sorted({p for _, p in states})
+            item["promulgated"] = {"no": "·".join(no for _, no in proofs), "date": proofs[-1][0]}
     return complete
 
 
@@ -156,7 +171,7 @@ def update(data: dict, today: str, revisions_of=None, center: Center | None = No
                 problems.append(f"{item['title']}: 법제처 공포 이력을 읽지 못했습니다({type(e).__name__})")
         if center:
             try:
-                verified = apply_center(item, center, problems) or verified
+                verified = apply_center(item, center, problems, cached if revisions_of else None) or verified
             except Exception as e:  # noqa: BLE001
                 problems.append(f"{item['title']}: 입법예고 상태를 읽지 못했습니다({type(e).__name__})")
         for before, after in zip(old["notices"], item["notices"]):
@@ -182,7 +197,7 @@ def report(changes: list[str], problems: list[str], used_center: bool) -> str:
     if not used_center:
         lines += ["", "입법예고센터 이용자 ID(LAWMAKING_OC)가 없어 의견 마감일과 법령안 진행 상태는 보지 않았습니다."]
     if problems:
-        lines += ["", "### 읽지 못한 것", *(f"- {p}" for p in problems)]
+        lines += ["", "### 읽지 못했거나 사람이 볼 것", *(f"- {p}" for p in problems)]
     return "\n".join(lines) + "\n"
 
 
