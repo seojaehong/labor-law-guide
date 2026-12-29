@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "golden-eval 사례",
+  "description": "노무사 정답 사례 하나. 파일은 { cases: [사례…] } · [사례…] · 사례 하나 중 하나.",
+  "type": "object",
+  "required": ["id", "tool", "input", "expect"],
+  "properties": {
+    "id": { "type": "string", "description": "묶음 안에서 겹치지 않는 이름. 예: PLP-M26-045(도구-출처연도-쪽)" },
+    "tool": { "type": "string", "description": "부를 MCP 도구 이름" },
+    "title": { "type": "string" },
+    "input": { "type": "object", "description": "도구에 그대로 넣을 인자" },
+    "expect": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "type": "object", "required": ["path", "equals"], "properties": { "path": { "type": "string" }, "equals": {}, "tolerance": { "type": "number", "minimum": 0 } } },
+          { "type": "object", "required": ["path", "contains"], "properties": { "path": { "type": "string" }, "contains": {} } },
+          { "type": "object", "required": ["money"], "properties": { "money": { "type": "number" } } },
+          { "type": "object", "required": ["invalid"], "properties": { "invalid": { "type": "boolean" } } }
+        ]
+      }
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "kind": { "enum": ["manual-example", "rule-derived", "practitioner"] },
+        "doc": { "type": "string" },
+        "page": { "type": ["string", "null"] },
+        "note": { "type": "string" }
+      }
+    },
+    "author": { "type": "string" },
+    "review": {
+      "type": "object",
+      "properties": {
+        "status": { "enum": ["needs-review", "approved", "rejected"] },
+        "by": { "type": ["string", "null"] },
+        "on": { "type": ["string", "null"] },
+        "note": { "type": "string" }
+      }
+    },
+    "tags": { "type": "array", "items": { "type": "string" } }
+  }
+}

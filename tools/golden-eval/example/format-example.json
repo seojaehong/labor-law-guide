@@ -1,0 +1,54 @@
+{
+  "about": "형식 예시. 가짜 도구(example_add·example_needs)용이라 진짜 정답이 아니다. 진짜 사례는 저장소 밖에 둔다.",
+  "cases": [
+    {
+      "id": "EX-001",
+      "tool": "example_add",
+      "title": "더하기 — 경로·금액 둘 다 확인",
+      "input": { "a": 1200000, "b": 34567 },
+      "expect": [
+        { "path": "result.sum", "equals": 1234567 },
+        { "money": 1234567 }
+      ],
+      "source": { "kind": "practitioner", "doc": "예시", "page": null, "note": "손계산 1,200,000 + 34,567" },
+      "author": "example",
+      "review": { "status": "approved", "by": "example", "on": "2026-12-14" }
+    },
+    {
+      "id": "EX-002",
+      "tool": "example_add",
+      "title": "틀린 기대값 — 채점기가 잡아내는지",
+      "input": { "a": 1, "b": 1 },
+      "expect": [{ "path": "result.sum", "equals": 3 }],
+      "author": "example",
+      "review": { "status": "needs-review" }
+    },
+    {
+      "id": "EX-003",
+      "tool": "example_add",
+      "title": "입력 오류여야 하는 사례",
+      "input": { "a": null, "b": 1 },
+      "expect": [{ "invalid": true }],
+      "author": "example",
+      "review": { "status": "approved", "by": "example", "on": "2026-12-14" }
+    },
+    {
+      "id": "EX-004",
+      "tool": "example_needs",
+      "title": "값이 모자라 사람에게 묻는 경우",
+      "input": {},
+      "expect": [{ "path": "result.value", "equals": 5 }],
+      "author": "example",
+      "review": { "status": "needs-review" }
+    },
+    {
+      "id": "EX-005",
+      "tool": "example_missing",
+      "title": "이 빌드에 없는 도구",
+      "input": {},
+      "expect": [{ "path": "ok", "equals": true }],
+      "author": "example",
+      "review": { "status": "needs-review" }
+    }
+  ]
+}
