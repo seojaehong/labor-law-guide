@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: '요청 형식이 올바르지 않습니다.' }, { status: 400 });
   }
 
-  const { email, source, source_slug, consent_text, referrer, utm_source, utm_medium, utm_campaign } =
+  const { email, source, source_slug, consent_text, referrer, utm_source, utm_medium, utm_campaign, utm_content } =
     (body || {}) as {
     email?: string;
     source?: string;
@@ -42,6 +42,7 @@ export async function POST(req: Request) {
     utm_source?: string | null;
     utm_medium?: string | null;
     utm_campaign?: string | null;
+    utm_content?: string | null;
     consent_text?: string;
   };
 
@@ -94,6 +95,7 @@ export async function POST(req: Request) {
         utm_source: trim(utm_source, 80),
         utm_medium: trim(utm_medium, 80),
         utm_campaign: trim(utm_campaign, 80),
+        utm_content: trim(utm_content, 80),
         ip_hash: ipHashed,
         user_agent: userAgent,
         consent_at: new Date().toISOString(),
@@ -133,6 +135,7 @@ export async function POST(req: Request) {
       utm_source: trim(utm_source, 80),
       utm_medium: trim(utm_medium, 80),
       utm_campaign: trim(utm_campaign, 80),
+      utm_content: trim(utm_content, 80),
       ip_hash: ipHashed,
       user_agent: userAgent,
       consent_at: new Date().toISOString(),
