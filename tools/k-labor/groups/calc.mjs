@@ -35,15 +35,16 @@ import * as wageDelay from './more/calc_wage_delay_interest.mjs';
 import * as contractor from './more/check_contractor.mjs';
 import * as monthlyPay from './more/check_monthly_pay.mjs';
 import * as childcareReduction from './more/calc_childcare_reduction_pay.mjs';
+import * as parentalLeavePay from './more/calc_parental_leave_pay.mjs';
 
-const MORE = [ordinaryWage, wageDelay, contractor, monthlyPay, childcareReduction];
+const MORE = [ordinaryWage, wageDelay, contractor, monthlyPay, childcareReduction, parentalLeavePay];
 export const calcTools = [
   'check_min_wage', 'calc_weekly_holiday_pay', 'count_regular_workers', 'calc_take_home_pay', 'calc_notice_pay', 'calc_leave_pay',
   'calc_severance', 'calc_holiday_pay', 'calc_pay_proration', 'calc_shutdown_allowance',
   ...MORE.map((m) => m.name),
 ];
 /** npm 게시 전까지 원격판에 싣지 않는 도구 — 게시(0.3.3)할 때 이 목록에서 지운다(261127 결정: 병합만으로 원격 MCP 에 먼저 실리지 않게) */
-export const calcRemoteHeld = ['calc_childcare_reduction_pay'];
+export const calcRemoteHeld = ['calc_childcare_reduction_pay', 'calc_parental_leave_pay'];
 /** 원격(HTTP)판에 실어도 되는 도구 — 게시 보류분을 뺀 전부 */
 export const calcRemoteSafe = calcTools.filter((n) => !calcRemoteHeld.includes(n));
 
