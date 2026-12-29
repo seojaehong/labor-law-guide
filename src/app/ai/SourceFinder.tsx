@@ -15,10 +15,10 @@ import { toLexQuery } from '@/lib/chat/context/lex-query';
 import type { SourceItem, SourceType } from '@/lib/chat/sources';
 import { RETENTION } from '@/lib/privacy-retention';
 import { MINWON_FASTCOUNSEL_URL, minwonSearchHint } from '@/lib/same-question/minwon';
+import { representativeQuestion } from '@/lib/same-question/representative';
 
 /** 처리방침 보유기간과 같은 값 — 261124 검수: 저장 사실을 입력 전에 알리지 않았다 */
 const chatLogRetention = RETENTION.find((r) => r.table === 'chat_logs')?.period ?? '';
-const clusterRetention = RETENTION.find((r) => r.table === 'question_clusters')?.period ?? '';
 
 const EXAMPLES = ['연차휴가는 언제 생기나요?', '퇴직금 계산 기간은 어떻게 정하나요?', '해고예고는 며칠 전에 해야 하나요?'];
 
@@ -67,8 +67,6 @@ export default function SourceFinder() {
   const [loading, setLoading] = useState(false);
   const [sources, setSources] = useState<SourceItem[] | null>(null);
   const [evidence, setEvidence] = useState<EvidenceId[]>([]);
-  // 「나랑 같은 질문을 한 사람들」 — 나 말고 비슷한 질문을 한 사람 수. 못 세면 null.
-  const [sameOthers, setSameOthers] = useState<number | null>(null);
   const [summary, setSummary] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -85,7 +83,6 @@ export default function SourceFinder() {
     setAsked(question);
     setLoading(true);
     setSources(null);
-    setSameOthers(null);
     setEvidence([]);
     setSummary('');
     setError(null);
@@ -130,7 +127,6 @@ export default function SourceFinder() {
             const parsed = JSON.parse(data);
             if (Array.isArray(parsed.sources)) setSources(parsed.sources);
             if (Array.isArray(parsed.evidence)) setEvidence(parsed.evidence);
-            if (Number.isInteger(parsed.sameQuestion?.others) && parsed.sameQuestion.others >= 0) setSameOthers(parsed.sameQuestion.others);
             if (typeof parsed.content === 'string' && parsed.content) setSummary(prev => prev + parsed.content);
             if (typeof parsed.error === 'string') report(parsed.error);
           } catch { /* 깨진 프레임은 건너뛴다 */ }
@@ -154,6 +150,7 @@ export default function SourceFinder() {
 
   const keyword = asked ? (toLexQuery(asked).split(/\s+/)[0] || asked).slice(0, 40) : '';
   const minwonHint = asked ? minwonSearchHint(asked) : null;
+  const exampleQuestion = representativeQuestion(minwonHint);
   const interpCount = sources?.filter((s) => s.type === 'INTERP').length ?? 0;
 
   return (
@@ -190,7 +187,7 @@ export default function SourceFinder() {
       </form>
       <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--grey-700)' }}>
         질문 앞부분 500자와 세션 ID·IP 해시를 답변 품질 확인용으로 {chatLogRetention} 보관합니다.
-        비슷한 질문 수를 세려고 이름·연락처 등을 지운 질문 앞부분 120자를 {clusterRetention} 보관합니다. 이름·주민등록번호·회사명 같은 정보는
+        이름·주민등록번호·회사명 같은 정보는
         적지 마세요. 자세한 내용은 <Link href="/privacy" className="underline">개인정보 처리방침</Link>에 있습니다.
       </p>
 
@@ -263,12 +260,10 @@ export default function SourceFinder() {
 
           {sources !== null && (
             <section aria-labelledby="ai-same-heading" className="mt-8 rounded-md border p-5" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-surface)' }}>
-              <h2 id="ai-same-heading" className="t-h4" style={{ color: 'var(--color-text-primary)' }}>나랑 같은 질문을 한 사람들</h2>
-              {sameOthers !== null && (
+              <h2 id="ai-same-heading" className="t-h4" style={{ color: 'var(--color-text-primary)' }}>비슷한 주제</h2>
+              {exampleQuestion && (
                 <p className="mt-2 text-[15px]" style={{ color: 'var(--color-text-primary)' }}>
-                  {sameOthers > 0
-                    ? <>이 질문과 비슷한 질문을 한 사람이 <strong>{sameOthers.toLocaleString('ko-KR')}명</strong> 더 있습니다.</>
-                    : '이 질문은 여기서 처음 나왔습니다.'}
+                  <strong>대표 질문(예시)</strong> · {exampleQuestion}
                 </p>
               )}
               {interpCount > 0 && (
@@ -284,7 +279,7 @@ export default function SourceFinder() {
                 에서 다른 사람들의 상담도 직접 찾아볼 수 있습니다.{minwonHint ? ` 검색창에 「${minwonHint}」를 넣어 보세요.` : ''}
               </p>
               <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-                다른 사람의 질문 내용은 보여 주지 않고 숫자만 셉니다. 같은 사람은 한 번만 셉니다.
+                대표 질문은 일의 무늬에서 작성한 예시이며, 다른 이용자의 질문이 아닙니다.
               </p>
             </section>
           )}
