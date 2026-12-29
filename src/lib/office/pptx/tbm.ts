@@ -9,7 +9,8 @@ import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type Desi
 import { bodyRoomFor, drawHead } from './design/head';
 import { isConclusionDesign } from './design/conclusion';
 import { koSlide } from './design/lang';
-import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
+import { LINE_H, nativeTableLayout, wrapLines } from './design/b3-geometry';
+import { drawSign, fitKeepCols, listLayout, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
@@ -356,6 +357,7 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
     const top = 1.6;
     const bottom = H - 0.95;
     const blockH = Math.min(2.1, (bottom - top) / shown.length);
+    const extra: { cells: { text: string }[] }[] = [];
     shown.forEach((h, k) => {
       const y = top + k * blockH;
       const bar = h.acceptability === 'unacceptable' ? T.colors.negative : h.acceptability === 'conditional' ? T.colors.caution : T.colors.accent;
@@ -368,6 +370,14 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
       ].filter(Boolean);
       const cc = [h.cause, h.consequence].filter(Boolean).join(' → ');
       const tw = leftW - 0.45;
+      const measures = h.measures.length ? h.measures.join('  /  ') : '-';
+      const heightPt = (text: string, pt: number) => wrapLines(text, capacityOf(tw, pt, 1)) * pt * LINE_H * T.lineSpacing;
+      const measureH = heightPt(`대책  ${measures}`, BODY_PT);
+      const fixedH = heightPt(`${k + 1}  ${h.situation}`, SITU_PT) + (cc ? heightPt(cc, T.typeScale.body) : 0);
+      const move = measureH > heightPt('대책', BODY_PT) && fixedH + measureH > (blockH - 0.28) * 72;
+      if (move) {
+        for (const text of h.measures) extra.push({ cells: [{ text: String(k + 1) }, { text: h.situation }, { text }] });
+      }
       slide.addText(
         [
           { text: `${k + 1}  `, options: { bold: true, color: bar, fontSize: SITU_PT } },
@@ -375,12 +385,12 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
           ...(chips.length ? [{ text: `   ${chips.join(' · ')}`, options: { bold: true, color: bar, fontSize: T.typeScale.kicker, breakLine: true } }] : []),
           ...(cc ? [{ text: cc, options: { color: T.colors.muted, fontSize: T.typeScale.body, breakLine: true } }] : []),
           { text: '대책  ', options: { bold: true, color: T.colors.text, fontSize: BODY_PT } },
-          { text: h.measures.length ? h.measures.join('  /  ') : '-', options: { color: T.colors.text, fontSize: BODY_PT } },
+          { text: move ? '다음 장의 대책 표 참조' : measures, options: { color: T.colors.text, fontSize: BODY_PT } },
         ],
         { x: X0 + 0.25, y: y + 0.08, w: tw, h: blockH - 0.28, fontFace, valign: 'top', lineSpacingMultiple: T.lineSpacing },
       );
       check(no, code, h.id, 'situation', h.situation, tw, SITU_PT, 2);
-      check(no, code, h.id, 'measures', h.measures.join('  /  '), tw, BODY_PT, 2);
+      if (!move) check(no, code, h.id, 'measures', measures, tw, BODY_PT, 2);
     });
     const seriousNote = seriousOmitted(task.id, omitted, warnings);
     if (omitted.length) {
@@ -413,6 +423,24 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
 
     // 꼬리
     closeSlide(slide, no, anchors);
+
+    // Keep questions and signatures on the card; move complete measures together.
+    if (extra.length) {
+      const header = ['번호', '위험', '대책'].map(headCell);
+      const colW = [0.8, contentW * 0.3, contentW * 0.7 - 0.8];
+      const margin: [number, number, number, number] = [4, 6, 4, 6];
+      const layout = nativeTableLayout(header, colW, BODY_PT, H - 0.6 - top, margin);
+      layout.pages(extra).forEach((page, pi) => {
+        const pno = slides.length + 1;
+        const t = `${title} — 대책${pi ? ' (계속)' : ''}`;
+        slides.push({ no: pno, code, taskId: task.id, title: t, anchors });
+        const ps = openSlide(t);
+        ps.addTable([header, ...page.map(row => row.cells)] as never, {
+          x: X0, y: top, w: contentW, colW, margin, fontFace, fontSize: BODY_PT, valign: 'middle',
+        });
+        closeSlide(ps, pno, anchors);
+      });
+    }
 
     // 현장 사진 — 이 카드에 실린 위험의 사진(side site, 이 작업에 실을 것)을 두 장씩, 번호는 카드 번호
     const shots = siteShots(snapshot.photos, tbmSiteHazards(shown)).filter((x) => sites.owner.get(x.at) === ti);
@@ -470,7 +498,7 @@ export function tbmDesignRows(shown: TbmHazard[]): ListRow[] {
         { text: [String(k + 1), ...chips].join(' · '), bold: true, color: tone },
         { text: h.situation, bold: true },
         { text: [h.cause, h.consequence].filter(Boolean).join(' → ') || '-' },
-        { text: h.measures.length ? h.measures.join('  /  ') : '-' },
+        { text: h.measures.length ? h.measures.join('  /  ') : '-', measures: h.measures },
       ],
     };
   });
@@ -536,11 +564,18 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
       (slide as unknown as { addNotes(t: string): void }).addNotes(notesOf(an));
       return { slide, no, box };
     };
+    const spec = { ...TBM_DESIGN_SPEC, code, area: { x: X, w: leftW } };
+    const rows = tbmDesignRows(shown);
+    const roomPx = bodyRoomFor(D, S, { title: `${title} (9/9)`, lead, grow: true });
+    // Use the compact layout only if even one intact measure needs more than a page.
+    const fitted = fitKeepCols(D, S, spec, rows).spec;
+    const dense = shown.some(h => h.measures.some(text => {
+      const cells = fitted.cols.map(col => ({ text: col.key === 'measures' ? text : '' }));
+      return listLayout(D, S, fitted, [{ id: h.id, cells }]).total > roomPx;
+    }));
     const pages = listPages({
       kit, code, cap: maxHazards, emptyText: '', overflow, warnings,
-      roomPx: bodyRoomFor(D, S, { title: `${title} (9/9)`, lead, grow: true }),
-      spec: { ...TBM_DESIGN_SPEC, code, area: { x: X, w: leftW } },
-      rows: tbmDesignRows(shown),
+      roomPx, spec: { ...spec, dense }, rows,
       newPage: (pi, n) => page(pi, n),
     });
     // 오른쪽 — 확인 질문(입력 원문, 없으면 빈 줄) + 확인 서명(빈칸). 첫 장에만

@@ -64,6 +64,56 @@ export function linesOf(text: string, wPx: number, px: number, s: DesignScale): 
   return wrapLines(text, capacityOf(s.x(wPx), s.pt(px), 1));
 }
 
+/** Keep each source measure intact when a combined cell cannot fit on a fresh page. */
+export function measureGroups(values: readonly string[], separator: string, fits: (text: string) => boolean): string[] {
+  const joined = values.join(separator);
+  if (values.length < 2 || fits(joined)) return [joined];
+  const groups: string[] = [];
+  let group = values[0];
+  for (const value of values.slice(1)) {
+    const next = group + separator + value;
+    if (fits(next)) group = next;
+    else {
+      groups.push(group);
+      group = value;
+    }
+  }
+  groups.push(group);
+  return groups;
+}
+
+/** Native tables use inch widths and point margins. Reserve the header on every page. */
+export function nativeTableLayout(
+  header: { text: string }[], widths: number[], fontPt: number, roomIn: number,
+  margin: number[],
+) {
+  const [top, right, bottom, left] = margin;
+  const per = widths.map(w => capacityOf(w - (left + right) / 72, fontPt, 1));
+  const height = (cells: { text: string }[]) =>
+    top + bottom + fontPt * LINE_H * Math.max(...cells.map((c, i) => wrapLines(c.text, per[i])));
+  const room = roomIn * 72 - height(header);
+  return {
+    fits: (column: number, text: string) => top + bottom + fontPt * LINE_H * wrapLines(text, per[column]) <= room,
+    pages<T extends { cells: { text: string }[] }>(rows: T[], cap = Infinity): T[][] {
+      const pages: T[][] = [];
+      let page: T[] = [];
+      let used = 0;
+      for (const row of rows) {
+        const h = height(row.cells);
+        if (page.length && (page.length >= cap || used + h > room)) {
+          pages.push(page);
+          page = [];
+          used = 0;
+        }
+        page.push(row);
+        used += h;
+      }
+      pages.push(page);
+      return pages;
+    },
+  };
+}
+
 /** 표 칸 위아래 여백 4pt+4pt 를 px 로 */
 const tableMarginPx = (s: DesignScale) => 8 / (s.k * 72);
 

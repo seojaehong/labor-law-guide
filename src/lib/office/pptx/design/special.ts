@@ -421,7 +421,8 @@ export function actionPlan(designId: string, s: PlanSnapshot, skipResidual: Read
         warnings.push(`${head} ${shortId(h.id)} 위험성 등급에 적힌 수(${graded})와 빈도×강도(${product})가 달라 대책 전 칸에 등급의 수를 실었다${res.show ? ' · 대책 뒤 점수는 같은 척도로 볼 수 없어 싣지 않았다' : ''}`);
       if (res.reason && !skipResidual.has(h.id)) warnings.push(`${head} ${res.reason}`);
     }
-    return { id: n === 1 ? target : `${target}·${n}`, cells: [{ text: hazard, bold: true }, { text: as.map(measureLine).join(' / ') }, { text: before === undefined ? '' : String(before) }, { text: after }] };
+    const measures = as.map(measureLine);
+    return { id: n === 1 ? target : `${target}·${n}`, cells: [{ text: hazard, bold: true }, { text: measures.join(' / '), measures }, { text: before === undefined ? '' : String(before) }, { text: after }] };
   });
   const keep = [0, 1, ...(rows.some((r) => r.cells[2].text) ? [2] : []), ...(rows.some((r) => r.cells[3].text) ? [3] : [])];
   const cols = [
