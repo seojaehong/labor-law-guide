@@ -112,7 +112,7 @@ export default function SubscribeModal() {
   }, [open, isMobile]);
 
   if (!open) return null;
-  if (isMobile) return <SubscribeBanner onClose={close} />;
+  if (isMobile) return <SubscribeBanner onClose={close} sourceSlug={pathname ?? undefined} />;
 
   return (
     <dialog

@@ -5,7 +5,12 @@ import { X } from 'lucide-react';
 import SubscribeForm from './SubscribeForm';
 import { captureFirstTouch } from '@/lib/first-touch';
 
-export default function SubscribeBanner({ onClose }: { onClose: () => void }) {
+// 🔴 2026-12-17 — `sourceSlug` 를 받는다. 왜 —
+//   PC 팝업은 #430(`1031bf8e`)에서 「어느 화면에서 눌렀는지」를 남기게 고쳤는데 **모바일 띠는 빠져 있었다.**
+//   팝업은 모바일에서 창이 아니라 이 띠로 뜨므로, 띠가 안 넘기면 모바일 가입은 `source_slug` 가 빈다.
+//   실제로 팝업 가입 2건이 그렇게 비어 있어 ChatGPT 에서 온 첫 가입(12-14)이 어느 글을 보고 왔는지 끝내 모른다.
+//   값은 글 번호가 아니라 **경로 그대로**다(`/blog/daily-20261218-01`, `/`) — 모달과 같은 규칙이라 같은 칸에서 섞이지 않는다.
+export default function SubscribeBanner({ onClose, sourceSlug }: { onClose: () => void; sourceSlug?: string }) {
   const [expanded, setExpanded] = useState(false);
   const formBox = useRef<HTMLDivElement>(null);
 
@@ -47,7 +52,7 @@ export default function SubscribeBanner({ onClose }: { onClose: () => void }) {
       </div>
       {expanded && (
         <div ref={formBox} className="overflow-y-auto px-2 pb-2">
-          <SubscribeForm source="popup" variant="compact" />
+          <SubscribeForm source="popup" sourceSlug={sourceSlug} variant="compact" />
         </div>
       )}
     </section>
