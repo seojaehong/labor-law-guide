@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 // 261126 결정 — G4 판정표 D2·D3(PR #298).
 //   D2(I7) 챗봇·/api/tools/calc 의 calc_severance 가 eligible = 1년만이라 주 10시간 근로자도 「지급 대상」이었고, 제외기간을 받지 않았다.
 //     → 웹 엔진과 같은 status·eligible(1년 그리고 4주 평균 주 15시간). 시간을 받지 않으면 hours-unknown·eligible false
@@ -117,7 +118,7 @@ describe('D3 — 1주 소정근로시간이 15시간 이상·미만 사이에서
   });
 
   const html = readFileSync(resolve('public/tools/severance.html'), 'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+  const script = extractSeveranceScript(html);
   const run = (expression: string) => {
     const program = `const vm = require('node:vm'); const context = vm.createContext({document:{addEventListener(){}}}); vm.runInContext(${JSON.stringify(script)}, context); console.log(JSON.stringify(vm.runInContext(${JSON.stringify(expression)}, context)));`;
     return JSON.parse(execFileSync(process.execPath, ['-'], { input: program, encoding: 'utf8' }));

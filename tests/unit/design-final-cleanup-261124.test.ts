@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -93,7 +94,7 @@ describe('퇴직금 정적 페이지 글꼴 — 조각 CSS (DESIGN.md §4.1·§1
 
 describe('퇴직금 탭 삭제 — 키보드로 닿는 별도 버튼', () => {
   const html = read('public/tools/severance.html');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+  const script = extractSeveranceScript(html);
   function render(names: string[]) {
     const container = { innerHTML: '', contains: () => false, querySelector: () => null };
     const document = { addEventListener() {}, getElementById: () => container, activeElement: null };

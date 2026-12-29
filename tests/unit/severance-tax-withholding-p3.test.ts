@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -69,7 +70,7 @@ describe('퇴직소득세 계산기 문장 — 1천원 미만', () => {
 
 describe('퇴직금 계산기(정적 html) — 받는 방법', () => {
   const html = readFileSync(resolve('public/tools/severance.html'), 'utf8');
-  const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+  const script = extractSeveranceScript(html);
   const context = vm.createContext({ document: { addEventListener() {} } });
   vm.runInContext(script, context);
   const run = <T,>(expr: string): T => JSON.parse(vm.runInContext(`JSON.stringify(${expr})`, context));

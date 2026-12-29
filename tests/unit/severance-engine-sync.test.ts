@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -9,7 +10,7 @@ import { estimateSeverance } from '@/app/exit/exit-calc';
 // 금액은 고용노동부 퇴직금 계산기(moel.go.kr/retirementpayCal.do)에 같은 합성 입력을 넣어 받은 값이다(2026-10-28 확인).
 
 const html = readFileSync(HTML, 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = extractSeveranceScript(html);
 const context = vm.createContext({ document: { addEventListener() {} } });
 vm.runInContext(script, context);
 const run = <T,>(expr: string): T => JSON.parse(vm.runInContext(`JSON.stringify(${expr})`, context));

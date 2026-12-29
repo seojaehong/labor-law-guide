@@ -1,3 +1,4 @@
+import { extractSeveranceScript } from './support/severance-script';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -16,7 +17,7 @@ import { TOOLS as REGISTRY } from '@/content/tools-registry';
 // interrogate(#104~#109) 지적 — 엔진은 맞는데 엔진과 화면·챗봇이 만나는 이음새가 어긋났다.
 
 const html = readFileSync(HTML, 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = extractSeveranceScript(html);
 const context = vm.createContext({ document: { addEventListener() {} } });
 vm.runInContext(script, context);
 const run = <T,>(expr: string): T => JSON.parse(vm.runInContext(`JSON.stringify(${expr})`, context));

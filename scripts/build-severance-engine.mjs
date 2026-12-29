@@ -1,4 +1,4 @@
-// 정본 엔진을 public/tools/severance.html 첫 <script> 안 표시 사이에 넣는다. 블록마다 엔진 파일 하나, 전역 이름 하나.
+// 정본 엔진을 public/tools/severance.html id="severance-engine"인 <script> 안 표시 사이에 넣는다. 블록마다 엔진 파일 하나, 전역 이름 하나.
 //   severance-engine      — 퇴직금(src/lib/calc/severance.ts)           → SeveranceEngine
 //   retirement-tax-engine — 퇴직소득세(src/lib/calc/retirement-tax.ts) → RetirementTaxEngine
 // 실행: node scripts/build-severance-engine.mjs   (엔진을 고치면 반드시 다시 돌린다 — tests/unit/severance-engine-sync.test.ts 가 어긋남을 잡는다)
