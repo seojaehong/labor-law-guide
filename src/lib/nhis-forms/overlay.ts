@@ -16,6 +16,8 @@ export interface TextSlot {
   size?: number;
   /** 넘치면 줄여 쓴다 */
   maxWidth?: number;
+  /** Mask a printed placeholder only when the slot has a value. */
+  cover?: { x0: number; y0: number; x1: number; y1: number };
 }
 export interface BoxesSlot {
   kind: "boxes";
@@ -156,6 +158,10 @@ export async function fillForm(pdfBytes: Uint8Array, map: FormMap, opt: FillOpti
       const text = String(v);
       const size = fitSize(font, text, base, slot.maxWidth);
       if (size !== base) report.shrunk.push(key);
+      if (slot.cover) {
+        const { x0, y0, x1, y1 } = slot.cover;
+        page.drawRectangle({ x: x0, y: flipY(page, y1), width: x1 - x0, height: y1 - y0, color: rgb(1, 1, 1) });
+      }
       page.drawText(text, { x: slot.x, y: flipY(page, slot.y), size, font, color: black });
     }
     report.written.push(key);

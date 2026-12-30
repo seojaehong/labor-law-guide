@@ -3,7 +3,7 @@
 // ★ 조회 칸은 v_saeopjaDrno 다. 칸 이름이 틀리면 오류 없이 전국 목록이 오므로 돌아온 번호를 전부 대조한다.
 // 상시인원(sangsiInwonCnt)은 공단 보험 기준 값이다 — 근로기준법 시행령 제7조의2 산정과 같지 않다.
 
-import { TIERS, type TierMin } from '@/content/duties-data';
+import { TIERS, type TierMin } from '../content/duties-data';
 
 export const API_URL = 'https://apis.data.go.kr/B490001/gySjbPstateInfoService/getGySjBoheomBsshItem';
 

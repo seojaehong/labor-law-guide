@@ -27,6 +27,7 @@ H1 제목, 사용자 입장 한 문단, 그다음 H2 넷을 이 순서로: `Sub-
 
 ## 기능
 
+- [사무대행 위임 서류 만들기](./mandate-forms.md) — `/tools/mandate-forms`
 - [상시 근로자 수 계산기](./headcount.md) — `/tools/headcount`
 - [주휴수당 계산기](./weekly-holiday-pay.md) — `/tools/weekly-holiday-pay`
 - [최저임금 확인 계산기](./min-wage.md) — `/tools/min-wage`

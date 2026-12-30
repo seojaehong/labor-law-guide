@@ -1,0 +1,211 @@
+{
+ "form_id": "NPS_EDI_4_AGENCY",
+ "source_file": "NPS_EDI_4_AGENCY.pdf",
+ "source_sha256": "cbf418c02f44c3a97663cbf376a8b949c154c519475633edf75b5fdb8bd6674b",
+ "page_size": {
+  "width": 595,
+  "height": 841
+ },
+ "slots": {
+  "agency_mgmt_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관관리번호",
+   "x": 227,
+   "y": 198.5,
+   "maxWidth": 99,
+   "size": 10
+  },
+  "agency_name": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관명칭",
+   "x": 438,
+   "y": 198.5,
+   "maxWidth": 101,
+   "size": 10
+  },
+  "agency_addr": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관소재지",
+   "x": 227,
+   "y": 219.5,
+   "maxWidth": 311,
+   "size": 10
+  },
+  "agency_biz_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관사업자등록번호",
+   "x": 227,
+   "y": 240,
+   "maxWidth": 99,
+   "size": 10
+  },
+  "agency_corp_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관법인등록번호",
+   "x": 438,
+   "y": 240,
+   "maxWidth": 101,
+   "size": 10
+  },
+  "agency_owner": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관사용자성명",
+   "x": 276,
+   "y": 276.5,
+   "maxWidth": 102,
+   "size": 10
+  },
+  "agency_birth": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관사용자생년월일",
+   "x": 432,
+   "y": 276.5,
+   "maxWidth": 106,
+   "size": 10
+  },
+  "client_mgmt_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장관리번호",
+   "x": 227,
+   "y": 305,
+   "maxWidth": 99,
+   "size": 10
+  },
+  "client_name": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장명칭",
+   "x": 445,
+   "y": 305,
+   "maxWidth": 94,
+   "size": 10
+  },
+  "client_addr": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장소재지",
+   "x": 227,
+   "y": 330.5,
+   "maxWidth": 312,
+   "size": 10
+  },
+  "client_biz_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장사업자등록번호",
+   "x": 227,
+   "y": 354,
+   "maxWidth": 96,
+   "size": 10
+  },
+  "client_corp_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장법인등록번호",
+   "x": 447,
+   "y": 354,
+   "maxWidth": 92,
+   "size": 10
+  },
+  "client_owner": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장사용자성명",
+   "x": 276,
+   "y": 391.5,
+   "maxWidth": 102,
+   "size": 10
+  },
+  "client_birth": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장사용자생년월일",
+   "x": 432,
+   "y": 391.5,
+   "maxWidth": 106,
+   "size": 10
+  },
+  "date_y": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성년",
+   "x": 313,
+   "y": 575,
+   "maxWidth": 29,
+   "size": 11
+  },
+  "date_m": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성월",
+   "x": 368,
+   "y": 575,
+   "maxWidth": 16,
+   "size": 11
+  },
+  "date_d": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성일",
+   "x": 411,
+   "y": 575,
+   "maxWidth": 16,
+   "size": 11
+  },
+  "sign_agency": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관신청인",
+   "x": 344,
+   "y": 621,
+   "maxWidth": 56,
+   "size": 11
+  },
+  "sign_client": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장신청인",
+   "x": 344,
+   "y": 645,
+   "maxWidth": 56,
+   "size": 11
+  },
+  "branch": {
+   "kind": "text",
+   "page": 1,
+   "label": "국민연금지사",
+   "x": 289,
+   "y": 694,
+   "maxWidth": 86,
+   "size": 16,
+   "cover": {
+    "x0": 289,
+    "y0": 677,
+    "x1": 356,
+    "y1": 699
+   }
+  }
+ },
+ "stamps": {
+  "agency": {
+   "page": 1,
+   "x": 440,
+   "y": 613.5,
+   "size": 28
+  },
+  "client": {
+   "page": 1,
+   "x": 440,
+   "y": 645,
+   "size": 28
+  }
+ }
+}

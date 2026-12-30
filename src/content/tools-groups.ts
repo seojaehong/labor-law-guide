@@ -66,6 +66,7 @@ export const TOOL_INDEX: Record<string, ToolIndexEntry> = {
   '/tools/hr-forms': { group: 'leave', glyph: 'clipboard', summary: '출산전후휴가·육아휴직·근로시간 단축·가족돌봄 신청서 한글 파일' },
 
   '/tools/branch-directory': { group: 'insurance', glyph: 'phone', summary: '관할 공단 지사와 담당 전화번호' },
+  '/tools/mandate-forms': { group: 'insurance', glyph: 'clipboard', summary: '4대보험 사무위탁서·위임장·신청서 PDF' },
   '/tools/nhis-report-form': { group: 'insurance', glyph: 'clipboard', summary: '늦은 건강보험 취득·상실 신고서 PDF' },
 
   '/tools/hwp': { group: 'docs', glyph: 'file-text', summary: '한글 파일을 열어 글자를 찾아 바꾸기' },
@@ -101,6 +102,7 @@ export const HOME_PICKS: Record<ToolGroupId, { href: string; label: string }[]> 
   insurance: [
     { href: '/tools/branch-directory', label: '관할 지사 번호' },
     { href: '/tools/nhis-report-form', label: '건강보험 신고서' },
+    { href: '/tools/mandate-forms', label: '사무대행 위임 서류' },
   ],
   docs: [
     { href: '/hwp-editor', label: '한글 문서 편집' },
