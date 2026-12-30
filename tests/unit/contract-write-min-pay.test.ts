@@ -148,8 +148,13 @@ describe('261230 외부 검수 반례', () => {
     expect(reviewWritten(f, designFromForm(f)).problems.filter((p) => p.rule_code.startsWith('MINWAGE'))).toEqual([]);
   });
 
-  it.each([14.9, 14])('휴일 %s시간도 예정 15시간보다 적으면 알린다', (holidayHours) => {
+  it.each([14.95, 14.9, 14])('휴일 %s시간도 예정 15시간보다 적으면 알린다', (holidayHours) => {
     expect(minimumPayFor({ ...FULL, holidayDaysPerYear: 15, overrides: { holidayHours } }, 2027)!.notes.join()).toContain('휴일 인정시간');
+  });
+
+  it('휴일 4.6시간 (월·화·수 09:00~17:45, 예정 4.65시간)도 알린다', () => {
+    const f: WriteForm = { ...FULL, workDays: ['월', '화', '수'], end: '17:45', holidayDaysPerYear: 8 };
+    expect(minimumPayFor({ ...f, overrides: { holidayHours: 4.6 } }, 2027)!.notes.join()).toContain('4.65시간보다');
   });
 
   it('휴일 시간을 예정보다 적게 정하면 알린다', () => {

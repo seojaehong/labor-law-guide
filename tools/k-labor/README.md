@@ -236,7 +236,7 @@ npx -y k-labor --help
 
 - **주민등록번호를 받지 않습니다.** 근로자 이름은 선택이고, 없으면 「근로자」로 적습니다. `check_contract` 는 입력에 주민등록번호 모양이 있으면 점검하지 않습니다.
 - `design_contract_wage` 는 `minimumPay` 로 연도별 최저 금액을 두 갈래로 알려 줍니다. 수당을 따로 주는 계약(`separate`)은 최저시급과 최저 기본급, 수당을 총액에 미리 넣는 계약(`bundled`)은 그 근무형태에서 거꾸로 계산한 최저 총액(파트는 시간당 지급액)입니다. 금액을 비우면 이 안내만 돌려줍니다.
-- `fill_xlsx_template` 은 수식 칸을 값으로 덮지 않습니다. 수식을 바꾸려면 `cells[].formula` 로 넣습니다. 못 쓴 칸은 `skippedCells` 에 적고, 하나도 못 쓰면 파일을 만들지 않습니다.
+- `fill_xlsx_template` 은 수식 칸을 값으로 덮지 않습니다. 수식을 바꾸려면 `cells[].formula` 로 넣습니다. 괄호·따옴표·연산자의 뚜렷한 오류만 거르므로 함수 이름·인수가 맞는지는 엑셀에서 열어 확인합니다. 못 쓴 칸은 `skippedCells` 에 적고, 하나도 못 쓰면 파일을 만들지 않습니다.
 - `design_contract_wage` 는 사업체명·근무장소·업무가 없어도 금액을 계산하고, 빠진 칸을 `contractFieldsMissing` 으로 알려 줍니다. `make_contract_files` 는 그 칸이 있어야 파일을 만들고, 이미 있는 파일은 덮어쓰지 않습니다.
 - 결과 문구는 사이트 화면과 같습니다. 점검 규칙 글의 임금 구조 용어도 사이트처럼 「임금 구성」으로 바꿔 냅니다.
 - 각 묶음 파일이 원격(HTTP)판에 실어도 되는 도구 목록을 내보냅니다 — `contractRemoteSafe`(설계·점검), `calcRemoteSafe`(전부). 파일을 쓰는 `make_contract_files` 는 `contractLocalOnly` 로 따로 표시했습니다.

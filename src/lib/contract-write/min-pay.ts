@@ -111,9 +111,9 @@ export function minimumPayFor(input: WriteForm, year: number): MinimumPay | null
   for (const [key, own, item, label] of [['overtimeHours', input.overrides?.overtimeHours, 'overtime', '연장'], ['holidayHours', input.overrides?.holidayHours, 'holiday', '휴일']] as const) {
     if (hourly || own === undefined) continue;
     const planned = itemHoursOf({ ...input, overrides: { ...input.overrides, [key]: undefined } })[item];
-    if (Math.round(own * 10) >= Math.round(planned * 10)) continue; // 점검 규칙과 같이 0.1시간 단위로 본다
+    if (own >= planned - 1e-6) continue;
     short = true;
-    notes.push(`직접 정한 ${label} 인정시간 ${own}시간이 근무시각·공휴일 일수로 계산한 ${Number(planned.toFixed(1))}시간보다 적습니다. 실제 ${label}근로가 더 많으면 이 총액으로는 모자랍니다.`);
+    notes.push(`직접 정한 ${label} 인정시간 ${own}시간이 근무시각·공휴일 일수로 계산한 ${Number(planned.toFixed(3))}시간보다 적습니다. 실제 ${label}근로가 더 많으면 이 총액으로는 모자랍니다.`);
   }
 
   const rate = Math.floor(design.rate * 100) / 100;

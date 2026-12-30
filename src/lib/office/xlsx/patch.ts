@@ -64,7 +64,8 @@ function formulaSkeleton(body: string): string | null {
       }
       i -= 1;
       out += '0';
-    } else out += q;
+    } else if (q === ']') return null;
+    else out += q;
   }
   return out.trim();
 }
@@ -84,7 +85,7 @@ export function checkPatchFormula(f: unknown): string | null {
     else if (ch === ')') depth -= 1;
     if (depth < 0) break;
   }
-  if (depth !== 0 || /^=|[-+*/^&=<>]\s*[,)]|[-+*/^&=<>(,]$/.test(bare)) return `수식 모양이 맞지 않습니다(괄호·연산자): ${f}`;
+  if (depth !== 0 || /^=|[-+*/^&=<>:]\s*[,)]|[-+*/^&=<>(,:]$|[*/^&=]\s*[*/^&=<>]|[<>]\s*[*/^&<]|>\s*>|[-+]\s*[*/^&=<>]/.test(bare)) return `수식 모양이 맞지 않습니다(괄호·연산자): ${f}`;
   return checkPatchValue(body);
 }
 
