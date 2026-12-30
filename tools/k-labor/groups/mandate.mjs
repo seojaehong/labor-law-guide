@@ -7,7 +7,7 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildForm, FORM_IDS, MandateError, validate } from '@/lib/mandate-forms/build';
-import { COMWEL, NHIS, NPS, management, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
+import { COMWEL, NPS, management, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { validInput } from '@/lib/mandate-forms/input';
 import { checkPngHeader, hasVisibleInk, inkBounds, removePaper, STAMP_EDGE } from '@/lib/seal/seal';
 import { text, assetPath } from '../lib/common.mjs';
@@ -19,14 +19,16 @@ const ROLES = ['agency', 'client'];
 const digits = (value) => (value ?? '').replace(/\D/g, '');
 const ownerOf = (party) => ({
   name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo),
-  mgmtNo: { [NHIS]: management(party, NHIS), [NPS]: management(party, NPS) },
+  mgmtNo: Object.fromEntries(FORM_IDS.map((id) => [id, management(party, id)])),
 });
 // 이번 서류에 찍히는 값만 견준다 — 신청하지 않은 공단의 번호가 바뀌었다고 멈추지 않는다
 function sameOwner(saved, party, role, forms) {
   const now = ownerOf(party);
   const keys = ['name', 'owner', ...(role === 'client' || forms.includes(NPS) ? ['bizNo'] : [])];
-  return keys.every((key) => saved?.[key] === now[key]) &&
-    [NHIS, NPS].every((id) => !forms.includes(id) || saved?.mgmtNo?.[id] === now.mgmtNo[id]);
+  // 사무위탁서에는 사업장 관리번호만 찍힌다
+  const ids = forms.filter((id) => role === 'client' || id !== COMWEL);
+  return keys.every((key) => String(saved?.[key]).normalize('NFC') === now[key]) &&
+    ids.every((id) => saved?.mgmtNo?.[id] === now.mgmtNo[id]);
 }
 
 // 무엇이 잘못됐는지 정해진 칸 이름으로만 알린다 — 모르는 칸의 이름은 사용자가 적은 글이라 싣지 않는다
@@ -46,8 +48,16 @@ function shapeProblems(raw) {
       if (raw[role]?.[key] !== undefined && typeof raw[role][key] !== 'string') out.push(`${role}.${key} 는 따옴표로 감싼 문자열이어야 합니다.`);
     }
   }
+  // 목록에 있는 칸만 살핀다. 모르는 칸은 이름을 싣지 않고 있다는 것만 알린다
+  const nested = [['stamps', raw.stamps, ROLES], ...ROLES.map((role) => [`${role}.mgmtNoBy`, raw[role]?.mgmtNoBy, FORM_IDS])];
+  for (const [name, value, keys] of nested) {
+    if (value === undefined) continue;
+    if (!object(value)) { out.push(`${name} 는 { } 꼴이어야 합니다.`); continue; }
+    for (const key of keys) if (value[key] !== undefined && typeof value[key] !== 'string') out.push(`${name}.${key} 는 따옴표로 감싼 문자열이어야 합니다.`);
+    if (Object.keys(value).some((key) => !keys.includes(key))) out.push(`${name} 에는 ${keys.join('·')} 칸만 넣을 수 있습니다.`);
+  }
   if (raw.mgmtNoBy !== undefined) out.push('mgmtNoBy 는 agency·client 안에 넣습니다.');
-  return out.length ? out : ['모르는 칸이 있거나 mgmtNoBy·stamps 의 꼴이 다릅니다. 도구 설명에 있는 칸만 쓰세요.'];
+  return out.length ? out : ['모르는 칸이 있습니다. 도구 설명에 있는 칸만 쓰세요.'];
 }
 // 공용 가림이 「900101-1」 꼴 예시를 별표로 바꾼다
 const plain = (problems) => problems.map((p) => p.replace(/\d{6}-\d/g, '생년월일 6자리-뒤 첫 1자리'));
