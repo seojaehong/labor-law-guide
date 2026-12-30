@@ -203,7 +203,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     ),
   },
   { q: '요금이 있나요?', a: '연결과 서식 만들기는 무료입니다. 팩스·문자는 이용자 본인의 팝빌 계정 요금이 듭니다.' },
-  { q: '어떤 AI 에서 되나요?', a: 'MCP 를 지원하는 도구에서 씁니다. Claude Code, Claude Desktop, claude.ai 커스텀 커넥터 등입니다.' },
+  { q: '어떤 AI 에서 되나요?', a: 'MCP 를 지원하는 앱에서 씁니다. Claude(웹·데스크톱·Claude Code·Duet), ChatGPT, Cursor, VS Code, Codex, Hermes Agent, OpenClaw 등입니다. 앱별 연결 방법은 이 페이지 아래에 있습니다.' },
 ];
 
 function AppRows({ apps }: { apps: typeof AGENT_APPS }) {

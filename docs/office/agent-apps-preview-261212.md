@@ -68,6 +68,23 @@ stdio 만 되거나 OAuth 가 없는 앱은 `npx mcp-remote https://yellowenvelo
   - 앱 → 보기: `ui/notifications/tool-result`, `ui/resource-teardown`
 - 뷰어는 SDK(`@modelcontextprotocol/ext-apps`) 없이 손으로 짰다. 외부 스크립트·글꼴이 없고, 그림은 `<img>` 로만 받는다. CSP 는 저장소 호스트(`resourceDomains`)만 연다.
 
+## 에이전트 앱 (261213 추가 조사 — 사용자가 쓰는 앱)
+
+사용자 표기 「듀엣·뮤즈·dots·에르메스」와 OpenClaw. 자료는 `tools/k-labor/lib/agent-apps.mjs`(사이트·`k-labor setup` 공용).
+
+| 앱(사용자 표기) | 정체 | 연결 | 원격 HTTP·OAuth | 대화 안 뷰어 | 그림 블록 | 우리 방식 |
+|---|---|---|---|---|---|---|
+| 듀엣 | Claude Duet (Anthropic) | Claude 계정 커넥터 | 계정 커넥터와 같음 (U) | U — 에이전트가 답글로 결과를 전함 | U | link |
+| dots | ChatGPT dots (OpenAI, 2026-09-29) | ChatGPT 에 앱 추가 → dot 설정에서 켬. 새 화면은 + → 「Add custom MCP server」 → 「Create as a plugin」 (C) | OAuth 2.1 + PKCE 만, 키 불가 (C) | ChatGPT 는 예, dot 안은 U | U | app(ChatGPT 이름으로 들어오면) |
+| 에르메스 | Hermes Agent (Nous Research) | `hermes mcp add <이름> --url <주소> --auth oauth` → `hermes mcp login`, 또는 `~/.hermes/config.yaml` `mcp_servers`. stdio 는 `--command npx --args …` (V) | 예, DCR·PKCE (V) | U(문서에 없음) | 이미지 캐시(`MEDIA:` 경로)에 두고 그림 보는 모델에 붙임, 결과당 4장 (V) | link |
+| OpenClaw | OpenClaw | `openclaw mcp add <이름> --url … --transport streamable-http --auth oauth` → `openclaw mcp login`(코드는 `--code`), `~/.openclaw/openclaw.json` `mcp.servers` (V) | 예 (V) | U | U | link |
+| 뮤즈 | Meta Muse (2026-09-08, 미국·성인) | 앱에 추가 화면 없음 — Muse 에게 주소를 주면 연결을 만들어 기술로 저장. Muse Code 는 `~/.config/muse/settings.json` `mcpServers.<이름>.url` + `muse mcp login` (C, 제3자 안내문) | 앱: 없음·Bearer (C), Muse Code: OAuth 2.1 (C) | U | U | link |
+| Instinct | 확인 못 함 | — | — | — | — | — |
+
+- 이름을 모르는 앱은 이미 link 로 간다(`agent-display.mjs`). Hermes·OpenClaw·Muse 의 `client_name` 을 배포 뒤 로그로 보고 필요하면 규칙을 더한다.
+- PC 설치판(stdio)의 `doc_preview` 는 `images: n`(기본 0)으로 앞쪽 그림을 결과에 싣는다. Hermes 처럼 그림 블록을 캐시·메신저로 넘기는 앱을 PC 판으로 쓸 때를 위한 것이고, 자동으로는 싣지 않는다(위 「그림 블록」 원칙과 같음).
+- 출처: Hermes https://hermesagent.com/docs/user-guide/features/mcp · OpenClaw https://docs.openclaw.ai/ko/cli/mcp.md · dots https://apidog.com/blog/what-are-chatgpt-dots/ · ChatGPT UI https://developers.openai.com/plugins/build/chatgpt-ui.md · Muse https://parallel.ai/articles/meta-muse-custom-integrations.md
+
 ## S3·OIDC 와의 관계 (261212 적용)
 
 - 신뢰 정책 `aud` = `https://vercel.com/seojaehongs-projects`. #405 코드(`s3-storage.mjs` `webIdentityCredentials`)는 `@vercel/oidc-aws-credentials-provider` 를 쓰지 않고, 함수 요청의 `x-vercel-oidc-token`(없으면 `VERCEL_OIDC_TOKEN`)을 그대로 STS `AssumeRoleWithWebIdentity` 에 보낸다. 따로 audience 를 정하지 않으므로 팀 발급자 토큰의 기본 aud 와 맞춘다. `sts.amazonaws.com` 은 쓰지 않는다.
