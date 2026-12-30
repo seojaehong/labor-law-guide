@@ -3,12 +3,12 @@
 //  bundled  = 수당을 총액에 미리 넣는 계약: 이 근무형태의 인정시간으로 거꾸로 계산한 최저 총액(파트는 시간당 지급액)
 // 충족은 계약서 표에 실제로 적히는 기본급 금액 ÷ 기본급 시간으로 본다(올림 전 계산값으로 보면 100원 올림에서 미달이 통과한다, 261230 검수).
 // 그 금액을 점검 규칙(minwageAssessmentForYear)으로 한 번 더 확인하고, 규칙이 받지 않으면 금액을 내지 않는다.
-import { MINWAGE_TABLE, normalize } from '@/lib/contract-check/normalize';
+import { MINWAGE_TABLE, minwageMonthHours, normalize } from '@/lib/contract-check/normalize';
 import { minwageAssessmentForYear, ruleMinwageProbation } from '@/lib/contract-check/rules/wage';
 import { parseYmd, periodLastDay } from '@/lib/hr-forms/dates';
 
-import { designFromForm, isUnder15, dailyWorkHours, itemHoursOf, PROBATION_PCT, probationIssue, reducedMonthsOf, spanMinutes, toContract, type WriteForm } from './contract';
-import { ROUNDING_UNIT, weeklySchedule, type DesignResult } from './design';
+import { designFromForm, isUnder15, itemHoursOf, PROBATION_PCT, probationIssue, reducedMonthsOf, spanMinutes, toContract, type WriteForm } from './contract';
+import { ROUNDING_UNIT, type DesignResult } from './design';
 
 export interface MinimumPay {
   year: number;
@@ -59,10 +59,13 @@ export function minimumPayFor(input: WriteForm, year: number): MinimumPay | null
   const reduced = cut && probationIssue(input) !== null;
   const floor = reduced ? (minimum * 100) / PROBATION_PCT : minimum;
   const form: WriteForm = { ...input, probation: undefined };
-  // 월급제는 점검 규칙의 월 시간(1주 × 365 ÷ 7 ÷ 12)이 설계(× 4.345)보다 조금 길 수 있다 — 긴 쪽으로 본다
-  const weekly = weeklySchedule(dailyWorkHours(input), input.workDays.length).scheduled;
-  const baseHours = hourly ? hours.base : Math.max(hours.base, ((weekly >= 15 ? weekly * 1.2 : weekly) * 365) / 7 / 12);
   const designAt = (amount: number) => designFromForm(withAmount(form, amount));
+  // 월급제는 점검 규칙이 나누는 월 시간을 그대로 쓴다 — 따로 셈하면 규칙의 1주 시간 반올림 때문에 몇십~몇백 원 어긋난다(261231 검수).
+  // 설계 시간(× 4.345)이 더 길면 그쪽으로 본다
+  const probe = up(floor * totalHours * 2 + 10_000, STEP);
+  if (!(probe < MAX_AMOUNT)) return null;
+  const ruleHours = hourly ? null : minwageMonthHours(normalize([toContract(withAmount(form, probe), designAt(probe))])[0]);
+  const baseHours = Math.max(hours.base, ruleHours ?? 0);
   const enough = (d: DesignResult) => d.items.find((i) => i.key === 'base')!.amount >= floor * baseHours - 1e-6;
   // 수습 점검은 감액 기간이 걸친 해를 모두 보므로, 그 해에 시작한 같은 조건의 계약으로 옮겨 이 해 기준만 본다
   const probationForm: WriteForm = { ...input, startDate: `${year}-01-01`, endDate: reduced && !input.probation?.simpleLabor ? `${year}-06-30` : undefined };
@@ -102,10 +105,13 @@ export function minimumPayFor(input: WriteForm, year: number): MinimumPay | null
 
   const notes: string[] = [];
   if (reduced) notes.push(`수습 감액 특례를 쓸 수 없는 계약이라, 100분의 ${PROBATION_PCT}로 줄인 뒤에도 최저시급 이상이 되는 금액입니다.`);
-  const planned = itemHoursOf({ ...input, overrides: input.overrides && { ...input.overrides, overtimeHours: undefined } }).overtime;
-  const shortOvertime = !hourly && input.overrides?.overtimeHours !== undefined && input.overrides.overtimeHours < planned - 0.1;
-  if (shortOvertime) {
-    notes.push(`직접 정한 연장 인정시간 ${input.overrides!.overtimeHours}시간이 근무시각으로 계산한 ${Number(planned.toFixed(1))}시간보다 적습니다. 실제 연장이 더 많으면 이 총액으로는 모자랍니다.`);
+  let short = false;
+  for (const [key, own, item, label] of [['overtimeHours', input.overrides?.overtimeHours, 'overtime', '연장'], ['holidayHours', input.overrides?.holidayHours, 'holiday', '휴일']] as const) {
+    if (hourly || own === undefined) continue;
+    const planned = itemHoursOf({ ...input, overrides: { ...input.overrides, [key]: undefined } })[item];
+    if (own >= planned - 0.1) continue;
+    short = true;
+    notes.push(`직접 정한 ${label} 인정시간 ${own}시간이 근무시각·공휴일 일수로 계산한 ${Number(planned.toFixed(1))}시간보다 적습니다. 실제 ${label}근로가 더 많으면 이 총액으로는 모자랍니다.`);
   }
 
   const rate = Math.floor(design.rate * 100) / 100;
@@ -132,7 +138,7 @@ export function minimumPayFor(input: WriteForm, year: number): MinimumPay | null
     bundled: {
       monthlyTotal: amount,
       ordinaryHourly: rate,
-      text: `수당을 월 총액에 미리 넣는 계약이면 ${shortOvertime ? `연장을 직접 정한 ${input.overrides!.overtimeHours}시간만 넣었을 때의` : '이 근무형태의'} 최저 총액은 월 ${won(amount)}(인정시간 ${Number(design.totalHours.toFixed(2))}시간)입니다.`,
+      text: `수당을 월 총액에 미리 넣는 계약이면 ${short ? '직접 정한 인정시간만 넣었을 때의' : '이 근무형태의'} 최저 총액은 월 ${won(amount)}(인정시간 ${Number(design.totalHours.toFixed(2))}시간)입니다.`,
     },
     notes,
   };

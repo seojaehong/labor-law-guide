@@ -48,6 +48,8 @@ export function checkPatchFormula(f: unknown): string | null {
   // 엑셀이 열지 못할 뚜렷한 모양만 거른다(함수 이름·인수는 보지 않는다)
   if ((body.match(/"/g) ?? []).length % 2) return `수식의 큰따옴표가 닫히지 않았습니다: ${f}`;
   const bare = body.replace(/"(?:[^"]|"")*"/g, '0').replace(/'(?:[^']|'')*'/g, '0');
+  // 남은 작은따옴표 = 닫히지 않은 시트 이름(표 열 이름 [It''s] 안은 뺀다)
+  if (bare.replace(/\[[^\]]*\]/g, '').includes("'")) return `수식의 작은따옴표가 닫히지 않았습니다: ${f}`;
   let depth = 0;
   for (const ch of bare) {
     if (ch === '(') depth += 1;
