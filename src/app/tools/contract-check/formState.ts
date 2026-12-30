@@ -60,6 +60,8 @@ export interface FormState {
   periodType: '' | 'indefinite' | 'fixed';
   /** 상시 5인 이상 — 계약서에 없는 사업장 정보라 사진 추출이 채우지 않는다 */
   fivePlus: '' | 'yes' | 'no';
+  /** 만 18세 미만인가 — 계약서에 나이가 잘 안 적혀 사진 추출이 채우지 않는다. 비우면 MINOR-WORKER 가 자료 필요(#428) */
+  minor: '' | 'yes' | 'no';
   startDate: string;
   endDate: string;
   probation: '' | 'yes' | 'no';
@@ -107,6 +109,7 @@ export interface FormState {
 export const INITIAL: FormState = {
   periodType: '',
   fivePlus: '',
+  minor: '',
   startDate: '',
   endDate: '',
   probation: '',
@@ -246,7 +249,7 @@ export function buildContract(f: FormState): Contract {
   return {
     contract_id: 'web-form',
     workplace: { name: '', employee_count_5plus: f.fivePlus === '' ? null : f.fivePlus === 'yes' },
-    employee: { name: '' },
+    employee: { name: '', is_minor: f.minor === '' ? null : f.minor === 'yes' },
     period: {
       start_date: f.startDate || null,
       end_date: f.periodType === 'fixed' ? f.endDate || null : null,

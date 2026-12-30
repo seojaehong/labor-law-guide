@@ -13,6 +13,7 @@ import { drawSign, shortId, type ListRow, type ListSpec } from './design/lists';
 import { checkCallout, drawCallout, listPages, pickLayout, recordChecks, type Kit, type Page } from './design/deck';
 import { tbmFirstPage, tbmLead, tbmQuestionParts, tbmRight, tbmTitle } from './design/tbm-geometry';
 import { deckOptErrors, neutralDocProps, residualErrors } from './deck-common';
+import { writeDeck } from './shape-ids';
 import { PHOTOS_MAX, readDeckPhotos, type DeckPhoto } from './photo';
 import { designSiteBox, designSiteStyle, drawSitePages, siteShots, siteWarnings, type SiteHazard } from './site-photos';
 
@@ -438,8 +439,8 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
   });
   warnings.push(...sites.warnings, ...sites.skip.values(), ...tbmSiteWarnings(snapshot, new Set([...siteUsed, ...sites.skip.keys()])));
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, picks, overflowEstimates: overflow, warnings };
+  const out = await writeDeck(pptx);
+  return { ok: true, bytes: out, slides, picks, overflowEstimates: overflow, warnings };
 }
 
 /** 프리셋 판 TBM 위험 목록 칸 — 그리기와 designsFor 가 같이 쓴다 */
@@ -597,6 +598,6 @@ async function makeTbmDesign(snapshot: TbmSnapshot, opts: TbmOptions, D: DeckDes
   });
   warnings.push(...sites.warnings, ...sites.skip.values(), ...tbmSiteWarnings(snapshot, new Set([...siteUsed, ...sites.skip.keys()])));
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, picks, overflowEstimates: overflow, warnings };
+  const out = await writeDeck(pptx);
+  return { ok: true, bytes: out, slides, picks, overflowEstimates: overflow, warnings };
 }

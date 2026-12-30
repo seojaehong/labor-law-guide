@@ -7,6 +7,7 @@ import { MEETING_THEME } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
+import { writeDeck } from './shape-ids';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
 import { bodyRoomFor, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
 import { scalePages } from './design/special';
@@ -377,10 +378,10 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
     }
   }
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
+  const out = await writeDeck(pptx);
   return {
     ok: true,
-    bytes: new Uint8Array(out as ArrayBuffer),
+    bytes: out,
     slides,
     summary,
     shown: shown.map((h) => h.id),
@@ -601,6 +602,6 @@ async function makeEducationDesign(s: EducationSnapshot, opts: EducationOptions,
     }
   }
 
-  const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, summary, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
+  const out = await writeDeck(pptx);
+  return { ok: true, bytes: out, slides, summary, shown: shown.map((h) => h.id), omitted: omitted.map((h) => h.id), overflowEstimates: overflow, warnings };
 }

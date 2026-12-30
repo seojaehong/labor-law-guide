@@ -17,6 +17,7 @@ import { listPages, roomPxOf, statusTone } from './design/deck';
 import { blankDecisionWarnings, broadcastConclusions, hasDecisionText, isConclusionDesign, residualOf, residualSuffix, residualTotal, residualTotalWarnings, residualWarnings, type Conclusions } from './design/conclusion';
 import { STEP_OFFSET, actionPlan, dateQuoteOf, drawDateQuote, drawDeadlinePage, drawSteps, fitDateQuote, meetingDateOf, planDeadlines } from './design/special';
 import { deckOptErrors, neutralDocProps } from './deck-common';
+import { writeDeck } from './shape-ids';
 import { designSiteBox, designSiteStyle, drawSitePages, type SiteShot } from './site-photos';
 
 export const BROADCAST_TEMPLATE_VERSION = 'broadcast-v0';
@@ -538,6 +539,6 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   }
 
   if (!actions.length) warnings.push('actions 가 비어 B3 을 「없음」으로 두었다');
-  const out = await pptx.write({ outputType: 'arraybuffer' });
-  return { ok: true, bytes: new Uint8Array(out as ArrayBuffer), slides, opinionResults, overflowEstimates: overflow, warnings };
+  const out = await writeDeck(pptx);
+  return { ok: true, bytes: out, slides, opinionResults, overflowEstimates: overflow, warnings };
 }

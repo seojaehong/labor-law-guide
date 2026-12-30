@@ -4,6 +4,7 @@
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { normalizeSpreadsheetParts } from './ooxml';
+import { planExcelJsCompat } from './exceljs-compat';
 import { DEFAULT_LIMITS, readZipGuarded, type Limits } from '../limits';
 import { scanXlsxWorkload, type Workload } from './workload';
 
@@ -166,9 +167,12 @@ export async function openXlsx(bytes: Uint8Array, limits: Limits = DEFAULT_LIMIT
   const wb = new ExcelJS.Workbook();
   try {
     let loadBytes: Uint8Array = bytes;
-    if (norm.changed.length > 0) {
+    // 메모(주석) 부품을 ExcelJS 가 아는 이름으로 옮긴 사본 — 원본 메모는 raw 에 그대로 남는다(#428 4번)
+    const compat = planExcelJsCompat(parts);
+    if (norm.changed.length > 0 || compat.put.size > 0) {
       const zip = await JSZip.loadAsync(bytes);
       for (const name of norm.changed) zip.file(name, parts.get(name)!);
+      for (const [name, b] of compat.put) zip.file(name, b);
       loadBytes = await zip.generateAsync({ type: 'uint8array' });
     }
     await wb.xlsx.load(loadBytes as unknown as ExcelJS.Buffer);

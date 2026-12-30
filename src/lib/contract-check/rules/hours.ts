@@ -11,6 +11,7 @@
 import { dailyHoursConflict, dayWorkMinutes } from '../normalize';
 import type { Contract, Finding } from '../types';
 import { makeFinding, type RuleFn } from './index';
+import { minorStatus } from '../minor';
 
 export const WEEKLY_CAP_HOURS = 52.0;
 export const BREAK_FRAGMENT_MIN = 10;
@@ -18,7 +19,7 @@ export const BREAK_FRAGMENT_MIN = 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 export const ruleWh52Cap: RuleFn = (contract) => {
-  if (contract.workplace?.employee_count_5plus === false && contract.employee?.is_minor !== true) {
+  if (contract.workplace?.employee_count_5plus === false && minorStatus(contract).minor !== true) {
     return makeFinding('WH-52CAP', 'ok', '상시 5명 미만 — 주 52시간 상한(§50·§53) 미적용(시행령 §7 별표1)');
   }
   const actual = contract.work_time?.weekly_actual_hours;

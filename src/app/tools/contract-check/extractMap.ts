@@ -100,9 +100,10 @@ const WAGE_FIELD: Record<string, WageFieldKey> = {
 
 const CLAUSE_TAGS = new Set(CLAUSE_ITEMS.map((c) => c.tag));
 
-/** 사진을 올려도 사용자가 고른 값을 지키는 폼 칸 — 계약서에 없는 사업장 정보라 추출이 채우지 않는다(「상시 5인 이상」). */
+/** 사진을 올려도 사용자가 고른 값을 지키는 폼 칸 — 추출이 채우지 않는다(「상시 5인 이상」은 계약서에 없는 사업장 정보,
+ * 「만 18세 미만」은 추출 스키마에 없는 근로자 정보). */
 export function keepFormOnlyFields(prev: FormState, next: FormState): FormState {
-  return { ...next, fivePlus: prev.fivePlus };
+  return { ...next, fivePlus: prev.fivePlus, minor: prev.minor };
 }
 
 /** 추출 응답(JSON) → 폼 상태. 응답이 이상해도 던지지 않고 빈 결과를 돌려준다. */

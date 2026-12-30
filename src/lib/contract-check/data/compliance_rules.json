@@ -39,7 +39,7 @@
     { "code": "ORDINARY-WAGE", "name": "통상임금 산입 리스크", "statute": "대법 2020다247190", "severity": "minor", "auto": false,
       "logic": "고정 지급 수당(HOLIDAY_EXTRA, ANNUAL_LEAVE)의 통상임금 산입 시 가산수당 재계산 필요 여부 검토" },
     { "code": "MINOR-WORKER", "name": "연소자 특칙", "statute": "근로기준법 §64~§70", "severity": "critical", "auto": true,
-      "logic": "employee.is_minor=true면 근로시간·야간·동의서 특칙 점검" },
+      "logic": "employee.is_minor=true면 risk(근로시간·야간·동의서 특칙 점검), false면 ok. 비어 있으면 employee.birth_date 와 계약 시작일(period.start_date, 없으면 hire_date)로 만 나이를 따져 18세 미만 risk·이상 ok, 둘 다 없으면 needs_data(미상을 연소자 아님으로 확정하지 않음)" },
     { "code": "NIGHT-WORK", "name": "야간근로 가산", "statute": "근로기준법 §56③", "severity": "major", "auto": true,
       "logic": "work_time.night_work=true인데 NIGHT 항목 없으면 risk. employee_count_5plus=false 면 ok(§56③ 미적용, 시행령 §7 별표1)" },
     { "code": "REQUIRED-TERMS", "name": "필수 명시사항 (전 근로자)", "statute": "근로기준법 §17①②, 시행령 §8", "severity": "major", "auto": true,

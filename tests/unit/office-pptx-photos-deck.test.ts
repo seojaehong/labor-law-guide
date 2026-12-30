@@ -14,16 +14,16 @@ const hazardOf = (id: string) => meetingPre().prior.find((p) => p.id === id)!.ha
 describe('회의 P5 — 사진은 그림 블록만 바뀐다', () => {
   // base 670925c7 에서 뽑은 「<p:pic> 블록을 뺀 장·노트 XML」 해시(견본 meetingPre 의 사진 3장). 사진 조각은 그림 블록 밖을 바꾸지 않는다
   const BASE: Record<string, string> = {
-    'none|A4': '52933619403d16f4a02c076c6f01fd72e6e679595e8752500a67879b95661c83',
-    'none|16:9': '52bec2ccde55c77a6c2d1ead640e32e9239ba0743767061bc09e2420a6ec18aa',
-    'quiet|A4': 'c9de668933de419998d30fa6475effbd2fc53c88c0561b3e205650cc06d74879',
-    'quiet|16:9': 'e977c580041ba617f59995435032a5a5aba9936738781394049470874dc7479b',
+    'none|A4': '597f6d1c02f71fcc05916017cbbbdea5ff29715112461e986d869b86530729eb',
+    'none|16:9': '35511f4ba67bbc99c6d41520478e3833108dcf3493d46795410c9bdaa9e9d155',
+    'quiet|A4': '9632a703bf3248c4849fa56533338f3043866967c148c675682c5f3ba8e0ecc1',
+    'quiet|16:9': 'a5135a6160e367358a05f4e9bfd9f0c6e2e2d916b778a1c8456e9cba1cc1a598',
     'field|A4': '1c25e1f79f53996930ecea3d707e93f8eeaad8e3879cd90befd4d2dd95adbabd',
     'field|16:9': 'dc7fee7e5cda8450ee94fa75c3d60e93b14c3d728b24b50d850c7ee8e1e4cc7f',
     'app|A4': 'b2c37c64c02a1c3ae2c4c14fd3530a91b945afcbab1db3ba967a3567aee41550',
     'app|16:9': '93cfbbc5939e6a89004bfcdf4b2139c524b2a4922f918958fb530a348beffe04',
-    'report|A4': '4fa042b4316ed0af1e405395caa47fb07af6da44e8ef10319ff042fc5d312f24',
-    'report|16:9': '92b226f8464e0509c7adb04cefaf127e70cac58433c50983e60098144858693d',
+    'report|A4': '1714cd06f7236381ffba10e235c983ee81f2beb83b74b8003df5e0730153f666',
+    'report|16:9': '1645e7a0f32eda9d645d3817712b0fcb60e186de986ca892e30fd429adae49f7',
     'story|A4': '9818e0da4cfedddaff646e3160b7ba86488c2bc2f846d99b1df0ba26f0ab71b8',
     'story|16:9': 'f55acebd9b85ff14baca7d4ab1bfba2eb426f6d3eaefd07726c4bd6ae80fa3da',
   };

@@ -5,9 +5,19 @@
 //              그리고 칸 형식 위반(불리언은 true/false, 시각 HH:MM, 날짜 YYYY-MM-DD, 숫자는 따옴표 없이).
 // 경고(warnings): 모르는 칸 — 점검은 그대로 하되 그 칸은 쓰지 않는다고 알린다.
 // null 은 「비워 둠」으로 본다(어느 칸이든 허용).
+// 숫자 칸은 범위도 본다(#428 2번) — 음수 금액·시간, 주 7일 넘는 근무일수처럼 계약서에 있을 수 없는 값은 점검하지 않고 고치라고 돌려준다.
 
 type Kind = 'string' | 'number' | 'boolean' | 'date' | 'time' | 'any';
-type Spec = Kind | { obj: Shape } | { arr: Spec } | { oneOf: readonly string[] };
+/** 숫자 범위 — min·max 는 포함, gt 는 그 값보다 커야 한다 */
+type NumRange = { min?: number; max?: number; gt?: number };
+type Spec = Kind | { obj: Shape } | { arr: Spec } | { oneOf: readonly string[] } | { num: NumRange };
+
+/** 0 이상(금액·시간·분·개월) */
+const NONNEG: Spec = { num: { min: 0 } };
+/** 1주 일수 — 0 보다 크고 7 이하(주 5.5일 같은 소수 허용) */
+const WEEK_DAYS: Spec = { num: { gt: 0, max: 7 } };
+/** 1주 시간 — 0~168 */
+const WEEK_HOURS: Spec = { num: { min: 0, max: 168 } };
 interface Shape {
   [key: string]: Spec;
 }
@@ -50,9 +60,9 @@ const EMPLOYEE: Shape = {
 };
 const PROBATION: Shape = {
   applied: 'boolean',
-  months: 'number',
-  wage_rate_pct: 'number',
-  wage_amount: 'number',
+  months: NONNEG,
+  wage_rate_pct: { num: { min: 0, max: 100 } },
+  wage_amount: NONNEG,
   simple_labor_job: 'boolean',
   note: 'string',
 };
@@ -64,17 +74,17 @@ const PERIOD: Shape = {
 };
 const JOB: Shape = { location: 'string', duty: 'string', duty_change_clause: 'string' };
 const WORK_TIME: Shape = {
-  days_per_week: 'number',
+  days_per_week: WEEK_DAYS,
   start: 'time',
   end: 'time',
-  variants: { arr: { obj: { label: 'string', per_week: 'number', start: 'time', end: 'time' } } },
-  breaks: { arr: { obj: { from: 'time', to: 'time', minutes: 'number' } } },
+  variants: { arr: { obj: { label: 'string', per_week: WEEK_DAYS, start: 'time', end: 'time' } } },
+  breaks: { arr: { obj: { from: 'time', to: 'time', minutes: NONNEG } } },
   daily_schedules: { arr: { obj: { day: 'string', start: 'time', end: 'time' } } },
-  break_total_minutes: 'number',
-  weekly_actual_hours: 'number',
-  weekly_overtime_hours: 'number',
-  weekly_scheduled_hours: 'number',
-  weekly_scheduled_days: 'number',
+  break_total_minutes: NONNEG,
+  weekly_actual_hours: WEEK_HOURS,
+  weekly_overtime_hours: WEEK_HOURS,
+  weekly_scheduled_hours: WEEK_HOURS,
+  weekly_scheduled_days: { num: { min: 0, max: 7 } },
   weekly_scheduled_source: { oneOf: ['daily', 'actual'] },
   night_work: 'boolean',
   flexible_clause: 'string',
@@ -82,15 +92,15 @@ const WORK_TIME: Shape = {
 const WAGE_ITEM: Shape = {
   code: { oneOf: WAGE_CODES },
   label: 'string',
-  amount: 'number',
-  basis_hours: 'number',
-  rate_multiplier: 'number',
+  amount: NONNEG,
+  basis_hours: NONNEG,
+  rate_multiplier: NONNEG,
   basis_text: 'string',
   includes_weekly_holiday: 'boolean',
 };
 const WAGE_FIELDS: Shape = {
-  monthly_total: 'number',
-  ordinary_hourly_rate: 'number',
+  monthly_total: NONNEG,
+  ordinary_hourly_rate: NONNEG,
   inclusive_wage: 'boolean',
   pay_type: { oneOf: ['hourly', 'monthly'] },
   items: { arr: { obj: WAGE_ITEM } },
@@ -100,13 +110,13 @@ const WAGE_FIELDS: Shape = {
   severance_clause: 'string',
   public_holiday_included: 'boolean',
   public_holiday_note: 'string',
-  amount_rounding_unit: 'number',
+  amount_rounding_unit: { num: { gt: 0 } },
 };
 const HOLIDAYS_LEAVE: Shape = {
   weekly_rest: 'string',
   weekly_rest_day_specified: 'boolean',
   annual_leave_clause: 'string',
-  annual_leave_prepaid_hours_per_month: 'number',
+  annual_leave_prepaid_hours_per_month: NONNEG,
 };
 const RISK_CLAUSE: Shape = { clause_ref: 'string', text: 'string', tags: { arr: 'string' } };
 const SIGNATURES: Shape = {
@@ -204,6 +214,20 @@ function checkValue(spec: Spec, v: unknown, path: string, out: ValidationResult)
           out.errors.push(`${path}: 날짜는 "YYYY-MM-DD" 형식으로 적어 주세요(예: "2026-03-01") — 지금 ${describe(v)}`);
         return;
     }
+  }
+  if ('num' in spec) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) {
+      out.errors.push(`${path}: 숫자로 적어 주세요(따옴표·쉼표 없이, 예: 2156880) — 지금 ${describe(v)}`);
+      return;
+    }
+    const { min, max, gt } = spec.num;
+    const bad = (min !== undefined && v < min) || (max !== undefined && v > max) || (gt !== undefined && v <= gt);
+    if (bad) {
+      const lo = gt !== undefined ? `${gt}보다 크고` : min !== undefined ? `${min} 이상` : '';
+      const hi = max !== undefined ? `${max} 이하` : '';
+      out.errors.push(`${path}: ${[lo, hi].filter(Boolean).join(' ')} 값이어야 합니다 — 지금 ${v}`);
+    }
+    return;
   }
   if ('oneOf' in spec) {
     if (typeof v !== 'string' || !spec.oneOf.includes(v))
