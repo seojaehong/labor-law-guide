@@ -1,4 +1,5 @@
 // 최저 금액 안내 — 수당을 따로 주는 계약(최저시급)과 총액에 넣는 계약(거꾸로 계산한 최저 총액).
+import { checkMinWage } from '@/lib/calc/min-wage';
 import { describe, expect, it } from 'vitest';
 
 import { designFromForm, reviewWritten, type WriteForm } from '@/lib/contract-write/contract';
@@ -132,6 +133,23 @@ describe('261230 외부 검수 반례', () => {
     for (let x = m.bundled.monthlyTotal!; x <= m.bundled.monthlyTotal! + 1500; x += 3) expect(warn({ ...form, monthlyTotal: x }), String(x)).toBe(false);
     // 수당이 없는 계약(5명 미만·연장 0)으로 기본급만 넣어 본다
     expect(warn({ ...form, employeeCount5plus: false, rounding: 'won', monthlyTotal: m.separate.monthlyBase! })).toBe(false);
+  });
+
+  it('기본급은 최저임금 계산기로도 모자라지 않는다 (월~금 09:00~17:55, 주 2,375분)', () => {
+    const m = minimumPayFor({ ...FULL, end: '17:55', employeeCount5plus: false }, 2027)!;
+    for (const amount of [m.separate.monthlyBase!, m.bundled.monthlyTotal!]) {
+      expect(checkMinWage({ unit: 'month', amount, weeklyHours: 2375 / 60, minHourly: 10_700 }).meets).toBe(true);
+    }
+  });
+
+  it('감액 기간보다 먼저 연말에 끝나는 계약은 그 해 기준으로만 본다', () => {
+    const form: WriteForm = { ...FULL, startDate: '2026-10-10', endDate: '2026-12-31', holidayDaysPerYear: 0, probation: { months: 3, reduced: true, simpleLabor: false } as WriteForm['probation'] };
+    const f = { ...form, monthlyTotal: minimumPayFor(form, 2026)!.bundled.monthlyTotal! };
+    expect(reviewWritten(f, designFromForm(f)).problems.filter((p) => p.rule_code.startsWith('MINWAGE'))).toEqual([]);
+  });
+
+  it.each([14.9, 14])('휴일 %s시간도 예정 15시간보다 적으면 알린다', (holidayHours) => {
+    expect(minimumPayFor({ ...FULL, holidayDaysPerYear: 15, overrides: { holidayHours } }, 2027)!.notes.join()).toContain('휴일 인정시간');
   });
 
   it('휴일 시간을 예정보다 적게 정하면 알린다', () => {

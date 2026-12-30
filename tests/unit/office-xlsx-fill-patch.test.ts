@@ -290,7 +290,7 @@ describe('수식 교체 — 261230 외부 검수 반례', () => {
     expect(r.ok ? r.changedCells : []).toEqual([]);
   });
 
-  it.each(['==', '=SUM(', '=1+', '="a', '=)(', "='Jan Sales!A1+1"])('모양이 맞지 않는 수식 %s 은 받지 않는다', async (bad) => {
+  it.each(['==', '=SUM(', '=1+', '="a', '=)(', "='Jan Sales!A1+1", "='Jan Sales!A1+'Feb Sales!A1", "=Table1[['#]]+'Jan Sales!A1", '=Table1[a', '=SUM(C1+)'])('모양이 맞지 않는 수식 %s 은 받지 않는다', async (bad) => {
     const r = await fill(await book([['S', '<c r="A1"><f>1+1</f><v>2</v></c>']]), bad);
     expect(r.ok).toBe(false);
     expect(r.code).toBe('INVALID_ARGS');
