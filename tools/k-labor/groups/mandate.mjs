@@ -7,8 +7,7 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildForm, FORM_IDS, MandateError, validate } from '@/lib/mandate-forms/build';
-import { PROBLEM } from '@/app/tools/mandate-forms/copy';
-import { COMWEL, NPS, management, pdfFileName, personalCorpNo, usesAgencyStamp } from '@/lib/mandate-forms/fields';
+import { COMWEL, NPS, management, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { validInput } from '@/lib/mandate-forms/input';
 import { checkPngHeader, hasVisibleInk, inkBounds, removePaper, STAMP_EDGE } from '@/lib/seal/seal';
 import { text, assetPath } from '../lib/common.mjs';
@@ -17,20 +16,23 @@ export const mandateTools = ['make_mandate_forms'];
 
 const ROLES = ['agency', 'client'];
 // 번호 파일은 어느 사업장·대표자의 것인지 함께 적어 두고, 다르면 쓰지 않는다 — 앞 사업장 번호가 다음 서류에 들어가지 않게
-// 번호 파일에는 자릿수가 맞는 번호만 옮긴다 — 신청하지 않은 서류의 칸은 검사를 거치지 않아 다른 번호가 섞일 수 있다
-const digits = (value, length) => { const only = (value ?? '').replace(/\D/g, ''); return only.length === length ? only : ''; };
-const ownerOf = (party) => ({
-  name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo, 10), corpNo: digits(party.corpNo, 13),
-  mgmtNo: Object.fromEntries(FORM_IDS.map((id) => [id, digits(management(party, id), 11)])),
-});
-// 이번 서류에 찍히는 값만 견준다 — 신청하지 않은 공단의 번호가 바뀌었다고 멈추지 않는다
-function sameOwner(saved, party, role, forms) {
-  const now = ownerOf(party);
-  const keys = ['name', 'owner', ...(role === 'client' || forms.includes(NPS) ? ['bizNo'] : []), ...(forms.includes(NPS) ? ['corpNo'] : [])];
-  // 사무위탁서에는 사업장 관리번호만 찍힌다
-  const ids = forms.filter((id) => role === 'client' || id !== COMWEL);
-  return keys.every((key) => String(saved?.[key]).normalize('NFC') === now[key]) &&
-    ids.every((id) => saved?.mgmtNo?.[id] === now.mgmtNo[id]);
+// 이번 서류에 찍히는 값만 적고 견준다. 찍히지 않는 칸은 검사를 거치지 않으므로 번호 파일에 옮기지 않는다.
+function ownerOf(party, role, forms) {
+  const client = role === 'client';
+  const pension = forms.includes(NPS);
+  const number = (value) => (value ?? '').replace(/[\s-]/g, '');
+  return {
+    name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'),
+    ...(client || pension ? { bizNo: number(party.bizNo) } : {}),
+    ...(pension ? { corpNo: number(party.corpNo) } : {}),
+    // 사무위탁서에는 사업장 관리번호만 찍힌다
+    mgmtNo: Object.fromEntries(forms.filter((id) => client || id !== COMWEL).map((id) => [id, management(party, id)])),
+  };
+}
+function sameOwner(saved, now) {
+  return Object.keys(now).every((key) => key === 'mgmtNo'
+    ? Object.keys(now.mgmtNo).every((id) => saved?.mgmtNo?.[id] === now.mgmtNo[id])
+    : String(saved?.[key]).normalize('NFC') === now[key]);
 }
 
 // 무엇이 잘못됐는지 정해진 칸 이름으로만 알린다 — 모르는 칸의 이름은 사용자가 적은 글이라 싣지 않는다
@@ -161,9 +163,6 @@ export function registerMandate(server) {
           throw new Stop('inputFile 에 birth7(주민등록번호 앞부분)을 넣지 마세요. 사용자가 birthFile 에 직접 적습니다.');
         }
         if (!validInput(raw)) return text({ ok: false, problems: shapeProblems(raw) });
-        // 국민연금을 신청하지 않아도 막는다 — 번호 파일에 옮겨 적히지 않게
-        const personal = ROLES.filter((role) => personalCorpNo(raw[role].corpNo ?? ''));
-        if (personal.length) return text({ ok: false, problems: personal.map((role) => `${role} · ${PROBLEM.corpNoPersonal}`) });
         const { stamps: stampFiles, ...rest } = raw;
         const data = { ...rest, forms: [...new Set(rest.forms)], accept: rest.accept ?? false };
 
@@ -205,11 +204,11 @@ export function registerMandate(server) {
           }
           if (!fs.existsSync(file)) {
             fs.mkdirSync(path.dirname(file), { recursive: true });
-            writeMine([[file, `${JSON.stringify({ for: { agency: ownerOf(data.agency), client: ownerOf(data.client) }, agency: '', client: '' }, null, 2)}\n`]], '번호 파일을');
+            writeMine([[file, `${JSON.stringify({ for: { agency: ownerOf(data.agency, 'agency', data.forms), client: ownerOf(data.client, 'client', data.forms) }, agency: '', client: '' }, null, 2)}\n`]], '번호 파일을');
             return text({ ...ask, reason: '대표자 주민등록번호 앞부분을 적을 빈 파일을 만들었습니다.' });
           }
           const births = readJson(file, 'birthFile');
-          if (ROLES.some((role) => !sameOwner(births?.for?.[role], data[role], role, data.forms))) {
+          if (ROLES.some((role) => !sameOwner(births?.for?.[role], ownerOf(data[role], role, data.forms)))) {
             throw new Stop('birthFile 의 for 칸이 이번 대행기관·사업장의 이름·대표자·사업자등록번호·법인등록번호·관리번호와 다릅니다. 다른 사업장의 번호가 들어가지 않게 멈췄습니다. birthFile 에 새 파일 경로를 주면 빈 파일을 새로 만듭니다.');
           }
           if (ROLES.some((role) => births[role] !== undefined && typeof births[role] !== 'string')) {

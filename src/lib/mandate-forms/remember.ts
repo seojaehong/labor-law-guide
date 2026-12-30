@@ -4,7 +4,7 @@ export const STORAGE = 'mandate-forms.agency';
 const keys = ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner'] as const;
 
 function allowedNumber(value: string, length: number) {
-  return !hasIdentifier(value) && value.replace(/\D/g, '').length <= length;
+  return !hasIdentifier(value) && value.normalize('NFKC').replace(/\D/g, '').length <= length;
 }
 
 export function toRemember(agency: unknown): Partial<Party> {

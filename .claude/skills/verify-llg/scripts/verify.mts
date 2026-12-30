@@ -232,7 +232,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         const url = new URL(r.url());
         if (url.protocol === 'blob:' || url.protocol === 'data:' || isAnalyticsBatch(url.href)) return;
         if (url.origin !== new URL(BASE).origin || url.pathname.startsWith('/api/') || r.method() !== 'GET') {
-          nonStatic.push(r.resourceType());
+          nonStatic.push(`${r.method()}:${url.origin}${url.pathname}`);
         }
       });
       const names = ['보험사무대행기관 사무위탁서', '건강보험 EDI 업무대행 위임장', '국민연금 웹 EDI 업무대행 신청서'];
@@ -371,7 +371,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         step(name + ' 1MB 미만', 'true', String(pdf.length < 1_000_000));
         writeFileSync(resolve(OUT, `mandate-forms-${width}-${names.indexOf(name) + 1}.pdf`), pdf);
       }
-      step('정적 자산과 사용 기록 외 요청', /^0$/, String(nonStatic.length));
+      step('정적 자산과 사용 기록 외 요청', /^0$/, nonStatic.length ? `${nonStatic.length} ${nonStatic.slice(0, 3).join(' ')}` : '0');
       await root.getByLabel(names[1], { exact: true }).uncheck();
       step('선택 변경 후 이전 결과 없음', /^0$/, String(await results.getByRole('button').count()));
       await root.getByLabel(names[2], { exact: true }).uncheck();
@@ -1333,7 +1333,7 @@ const wireChecks: Record<string, {
   },
   toego: { counts: { 'toego.ok': 2, 'toego.error': 2 }, markers: ['합성표지글'] },
   'mandate-forms': {
-    counts: { 'mandate-forms.ok': 2, 'mandate-forms.error': 1 },
+    counts: { 'mandate-forms.ok': 3, 'mandate-forms.error': 1 },
     markers: ['가상달빛센터', '모의별빛상점', '가나솔', '다라봄', '0008142673', '0009234581', '920814', '031126', 'data:image/png;base64,'],
   },
   'min-wage': { counts: { 'min-wage.ok': 1 }, markers: ['2156879', '1075000'] },
