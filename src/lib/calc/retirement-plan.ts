@@ -50,7 +50,7 @@ export interface AgeStep {
   age: number;
 }
 
-/** 현행 — 고령자고용법 §19① 「사업주는 근로자의 정년을 60세 이상으로 정하여야 한다」 */
+/** 법정 최저 정년 가정 — 고령자고용법 §19① 「사업주는 근로자의 정년을 60세 이상으로 정하여야 한다」 */
 export const CURRENT_STEPS: AgeStep[] = [{ fromYear: 0, age: 60 }];
 
 /**
@@ -138,6 +138,17 @@ export interface Scenario {
   label: string;
   steps: AgeStep[];
   rehire?: Rehire;
+}
+
+/** 회사 정년 기준. 60세는 법정 최저값을 적용한 가정일 뿐 모든 회사의 실제 정년이 아니다.
+ * 120세는 시뮬레이터 입력 상한이며 법정 상한이 아니다. 잘못된 입력은 가정으로 대체하지 않는다.
+ */
+export function companyRetirementScenario(value: string): Scenario | null {
+  const raw = value.trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const age = Number(raw);
+  if (!Number.isInteger(age) || age < 60 || age > 120) return null;
+  return { key: 'cur', label: `회사 정년 ${age}세 기준`, steps: [{ fromYear: 0, age }] };
 }
 
 export interface SimOptions {

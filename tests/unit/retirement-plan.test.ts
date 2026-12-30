@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  ageInEffect, reachDate, resolveRetirement, simulate,
+  ageInEffect, reachDate, resolveRetirement, simulate, companyRetirementScenario,
   CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP, PAY_BASIS_NEED, WEEKLY_HOURS_NEED,
   type Employee, type Scenario,
 } from '@/lib/calc/retirement-plan';
@@ -328,5 +328,37 @@ describe('assumptions — 가정은 숨기지 않고 함께 낸다', () => {
   it('정년 도달일 기준이 고른 값으로 찍힌다', () => {
     expect(simulate([emp], CUR, OPT).assumptions.find((a) => a.key === 'retirementBoundary')!.value).toBe('생월 말일');
     expect(simulate([emp], CUR, { ...OPT, boundary: 'yearEnd' }).assumptions.find((a) => a.key === 'retirementBoundary')!.value).toBe('그 해 말일');
+  });
+});
+
+describe('회사 현재 정년 시나리오', () => {
+  const emp: Employee = { id: 'SYN1', birthYM: '1969-06', hireDate: '2005-03-01', annualPay: 60_000_000 };
+  it.each([60, 63, 65])('실제 회사 정년 %i세를 기준 및 재고용에 적용한다', (age) => {
+    const sc = companyRetirementScenario(String(age))!;
+    const r = simulate([emp], sc, OPT);
+    expect(sc.label).toBe(`회사 정년 ${age}세 기준`);
+    expect(r.people[0].retireAge).toBe(age);
+    expect(r.people[0].lastWorkDate).toBe(`${1969 + age}-06-30`);
+    const re = simulate([emp], { ...sc, rehire: { years: 1, payRate: 70 } }, OPT);
+    expect(re.people[0].rehireLastWorkDate).toBe(`${1970 + age}-06-30`);
+  });
+  it.each(['', '59', '63.5', 'NaN', 'Infinity', '-60', '121'])('잘못 입력한 정년 %s은 조용히 대체하지 않는다', value => {
+    expect(companyRetirementScenario(value)).toBeNull();
+  });
+  it('화면과 CSV는 입력한 회사 기준을 쓰고, 입법 전 연장안은 선택해야 표시한다', () => {
+    const ui = readFileSync('src/app/tools/retirement-plan/RetirementPlanClient.tsx', 'utf-8');
+    expect(ui).toContain('companyRetirementScenario(companyAge)');
+    expect(ui).toContain('if (!companyScenario) return []');
+    expect(ui).toContain('const out: Scenario[] = [companyScenario]');
+    expect(ui).toContain('steps: companyScenario.steps');
+    expect(ui).toContain('const [onExt, setOnExt] = useState(false)');
+    expect(ui).toContain('단계적 연장안(입법 전 가정)');
+    expect(ui).toContain('results.map((x) => \`${x.s.label} 정년\`)');
+    expect(ui).not.toContain('현행 60세');
+  });
+  it('입법 전 가정은 이미 더 높은 회사 정년을 낮추지 않는다', () => {
+    const sc = companyRetirementScenario('65')!;
+    const ext = { ...sc, steps: [...sc.steps, ...PROPOSED_STEPS.filter(s => s.fromYear > 0)] };
+    expect(simulate([emp], ext, OPT).people[0].retireAge).toBe(65);
   });
 });

@@ -5,7 +5,7 @@
 import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useMemo, useState } from 'react';
 import {
-  simulate, CURRENT_STEPS, PROPOSED_STEPS, NO_GROUP,
+  simulate, companyRetirementScenario, PROPOSED_STEPS, NO_GROUP,
   type PayBasis,
   type AgeStep, type Boundary, type Scenario, type SimResult,
 } from '@/lib/calc/retirement-plan';
@@ -46,11 +46,12 @@ function Bar({ value, max, label }: { value: number; max: number; label: string 
 
 export default function RetirementPlanClient() {
   const [text, setText] = useState('');
+  const [companyAge, setCompanyAge] = useState('60');
   const [boundary, setBoundary] = useState<Boundary>('monthEnd');
   const [useRate, setUseRate] = useState(false);
   const [rate, setRate] = useState('11.3');
   const [rows, setRows] = useState<AgeStep[]>(DEFAULT_ROWS);
-  const [onExt, setOnExt] = useState(true);
+  const [onExt, setOnExt] = useState(false);
   const [onRehire, setOnRehire] = useState(false);
   const [rehireYears, setRehireYears] = useState('1');
   const [rehirePay, setRehirePay] = useState('70');
@@ -65,29 +66,31 @@ export default function RetirementPlanClient() {
   const parsed = useMemo(() => parseRoster(text), [text]);
   const employerRate = useRate ? Number(rate) : undefined;
 
+  const companyScenario = useMemo(() => companyRetirementScenario(companyAge), [companyAge]);
   const scenarios = useMemo<Scenario[]>(() => {
-    const out: Scenario[] = [{ key: 'cur', label: '현행 60세', steps: CURRENT_STEPS }];
-    const steps: AgeStep[] = [{ fromYear: 0, age: 60 }, ...rows.filter((r) => r.fromYear > 0 && r.age > 0)];
-    if (onExt) out.push({ key: 'ext', label: '단계적 연장안', steps });
+    if (!companyScenario) return [];
+    const out: Scenario[] = [companyScenario];
+    const steps: AgeStep[] = [...companyScenario.steps, ...rows.filter((r) => r.fromYear > 0 && r.age > 0)];
+    if (onExt) out.push({ key: 'ext', label: '단계적 연장안(입법 전 가정)', steps });
     if (onRehire) {
       const years = Math.max(0, Number(rehireYears) || 0);
       const payRate = Math.max(0, Number(rehirePay) || 0);
       const fromYear = Math.max(0, Number(rehireFrom) || 0);
       out.push({
         key: 're',
-        label: `재고용(${fromYear > 0 ? `${fromYear}년부터 · ` : ''}정년 후 ${years}년 · 임금 ${payRate}%)`,
-        steps: CURRENT_STEPS,
+        label: `재고용 가정(${fromYear > 0 ? `${fromYear}년부터 · ` : ''}정년 후 ${years}년 · 임금 ${payRate}%)`,
+        steps: companyScenario.steps,
         rehire: { years, payRate, fromYear },
       });
     }
     return out;
-  }, [rows, onExt, onRehire, rehireYears, rehirePay, rehireFrom]);
+  }, [companyScenario, rows, onExt, onRehire, rehireYears, rehirePay, rehireFrom]);
 
   const span = useMemo(() => {
     if (!parsed.rows.length) return { from: 2027, to: 2040 };
     const years = parsed.rows.map((e) => Number(e.birthYM.slice(0, 4)));
-    return { from: Math.min(...years) + 58, to: Math.max(...years) + 67 };
-  }, [parsed.rows]);
+    return { from: Math.min(...years) + 58, to: Math.max(...years) + Math.max(67, (companyScenario?.steps[0].age ?? 60) + 2) };
+  }, [parsed.rows, companyScenario]);
 
   const results = useMemo(() => {
     if (!parsed.rows.length) return [] as { s: Scenario; r: SimResult }[];
@@ -179,6 +182,21 @@ export default function RetirementPlanClient() {
           정년연장은 <strong>입법 전 안</strong>입니다. 그래서 연도 표를 고정하지 않고 여기서 고쳐 쓰게 두었습니다.
           안이 바뀌면 숫자만 고치면 됩니다.
         </p>
+
+        <div className="mt-4 space-y-2">
+          <label className="text-sm font-semibold" style={ink} htmlFor="company-retirement-age">회사에서 현재 정한 정년(만 나이)</label>
+          <div className="flex items-center gap-2">
+            <input id="company-retirement-age" value={companyAge} onChange={(e) => setCompanyAge(e.target.value)}
+              inputMode="numeric" aria-invalid={!companyScenario} aria-describedby="company-retirement-age-help"
+              className={`${inputCls} w-24 tabular-nums`} />
+            <span style={muted}>세</span>
+          </div>
+          <p id="company-retirement-age-help" className={small} style={muted}>
+            기본 60세는 법정 최저 정년을 적용한 시나리오 가정입니다. 회사의 실제 취업규칙·단체협약 등에 정한 나이를 입력하세요.
+            60세 미만으로 정한 경우 법에서는 60세로 정한 것으로 봅니다. 정년을 정하지 않은 회사에는 이 가정을 그대로 적용할 수 없습니다.
+          </p>
+          {!companyScenario && <p role="alert" className="text-sm" style={ink}>60세 이상 정수(시뮬레이터 입력 범위 60~120세)를 입력해야 결과를 볼 수 있습니다. 120세는 법정 상한이 아닙니다.</p>}
+        </div>
 
         {/* 🔴 금액을 바꾸는 사실 — 답하기 전에는 금액을 내지 않는다 */}
         <div className="mt-4 space-y-4 rounded-md border p-3" style={{ borderColor: 'var(--color-text-primary)' }}>
@@ -281,7 +299,7 @@ export default function RetirementPlanClient() {
 
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2">
             <input type="checkbox" checked={onRehire} onChange={(e) => setOnRehire(e.target.checked)} />
-            <span className="text-sm" style={ink}>정년 후 재고용 <span style={muted}>(정년은 현행 60세 그대로 두고 다시 쓰는 경우)</span></span>
+            <span className="text-sm" style={ink}>정년 후 재고용 <span style={muted}>(입력한 회사 정년을 그대로 두고 다시 쓰는 가정)</span></span>
           </label>
           {onRehire ? (
             <div className="flex flex-wrap items-center gap-2 rounded-md border p-3" style={{ borderColor: 'var(--color-border)' }}>
@@ -361,7 +379,7 @@ export default function RetirementPlanClient() {
                   </p>
                   {x.s.key !== 'cur' && diff !== null ? (
                     <p className="mt-1 text-sm tabular-nums" style={muted}>
-                      현행과 차이 {diff >= 0 ? '+' : '−'}{brief(Math.abs(diff))}원
+                      회사 정년 기준과 차이 {diff >= 0 ? '+' : '−'}{brief(Math.abs(diff))}원
                     </p>
                   ) : null}
                 </div>
@@ -459,7 +477,7 @@ export default function RetirementPlanClient() {
                 </tbody>
               </table>
               <p className={`${small} mt-2`} style={muted}>
-                정년 도달 인원이 가장 많은 해는 {base.r.years.reduce((a, b) => (b.retiring > a.retiring ? b : a)).year}년입니다(현행 기준, 최대 {maxRetiring}명).
+                정년 도달 인원이 가장 많은 해는 {base.r.years.reduce((a, b) => (b.retiring > a.retiring ? b : a)).year}년입니다(회사 정년 기준, 최대 {maxRetiring}명).
               </p>
             </div>
           ) : (
@@ -515,7 +533,7 @@ export default function RetirementPlanClient() {
                 실제 금액은 마지막 3개월에 실제로 받은 임금으로 갈립니다. 상여·연차수당이 있으면 더 커집니다.
               </li>
               <li>
-                <strong style={ink}>단계적 연장은 한 번만 밀리는 게 아닙니다.</strong> 60세가 되는 해에 정년이 이미 올라가 있으면
+                <strong style={ink}>단계적 연장은 한 번만 밀리는 게 아닙니다.</strong> 입력한 회사 정년 나이가 되는 해에 가정한 정년이 이미 올라가 있으면
                 그 사람의 정년도 올라가고, 그 나이가 되는 해에 또 올라가 있으면 다시 밀립니다. 개인별 표의 정년 나이가 그 결과입니다.
               </li>
               <li>
