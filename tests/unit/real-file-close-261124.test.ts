@@ -29,18 +29,21 @@ describe('real employee files stay closed by default', () => {
     expect((await import('@/lib/real-file-gate')).REAL_FILE_INPUT).toBe(true);
   });
 
-  it('/tools/leave — file input and 「대장을 그대로 올리셔도」 only behind the gate', () => {
+  // 261231 재홍님 결정 — 연차 엑셀은 브라우저 안에서만 읽어 연다. 계약서 파일(외부 AI 전송)과 「기억하기」는 그대로 닫는다.
+  it('/tools/leave — the ledger opens in the browser without the gate and never leaves it', () => {
     const leave = src('src/components/leave/LeaveInput.tsx');
-    expect(gated(leave, 'type="file"')).toBe(true);
-    expect(gated(leave, '쓰시던 대장을 그대로')).toBe(true);
+    expect(leave).toContain('type="file"');
+    expect(leave).toContain('쓰시던 대장을 그대로');
+    expect(leave).not.toContain('REAL_FILE_INPUT');
+    expect(leave).not.toContain('개인정보 검토가 끝날 때까지');
+    expect(leave).not.toMatch(/\bfetch\(|sendBeacon|XMLHttpRequest|WebSocket/);
   });
 
   it('/tools/leave — 「명부를 기억하기」(localStorage) only behind the gate', () => {
     expect(gated(src('src/components/leave/WorkspaceBar.tsx'), '명부를 기억하기')).toBe(true);
   });
 
-  it('leave pages and the registry stop inviting real ledgers', () => {
-    expect(src('src/app/tools/leave/page.tsx')).not.toMatch(/파일 열기|명단을 그대로/);
+  it('settlement and the registry do not promise an upload of their own', () => {
     expect(src('src/components/leave/SettlementInput.tsx')).not.toContain('엑셀을 한 번');
     const reg = src('src/content/tools-registry.ts');
     expect(reg.slice(reg.indexOf("href: '/tools/leave'"), reg.indexOf("href: '/tools/leave'") + 300)).not.toContain('엑셀');
