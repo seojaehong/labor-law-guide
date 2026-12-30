@@ -39,6 +39,36 @@ export function checkPatchValue(v: unknown): string | null {
 const MAX_FORMULA = 8192;
 /** 엑셀 파일에 적는 수식 본문 — 앞의 = 와 앞뒤 공백을 뺀다 */
 export const formulaBody = (f: string) => f.trim().replace(/^=/, '').trim();
+/** 글자("…")·시트 이름('…'!)·표와 외부 파일의 대괄호를 0 으로 바꾼 뼈대. 닫히지 않은 것이 있으면 null.
+ * 대괄호 안에서는 작은따옴표가 다음 글자를 그대로 쓰라는 표시다(['#]) */
+function formulaSkeleton(body: string): string | null {
+  let out = '';
+  for (let i = 0; i < body.length; i += 1) {
+    const q = body[i];
+    if (q === '"' || q === "'") {
+      for (i += 1; ; i += 1) {
+        if (i >= body.length) return null;
+        if (body[i] !== q) continue;
+        if (body[i + 1] !== q) break;
+        i += 1;
+      }
+      if (q === "'" && body[i + 1] !== '!') return null;
+      out += '0';
+    } else if (q === '[') {
+      let depth = 1;
+      for (i += 1; depth > 0; i += 1) {
+        if (i >= body.length) return null;
+        if (body[i] === "'") i += 1;
+        else if (body[i] === '[') depth += 1;
+        else if (body[i] === ']') depth -= 1;
+      }
+      i -= 1;
+      out += '0';
+    } else out += q;
+  }
+  return out.trim();
+}
+
 /** 수식 검사 — 문제가 있으면 사유, 없으면 null */
 export function checkPatchFormula(f: unknown): string | null {
   if (typeof f !== 'string') return `수식은 글이어야 합니다: ${typeof f}`;
@@ -46,17 +76,15 @@ export function checkPatchFormula(f: unknown): string | null {
   if (!body) return '수식이 비었습니다.';
   if (body.length > MAX_FORMULA) return `수식이 ${MAX_FORMULA}자를 넘습니다(${body.length}자).`;
   // 엑셀이 열지 못할 뚜렷한 모양만 거른다(함수 이름·인수는 보지 않는다)
-  if ((body.match(/"/g) ?? []).length % 2) return `수식의 큰따옴표가 닫히지 않았습니다: ${f}`;
-  const bare = body.replace(/"(?:[^"]|"")*"/g, '0').replace(/'(?:[^']|'')*'/g, '0');
-  // 남은 작은따옴표 = 닫히지 않은 시트 이름(표 열 이름 [It''s] 안은 뺀다)
-  if (bare.replace(/\[[^\]]*\]/g, '').includes("'")) return `수식의 작은따옴표가 닫히지 않았습니다: ${f}`;
+  const bare = formulaSkeleton(body);
+  if (bare === null) return `수식의 따옴표나 대괄호가 닫히지 않았습니다: ${f}`;
   let depth = 0;
   for (const ch of bare) {
     if (ch === '(') depth += 1;
     else if (ch === ')') depth -= 1;
     if (depth < 0) break;
   }
-  if (depth !== 0 || /^=|[-+*/^&=<>(,]$/.test(bare.trim())) return `수식 모양이 맞지 않습니다(괄호·끝 연산자): ${f}`;
+  if (depth !== 0 || /^=|[-+*/^&=<>]\s*[,)]|[-+*/^&=<>(,]$/.test(bare)) return `수식 모양이 맞지 않습니다(괄호·연산자): ${f}`;
   return checkPatchValue(body);
 }
 

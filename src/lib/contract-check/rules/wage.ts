@@ -1014,7 +1014,10 @@ function reducedWageAssessment(contract: Contract, pct: number, reducedMonths: n
     },
   };
   const first = Number(start.slice(0, 4));
-  const last = Number(lastDayAfterMonths(start, Math.max(reducedMonths, 1)).slice(0, 4));
+  // 계약이 먼저 끝나면 감액도 그날까지다 — 12월 31일에 끝나는 계약을 다음 해 최저시급으로 보지 않는다(261231)
+  const until = lastDayAfterMonths(start, Math.max(reducedMonths, 1));
+  const end = contract.period?.end_date;
+  const last = Number((end && /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= start && end < until ? end : until).slice(0, 4));
   const ok: string[] = [];
   const unregistered: string[] = [];
   let pending: MinwageAssessment | null = null;

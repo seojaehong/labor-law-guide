@@ -3,12 +3,13 @@
 //  bundled  = 수당을 총액에 미리 넣는 계약: 이 근무형태의 인정시간으로 거꾸로 계산한 최저 총액(파트는 시간당 지급액)
 // 충족은 계약서 표에 실제로 적히는 기본급 금액 ÷ 기본급 시간으로 본다(올림 전 계산값으로 보면 100원 올림에서 미달이 통과한다, 261230 검수).
 // 그 금액을 점검 규칙(minwageAssessmentForYear)으로 한 번 더 확인하고, 규칙이 받지 않으면 금액을 내지 않는다.
+import { checkMinWage } from '@/lib/calc/min-wage';
 import { MINWAGE_TABLE, minwageMonthHours, normalize } from '@/lib/contract-check/normalize';
 import { minwageAssessmentForYear, ruleMinwageProbation } from '@/lib/contract-check/rules/wage';
 import { parseYmd, periodLastDay } from '@/lib/hr-forms/dates';
 
-import { designFromForm, isUnder15, itemHoursOf, PROBATION_PCT, probationIssue, reducedMonthsOf, spanMinutes, toContract, type WriteForm } from './contract';
-import { ROUNDING_UNIT, type DesignResult } from './design';
+import { dailyWorkHours, designFromForm, isUnder15, itemHoursOf, PROBATION_PCT, probationIssue, reducedMonthsOf, spanMinutes, toContract, type WriteForm } from './contract';
+import { ROUNDING_UNIT, weeklySchedule, type DesignResult } from './design';
 
 export interface MinimumPay {
   year: number;
@@ -60,12 +61,13 @@ export function minimumPayFor(input: WriteForm, year: number): MinimumPay | null
   const floor = reduced ? (minimum * 100) / PROBATION_PCT : minimum;
   const form: WriteForm = { ...input, probation: undefined };
   const designAt = (amount: number) => designFromForm(withAmount(form, amount));
-  // 월급제는 점검 규칙이 나누는 월 시간을 그대로 쓴다 — 따로 셈하면 규칙의 1주 시간 반올림 때문에 몇십~몇백 원 어긋난다(261231 검수).
-  // 설계 시간(× 4.345)이 더 길면 그쪽으로 본다
+  // 월급제의 월 시간은 설계표·계약서 점검 규칙·최저임금 계산기가 반올림을 달리해 조금씩 다르다 — 가장 긴 것으로 봐야 셋 다 통과한다(261231 검수)
   const probe = up(floor * totalHours * 2 + 10_000, STEP);
   if (!(probe < MAX_AMOUNT)) return null;
   const ruleHours = hourly ? null : minwageMonthHours(normalize([toContract(withAmount(form, probe), designAt(probe))])[0]);
-  const baseHours = Math.max(hours.base, ruleHours ?? 0);
+  const weeklyHours = weeklySchedule(dailyWorkHours(input), input.workDays.length).scheduled;
+  const calcHours = hourly ? 0 : checkMinWage({ unit: 'month', amount: 0, weeklyHours, minHourly: minimum }).hours;
+  const baseHours = Math.max(hours.base, ruleHours ?? 0, calcHours);
   const enough = (d: DesignResult) => d.items.find((i) => i.key === 'base')!.amount >= floor * baseHours - 1e-6;
   // 수습 점검은 감액 기간이 걸친 해를 모두 보므로, 그 해에 시작한 같은 조건의 계약으로 옮겨 이 해 기준만 본다
   const probationForm: WriteForm = { ...input, startDate: `${year}-01-01`, endDate: reduced && !input.probation?.simpleLabor ? `${year}-06-30` : undefined };
@@ -109,7 +111,7 @@ export function minimumPayFor(input: WriteForm, year: number): MinimumPay | null
   for (const [key, own, item, label] of [['overtimeHours', input.overrides?.overtimeHours, 'overtime', '연장'], ['holidayHours', input.overrides?.holidayHours, 'holiday', '휴일']] as const) {
     if (hourly || own === undefined) continue;
     const planned = itemHoursOf({ ...input, overrides: { ...input.overrides, [key]: undefined } })[item];
-    if (own >= planned - 0.1) continue;
+    if (Math.round(own * 10) >= Math.round(planned * 10)) continue; // 점검 규칙과 같이 0.1시간 단위로 본다
     short = true;
     notes.push(`직접 정한 ${label} 인정시간 ${own}시간이 근무시각·공휴일 일수로 계산한 ${Number(planned.toFixed(1))}시간보다 적습니다. 실제 ${label}근로가 더 많으면 이 총액으로는 모자랍니다.`);
   }
