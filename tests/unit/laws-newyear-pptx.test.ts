@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { NEW_YEAR_AREA_LABEL, NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
 import { SITE_URL } from '@/lib/constants';
 import { citation, fmtDate, lawGoUrl, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, copyNewYear, termsLine } from '@/lib/laws/newyear';
+import { buildNewYear, copyNewYear, newYearDescription, termsLine } from '@/lib/laws/newyear';
 import { extractPptx } from '@/lib/office/pptx/extract';
 import { makeCompanyDeck, makeNewYearPptx, rateDelta } from '@/lib/office/pptx/newyear';
 import { recolorIcon, wordLines } from '@/lib/office/pptx/newyear-styles';
@@ -409,7 +409,7 @@ describe('2027 annual deck', () => {
     for (const m of [model, { ...model, items: model.items.slice(0, 1), others: [], recap: [] }]) {
       const [cover] = await readPages((await makeNewYearPptx(m, opts)).bytes);
       for (const text of [`${m.items.length}건 핵심`, `${m.others.length}건 그 밖`, `${m.recap.length}건 지난 하반기`,
-        `${new URL(SITE_URL).host}/laws/2027`, '2027년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.']) {
+        `${new URL(SITE_URL).host}/laws/2027`, newYearDescription(2027)]) {
         expect(cover.replace(/\s+/g, ' ')).toContain(text);
       }
     }

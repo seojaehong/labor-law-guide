@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NEW_YEAR_EDITIONS, type NewYearEdition } from '@/content/laws-newyear';
 import { staleRateKeys } from '@/content/rates';
 import { citation, headlineOf, type LawEvent, type LawIndex } from '@/lib/laws/format';
-import { buildNewYear, copyNewYear, newYearPayroll, termsLine } from '@/lib/laws/newyear';
+import { buildNewYear, copyNewYear, newYearDescription, newYearPayroll, termsLine } from '@/lib/laws/newyear';
 import { bannedHits } from '@/lib/tool-kit/banned';
 
 const edition: NewYearEdition = {
@@ -243,4 +243,24 @@ it('낱말 풀이는 그 카드 글에 실제로 나오는 낱말만 풀고, 복
   const termed = items.find(i => i.id === fixture.items[0].id)!;
   expect(copyNewYear([termed])).toContain('낱말 풀이: 기준 — 정해 둔 잣대');
   expect(copyNewYear(items.filter(i => i !== termed))).not.toContain('낱말 풀이');
+});
+
+it('소개 문구는 그해 1월 1일(한국 시간)부터 「미리」를 뺀다', () => {
+  expect(newYearDescription(2027, '20261231')).toBe('2027년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.');
+  expect(newYearDescription(2027, '20270101')).toBe('2027년에 시행되는 노동관계법령 개정 가운데 회사가 챙길 것을 골랐습니다.');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-12-31T14:59:59Z')); // 한국 시간 12/31 23:59:59
+    expect(newYearDescription(2027)).toContain('미리 챙길 것');
+    vi.setSystemTime(new Date('2026-12-31T15:00:00Z')); // 한국 시간 1/1 00:00
+    expect(newYearDescription(2027)).not.toContain('미리');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('새해 법령 화면은 날짜가 바뀐 뒤 다시 만들어진다', () => {
+  const page = readFileSync('src/app/laws/[year]/page.tsx', 'utf8');
+  expect(page).toMatch(/export const revalidate = \d+;/);
+  expect(page).toContain('description={newYearDescription(year)}');
 });
