@@ -28,7 +28,7 @@
 //   검토 문서에서 여러 법령의 여러 조문을 한 시점으로 받아야 해서 get_law_articles 를 여기 둔다(법령명·약칭·법령 ID, 판 본문은 한 번만 받는다).
 //   한 조문 보기 get_law_article 과 두 시점 비교 compare_law_versions 는 work-rules 묶음에 그대로 둔다. 법제처 신구조문대비 oldAndNew 는 계속 뺀다.
 // ★ OC 는 env LAW_OC 로만 받는다(lib/law-drf.mjs lawOc). 도구 인자로 받지 않는다.
-// ★ 원격판(remote.mjs)에 싣지 않는다 — 법제처는 등록한 IP 만 받고 OC 가 이용자마다 달라, 원격판은 서버 OC 관리 방식을 정한 뒤에 연다.
+// ★ 원격판(remote.mjs)에는 국내 고정 IP 중계(LAW_PROXY_URL·LAW_PROXY_TOKEN)가 설정된 배포에서만 싣는다 — OC 는 중계 서버(tools/law-proxy)에만 둔다(261212).
 // ★ 공개 문구 금지어(src/lib/tool-kit/banned.ts)와 포괄·대신·대행·대리는 이 묶음이 쓰는 글(설명·안내)에 쓰지 않는다.
 //   판례·해석·법령 원문은 고치지 않고 그대로 싣는다 — 그런 칸은 LAW_OPEN_TEXT_FIELDS(smoke 가 금지어 시험에서 뺀다).
 import { z } from 'zod';

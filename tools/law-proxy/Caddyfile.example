@@ -1,0 +1,8 @@
+# 방법 A — Caddy 가 https 를 맡는다(인증서 자동). DNS 에 law-proxy.yellowenvelope.kr → 서버1 IP A 레코드, 방화벽 443 열기가 필요하다.
+law-proxy.yellowenvelope.kr {
+	reverse_proxy 127.0.0.1:8787
+	# 요청 본문이 없는 GET 만 쓰므로 크게 둘 필요가 없다
+	request_body {
+		max_size 16KB
+	}
+}
