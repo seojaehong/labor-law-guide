@@ -155,6 +155,12 @@ export function reducedMonthsOf(p: Probation): number {
   return Math.min(p.months, 3);
 }
 
+/** 시급·일급 파트의 연간 공휴일 근무 일수 — 입력은 주 5일 기준이라 주 4일 이하는 근무일 비율로 줄인다.
+ * 월급제(design.ts designHours)·점검 메모(holidayNote)와 같은 식이다. 전에는 파트만 줄이지 않아 휴일수당이 많이 잡혔다(261230) */
+function hourlyHolidayDays(form: Pick<WriteForm, 'workDays' | 'holidayDaysPerYear'>): number {
+  return form.holidayDaysPerYear * (Math.min(form.workDays.length, 5) / 5);
+}
+
 /** 1주 소정근로가 15시간 미만 — 주휴·연차를 적용하지 않는다(근로기준법 제18조 제3항) */
 export function isUnder15(form: Pick<WriteForm, 'start' | 'end' | 'breakMinutes' | 'workDays'>): boolean {
   return weeklySchedule(dailyWorkHours(form), form.workDays.length).scheduled < 15;
@@ -202,7 +208,7 @@ export function itemHoursOf(
       breakMinutes: form.breakMinutes,
       nightHours: nightHoursOf(form),
       daysPerWeek: form.workDays.length,
-      holidayDaysPerYear: form.holidayDaysPerYear,
+      holidayDaysPerYear: hourlyHolidayDays(form),
       fivePlus: form.employeeCount5plus,
     });
   }
@@ -233,7 +239,7 @@ function designOnly(form: WriteForm): DesignResult {
       breakMinutes: form.breakMinutes,
       nightHours: nightHoursOf(form),
       daysPerWeek: form.workDays.length,
-      holidayDaysPerYear: form.holidayDaysPerYear,
+      holidayDaysPerYear: hourlyHolidayDays(form),
       fivePlus: form.employeeCount5plus,
       rounding: form.rounding,
       absorbInto: form.absorbInto,
