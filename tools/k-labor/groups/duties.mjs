@@ -27,12 +27,28 @@ export function registerDuties(server) {
         `상시 근로자 수를 넣으면 그 규모(1~4명·5~9명·10~29명·30~49명·50명 이상)에서 지킬 노동법 의무·법정 의무교육과 위반 시 제재를 돌려준다(사이트 /duties 와 같은 자료, 법제처 현행 법령 원문 ${CHECKED} 확인). ` +
         '이 규모부터 새로 생기는 의무, 다음 규모가 되면 더 생기거나 방법이 바뀌는 의무도 함께 준다. 상시 근로자 수를 날짜별로 세려면 count_regular_workers 를 쓴다. 일반 기준을 정리한 참고 자료이고 업종·고용형태에 따라 달라질 수 있다.',
       inputSchema: {
-        headcount: z.number().int().min(0).describe('상시 근로자 수(근로기준법 시행령 제7조의2로 센 수)'),
+        headcount: z.number().int().min(0).describe('상시 근로자 수(근로기준법 시행령 제7조의2로 센 수). 0은 규모 구간 밖으로 별도 안내한다'),
         group: z.enum(GROUPS).optional().describe(`분야 하나만 볼 때 — ${GROUPS.join(' · ')}`),
       },
       annotations: READ_ONLY,
     },
     async (a) => {
+      if (a.headcount === 0) {
+        const first = dutiesAt(1);
+        return text({
+          ok: true, headcount: 0, tier: null,
+          headline: [
+            '상시 근로자 0명으로 입력했습니다. 이 도구의 규모별 의무 구간(1~4명 이상) 밖이라 해당 목록을 제시하지 않습니다.',
+            '근로자를 사용하게 되는 경우 다음 구간의 의무가 적용될 수 있습니다. 상시 근로자 수가 맞는지 먼저 확인하세요.',
+          ],
+          count: 0, educationCount: 0, conditionalCount: 0,
+          newAtThisTier: [], howChangedAtThisTier: [], duties: [],
+          next: { tier: tierOf(1), upcoming: first.applies.map((d) => ({ title: d.title, basis: d.basis })), howChanges: [] },
+          countRules: COUNT_RULES,
+          notice: '0명 입력은 모든 의무가 없다는 뜻이 아닙니다. 실제 고용관계·과거 발생한 의무·관련 법령을 별도로 확인하세요.',
+          checked: CHECKED, sources: SOURCES, site: `${SITE}/duties?size=1`,
+        });
+      }
       const tier = tierFor(a.headcount);
       const at = dutiesAt(tier);
       const item = (d) => {
