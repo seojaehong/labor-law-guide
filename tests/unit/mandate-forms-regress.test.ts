@@ -8,6 +8,7 @@ import { expect, it, vi } from 'vitest';
 import { buildForm, MandateError, validate, type MandateInput } from '@/lib/mandate-forms/build';
 import { COMWEL, NHIS, NPS, newClientFields, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { readRemembered, saveRemembered, toRemember } from '@/lib/mandate-forms/remember';
+import entrustMap from '@/lib/mandate-forms/maps/COMWEL_43_ENTRUST.json';
 import { checkPngHeader, hasVisibleInk, removePaper, STAMP_EDGE } from '@/lib/seal/seal';
 
 function fixture(): MandateInput {
@@ -136,6 +137,8 @@ it('drops shaded paper, keeps transparent artwork and clears hidden noise', () =
 
   const art = new Uint8Array([55, 55, 55, 255, 90, 80, 70, 0]);
   expect([...removePaper(art)]).toEqual([55, 55, 55, 255, 0, 0, 0, 0]);
+  const cutout = new Uint8Array([200, 20, 30, 255, 255, 255, 255, 255, 0, 0, 0, 0]);
+  expect(removePaper(cutout)[7]).toBe(0);
 });
 
 it('keeps every form under 1 MB with two incompressible stamps', async () => {
@@ -167,6 +170,13 @@ it('puts a long workplace name on two lines instead of refusing the form', async
   expect(report.shrunk.join()).not.toContain('넘침');
   input.client.name = '가'.repeat(40);
   await expect(buildForm(assets(COMWEL), COMWEL, input)).rejects.toBeInstanceOf(MandateError);
+});
+
+it('keeps both stamps on the entrustment form below the address line', () => {
+  for (const [address, role] of [['sign_addr', 'client'], ['accept_addr', 'agency']] as const) {
+    const slot = entrustMap.slots[address], spot = entrustMap.stamps[role];
+    expect(spot.y - spot.size / 2).toBeGreaterThan(slot.y + 1);
+  }
 });
 
 it('checks PNG limits using only the header and file size', () => {

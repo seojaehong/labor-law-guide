@@ -30,15 +30,17 @@ export function checkPngHeader(header: Uint8Array, size: number): void {
 }
 
 // Scanned paper is rarely pure white: take the median of the bright pixels, per channel.
-function paperColor(rgba: Pixels): number[] {
+function paperColor(rgba: Pixels): number[] | undefined {
   const counts = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
-  let bright = 0;
+  let bright = 0, opaque = 0;
   for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] !== 255) continue;
+    opaque++;
     if (Math.min(rgba[i], rgba[i + 1], rgba[i + 2]) < 180) continue;
     bright++;
     counts.forEach((count, c) => { count[rgba[i + c]]++; });
   }
-  if (bright * 80 < rgba.length) return [255, 255, 255]; // under 5% of the pixels
+  if (bright * 20 < opaque || !bright) return undefined;
   return counts.map(count => {
     let seen = 0, level = 0;
     while ((seen += count[level]) * 2 < bright) level++;
@@ -51,10 +53,10 @@ export function removePaper(rgba: Pixels): Uint8Array {
   const result = Uint8Array.from(rgba);
   let clear = 0;
   for (let i = 3; i < rgba.length; i += 4) if (rgba[i] < 16) clear++;
-  const transparent = clear * 80 >= rgba.length;
-  const paper = transparent ? [] : paperColor(rgba);
+  // Artwork that is already cut out keeps its ink; a cut-out that still has paper inside does not.
+  const paper = paperColor(rgba) ?? (clear * 80 >= rgba.length ? undefined : [255, 255, 255]);
   for (let i = 0; i < rgba.length; i += 4) {
-    if (!transparent && rgba[i + 3] === 255) {
+    if (paper && rgba[i + 3] === 255) {
       const color = paper.map((level, c) => Math.min(255, rgba[i + c] * 255 / level));
       const alpha = 255 - Math.min(...color);
       result[i + 3] = alpha < 16 ? 0 : Math.round(alpha);
