@@ -26,6 +26,8 @@ const fonts = {
 
 type Props = {
   year: number;
+  /** 서버가 만든 소개 문구. 화면에서 날짜를 읽은 뒤에는 그날 기준 문구로 바꾼다 */
+  description: string;
   checked: string;
   model: NewYearDeckModel;
   areaLabels: Record<NewYearArea, string>;
@@ -36,7 +38,7 @@ type Props = {
   children: ReactNode;
 };
 
-export default function NewYearClient({ year, checked, model, areaLabels, prenoticesChecked, payroll, children }: Props) {
+export default function NewYearClient({ year, description, checked, model, areaLabels, prenoticesChecked, payroll, children }: Props) {
   const { rates, items } = model;
   const [makingPpt, setMakingPpt] = useState(false);
   const [style, setStyle] = useState<NewYearStyle>('report');
@@ -200,7 +202,7 @@ export default function NewYearClient({ year, checked, model, areaLabels, prenot
       <header className="lr-hero">
         <p className="lr-eyebrow">법제처 원문 기준 · {checked} 확인</p>
         <h1 className="lr-h1">{year}년 새해 달라지는 노동관계법령</h1>
-        <p className="lr-lead">{newYearDescription(year)}</p>
+        <p className="lr-lead">{today ? newYearDescription(year, today) : description}</p>
       </header>
       {rates.length > 0 && (
         <section className="ny-numbers">

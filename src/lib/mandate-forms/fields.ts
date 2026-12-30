@@ -32,10 +32,11 @@ export interface MandateInput {
   stamps?: { client?: Uint8Array; agency?: Uint8Array };
 }
 
-export function newClientFields() {
+export function newClientFields(today = '') {
   return {
     client: { mgmtNo: '', name: '', addr: '', owner: '', birth7: '' },
     workers: '', bizType: '', nhisBranch: '', npsBranch: '',
+    accept: false, signDate: today, startDate: today,
   };
 }
 
@@ -77,6 +78,13 @@ export function hasIdentifier(value?: string): boolean {
     if (realDate(birthDotted(date + code).replaceAll('.', '-'))) return true;
   }
   return false;
+}
+
+// 법인등록번호 앞 네 자리는 등기소 번호이고 모두 11~28 로 시작한다(부동산등기용등록번호 규칙 별표 2, 2025. 10. 31. 개정).
+// 110111-… 처럼 날짜로도 읽히는 정상 번호는 받고, 그 밖에 생년월일로 읽히는 번호만 막는다. 끝자리 검증번호는 2024. 11. 29. 개정으로 없어졌다.
+export function personalCorpNo(value: string): boolean {
+  const digits = value.replace(/[\s-]/g, '');
+  return hasIdentifier(digits) && !/^(1[1-9]|2[0-8])/.test(digits);
 }
 
 export function validate(input: MandateInput): string[] {
@@ -121,7 +129,11 @@ export function validate(input: MandateInput): string[] {
       else if (!realDate(birth.replaceAll('.', '-'))) issue(PROBLEM.birthDate);
       if ((client || pension) && !normalizeBizNo(party?.bizNo ?? '')) issue(PROBLEM.bizNo);
     }
-    if (pension && party?.corpNo?.trim() && !/^\d{13}$/.test(party.corpNo.replace(/[\s-]/g, ''))) issue(PROBLEM.corpNo);
+    if (pension && party?.corpNo?.trim()) {
+      const digits = party.corpNo.replace(/[\s-]/g, '');
+      if (!/^\d{13}$/.test(digits)) issue(PROBLEM.corpNo);
+      else if (personalCorpNo(digits)) issue(PROBLEM.corpNoPersonal);
+    }
   }
   if (entrust) {
     if (!input.insurances?.ei && !input.insurances?.ia) problems.push(PROBLEM.insurance);

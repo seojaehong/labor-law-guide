@@ -13,6 +13,8 @@ import '../laws.css';
 type Props = { params: Promise<{ year: string }> };
 
 export const dynamicParams = false;
+// 261230 마케팅 — 소개·설명 문구가 1월 1일(한국 시간)에 바뀌므로 미리 만든 화면을 10분마다 다시 만든다.
+export const revalidate = 600;
 
 export function generateStaticParams() {
   return NEW_YEAR_EDITIONS.map(({ year }) => ({ year: String(year) }));
@@ -173,7 +175,7 @@ export default async function NewYearPage(props: Props) {
     <div className="lr">
       {faq && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, '\\u003c') }} />}
       <div className="lr-wrap ny-wrap">
-        <NewYearClient year={year} checked={checked} model={model} areaLabels={NEW_YEAR_AREA_LABEL}
+        <NewYearClient year={year} description={newYearDescription(year)} checked={checked} model={model} areaLabels={NEW_YEAR_AREA_LABEL}
           prenoticesChecked={prenoticesChecked(prenotices)}
           payroll={payroll.length > 0 && <PayrollTable year={year} rows={payroll} linked={linked} />}>
           <EventList title={`그 밖의 ${year}년 시행 개정 ${counts.others}건`} events={others} />

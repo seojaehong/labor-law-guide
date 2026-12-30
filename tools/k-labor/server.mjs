@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { registerNhis, nhisTools } from './groups/nhis.mjs';
+import { registerMandate, mandateTools } from './groups/mandate.mjs';
 import { registerPopbill, popbillTools } from './groups/popbill.mjs';
 import { registerContract, contractTools } from './groups/contract.mjs';
 import { registerCalc, calcTools } from './groups/calc.mjs';
@@ -24,11 +25,13 @@ import { registerLaw, lawTools } from './groups/law.mjs';
 import { registerOffice, officeTools } from './groups/office.mjs';
 import { registerFiles, filesTools } from './groups/files.mjs';
 
-const VERSION = '0.3.8';
+const VERSION = '0.3.9';
 
 // 새 도구 묶음은 여기에 한 줄 더한다.
 const GROUPS = {
   nhis: { register: registerNhis, tools: nhisTools, about: '건강보험 관할 지사 찾기 · 자격취득·상실 신고서 PDF' },
+  // 대표자 주민번호 앞부분 파일을 읽고 PDF 를 쓰므로 원격판에 싣지 않는다
+  mandate: { register: registerMandate, tools: mandateTools, about: '4대보험 사무대행 위임 서류 PDF — 근로복지공단 사무위탁서 · 건강보험 위임장 · 국민연금 신청서(파일은 로컬 전용)' },
   popbill: { register: registerPopbill, tools: popbillTools, about: '내 팝빌 계정으로 팩스·문자 보내기 · 결과 조회' },
   contract: { register: registerContract, tools: contractTools, about: '근로계약서 임금 구성 설계 · 점검 · xlsx·hwpx·pdf 만들기(파일은 로컬 전용)' },
   calc: { register: registerCalc, tools: calcTools, about: '최저임금 · 주휴수당 · 상시 근로자 수 · 실수령액 · 해고예고수당 · 연차수당 · 퇴직금 · 공휴일 근로 수당 · 급여 일할 · 휴업수당 계산 · 통상임금 점검 · 임금 체불 지연이자 · 근로자성 점검 · 월급 대조 · 육아기 근로시간 단축 급여·사업주 장려금' },

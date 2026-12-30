@@ -1,4 +1,4 @@
-import { FORM_IDS, hasIdentifier, type Party } from './fields';
+import { FORM_IDS, hasIdentifier, personalCorpNo, type Party } from './fields';
 
 export const STORAGE = 'mandate-forms.agency';
 const keys = ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner'] as const;
@@ -16,7 +16,10 @@ export function toRemember(agency: unknown): Partial<Party> {
     if (typeof value !== 'string') return {};
     if (key === 'mgmtNo' || key === 'bizNo') {
       if (!allowedNumber(value, key === 'mgmtNo' ? 11 : 10)) continue;
-    } else if (key !== 'corpNo' && hasIdentifier(value)) continue;
+    } else if (key === 'corpNo') {
+      // 서류에 찍을 수 있는 13자리만 남긴다
+      if (value && (!/^\d{13}$/.test(value.replace(/[\s-]/g, '')) || personalCorpNo(value))) continue;
+    } else if (hasIdentifier(value)) continue;
     result[key] = value;
   }
   if (agency.mgmtNoBy !== undefined) {
@@ -44,9 +47,15 @@ export function readRemembered(storage: Preferences): Partial<Party> | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     const safe = toRemember(parsed);
+    // 전에 저장한 법인번호를 쓸 수 없으면 그 칸만 지운다. 나머지 대행기관 정보는 그대로 둔다
+    const dropped = isRecord(parsed) && typeof parsed.corpNo === 'string' && safe.corpNo === undefined;
+    if (dropped) delete parsed.corpNo;
     if (isRecord(parsed) && Object.keys(parsed).length === Object.keys(safe).length &&
         (!safe.mgmtNoBy || (isRecord(parsed.mgmtNoBy) &&
-          Object.keys(parsed.mgmtNoBy).length === Object.keys(safe.mgmtNoBy).length))) return safe;
+          Object.keys(parsed.mgmtNoBy).length === Object.keys(safe.mgmtNoBy).length))) {
+      if (dropped) storage.setItem(STORAGE, JSON.stringify(safe));
+      return safe;
+    }
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
   }
