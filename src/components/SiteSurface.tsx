@@ -23,10 +23,13 @@ export default function SiteSurface({ children }: { children: React.ReactNode })
   // 글 쪽 클라이언트 컴포넌트(BlogClient·SubscribeForm·SubscribeImpression)는 보기 방식·구독 기록을 useEffect 와 처리기 안에서만
   // 읽는다. 날짜는 서버 컴포넌트에서 Asia/Seoul 로 고정해 그린다. /blog/category/* 는 그대로 둔다. 따로 근거가 있어서가 아니라
   // 이번에 확인하지 않은 화면이라 범위에서 뺐다(12/24 에 열어 본 /blog/category/labor 는 404 였다).
+  // 261230 마케팅 — 노란봉투법 해석지침(/guide)도 경계 밖에 둔다. 첫 HTML 의 <main> 이 비고 본문이 숨은 칸에만 있었다.
+  // 하위 컴포넌트 중 GuideScrollTracker 만 클라이언트이고 document 는 useEffect 안에서만 읽는다.
+  const guideView = pathname === '/guide';
   const caseView = pathname === '/cases' || pathname.startsWith('/decisions/') || pathname.startsWith('/interpretations/');
   const blogView = pathname === '/blog' || (pathname.startsWith('/blog/') && !pathname.startsWith('/blog/category/'));
   const outsideBoundary = pathname === '/decisions' || pathname.startsWith('/cases/') || pathname === '/tools' || pathname.startsWith('/tools/')
-    || /^\/laws\/\d{4}$/.test(pathname) || caseView || blogView;
+    || /^\/laws\/\d{4}$/.test(pathname) || caseView || blogView || guideView;
   const content = outsideBoundary ? children : <Suspense fallback={null}>{children}</Suspense>;
   return <div className={privateView ? 'private-surface' : 'public-surface'} data-family={family}>{content}</div>;
 }
