@@ -232,11 +232,17 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         const url = new URL(r.url());
         if (url.protocol === 'blob:' || url.protocol === 'data:' || isAnalyticsBatch(url.href)) return;
         if (url.origin !== new URL(BASE).origin || url.pathname.startsWith('/api/') || r.method() !== 'GET') {
-          nonStatic.push(r.resourceType());
+          // 방문 통계가 이따금 덧붙이는 신호. 입력한 값이 하나라도 실리면 그대로 걸린다
+          const signal = /^https:\/\/(stats\.g\.doubleclick\.net\/g\/collect|www\.google\.[a-z.]+\/ads\/ga-audiences)$/.test(url.origin + url.pathname);
+          let sent = url.href + (r.postData() ?? '');
+          try { sent = decodeURIComponent(sent); } catch { /* 원문으로 본다 */ }
+          if (signal && !/달빛|별빛|가나솔|다라봄|00000000|0000000111122|0008142673|0009234581|920814|031126|data:image/.test(sent)) return;
+          nonStatic.push(`${r.method()}:${url.origin}${url.pathname}`);
         }
       });
       const names = ['보험사무대행기관 사무위탁서', '건강보험 EDI 업무대행 위임장', '국민연금 웹 EDI 업무대행 신청서'];
       for (const name of names) step(name, 'true', String(await root.getByLabel(name, { exact: true }).isChecked()));
+      step('승낙 기본 꺼짐', 'false', String(await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').isChecked()));
       step('기억하기 기본 꺼짐', 'false', String(await remember.isChecked()));
       step('기본 직접 날인 두 곳', /^2$/, String(await root.getByRole('button', { name: '직접 날인', pressed: true }).count()));
       await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').check();
@@ -255,11 +261,14 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('필수 칸 표시', /^true$/, String(await client.getByLabel(birth).getAttribute('aria-required')));
       await client.getByLabel('주소').fill('합성 920814 5000000');
       await client.getByLabel(birth).fill('031126-4000000');
+      await client.getByLabel('법인등록번호').fill('920814-5000000');
       // Scroll before submitting so the newsletter handler can dismiss the scroll-triggered dialog.
       await make.hover();
       await make.click();
       step('전체 번호 거절', '뒤 첫 1자리까지만', await results.innerText());
+      step('법인번호 칸의 주민번호 거절', '주민등록번호로 보이는 번호', await results.innerText());
       step('오류 목록 초점', 'true', String(await results.locator('[role=alert]').evaluate(el => document.activeElement === el)));
+      await client.getByLabel('법인등록번호').clear();
       await client.getByLabel(birth).fill('0311264');
       step('주소 오류만 유지', /^1$/, String(await results.getByRole('listitem').count()));
       step('오입력 값 비공개', 'true', String(!/920814|031126/.test(await results.innerText())));
@@ -274,6 +283,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       }
       await client.getByLabel('국민연금 사업장관리번호').fill('00000000203');
       await agency.getByLabel('건강보험 사업장관리번호').fill('00000000102');
+      await agency.getByLabel('법인등록번호').fill('0000000111122');
       await remember.check();
       const saved = await stored();
       step('대행기관만 기억', 'true', String(saved?.includes('00000000102') && !/birth7|920814|031126|별빛|다라봄/.test(saved)));
@@ -366,7 +376,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         step(name + ' 1MB 미만', 'true', String(pdf.length < 1_000_000));
         writeFileSync(resolve(OUT, `mandate-forms-${width}-${names.indexOf(name) + 1}.pdf`), pdf);
       }
-      step('정적 자산과 사용 기록 외 요청', /^0$/, String(nonStatic.length));
+      step('정적 자산과 사용 기록 외 요청', /^0$/, nonStatic.length ? `${nonStatic.length} ${nonStatic.slice(0, 3).join(' ')}` : '0');
       await root.getByLabel(names[1], { exact: true }).uncheck();
       step('선택 변경 후 이전 결과 없음', /^0$/, String(await results.getByRole('button').count()));
       await root.getByLabel(names[2], { exact: true }).uncheck();
@@ -381,7 +391,11 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await agencySeal.getByRole('button', { name: '그림 올리기' }).click();
       await agencySeal.getByLabel('도장 그림(PNG)').setInputFiles(resolve(OUT, `seal-대행기관-${width}.png`));
       await agencySeal.getByRole('img').waitFor();
+      await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').check();
+      await make.click();
+      await results.getByText('서류가 준비됐어요').waitFor();
       await client.getByRole('button', { name: '사업장 새로 쓰기' }).click();
+      step('새 사업장 수탁 승낙 초기화', 'false', String(await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').isChecked()));
       step('사업장 초기화 후 이전 결과 없음', /^0$/, String(await results.getByRole('button').count()));
       step('대행기관 도장만 남음', 'true', String(await agencySeal.getByRole('img').isVisible() && await root.getByRole('img').count() === 1));
       for (const name of names.slice(1)) await root.getByLabel(name, { exact: true }).check();
@@ -390,9 +404,10 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('지사 두 곳 초기화', 'true', String(!await root.getByLabel('건강보험 지사').inputValue() && !await root.getByLabel('국민연금 지사').inputValue()));
       step('보험 선택 유지', 'true', String(await root.getByLabel('고용보험', { exact: true }).isChecked() &&
         await root.getByLabel('산재보험', { exact: true }).isChecked()));
-      step('대행기관과 날짜 유지', 'true', String(await agency.getByLabel('건강보험 사업장관리번호').inputValue() === '00000000102' &&
-        await root.getByLabel('작성일', { exact: true }).inputValue() === '2027-03-04' &&
-        await root.getByLabel('사무처리 시작 예정일').inputValue() === '2028-02-29'));
+      const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      step('대행기관 유지와 날짜 초기화', 'true', String(await agency.getByLabel('건강보험 사업장관리번호').inputValue() === '00000000102' &&
+        await root.getByLabel('작성일', { exact: true }).inputValue() === today &&
+        await root.getByLabel('사무처리 시작 예정일').inputValue() === today));
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     },
   },
@@ -1323,7 +1338,7 @@ const wireChecks: Record<string, {
   },
   toego: { counts: { 'toego.ok': 2, 'toego.error': 2 }, markers: ['합성표지글'] },
   'mandate-forms': {
-    counts: { 'mandate-forms.ok': 2, 'mandate-forms.error': 1 },
+    counts: { 'mandate-forms.ok': 3, 'mandate-forms.error': 1 },
     markers: ['가상달빛센터', '모의별빛상점', '가나솔', '다라봄', '0008142673', '0009234581', '920814', '031126', 'data:image/png;base64,'],
   },
   'min-wage': { counts: { 'min-wage.ok': 1 }, markers: ['2156879', '1075000'] },

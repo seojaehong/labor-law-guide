@@ -121,6 +121,18 @@ if (tools.includes('make_mandate_forms')) {
     agency: party('가상대행센터', '0008142673'), client: party('모의별빛상점', '0009234581'),
   }));
   const args = { inputFile, outDir: path.join(dir, 'out') };
+  const clean = JSON.parse(fs.readFileSync(inputFile, 'utf8'));
+  const ambiguous = '900101-1234568'; // synthetic
+  for (const role of ['agency', 'client']) {
+    fs.writeFileSync(inputFile, JSON.stringify({ ...clean, [role]: { ...clean[role], corpNo: ambiguous } }));
+    const refused = await callJson('make_mandate_forms', args);
+    check('make_mandate_forms 모호한 법인등록번호 거절(' + role + ')', refused.ok === false &&
+      refused.problems?.some(p => p.includes('주민등록번호로 보이는 번호')) &&
+      !JSON.stringify(refused).includes(ambiguous) &&
+      !fs.existsSync(path.join(dir, 'in_대표자번호.json')) && !fs.existsSync(args.outDir));
+  }
+  // One non-ambiguous synthetic corporate number and the other blank for manual completion.
+  fs.writeFileSync(inputFile, JSON.stringify({ ...clean, agency: { ...clean.agency, corpNo: '0000000111122' } }));
   const ask = await callJson('make_mandate_forms', args);
   check('make_mandate_forms 주민번호 앞부분은 빈 파일을 만들어 사용자에게 맡김', ask.ok === false && fs.existsSync(path.join(dir, 'in_대표자번호.json')) && !fs.existsSync(args.outDir));
   const birthFile = path.join(dir, 'in_대표자번호.json');

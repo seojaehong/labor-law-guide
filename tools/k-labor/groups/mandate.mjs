@@ -16,19 +16,23 @@ export const mandateTools = ['make_mandate_forms'];
 
 const ROLES = ['agency', 'client'];
 // 번호 파일은 어느 사업장·대표자의 것인지 함께 적어 두고, 다르면 쓰지 않는다 — 앞 사업장 번호가 다음 서류에 들어가지 않게
-const digits = (value) => (value ?? '').replace(/\D/g, '');
-const ownerOf = (party) => ({
-  name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo), corpNo: digits(party.corpNo),
-  mgmtNo: Object.fromEntries(FORM_IDS.map((id) => [id, management(party, id)])),
-});
-// 이번 서류에 찍히는 값만 견준다 — 신청하지 않은 공단의 번호가 바뀌었다고 멈추지 않는다
-function sameOwner(saved, party, role, forms) {
-  const now = ownerOf(party);
-  const keys = ['name', 'owner', ...(role === 'client' || forms.includes(NPS) ? ['bizNo'] : []), ...(forms.includes(NPS) ? ['corpNo'] : [])];
-  // 사무위탁서에는 사업장 관리번호만 찍힌다
-  const ids = forms.filter((id) => role === 'client' || id !== COMWEL);
-  return keys.every((key) => String(saved?.[key]).normalize('NFC') === now[key]) &&
-    ids.every((id) => saved?.mgmtNo?.[id] === now.mgmtNo[id]);
+// 이번 서류에 찍히는 값만 적고 견준다. 찍히지 않는 칸은 검사를 거치지 않으므로 번호 파일에 옮기지 않는다.
+function ownerOf(party, role, forms) {
+  const client = role === 'client';
+  const pension = forms.includes(NPS);
+  const number = (value) => (value ?? '').replace(/[\s-]/g, '');
+  return {
+    name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'),
+    ...(client || pension ? { bizNo: number(party.bizNo) } : {}),
+    ...(pension ? { corpNo: number(party.corpNo) } : {}),
+    // 사무위탁서에는 사업장 관리번호만 찍힌다
+    mgmtNo: Object.fromEntries(forms.filter((id) => client || id !== COMWEL).map((id) => [id, management(party, id)])),
+  };
+}
+function sameOwner(saved, now) {
+  return Object.keys(now).every((key) => key === 'mgmtNo'
+    ? Object.keys(now.mgmtNo).every((id) => saved?.mgmtNo?.[id] === now.mgmtNo[id])
+    : String(saved?.[key]).normalize('NFC') === now[key]);
 }
 
 // 무엇이 잘못됐는지 정해진 칸 이름으로만 알린다 — 모르는 칸의 이름은 사용자가 적은 글이라 싣지 않는다
@@ -141,6 +145,7 @@ export function registerMandate(server) {
         '사업장이 4대보험 업무를 노무법인·세무사 같은 대행기관에 맡길 때 공단에 내는 서류를 공단 원본 서식 위에 채워 서류마다 PDF 한 파일로 만든다.',
         'COMWEL_43_ENTRUST = 근로복지공단 보험사무대행기관 사무위탁서(별지 제43호), NHIS_EDI_6_MANDATE = 건강보험 EDI 업무대행 위임장(별지 제6호), NPS_EDI_4_AGENCY = 국민연금 웹 EDI 업무대행 신청서(별지 제4호).',
         '값은 inputFile(JSON)로 받는다: {forms:[서류 id], agency:{mgmtNo,name,addr,owner,bizNo,tel?,corpNo?}, client:{같은 칸}, insurances:{ei:고용,ia:산재}, workers?, bizType?, startDate?, signDate, nhisBranch?, npsBranch?, accept?(대행기관 승낙란까지 채울지), stamps?:{client:PNG 경로,agency:PNG 경로}}. insurances 의 두 칸과 accept 만 true/false 이고 나머지는 근로자 수까지 모두 따옴표로 감싼 문자열이다. bizNo(사업자등록번호)는 건강보험이면 사업장, 국민연금이면 양쪽 모두 필요하다. 날짜는 YYYY-MM-DD, mgmtNo 는 사업장관리번호 11자리이고 공단마다 다르면 agency·client 안에 mgmtNoBy:{서류 id:번호} 를 더한다. forms·agency·client·insurances·signDate 는 꼭 있어야 한다. 도장과 birthFile 의 상대 경로는 inputFile 폴더 기준이다.',
+        '국민연금 신청서의 법인등록번호 칸에 주민등록번호로 보이는 번호가 있으면 만들지 않는다. 법인이 아니면 칸을 뺀다.',
         '관리번호·주소를 모르면 지어내지 말고 사용자에게 묻는다. 도장은 명의자가 동의한 그림만 쓰고, 없으면 stamps 를 빼서 서명란을 비운다.',
         '건강보험·국민연금 서류에 필요한 대표자 주민등록번호 앞부분(뒤 첫 1자리까지)은 대화로 받지 않는다. birthFile 이 없으면 적을 빈 파일을 만들고 이름을 알려 주니, 사용자가 그 파일에 직접 적게 하고 파일 내용을 읽지 않는다. 이 파일은 사업장마다 따로 쓴다.',
       ].join(' '),
@@ -199,11 +204,11 @@ export function registerMandate(server) {
           }
           if (!fs.existsSync(file)) {
             fs.mkdirSync(path.dirname(file), { recursive: true });
-            writeMine([[file, `${JSON.stringify({ for: { agency: ownerOf(data.agency), client: ownerOf(data.client) }, agency: '', client: '' }, null, 2)}\n`]], '번호 파일을');
+            writeMine([[file, `${JSON.stringify({ for: { agency: ownerOf(data.agency, 'agency', data.forms), client: ownerOf(data.client, 'client', data.forms) }, agency: '', client: '' }, null, 2)}\n`]], '번호 파일을');
             return text({ ...ask, reason: '대표자 주민등록번호 앞부분을 적을 빈 파일을 만들었습니다.' });
           }
           const births = readJson(file, 'birthFile');
-          if (ROLES.some((role) => !sameOwner(births?.for?.[role], data[role], role, data.forms))) {
+          if (ROLES.some((role) => !sameOwner(births?.for?.[role], ownerOf(data[role], role, data.forms)))) {
             throw new Stop('birthFile 의 for 칸이 이번 대행기관·사업장의 이름·대표자·사업자등록번호·법인등록번호·관리번호와 다릅니다. 다른 사업장의 번호가 들어가지 않게 멈췄습니다. birthFile 에 새 파일 경로를 주면 빈 파일을 새로 만듭니다.');
           }
           if (ROLES.some((role) => births[role] !== undefined && typeof births[role] !== 'string')) {

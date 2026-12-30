@@ -14,8 +14,8 @@ import styles from './MandateForms.module.css';
 
 const emptyParty = (): Party => ({ mgmtNo: '', name: '', addr: '', owner: '', birth7: '' });
 const initial: MandateInput = {
-  forms: [...FORM_IDS], agency: emptyParty(), ...newClientFields(), signDate: '',
-  insurances: { ei: true, ia: true }, accept: false,
+  forms: [...FORM_IDS], agency: emptyParty(), ...newClientFields(),
+  insurances: { ei: true, ia: true },
 };
 type Role = 'agency' | 'client';
 type Result = { form: FormId; pdf: Blob; filename: string };
@@ -183,7 +183,7 @@ export default function MandateFormsClient() {
   }
 
   function resetClient() {
-    change(newClientFields());
+    change(newClientFields(todayKst()));
     setFailure(null);
     setClientReset(n => n + 1);
     setSeals(current => ({ ...current, client: { mode: 'manual' } }));

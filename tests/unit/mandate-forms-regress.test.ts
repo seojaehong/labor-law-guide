@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
-import { buildForm, MandateError, validate, type MandateInput } from '@/lib/mandate-forms/build';
+import { buildForm, MandateError, validate, valuesFor, type MandateInput } from '@/lib/mandate-forms/build';
 import { COMWEL, NHIS, NPS, newClientFields, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { readRemembered, saveRemembered, toRemember } from '@/lib/mandate-forms/remember';
 import entrustMap from '@/lib/mandate-forms/maps/COMWEL_43_ENTRUST.json';
@@ -100,6 +100,8 @@ it('rejects full identifiers in free text and unused overrides, with calendar an
   }
   data.client.corpNo = '920814-5000000';
   data.client.addr = '000229-1000000 19208145000000 92081450000001';
+  expect(validate(data)).toEqual([expect.stringContaining('주민등록번호로 보이는 번호')]);
+  delete data.client.corpNo;
   expect(validate(data)).toEqual([]);
 });
 
@@ -202,12 +204,52 @@ it('clears broken preferences and cannot silently restore consent after another 
   expect(saveRemembered(storage, fixture().agency, true)).toBe(true);
 });
 
-it('clears only the workplace fields including both branches and overrides', () => {
+it('clears workplace fields, acceptance and dates while preserving agency details', () => {
   const data = fixture();
-  expect({ ...data, ...newClientFields() }).toEqual({
+  expect({ ...data, ...newClientFields('2026-12-30') }).toEqual({
     ...data, client: { name: '', mgmtNo: '', addr: '', owner: '', birth7: '' },
     workers: '', bizType: '', nhisBranch: '', npsBranch: '',
+    accept: false, signDate: '2026-12-30', startDate: '2026-12-30',
   });
+});
+
+it('new workplace PDF without a fresh acceptance has no acceptance values or agency stamp', async () => {
+  const previous = fixture();
+  expect(valuesFor(COMWEL, previous).accept_yes).toBe(true);
+  const next = { ...previous, ...newClientFields('2026-12-30'), forms: [COMWEL],
+    client: { ...fixture().client, name: '가상새사업장' } };
+  expect(valuesFor(COMWEL, next)).not.toHaveProperty('accept_yes');
+  expect(usesAgencyStamp(next)).toBe(false);
+  const { report } = await buildForm(assets(COMWEL), COMWEL, next);
+  expect(report.written.some(key => key.startsWith('accept_'))).toBe(false);
+});
+
+it('rejects a personal number in the corporate field, accepts registry-prefixed corporate numbers, and scrubs a stored personal number', () => {
+  const data = fixture();
+  for (const role of ['agency', 'client'] as const) {
+    data[role].corpNo = '920814-5000000'; // synthetic, same as existing fixture
+    expect(validate(data)).toEqual([expect.stringContaining('주민등록번호로 보이는 번호')]);
+    expect(toRemember(data[role])).not.toHaveProperty('corpNo');
+    delete data[role].corpNo;
+    expect(validate(data)).toEqual([]);
+  }
+  // 등기소 번호로 시작하면 날짜로 읽혀도 법인번호다(서울·수원·부산 주식회사, 서울 사단법인)
+  for (const corpNo of ['110111-0000000', '1101119000000', '130111-0000000', '180111-0000000', '110121-0000000']) {
+    data.agency.corpNo = corpNo;
+    expect(validate(data)).toEqual([]);
+    expect(toRemember(data.agency).corpNo).toBe(corpNo);
+  }
+  for (const corpNo of ['920814–5000000', '920814 - 5000000', '９２０８１４5000000', '110111-0000000 920814-5000000', '①920814-5000000', '920814.5000000', '920814-5']) {
+    expect(toRemember({ corpNo })).toEqual({});
+  }
+  const storage = { getItem: vi.fn<Storage['getItem']>(), setItem: vi.fn(), removeItem: vi.fn() };
+  for (const corpNo of ['920814-5000000', '110111', '123']) {
+    storage.getItem.mockReturnValue(JSON.stringify({ name: '가상센터', mgmtNo: '00081426730', corpNo }));
+    expect(readRemembered(storage)).toEqual({ name: '가상센터', mgmtNo: '00081426730' });
+    expect(storage.setItem).toHaveBeenLastCalledWith('mandate-forms.agency', JSON.stringify({ mgmtNo: '00081426730', name: '가상센터' }));
+  }
+  expect(storage.setItem).toHaveBeenCalledTimes(3);
+  expect(storage.removeItem).not.toHaveBeenCalled();
 });
 
 it('only invalidates for an agency stamp on pension or accepted entrustment and snapshots the filename', () => {
