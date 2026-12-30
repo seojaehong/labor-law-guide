@@ -36,7 +36,8 @@ const ORDER: ItemKey[] = ['base', 'weeklyHoliday', 'overtime', 'night', 'leave',
 export function hourlyDesignHours(input: HourlyDesignInput): Record<ItemKey, number> {
   const fivePlus = input.fivePlus ?? true;
   const days = input.daysPerWeek;
-  const work = input.stayHours - input.breakMinutes / 60;
+  // 분으로 센다 — 시간끼리 빼면 8시간 10분 − 40분이 7.4999…시간이 되어 주 15시간이 15시간 미만으로 갈린다(261230 검수)
+  const work = Math.round(input.stayHours * 60 - input.breakMinutes) / 60;
   // 하루 소정 = 1주 소정(하루 8시간·1주 40시간 한도) ÷ 근무일. 주 5일 이하·하루 8시간 이내면 실근무 그대로다
   const { scheduled: weekly } = weeklySchedule(work, days);
   const base = weekly / days;

@@ -229,8 +229,11 @@ const SKIPPED = new Set(['FORMULA_CELL_SKIPPED', 'NOT_FORMULA_CELL', 'MERGED_CEL
 export function fillOutcome(r) {
   if (!r.ok) return { stop: null, extra: {} };
   const skippedCells = r.warnings.filter((w) => SKIPPED.has(w.code)).map((w) => w.at);
-  if (skippedCells.length && r.data.changedCells.length === 0) {
-    return { stop: { ok: false, code: 'NOTHING_FILLED', error: '요청한 칸을 하나도 쓰지 못해 파일을 만들지 않았습니다. warnings 를 보고 고쳐 주세요.', skippedCells, warnings: r.warnings }, extra: {} };
+  if (r.data.changedCells.length === 0) {
+    const error = skippedCells.length
+      ? '요청한 칸을 하나도 쓰지 못해 파일을 만들지 않았습니다. warnings 를 보고 고쳐 주세요.'
+      : '바뀐 칸이 없어 파일을 만들지 않았습니다. 이미 같은 값이거나, 넣을 자료가 비었거나, rows 의 열 이름이 자료와 맞지 않습니다.';
+    return { stop: { ok: false, code: 'NOTHING_FILLED', error, skippedCells, warnings: r.warnings }, extra: {} };
   }
   return { stop: null, extra: skippedCells.length ? { skippedCells } : {} };
 }

@@ -132,7 +132,7 @@ function compute(a, { fillPaper, allowNoAmount = false }) {
     return { ok: false, error: 'monthlyTotal(총액)과 netPay(실수령액) 중 하나만 넣어 주세요.' };
   }
   // 금액을 비우면 설계 대신 최저 금액만 안내한다(설계 도구 전용)
-  const amountMissing = allowNoAmount && (payType === 'hourly' ? a.hourlyWage == null : a.monthlyTotal == null && a.netPay == null);
+  const amountMissing = allowNoAmount && a.hourlyWage == null && a.monthlyTotal == null && a.netPay == null;
   if (amountMissing) a = { ...a, ...(payType === 'hourly' ? { hourlyWage: 1 } : { monthlyTotal: 1 }) };
   const absorb = a.absorbInto ?? 'base';
   const state = toState(a, fillPaper);
@@ -148,11 +148,11 @@ function compute(a, { fillPaper, allowNoAmount = false }) {
       ? { ok: false, missing: parsed.missing, error: `비었거나 형식이 맞지 않는 칸: ${parsed.missing.join(', ')}` }
       : { ok: false, error: parsed.error };
   }
-  if (amountMissing) return { ok: true, amountMissing: true, minimumPay: minimumPayYears(parsed.form), paperMissing };
   try {
+    if (amountMissing) return { ok: true, amountMissing: true, minimumPay: minimumPayYears(parsed.form), paperMissing };
     const design = designFromForm(parsed.form);
     const review = reviewWritten(parsed.form, design);
-    return { ok: true, form: parsed.form, design, review, netNote: parsed.netNote, paperMissing, minimumPay: minimumPayYears(parsed.form), doc: buildContractDocument(parsed.form, design) };
+    return { ok: true, form: parsed.form, design, review, netNote: parsed.netNote, paperMissing, minimumPay: allowNoAmount ? minimumPayYears(parsed.form) : [], doc: buildContractDocument(parsed.form, design) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -233,7 +233,7 @@ export function registerContract(server) {
           amountMissing: true,
           minimumPay: r.minimumPay,
           next: r.minimumPay.length
-            ? '금액을 넣지 않아 최저 금액만 안내합니다. 수당을 따로 주는 계약인지(separate) 총액에 미리 넣는 계약인지(bundled) 정한 뒤 금액을 넣어 다시 부르세요.'
+            ? '금액을 넣지 않아 최저 금액만 안내합니다. 수당을 총액에 미리 넣는 계약이면 bundled 금액 이상을 넣어 다시 부르세요. 수당을 따로 주는 계약은 separate 금액을 기준으로 정하세요 — 이 도구는 넣은 금액을 수당이 든 총액으로 보고 나눕니다.'
             : '계약 시작 연도의 최저시급이 등록되지 않았거나 이 조건으로 최저 금액을 찾지 못했습니다. 금액을 직접 넣어 주세요.',
         });
       }

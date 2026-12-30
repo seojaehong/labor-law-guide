@@ -406,7 +406,7 @@ async function patchFill(
         (m) => !/name="_xlnm[.](?:Print_Area|Print_Titles|_FilterDatabase)"/.test(m[1]) && m[2].trim() !== '#REF!',
       );
       // 3차원 참조(시트1:시트3!)는 가운데 시트를 이름으로 적지 않으므로 전부 지운다
-      const dynamic = [...texts.values()].flat().some((f) => /\b(?:indirect|offset)\s*\(|\[|:'?[^'!:()",=+\-*/&^<>\s]+'?!/u.test(f));
+      const dynamic = [...texts.values()].flat().some((f) => /\b(?:indirect|offset)\s*\(|\[|:'?[^'!:()",=+\-*/&^<>\s]+'?!|'(?:[^']|'')*:(?:[^']|'')*'!/u.test(f));
       const everything = userNames || dynamic;
       const mentionsAny = (f: string, sheets: Set<string>) =>
         [...sheets].some((name) => {
@@ -435,7 +435,8 @@ async function patchFill(
           cleared += cf.cleared;
         }
       }
-      if (cleared > 0) {
+      // 수식을 바꾼 칸은 옛 계산값을 이미 뺐다 — 지운 캐시가 더 없어도 열 때 다시 계산하게 한다
+      if (cleared > 0 || cellsForCheck.some((c) => c.formula !== undefined && changedCells.some((x) => x.sheet === c.sheet && x.cell === c.cell))) {
         newParts.set('xl/workbook.xml', setFullCalcOnLoad(wbRaw));
         fullCalc = true;
       }

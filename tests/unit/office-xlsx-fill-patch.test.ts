@@ -233,3 +233,71 @@ describe('글 쓰기 규칙(§2-2)', () => {
 describe('후속 조각 자리', () => {
   it.todo('조각 6b: sst 정리 반례 6종(마지막 참조 둘·숨김 시트·숫자 교체·기존 빈 <si>·높은 번호 생존·rich run/rPh)');
 });
+
+describe('수식 교체 — 261230 외부 검수 반례', () => {
+  /** A1(과 B1…)만 있는 시트들로 만든 책. calc = calcPr 속성 */
+  async function book(sheets: Array<[string, string]>, calc = 'calcId="191029"', after = ''): Promise<Uint8Array> {
+    const zip = new JSZip();
+    for (const [name, xml] of Object.entries(partsFor(false))) if (!/worksheets|workbook|calcChain|comments|vmlDrawing|Content_Types/.test(name)) zip.file(name, xml);
+    const ov = (n: string, t: string) => `<Override PartName="${n}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
+    zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${ov('/xl/workbook.xml', 'sheet.main')}${ov('/xl/styles.xml', 'styles')}${ov('/xl/sharedStrings.xml', 'sharedStrings')}${sheets.map((_, i) => ov(`/xl/worksheets/sheet${i + 1}.xml`, 'worksheet')).join('')}</Types>`);
+    zip.file('xl/workbook.xml', `<workbook xmlns="${MAIN}" xmlns:r="${R}"><sheets>${sheets.map(([n], i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr ${calc}/></workbook>`);
+    zip.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="${PKG_R}">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId90" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId91" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`);
+    sheets.forEach(([, cells], i) => zip.file(`xl/worksheets/sheet${i + 1}.xml`, `<worksheet xmlns="${MAIN}"><sheetData><row r="1">${cells}</row></sheetData>${after}</worksheet>`));
+    return zip.generateAsync({ type: 'uint8array' });
+  }
+  const sheetOf = async (bytes: Uint8Array, n = 1) => dec.decode((await unzip(bytes)).get(`xl/worksheets/sheet${n}.xml`));
+  const fill = async (input: Uint8Array, formula: string, cell = 'A1', sheet = 'S') => fillXlsxTemplate(input, { cells: [{ sheet, cell, formula }] });
+
+  it('값 칸의 확장 안에 있는 <f> 를 수식으로 보지 않는다', async () => {
+    const cell = '<c r="A1"><v>100</v><extLst><ext uri="{12345678-1234-1234-1234-123456789000}"><f xmlns="urn:foo">normal</f></ext></extLst></c>';
+    const r = await fill(await book([['S', cell]]), '=7');
+    expect(r.changedCells).toEqual([]);
+    expect(r.warnings.length).toBeGreaterThan(0);
+    expect(await sheetOf(r.bytes!)).toContain(cell);
+  });
+
+  it('수식이 하나뿐이어도 다시 계산 표시를 하고, 칸·수식의 다른 속성은 남긴다', async () => {
+    const r = await fill(await book([['S', '<c r="A1" s="1" ph="1" t="str"><f ca="1">1+1</f><v>2</v></c>']], 'calcMode="manual" fullCalcOnLoad="0"'), '=IF(B1<3,"a&b",2)');
+    expect(r.changedCells).toEqual([{ sheet: 'S', cell: 'A1' }]);
+    expect(await sheetOf(r.bytes!)).toContain('<c r="A1" s="1" ph="1"><f ca="1">IF(B1&lt;3,"a&amp;b",2)</f></c>');
+    expect(dec.decode((await unzip(r.bytes!)).get('xl/workbook.xml'))).toContain('fullCalcOnLoad="1"');
+  });
+
+  it('공백이 든 3차원 참조의 옛 합계를 남기지 않는다(값으로 채울 때도)', async () => {
+    const sheets: Array<[string, string]> = [['Start', '<c r="A1"><v>2</v></c>'], ['Middle', '<c r="A1"><f>1+1</f><v>2</v></c><c r="B1"><v>1</v></c>'], ['End Sheet', '<c r="A1"><v>2</v></c>'], ['Sum', "<c r=\"A1\"><f>SUM('Start:End Sheet'!A1)</f><v>6</v></c>"]];
+    const f = await fill(await book(sheets), '=5', 'A1', 'Middle');
+    expect(await sheetOf(f.bytes!, 4)).not.toContain('<v>6</v>');
+    const v = await fillXlsxTemplate(await book(sheets), { cells: [{ sheet: 'Middle', cell: 'B1', value: 9 }] });
+    expect(await sheetOf(v.bytes!, 4)).not.toContain('<v>6</v>');
+  });
+
+  it('작은따옴표로 적은 병합·배열 범위도 알아본다', async () => {
+    const cells = '<c r="A1"><f>1</f><v>1</v></c><c r="B1"><f>1+1</f><v>2</v></c>';
+    const m = await fill(await book([['S', cells]], undefined, "<mergeCells count='1'><mergeCell ref = 'A1:B1'/></mergeCells>"), '=9', 'B1');
+    expect(m.changedCells).toEqual([]);
+    const a = await fillXlsxTemplate(await book([['S', "<c r=\"A1\"><f t='array' ref = 'A1:B1'>C1:D1</f><v>1</v></c><c r=\"B1\"><v>2</v></c>"]]), { cells: [{ sheet: 'S', cell: 'B1', value: 100 }] });
+    expect(a.changedCells).toEqual([]);
+  });
+
+  it('엔티티는 한 번만 푼다', async () => {
+    const r = await fill(await book([['S', '<c r="A1"><f>"&#38;lt;"</f><v>0</v></c>']]), '="<"');
+    expect(r.changedCells).toEqual([{ sheet: 'S', cell: 'A1' }]);
+  });
+
+  it('주석 속 칸을 고치지 않는다', async () => {
+    const r = await fill(await book([['S', '<!--<c r="A1"><f>6+6</f></c>--><c r="A1"><f>1+1</f><v>2</v></c>']]), '=3+4');
+    expect(r.ok ? r.changedCells : []).toEqual([]);
+  });
+
+  it.each(['==', '=SUM(', '=1+', '="a', '=)('])('모양이 맞지 않는 수식 %s 은 받지 않는다', async (bad) => {
+    const r = await fill(await book([['S', '<c r="A1"><f>1+1</f><v>2</v></c>']]), bad);
+    expect(r.ok).toBe(false);
+    expect(r.code).toBe('INVALID_ARGS');
+  });
+
+  it.each(["='Q1 (가)'!B1*2", '=IF(B1="(",1,2)', '=-B1', '=SUM(B1:C1)*50%'])('올바른 수식 %s 은 받는다', async (good) => {
+    const r = await fill(await book([['S', '<c r="A1"><f>1+1</f><v>2</v></c>'], ['Q1 (가)', '<c r="B1"><v>1</v></c>']]), good);
+    expect(r.changedCells).toEqual([{ sheet: 'S', cell: 'A1' }]);
+  });
+});

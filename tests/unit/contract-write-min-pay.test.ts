@@ -49,6 +49,78 @@ describe('minimumPayFor', () => {
   });
 });
 
+describe('261230 외부 검수 반례', () => {
+  const FULL: WriteForm = { ...MONTHLY, start: '09:00', end: '18:00', breakMinutes: 60, overrides: undefined };
+  const HOURLY: WriteForm = { ...FULL, payType: 'hourly', monthlyTotal: undefined };
+  const NIGHT: WriteForm = { ...HOURLY, start: '22:00', end: '06:00' };
+  const SIX: WriteForm = { ...FULL, workDays: ['월', '화', '수', '목', '금', '토'], end: '17:55', overrides: { overtimeHours: 40, holidayHours: 27.2, leaveHours: 12.4 } };
+  const paidRate = (form: WriteForm, amount: number) => {
+    const b = designFromForm({ ...form, probation: undefined, [form.payType === 'hourly' ? 'hourlyWage' : 'monthlyTotal']: amount }).items.find((i) => i.key === 'base')!;
+    return b.amount / b.hours;
+  };
+
+  // 표에 적히는 기본급으로 따로 검산한다 — 점검 규칙은 파트의 올림 전 금액을 봐서 이 결함을 못 잡았다
+  it.each([
+    ['파트 100원 올림', { ...HOURLY, rounding: 'ceil100' }],
+    ['야간 파트 100원 올림', { ...NIGHT, rounding: 'ceil100' }],
+    ['파트 10원 올림', { ...HOURLY, rounding: 'ceil10' }],
+    ['주 6일 월급제 100원 올림', { ...SIX, rounding: 'ceil100' }],
+    ['파트 원 단위', PART],
+  ] as Array<[string, WriteForm]>)('%s: 제시 금액부터 300원 위까지 실제 기본급이 최저시급 이상이고 10원 낮추면 미달', (_n, form) => {
+    const b = minimumPayFor(form, 2027)!.bundled;
+    const amount = (b.hourlyWage ?? b.monthlyTotal)!;
+    for (let x = amount; x <= amount + 300; x += 10) expect(paidRate(form, x), String(x)).toBeGreaterThanOrEqual(10_700 - 1e-6);
+    expect(paidRate(form, amount - 10)).toBeLessThan(10_700);
+  });
+
+  it.each([
+    ['단순노무', { ...FULL, probation: { months: 3, reduced: true, simpleLabor: true } }],
+    ['1년 미만 계약', { ...FULL, endDate: '2027-06-30', probation: { months: 3, reduced: true, simpleLabor: false } }],
+    ['5명 미만 파트', { ...HOURLY, employeeCount5plus: false, probation: { months: 3, reduced: true, simpleLabor: true } }],
+    ['특례 계약 파트타임 월급', { ...FULL, end: '12:15', breakMinutes: 0, probation: { months: 3, reduced: true, simpleLabor: false } }],
+  ] as Array<[string, WriteForm]>)('수습 감액 %s: 제시 금액이 최저임금·수습 점검을 모두 통과한다', (_n, form) => {
+    const b = minimumPayFor(form, 2027)!.bundled;
+    const f = { ...form, [form.payType === 'hourly' ? 'hourlyWage' : 'monthlyTotal']: b.hourlyWage ?? b.monthlyTotal };
+    const r = reviewWritten(f, designFromForm(f));
+    expect(r.minimumWage.warn).toBe(false);
+    expect(r.problems.filter((p) => /MINWAGE/.test(p.code))).toEqual([]);
+  });
+
+  it('특례 없는 수습 감액이면 따로 주는 계약의 시급도 감액 뒤 최저시급을 채운다', () => {
+    const m = minimumPayFor({ ...HOURLY, probation: { months: 3, reduced: true, simpleLabor: true } }, 2027)!;
+    expect(m.separate.hourlyWage).toBe(11_889);
+    expect(m.notes.join()).toContain('수습');
+  });
+
+  it('감액 기간이 끝난 해에는 올리지 않는다, 앞 해에는 다음 해 인상을 알린다', () => {
+    const form: WriteForm = { ...HOURLY, startDate: '2026-01-01', probation: { months: 3, reduced: true, simpleLabor: true } };
+    const [a, b] = minimumPayYears(form);
+    expect(a.separate.hourlyWage).toBeGreaterThan(a.minimumHourly);
+    expect(a.notes.join()).toContain('2026년에만');
+    expect(b.separate.hourlyWage).toBe(10_700);
+    expect(b.notes).toEqual([]);
+  });
+
+  it('기본급 안내에 총액 배분 잔액이 섞이지 않는다(주 6일)', () => {
+    expect(minimumPayFor({ ...SIX, overrides: undefined, holidayDaysPerYear: 18 }, 2027)!.separate.monthlyBase).toBe(2_236_300);
+  });
+
+  it('연장시간을 적게 정하면 알리고, 금액과 상관없는 입력 오류는 숨기지 않는다', () => {
+    expect(minimumPayFor({ ...FULL, end: '20:00', overrides: { overtimeHours: 0 } }, 2027)!.notes.join()).toContain('연장');
+    expect(() => minimumPayFor({ ...FULL, rounding: 'ceil100', absorbInto: 'leave' }, 2027)).toThrow('기본급이 받아야');
+  });
+
+  it('8시간 10분에서 휴게 40분을 뺀 주 2일은 정확히 15시간이라 주휴가 있다', () => {
+    const form: WriteForm = { ...WEEKEND, start: '09:00', end: '17:10', breakMinutes: 40 };
+    expect(designFromForm(form).hours.weeklyHoliday).toBeCloseTo(1.5, 6);
+    expect(minimumPayFor(form, 2027)).not.toBeNull();
+  });
+
+  it('끝 연도가 터무니없어도 멈춘다', () => {
+    expect(minimumPayYears({ ...MONTHLY, startDate: '2028-01-01', endDate: '1e99' })).toEqual([]);
+  });
+});
+
 describe('파트 공휴일 일수', () => {
   it('주 5일 기준 15일은 주 2일 근무자에게 6일로 줄인다(월급제와 같은 식)', () => {
     const holiday = designFromForm(WEEKEND).items.find((i) => i.key === 'holiday')!.hours;
