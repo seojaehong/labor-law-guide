@@ -225,9 +225,9 @@ export function toTool(r) {
 }
 
 const SKIPPED = new Set(['FORMULA_CELL_SKIPPED', 'NOT_FORMULA_CELL', 'MERGED_CELL_SKIPPED']);
-/** 요청한 칸 수 — rows 는 자료에 값이 있는 칸만 센다 */
+/** 요청한 칸 수 — 같은 칸을 두 번 주면 한 번으로, rows 는 자료에 값이 있는 칸만 센다 */
 const requestedCells = (a) =>
-  (a.cells?.length ?? 0) + (a.rows ? a.rows.data.reduce((n, row) => n + Object.values(a.rows.columns).filter((k) => row[k] !== undefined).length, 0) : 0);
+  new Set((a.cells ?? []).map((c) => `${c.sheet}!${String(c.cell).toUpperCase()}`)).size + (a.rows ? a.rows.data.reduce((n, row) => n + Object.values(a.rows.columns).filter((k) => row[k] !== undefined).length, 0) : 0);
 /** 요청한 칸을 모두 건너뛰었으면 성공으로 돌려주지 않는다. 일부만 못 썼으면(나머지는 이미 같은 값이어도) skippedCells 로 알린다 */
 export function fillOutcome(r, a) {
   if (!r.ok) return { stop: null, extra: {} };
@@ -410,7 +410,7 @@ export function registerOffice(server) {
       title: '엑셀(xlsx) 원본 서식 그대로 칸 채우기(로컬 전용)',
       description:
         '원본 xlsx 의 지정 칸(cells)과 표 행(rows)만 채워 새 파일로 저장한다. 원본은 고치지 않고 이미 있는 파일은 덮어쓰지 않는다. ' +
-        '수식 칸은 value 로 덮지 않는다 — 수식을 바꾸려면 formula 로 준다(괄호·따옴표·연산자의 뚜렷한 오류만 거르므로 함수 이름·인수는 엑셀에서 열어 확인한다). 못 쓴 칸은 skippedCells 에 적고, 하나도 못 쓰면 파일을 만들지 않는다. ' +
+        '수식 칸은 value 로 덮지 않는다 — 수식을 바꾸려면 formula 로 준다(괄호·따옴표·연산자의 뚜렷한 오류만 거르므로 함수 이름·인수는 엑셀에서 열어 확인한다. 120915/1500000 처럼 주민등록번호 모양이 되는 숫자는 받지 않으니 칸에 넣고 참조한다). 못 쓴 칸은 skippedCells 에 적고, 하나도 못 쓰면 파일을 만들지 않는다. ' +
         '수식 칸의 저장된 계산값은 지우고 열 때 다시 계산하게 표시한다(fullCalcOnLoad). preserved 에 병합·수식 수·조건부서식·유효성 범위·인쇄영역·인쇄제목·방향·맞춤·그림 수·이름정의를 채우기 전후로 비교해 돌려준다. ' +
         "rows 의 자료가 템플릿 빈 행보다 많으면 overflow='error'(기본) 는 채우지 않고 넘친 행 수를, 'insertRows' 는 행을 넣고 warnings 를 낸다.",
       inputSchema: {
@@ -737,7 +737,7 @@ function registerOfficeRemote(server) {
       title: '엑셀(xlsx) 원본 서식 그대로 칸 채우기(base64)',
       description:
         'base64 로 받은 원본 xlsx 의 지정 칸(cells)과 표 행(rows)만 채워 새 xlsx 를 base64 로 돌려준다. 서버에 파일을 남기지 않는다. ' +
-        '수식 칸은 value 로 덮지 않는다 — 수식을 바꾸려면 formula 로 준다(괄호·따옴표·연산자의 뚜렷한 오류만 거르므로 함수 이름·인수는 엑셀에서 열어 확인한다). 못 쓴 칸은 skippedCells 에 적는다. ' +
+        '수식 칸은 value 로 덮지 않는다 — 수식을 바꾸려면 formula 로 준다(괄호·따옴표·연산자의 뚜렷한 오류만 거르므로 함수 이름·인수는 엑셀에서 열어 확인한다. 120915/1500000 처럼 주민등록번호 모양이 되는 숫자는 받지 않으니 칸에 넣고 참조한다). 못 쓴 칸은 skippedCells 에 적는다. ' +
         '수식 칸의 저장된 계산값은 지우고 열 때 다시 계산하게 표시한다(fullCalcOnLoad). preserved 에 서식 항목을 채우기 전후로 비교해 돌려준다. ' +
         `rows 가 템플릿 빈 행보다 많으면 overflow='error'(기본) 는 채우지 않고, 'insertRows' 는 행을 넣고 warnings 를 낸다. 결과는 ${REMOTE_OUT} 까지. ${REMOTE_POLICY}`,
       inputSchema: {
