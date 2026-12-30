@@ -237,6 +237,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       });
       const names = ['보험사무대행기관 사무위탁서', '건강보험 EDI 업무대행 위임장', '국민연금 웹 EDI 업무대행 신청서'];
       for (const name of names) step(name, 'true', String(await root.getByLabel(name, { exact: true }).isChecked()));
+      step('승낙 기본 꺼짐', 'false', String(await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').isChecked()));
       step('기억하기 기본 꺼짐', 'false', String(await remember.isChecked()));
       step('기본 직접 날인 두 곳', /^2$/, String(await root.getByRole('button', { name: '직접 날인', pressed: true }).count()));
       await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').check();
@@ -386,6 +387,8 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await agencySeal.getByLabel('도장 그림(PNG)').setInputFiles(resolve(OUT, `seal-대행기관-${width}.png`));
       await agencySeal.getByRole('img').waitFor();
       await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').check();
+      await make.click();
+      await results.getByText('서류가 준비됐어요').waitFor();
       await client.getByRole('button', { name: '사업장 새로 쓰기' }).click();
       step('새 사업장 수탁 승낙 초기화', 'false', String(await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').isChecked()));
       step('사업장 초기화 후 이전 결과 없음', /^0$/, String(await results.getByRole('button').count()));

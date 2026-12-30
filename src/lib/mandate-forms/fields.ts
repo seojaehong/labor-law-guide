@@ -83,7 +83,8 @@ export function hasIdentifier(value?: string): boolean {
 // 법인등록번호 앞 네 자리는 등기소 번호이고 모두 11~28 로 시작한다(부동산등기용등록번호 규칙 별표 2, 2025. 10. 31. 개정).
 // 110111-… 처럼 날짜로도 읽히는 정상 번호는 받고, 그 밖에 생년월일로 읽히는 번호만 막는다. 끝자리 검증번호는 2024. 11. 29. 개정으로 없어졌다.
 export function personalCorpNo(value: string): boolean {
-  const digits = value.replace(/[\s-]/g, '');
+  // 긴 줄표나 전각 숫자로 적어도 같은 번호다
+  const digits = value.normalize('NFKC').replace(/\D/g, '');
   return hasIdentifier(digits) && !/^(1[1-9]|2[0-8])/.test(digits);
 }
 

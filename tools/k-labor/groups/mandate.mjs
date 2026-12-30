@@ -7,7 +7,8 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildForm, FORM_IDS, MandateError, validate } from '@/lib/mandate-forms/build';
-import { COMWEL, NPS, management, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
+import { PROBLEM } from '@/app/tools/mandate-forms/copy';
+import { COMWEL, NPS, management, pdfFileName, personalCorpNo, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { validInput } from '@/lib/mandate-forms/input';
 import { checkPngHeader, hasVisibleInk, inkBounds, removePaper, STAMP_EDGE } from '@/lib/seal/seal';
 import { text, assetPath } from '../lib/common.mjs';
@@ -16,10 +17,11 @@ export const mandateTools = ['make_mandate_forms'];
 
 const ROLES = ['agency', 'client'];
 // 번호 파일은 어느 사업장·대표자의 것인지 함께 적어 두고, 다르면 쓰지 않는다 — 앞 사업장 번호가 다음 서류에 들어가지 않게
-const digits = (value) => (value ?? '').replace(/\D/g, '');
+// 번호 파일에는 자릿수가 맞는 번호만 옮긴다 — 신청하지 않은 서류의 칸은 검사를 거치지 않아 다른 번호가 섞일 수 있다
+const digits = (value, length) => { const only = (value ?? '').replace(/\D/g, ''); return only.length === length ? only : ''; };
 const ownerOf = (party) => ({
-  name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo), corpNo: digits(party.corpNo),
-  mgmtNo: Object.fromEntries(FORM_IDS.map((id) => [id, management(party, id)])),
+  name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo, 10), corpNo: digits(party.corpNo, 13),
+  mgmtNo: Object.fromEntries(FORM_IDS.map((id) => [id, digits(management(party, id), 11)])),
 });
 // 이번 서류에 찍히는 값만 견준다 — 신청하지 않은 공단의 번호가 바뀌었다고 멈추지 않는다
 function sameOwner(saved, party, role, forms) {
@@ -159,6 +161,9 @@ export function registerMandate(server) {
           throw new Stop('inputFile 에 birth7(주민등록번호 앞부분)을 넣지 마세요. 사용자가 birthFile 에 직접 적습니다.');
         }
         if (!validInput(raw)) return text({ ok: false, problems: shapeProblems(raw) });
+        // 국민연금을 신청하지 않아도 막는다 — 번호 파일에 옮겨 적히지 않게
+        const personal = ROLES.filter((role) => personalCorpNo(raw[role].corpNo ?? ''));
+        if (personal.length) return text({ ok: false, problems: personal.map((role) => `${role} · ${PROBLEM.corpNoPersonal}`) });
         const { stamps: stampFiles, ...rest } = raw;
         const data = { ...rest, forms: [...new Set(rest.forms)], accept: rest.accept ?? false };
 

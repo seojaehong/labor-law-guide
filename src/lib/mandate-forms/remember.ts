@@ -16,7 +16,9 @@ export function toRemember(agency: unknown): Partial<Party> {
     if (typeof value !== 'string') return {};
     if (key === 'mgmtNo' || key === 'bizNo') {
       if (!allowedNumber(value, key === 'mgmtNo' ? 11 : 10)) continue;
-    } else if (key === 'corpNo' ? personalCorpNo(value) : hasIdentifier(value)) continue;
+    } else if (key === 'corpNo') {
+      if (personalCorpNo(value) || value.normalize('NFKC').replace(/\D/g, '').length > 13) continue;
+    } else if (hasIdentifier(value)) continue;
     result[key] = value;
   }
   if (agency.mgmtNoBy !== undefined) {

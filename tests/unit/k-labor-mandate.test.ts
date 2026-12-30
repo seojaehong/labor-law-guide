@@ -218,9 +218,8 @@ it('거절할 때 값을 되풀이하지 않고 아무것도 쓰지 않는다', 
 
 it('법인등록번호가 개인 식별번호와 구별되지 않으면 번호 파일 생성 및 PDF 출력 전에 거절한다', async () => {
   const data = fixture();
-  const synthetic = '900101-1234568';
-  for (const role of ['agency', 'client'] as const) {
-    save('in.json', { ...data, [role]: { ...data[role], corpNo: synthetic } });
+  for (const synthetic of ['900101-1234568', '900101–1234568']) for (const forms of [data.forms, ['NHIS_EDI_6_MANDATE']]) for (const role of ['agency', 'client'] as const) {
+    save('in.json', { ...data, forms, [role]: { ...data[role], corpNo: synthetic } });
     const reply = await run();
     expect(reply.ok).toBe(false);
     expect(reply.problems?.join(' ')).toContain('주민등록번호로 보이는 번호');
@@ -229,6 +228,13 @@ it('법인등록번호가 개인 식별번호와 구별되지 않으면 번호 �
     expect(written()).toEqual([]);
   }
 });
+
+it('신청하지 않은 공단의 칸에 잘못 적은 번호는 번호 파일에 옮기지 않는다', async () => {
+  const data = fixture();
+  save('in.json', { ...data, forms: ['NHIS_EDI_6_MANDATE'], agency: { ...data.agency, bizNo: '900101-1234568', mgmtNoBy: { COMWEL_43_ENTRUST: '900101-1234568' } } });
+  expect((await run()).needUserInput).toBeTruthy();
+  expect(fs.readFileSync(path.join(dir, 'birth.json'), 'utf8')).not.toMatch(/900101|1234568/);
+}, 30000);
 
 it('비모호한 법인번호 또는 빈 법인번호는 정상 PDF 생성으로 이어진다', async () => {
   const data = fixture();
