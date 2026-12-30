@@ -232,6 +232,11 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         const url = new URL(r.url());
         if (url.protocol === 'blob:' || url.protocol === 'data:' || isAnalyticsBatch(url.href)) return;
         if (url.origin !== new URL(BASE).origin || url.pathname.startsWith('/api/') || r.method() !== 'GET') {
+          // 방문 통계가 이따금 덧붙이는 신호. 입력한 값이 하나라도 실리면 그대로 걸린다
+          const signal = /^https:\/\/(stats\.g\.doubleclick\.net\/g\/collect|www\.google\.[a-z.]+\/ads\/ga-audiences)$/.test(url.origin + url.pathname);
+          let sent = url.href + (r.postData() ?? '');
+          try { sent = decodeURIComponent(sent); } catch { /* 원문으로 본다 */ }
+          if (signal && !/달빛|별빛|가나솔|다라봄|0008142673|0009234581|920814|031126|data:image/.test(sent)) return;
           nonStatic.push(`${r.method()}:${url.origin}${url.pathname}`);
         }
       });

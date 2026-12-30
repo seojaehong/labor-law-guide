@@ -145,7 +145,7 @@ export function registerMandate(server) {
         '사업장이 4대보험 업무를 노무법인·세무사 같은 대행기관에 맡길 때 공단에 내는 서류를 공단 원본 서식 위에 채워 서류마다 PDF 한 파일로 만든다.',
         'COMWEL_43_ENTRUST = 근로복지공단 보험사무대행기관 사무위탁서(별지 제43호), NHIS_EDI_6_MANDATE = 건강보험 EDI 업무대행 위임장(별지 제6호), NPS_EDI_4_AGENCY = 국민연금 웹 EDI 업무대행 신청서(별지 제4호).',
         '값은 inputFile(JSON)로 받는다: {forms:[서류 id], agency:{mgmtNo,name,addr,owner,bizNo,tel?,corpNo?}, client:{같은 칸}, insurances:{ei:고용,ia:산재}, workers?, bizType?, startDate?, signDate, nhisBranch?, npsBranch?, accept?(대행기관 승낙란까지 채울지), stamps?:{client:PNG 경로,agency:PNG 경로}}. insurances 의 두 칸과 accept 만 true/false 이고 나머지는 근로자 수까지 모두 따옴표로 감싼 문자열이다. bizNo(사업자등록번호)는 건강보험이면 사업장, 국민연금이면 양쪽 모두 필요하다. 날짜는 YYYY-MM-DD, mgmtNo 는 사업장관리번호 11자리이고 공단마다 다르면 agency·client 안에 mgmtNoBy:{서류 id:번호} 를 더한다. forms·agency·client·insurances·signDate 는 꼭 있어야 한다. 도장과 birthFile 의 상대 경로는 inputFile 폴더 기준이다.',
-        '법인등록번호 칸에 주민등록번호로 보이는 번호가 있으면 만들지 않는다. 법인이 아니면 칸을 뺀다.',
+        '국민연금 신청서의 법인등록번호 칸에 주민등록번호로 보이는 번호가 있으면 만들지 않는다. 법인이 아니면 칸을 뺀다.',
         '관리번호·주소를 모르면 지어내지 말고 사용자에게 묻는다. 도장은 명의자가 동의한 그림만 쓰고, 없으면 stamps 를 빼서 서명란을 비운다.',
         '건강보험·국민연금 서류에 필요한 대표자 주민등록번호 앞부분(뒤 첫 1자리까지)은 대화로 받지 않는다. birthFile 이 없으면 적을 빈 파일을 만들고 이름을 알려 주니, 사용자가 그 파일에 직접 적게 하고 파일 내용을 읽지 않는다. 이 파일은 사업장마다 따로 쓴다.',
       ].join(' '),

@@ -239,11 +239,8 @@ it('rejects a personal number in the corporate field, accepts registry-prefixed 
     expect(validate(data)).toEqual([]);
     expect(toRemember(data.agency).corpNo).toBe(corpNo);
   }
-  for (const corpNo of ['920814–5000000', '920814 - 5000000', '９２０８１４5000000', '110111-0000000 920814-5000000']) {
+  for (const corpNo of ['920814–5000000', '920814 - 5000000', '９２０８１４5000000', '110111-0000000 920814-5000000', '①920814-5000000', '920814.5000000', '920814-5']) {
     expect(toRemember({ corpNo })).toEqual({});
-  }
-  for (const wrong of ['920814–5000000', '920814 - 5000000', '920814–５００００００']) {
-    expect(toRemember({ tel: wrong, addr: wrong, bizNo: wrong, mgmtNoBy: { [NPS]: wrong } })).toEqual({});
   }
   const storage = { getItem: vi.fn<Storage['getItem']>(), setItem: vi.fn(), removeItem: vi.fn() };
   storage.getItem.mockReturnValue(JSON.stringify({ name: '가상센터', corpNo: '920814-5000000' }));

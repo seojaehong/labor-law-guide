@@ -4,7 +4,7 @@ export const STORAGE = 'mandate-forms.agency';
 const keys = ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner'] as const;
 
 function allowedNumber(value: string, length: number) {
-  return !hasIdentifier(value) && value.normalize('NFKC').replace(/\D/g, '').length <= length;
+  return !hasIdentifier(value) && value.replace(/\D/g, '').length <= length;
 }
 
 export function toRemember(agency: unknown): Partial<Party> {
@@ -17,7 +17,8 @@ export function toRemember(agency: unknown): Partial<Party> {
     if (key === 'mgmtNo' || key === 'bizNo') {
       if (!allowedNumber(value, key === 'mgmtNo' ? 11 : 10)) continue;
     } else if (key === 'corpNo') {
-      if (personalCorpNo(value) || value.normalize('NFKC').replace(/\D/g, '').length > 13) continue;
+      // 서류에 찍을 수 있는 13자리만 남긴다
+      if (value && (!/^\d{13}$/.test(value.replace(/[\s-]/g, '')) || personalCorpNo(value))) continue;
     } else if (hasIdentifier(value)) continue;
     result[key] = value;
   }
