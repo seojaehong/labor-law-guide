@@ -27,6 +27,8 @@ it.each([
 it('미리보기 수집기·주소 확인·운영 밖은 넘기기만 하고 세지 않는다', async () => {
   for (const agent of ['facebookexternalhit/1.1; kakaotalk-scrap/1.0', 'Googlebot/2.1', 'Yeti/1.1']) expect((await call('b', agent)).status).toBe(302);
   expect((await call('b', undefined, HEAD)).status).toBe(302);
+  const early = new Request('https://yellowenvelope.kr/go/b', { headers: { 'user-agent': 'Mozilla/5.0', 'sec-purpose': 'prefetch;prerender' } });
+  expect((await GET(early, { params: Promise.resolve({ key: 'b' }) })).status).toBe(302);
   vi.stubEnv('VERCEL_ENV', 'preview');
   expect((await call('b')).status).toBe(302);
   expect(io.record).not.toHaveBeenCalled();

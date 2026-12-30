@@ -18,13 +18,15 @@ async function move({ params }: Context, count: (key: string) => void) {
   const target = targets.get(key);
   if (!target) return new Response(null, { status: 404 });
   count(key);
-  return new Response(null, { status: 302, headers: { location: target, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  return new Response(null, { status: 302, headers: { location: target, 'cache-control': 'no-store' } });
 }
 
 export async function GET(req: Request, context: Context) {
   return move(context, (key) => {
     // 미리보기 배포와 로컬 시험이 숫자에 섞이지 않게 운영에서만 센다
     if (process.env.VERCEL_ENV !== 'production' || robot.test(req.headers.get('user-agent') ?? '')) return;
+    // 누르기 전에 브라우저가 미리 읽어 두는 요청
+    if (/prefetch|prerender/i.test(req.headers.get('sec-purpose') ?? req.headers.get('purpose') ?? '')) return;
     after(() => recordBrowserUsage(`go-${key}`));
   });
 }
