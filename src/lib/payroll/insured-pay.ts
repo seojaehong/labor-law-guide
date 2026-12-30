@@ -82,7 +82,7 @@ export function healthMonthsInYear(hireDate: string, lossDate: string, year: num
 
 interface MonthRow { pay: number; nonTaxable: number }
 
-async function readLedger(l: PayLedger, cfg: PayLedgerConfig, limits: Limits, warnings: Warning[], alias: Record<string, string>): Promise<Map<string, MonthRow> | null> {
+async function readLedger(l: PayLedger, cfg: PayLedgerConfig, limits: Limits, warnings: Warning[], alias: Record<string, string>): Promise<Map<string, MonthRow | null> | null> {
   const sheet = l.sheet ?? cfg.sheet;
   const r = await extractXlsxRows(l.bytes, { sheet, headerRow: cfg.headerRow, maxRows: 100_000 }, limits);
   if (!r.ok) {
@@ -101,16 +101,23 @@ async function readLedger(l: PayLedger, cfg: PayLedgerConfig, limits: Limits, wa
   const nt = norm(f.nonTaxable);
   const ntHeaders = r.headers.filter((h) => nt.has(normHeader(h)));
   const totals = norm(cfg.totalLabels ?? DEFAULT_TOTAL_LABELS);
-  const out = new Map<string, MonthRow>();
+  const out = new Map<string, MonthRow | null>();
   for (const row of r.rows as ExtractedRow[]) {
     const raw = String(row.cells[nameH]?.raw ?? '').trim();
     if (!raw || totals.has(normHeader(raw))) continue;
     const name = Object.hasOwn(alias, raw) ? String(alias[raw]) : raw;
-    const pay = num(row.cells[payH]?.raw) ?? 0;
+    const pay = num(row.cells[payH]?.raw);
     const nonTaxable = ntHeaders.reduce((a, h) => a + (num(row.cells[h]?.raw) ?? 0), 0);
-    const had = out.get(name);
-    if (had) warnings.push({ code: 'LEDGER_DUP_NAME', message: `${l.period}: ${name} 줄이 둘 이상이라 더했습니다.` });
-    out.set(name, { pay: (had?.pay ?? 0) + pay, nonTaxable: (had?.nonTaxable ?? 0) + nonTaxable });
+    // 이름만으로는 동일인 분할 지급인지 동명이인인지 확정할 수 없다.
+    if (out.has(name)) {
+      warnings.push({ code: 'LEDGER_DUP_NAME', message: `${l.period}: 같은 이름 또는 별칭으로 합쳐진 줄이 둘 이상입니다. 대상자를 구분한 대장을 확인해 주세요.` });
+      out.set(name, null);
+    } else if (pay === null) {
+      warnings.push({ code: 'LEDGER_PAY_MISSING', message: `${l.period}: 지급 합계가 비어 있거나 숫자가 아닙니다. 실제 0원이라면 0을 명시해 주세요.` });
+      out.set(name, null);
+    } else {
+      out.set(name, { pay, nonTaxable });
+    }
   }
   return out;
 }
@@ -122,17 +129,26 @@ export async function sumInsuredPay(
   people: { name: string; hireDate: string | null; lossDate: string }[],
   opts: { aliasMap?: Record<string, string> } = {},
   limits: Limits = DEFAULT_LIMITS,
-): Promise<{ totals: Record<string, InsuredPayTotals>; warnings: Warning[]; basis: string }> {
+): Promise<{ totals: Record<string, InsuredPayTotals>; warnings: Warning[]; basis: string; hasAmbiguousRows: boolean }> {
   const warnings: Warning[] = [];
-  const byPeriod = new Map<string, Map<string, MonthRow>>();
+  const byPeriod = new Map<string, Map<string, MonthRow | null>>();
   for (const l of ledgers) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(l.period)) { warnings.push({ code: 'LEDGER_PERIOD', message: `임금대장 귀속 달이 YYYY-MM 이 아닙니다: ${l.period}` }); continue; }
     if (byPeriod.has(l.period)) warnings.push({ code: 'LEDGER_DUP_PERIOD', message: `${l.period} 임금대장이 둘 이상이라 뒤의 것을 씁니다.` });
     const m = await readLedger(l, cfg, limits, warnings, opts.aliasMap ?? {});
     if (m) byPeriod.set(l.period, m);
   }
-  const totals: Record<string, InsuredPayTotals> = {};
+  const totals: Record<string, InsuredPayTotals> = Object.create(null);
+  let hasAmbiguousRows = false;
+  const counts = new Map<string, number>();
+  for (const p of people) counts.set(p.name, (counts.get(p.name) ?? 0) + 1);
   for (const p of people) {
+    if ((counts.get(p.name) ?? 0) > 1) {
+      if (!Object.hasOwn(totals, p.name)) warnings.push({ code: 'AMBIGUOUS_PERSON', message: '동명이인 대상자의 보수총액은 이름만으로 구분할 수 없어 합산하지 않았습니다.' });
+      hasAmbiguousRows = true;
+      totals[p.name] = { months: [], missingPeriods: [] };
+      continue;
+    }
     const year = Number(p.lossDate.slice(0, 4));
     const lastMonth = ym(prevDay(p.lossDate));
     const firstMonth = p.hireDate ? ym(p.hireDate) : `${year - 1}-01`;
@@ -155,7 +171,8 @@ export async function sumInsuredPay(
         // 입사일이 확인된 재직기간에는 행 누락을 0원으로 가정하지 않는다.
         // 실제 0원인 달은 합계가 0인 대상자 행으로 확인할 수 있다.
         if (!row) {
-          if (p.hireDate) {
+          if (m.has(p.name)) hasAmbiguousRows = true;
+          if (p.hireDate || m.has(p.name)) {
             missing++; t.missingPeriods.push(per);
             warnings.push({ code: 'LEDGER_PERSON_MISSING', message: `${p.name}: ${per} 임금대장에서 대상자 행을 찾지 못했습니다(실제 0원인지 누락인지 확인해 주세요).` });
           }
@@ -181,9 +198,9 @@ export async function sumInsuredPay(
   const f = { ...DEFAULT_PAY_LEDGER_FIELDS, ...(cfg.fields ?? {}) };
   const basis = [
     `보수 = 「${f.pay.join('·')}」 칸 − 「${f.nonTaxable.join('·')}」 칸(맞는 비과세 칸은 모두 뺌). 건강·고용·산재 모두 근로소득에서 비과세를 뺀 금액을 보수로 보는 같은 기준.`,
-    '귀속 달 기준으로 더함(지급일이 아니라 임금대장의 귀속 달). 근무기간 중 대장 누락 또는 확인된 재직자의 행 누락이 있으면 그해 합계를 비움.',
+    '귀속 달 기준으로 더함(지급일이 아니라 임금대장의 귀속 달). 근무기간 중 대장·행 누락, 이름·별칭 중복 또는 지급 합계 누락이 있으면 그해 합계를 비움.',
     `보수총액 = 그해 근무기간 보수 전부(건강·고용·산재 같음)${(cfg.healthExcludeHireMonth ?? false) ? '. 다만 설정에 따라 건강보험은 1일이 아닌 입사 달 보수를 뺌' : '. 1일이 아닌 입사 달도 보수는 넣고, 그달은 보험료만 붙지 않음'}.`,
     '건강보험 근무개월수 = 보험료가 붙는 달 — 1일 취득은 그달부터, 아니면 다음 달부터 상실일 전날이 속한 달까지(국민건강보험법 제69조 제2항).',
   ].join(' ');
-  return { totals, warnings, basis };
+  return { totals, warnings, basis, hasAmbiguousRows };
 }

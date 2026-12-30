@@ -184,6 +184,18 @@ export async function makeInsuranceReport(
   const acq = opts.kind === 'acquisition';
   const wanted = opts.names?.length ? new Set(opts.names.map((n) => n.trim())) : null;
   const picked = got.people.filter((p) => (wanted ? wanted.has(p.name) : inPeriod(acq ? p.hireDate : p.leaveDate, opts.period)));
+  // 이름 선택·수동 총액·월별 합산 모두 이름 키를 사용한다.
+  // 퇴사 대상 밖의 동명이인까지 확인해야 다른 사람의 보수를 가져오지 않는다.
+  const nameCounts = new Map<string, number>();
+  for (const p of got.people) nameCounts.set(p.name, (nameCounts.get(p.name) ?? 0) + 1);
+  if (picked.some(p => (nameCounts.get(p.name) ?? 0) > 1)) {
+    return { ok: false, code: 'AMBIGUOUS_PERSON', message: '인사 대장에 동명이인이 있습니다. 이름 기준 선택·보수 합산을 중단했습니다. 이름을 바꾸거나 같은 합계를 두 사람에게 쓰지 말고, 인사·임금대장에서 각 사람을 별도로 확인하여 신고서에 직접 작성해 주세요.', warnings };
+  }
+  if (!acq && opts.ledgers?.length && Object.entries(opts.site?.aliasMap ?? {}).some(([from, to]) =>
+    from !== to && nameCounts.has(from) && picked.some(p => p.name === to))) {
+    return { ok: false, code: 'AMBIGUOUS_PERSON', message: '별칭이 인사 대장의 다른 대상자 이름과 충돌합니다. 별칭 설정을 확인해 주세요.', warnings };
+  }
+  const manualTotal = (name: string) => opts.totals && Object.hasOwn(opts.totals, name) ? opts.totals[name] : undefined;
   if (wanted) for (const n of wanted) if (!got.people.some((p) => p.name === n)) warnings.push({ code: 'NAME_NOT_FOUND', message: `${n}: 인사 대장에 없습니다.` });
 
   const needs: string[] = [];
@@ -192,15 +204,20 @@ export async function makeInsuranceReport(
   const cells: { col: string; value: string | number | null }[][] = [];
   const missingCfg = new Set<string>();
   const lossOf = (leaveDate: string) => ((cfg.leaveDateMeans ?? 'lastWorkDay') === 'lastWorkDay' ? addDaysIso(leaveDate, 1) : leaveDate);
-  let ledgerTotals: Record<string, InsuredPayTotals> = {};
+  let ledgerTotals: Record<string, InsuredPayTotals> = Object.create(null);
   let payTotals: { basis: string; byName: Record<string, InsuredPayTotals & { source: 'ledger' | 'given' }> } | undefined;
   if (!acq && opts.ledgers?.length) {
     if (!opts.ledgerConfig) return { ok: false, code: 'INVALID_ARGS', message: '임금대장(ledgers)을 주면 ledgerConfig(sheet·headerRow)도 있어야 합니다.', warnings };
-    const people = picked.filter((p) => p.leaveDate && !opts.totals?.[p.name]).map((p) => ({ name: p.name, hireDate: p.hireDate, lossDate: lossOf(p.leaveDate!) }));
+    const people = picked.filter((p) => p.leaveDate && !manualTotal(p.name)).map((p) => ({ name: p.name, hireDate: p.hireDate, lossDate: lossOf(p.leaveDate!) }));
     const s = await sumInsuredPay(opts.ledgers, opts.ledgerConfig, people, { aliasMap: opts.site?.aliasMap }, limits);
     warnings.push(...s.warnings);
+    // 이름 중복·별칭 충돌/누락금액은 수동 확인 전 파일을 생성하지 않는다.
+    // 단순 미제공 월과 달리 원본 행은 있으나 귀속 또는 금액이 불확실한 상태.
+    if (s.hasAmbiguousRows) {
+      return { ok: false, code: 'AMBIGUOUS_LEDGER', message: '임금대장에 이름 중복 또는 지급 합계 누락이 있어 보수총액을 확정하지 못했습니다. 대장을 정리한 뒤 다시 실행해 주세요.', warnings };
+    }
     ledgerTotals = s.totals;
-    payTotals = { basis: s.basis, byName: {} };
+    payTotals = { basis: s.basis, byName: Object.create(null) };
     for (const [n, t] of Object.entries(s.totals)) payTotals.byName[n] = { ...t, source: 'ledger' };
   }
   const cfgVal = (k: keyof NonNullable<SiteConfig['reports']>, label: string) => {
@@ -258,7 +275,7 @@ export async function makeInsuranceReport(
       const pension = !(hiredAge !== null && hiredAge >= 60) && !(lossAge !== null && lossAge > 60);
       if (!pension) notes.push('국민연금은 60세 도달·60세 이후 입사로 취득이 없거나 이미 상실했다고 보아 연금 칸을 비웠습니다.');
       if (lossAge === 60) notes.push('상실일 즈음 만 60세 — 국민연금 60세 도달 상실과 겹치는지 확인해 주세요.');
-      const given = opts.totals?.[p.name];
+      const given = manualTotal(p.name);
       const fromLedger = ledgerTotals[p.name];
       const t: PayTotals | undefined = given ?? fromLedger;
       if (given && payTotals) payTotals.byName[p.name] = { ...given, months: [], missingPeriods: [], source: 'given' };

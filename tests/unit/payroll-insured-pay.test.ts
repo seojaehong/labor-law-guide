@@ -179,3 +179,68 @@ describe('도구 — 임금대장 base64 를 받아 채운다', () => {
     expect(j.needs.join()).toMatch(/전년도/);
   });
 });
+
+// Synthetic duplicate-name roster and payroll: no real data.
+async function duplicateRoster(secondLeave: string | null = '2026-11-20') {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('직원현황');
+  ws.addRow(['이름', '주민번호', '입사일', '퇴사일', '월급', '4대보험']);
+  ws.addRow(['가상동명', '0001013000001', '2026-10-01', '2026-11-15', 2_000_000, '유']);
+  ws.addRow(['가상동명', '0001023000002', '2026-11-01', secondLeave, 3_000_000, '유']);
+  return toBytes(wb);
+}
+async function collisionLedger(period: string, rows: [string, number | null][]): Promise<PayLedger> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('급여대장');
+  ws.addRow(['이름', '지급합계', '식대', '차량유지비']);
+  rows.forEach(([name, pay]) => ws.addRow([name, pay, 0, 0]));
+  return { period, bytes: await toBytes(wb) };
+}
+describe('동명이인과 금액 누락 — 신고서 생성 경계', () => {
+  it('동명이인 2명의 자동 합산·이름 선택·수동 합계 모두 신고서 생성을 보류한다', async () => {
+    const ls = [await collisionLedger('2026-10', [['가상동명', 2_000_000]]), await collisionLedger('2026-11', [['가상동명', 3_000_000]])];
+    for (const extra of [{}, { names: ['가상동명'] }, { totals: { 가상동명: { thisYear: 2_000_000 } } }]) {
+      const r = await makeInsuranceReport(await duplicateRoster(), null, { sheet: '직원현황', headerRow: 1 }, {
+        kind: 'loss', period: '2026-11', ledgers: ls, ledgerConfig: LEDGER, ...extra,
+      });
+      expect(r).toMatchObject({ ok: false, code: 'AMBIGUOUS_PERSON' });
+      expect(r).not.toHaveProperty('bytes');
+      expect(JSON.stringify(r)).not.toMatch(/0001013000001|0001023000002/);
+    }
+    const active = await makeInsuranceReport(await duplicateRoster(null), null, { sheet: '직원현황', headerRow: 1 }, { kind: 'loss', period: '2026-11' });
+    expect(active).toMatchObject({ ok: false, code: 'AMBIGUOUS_PERSON' });
+  });
+  it('같은 달 이름 중복/별칭 충돌을 합치지 않고 해당연도 합계 보류', async () => {
+    const people = [{ name: '가상동명', hireDate: '2026-11-01', lossDate: '2026-11-21' }];
+    for (const [rows, aliasMap] of [
+      [[['가상동명', 2_000_000], ['가상동명', 3_000_000]], {}],
+      [[['가상동명', 2_000_000], ['가상별칭', 3_000_000]], { 가상별칭: '가상동명' }],
+    ] as [[string, number][], Record<string, string>][]) {
+      const s = await sumInsuredPay([await collisionLedger('2026-11', rows)], LEDGER, people, { aliasMap });
+      expect(s.totals['가상동명'].thisYear).toBeUndefined();
+      expect(s.warnings.map(w => w.code)).toContain('LEDGER_DUP_NAME');
+    }
+  });
+  it('지급합계 빈칸과 0원을 구분한다', async () => {
+    for (const pay of [null, 0]) {
+      const s = await sumInsuredPay([await collisionLedger('2026-11', [['가상동명', pay]])], LEDGER, [{ name: '가상동명', hireDate: '2026-11-01', lossDate: '2026-11-21' }]);
+      expect(s.totals['가상동명'].thisYear).toBe(pay === null ? undefined : 0);
+    }
+  });
+  it('MCP 도구도 동명이인·충돌 대장에서 결과 파일을 내지 않는다', async () => {
+    const tools = new Map<string, (a: Record<string, unknown>) => Promise<{ content: { text: string }[] }>>();
+    registerPayroll({ registerTool: (n: string, _c: unknown, h: never) => tools.set(n, h) });
+    const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
+    const invoke = async (ro: Uint8Array, ls: PayLedger[]) => JSON.parse((await tools.get('make_insurance_report_xlsx_bytes')!({
+      rosterBase64: b64(ro), kind: 'loss', period: '2026-11', roster: { sheet: '직원현황', headerRow: 1 },
+      ledger: LEDGER, ledgers: ls.map(l => ({ period: l.period, base64: b64(l.bytes) })),
+    })).content[0].text);
+    const collision = await invoke(await duplicateRoster(), []);
+    expect(collision).toMatchObject({ ok: false, code: 'AMBIGUOUS_PERSON' });
+    expect(collision).not.toHaveProperty('base64');
+    const duplicate = await invoke(await roster(), [await collisionLedger('2026-11', [['퇴사2', 2_000_000], ['퇴사2', 3_000_000]])]);
+    expect(duplicate).toMatchObject({ ok: false, code: 'AMBIGUOUS_LEDGER' });
+    expect(duplicate).not.toHaveProperty('base64');
+  });
+
+});
