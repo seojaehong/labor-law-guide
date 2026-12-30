@@ -36,6 +36,21 @@ describe('도구 안내 페이지', () => {
     expect(privacy).toMatch(/돌려받은 엑셀 파일에는[^<.]*원본 셀 값이 그대로 남습니다/);
   });
 
+  it('공개 원격 및 법제처 전송 경계를 설명하고 비저장 단정을 하지 않는다', () => {
+    const html = read('k-labor');
+    const doc = readFileSync(join(process.cwd(), 'tools/k-labor/README.md'), 'utf8');
+    expect(html).not.toMatch(/저장하지 않습니다|일의 무늬는 입력값을 저장하거나 모으지 않습니다/);
+    expect(doc).not.toContain('입력은 서버로 전송되지만 저장하지 않습니다');
+    for (const source of [html, doc]) {
+      expect(source).toContain('고객 문서·개인정보');
+      expect(source).toContain('64 KiB');
+      expect(source).toContain('45 KiB');
+      expect(source).toContain('5 MiB');
+      expect(source).toContain('법제처 API');
+      expect(source).toContain('일반화한 법률 쟁점만');
+    }
+  });
+
   it('연결 방법 첫 문단에서 설치판 경로와 원격 문서 입출력을 구분한다', () => {
     const intro = /id="ways-h"[^<]*<\/h2><p>([^<]*)/.exec(read('k-labor'))?.[1];
     expect(intro).toMatch(/설치판.*파일 경로/);
@@ -108,6 +123,13 @@ describe('도구 안내 페이지', () => {
     const dd = [...read('k-labor').matchAll(/<dd>(\d+)개 —/g)].map((m) => Number(m[1]));
     expect([...said, ...dd].length).toBeGreaterThanOrEqual(3);
     for (const n of [...said, ...dd]) expect(n).toBe(release.remote.length);
+  });
+
+  it('레지스트리 소스의 그룹 선택 안내에 게시된 모든 묶음이 있다', () => {
+    const server = JSON.parse(readFileSync(join(process.cwd(), 'tools/k-labor/server.json'), 'utf8'));
+    const desc = server.packages[0].environmentVariables.find((v: { name: string }) => v.name === 'LLG_MCP_GROUPS').description;
+    const groups = desc.match(/쉼표 구분: (.*?)\)/)?.[1].split(', ');
+    expect(groups).toEqual(Object.keys(release.groups));
   });
 
   it('k-labor 「묶음 이름」 안내에 모든 묶음이 있다', () => {
