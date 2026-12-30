@@ -243,9 +243,13 @@ it('rejects a personal number in the corporate field, accepts registry-prefixed 
     expect(toRemember({ corpNo })).toEqual({});
   }
   const storage = { getItem: vi.fn<Storage['getItem']>(), setItem: vi.fn(), removeItem: vi.fn() };
-  storage.getItem.mockReturnValue(JSON.stringify({ name: '가상센터', corpNo: '920814-5000000' }));
-  expect(readRemembered(storage)).toBeNull();
-  expect(storage.removeItem).toHaveBeenCalledWith('mandate-forms.agency');
+  for (const corpNo of ['920814-5000000', '110111', '123']) {
+    storage.getItem.mockReturnValue(JSON.stringify({ name: '가상센터', mgmtNo: '00081426730', corpNo }));
+    expect(readRemembered(storage)).toEqual({ name: '가상센터', mgmtNo: '00081426730' });
+    expect(storage.setItem).toHaveBeenLastCalledWith('mandate-forms.agency', JSON.stringify({ mgmtNo: '00081426730', name: '가상센터' }));
+  }
+  expect(storage.setItem).toHaveBeenCalledTimes(3);
+  expect(storage.removeItem).not.toHaveBeenCalled();
 });
 
 it('only invalidates for an agency stamp on pension or accepted entrustment and snapshots the filename', () => {
