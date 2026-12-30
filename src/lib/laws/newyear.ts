@@ -1,9 +1,10 @@
 import type { NewYearEdition, NewYearGuideSource, NewYearItem } from '@/content/laws-newyear';
 import { rateOn, staleRateKeys } from '@/content/rates';
-import { citation, headlineOf, type LawEvent, type LawIndex } from './format';
+import { citation, headlineOf, todayKST, type LawEvent, type LawIndex } from './format';
 
-export const newYearDescription = (year: number) =>
-  `${year}년에 시행되는 노동관계법령 개정 가운데 회사가 미리 챙길 것을 골랐습니다.`;
+/** 261230 마케팅 — 그해 1월 1일(한국 시간)부터는 「미리」를 뺀다. today 는 todayKST() 모양(YYYYMMDD) */
+export const newYearDescription = (year: number, today: string = todayKST()) =>
+  `${year}년에 시행되는 노동관계법령 개정 가운데 회사가 ${today < `${year}0101` ? '미리 ' : ''}챙길 것을 골랐습니다.`;
 
 /** 근거는 카드의 이벤트이거나, 그해 1월 1일 전에 이미 시행된 이벤트여야 한다 */
 function formatBasis(item: NewYearItem, year: number, resolve: (id: string) => LawEvent): string {
