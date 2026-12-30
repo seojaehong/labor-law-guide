@@ -1,0 +1,94 @@
+import { FIELD, FUND, PROBLEM, UI } from '../../app/tools/mandate-forms/copy';
+import { normalizeBizNo } from '../workplace-lookup';
+
+export const FORM_IDS = ['COMWEL_43_ENTRUST', 'NHIS_EDI_6_MANDATE', 'NPS_EDI_4_AGENCY'] as const;
+export type FormId = typeof FORM_IDS[number];
+export const [COMWEL, NHIS, NPS] = FORM_IDS;
+
+export interface Party {
+  mgmtNo: string;
+  mgmtNoBy?: Partial<Record<FormId, string>>;
+  name: string;
+  addr: string;
+  tel?: string;
+  bizNo?: string;
+  corpNo?: string;
+  owner: string;
+  birth7: string;
+}
+
+export interface MandateInput {
+  forms: FormId[];
+  agency: Party;
+  client: Party;
+  workers?: string;
+  bizType?: string;
+  insurances: { ei: boolean; ia: boolean };
+  startDate?: string;
+  signDate: string;
+  nhisBranch?: string;
+  npsBranch?: string;
+  accept: boolean;
+  stamps?: { client?: Uint8Array; agency?: Uint8Array };
+}
+
+export function management(party: Party, id: FormId): string {
+  const number = party.mgmtNoBy?.[id]?.trim() || party.mgmtNo || '';
+  return number.replace(/[\s-]/g, '');
+}
+
+export function birthDotted(birth7: string): string {
+  const parts = /^(\d{2})(\d{2})(\d{2})-?(\d)$/.exec(birth7?.trim());
+  if (!parts) return '';
+  const [, year, month, day, code] = parts;
+  const century = '90'.includes(code) ? 18 : '3478'.includes(code) ? 20 : 19;
+  return `${century}${year}.${month}.${day}`;
+}
+
+export function branchStem(name?: string): string {
+  return (name ?? '').trim().replace(/지사장?$/, '').trim();
+}
+
+// Birth dates may precede 1900, unlike NHIS filing dates.
+function realDate(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000')) return false;
+  const parsed = new Date(date + 'T00:00:00Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
+export function validate(input: MandateInput): string[] {
+  if (!input.forms?.length || input.forms.some(id => !FORM_IDS.includes(id))) return [PROBLEM.forms];
+  const problems: string[] = [];
+  const entrust = input.forms.includes(COMWEL);
+  const pension = input.forms.includes(NPS);
+  const edi = pension || input.forms.includes(NHIS);
+  for (const role of ['agency', 'client'] as const) {
+    const party = input[role];
+    const client = role === 'client';
+    const label = UI[role];
+    const issue = (message: string) => problems.push(`${label} · ${message}`);
+    if (!party?.name?.trim()) issue(`${client ? FIELD.name : FIELD.agencyName} ${PROBLEM.required}`);
+    if (client || edi || (entrust && input.accept)) {
+      if (!party?.addr?.trim()) issue(`${FIELD.addr} ${PROBLEM.required}`);
+      if (!party?.owner?.trim()) issue(`${FIELD.owner} ${PROBLEM.required}`);
+    }
+    for (const id of input.forms) {
+      if (!client && id === COMWEL) continue;
+      if (!party || !/^\d{11}$/.test(management(party, id))) issue(`${FUND[id]} ${PROBLEM.mgmtNo}`);
+    }
+    if (edi) {
+      const birth = birthDotted(party?.birth7);
+      if (!birth) issue(PROBLEM.birth);
+      else if (!realDate(birth.replaceAll('.', '-'))) issue(PROBLEM.birthDate);
+      if ((client || pension) && !normalizeBizNo(party?.bizNo ?? '')) issue(PROBLEM.bizNo);
+    }
+    if (pension && party?.corpNo?.trim() && !/^\d{13}$/.test(party.corpNo.replace(/[\s-]/g, ''))) issue(PROBLEM.corpNo);
+  }
+  if (entrust) {
+    if (!input.insurances?.ei && !input.insurances?.ia) problems.push(PROBLEM.insurance);
+    if (input.workers && !/^\d+$/.test(input.workers)) problems.push(PROBLEM.workers);
+    if (input.startDate && !realDate(input.startDate)) problems.push(PROBLEM.startDate);
+  }
+  if (!realDate(input.signDate)) problems.push(PROBLEM.signDate);
+  return problems;
+}

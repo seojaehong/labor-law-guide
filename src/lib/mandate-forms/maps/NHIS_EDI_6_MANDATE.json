@@ -1,0 +1,269 @@
+{
+ "form_id": "NHIS_EDI_6_MANDATE",
+ "source_file": "NHIS_EDI_6_MANDATE.pdf",
+ "source_sha256": "e6b7a39e6939282d8a276058e8d8e3a47db43d630cc59b75575205ca6b9df840",
+ "page_size": {
+  "width": 595,
+  "height": 841
+ },
+ "slots": {
+  "agency_mgmt_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관관리번호",
+   "x": 173,
+   "y": 198,
+   "maxWidth": 78,
+   "size": 10
+  },
+  "agency_name": {
+   "kind": "text",
+   "page": 1,
+   "label": "기관명",
+   "x": 322,
+   "y": 198,
+   "maxWidth": 217,
+   "size": 11
+  },
+  "agency_addr": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관소재지",
+   "x": 173,
+   "y": 226,
+   "maxWidth": 246,
+   "size": 10
+  },
+  "agency_tel": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관전화번호",
+   "x": 484,
+   "y": 225,
+   "maxWidth": 51,
+   "size": 8.5
+  },
+  "agency_owner": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관대표자성명",
+   "x": 173,
+   "y": 255,
+   "maxWidth": 54,
+   "size": 11
+  },
+  "agency_birth7": {
+   "kind": "boxes",
+   "page": 1,
+   "label": "대행기관대표자주민등록번호앞부분",
+   "size": 13,
+   "boxes": [
+    {
+     "x0": 316.3,
+     "y0": 238.9,
+     "x1": 337.6,
+     "y1": 262.9
+    },
+    {
+     "x0": 337.6,
+     "y0": 238.9,
+     "x1": 358.9,
+     "y1": 262.9
+    },
+    {
+     "x0": 359,
+     "y0": 238.9,
+     "x1": 380.3,
+     "y1": 262.9
+    },
+    {
+     "x0": 380.3,
+     "y0": 238.9,
+     "x1": 401.6,
+     "y1": 262.9
+    },
+    {
+     "x0": 401.7,
+     "y0": 238.9,
+     "x1": 423,
+     "y1": 262.9
+    },
+    {
+     "x0": 423,
+     "y0": 238.9,
+     "x1": 444.3,
+     "y1": 262.9
+    },
+    {
+     "x0": 458.5,
+     "y0": 238.9,
+     "x1": 479.8,
+     "y1": 262.9
+    }
+   ]
+  },
+  "client_mgmt_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "위임사업장관리번호",
+   "x": 173,
+   "y": 284,
+   "maxWidth": 78,
+   "size": 10
+  },
+  "client_name": {
+   "kind": "text",
+   "page": 1,
+   "label": "사업장명",
+   "x": 322,
+   "y": 284,
+   "maxWidth": 217,
+   "size": 11
+  },
+  "client_addr": {
+   "kind": "text",
+   "page": 1,
+   "label": "위임사업장소재지",
+   "x": 173,
+   "y": 313,
+   "maxWidth": 246,
+   "size": 10
+  },
+  "client_tel": {
+   "kind": "text",
+   "page": 1,
+   "label": "위임사업장전화번호",
+   "x": 484,
+   "y": 312,
+   "maxWidth": 51,
+   "size": 8.5
+  },
+  "client_owner": {
+   "kind": "text",
+   "page": 1,
+   "label": "위임사업장대표자성명",
+   "x": 173,
+   "y": 342,
+   "maxWidth": 54,
+   "size": 11
+  },
+  "client_birth7": {
+   "kind": "boxes",
+   "page": 1,
+   "label": "위임사업장대표자주민등록번호앞부분",
+   "size": 13,
+   "boxes": [
+    {
+     "x0": 316.3,
+     "y0": 325.6,
+     "x1": 337.6,
+     "y1": 349.6
+    },
+    {
+     "x0": 337.6,
+     "y0": 325.6,
+     "x1": 358.9,
+     "y1": 349.6
+    },
+    {
+     "x0": 359,
+     "y0": 325.6,
+     "x1": 380.3,
+     "y1": 349.6
+    },
+    {
+     "x0": 380.3,
+     "y0": 325.6,
+     "x1": 401.6,
+     "y1": 349.6
+    },
+    {
+     "x0": 401.7,
+     "y0": 325.6,
+     "x1": 423,
+     "y1": 349.6
+    },
+    {
+     "x0": 423,
+     "y0": 325.6,
+     "x1": 444.3,
+     "y1": 349.6
+    },
+    {
+     "x0": 458.5,
+     "y0": 325.6,
+     "x1": 479.8,
+     "y1": 349.6
+    }
+   ]
+  },
+  "client_biz_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "사업자등록번호",
+   "x": 173,
+   "y": 371,
+   "maxWidth": 365,
+   "size": 11
+  },
+  "date_y": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성년",
+   "x": 311,
+   "y": 519,
+   "maxWidth": 29,
+   "size": 11
+  },
+  "date_m": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성월",
+   "x": 367,
+   "y": 519,
+   "maxWidth": 16,
+   "size": 11
+  },
+  "date_d": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성일",
+   "x": 410,
+   "y": 519,
+   "maxWidth": 16,
+   "size": 11
+  },
+  "signer": {
+   "kind": "text",
+   "page": 1,
+   "label": "위임자",
+   "x": 329,
+   "y": 545,
+   "maxWidth": 65,
+   "size": 11
+  },
+  "branch": {
+   "kind": "text",
+   "page": 1,
+   "label": "건강보험지사",
+   "x": 329.5,
+   "y": 580,
+   "maxWidth": 58.5,
+   "size": 15,
+   "cover": {
+    "x0": 328,
+    "y0": 565,
+    "x1": 389.2,
+    "y1": 584
+   }
+  }
+ },
+ "stamps": {
+  "client": {
+   "page": 1,
+   "x": 439,
+   "y": 542,
+   "size": 36
+  }
+ }
+}

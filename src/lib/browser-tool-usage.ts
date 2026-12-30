@@ -22,6 +22,7 @@ const toolPaths = {
   'leave-promotion': '/tools/leave/advanced',
   'leave-settlement': '/tools/leave/settlement',
   'leave-usage': '/tools/leave/advanced',
+  'mandate-forms': '/tools/mandate-forms',
   'midyear-settlement': '/tools/midyear-settlement',
   'min-wage': '/tools/min-wage',
   'nhis-report-form': '/tools/nhis-report-form',

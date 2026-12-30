@@ -1,0 +1,298 @@
+{
+ "form_id": "COMWEL_43_ENTRUST",
+ "source_file": "COMWEL_43_ENTRUST.pdf",
+ "source_sha256": "6cd618f5146bbba70ea789ebe1ab823eb68d0753b884b301b0a7f3f1b6ae4018",
+ "page_size": {
+  "width": 595,
+  "height": 841
+ },
+ "slots": {
+  "client_mgmt_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "사업장관리번호",
+   "x": 148,
+   "y": 137,
+   "maxWidth": 82,
+   "size": 10
+  },
+  "client_name": {
+   "kind": "text",
+   "page": 1,
+   "label": "사업장명",
+   "x": 314,
+   "y": 137,
+   "maxWidth": 92,
+   "size": 10
+  },
+  "workers": {
+   "kind": "text",
+   "page": 1,
+   "label": "상시사용근로자수",
+   "x": 487,
+   "y": 137,
+   "maxWidth": 49,
+   "size": 9
+  },
+  "client_addr": {
+   "kind": "text",
+   "page": 1,
+   "label": "소재지",
+   "x": 148,
+   "y": 162,
+   "maxWidth": 257,
+   "size": 9.5
+  },
+  "client_tel": {
+   "kind": "text",
+   "page": 1,
+   "label": "사업장전화번호",
+   "x": 454,
+   "y": 162,
+   "maxWidth": 83,
+   "size": 9
+  },
+  "client_owner": {
+   "kind": "text",
+   "page": 1,
+   "label": "대표자",
+   "x": 148,
+   "y": 185,
+   "maxWidth": 81,
+   "size": 10
+  },
+  "client_owner_tel": {
+   "kind": "text",
+   "page": 1,
+   "label": "대표자전화번호",
+   "x": 314,
+   "y": 185,
+   "maxWidth": 91,
+   "size": 9
+  },
+  "biz_type": {
+   "kind": "text",
+   "page": 1,
+   "label": "사업의종류",
+   "x": 465,
+   "y": 185,
+   "maxWidth": 73,
+   "size": 9
+  },
+  "scope_all": {
+   "kind": "check",
+   "page": 1,
+   "label": "고용보험·산재보험",
+   "x": 74,
+   "y": 230,
+   "size": 9
+  },
+  "start_y": {
+   "kind": "text",
+   "page": 1,
+   "label": "시작년",
+   "x": 384,
+   "y": 360,
+   "maxWidth": 26,
+   "size": 10
+  },
+  "start_m": {
+   "kind": "text",
+   "page": 1,
+   "label": "시작월",
+   "x": 434,
+   "y": 360,
+   "maxWidth": 16,
+   "size": 10
+  },
+  "start_d": {
+   "kind": "text",
+   "page": 1,
+   "label": "시작일",
+   "x": 475,
+   "y": 360,
+   "maxWidth": 16,
+   "size": 10
+  },
+  "entrust_ei": {
+   "kind": "check",
+   "page": 1,
+   "label": "고용보험위탁",
+   "x": 230,
+   "y": 381,
+   "size": 9
+  },
+  "entrust_ia": {
+   "kind": "check",
+   "page": 1,
+   "label": "산재보험위탁",
+   "x": 285,
+   "y": 381,
+   "size": 9
+  },
+  "date_y": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성년",
+   "x": 437,
+   "y": 416,
+   "maxWidth": 24,
+   "size": 9
+  },
+  "date_m": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성월",
+   "x": 478,
+   "y": 416,
+   "maxWidth": 16,
+   "size": 9
+  },
+  "date_d": {
+   "kind": "text",
+   "page": 1,
+   "label": "작성일",
+   "x": 510,
+   "y": 416,
+   "maxWidth": 16,
+   "size": 9
+  },
+  "sign_addr": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업주주소",
+   "x": 326,
+   "y": 430,
+   "maxWidth": 163,
+   "size": 9
+  },
+  "sign_name": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업주성명",
+   "x": 326,
+   "y": 447,
+   "maxWidth": 154,
+   "size": 10
+  },
+  "to_agency": {
+   "kind": "text",
+   "page": 1,
+   "label": "보험사무대행기관",
+   "x": 84,
+   "y": 487,
+   "maxWidth": 72,
+   "size": 10
+  },
+  "accept_ei": {
+   "kind": "check",
+   "page": 1,
+   "label": "고용보험수탁",
+   "x": 83,
+   "y": 541,
+   "size": 9
+  },
+  "accept_ia": {
+   "kind": "check",
+   "page": 1,
+   "label": "산재보험수탁",
+   "x": 135.4,
+   "y": 541,
+   "size": 9
+  },
+  "accept_yes": {
+   "kind": "check",
+   "page": 1,
+   "label": "승낙",
+   "x": 429.5,
+   "y": 541,
+   "size": 9
+  },
+  "accept_mgmt_no": {
+   "kind": "text",
+   "page": 1,
+   "label": "보험가입자사업장관리번호",
+   "x": 244,
+   "y": 595,
+   "maxWidth": 290,
+   "size": 10
+  },
+  "accept_date_y": {
+   "kind": "text",
+   "page": 1,
+   "label": "승낙년",
+   "x": 437,
+   "y": 634.5,
+   "maxWidth": 24,
+   "size": 9
+  },
+  "accept_date_m": {
+   "kind": "text",
+   "page": 1,
+   "label": "승낙월",
+   "x": 478,
+   "y": 634.5,
+   "maxWidth": 16,
+   "size": 9
+  },
+  "accept_date_d": {
+   "kind": "text",
+   "page": 1,
+   "label": "승낙일",
+   "x": 510,
+   "y": 634.5,
+   "maxWidth": 16,
+   "size": 9
+  },
+  "accept_name": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관명칭",
+   "x": 326,
+   "y": 649,
+   "maxWidth": 161,
+   "size": 9
+  },
+  "accept_addr": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관소재지",
+   "x": 326,
+   "y": 662,
+   "maxWidth": 161,
+   "size": 9
+  },
+  "accept_owner": {
+   "kind": "text",
+   "page": 1,
+   "label": "대행기관대표자",
+   "x": 326,
+   "y": 675,
+   "maxWidth": 154,
+   "size": 9
+  },
+  "accept_to": {
+   "kind": "text",
+   "page": 1,
+   "label": "위탁사업장명",
+   "x": 94,
+   "y": 704,
+   "maxWidth": 67,
+   "size": 9
+  }
+ },
+ "stamps": {
+  "client": {
+   "page": 1,
+   "x": 513,
+   "y": 448,
+   "size": 37
+  },
+  "agency": {
+   "page": 1,
+   "x": 513,
+   "y": 672,
+   "size": 37
+  }
+ }
+}

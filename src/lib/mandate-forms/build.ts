@@ -1,0 +1,112 @@
+import fontkit from '@pdf-lib/fontkit';
+import { PROBLEM } from '../../app/tools/mandate-forms/copy';
+import { fillForm, type FillReport, type FormMap } from '../nhis-forms/overlay';
+import {
+  COMWEL, NHIS, NPS, birthDotted, branchStem, management, validate,
+  type FormId, type MandateInput,
+} from './fields';
+import entrust from './maps/COMWEL_43_ENTRUST.json';
+import mandate from './maps/NHIS_EDI_6_MANDATE.json';
+import agency from './maps/NPS_EDI_4_AGENCY.json';
+
+export { FORM_IDS, birthDotted, branchStem, validate, type FormId, type MandateInput, type Party } from './fields';
+
+const maps: Record<FormId, FormMap> = {
+  [COMWEL]: entrust as FormMap,
+  [NHIS]: mandate as FormMap,
+  [NPS]: agency as FormMap,
+};
+
+type Values = Record<string, string | boolean | undefined>;
+
+export class MandateError extends Error {
+  constructor(public problems: string[]) {
+    super(problems.join(' / '));
+    this.name = 'MandateError';
+  }
+}
+
+function dateSlots(prefix: string, date?: string): Values {
+  if (!date) return {};
+  const [y, m, d] = date.split('-');
+  return { [prefix + '_y']: y, [prefix + '_m']: String(Number(m)), [prefix + '_d']: String(Number(d)) };
+}
+
+export function valuesFor(form: FormId, input: MandateInput): Values {
+  const { agency: a, client: c, signDate } = input;
+  const common = {
+    ...dateSlots('date', signDate),
+    client_mgmt_no: management(c, form), client_name: c.name, client_addr: c.addr, client_owner: c.owner,
+  };
+  if (form === COMWEL) {
+    const { ei, ia } = input.insurances;
+    return {
+      ...common, client_tel: c.tel, workers: input.workers, biz_type: input.bizType,
+      scope_all: ei && ia, entrust_ei: ei, entrust_ia: ia, ...dateSlots('start', input.startDate),
+      sign_addr: c.addr, sign_name: c.owner, to_agency: a.name,
+      ...(input.accept ? {
+        accept_ei: ei, accept_ia: ia, accept_yes: true, accept_mgmt_no: common.client_mgmt_no,
+        ...dateSlots('accept_date', signDate),
+        accept_name: a.name, accept_addr: a.addr, accept_owner: a.owner, accept_to: c.name,
+      } : {}),
+    };
+  }
+  const edi = {
+    ...common, client_biz_no: c.bizNo, agency_mgmt_no: management(a, form),
+    agency_name: a.name, agency_addr: a.addr, agency_owner: a.owner,
+  };
+  if (form === NHIS) {
+    return {
+      ...edi, agency_tel: a.tel, client_tel: c.tel, agency_birth7: a.birth7.replace('-', '').trim(),
+      client_birth7: c.birth7.replace('-', '').trim(), signer: c.owner, branch: branchStem(input.nhisBranch),
+    };
+  }
+  return {
+    ...edi, agency_biz_no: a.bizNo, agency_corp_no: a.corpNo, client_corp_no: c.corpNo,
+    agency_birth: birthDotted(a.birth7), client_birth: birthDotted(c.birth7),
+    sign_agency: a.owner, sign_client: c.owner, branch: branchStem(input.npsBranch),
+  };
+}
+
+export async function buildForm(
+  assets: { formPdf: Uint8Array; font: Uint8Array }, form: FormId, input: MandateInput,
+): Promise<{ bytes: Uint8Array; report: FillReport }> {
+  const problems = validate(input);
+  if (problems.length) throw new MandateError(problems);
+  if (!input.forms.includes(form)) throw new MandateError([PROBLEM.forms]);
+
+  const map = maps[form];
+  const values = valuesFor(form, input);
+  const font = fontkit.create(assets.font);
+  for (const [key, value] of Object.entries(values)) {
+    const slot = map.slots[key];
+    if (!slot) throw new Error(`Unknown slot: ${form}.${key}`);
+    if (typeof value !== 'string' || !value) continue;
+    const text = value.normalize('NFC').trim();
+    values[key] = text;
+    if ([...text].some(ch => !font.hasGlyphForCodePoint(ch.codePointAt(0)!))) {
+      problems.push(`${slot.label} · ${PROBLEM.glyph}`);
+    } else if (slot.kind === 'text' && slot.maxWidth && font.layout(text).advanceWidth * 5 / font.unitsPerEm > slot.maxWidth) {
+      problems.push(`${slot.label} · ${PROBLEM.long}`);
+    }
+  }
+  if (problems.length) throw new MandateError(problems);
+
+  const stamps: Record<string, Uint8Array> = {};
+  const spots = { ...map.stamps };
+  for (const role of ['client', 'agency'] as const) {
+    const png = input.stamps?.[role];
+    const spot = spots[role];
+    if (!png || !spot || (role === 'agency' && form === COMWEL && !input.accept)) continue;
+    if (png.length < 24) throw new MandateError([PROBLEM.stamp]);
+    // The shared overlay scales by width. Keep tall PNGs inside the signature area as well.
+    const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    const width = header.getUint32(16), height = header.getUint32(20);
+    if (header.getUint32(0) !== 0x89504e47 || !width || !height) throw new MandateError([PROBLEM.stamp]);
+    if (height > width) spots[role] = { ...spot, size: spot.size * width / height };
+    stamps[role] = png;
+  }
+  return fillForm(assets.formPdf, { ...map, stamps: spots }, {
+    fontBytes: assets.font, values, subset: false, stamps: Object.keys(stamps).length ? stamps : undefined,
+  });
+}

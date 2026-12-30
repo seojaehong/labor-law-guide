@@ -60,11 +60,14 @@ export const GOV_TOOLS: GovTool[] = [
   },
   {
     id: 'nhis-report-form',
-    name: '건강보험 신고서',
+    name: '건강보험 신고서·사무대행 위임 서류',
     kind: '웹 화면',
-    summary: '늦게 내는 건강보험 자격 취득·상실 신고서를 채워 PDF로 내려받습니다.',
-    does: ['취득·상실 신고서 칸을 화면에서 채웁니다', '공단 서식 모양 그대로 PDF로 내려받습니다'],
-    actions: [{ label: '신고서 작성하기', href: '/tools/nhis-report-form' }],
+    summary: '건강보험 신고서와 4대보험 사무대행 위임 서류를 공단 서식에 맞춰 PDF로 내려받습니다.',
+    does: ['늦게 내는 건강보험 취득·상실 신고서를 채웁니다', '사무위탁서·건강보험 위임장·국민연금 신청서를 한 번에 작성합니다'],
+    actions: [
+      { label: '신고서 작성하기', href: '/tools/nhis-report-form' },
+      { label: '사무대행 위임 서류 만들기', href: '/tools/mandate-forms' },
+    ],
   },
   {
     id: 'branch-directory',

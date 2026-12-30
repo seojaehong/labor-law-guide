@@ -1,0 +1,107 @@
+export const UI = {
+  title: '사무대행 위임 서류 만들기',
+  meta: '사무대행 위임 서류 만들기 | 4대보험 위임장 PDF | 일의 무늬',
+  lead: '두 곳의 정보를 한 번만 적으면 공단 서식에 맞춰 채워 드려요. 필요한 서류를 골라 PDF로 각각 내려받으세요.',
+  privacy: '입력값과 도장은 이 브라우저에서만 쓰고 서버로 보내지 않습니다.',
+  basis: '사용한 서식',
+  choose: '만들 서류',
+  agency: '맡는 곳(대행기관)',
+  client: '맡기는 사업장',
+  date: '날짜와 관할 지사',
+  stamp: '도장',
+  accept: '사무위탁서 아래 수탁 승낙란도 채우기',
+  acceptHint: '대행기관이 업무를 맡기로 한 경우에만 선택하세요.',
+  insurances: '맡길 보험',
+  ei: '고용보험',
+  ia: '산재보험',
+  override: '공단마다 관리번호가 다릅니다',
+  fallback: '다른 번호만 적으세요. 비워 두면 공통 관리번호를 씁니다.',
+  remember: '이 브라우저에 맡는 곳 정보 기억하기',
+  storage: '선택하면 대행기관 정보만 이 기기에 남습니다. 주민등록번호 앞부분과 도장, 맡기는 사업장 정보는 저장하지 않습니다. 체크를 해제하면 저장한 정보를 지웁니다.',
+  storageFail: '저장한 정보를 확인하지 못했습니다. 브라우저의 사이트 데이터 설정을 확인해 주세요.',
+  saveFail: '이 브라우저에 정보를 저장하지 못했습니다. 사이트 데이터 설정을 확인해 주세요.',
+  removeFail: '저장한 정보를 지우지 못했습니다. 브라우저에서 이 사이트의 데이터를 지워 주세요.',
+  optional: '선택',
+  birthExample: '900101-1',
+  branchExample: '인천남부',
+  dateHint: '지사 이름은 고지서에서 확인하세요. 모르면 비워 두고 내려받은 뒤 적으세요.',
+  agencySeal: '대행기관 도장',
+  clientSeal: '사업장 도장',
+  agencyNote: '대행기관 도장은 사무위탁서의 수탁 승낙란과 국민연금 신청서에만 들어갑니다.',
+  consent: '도장 주인의 동의를 받은 뒤 만드세요. 등록된 인감도장을 대신하지 않습니다.',
+  submit: '제출은 직접 해 주세요',
+  comwel: '근로복지공단 사무위탁서는 사무수임 신고(업무를 맡았다는 신고) 때 보관하거나 첨부하세요.',
+  edi: '건강보험과 국민연금 서류는 각 공단의 EDI(전자신고) 위임 신청 화면에 첨부하세요.',
+  pension: '국민연금 신청서에는 양쪽 모두 서명 또는 날인이 필요합니다.',
+  generate: 'PDF 만들기',
+  busy: 'PDF 만드는 중…',
+  download: '내려받기',
+  results: '서류가 준비됐어요',
+  review: '내용과 도장 위치를 확인하고 빈 서명란에 직접 서명하거나 도장을 찍으세요.',
+  fix: '다음 항목을 확인해 주세요',
+  failed: 'PDF를 만들지 못했습니다. 서식과 글꼴을 불러올 수 있는지 확인하고 다시 시도해 주세요.',
+};
+
+export const NAMES = {
+  COMWEL_43_ENTRUST: '보험사무대행기관 사무위탁서',
+  NHIS_EDI_6_MANDATE: '건강보험 EDI 업무대행 위임장',
+  NPS_EDI_4_AGENCY: '국민연금 웹 EDI 업무대행 신청서',
+};
+export const FUND = {
+  COMWEL_43_ENTRUST: '근로복지공단',
+  NHIS_EDI_6_MANDATE: '건강보험',
+  NPS_EDI_4_AGENCY: '국민연금',
+};
+export const BASIS = [
+  '근로복지공단 별지 제43호 사무위탁서(2022. 2. 9. 개정)',
+  '건강보험 웹EDI 업무대행 위임 처리기준 별지 제6호 위임장(2026. 4.)',
+  '국민연금 웹 EDI 업무대행 처리기준 별지 제4호 신청서(2025. 12. 5. 개정)',
+];
+export const FIELD = {
+  mgmtNo: '사업장관리번호', name: '사업장명', agencyName: '대행기관명', addr: '주소', tel: '전화번호',
+  bizNo: '사업자등록번호', corpNo: '법인등록번호', owner: '대표자 성명',
+  birth7: '주민등록번호 앞부분(뒤 첫 1자리까지)', workers: '상시사용근로자수', bizType: '사업의 종류',
+  startDate: '사무처리 시작 예정일', signDate: '작성일', nhisBranch: '건강보험 지사', npsBranch: '국민연금 지사',
+};
+export const SEAL = {
+  manual: '직접 날인', upload: '그림 올리기', create: '여기서 만들기',
+  manualHint: '서명란을 비워 둡니다. 출력한 뒤 직접 서명하거나 도장을 찍으세요.',
+  file: '도장 그림(PNG)', kind: '도장 종류', shape: '도장 모양',
+  person: '개인 도장', company: '회사 도장', circle: '원형', square: '사각',
+  name: '이름', business: '상호', title: '직함', defaultTitle: '대표이사',
+  nameHint: '한글 또는 영문 2~4자', companyHint: '공백 포함 2~20자', titleHint: '5자까지',
+  make: '도장 만들기', pending: '도장 준비 중…', preview: '도장 미리보기', download: 'PNG 내려받기',
+  uploadError: '도장 그림을 읽지 못했습니다. 도장이 보이는 PNG 파일을 선택해 주세요.',
+  fontError: '도장 글꼴을 불러오지 못했습니다. 연결을 확인하고 다시 만들어 주세요.',
+  error: '도장을 만들지 못했습니다. 다시 만들거나 PNG 파일을 선택해 주세요.',
+  missing: '도장을 만들거나 그림을 올려 주세요. 직접 날인할 수도 있습니다.',
+};
+export const SEAL_ERRORS = {
+  unsupported: '도장에 쓸 수 없는 글자입니다. 「{char}」을 빼 주세요.',
+  shape: '원형이나 사각을 선택해 주세요.',
+  short: '이름을 한글이나 영문으로 2~4자 입력해 주세요.',
+  long: '이름이 5자 이상이면 손글씨 서명을 이용해 주세요.',
+  kind: '개인 도장이나 회사 도장을 선택해 주세요.',
+  round: '회사 도장은 원형으로만 만들 수 있습니다.',
+  company: '상호를 2~20자로 입력해 주세요.',
+  title: '직함은 5자까지 입력할 수 있습니다.',
+};
+export const PROBLEM = {
+  forms: '만들 서류를 하나 이상 골라 주세요.',
+  required: '입력이 필요합니다.',
+  mgmtNo: '사업장관리번호 11자리를 확인해 주세요.',
+  bizNo: '사업자등록번호 10자리와 마지막 검증 숫자를 확인해 주세요.',
+  corpNo: '법인등록번호 13자리를 확인해 주세요.',
+  birth: '주민등록번호는 뒤 첫 1자리까지만 적어 주세요(예: 900101-1).',
+  birthDate: '주민등록번호 앞부분의 생년월일을 확인해 주세요.',
+  insurance: '고용보험과 산재보험 중 하나 이상 골라 주세요.',
+  workers: '상시사용근로자수는 숫자로만 적어 주세요.',
+  signDate: '작성일을 확인해 주세요.',
+  startDate: '사무처리 시작 예정일을 확인해 주세요.',
+  glyph: '서식 글꼴로 표시할 수 없는 글자가 있습니다. 한글이나 영문으로 적어 주세요.',
+  long: '칸에 들어가도록 내용을 줄여 주세요.',
+  stamp: '도장 파일을 확인해 주세요. PNG 그림만 사용할 수 있습니다.',
+};
+export function allCopy(): string[] {
+  return [UI, NAMES, FUND, FIELD, SEAL, SEAL_ERRORS, PROBLEM].flatMap(group => Object.values(group)).concat(BASIS);
+}
