@@ -138,7 +138,7 @@ function readEmployees(rows: Raw[], cfg: PayrollConfig, warnings: Warning[], she
 function readPartTime(rows: Raw[], cfg: PayrollConfig, warnings: Warning[], sheet: string, hasDays: boolean): PersonRow[] {
   const pc = cfg.partTime!;
   const per = pc.rowsPerPerson ?? 2;
-  const itRate = pc.incomeTaxRate ?? 0.03;
+  const itRate = pc.incomeTaxRate; // 기본값 없음 — configErrors 가 세금 칸이 있으면 먼저 막는다
   const ltRate = pc.localTaxRate ?? 0.1;
   // 이름이 같은 연속 행(또는 이름 빈 행 = 앞 사람)을 한 사람으로 묶는다
   const groups: Raw[][] = [];
@@ -177,7 +177,7 @@ function readPartTime(rows: Raw[], cfg: PayrollConfig, warnings: Warning[], shee
       const perDay = hours / workDays;
       if (perDay < 1 || perDay > 24) W(warnings, 'HOURS_DAYS_SUSPECT', `${name}: 총시간 ${hours} ÷ 근무일수 ${workDays} = 하루 ${Math.round(perDay * 100) / 100}시간 — 시간·일수 칸이 뒤바뀌지 않았는지 보세요.`, at);
     }
-    const incomeTax = pay === null ? null : roundDown10(pay * itRate);
+    const incomeTax = pay === null || itRate === undefined ? null : roundDown10(pay * itRate);
     const localTax = incomeTax === null ? null : roundDown10(incomeTax * ltRate);
     const fields: Record<string, XlsxRaw> = {};
     // 옮기기만 하는 칸 — 묶음의 첫 값(빈 칸이면 다음 행)

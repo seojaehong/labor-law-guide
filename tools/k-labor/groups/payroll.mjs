@@ -153,7 +153,7 @@ export function registerPayroll(server) {
   // ── 이관(입력 단계)
   const transferDesc =
     '월 급여자료(원본 xlsx, 암호가 있으면 sourcePassword)를 대상 워크북의 직원·파트타임신고·일용직 시트로 옮긴다. 대상의 서식·수식은 그대로 두고 칸 값만 바꾼다. ' +
-    '파트타임은 1인 2행(주말·평일)을 1행으로 합치고 소득세=ROUNDDOWN(지급액×3%,-1)·지방세=ROUNDDOWN(소득세×10%,-1), 일용직은 날짜 열(1~31)에서 근무일수·마지막 근무일을 센다. ' +
+    '파트타임은 1인 2행(주말·평일)을 1행으로 합치고 소득세=ROUNDDOWN(지급액×partTime.incomeTaxRate,-1)(기본값 없음 — 사업소득 3%로 볼지 사업장마다 정해 설정에 적는다, 비면 INVALID_CONFIG)·지방세=ROUNDDOWN(소득세×10%,-1), 일용직은 날짜 열(1~31)에서 근무일수·마지막 근무일을 센다. ' +
     '지난달 남은 행은 비운다(수식 칸 제외). 원본 합계 행과 지급액 합을 대조해 summary 에 싣는다. 주민등록번호 모양 값은 쓰지 않는다(빈칸+경고). 빨간 글씨·중도퇴사 강조 칸은 marks 로 돌려준다(아직 칠하지 않음). 퇴사자 목록은 settle_retirees 로 이어 간다.';
   server.registerTool('transfer_payroll_xlsx', {
     title: '급여자료 이관(로컬 전용)',

@@ -15,7 +15,7 @@ registerPayroll({ registerTool(name: string, cfg: Cfg, h: Handler) { tools.set(n
 const raw = async (n: string, a: Record<string, unknown>) => (await tools.get(n)!(a)).content[0].text;
 const call = async (n: string, a: Record<string, unknown>) => JSON.parse(await raw(n, a));
 const b64 = (u: Uint8Array) => Buffer.from(u).toString('base64');
-const config = { ...DEFAULT_PAYROLL_CONFIG, period: '2026-11' };
+const config = { ...DEFAULT_PAYROLL_CONFIG, partTime: { ...DEFAULT_PAYROLL_CONFIG.partTime!, incomeTaxRate: 0.03 }, period: '2026-11' };
 
 describe('payroll 묶음 — 등록', () => {
   it('도구가 payrollTools 와 같고 title·annotations 를 단다', () => {

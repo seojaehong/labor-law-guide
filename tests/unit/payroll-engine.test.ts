@@ -9,7 +9,7 @@ import { settleRetiree, unpaidDays } from '@/lib/payroll/retiree';
 import { auditRowRefs, checkLedger } from '@/lib/payroll/ledger';
 import { applyFormulaFixes, prepareMonth } from '@/lib/payroll/fix';
 import { transferPayroll } from '@/lib/payroll/transfer';
-import { DEFAULT_PAYROLL_CONFIG } from '@/lib/payroll/config';
+import { configErrors, DEFAULT_PAYROLL_CONFIG } from '@/lib/payroll/config';
 import { extractXlsxRows } from '@/lib/office/xlsx/extract';
 import { encryptAgile, encryptStandard, sourceWorkbook, targetWorkbook, toBytes } from './payroll-fixtures';
 
@@ -181,7 +181,7 @@ describe('임금대장 점검·고치기', () => {
 });
 
 describe('이관(입력 단계)', () => {
-  const cfg = { ...DEFAULT_PAYROLL_CONFIG, period: '2026-11' };
+  const cfg = { ...DEFAULT_PAYROLL_CONFIG, partTime: { ...DEFAULT_PAYROLL_CONFIG.partTime!, incomeTaxRate: 0.03 }, period: '2026-11' };
   it('직원·파트타임·일용직을 옮기고 지난달 행을 비우며 합계를 대조한다', async () => {
     const r = await transferPayroll(await sourceWorkbook(), await targetWorkbook(), cfg, { blockValue: (v) => /^\d{6}-\d{7}$/.test(v) });
     expect(r.ok).toBe(true);
@@ -253,5 +253,22 @@ describe('엑셀 읽기 보강(백로그 7·8)', () => {
     expect(r.headers.join()).not.toMatch(/object/);
     expect(r.rows[0].cells['월급'].raw).toBeNull();
     expect(r.rows[0].cells['입사일'].raw).toBeNull();
+  });
+});
+
+describe('아르바이트 소득세율 — 기본값 없음', () => {
+  it('세금 칸을 쓰는데 incomeTaxRate 가 비면 설정 오류로 멈춘다(조용히 3% 를 쓰지 않는다)', () => {
+    const errs = configErrors(DEFAULT_PAYROLL_CONFIG);
+    expect(errs.some((e) => e.includes('partTime.incomeTaxRate') && e.includes('incomeTax·localTax·net'))).toBe(true);
+  });
+  it('incomeTaxRate 를 적으면 통과하고, 지방소득세율은 적지 않아도 된다(법정 10%)', () => {
+    const cfg = { ...DEFAULT_PAYROLL_CONFIG, partTime: { ...DEFAULT_PAYROLL_CONFIG.partTime!, incomeTaxRate: 0.03 } };
+    expect(configErrors(cfg).filter((e) => e.includes('incomeTaxRate'))).toEqual([]);
+  });
+  it('세금 칸을 쓰지 않으면 비어 있어도 된다', () => {
+    const t = DEFAULT_PAYROLL_CONFIG.partTime!.target;
+    const columns = Object.fromEntries(Object.entries(t.columns).filter(([k]) => !['incomeTax', 'localTax', 'net'].includes(k)));
+    const cfg = { ...DEFAULT_PAYROLL_CONFIG, partTime: { ...DEFAULT_PAYROLL_CONFIG.partTime!, target: { ...t, columns } } };
+    expect(configErrors(cfg).filter((e) => e.includes('incomeTaxRate'))).toEqual([]);
   });
 });

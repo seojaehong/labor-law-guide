@@ -100,7 +100,11 @@ export interface PayrollConfig {
   partTime?: SectionConfig & {
     /** 한 사람이 원본에서 몇 행인가(기본 2 — 주말·평일 시급). 다르면 경고만 */
     rowsPerPerson?: number;
-    /** 소득세율(기본 0.03) — 소득세 = ROUNDDOWN(지급액 × 세율, -1) */
+    /**
+     * 소득세율 — 소득세 = ROUNDDOWN(지급액 × 세율, -1). 기본값 없음.
+     * 3%(지방소득세 포함 3.3%)는 사업소득 원천징수 모양이다. 근로자(일용근로소득)로 보면 계산식이 달라
+     * 사업장마다 정해야 하므로, 소득세·지방세·실지급 칸을 쓰는데 비어 있으면 설정 오류로 멈춘다.
+     */
     incomeTaxRate?: number;
     /** 지방소득세율(기본 0.1) — 지방소득세 = ROUNDDOWN(소득세 × 세율, -1) */
     localTaxRate?: number;
@@ -228,6 +232,12 @@ export function configErrors(c: PayrollConfig): string[] {
   }
   const p = c.partTime;
   if (p) {
+    const taxCols = ['incomeTax', 'localTax', 'net'].filter((k) => p.target?.columns?.[k] !== undefined);
+    if (p.incomeTaxRate === undefined && taxCols.length)
+      e.push(
+        `partTime.incomeTaxRate(아르바이트 소득세율)를 정해 주세요 — ${taxCols.join('·')} 칸을 채우려면 필요합니다. ` +
+          '사업소득 원천징수(3.3%)로 볼지 사업장마다 확인한 뒤 적습니다(사업소득이면 0.03). 근로자(일용근로소득)로 보면 이 계산식이 맞지 않습니다.',
+      );
     if (p.incomeTaxRate !== undefined && !(p.incomeTaxRate >= 0 && p.incomeTaxRate < 1)) e.push('partTime.incomeTaxRate 는 0 이상 1 미만이어야 합니다.');
     if (p.localTaxRate !== undefined && !(p.localTaxRate >= 0 && p.localTaxRate < 1)) e.push('partTime.localTaxRate 는 0 이상 1 미만이어야 합니다.');
     if (p.rowsPerPerson !== undefined && !(Number.isInteger(p.rowsPerPerson) && p.rowsPerPerson >= 1)) e.push('partTime.rowsPerPerson 는 1 이상 정수여야 합니다.');
