@@ -42,6 +42,26 @@ describe('pickRelatedTools', () => {
     expect(r).toHaveLength(2);
   });
 
+  it('장애인 의무고용률 3.3% 에는 프리랜서 근로자성 점검을 붙이지 않는다', () => {
+    // 261231 — 12/31 브리핑의 「민간 장애인 의무고용률은 3.3%로 오른다」에 붙었다(재홍님 지적).
+    // 사업소득 원천징수 3.3% 와 숫자만 같고 다른 제도다.
+    const r = pickRelatedTools({
+      title: '[12월 31일] 노동뉴스 브리핑',
+      tags: [],
+      content: '민간 장애인 의무고용률은 3.3%로 오른다. 장애인 의무고용 3.3% 기준이 적용된다. 3.3% 상향이다.',
+    }, 5);
+    expect(r.map(t => t.href)).not.toContain('/tools/contractor-check');
+  });
+
+  it('프리랜서·근로자성 글에는 그대로 붙는다', () => {
+    const r = pickRelatedTools({
+      title: '프리랜서 계약인데 근로자성이 인정될까',
+      tags: [],
+      content: '프리랜서로 계약했지만 근로자성이 문제된다. 근로자성 판단 기준을 본다.',
+    }, 5);
+    expect(r.map(t => t.href)).toContain('/tools/contractor-check');
+  });
+
   it('고른 도구는 모두 도구 목록에 있는 주소다', () => {
     const r = pickRelatedTools({ title: '퇴직금과 퇴직소득세', tags: ['연말정산'], content: '' }, 5);
     for (const t of r) {
