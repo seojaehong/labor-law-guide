@@ -126,7 +126,7 @@ if (tools.includes('make_mandate_forms')) {
   const birthFile = path.join(dir, 'in_대표자번호.json');
   fs.writeFileSync(birthFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(birthFile, 'utf8')), agency: '900101-1', client: '850505-2' }));
   const forms = await callJson('make_mandate_forms', args);
-  check('make_mandate_forms PDF 3개', forms.ok && forms.files.length === 3 && forms.files.every((f) => fs.readFileSync(path.join(args.outDir, f.file)).subarray(0, 5).toString() === '%PDF-'));
+  check('make_mandate_forms PDF 3개', forms.ok && forms.files.length === 3 && fs.readdirSync(args.outDir).length === 3 && fs.readdirSync(args.outDir).every((f) => fs.readFileSync(path.join(args.outDir, f)).subarray(0, 5).toString() === '%PDF-'));
   check('make_mandate_forms 응답에 주민번호 앞부분 없음', !/900101|850505/.test(JSON.stringify([ask, forms])));
   const again = await callJson('make_mandate_forms', args);
   check('make_mandate_forms 있는 파일을 덮어쓰지 않음', again.ok === false && again.exists?.length === 3);

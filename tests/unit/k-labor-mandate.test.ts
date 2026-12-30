@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { registerMandate } from '../../tools/k-labor/groups/mandate.mjs';
 import { REMOTE_TOOLS } from '../../tools/k-labor/remote.mjs';
 
-type Reply = { ok: boolean; reason?: string; problems?: string[]; needUserInput?: string; exists?: string[]; files?: { file: string; bytes: number }[]; stamped?: string[] };
+type Reply = { ok: boolean; reason?: string; problems?: string[]; needUserInput?: string; exists?: string[]; files?: { form: string; bytes: number }[]; stamped?: string[] };
 type Handler = (args: Record<string, string>) => Promise<{ content: { text: string }[] }>;
 
 let dir = '', raw = '';
@@ -28,7 +28,7 @@ function fixture() {
     client: { name: '별빛/상점', addr: '모의시', owner: '다라봄', mgmtNo: '00092345810', bizNo: '0009234581' },
   };
 }
-const births = { for: { agency: '가상달빛센터 / 가나솔', client: '별빛/상점 / 다라봄' }, agency: '920814-5', client: '031126-4' };
+const births = { for: { agency: '가상달빛센터 / 가나솔 / 00081426730', client: '별빛/상점 / 다라봄 / 00092345810' }, agency: '920814-5', client: '031126-4' };
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kl-mandate-'));
@@ -61,7 +61,8 @@ it('빈 파일을 만들어 사용자에게 맡기고, 채운 뒤에는 도장�
   expect(done.ok, raw).toBe(true);
   expect(done.stamped).toEqual(['agency', 'client']);
   expect(done.files).toHaveLength(3);
-  for (const file of done.files!) expect(fs.readFileSync(path.join(out(), file.file)).length).toBeLessThan(1_000_000);
+  expect(written()).toHaveLength(3);
+  for (const name of written()) expect(fs.readFileSync(path.join(out(), name)).length).toBeLessThan(1_000_000);
   expect(raw).not.toMatch(/920814|031126/);
   expect((await run()).exists).toHaveLength(3);
 }, 60000);
@@ -75,8 +76,10 @@ it('사무위탁서만이면 주민번호 파일을 만들지 않는다', async 
 it('다른 사업장의 번호 파일은 쓰지 않는다', async () => {
   save('birth.json', births);
   const data = fixture();
-  save('in.json', { ...data, client: { ...data.client, name: '다른상점', owner: '마바람' } });
-  expect((await run()).reason).toContain('다른 사업장');
+  for (const other of [{ name: '다른상점', owner: '마바람' }, { mgmtNo: '00092345811' }]) {
+    save('in.json', { ...data, client: { ...data.client, ...other } });
+    expect((await run()).reason).toContain('다른 사업장');
+  }
   expect(written()).toEqual([]);
   const base = { outDir: out() };
   for (const name of ['A.json', 'B.json']) {
@@ -91,7 +94,8 @@ it('날짜 모양 폴더에서도 안내가 가려지지 않는다', async () =>
   fs.mkdirSync(sub);
   save('261230-1/in.json', fixture());
   raw = (await handler({ inputFile: path.join(sub, 'in.json'), outDir: out() })).content[0].text;
-  expect(raw).toContain('in_대표자번호.json');
+  expect(raw).toContain('_대표자번호.json');
+  expect(fs.existsSync(path.join(sub, 'in_대표자번호.json'))).toBe(true);
   expect(raw).not.toContain('***');
 });
 
@@ -102,13 +106,50 @@ it('번호를 적기 전에 빠진 칸부터 알린다', async () => {
   expect(fs.existsSync(path.join(dir, 'birth.json'))).toBe(false);
 });
 
+it('상호에 숫자가 섞여도 응답에 싣지 않고, 정상 상호는 만든다', async () => {
+  const data = fixture();
+  for (const [i, name] of ['상점 0311264', '상점 031126.4', '카페 031126 2호점'].entries()) {
+    save('in.json', { ...data, forms: ['COMWEL_43_ENTRUST'], client: { ...data.client, name } });
+    expect((await run()).ok, raw).toBe(true);
+    expect(raw).not.toContain('031126');
+    expect((await run()).exists).toEqual(['COMWEL_43_ENTRUST']);
+    expect(raw).not.toContain('031126');
+    expect(written()).toHaveLength(i + 1);
+  }
+}, 30000);
+
+it('저장이 중간에 실패하면 쓰던 파일까지 지운다', async () => {
+  save('in.json', fixture());
+  save('birth.json', births);
+  const real = fs.writeFileSync;
+  let n = 0;
+  const spy = vi.spyOn(fs, 'writeFileSync').mockImplementation((target, bytes, options) => {
+    if (typeof target === 'number' && ++n === 2) {
+      real(target, 'half');
+      throw Object.assign(new Error('full'), { code: 'ENOSPC' });
+    }
+    return real(target, bytes, options);
+  });
+  const reply = await run();
+  spy.mockRestore();
+  expect(reply.ok).toBe(false);
+  expect(reply.reason).toContain('ENOSPC');
+  expect(written()).toEqual([]);
+}, 30000);
+
+it('도장 칸이 비어 있으면 번호를 받기 전에 알린다', async () => {
+  save('in.json', { ...fixture(), forms: ['NHIS_EDI_6_MANDATE'], stamps: { agency: ' ' } });
+  expect((await run()).reason).toContain('stamps.agency');
+  expect(fs.existsSync(path.join(dir, 'birth.json'))).toBe(false);
+});
+
 it('거절할 때 값을 되풀이하지 않고 아무것도 쓰지 않는다', async () => {
   save('birth.json', births);
   const data = fixture();
   const cases: [unknown, unknown][] = [
     [{ ...data, client: { ...data.client, birth7: '031126-4' } }, births],
     [{ ...data, client: { ...data.client, addr: '모의시 031126-4000000' } }, births],
-    [{ ...data, client: { ...data.client, name: '별빛상점 0311264' } }, births],
+    [data, { ...births, client: '03.11.26' }],
     [{ ...data, stamps: { client: '' } }, births],
     [{ ...data, client: { ...data.client, name: '가'.repeat(60) } }, births],
     [{ ...data, stamps: { client: '없는그림.png' } }, births],
@@ -120,7 +161,7 @@ it('거절할 때 값을 되풀이하지 않고 아무것도 쓰지 않는다', 
     save('in.json', input);
     save('birth.json', birth);
     expect((await run()).ok).toBe(false);
-    expect(raw).not.toMatch(/031126|920814/);
+    expect(raw).not.toMatch(/031126|03\.11\.26|920814|\*{3}/);
     expect(written()).toEqual([]);
   }
 }, 60000);
