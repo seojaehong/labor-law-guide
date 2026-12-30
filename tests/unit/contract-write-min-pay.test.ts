@@ -121,6 +121,25 @@ describe('261230 외부 검수 반례', () => {
     expect(m.notes.join()).toContain('연장 인정시간 45시간');
   });
 
+  // 1주 시간이 소수로 떨어지는 근무시각 — 점검 규칙이 1주 시간을 반올림해 나누므로 우리 셈과 어긋나던 자리
+  it.each([
+    ['월~금 09:00~17:50 5명 미만', { ...FULL, end: '17:50', employeeCount5plus: false }],
+    ['월~목 09:00~16:10 100원 올림', { ...FULL, workDays: ['월', '화', '수', '목'], end: '16:10', rounding: 'ceil100' }],
+    ['월~금 09:00~14:08 100원 올림', { ...FULL, end: '14:08', holidayDaysPerYear: 10, rounding: 'ceil100' }],
+  ] as Array<[string, WriteForm]>)('%s: 총액 위 1,500원까지, 따로 정한 기본급도 점검을 통과한다', (_n, form) => {
+    const m = minimumPayFor(form, 2027)!;
+    const warn = (f: WriteForm) => reviewWritten(f, designFromForm(f)).minimumWage.warn;
+    for (let x = m.bundled.monthlyTotal!; x <= m.bundled.monthlyTotal! + 1500; x += 3) expect(warn({ ...form, monthlyTotal: x }), String(x)).toBe(false);
+    // 수당이 없는 계약(5명 미만·연장 0)으로 기본급만 넣어 본다
+    expect(warn({ ...form, employeeCount5plus: false, rounding: 'won', monthlyTotal: m.separate.monthlyBase! })).toBe(false);
+  });
+
+  it('휴일 시간을 예정보다 적게 정하면 알린다', () => {
+    const m = minimumPayFor({ ...FULL, holidayDaysPerYear: 15, overrides: { holidayHours: 8 } }, 2027)!;
+    expect(m.notes.join()).toContain('휴일 인정시간 8시간');
+    expect(m.bundled.text).toContain('직접 정한 인정시간만');
+  });
+
   it('심야 주 2일 100원 올림: 제시 금액 위 300원 안에 점검 미달이 없다', () => {
     const form: WriteForm = { ...FULL, workDays: ['토', '일'], weeklyRestDay: '월', start: '00:00', end: '02:33', breakMinutes: 0, holidayDaysPerYear: 15, rounding: 'ceil100' };
     const amount = minimumPayFor(form, 2027)!.bundled.monthlyTotal!;
