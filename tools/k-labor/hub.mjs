@@ -94,7 +94,7 @@ export const HUB_ENTRIES = {
   },
   labor_office: {
     title: '서식·오피스 문서(엑셀·워드·파워포인트)',
-    lead: '파일을 읽거나 만들 때 쓴다(모두 base64 로 주고받고 서버에 남기지 않는다): 모성보호 서식 목록, 워드·엑셀·파워포인트 읽기와 만들기, 위험성평가 회의·TBM·교육 덱. 판단·계산은 labor_check·labor_calc.',
+    lead: '공개 원격판은 합성 표본·작은 서식 시험용이다. 파일은 base64 로 서버에 전송되며 고객 문서·개인정보는 보내지 않는다. 실제 업무 파일은 PC 설치판을 쓴다: 모성보호 서식 목록, 워드·엑셀·파워포인트 읽기와 만들기, 위험성평가 회의·TBM·교육 덱. 판단·계산은 labor_check·labor_calc.',
   },
 };
 export const HUB_TOOLS = Object.keys(HUB_ENTRIES);
