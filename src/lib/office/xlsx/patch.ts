@@ -7,10 +7,12 @@ import { colNumber, parseCellAddress } from './workload';
 export type PatchValue = string | number | boolean | null;
 export interface CellEdit {
   cell: string;
-  value: PatchValue;
+  value?: PatchValue;
+  /** 수식 칸의 수식을 이 수식으로 바꾼다(앞의 = 는 있어도 없어도 된다). 값 칸·공유·배열 수식 칸에는 쓰지 않는다 */
+  formula?: string;
 }
 export interface PatchWarning {
-  code: 'FORMULA_CELL_SKIPPED' | 'MERGED_CELL_SKIPPED';
+  code: 'FORMULA_CELL_SKIPPED' | 'MERGED_CELL_SKIPPED' | 'NOT_FORMULA_CELL';
   cell: string;
   message: string;
 }
@@ -34,15 +36,65 @@ export function checkPatchValue(v: unknown): string | null {
   return null;
 }
 
+const MAX_FORMULA = 8192;
+/** 엑셀 파일에 적는 수식 본문 — 앞의 = 와 앞뒤 공백을 뺀다 */
+export const formulaBody = (f: string) => f.trim().replace(/^=/, '').trim();
+/** 글자("…")·시트 이름('…'!)·표와 외부 파일의 대괄호를 0 으로 바꾼 뼈대. 닫히지 않은 것이 있으면 null.
+ * 대괄호 안에서는 작은따옴표가 다음 글자를 그대로 쓰라는 표시다(['#]) */
+function formulaSkeleton(body: string): string | null {
+  let out = '';
+  for (let i = 0; i < body.length; i += 1) {
+    const q = body[i];
+    if (q === '"' || q === "'") {
+      for (i += 1; ; i += 1) {
+        if (i >= body.length) return null;
+        if (body[i] !== q) continue;
+        if (body[i + 1] !== q) break;
+        i += 1;
+      }
+      if (q === "'" && body[i + 1] !== '!') return null;
+      out += '0';
+    } else if (q === '[') {
+      let depth = 1;
+      for (i += 1; depth > 0; i += 1) {
+        if (i >= body.length) return null;
+        if (body[i] === "'") i += 1;
+        else if (body[i] === '[') depth += 1;
+        else if (body[i] === ']') depth -= 1;
+      }
+      i -= 1;
+      out += '0';
+    } else if (q === ']') return null;
+    else out += q;
+  }
+  return out.trim();
+}
+
+/** 수식 검사 — 문제가 있으면 사유, 없으면 null */
+export function checkPatchFormula(f: unknown): string | null {
+  if (typeof f !== 'string') return `수식은 글이어야 합니다: ${typeof f}`;
+  const body = formulaBody(f);
+  if (!body) return '수식이 비었습니다.';
+  if (body.length > MAX_FORMULA) return `수식이 ${MAX_FORMULA}자를 넘습니다(${body.length}자).`;
+  // 엑셀이 열지 못할 뚜렷한 모양만 거른다(함수 이름·인수는 보지 않는다)
+  const bare = formulaSkeleton(body);
+  if (bare === null) return `수식의 따옴표나 대괄호가 닫히지 않았습니다: ${f}`;
+  let depth = 0;
+  for (const ch of bare) {
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    if (depth < 0) break;
+  }
+  if (depth !== 0 || /^=|[-+*/^&=<>:]\s*[,)]|[-+*/^&=<>(,:]$|[*/^&=]\s*[*/^&=<>]|[<>]\s*[*/^&<]|>\s*>|[-+]\s*[*/^&=<>]/.test(bare)) return `수식 모양이 맞지 않습니다(괄호·연산자): ${f}`;
+  return checkPatchValue(body);
+}
+
+const NAMED: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+/** 엔티티를 한 번만 푼다 — 차례로 풀면 &#38;lt; 가 < 까지 풀린다 */
 const decodeXml = (s: string) =>
-  s
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#([0-9]+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+  s.replace(/&(?:#x([0-9a-fA-F]+)|#([0-9]+)|(lt|gt|quot|apos|amp));/g, (_, h?: string, d?: string, n?: string) =>
+    n ? NAMED[n] : String.fromCodePoint(h ? parseInt(h, 16) : Number(d)),
+  );
 /** 엑셀 _xHHHH_ 이스케이프 풀기(_x005F_ 는 밑줄 자체라 한 번만 푼다) */
 export const unescapeOoxmlText = (s: string) => s.replace(/_x([0-9A-Fa-f]{4})_/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
 
@@ -160,6 +212,25 @@ function buildCell(p: string, addr: string, s: string | undefined, v: PatchValue
 }
 
 
+/** 수식 본문만 갈아 끼운다 — 칸·수식의 다른 속성(s·ph·ca)과 확장은 두고, 옛 계산값(<v>)과 그 종류(t·vm)만 뺀다(열 때 다시 계산) */
+function replaceFormula(cell: CellTok, p: string, P: string, body: string): { text: string; open: string } {
+  const text = normText(body).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const open = cell.open.replace(new RegExp(attrRe('t')), '').replace(new RegExp(attrRe('vm')), '');
+  const inner = cell.inner
+    .replace(new RegExp(`^(\\s*<${P}f\\b[^>]*>)[\\s\\S]*?(</${P}f>)\\s*(?:<${P}v\\b[^>]*?/>|<${P}v\\b[^>]*>[\\s\\S]*?</${P}v\\s*>)?`), (_, a: string, b: string) => a + text + b);
+  return { text: `${open}${inner}</${p}c>`, open };
+}
+
+/** 홑 수식 칸의 수식 본문. 수식이 없거나 공유·배열·데이터 표 수식(t 속성)이면 null */
+function plainFormula(inner: string, P: string): string | null {
+  if (/<!--|<!\[CDATA\[/.test(inner)) return null;
+  // 수식은 칸의 첫 원소다 — 값 칸의 확장(extLst) 안에 있는 다른 이름공간의 <f> 를 수식으로 보지 않는다
+  const m = new RegExp(`^\\s*<${P}f\\b([^>]*?)>([\\s\\S]*?)</${P}f>`).exec(inner);
+  if (!m || m[1].endsWith('/')) return null;
+  const kind = attrOf(`<f${m[1]}>`, 't');
+  return kind === undefined || kind === 'normal' ? decodeXml(m[2]) : null;
+}
+
 const ROW_COPY_ATTRS = ['ht', 'customHeight', 's', 'customFormat'];
 
 type Tokenized = {
@@ -240,8 +311,8 @@ const hasContent = (c: CellTok, P: string) => new RegExp(`<${P}(?:v|is|f)\\b`).t
 
 function mergeRanges(xml: string, P: string): Range[] {
   const out: Range[] = [];
-  for (const m of xml.matchAll(new RegExp(`<${P}mergeCell\\b[^>]*\\sref="([^"]+)"`, 'g'))) {
-    const g = parseRange(m[1]);
+  for (const m of xml.matchAll(new RegExp(`<${P}mergeCell\\b[^>]*>`, 'g'))) {
+    const g = parseRange(attrOf(m[0], 'ref') ?? '');
     if (g) out.push(g);
   }
   return out;
@@ -265,8 +336,8 @@ export function patchSheetCells(raw: string, edits: CellEdit[], sst: string[]): 
   if (!t.ok) return t;
   const { xml, p, P, body, rows } = t;
   const formulaRanges: Range[] = [];
-  for (const m of body.matchAll(new RegExp(`<${P}f\\b[^>]*\\sref="([^"]+)"`, 'g'))) {
-    const g = parseRange(m[1]);
+  for (const m of body.replace(/<!--[\s\S]*?-->/g, '').matchAll(new RegExp(`<${P}f\\b[^>]*>`, 'g'))) {
+    const g = parseRange(attrOf(m[0], 'ref') ?? '');
     if (g) formulaRanges.push(g);
   }
   const merges = mergeRanges(xml, P);
@@ -290,12 +361,33 @@ export function patchSheetCells(raw: string, edits: CellEdit[], sst: string[]): 
     }
     let row = rowItemsOf(rows).find((r) => r.r === a.row);
     const existing = row ? cellsOf(row).find((c) => c.col === a.col) : undefined;
-    if ((existing && new RegExp(`<${P}f\\b`).test(existing.inner)) || formulaRanges.some((g) => inRange(g, a.row, a.col))) {
-      warnings.push({ code: 'FORMULA_CELL_SKIPPED', cell: e.cell, message: `${e.cell} 는 수식 칸이라 쓰지 않았습니다.` });
+    const isFormula = (existing !== undefined && new RegExp(`<${P}f\\b`).test(existing.inner)) || formulaRanges.some((g) => inRange(g, a.row, a.col));
+    if (e.formula !== undefined) {
+      // 시트 자료에 주석이 있으면 주석 속 칸을 잡을 수 있어 고치지 않는다
+      const cur = existing && !xml.includes('<!--') && !formulaRanges.some((g) => inRange(g, a.row, a.col)) ? plainFormula(existing.inner, P) : null;
+      if (!row || !existing || cur === null) {
+        warnings.push(
+          isFormula
+            ? { code: 'FORMULA_CELL_SKIPPED', cell: e.cell, message: `${e.cell} 는 공유·배열 수식 칸이거나 원문 모양을 안전하게 고칠 수 없어 수식을 바꾸지 않았습니다. 엑셀에서 직접 고쳐 주세요.` }
+            : { code: 'NOT_FORMULA_CELL', cell: e.cell, message: `${e.cell} 는 수식 칸이 아니라 수식을 쓰지 않았습니다. 값은 value 로 넣어 주세요.` },
+        );
+        continue;
+      }
+      const next = formulaBody(e.formula);
+      if (normText(cur) === normText(next)) continue;
+      const { text, open } = replaceFormula(existing, p, P, next);
+      row.cells[row.cells.indexOf(existing)] = { kind: 'item', text, r: e.cell, col: a.col, open, inner: '' } as CellTok;
+      row.dirty = true;
+      changed.push(e.cell);
       continue;
     }
-    if (existing && sameValue(currentValue(existing, p, sst), e.value)) continue;
-    if (!existing && e.value === null) continue;
+    const value = e.value ?? null;
+    if (isFormula) {
+      warnings.push({ code: 'FORMULA_CELL_SKIPPED', cell: e.cell, message: `${e.cell} 는 수식 칸이라 쓰지 않았습니다. 수식을 바꾸려면 formula 로 넣어 주세요.` });
+      continue;
+    }
+    if (existing && sameValue(currentValue(existing, p, sst), value)) continue;
+    if (!existing && value === null) continue;
 
     let style = existing ? attrOf(existing.open, 's') : undefined;
     if (!row) {
@@ -308,7 +400,7 @@ export function patchSheetCells(raw: string, edits: CellEdit[], sst: string[]): 
     } else if (!existing) {
       style = attrOf(row.open, 'customFormat') === '1' ? attrOf(row.open, 's') : colStyle(a.col);
     }
-    const text = buildCell(p, e.cell, style, e.value);
+    const text = buildCell(p, e.cell, style, value);
     const tok: CellTok = { kind: 'item', text, r: e.cell, col: a.col, open: text, inner: '' };
     if (existing && attrOf(existing.open, 't') === 's') {
       const n = sstIndexOf(existing, P);
@@ -647,6 +739,15 @@ function colLetterOf(n: number): string {
   return s;
 }
 
+/** 패치 결과 검증용 — 시트 원문에서 칸 하나의 수식 본문을 읽는다(홑 수식이 아니면 null) */
+export function readCellFormula(raw: string, addr: string): string | null {
+  const xml = raw.startsWith(BOM) ? raw.slice(1) : raw;
+  const pr = spreadsheetPrefix(xml);
+  const P = esc(pr.ok ? pr.prefix : '');
+  const m = new RegExp(`<${P}c\\b[^>]*?\\sr\\s*=\\s*["']${esc(addr)}["'][^>]*?(?<!/)>([\\s\\S]*?)</${P}c>`).exec(xml);
+  return m ? plainFormula(m[1], P) : null;
+}
+
 /** 패치 결과 검증용 — 시트 원문에서 칸 하나의 값을 읽는다 */
 export function readCellValue(raw: string, addr: string, sst: string[]): PatchValue | undefined {
   const xml = raw.startsWith(BOM) ? raw.slice(1) : raw;
@@ -735,8 +836,10 @@ export function clearFormulaValues(raw: string): { xml: string; cleared: number 
   const xml = raw.replace(new RegExp(`(<${P}c\\b[^>]*?(?<!/)>)([\\s\\S]*?)(</${P}c>)`, 'g'), (whole, open: string, inner: string, close: string) => {
     // 주석·CDATA 가 든 칸은 판정을 믿을 수 없어 건드리지 않는다(주석 속 <f> 로 일반 칸 값을 지우지 않게)
     if (/<!--|<!\[CDATA\[/.test(inner)) return whole;
-    if (!new RegExp(`<${P}f\\b`).test(inner)) return whole;
-    const next = inner.replace(new RegExp(`<${P}v\\b[^>]*?/>|<${P}v\\b[^>]*>[\\s\\S]*?</${P}v>`), '');
+    // 수식은 칸의 첫 원소다 — 값 칸의 확장 안에 있는 <f> 를 보고 값을 지우지 않는다
+    if (!new RegExp(`^\\s*<${P}f\\b`).test(inner)) return whole;
+    // 수식 바로 뒤의 계산값만 — 확장 안의 <v> 는 두어야 한다
+    const next = inner.replace(new RegExp(`^(\\s*(?:<${P}f\\b[^>]*?/>|<${P}f\\b[^>]*>[\\s\\S]*?</${P}f>)\\s*)(?:<${P}v\\b[^>]*?/>|<${P}v\\b[^>]*>[\\s\\S]*?</${P}v\\s*>)`), '$1');
     if (next === inner) return whole;
     cleared++;
     return open + next + close;
