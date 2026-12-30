@@ -1,4 +1,4 @@
-import { FIELD, FUND, PROBLEM, UI } from '../../app/tools/mandate-forms/copy';
+import { FIELD, FUND, NAMES, PROBLEM, UI } from '../../app/tools/mandate-forms/copy';
 import { normalizeBizNo } from '../workplace-lookup';
 
 export const FORM_IDS = ['COMWEL_43_ENTRUST', 'NHIS_EDI_6_MANDATE', 'NPS_EDI_4_AGENCY'] as const;
@@ -32,6 +32,21 @@ export interface MandateInput {
   stamps?: { client?: Uint8Array; agency?: Uint8Array };
 }
 
+export function newClientFields() {
+  return {
+    client: { mgmtNo: '', name: '', addr: '', owner: '', birth7: '' },
+    workers: '', bizType: '', nhisBranch: '', npsBranch: '',
+  };
+}
+
+export function usesAgencyStamp({ forms, accept }: MandateInput): boolean {
+  return forms.includes(NPS) || (forms.includes(COMWEL) && accept);
+}
+
+export function pdfFileName(form: FormId, clientName: string): string {
+  return NAMES[form] + '_' + clientName.trim().replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
+}
+
 export function management(party: Party, id: FormId): string {
   const number = party.mgmtNoBy?.[id]?.trim() || party.mgmtNo || '';
   return number.replace(/[\s-]/g, '');
@@ -56,17 +71,34 @@ function realDate(date: string): boolean {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
+export function hasIdentifier(value?: string): boolean {
+  if (!value) return false;
+  for (const [, date, code] of value.matchAll(/(?<!\d)(\d{6})[-\s]?(\d)\d{6}(?!\d)/g)) {
+    if (realDate(birthDotted(date + code).replaceAll('.', '-'))) return true;
+  }
+  return false;
+}
+
 export function validate(input: MandateInput): string[] {
   if (!input.forms?.length || input.forms.some(id => !FORM_IDS.includes(id))) return [PROBLEM.forms];
   const problems: string[] = [];
   const entrust = input.forms.includes(COMWEL);
   const pension = input.forms.includes(NPS);
   const edi = pension || input.forms.includes(NHIS);
+  for (const key of ['workers', 'bizType', 'nhisBranch', 'npsBranch'] as const) {
+    if (hasIdentifier(input[key])) problems.push(`${FIELD[key]} · ${PROBLEM.identifier}`);
+  }
   for (const role of ['agency', 'client'] as const) {
     const party = input[role];
     const client = role === 'client';
     const label = UI[role];
     const issue = (message: string) => problems.push(`${label} · ${message}`);
+    for (const key of ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'owner'] as const) {
+      if (hasIdentifier(party?.[key])) issue(`${!client && key === 'name' ? FIELD.agencyName : FIELD[key]} · ${PROBLEM.identifier}`);
+    }
+    for (const id of FORM_IDS) {
+      if (hasIdentifier(party?.mgmtNoBy?.[id])) issue(`${FUND[id]} ${FIELD.mgmtNo} · ${PROBLEM.identifier}`);
+    }
     if (!party?.name?.trim()) issue(`${client ? FIELD.name : FIELD.agencyName} ${PROBLEM.required}`);
     if (client || edi || (entrust && input.accept)) {
       if (!party?.addr?.trim()) issue(`${FIELD.addr} ${PROBLEM.required}`);

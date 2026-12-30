@@ -1,22 +1,33 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import SealMaker, { type StampChoice } from '@/components/seal/SealMaker';
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { todayKst } from '@/lib/nhis-forms/dates';
-import { COMWEL, FORM_IDS, NHIS, NPS, validate, type FormId, type MandateInput, type Party } from '@/lib/mandate-forms/fields';
-import { toRemember } from '@/lib/mandate-forms/remember';
+import {
+  COMWEL, FORM_IDS, NHIS, NPS, newClientFields, pdfFileName, usesAgencyStamp, validate,
+  type FormId, type MandateInput, type Party,
+} from '@/lib/mandate-forms/fields';
+import { readRemembered, saveRemembered, STORAGE } from '@/lib/mandate-forms/remember';
 import { FIELD, FUND, NAMES, SEAL, UI } from './copy';
 import styles from './MandateForms.module.css';
 
-const STORAGE = 'mandate-forms.agency';
 const emptyParty = (): Party => ({ mgmtNo: '', name: '', addr: '', owner: '', birth7: '' });
 const initial: MandateInput = {
-  forms: [...FORM_IDS], agency: emptyParty(), client: emptyParty(), signDate: '',
+  forms: [...FORM_IDS], agency: emptyParty(), ...newClientFields(), signDate: '',
   insurances: { ei: true, ia: true }, accept: false,
 };
 type Role = 'agency' | 'client';
-type Result = { form: FormId; pdf: Blob };
+type Result = { form: FormId; pdf: Blob; filename: string };
+
+function inputProblems(input: MandateInput, seals: Record<Role, StampChoice>) {
+  const issues = validate(input);
+  for (const role of ['client', 'agency'] as const) {
+    if (role === 'agency' && !usesAgencyStamp(input)) continue;
+    if (seals[role].mode !== 'manual' && !seals[role].png) issues.push(UI[role] + ' · ' + SEAL.missing);
+  }
+  return issues;
+}
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return <section className={styles.card} aria-labelledby={`mandate-step-${n}`}>
@@ -31,7 +42,7 @@ function Field({ label, value, onChange, optional, placeholder, type = 'text', n
 }) {
   return (
     <label>{label}{optional && <small aria-hidden>{UI.optional}</small>}
-      <input type={type} aria-label={label} value={value ?? ''} autoComplete="off" placeholder={placeholder}
+      <input type={type} aria-required={!optional} aria-label={label} value={value ?? ''} autoComplete="off" placeholder={placeholder}
         inputMode={numeric ? 'numeric' : undefined} onChange={e => onChange(e.target.value)} />
     </label>
   );
@@ -44,6 +55,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 }
 
 function PartyFields({ input, role, update }: { input: MandateInput; role: Role; update: (party: Party) => void }) {
+  const [expanded, setExpanded] = useState<boolean>();
   const party = input[role];
   const client = role === 'client';
   const { forms } = input;
@@ -60,14 +72,15 @@ function PartyFields({ input, role, update }: { input: MandateInput; role: Role;
         <Field {...bind('name')} />
         {detail && <Field {...bind('owner')} />}
         {detail && <div className={styles.full}><Field {...bind('addr')} /></div>}
-        {ids.length > 0 && <Field {...bind('mgmtNo')} numeric />}
+        {ids.length > 0 && <Field {...bind('mgmtNo')} numeric optional={ids.every(id => !!party.mgmtNoBy?.[id]?.trim())} />}
         {(forms.includes(NHIS) || (client && forms.includes(COMWEL))) && <Field {...bind('tel')} type="tel" optional />}
         {(forms.includes(NPS) || (client && forms.includes(NHIS))) && <Field {...bind('bizNo')} numeric />}
         {forms.includes(NPS) && <Field {...bind('corpNo')} numeric optional />}
         {edi && <div className={styles.full}><Field {...bind('birth7')} numeric placeholder={UI.birthExample} /></div>}
       </div>
       {ids.length > 0 && (
-        <details className={styles.overrides} open={ids.some(id => !!party.mgmtNoBy?.[id]) || undefined}>
+        <details className={styles.overrides} open={expanded ?? ids.some(id => !!party.mgmtNoBy?.[id])}
+          onToggle={event => setExpanded(event.currentTarget.open)}>
           <summary>{UI.override}</summary>
           <p>{UI.fallback}</p>
           <div className={styles.grid}>
@@ -81,15 +94,15 @@ function PartyFields({ input, role, update }: { input: MandateInput; role: Role;
 }
 
 async function readAsset(path: string) {
-  const response = await fetch(path, { mode: 'same-origin' });
+  const response = await fetch(path, { mode: 'same-origin', signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error('asset');
   return new Uint8Array(await response.arrayBuffer());
 }
 
-function download({ form, pdf }: Result, clientName: string) {
+function download({ pdf, filename }: Result) {
   const link = document.createElement('a');
   const url = URL.createObjectURL(pdf);
-  link.download = NAMES[form] + '_' + clientName.trim().replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
+  link.download = filename;
   link.href = url;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -101,36 +114,51 @@ export default function MandateFormsClient() {
   const [storageError, setStorageError] = useState('');
   const [seals, setSeals] = useState<Record<Role, StampChoice>>({ client: { mode: 'manual' }, agency: { mode: 'manual' } });
   const [results, setResults] = useState<Result[]>([]);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [failure, setFailure] = useState<{ messages?: string[]; checkText?: (next: MandateInput) => string[] } | null>(null);
+  const problems = failure ? failure.messages ?? inputProblems(input, seals).concat(failure.checkText?.(input) ?? []) : [];
+  const errorList = useRef<HTMLDivElement>(null);
+  const revision = useRef(0);
+  const usesAgencySeal = useRef(false);
+  const [clientReset, setClientReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const { forms, insurances } = input;
   const entrust = forms.includes(COMWEL);
-  const agencyStamp = forms.includes(NPS) || (entrust && input.accept);
+  const agencyStamp = usesAgencyStamp(input);
+
+  useLayoutEffect(() => {
+    if (failure) errorList.current?.focus();
+  }, [failure]);
 
   useEffect(() => {
     // Resolve today's date and browser-only preferences after hydration.
     let active = true;
+    function onStorage(event: StorageEvent) {
+      if ((event.key === STORAGE || event.key === null) && event.newValue === null) setRemember(false);
+    }
+    window.addEventListener('storage', onStorage);
     queueMicrotask(() => {
       if (!active) return;
       const agency = emptyParty();
       try {
-        const saved = localStorage.getItem(STORAGE);
-        if (saved !== null) {
-          Object.assign(agency, toRemember(JSON.parse(saved)));
-          setRemember(true);
-        }
+        const saved = readRemembered(localStorage);
+        if (saved) Object.assign(agency, saved);
+        setRemember(saved !== null);
       } catch {
         setStorageError(UI.storageFail);
       }
       const today = todayKst();
       setInput(current => ({ ...current, agency, signDate: today, startDate: today }));
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   function clearResults() {
+    revision.current++;
     setResults([]);
-    setProblems([]);
+    setFailure(current => current?.messages ? null : current);
   }
 
   function change(patch: Partial<MandateInput>) {
@@ -138,11 +166,10 @@ export default function MandateFormsClient() {
     setInput(current => ({ ...current, ...patch }));
   }
 
-  function persist(on: boolean, party: Party) {
+  function persist(on: boolean, party: Party, optIn = false) {
     try {
-      if (on) localStorage.setItem(STORAGE, JSON.stringify(toRemember(party)));
-      else localStorage.removeItem(STORAGE);
-      setRemember(on);
+      if (!on) localStorage.removeItem(STORAGE);
+      setRemember(on && saveRemembered(localStorage, party, optIn));
       setStorageError('');
     } catch {
       setStorageError(on ? UI.saveFail : UI.removeFail);
@@ -150,8 +177,16 @@ export default function MandateFormsClient() {
   }
 
   function changeSeal(role: Role, value: StampChoice) {
-    clearResults();
+    // An upload may finish after the selected forms have changed.
+    if (role === 'client' || usesAgencySeal.current) clearResults();
     setSeals(current => ({ ...current, [role]: value }));
+  }
+
+  function resetClient() {
+    change(newClientFields());
+    setFailure(null);
+    setClientReset(n => n + 1);
+    setSeals(current => ({ ...current, client: { mode: 'manual' } }));
   }
 
   function updateParty(role: Role, party: Party) {
@@ -164,16 +199,14 @@ export default function MandateFormsClient() {
 
   async function generate() {
     clearResults();
-    const issues = validate(input);
-    for (const role of ['client', 'agency'] as const) {
-      if (role === 'agency' && !agencyStamp) continue;
-      if (seals[role].mode !== 'manual' && !seals[role].png) issues.push(UI[role] + ' · ' + SEAL.missing);
-    }
-    if (issues.length) {
-      setProblems(issues);
+    const current = revision.current;
+    usesAgencySeal.current = agencyStamp;
+    if (inputProblems(input, seals).length) {
+      setFailure({});
       recordBrowserToolUsage('mandate-forms', 'error');
       return;
     }
+    setFailure(null);
     setBusy(true);
     try {
       const { buildForm, MandateError } = await import('@/lib/mandate-forms/build');
@@ -181,21 +214,27 @@ export default function MandateFormsClient() {
       const stamps = { client: seals.client.png, agency: agencyStamp ? seals.agency.png : undefined };
       const ready: Result[] = [];
       for (const form of forms) {
+        if (current !== revision.current) return;
         const formPdf = await readAsset(`/forms/mandate/${form}.pdf`);
         try {
           const { bytes } = await buildForm({ font, formPdf }, form, { ...input, stamps });
-          ready.push({ form, pdf: new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' }) });
+          ready.push({ form, filename: pdfFileName(form, input.client.name), pdf: new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' }) });
         } catch (error) {
           if (!(error instanceof MandateError)) throw error;
-          setProblems(error.problems.map(message => FUND[form] + ' · ' + message));
+          if (current !== revision.current) return;
+          const prefix = (message: string) => FUND[form] + ' · ' + message;
+          const { checkText } = error;
+          setFailure(checkText ? { checkText: next => checkText(next).map(prefix) } : { messages: error.problems.map(prefix) });
           recordBrowserToolUsage('mandate-forms', 'error');
           return;
         }
       }
+      if (current !== revision.current) return;
       setResults(ready);
       recordBrowserToolUsage('mandate-forms', 'ok');
     } catch {
-      setProblems([UI.failed]);
+      if (current !== revision.current) return;
+      setFailure({ messages: [UI.failed] });
       recordBrowserToolUsage('mandate-forms', 'error');
     } finally {
       setBusy(false);
@@ -230,11 +269,12 @@ export default function MandateFormsClient() {
         <div className={styles.pair}>
           <Step n={2} title={UI.agency}>
             <PartyFields role="agency" input={input} update={party => updateParty('agency', party)} />
-            <Check label={UI.remember} checked={remember} onChange={on => { clearResults(); persist(on, input.agency); }} />
+            <Check label={UI.remember} checked={remember} onChange={on => persist(on, input.agency, true)} />
             <p>{UI.storage}</p>
             {storageError && <p role="alert">{storageError}</p>}
           </Step>
           <Step n={3} title={UI.client}>
+            <button type="button" className={styles.action} style={{ marginBottom: 12 }} onClick={resetClient}>{UI.resetClient}</button>
             <PartyFields role="client" input={input} update={party => updateParty('client', party)} />
             {entrust && <div className={styles.grid}>
               <Field {...bind('workers')} numeric />
@@ -256,7 +296,7 @@ export default function MandateFormsClient() {
           <div className={styles.pair}>
             {(['client', 'agency'] as const).map(role => (
               <div key={role}>
-                <SealMaker key={JSON.stringify([input[role].owner, input[role].name])}
+                <SealMaker key={JSON.stringify([input[role].owner, input[role].name, role === 'client' && clientReset])}
                   label={role === 'client' ? UI.clientSeal : UI.agencySeal} owner={input[role].owner} company={input[role].name}
                   value={seals[role]} onChange={value => changeSeal(role, value)} />
                 {role === 'agency' && <p>{UI.agencyNote}</p>}
@@ -267,7 +307,7 @@ export default function MandateFormsClient() {
         <button type="button" className={styles.generate} onClick={generate}>{busy ? UI.busy : UI.generate}</button>
       </fieldset>
       <section aria-live="polite" data-result>
-        {problems.length > 0 && <div role="alert" className={styles.card}>
+        {problems.length > 0 && <div role="alert" tabIndex={-1} ref={errorList} className={styles.card}>
           <strong>{UI.fix}</strong>
           <ul>{problems.map((problem, i) => <li key={i}>{problem}</li>)}</ul>
         </div>}
@@ -276,7 +316,7 @@ export default function MandateFormsClient() {
           <p>{UI.review}</p>
           {results.map(result => <div className={styles.result} key={result.form}>
             <strong>{NAMES[result.form]}</strong>
-            <button className={styles.action} type="button" onClick={() => download(result, input.client.name)}
+            <button className={styles.action} type="button" onClick={() => download(result)}
               aria-label={NAMES[result.form] + ' ' + UI.download}>{UI.download}</button>
           </div>)}
         </div>}

@@ -1,16 +1,62 @@
-import { FORM_IDS, type Party } from './fields';
+import { FORM_IDS, hasIdentifier, type Party } from './fields';
 
-export function toRemember(agency: Party): Partial<Party> {
+export const STORAGE = 'mandate-forms.agency';
+const keys = ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner'] as const;
+
+function allowedNumber(value: string, length: number) {
+  return !hasIdentifier(value) && value.replace(/\D/g, '').length <= length;
+}
+
+export function toRemember(agency: unknown): Partial<Party> {
+  if (!isRecord(agency)) return {};
   const result: Partial<Party> = {};
-  for (const key of ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner'] as const) {
-    if (typeof agency[key] === 'string') result[key] = agency[key];
+  for (const key of keys) {
+    const value = agency[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'string') return {};
+    if (key === 'mgmtNo' || key === 'bizNo') {
+      if (!allowedNumber(value, key === 'mgmtNo' ? 11 : 10)) continue;
+    } else if (key !== 'corpNo' && hasIdentifier(value)) continue;
+    result[key] = value;
   }
-  if (agency.mgmtNoBy) {
-    result.mgmtNoBy = {};
+  if (agency.mgmtNoBy !== undefined) {
+    if (!isRecord(agency.mgmtNoBy)) return {};
+    if (Object.keys(agency.mgmtNoBy).length === 0) result.mgmtNoBy = {};
     for (const id of FORM_IDS) {
-      const number = agency.mgmtNoBy[id];
-      if (typeof number === 'string') result.mgmtNoBy[id] = number;
+      const value = agency.mgmtNoBy[id];
+      if (value === undefined) continue;
+      if (typeof value !== 'string') return {};
+      if (allowedNumber(value, 11)) (result.mgmtNoBy ??= {})[id] = value;
     }
   }
   return result;
+}
+
+type Preferences = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function readRemembered(storage: Preferences): Partial<Party> | null {
+  const raw = storage.getItem(STORAGE);
+  if (raw === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const safe = toRemember(parsed);
+    if (isRecord(parsed) && Object.keys(parsed).length === Object.keys(safe).length &&
+        (!safe.mgmtNoBy || (isRecord(parsed.mgmtNoBy) &&
+          Object.keys(parsed.mgmtNoBy).length === Object.keys(safe.mgmtNoBy).length))) return safe;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  storage.removeItem(STORAGE);
+  return null;
+}
+
+export function saveRemembered(storage: Preferences, party: Party, optIn: boolean): boolean {
+  const data = JSON.stringify(toRemember(party));
+  if (!optIn && storage.getItem(STORAGE) === null) return false;
+  storage.setItem(STORAGE, data);
+  return true;
 }

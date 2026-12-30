@@ -7,7 +7,7 @@ export interface GovToolAction {
 }
 
 export interface GovTool {
-  id: 'gov-login' | 'sanjae' | 'nhis-report-form' | 'branch-directory';
+  id: 'gov-login' | 'sanjae' | 'nhis-report-form' | 'mandate-forms' | 'branch-directory';
   name: string;
   kind: string;
   summary: string;
@@ -60,14 +60,19 @@ export const GOV_TOOLS: GovTool[] = [
   },
   {
     id: 'nhis-report-form',
-    name: '건강보험 신고서·사무대행 위임 서류',
+    name: '건강보험 신고서',
     kind: '웹 화면',
-    summary: '건강보험 신고서와 4대보험 사무대행 위임 서류를 공단 서식에 맞춰 PDF로 내려받습니다.',
-    does: ['늦게 내는 건강보험 취득·상실 신고서를 채웁니다', '사무위탁서·건강보험 위임장·국민연금 신청서를 한 번에 작성합니다'],
-    actions: [
-      { label: '신고서 작성하기', href: '/tools/nhis-report-form' },
-      { label: '사무대행 위임 서류 만들기', href: '/tools/mandate-forms' },
-    ],
+    summary: '늦게 내는 건강보험 자격 취득·상실 신고서를 채워 PDF로 내려받습니다.',
+    does: ['취득·상실 신고서 칸을 화면에서 채웁니다', '공단 서식 모양 그대로 PDF로 내려받습니다'],
+    actions: [{ label: '신고서 작성하기', href: '/tools/nhis-report-form' }],
+  },
+  {
+    id: 'mandate-forms',
+    name: '사무대행 위임 서류',
+    kind: '웹 화면',
+    summary: '대행기관과 사업장 정보를 한 번 입력해 공단별 위임 서류를 만듭니다.',
+    does: ['사무위탁서·건강보험 위임장·국민연금 신청서 중 필요한 서류를 고릅니다', '도장을 넣거나 서명란을 비워 각각 PDF로 내려받습니다'],
+    actions: [{ label: '사무대행 위임 서류 만들기', href: '/tools/mandate-forms' }],
   },
   {
     id: 'branch-directory',

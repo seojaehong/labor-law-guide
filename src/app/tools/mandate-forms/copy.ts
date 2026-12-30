@@ -7,6 +7,7 @@ export const UI = {
   choose: '만들 서류',
   agency: '맡는 곳(대행기관)',
   client: '맡기는 사업장',
+  resetClient: '사업장 새로 쓰기',
   date: '날짜와 관할 지사',
   stamp: '도장',
   accept: '사무위탁서 아래 수탁 승낙란도 채우기',
@@ -71,6 +72,7 @@ export const SEAL = {
   name: '이름', business: '상호', title: '직함', defaultTitle: '대표이사',
   nameHint: '한글 또는 영문 2~4자', companyHint: '공백 포함 2~20자', titleHint: '5자까지',
   make: '도장 만들기', pending: '도장 준비 중…', preview: '도장 미리보기', download: 'PNG 내려받기',
+  sizeError: '도장 그림의 크기를 줄여 주세요. 5MB 이하, 가로와 세로 각각 6000픽셀 이하, 전체 2400만 화소까지 올릴 수 있습니다.',
   uploadError: '도장 그림을 읽지 못했습니다. 도장이 보이는 PNG 파일을 선택해 주세요.',
   fontError: '도장 글꼴을 불러오지 못했습니다. 연결을 확인하고 다시 만들어 주세요.',
   error: '도장을 만들지 못했습니다. 다시 만들거나 PNG 파일을 선택해 주세요.',
@@ -87,6 +89,9 @@ export const SEAL_ERRORS = {
   title: '직함은 5자까지 입력할 수 있습니다.',
 };
 export const PROBLEM = {
+  source: '원본 서식이 바뀌었습니다. 서식을 확인한 뒤 다시 만들어 주세요.',
+  identifier: '주민등록번호 전체를 지워 주세요.',
+  size: 'PDF를 1MB 미만으로 만들 수 있도록 도장 그림의 크기를 줄여 주세요.',
   forms: '만들 서류를 하나 이상 골라 주세요.',
   required: '입력이 필요합니다.',
   mgmtNo: '사업장관리번호 11자리를 확인해 주세요.',

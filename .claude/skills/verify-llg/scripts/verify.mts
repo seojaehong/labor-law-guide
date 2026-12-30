@@ -252,17 +252,56 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         await section.getByLabel('사업자등록번호').fill(number);
       }
       await agency.getByLabel(birth).fill('920814-5');
+      step('필수 칸 표시', /^true$/, String(await client.getByLabel(birth).getAttribute('aria-required')));
+      await client.getByLabel('주소').fill('합성 920814 5000000');
       await client.getByLabel(birth).fill('031126-4000000');
+      // Scroll before submitting so the newsletter handler can dismiss the scroll-triggered dialog.
+      await make.hover();
       await make.click();
       step('전체 번호 거절', '뒤 첫 1자리까지만', await results.innerText());
+      step('오류 목록 초점', 'true', String(await results.locator('[role=alert]').evaluate(el => document.activeElement === el)));
       await client.getByLabel(birth).fill('0311264');
-      await agency.getByText('공단마다 관리번호가 다릅니다').click();
+      step('주소 오류만 유지', /^1$/, String(await results.getByRole('listitem').count()));
+      step('오입력 값 비공개', 'true', String(!/920814|031126/.test(await results.innerText())));
+      await client.getByLabel('주소').fill('모의시 별빛길 38');
+      step('전체 수정 후 오류 없음', /^0$/, String(await results.getByRole('listitem').count()));
+      for (const section of [agency, client]) {
+        await section.getByText('공단마다 관리번호가 다릅니다').click();
+        const number = section.getByLabel('건강보험 사업장관리번호');
+        await number.fill('00000000102');
+        await number.clear();
+        step('번호를 지워도 펼침 유지', 'true', String(await number.isVisible()));
+      }
+      await client.getByLabel('국민연금 사업장관리번호').fill('00000000203');
       await agency.getByLabel('건강보험 사업장관리번호').fill('00000000102');
       await remember.check();
       const saved = await stored();
       step('대행기관만 기억', 'true', String(saved?.includes('00000000102') && !/birth7|920814|031126|별빛|다라봄/.test(saved)));
       await remember.uncheck();
       step('해제하면 삭제', 'true', String((await stored()) === null));
+      await remember.check();
+      const [peer] = await Promise.all([
+        p.waitForEvent('popup'), p.evaluate(() => { window.open(location.href, '_blank'); }),
+      ]);
+      try {
+        await peer.waitForLoadState('networkidle');
+        const peerRemember = peer.getByLabel('이 브라우저에 맡는 곳 정보 기억하기');
+        step('다른 탭에서 기억 불러오기', 'true', String(await peerRemember.isChecked()));
+        await peerRemember.uncheck();
+        await agency.locator('input[type=checkbox]:not(:checked)').waitFor();
+        step('다른 탭에서 해제', 'false', String(await remember.isChecked()));
+        await peer.evaluate(() => localStorage.setItem('mandate-forms.agency', '{"name":123}'));
+        await peer.reload({ waitUntil: 'networkidle' });
+        step('잘못된 저장값 삭제', 'true', String(!await peerRemember.isChecked() && await stored() === null));
+      } finally {
+        await peer.close();
+      }
+      await remember.check();
+      await p.evaluate(() => localStorage.removeItem('mandate-forms.agency'));
+      await agency.getByLabel('전화번호').fill('02-0000-0123');
+      step('저장 직전 삭제도 유지', 'true', String(!await remember.isChecked() && await stored() === null));
+      await client.getByLabel('법인등록번호').fill('0000000333344');
+      await agency.getByLabel('법인등록번호').fill('0000000111122');
       await root.getByLabel('건강보험 지사').fill('가온빛지사장');
       await root.getByLabel('국민연금 지사').fill('마루별지사');
       await root.getByLabel('상시사용근로자수').fill('37');
@@ -287,13 +326,36 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         step(role + ' 도장 PNG', 'true', String(statSync(path).size > 100));
         if (role === '사업장') {
           await seal.getByRole('button', { name: '그림 올리기' }).click();
-          await seal.getByLabel('도장 그림(PNG)').setInputFiles(path);
+          const upload = seal.getByLabel('도장 그림(PNG)');
+          const header = readFileSync(path).subarray(0, 24);
+          header.writeUInt32BE(6001, 16);
+          await upload.setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: header });
+          await seal.getByText(/크기를 줄여/).waitFor();
+          step('디코딩 전 큰 그림 거절', /^0$/, String(await seal.getByRole('img').count()));
+          await upload.setInputFiles(path);
           await seal.getByRole('img').waitFor();
         }
       }
+      await client.getByLabel('사업장관리번호', { exact: true }).fill('00092345811');
+      step('번호 수정 후 도장 두 개 유지', /^2$/, String(await root.getByRole('img', { name: '도장 미리보기' }).count()));
       await make.click();
       await results.getByText('서류가 준비됐어요').waitFor({ timeout: 60000 });
       step('개별 PDF 세 개', /^3$/, String(await results.getByRole('button').count()));
+      const viewport = p.viewportSize();
+      if (viewport && viewport.width < 500) {
+        await p.setViewportSize({ width: 360, height: viewport.height });
+        const bannerClose = p.getByRole('button', { name: '뉴스레터 안내 닫기' });
+        if (await bannerClose.isVisible()) await bannerClose.click();
+        await p.evaluate(() => document.fonts.ready.then(() => window.scrollTo({ top: 0, behavior: 'instant' })));
+        step('360px 공단별 번호 두 곳 펼침', /^2$/, String(await root.locator('details[open]').count()));
+        step('360px 도장 두 개', /^2$/, String(await root.locator('[role=img]:visible').count()));
+        step('360px 결과 세 개', /^3$/, String(await results.locator('button:visible').count()));
+        step('360px 완성 화면 가로 넘침', /^0$/, String(await root.evaluate(el => Math.max(
+          document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
+        ))));
+        await p.screenshot({ path: resolve(OUT, 'mandate-forms-360.png'), fullPage: true, style: 'nextjs-portal { display: none }' });
+        await p.setViewportSize(viewport);
+      }
       for (const name of names) {
         const [file] = await Promise.all([
           p.waitForEvent('download'), results.getByRole('button', { name: name + ' 내려받기' }).click(),
@@ -301,6 +363,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
         step(name + ' 파일명', name + '_모의별빛상점.pdf', file.suggestedFilename());
         const pdf = readFileSync(await file.path());
         step(name + ' PDF', '%PDF', pdf.subarray(0, 4).toString());
+        step(name + ' 1MB 미만', 'true', String(pdf.length < 1_000_000));
         writeFileSync(resolve(OUT, `mandate-forms-${width}-${names.indexOf(name) + 1}.pdf`), pdf);
       }
       step('정적 자산과 사용 기록 외 요청', /^0$/, String(nonStatic.length));
@@ -312,6 +375,24 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await make.click();
       await results.getByText('서류가 준비됐어요').waitFor();
       step('근복 한 개', /^1$/, String(await results.getByRole('button').count()));
+      const agencySeal = root.getByRole('group', { name: '대행기관 도장', exact: true });
+      await agencySeal.getByRole('button', { name: '직접 날인' }).click();
+      step('쓰지 않는 도장 변경 후 결과 유지', /^1$/, String(await results.getByRole('button').count()));
+      await agencySeal.getByRole('button', { name: '그림 올리기' }).click();
+      await agencySeal.getByLabel('도장 그림(PNG)').setInputFiles(resolve(OUT, `seal-대행기관-${width}.png`));
+      await agencySeal.getByRole('img').waitFor();
+      await client.getByRole('button', { name: '사업장 새로 쓰기' }).click();
+      step('사업장 초기화 후 이전 결과 없음', /^0$/, String(await results.getByRole('button').count()));
+      step('대행기관 도장만 남음', 'true', String(await agencySeal.getByRole('img').isVisible() && await root.getByRole('img').count() === 1));
+      for (const name of names.slice(1)) await root.getByLabel(name, { exact: true }).check();
+      step('사업장과 공단별 번호 초기화', 'true', String(await client.locator('input').evaluateAll(inputs =>
+        inputs.every(input => !(input as HTMLInputElement).value))));
+      step('지사 두 곳 초기화', 'true', String(!await root.getByLabel('건강보험 지사').inputValue() && !await root.getByLabel('국민연금 지사').inputValue()));
+      step('보험 선택 유지', 'true', String(await root.getByLabel('고용보험', { exact: true }).isChecked() &&
+        await root.getByLabel('산재보험', { exact: true }).isChecked()));
+      step('대행기관과 날짜 유지', 'true', String(await agency.getByLabel('건강보험 사업장관리번호').inputValue() === '00000000102' &&
+        await root.getByLabel('작성일', { exact: true }).inputValue() === '2027-03-04' &&
+        await root.getByLabel('사무처리 시작 예정일').inputValue() === '2028-02-29'));
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     },
   },

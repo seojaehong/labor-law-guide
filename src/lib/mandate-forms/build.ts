@@ -20,7 +20,7 @@ const maps: Record<FormId, FormMap> = {
 type Values = Record<string, string | boolean | undefined>;
 
 export class MandateError extends Error {
-  constructor(public problems: string[]) {
+  constructor(public problems: string[], readonly checkText?: (input: MandateInput) => string[]) {
     super(problems.join(' / '));
     this.name = 'MandateError';
   }
@@ -68,6 +68,13 @@ export function valuesFor(form: FormId, input: MandateInput): Values {
   };
 }
 
+function printedValue(key: string, value: string): string {
+  if (key.endsWith('_mgmt_no')) return value.replace(/^(\d{3})(\d{2})(\d{5})(\d)$/, '$1-$2-$3-$4');
+  if (key.endsWith('_biz_no')) return value.replace(/[\s-]/g, '').replace(/^(\d{3})(\d{2})(\d{5})$/, '$1-$2-$3');
+  if (key.endsWith('_corp_no')) return value.replace(/[\s-]/g, '').replace(/^(\d{6})(\d{7})$/, '$1-$2');
+  return value;
+}
+
 export async function buildForm(
   assets: { formPdf: Uint8Array; font: Uint8Array }, form: FormId, input: MandateInput,
 ): Promise<{ bytes: Uint8Array; report: FillReport }> {
@@ -76,21 +83,33 @@ export async function buildForm(
   if (!input.forms.includes(form)) throw new MandateError([PROBLEM.forms]);
 
   const map = maps[form];
-  const values = valuesFor(form, input);
+  const formPdf = Uint8Array.from(assets.formPdf);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', formPdf);
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  if (hash !== map.source_sha256.toLowerCase()) throw new MandateError([PROBLEM.source]);
+
   const font = fontkit.create(assets.font);
-  for (const [key, value] of Object.entries(values)) {
-    const slot = map.slots[key];
-    if (!slot) throw new Error(`Unknown slot: ${form}.${key}`);
-    if (typeof value !== 'string' || !value) continue;
-    const text = value.normalize('NFC').trim();
-    values[key] = text;
-    if ([...text].some(ch => !font.hasGlyphForCodePoint(ch.codePointAt(0)!))) {
-      problems.push(`${slot.label} · ${PROBLEM.glyph}`);
-    } else if (slot.kind === 'text' && slot.maxWidth && font.layout(text).advanceWidth * 5 / font.unitsPerEm > slot.maxWidth) {
-      problems.push(`${slot.label} · ${PROBLEM.long}`);
+  function checkText(values: Values) {
+    const problems: string[] = [];
+    for (const [key, value] of Object.entries(values)) {
+      const slot = map.slots[key];
+      if (!slot) throw new Error(`Unknown slot: ${form}.${key}`);
+      if (typeof value !== 'string' || !value) continue;
+      const text = printedValue(key, value.normalize('NFC').trim());
+      values[key] = text;
+      if ([...text].some(ch => !font.hasGlyphForCodePoint(ch.codePointAt(0)!))) {
+        problems.push(`${slot.label} · ${PROBLEM.glyph}`);
+      } else if (slot.kind === 'text' && slot.maxWidth && font.layout(text).advanceWidth * 5 / font.unitsPerEm > slot.maxWidth) {
+        problems.push(`${slot.label} · ${PROBLEM.long}`);
+      }
     }
+    return problems;
   }
-  if (problems.length) throw new MandateError(problems);
+  const values = valuesFor(form, input);
+  const textProblems = checkText(values);
+  if (textProblems.length) {
+    throw new MandateError(textProblems, next => next.forms.includes(form) ? checkText(valuesFor(form, next)) : []);
+  }
 
   const stamps: Record<string, Uint8Array> = {};
   const spots = { ...map.stamps };
@@ -106,7 +125,9 @@ export async function buildForm(
     if (height > width) spots[role] = { ...spot, size: spot.size * width / height };
     stamps[role] = png;
   }
-  return fillForm(assets.formPdf, { ...map, stamps: spots }, {
+  const result = await fillForm(formPdf, { ...map, stamps: spots }, {
     fontBytes: assets.font, values, subset: false, stamps: Object.keys(stamps).length ? stamps : undefined,
   });
+  if (result.bytes.length >= 1_000_000) throw new MandateError([PROBLEM.size]);
+  return result;
 }

@@ -16,6 +16,42 @@ export function isInkPixel(rgba: Pixels, i: number) {
   return contrast * rgba[i + 3] >= 16 * 255;
 }
 
+export const STAMP_EDGE = 480;
+
+export function checkPngHeader(header: Uint8Array, size: number): void {
+  if (size > 5 * 1024 * 1024) throw new Error('seal_size');
+  const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
+  if (header.length < 24 || view.getUint32(0) !== 0x89504e47 || view.getUint32(4) !== 0x0d0a1a0a ||
+      view.getUint32(8) !== 13 || view.getUint32(12) !== 0x49484452) throw new Error('seal_png');
+  const width = view.getUint32(16), height = view.getUint32(20);
+  if (!width || !height) throw new Error('seal_png');
+  if (width > 6000 || height > 6000 || width * height > 24_000_000) throw new Error('seal_size');
+}
+
+// Recover opacity from the darkest channel and undo compositing over white.
+export function removePaper(rgba: Pixels): Uint8Array {
+  const result = Uint8Array.from(rgba);
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] !== 255) continue;
+    const alpha = 255 - Math.min(rgba[i], rgba[i + 1], rgba[i + 2]);
+    result[i + 3] = alpha < 16 ? 0 : alpha;
+    if (alpha < 16) continue;
+    for (let j = i; j < i + 3; j++) result[j] = Math.round(255 - (255 - rgba[j]) * 255 / alpha);
+  }
+  return result;
+}
+
+export function hasVisibleInk(rgba: Pixels, width: number, height: number): boolean {
+  const area = width * height;
+  if (!area || rgba.length !== area * 4) return false;
+  const minimum = Math.max(4, Math.ceil(area / 1000));
+  let visible = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (isInkPixel(rgba, i) && ++visible >= minimum) return true;
+  }
+  return false;
+}
+
 function clean(value: unknown) {
   // Keep control characters visible to validation, even at the ends.
   if (typeof value !== "string") return ""
@@ -144,7 +180,9 @@ export async function drawSeal(canvas: HTMLCanvasElement, input: SealInput, deps
   } = deps
   try {
     if (loadedFont?.url !== fontUrl || !document.fonts.has?.(loadedFont.face)) {
-      const face = new FontFace(family, 'url("' + fontUrl + '")')
+      const response = await fetch(fontUrl, { mode: 'same-origin', signal: AbortSignal.timeout(30_000) })
+      if (!response.ok) throw new Error("seal_font")
+      const face = new FontFace(family, await response.arrayBuffer())
       await face.load()
       if (face.status !== "loaded") throw new Error("seal_font")
       document.fonts.add(face)
