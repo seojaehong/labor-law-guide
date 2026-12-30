@@ -28,7 +28,7 @@ function fixture() {
     client: { name: '별빛/상점', addr: '모의시', owner: '다라봄', mgmtNo: '00092345810', bizNo: '0009234581' },
   };
 }
-const owner = (name: string, person: string, bizNo: string) => ({ name, owner: person, bizNo, mgmtNo: { COMWEL_43_ENTRUST: bizNo + '0', NHIS_EDI_6_MANDATE: bizNo + '0', NPS_EDI_4_AGENCY: bizNo + '0' } });
+const owner = (name: string, person: string, bizNo: string) => ({ name, owner: person, bizNo, corpNo: '', mgmtNo: { COMWEL_43_ENTRUST: bizNo + '0', NHIS_EDI_6_MANDATE: bizNo + '0', NPS_EDI_4_AGENCY: bizNo + '0' } });
 const births = { for: { agency: owner('가상달빛센터', '가나솔', '0008142673'), client: owner('별빛/상점', '다라봄', '0009234581') }, agency: '920814-5', client: '031126-4' };
 
 beforeEach(() => {
@@ -81,6 +81,8 @@ it('다른 사업장의 번호 파일은 쓰지 않는다', async () => {
     save('in.json', { ...data, client: { ...data.client, ...other } });
     expect((await run()).reason).toContain('다른 사업장');
   }
+  save('in.json', { ...data, forms: ['NPS_EDI_4_AGENCY'], client: { ...data.client, corpNo: '1101110008142' } });
+  expect((await run()).reason).toContain('다른 사업장');
   save('in.json', { ...data, forms: ['COMWEL_43_ENTRUST', 'NHIS_EDI_6_MANDATE'], client: { ...data.client, mgmtNoBy: { COMWEL_43_ENTRUST: '00092345812' } } });
   expect((await run()).reason).toContain('다른 사업장');
   expect(written()).toEqual([]);
@@ -107,6 +109,9 @@ it('꼴이 틀린 칸을 이름으로 짚고, 모르는 칸의 글은 되풀이�
   save('in.json', { ...data, workers: 3, stamps: { agency: false, '031126-4': 'x' }, client: { ...data.client, mgmtNoBy: { NHIS_EDI_6_MANDATE: 123 } } });
   expect((await run()).problems).toHaveLength(4);
   expect(raw).toMatch(/stamps\.agency[\s\S]*client\.mgmtNoBy\.NHIS_EDI_6_MANDATE/);
+  expect(raw).not.toContain('031126');
+  save('in.json', { ...data, workers: 3, insurances: { ei: true, ia: true, health: true }, client: { ...data.client, '031126-4': 'x' } });
+  expect((await run()).problems).toHaveLength(3);
   expect(raw).not.toContain('031126');
   save('in.json', { ...data, '031126-4': 1 });
   expect((await run()).problems).toHaveLength(1);

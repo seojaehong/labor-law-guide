@@ -18,13 +18,13 @@ const ROLES = ['agency', 'client'];
 // 번호 파일은 어느 사업장·대표자의 것인지 함께 적어 두고, 다르면 쓰지 않는다 — 앞 사업장 번호가 다음 서류에 들어가지 않게
 const digits = (value) => (value ?? '').replace(/\D/g, '');
 const ownerOf = (party) => ({
-  name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo),
+  name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo), corpNo: digits(party.corpNo),
   mgmtNo: Object.fromEntries(FORM_IDS.map((id) => [id, management(party, id)])),
 });
 // 이번 서류에 찍히는 값만 견준다 — 신청하지 않은 공단의 번호가 바뀌었다고 멈추지 않는다
 function sameOwner(saved, party, role, forms) {
   const now = ownerOf(party);
-  const keys = ['name', 'owner', ...(role === 'client' || forms.includes(NPS) ? ['bizNo'] : [])];
+  const keys = ['name', 'owner', ...(role === 'client' || forms.includes(NPS) ? ['bizNo'] : []), ...(forms.includes(NPS) ? ['corpNo'] : [])];
   // 사무위탁서에는 사업장 관리번호만 찍힌다
   const ids = forms.filter((id) => role === 'client' || id !== COMWEL);
   return keys.every((key) => String(saved?.[key]).normalize('NFC') === now[key]) &&
@@ -32,6 +32,8 @@ function sameOwner(saved, party, role, forms) {
 }
 
 // 무엇이 잘못됐는지 정해진 칸 이름으로만 알린다 — 모르는 칸의 이름은 사용자가 적은 글이라 싣지 않는다
+const TEXT = ['workers', 'bizType', 'startDate', 'signDate', 'nhisBranch', 'npsBranch'];
+const PARTY = ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner'];
 function shapeProblems(raw) {
   const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   if (!object(raw)) return ['inputFile 은 { } 로 감싼 JSON 이어야 합니다.'];
@@ -40,11 +42,11 @@ function shapeProblems(raw) {
   for (const role of ROLES) if (!object(raw[role])) out.push(`${role} 가 없거나 { } 꼴이 아닙니다.`);
   if (typeof raw.insurances?.ei !== 'boolean' || typeof raw.insurances?.ia !== 'boolean') out.push('insurances 는 {"ei":true,"ia":true} 처럼 true/false 두 칸이어야 합니다.');
   if (raw.accept !== undefined && typeof raw.accept !== 'boolean') out.push('accept 는 true/false 여야 합니다.');
-  for (const key of ['workers', 'bizType', 'startDate', 'signDate', 'nhisBranch', 'npsBranch']) {
+  for (const key of TEXT) {
     if (raw[key] !== undefined && typeof raw[key] !== 'string') out.push(`${key} 는 따옴표로 감싼 문자열이어야 합니다.`);
   }
   for (const role of ROLES) {
-    for (const key of ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner']) {
+    for (const key of PARTY) {
       if (raw[role]?.[key] !== undefined && typeof raw[role][key] !== 'string') out.push(`${role}.${key} 는 따옴표로 감싼 문자열이어야 합니다.`);
     }
   }
@@ -57,7 +59,15 @@ function shapeProblems(raw) {
     if (Object.keys(value).some((key) => !keys.includes(key))) out.push(`${name} 에는 ${keys.join('·')} 칸만 넣을 수 있습니다.`);
   }
   if (raw.mgmtNoBy !== undefined) out.push('mgmtNoBy 는 agency·client 안에 넣습니다.');
-  return out.length ? out : ['모르는 칸이 있습니다. 도구 설명에 있는 칸만 쓰세요.'];
+  const known = [
+    ['inputFile 맨 바깥', raw, ['forms', 'agency', 'client', 'insurances', 'accept', 'stamps', 'mgmtNoBy', ...TEXT]],
+    ['insurances', raw.insurances, ['ei', 'ia']],
+    ...ROLES.map((role) => [role, raw[role], [...PARTY, 'mgmtNoBy']]),
+  ];
+  for (const [name, value, keys] of known) {
+    if (object(value) && Object.keys(value).some((key) => !keys.includes(key))) out.push(`${name} 에 모르는 칸이 있습니다. 도구 설명에 있는 칸만 쓰세요.`);
+  }
+  return out.length ? out : ['inputFile 의 형식을 도구 설명과 맞춰 주세요.'];
 }
 // 공용 가림이 「900101-1」 꼴 예시를 별표로 바꾼다
 const plain = (problems) => problems.map((p) => p.replace(/\d{6}-\d/g, '생년월일 6자리-뒤 첫 1자리'));
@@ -194,9 +204,12 @@ export function registerMandate(server) {
           }
           const births = readJson(file, 'birthFile');
           if (ROLES.some((role) => !sameOwner(births?.for?.[role], data[role], role, data.forms))) {
-            throw new Stop('birthFile 의 for 칸이 이번 대행기관·사업장의 이름·대표자·사업자등록번호·관리번호와 다릅니다. 다른 사업장의 번호가 들어가지 않게 멈췄습니다. birthFile 에 새 파일 경로를 주면 빈 파일을 새로 만듭니다.');
+            throw new Stop('birthFile 의 for 칸이 이번 대행기관·사업장의 이름·대표자·사업자등록번호·법인등록번호·관리번호와 다릅니다. 다른 사업장의 번호가 들어가지 않게 멈췄습니다. birthFile 에 새 파일 경로를 주면 빈 파일을 새로 만듭니다.');
           }
-          if (ROLES.some((role) => typeof births[role] !== 'string' || !births[role].trim())) {
+          if (ROLES.some((role) => births[role] !== undefined && typeof births[role] !== 'string')) {
+            throw new Stop('birthFile 의 agency·client 값은 따옴표로 감싸야 합니다.');
+          }
+          if (ROLES.some((role) => births[role] === undefined || !births[role].trim())) {
             return text({ ...ask, reason: 'birthFile 에 비어 있는 칸이 있습니다.' });
           }
           for (const role of ROLES) data[role] = { ...data[role], birth7: births[role] };
