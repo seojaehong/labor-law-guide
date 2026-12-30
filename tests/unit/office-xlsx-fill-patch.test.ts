@@ -296,7 +296,19 @@ describe('수식 교체 — 261230 외부 검수 반례', () => {
     expect(r.code).toBe('INVALID_ARGS');
   });
 
-  it.each(["='Q1 (가)'!B1*2", '=IF(B1="(",1,2)', '=-B1', '=SUM(B1:C1)*50%'])('올바른 수식 %s 은 받는다', async (good) => {
+  it('캐시를 지울 때 값 칸의 확장 속 <f> 를 보고 값을 지우지 않는다', async () => {
+    const other = '<c r="A1"><v>100</v><extLst><ext uri="{12345678-1234-1234-1234-123456789000}"><f xmlns="urn:foo">foreign</f></ext></extLst></c>';
+    const r = await fillXlsxTemplate(await book([['Start', '<c r="A1"><v>2</v></c>'], ['Middle', '<c r="A1"><v>2</v></c>'], ['End Sheet', '<c r="A1"><v>2</v></c>'], ['Sum', "<c r=\"A1\"><f>SUM('Start:End Sheet'!A1)</f><v>6</v></c>"], ['Other', other]]), { cells: [{ sheet: 'Middle', cell: 'A1', value: 8 }] });
+    expect(await sheetOf(r.bytes!, 5)).toContain(other);
+    expect(await sheetOf(r.bytes!, 4)).not.toContain('<v>6</v>');
+  });
+
+  it('작은따옴표로 적은 칸 주소도 수식을 바꾼다', async () => {
+    const r = await fill(await book([['S', "<c r='A1'><f>1+1</f><v>2</v></c>"]]), '=7');
+    expect(r.changedCells).toEqual([{ sheet: 'S', cell: 'A1' }]);
+  });
+
+  it.each(['=B1&"원"', '=B1="완료"', "='Q1 (가)'!B1*2", '=IF(B1="(",1,2)', '=-B1', '=SUM(B1:C1)*50%'])('올바른 수식 %s 은 받는다', async (good) => {
     const r = await fill(await book([['S', '<c r="A1"><f>1+1</f><v>2</v></c>'], ['Q1 (가)', '<c r="B1"><v>1</v></c>']]), good);
     expect(r.changedCells).toEqual([{ sheet: 'S', cell: 'A1' }]);
   });

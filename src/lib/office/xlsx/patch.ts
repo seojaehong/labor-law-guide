@@ -46,14 +46,15 @@ export function checkPatchFormula(f: unknown): string | null {
   if (!body) return '수식이 비었습니다.';
   if (body.length > MAX_FORMULA) return `수식이 ${MAX_FORMULA}자를 넘습니다(${body.length}자).`;
   // 엑셀이 열지 못할 뚜렷한 모양만 거른다(함수 이름·인수는 보지 않는다)
-  const bare = body.replace(/"(?:[^"]|"")*"/g, '').replace(/'(?:[^']|'')*'/g, '');
+  if ((body.match(/"/g) ?? []).length % 2) return `수식의 큰따옴표가 닫히지 않았습니다: ${f}`;
+  const bare = body.replace(/"(?:[^"]|"")*"/g, '0').replace(/'(?:[^']|'')*'/g, '0');
   let depth = 0;
   for (const ch of bare) {
     if (ch === '(') depth += 1;
     else if (ch === ')') depth -= 1;
     if (depth < 0) break;
   }
-  if (depth !== 0 || /["']/.test(bare) || /^=|[-+*/^&=<>(,]$/.test(bare.trim())) return `수식 모양이 맞지 않습니다(괄호·따옴표·끝 연산자): ${f}`;
+  if (depth !== 0 || /^=|[-+*/^&=<>(,]$/.test(bare.trim())) return `수식 모양이 맞지 않습니다(괄호·끝 연산자): ${f}`;
   return checkPatchValue(body);
 }
 
@@ -185,7 +186,7 @@ function replaceFormula(cell: CellTok, p: string, P: string, body: string): { te
   const text = normText(body).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const open = cell.open.replace(new RegExp(attrRe('t')), '').replace(new RegExp(attrRe('vm')), '');
   const inner = cell.inner
-    .replace(new RegExp(`^(\\s*<${P}f\\b[^>]*>)[\\s\\S]*?(</${P}f>)\\s*(?:<${P}v\\b[^>]*?/>|<${P}v\\b[^>]*>[\\s\\S]*?</${P}v>)?`), (_, a: string, b: string) => a + text + b);
+    .replace(new RegExp(`^(\\s*<${P}f\\b[^>]*>)[\\s\\S]*?(</${P}f>)\\s*(?:<${P}v\\b[^>]*?/>|<${P}v\\b[^>]*>[\\s\\S]*?</${P}v\\s*>)?`), (_, a: string, b: string) => a + text + b);
   return { text: `${open}${inner}</${p}c>`, open };
 }
 
@@ -304,7 +305,7 @@ export function patchSheetCells(raw: string, edits: CellEdit[], sst: string[]): 
   if (!t.ok) return t;
   const { xml, p, P, body, rows } = t;
   const formulaRanges: Range[] = [];
-  for (const m of body.matchAll(new RegExp(`<${P}f\\b[^>]*>`, 'g'))) {
+  for (const m of body.replace(/<!--[\s\S]*?-->/g, '').matchAll(new RegExp(`<${P}f\\b[^>]*>`, 'g'))) {
     const g = parseRange(attrOf(m[0], 'ref') ?? '');
     if (g) formulaRanges.push(g);
   }
@@ -332,7 +333,7 @@ export function patchSheetCells(raw: string, edits: CellEdit[], sst: string[]): 
     const isFormula = (existing !== undefined && new RegExp(`<${P}f\\b`).test(existing.inner)) || formulaRanges.some((g) => inRange(g, a.row, a.col));
     if (e.formula !== undefined) {
       // 시트 자료에 주석이 있으면 주석 속 칸을 잡을 수 있어 고치지 않는다
-      const cur = existing && !body.includes('<!--') && !formulaRanges.some((g) => inRange(g, a.row, a.col)) ? plainFormula(existing.inner, P) : null;
+      const cur = existing && !xml.includes('<!--') && !formulaRanges.some((g) => inRange(g, a.row, a.col)) ? plainFormula(existing.inner, P) : null;
       if (!row || !existing || cur === null) {
         warnings.push(
           isFormula
@@ -712,7 +713,7 @@ export function readCellFormula(raw: string, addr: string): string | null {
   const xml = raw.startsWith(BOM) ? raw.slice(1) : raw;
   const pr = spreadsheetPrefix(xml);
   const P = esc(pr.ok ? pr.prefix : '');
-  const m = new RegExp(`<${P}c\\b[^>]*?\\sr="${esc(addr)}"[^>]*?(?<!/)>([\\s\\S]*?)</${P}c>`).exec(xml);
+  const m = new RegExp(`<${P}c\\b[^>]*?\\sr\\s*=\\s*["']${esc(addr)}["'][^>]*?(?<!/)>([\\s\\S]*?)</${P}c>`).exec(xml);
   return m ? plainFormula(m[1], P) : null;
 }
 
@@ -804,8 +805,10 @@ export function clearFormulaValues(raw: string): { xml: string; cleared: number 
   const xml = raw.replace(new RegExp(`(<${P}c\\b[^>]*?(?<!/)>)([\\s\\S]*?)(</${P}c>)`, 'g'), (whole, open: string, inner: string, close: string) => {
     // 주석·CDATA 가 든 칸은 판정을 믿을 수 없어 건드리지 않는다(주석 속 <f> 로 일반 칸 값을 지우지 않게)
     if (/<!--|<!\[CDATA\[/.test(inner)) return whole;
-    if (!new RegExp(`<${P}f\\b`).test(inner)) return whole;
-    const next = inner.replace(new RegExp(`<${P}v\\b[^>]*?/>|<${P}v\\b[^>]*>[\\s\\S]*?</${P}v>`), '');
+    // 수식은 칸의 첫 원소다 — 값 칸의 확장 안에 있는 <f> 를 보고 값을 지우지 않는다
+    if (!new RegExp(`^\\s*<${P}f\\b`).test(inner)) return whole;
+    // 수식 바로 뒤의 계산값만 — 확장 안의 <v> 는 두어야 한다
+    const next = inner.replace(new RegExp(`^(\\s*(?:<${P}f\\b[^>]*?/>|<${P}f\\b[^>]*>[\\s\\S]*?</${P}f>)\\s*)(?:<${P}v\\b[^>]*?/>|<${P}v\\b[^>]*>[\\s\\S]*?</${P}v\\s*>)`), '$1');
     if (next === inner) return whole;
     cleared++;
     return open + next + close;

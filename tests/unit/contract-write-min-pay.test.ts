@@ -69,7 +69,7 @@ describe('261230 외부 검수 반례', () => {
   ] as Array<[string, WriteForm]>)('%s: 제시 금액부터 300원 위까지 실제 기본급이 최저시급 이상이고 10원 낮추면 미달', (_n, form) => {
     const b = minimumPayFor(form, 2027)!.bundled;
     const amount = (b.hourlyWage ?? b.monthlyTotal)!;
-    for (let x = amount; x <= amount + 300; x += 10) expect(paidRate(form, x), String(x)).toBeGreaterThanOrEqual(10_700 - 1e-6);
+    for (let x = amount; x <= amount + 300; x += 1) expect(paidRate(form, x), String(x)).toBeGreaterThanOrEqual(10_700 - 1e-6);
     expect(paidRate(form, amount - 10)).toBeLessThan(10_700);
   });
 
@@ -83,7 +83,7 @@ describe('261230 외부 검수 반례', () => {
     const f = { ...form, [form.payType === 'hourly' ? 'hourlyWage' : 'monthlyTotal']: b.hourlyWage ?? b.monthlyTotal };
     const r = reviewWritten(f, designFromForm(f));
     expect(r.minimumWage.warn).toBe(false);
-    expect(r.problems.filter((p) => /MINWAGE/.test(p.code))).toEqual([]);
+    expect(r.problems.filter((p) => /MINWAGE/.test(p.rule_code))).toEqual([]);
   });
 
   it('특례 없는 수습 감액이면 따로 주는 계약의 시급도 감액 뒤 최저시급을 채운다', () => {
@@ -114,6 +114,32 @@ describe('261230 외부 검수 반례', () => {
     const form: WriteForm = { ...WEEKEND, start: '09:00', end: '17:10', breakMinutes: 40 };
     expect(designFromForm(form).hours.weeklyHoliday).toBeCloseTo(1.5, 6);
     expect(minimumPayFor(form, 2027)).not.toBeNull();
+  });
+
+  it('휴일 시간을 0으로 함께 정해도 모자란 연장시간을 알린다', () => {
+    const m = minimumPayFor({ ...SIX, end: '18:00', holidayDaysPerYear: 18, overrides: { overtimeHours: 45, holidayHours: 0 } }, 2027)!;
+    expect(m.notes.join()).toContain('연장 인정시간 45시간');
+  });
+
+  it('심야 주 2일 100원 올림: 제시 금액 위 300원 안에 점검 미달이 없다', () => {
+    const form: WriteForm = { ...FULL, workDays: ['토', '일'], weeklyRestDay: '월', start: '00:00', end: '02:33', breakMinutes: 0, holidayDaysPerYear: 15, rounding: 'ceil100' };
+    const amount = minimumPayFor(form, 2027)!.bundled.monthlyTotal!;
+    for (let x = amount; x <= amount + 300; x += 7) {
+      const f = { ...form, monthlyTotal: x };
+      expect(reviewWritten(f, designFromForm(f)).minimumWage.warn, String(x)).toBe(false);
+    }
+  });
+
+  it('단시간 월 기본급은 점검 규칙의 월 시간으로 낸다(하루 4시간 주 5일)', () => {
+    expect(minimumPayFor({ ...FULL, end: '14:00' }, 2027)!.separate.monthlyBase).toBe(1_115_860);
+  });
+
+  it('터무니없는 인정시간이면 금액을 내지 않고 끝난다', () => {
+    expect(minimumPayFor({ ...FULL, overrides: { overtimeHours: 21_000_000_000_000 } }, 2027)).toBeNull();
+  });
+
+  it('휴게에 소수 분이 있으면 15시간으로 올려 세지 않는다', () => {
+    expect(designFromForm({ ...WEEKEND, start: '09:00', end: '17:10', breakMinutes: 40.2 }).hours.weeklyHoliday).toBe(0);
   });
 
   it('끝 연도가 터무니없어도 멈춘다', () => {
