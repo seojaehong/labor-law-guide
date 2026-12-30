@@ -114,6 +114,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
 |---|---|---|
 | `nhis` | `find_branch` | 주소나 사업자등록번호로 건강보험 관할 지사와 자격(취득·상실) 담당 전화·팩스를 찾습니다 |
 | `nhis` | `make_form` | 자격상실(별지 8호)·자격취득(별지 6호) 신고서 + 지연 사유 사업주확인서를 PDF 한 파일로 만듭니다. 명단은 `peopleFile`(JSON 파일 경로)로만 받습니다 |
+| `mandate` | `make_mandate_forms` | 4대보험 업무를 대행기관에 맡길 때 공단에 내는 서류 3종(근로복지공단 사무위탁서·건강보험 EDI 업무대행 위임장·국민연금 웹 EDI 업무대행 신청서)을 공단 원본 서식 위에 채워 서류마다 PDF 로 만듭니다. 도장 PNG 를 찍거나 서명란을 비워 둘 수 있습니다 |
 | `popbill` | `popbill_status` | 내 팝빌 계정의 연결·잔액·팩스/문자 권한·등록된 발신번호 조회(보내지 않음) |
 | `popbill` | `send_fax` / `fax_result` | 내 계정·내 번호로 팩스 전송(`confirm:true` 일 때만) · 결과 조회 |
 | `popbill` | `send_sms` / `sms_result` | 내 계정·내 번호로 문자 전송(`confirm:true` 일 때만) · 결과 조회 |
@@ -369,6 +370,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 ## 🔒 개인정보
 
 - `make_form` 은 사람 명단을 **파일 경로(`peopleFile`)로만** 받습니다. 주민등록번호가 AI 대화에 실리지 않고, 도구가 파일을 직접 읽습니다.
+- `make_mandate_forms` 는 대표자 주민등록번호 앞부분(뒤 첫 1자리까지)을 **사용자가 직접 적은 파일(`birthFile`)로만** 받습니다. 파일이 없으면 빈 파일을 만들어 경로를 알려 줍니다. 입력 파일에 들어 있으면 멈추고, 응답에는 싣지 않습니다.
 - 주민등록번호는 이 PC 안에서 PDF 로만 만들어집니다. 도구 응답에는 싣지 않고, 응답에 주민등록번호 모양이 섞이면 나가기 전에 가립니다.
 - 문자 본문에 주민등록번호 모양이 있으면 `send_sms` 가 보내지 않습니다.
 - 팩스·문자는 `confirm:true` 를 준 호출에서만 실제로 나갑니다. 그 전에는 미리보기만 돌려줍니다.
