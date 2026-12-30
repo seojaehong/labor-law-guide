@@ -34,14 +34,14 @@ export async function boundedLeaveArchive(data: ArrayBuffer | Uint8Array): Promi
     const bytes = await limitedEntry(entry, Math.min(ENTRY_LIMIT, LEAVE_EXPANDED_LIMIT - total));
     total += bytes.byteLength;
     let plain: string | undefined;
-    if (/^xl\/worksheets\/[^/]+\.xml$/.test(entry.name)) {
+    if (/^\/?xl\/worksheets\/[^/]+\.xml$/i.test(entry.name)) {
       const xml = new TextDecoder().decode(bytes);
       if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('지원하지 않는 엑셀 XML 선언입니다.');
       const rows = xml.match(/<(?:\w+:)?row\b[^>]*>[\s\S]*?<\/(?:\w+:)?row>/g) ?? [];
       if ((xml.match(/<(?:\w+:)?row\b/g) ?? []).length > 5001) throw new Error('엑셀은 5,000명 이하로 나누어 주세요.');
       cells += (xml.match(/<(?:\w+:)?c\b/g) ?? []).length;
       // 병합은 태그 하나로 넓은 칸을 만들 수 있어 넓이로 센다
-      const merges = [...xml.matchAll(/<(?:\w+:)?mergeCell\b[^>]*?\bref\s*=\s*["']([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?["']/g)];
+      const merges = [...xml.matchAll(/<(?:\w+:)?mergeCell\b[^>]*?\sref\s*=\s*["']([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?["']/g)];
       if (merges.length > 1000 || merges.length !== (xml.match(/<(?:\w+:)?mergeCell\b/g) ?? []).length) throw new Error('병합한 칸이 너무 많거나 읽을 수 없습니다. 이름과 입사일만 새 파일에 옮겨 주세요.');
       for (const [, a, b, c = a, d = b] of merges) {
         cells += (Math.abs(columnNumber(c) - columnNumber(a)) + 1) * (Math.abs(Number(d) - Number(b)) + 1);

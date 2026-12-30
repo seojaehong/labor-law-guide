@@ -4,7 +4,7 @@ import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { compareRow } from "@/lib/leave/annual-leave";
-import { buildText, guessColumns, looksLikeHeader, parseLines, readSheets, rosterFromRows } from "@/lib/leave/leave-sheet";
+import { buildText, guessColumns, looksLikeHeader, parseLines, readSheets, rosterFromRows, type LeaveSheet } from "@/lib/leave/leave-sheet";
 import { isLeaveCalculationError, leaveTsv, leaveExportRow } from "@/lib/leave/leave-export";
 import { downloadXlsx } from "@/lib/leave/leave-xlsx";
 import { downloadLeaveTemplate } from "@/lib/leave/leave-template-xlsx";
@@ -14,6 +14,7 @@ import {
   cleanCardName,
   getActiveWorkspace,
   getMembers,
+  listWorkspaces,
   memberKey,
   removeMembers,
   setMembers,
@@ -82,7 +83,7 @@ export function LeaveInput() {
   const [colDays, setColDays] = useState<number | null>(2);
   const [skipFirst, setSkipFirst] = useState(true);
   /** 파일의 보이는 시트들 — 잘못 골랐으면 화면에서 바꾼다 */
-  const [sheets, setSheets] = useState<{ name: string; grid: string[][] }[]>([]);
+  const [sheets, setSheets] = useState<LeaveSheet[]>([]);
   const [sheetIndex, setSheetIndex] = useState(0);
   const fileRun = useRef(0);
 
@@ -104,13 +105,13 @@ export function LeaveInput() {
       await wb.xlsx.load(bounded);
       if (run !== fileRun.current) return;
       const read = readSheets(wb.worksheets);
-      if (!read) {
+      if (!read.length) {
         setFileNote("읽을 수 있는 행이 없습니다. 이름과 입사일 열이 있는지 확인해주세요.");
         return;
       }
-      setSheets(read.sheets);
-      showSheet(read.sheets, read.pick);
-      setFileNote(`${file.name} — 열이나 시트가 잘못 잡혔으면 아래에서 바꾸세요.`);
+      setSheets(read);
+      showSheet(read, 0);
+      setFileNote(`${file.name} — 「${read[0].name}」 시트를 읽었습니다. 열이나 시트가 잘못 잡혔으면 아래에서 바꾸세요.`);
     } catch (error) {
       if (run !== fileRun.current) return;
       setFileNote(error instanceof Error ? `파일을 읽지 못했습니다. ${error.message} 기존 입력은 유지됩니다.` : "이 파일은 읽지 못했습니다. xlsx 형식인지 확인하시거나 내용을 붙여넣어 주세요.");
@@ -119,7 +120,7 @@ export function LeaveInput() {
     }
   }
 
-  function showSheet(list: { name: string; grid: string[][] }[], index: number) {
+  function showSheet(list: LeaveSheet[], index: number) {
     const { grid } = list[index];
     const looksHeader = looksLikeHeader(grid);
     const { colName: cn, colHire: ch, colDays: cd } = guessColumns(grid, loadTemplate());
@@ -192,11 +193,13 @@ export function LeaveInput() {
     setRosterNote("");
     const count = inRoster.length;
     if (count > 0 && !confirm(`「${ws?.name}」 명부 ${count}명을 지금 읽은 ${readMembers.length}명으로 바꿉니다. 바꾸려면 확인을 누르십시오.`)) return;
-    // 다른 탭에서 사업장·기억하기·명부를 바꿨으면 옛 상태로 저장하지 않는다
-    const now = getActiveWorkspace();
-    if (!now || now.id !== ws?.id || now.remember !== ws.remember || JSON.stringify(getMembers(now)) !== JSON.stringify(inRoster)) {
-      window.dispatchEvent(new Event(WORKSPACES_CHANGED));
-      setRosterNote("다른 탭에서 사업장이나 명부를 바꿨습니다. 확인하고 다시 눌러 주세요.");
+    // 다른 탭에서 기억하기나 명부를 바꿨으면 옛 상태로 저장하지 않는다. 적던 내용은 그대로 둔다
+    const now = listWorkspaces().find((w) => w.id === ws?.id) ?? null;
+    const members = getMembers(now);
+    if (!now || now.remember !== ws?.remember || JSON.stringify(members) !== JSON.stringify(inRoster)) {
+      if (now) setWs(now);
+      setInRoster(members);
+      setRosterNote(now ? "다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다. 확인하고 다시 눌러 주세요." : "다른 탭에서 지운 사업장입니다. 사업장을 다시 선택해 주세요.");
       return;
     }
     const expected = setMembers(now, readMembers);
@@ -313,7 +316,7 @@ export function LeaveInput() {
             {sheets.length > 1 && (
               <label className="lv-input__field">
                 <span>시트</span>
-                <select value={sheetIndex} onChange={(e) => showSheet(sheets, Number(e.target.value))}>
+                <select value={sheetIndex} onChange={(e) => { showSheet(sheets, Number(e.target.value)); setFileNote(null); }}>
                   {sheets.map((s, i) => <option key={i} value={i}>{s.name}</option>)}
                 </select>
               </label>
@@ -562,6 +565,13 @@ export function LeaveInput() {
             잔여일수가 아니므로, 대장과 비교할 때는 같은 기간·같은 기준인지 확인해 주세요.
           </p>
         </>
+      )}
+
+      {ws && !text.trim() && inRoster.some((m) => !m.terms) && (
+        <p className="lv-roster__note">
+          입력창을 비워도 「{ws.name}」 명부 {inRoster.length}명은 그대로입니다.{" "}
+          <button type="button" className="lv-linklike" onClick={saveRoster}>명부도 비우기</button>
+        </p>
       )}
 
       {ws && keptOutside.length > 0 && (

@@ -14,7 +14,7 @@ try {
   await page.goto('http://127.0.0.1:3126/tools/leave', { waitUntil: 'networkidle' });
   await page.getByLabel('기준일', { exact: true }).fill('2026-10-05');
   await page.getByLabel('이름과 입사일 붙여넣기').fill('날짜누락\t\t16\n미래직원\t2027-01-01\t16\n정상일치\t2023-10-05\t16\n차이직원\t2023-10-05\t15\n=1+1\t2023-10-05\t16');
-  assert.ok((await page.locator('.lv-roster__note').innerText()).includes('저장되지 않았습니다'));
+  assert.ok((await page.locator('.lv-roster__note').innerText()).includes('명부에 담을 수 없습니다'));
   assert.equal(await page.locator('.lv-table tbody').innerText().then(text => /NaN|Invalid Date/.test(text)), false);
   await page.getByRole('button', { name: '엑셀로 복사', exact: true }).click();
   const copied = await page.evaluate(() => window.__copiedLeave);
@@ -45,7 +45,9 @@ try {
   await page.getByRole('button', { name: /우리 회사 담당자/ }).click();
   await page.getByRole('textbox', { name: '회사 이름' }).fill('합성검증사업장');
   await page.getByRole('button', { name: '사업장 만들기' }).click();
-  await page.waitForFunction(() => document.querySelector('.lv-roster__note')?.textContent.includes('저장했습니다'));
+  await page.getByLabel('이름과 입사일 붙여넣기').fill('둘째직원\t2023-10-05\t16');
+  await page.getByRole('button', { name: /명부에 담기/ }).click();
+  await page.waitForFunction(() => document.querySelector('.lv-roster__note')?.textContent.includes('명부에 있습니다'));
   assert.ok(!(await page.evaluate(() => JSON.stringify(Object.entries(localStorage)))).includes('둘째직원'));
   checks.push('no false save before selection; actual session save confirmed');
   await page.evaluate(() => {
@@ -56,7 +58,9 @@ try {
     };
   });
   await page.getByLabel('이름과 입사일 붙여넣기').fill('저장실패검증\t2023-10-05\t16');
-  await page.waitForFunction(() => document.querySelector('.lv-roster__note')?.textContent.includes('저장하지 못했습니다'));
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: /명부에 담기/ }).click();
+  await page.getByText('명부를 저장하지 못했습니다', { exact: false }).waitFor();
   checks.push('storage failure never claims successful save');
 
   await page.goto('http://127.0.0.1:3126/tools/leave/advanced', { waitUntil: 'networkidle' });

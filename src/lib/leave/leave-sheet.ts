@@ -115,7 +115,7 @@ export function cellText(v: unknown): string {
     if (o.result !== undefined) return cellText(o.result);
     // ExcelJS 는 결과가 0 이거나 빈 수식의 결과를 버린다. 어느 쪽인지 알 수 없으므로 숫자로 단정하지 않는다
     if (o.formula !== undefined || o.sharedFormula !== undefined) return UNKNOWN_FORMULA;
-    if (o.error !== undefined) return String(o.error);
+    if (o.error !== undefined) return UNKNOWN_FORMULA;
     if (Array.isArray(o.richText)) return o.richText.map((t) => t.text).join("");
     if (o.text !== undefined) return String(o.text ?? "");
   }
@@ -140,7 +140,7 @@ export function readGrid(ws: SheetLike): string[][] {
     if (grid.length >= 5000 || row.cellCount > 100) throw new Error('엑셀은 5,000행·100열 이하로 나누어 읽어 주세요.');
     const cells: string[] = [];
     for (let c = 1; c <= row.cellCount; c += 1) {
-      cells.push(cellText(row.getCell(c).value).replace(/\s+/g, " ").trim());
+      cells.push(cellText(row.getCell(c).value).replace(/[\t\r\n]+/g, " ").trim());
     }
     if (cells.some((c) => c !== "")) grid.push(cells);
   });
@@ -158,14 +158,14 @@ export function looksLikeHeader(grid: string[][]): boolean {
 }
 
 /** 부여일수가 아닌 연차 칸 */
-const NOT_GRANTED = /사용|잔여|남은|이월|촉진|수당|기준/;
+const NOT_GRANTED = /사용|소진|소멸|잔여|남은|이월|촉진|수당|기준/;
 
 function headerColumns(grid: string[][]) {
   const labels = (grid[0] ?? []).map(cell => cell.trim().replace(/\s+/g, '').toLowerCase());
   return {
     name: labels.findIndex(cell => /^(이름|성명|직원|직원명|사원명|name|employeename)$/.test(cell)),
     hire: labels.findIndex(cell => /^(입사일|입사일자|입사날짜|입사연월일|채용일|hiredate|dateofhire)$/.test(cell)),
-    days: labels.findIndex(cell => /연차|발생일수|부여일수/.test(cell) && !NOT_GRANTED.test(cell)),
+    days: labels.findIndex(cell => /^(대장(에적힌)?)?(총|발생|부여)?(연차)?(총|발생|부여)?(일수|연차|개수)$/.test(cell)),
   };
 }
 
@@ -176,18 +176,27 @@ export function guessColumns(grid: string[][], saved: LeaveColumns | null): Leav
   if (!looksLikeHeader(grid)) return saved ?? { colName: 0, colHire: 1, colDays: 2 };
   const { name, hire, days } = headerColumns(grid);
   const same = saved?.colName === name && saved.colHire === hire;
-  if (same && saved.colDays === null) return saved;
-  if (days >= 0) return { colName: name, colHire: hire, colDays: days };
-  return same && !NOT_GRANTED.test(grid[0][saved.colDays ?? 0] ?? "") ? saved : { colName: name, colHire: hire, colDays: null };
+  // 사용자가 기억시킨 칸이 먼저다. 다만 사용·잔여 같은 제목이면 다른 파일의 배치이므로 쓰지 않는다
+  if (same && (saved.colDays === null || !NOT_GRANTED.test(grid[0][saved.colDays] ?? ""))) return saved;
+  return { colName: name, colHire: hire, colDays: days < 0 ? null : days };
 }
 
-/** 숨기지 않은 시트와 처음 보여 줄 시트 — 제목 아래 날짜가 있는 첫 시트, 없으면 내용이 있는 첫 시트 */
-export function readSheets(all: (SheetLike & { name: string; state?: string })[]) {
-  const sheets = all.filter((ws) => !ws.state || ws.state === "visible")
-    .map((ws) => ({ name: ws.name, grid: readGrid(ws) })).filter((s) => s.grid.length > 0);
-  if (!sheets.length) return null;
-  const found = sheets.findIndex(({ grid }) => looksLikeHeader(grid) && grid.slice(1).some((row) => row.some(normalizeDate)));
-  return { sheets, pick: Math.max(found, 0) };
+export type LeaveSheet = { name: string; grid: string[][] };
+
+/** 숨기지 않은 시트들. 어느 것이 명단인지 추측하지 않고 첫 시트를 열며, 화면에서 바꾼다 */
+export function readSheets(all: (SheetLike & { name: string; state?: string })[]): LeaveSheet[] {
+  const sheets: LeaveSheet[] = [];
+  for (const ws of all) {
+    if (ws.state && ws.state !== "visible") continue;
+    try {
+      const grid = readGrid(ws);
+      if (grid.length) sheets.push({ name: ws.name, grid });
+    } catch (error) {
+      // 첫 시트를 못 읽으면 알린다. 뒤의 보조 시트가 크다고 명단까지 막지는 않는다
+      if (!sheets.length) throw error;
+    }
+  }
+  return sheets;
 }
 
 /** 표 + 열 매핑 → 입력창 텍스트 */

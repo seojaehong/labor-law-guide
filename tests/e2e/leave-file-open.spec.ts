@@ -64,6 +64,9 @@ test('기억하기가 켜진 사업장도 「명부에 담기」를 눌러야만
   await page.waitForTimeout(300);
   expect(await roster(page, 'w1')).toContain('합성가');
   expect(await roster(page, 'w1')).not.toContain('합성다');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: '명부도 비우기' }).click();
+  await expect.poll(() => roster(page, 'w1')).not.toContain('합성가');
 });
 
 test('다른 탭에서 기억하기를 끄면 옛 설정으로 이름을 남기지 않는다', async ({ page }) => {
@@ -79,8 +82,9 @@ test('다른 탭에서 기억하기를 끄면 옛 설정으로 이름을 남기�
   });
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
-  await expect(page.getByText('다른 탭에서 사업장이나 명부를 바꿨습니다')).toBeVisible();
+  await expect(page.getByText('다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('work-patterns.leave.members.v1:w1'))).toBeNull();
+  await expect(area(page)).toHaveValue('합성가\t2019-03-02');
 });
 
 test('제목만 있는 파일을 열거나 지워도 기존 명부가 남는다', async ({ page }) => {
