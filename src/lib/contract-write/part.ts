@@ -20,7 +20,7 @@ export interface HourlyDesignInput {
   /** 22:00~06:00 에 걸친 근로시간(실시간) */
   nightHours: number;
   daysPerWeek: number;
-  /** 연간 공휴일 근무 예정 일수 */
+  /** 연간 공휴일 근무 일수 — 이 근무자의 근무일에 드는 실제 일수(주 5일 기준 일수를 줄이는 것은 contract.ts hourlyHolidayDays) */
   holidayDaysPerYear: number;
   /** 상시 5명 이상(기본 true) */
   fivePlus?: boolean;

@@ -138,6 +138,36 @@ describe.each([
     for (const [name, data] of before) expect(same(data, after.get(name)), name).toBe(true);
   });
 
+  it('formula: 홑 수식만 바꾸고 서식을 지키며 계산값을 비운다. 공유 수식·값 칸은 건너뛴다', async () => {
+    const r = await fillXlsxTemplate(await build(prefix), {
+      cells: [
+        { sheet: '평가표', cell: 'C2', formula: '=IF(A2<>"",2&"원",0)' },
+        { sheet: '평가표', cell: 'D2', formula: '=C2+1' },
+        { sheet: '평가표', cell: 'D3', formula: '=C3+1' },
+        { sheet: '평가표', cell: 'B2', formula: '=1' },
+      ],
+    });
+    expect(r.ok).toBe(true);
+    expect(r.changedCells).toEqual([{ sheet: '평가표', cell: 'C2' }]);
+    expect(codes(r).filter((c) => c === 'FORMULA_CELL_SKIPPED')).toHaveLength(2);
+    expect(codes(r).filter((c) => c === 'NOT_FORMULA_CELL')).toHaveLength(1);
+    const c2 = cellXml(dec.decode((await unzip(r.bytes!)).get(SHEET)), 'C2');
+    expect(c2).toContain('IF(A2&lt;&gt;"",2&amp;"원",0)');
+    expect(c2).not.toMatch(/<(?:x:)?v>/);
+    expect(r.fullCalcOnLoad).toBe(true);
+    expect(r.preserved!.allSame).toBe(true);
+  });
+
+  it('formula: value 와 같이 주거나 비우면 거절, 지금 수식과 같으면 그대로', async () => {
+    const input = await build(prefix);
+    for (const cell of [{ formula: '=1', value: 1 }, {}, { formula: ' = ' }]) {
+      expect((await fillXlsxTemplate(input, { cells: [{ sheet: '평가표', cell: 'C2', ...cell }] })).ok).toBe(false);
+    }
+    const same2 = await fillXlsxTemplate(input, { cells: [{ sheet: '평가표', cell: 'C2', formula: '=1+1' }] });
+    expect(same2.ok).toBe(true);
+    expect(same2.changedCells).toEqual([]);
+  });
+
   it('없는 행에 쓰기: 마지막 자료 행의 행 속성·칸 서식을 복사한 새 <row>', async () => {
     const r = await fillXlsxTemplate(await build(prefix), { cells: [{ sheet: '평가표', cell: 'A7', value: '새 행' }] });
     expect(r.ok).toBe(true);

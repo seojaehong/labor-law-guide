@@ -7,10 +7,12 @@ import { colNumber, parseCellAddress } from './workload';
 export type PatchValue = string | number | boolean | null;
 export interface CellEdit {
   cell: string;
-  value: PatchValue;
+  value?: PatchValue;
+  /** 수식 칸의 수식을 이 수식으로 바꾼다(앞의 = 는 있어도 없어도 된다). 값 칸·공유·배열 수식 칸에는 쓰지 않는다 */
+  formula?: string;
 }
 export interface PatchWarning {
-  code: 'FORMULA_CELL_SKIPPED' | 'MERGED_CELL_SKIPPED';
+  code: 'FORMULA_CELL_SKIPPED' | 'MERGED_CELL_SKIPPED' | 'NOT_FORMULA_CELL';
   cell: string;
   message: string;
 }
@@ -32,6 +34,18 @@ export function checkPatchValue(v: unknown): string | null {
   if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/.test(v)) return '글에 쓸 수 없는 제어 문자가 있습니다.';
   if (/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(v)) return '글에 짝 없는 서로게이트 문자가 있습니다.';
   return null;
+}
+
+const MAX_FORMULA = 8192;
+/** 엑셀 파일에 적는 수식 본문 — 앞의 = 와 앞뒤 공백을 뺀다 */
+export const formulaBody = (f: string) => f.trim().replace(/^=/, '').trim();
+/** 수식 검사 — 문제가 있으면 사유, 없으면 null */
+export function checkPatchFormula(f: unknown): string | null {
+  if (typeof f !== 'string') return `수식은 글이어야 합니다: ${typeof f}`;
+  const body = formulaBody(f);
+  if (!body) return '수식이 비었습니다.';
+  if (body.length > MAX_FORMULA) return `수식이 ${MAX_FORMULA}자를 넘습니다(${body.length}자).`;
+  return checkPatchValue(body);
 }
 
 const decodeXml = (s: string) =>
@@ -159,6 +173,21 @@ function buildCell(p: string, addr: string, s: string | undefined, v: PatchValue
   return `<${p}c r="${addr}"${sa} t="inlineStr"><${p}is><${p}t${space}>${encodeText(text)}</${p}t></${p}is></${p}c>`;
 }
 
+
+/** 수식 칸 — 계산값(<v>)은 넣지 않는다(열 때 다시 계산) */
+function buildFormulaCell(p: string, addr: string, s: string | undefined, body: string): string {
+  const text = normText(body).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `<${p}c r="${addr}"${s !== undefined ? ` s="${s}"` : ''}><${p}f>${text}</${p}f></${p}c>`;
+}
+
+/** 홑 수식 칸의 수식 본문. 수식이 없거나 공유·배열·데이터 표 수식(t 속성)이면 null */
+function plainFormula(inner: string, P: string): string | null {
+  if (/<!--|<!\[CDATA\[/.test(inner)) return null;
+  const m = new RegExp(`<${P}f\\b([^>]*?)>([\\s\\S]*?)</${P}f>`).exec(inner);
+  if (!m || m[1].endsWith('/')) return null;
+  const kind = attrOf(`<f${m[1]}>`, 't');
+  return kind === undefined || kind === 'normal' ? decodeXml(m[2]) : null;
+}
 
 const ROW_COPY_ATTRS = ['ht', 'customHeight', 's', 'customFormat'];
 
@@ -290,12 +319,32 @@ export function patchSheetCells(raw: string, edits: CellEdit[], sst: string[]): 
     }
     let row = rowItemsOf(rows).find((r) => r.r === a.row);
     const existing = row ? cellsOf(row).find((c) => c.col === a.col) : undefined;
-    if ((existing && new RegExp(`<${P}f\\b`).test(existing.inner)) || formulaRanges.some((g) => inRange(g, a.row, a.col))) {
-      warnings.push({ code: 'FORMULA_CELL_SKIPPED', cell: e.cell, message: `${e.cell} 는 수식 칸이라 쓰지 않았습니다.` });
+    const isFormula = (existing !== undefined && new RegExp(`<${P}f\\b`).test(existing.inner)) || formulaRanges.some((g) => inRange(g, a.row, a.col));
+    if (e.formula !== undefined) {
+      const cur = existing && !formulaRanges.some((g) => inRange(g, a.row, a.col)) ? plainFormula(existing.inner, P) : null;
+      if (!row || !existing || cur === null) {
+        warnings.push(
+          isFormula
+            ? { code: 'FORMULA_CELL_SKIPPED', cell: e.cell, message: `${e.cell} 는 공유·배열 수식 칸이라 수식을 바꾸지 않았습니다. 엑셀에서 직접 고쳐 주세요.` }
+            : { code: 'NOT_FORMULA_CELL', cell: e.cell, message: `${e.cell} 는 수식 칸이 아니라 수식을 쓰지 않았습니다. 값은 value 로 넣어 주세요.` },
+        );
+        continue;
+      }
+      const body = formulaBody(e.formula);
+      if (normText(cur) === normText(body)) continue;
+      const text = buildFormulaCell(p, e.cell, attrOf(existing.open, 's'), body);
+      row.cells[row.cells.indexOf(existing)] = { kind: 'item', text, r: e.cell, col: a.col, open: text.slice(0, text.indexOf('>') + 1), inner: '' } as CellTok;
+      row.dirty = true;
+      changed.push(e.cell);
       continue;
     }
-    if (existing && sameValue(currentValue(existing, p, sst), e.value)) continue;
-    if (!existing && e.value === null) continue;
+    const value = e.value ?? null;
+    if (isFormula) {
+      warnings.push({ code: 'FORMULA_CELL_SKIPPED', cell: e.cell, message: `${e.cell} 는 수식 칸이라 쓰지 않았습니다. 수식을 바꾸려면 formula 로 넣어 주세요.` });
+      continue;
+    }
+    if (existing && sameValue(currentValue(existing, p, sst), value)) continue;
+    if (!existing && value === null) continue;
 
     let style = existing ? attrOf(existing.open, 's') : undefined;
     if (!row) {
@@ -308,7 +357,7 @@ export function patchSheetCells(raw: string, edits: CellEdit[], sst: string[]): 
     } else if (!existing) {
       style = attrOf(row.open, 'customFormat') === '1' ? attrOf(row.open, 's') : colStyle(a.col);
     }
-    const text = buildCell(p, e.cell, style, e.value);
+    const text = buildCell(p, e.cell, style, value);
     const tok: CellTok = { kind: 'item', text, r: e.cell, col: a.col, open: text, inner: '' };
     if (existing && attrOf(existing.open, 't') === 's') {
       const n = sstIndexOf(existing, P);
@@ -645,6 +694,15 @@ function colLetterOf(n: number): string {
   let s = '';
   for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
   return s;
+}
+
+/** 패치 결과 검증용 — 시트 원문에서 칸 하나의 수식 본문을 읽는다(홑 수식이 아니면 null) */
+export function readCellFormula(raw: string, addr: string): string | null {
+  const xml = raw.startsWith(BOM) ? raw.slice(1) : raw;
+  const pr = spreadsheetPrefix(xml);
+  const P = esc(pr.ok ? pr.prefix : '');
+  const m = new RegExp(`<${P}c\\b[^>]*?\\sr="${esc(addr)}"[^>]*?(?<!/)>([\\s\\S]*?)</${P}c>`).exec(xml);
+  return m ? plainFormula(m[1], P) : null;
 }
 
 /** 패치 결과 검증용 — 시트 원문에서 칸 하나의 값을 읽는다 */

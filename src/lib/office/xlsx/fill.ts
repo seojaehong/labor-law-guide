@@ -4,7 +4,7 @@
 // 보존 비교는 두 겹이다 — ①열어 본 모델(병합·수식·유효성·인쇄…) ②zip 부품·rels·extLst·x14 원문(package.ts comparePackage).
 import JSZip from 'jszip';
 import { inspectOpened, openXlsx, sheetPaths, type InspectXlsxResult, type OpenedXlsx, type OpenFailCode } from './inspect';
-import { appendTailRows, checkPatchValue, clearFormulaValues, clearSharedStrings, sharedStringRefs, firstContentRow, formulaTexts, hideColumns, patchSheetCells, pushRows, readCellValue, readSharedStrings, rowCapacity, shiftRefRows } from './patch';
+import { appendTailRows, checkPatchFormula, checkPatchValue, clearFormulaValues, clearSharedStrings, sharedStringRefs, firstContentRow, formulaTexts, hideColumns, formulaBody, patchSheetCells, pushRows, readCellFormula, readCellValue, readSharedStrings, rowCapacity, shiftRefRows } from './patch';
 import { spreadsheetPrefix } from './ooxml';
 import { comparePackage, growRange, packageFingerprint, type PackageComparison } from './package';
 import { EXCEL_MAX_ROWS, colNumber, parseCellAddress, EXCEL_MAX_COLS } from './workload';
@@ -16,7 +16,9 @@ export type FillValue = string | number | boolean | null;
 export interface FillCell {
   sheet: string;
   cell: string;
-  value: FillValue;
+  value?: FillValue;
+  /** 수식 칸의 수식을 바꾼다(예 '=13200*C3'). value 와 둘 중 하나만 */
+  formula?: string;
 }
 
 export interface FillRows {
@@ -195,7 +197,8 @@ export async function fillXlsxTemplate(bytes: Uint8Array, opts: FillXlsxOptions 
 
   // 값 검사(§2-2) — 제어 문자·서로게이트·32,767자·NaN 은 쓰기 전에 거절
   for (const c of opts.cells ?? []) {
-    const why = checkPatchValue(c.value);
+    if ((c.value === undefined) === (c.formula === undefined)) return fail(`${c.sheet}!${c.cell}: value 와 formula 중 하나만 주세요.`);
+    const why = c.formula !== undefined ? checkPatchFormula(c.formula) : checkPatchValue(c.value);
     if (why) return fail(`${c.sheet}!${c.cell}: ${why}`);
   }
   for (const [i, rec] of (rows?.data ?? []).entries()) {
@@ -451,11 +454,12 @@ async function patchFill(
   const reopenLimits = { ...limits, maxInputBytes: Math.max(limits.maxInputBytes, out.length), maxUnzippedBytes: Math.max(limits.maxUnzippedBytes, 4 * limits.maxUnzippedBytes), maxCells: Number.MAX_SAFE_INTEGER };
   const reopened = await openXlsx(out, reopenLimits);
   if ('reason' in reopened) return fail(`채운 파일을 다시 검사하지 못했습니다: ${reopened.reason}`, { code: 'WRITE_FAILED', needsReview: true });
-  const want = new Map(cellsForCheck.map((c) => [`${c.sheet}!${c.cell}`, c.value] as const));
+  const want = new Map(cellsForCheck.map((c) => [`${c.sheet}!${c.cell}`, c] as const));
   for (const { sheet, cell } of changedCells) {
     const xml = newParts.get(paths.get(sheet)!)!;
-    const got = readCellValue(xml, cell, sst);
-    const expect = want.get(`${sheet}!${cell}`);
+    const asked = want.get(`${sheet}!${cell}`);
+    const got = asked?.formula !== undefined ? readCellFormula(xml, cell) : readCellValue(xml, cell, sst);
+    const expect = asked?.formula !== undefined ? formulaBody(asked.formula) : asked?.value;
     const norm = (v: unknown) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : v);
     if (norm(got ?? null) !== norm(expect ?? null)) return fail(`쓴 칸을 다시 읽은 값이 다릅니다: ${sheet}!${cell}`, { code: 'WRITE_FAILED' });
   }

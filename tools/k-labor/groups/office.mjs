@@ -32,7 +32,7 @@ const MAX_FILE = 20 * 1024 * 1024;
 const NOT_SUPPORTED = '.xls(옛 형식)·암호 걸린 파일·매크로 파일(xlsm)·엑셀 라이브러리가 열지 못하는 파일은 지금 받지 않습니다. 엑셀에서 .xlsx 로 다시 저장해 주세요.';
 
 const value = z.union([z.string().max(4000), z.number(), z.boolean(), z.null()]);
-const cellsSchema = z.array(z.object({ sheet: z.string().max(100), cell: z.string().max(20), value })).max(5000).optional().describe('칸 하나씩 채우기');
+const cellsSchema = z.array(z.object({ sheet: z.string().max(100), cell: z.string().max(20), value: value.optional(), formula: z.string().max(8192).optional().describe("수식 칸의 수식을 바꿀 때(예 '=13200*C3'). value 와 둘 중 하나만") })).max(5000).optional().describe('칸 하나씩 채우기 — 값은 value, 수식 칸의 수식 교체는 formula');
 const rowsSchema = z
   .object({
     sheet: z.string().max(100),
@@ -224,6 +224,17 @@ export function toTool(r) {
   return { ok: false, code: r.code, error: r.message, ...d, ...(d.needsReview ? { reason: r.message, notice: NOT_SUPPORTED } : {}), warnings: r.warnings };
 }
 
+const SKIPPED = new Set(['FORMULA_CELL_SKIPPED', 'NOT_FORMULA_CELL', 'MERGED_CELL_SKIPPED']);
+/** 요청한 칸을 하나도 쓰지 못했으면 성공으로 돌려주지 않는다. 일부만 못 썼으면 skippedCells 로 알린다 */
+export function fillOutcome(r) {
+  if (!r.ok) return { stop: null, extra: {} };
+  const skippedCells = r.warnings.filter((w) => SKIPPED.has(w.code)).map((w) => w.at);
+  if (skippedCells.length && r.data.changedCells.length === 0) {
+    return { stop: { ok: false, code: 'NOTHING_FILLED', error: '요청한 칸을 하나도 쓰지 못해 파일을 만들지 않았습니다. warnings 를 보고 고쳐 주세요.', skippedCells, warnings: r.warnings }, extra: {} };
+  }
+  return { stop: null, extra: skippedCells.length ? { skippedCells } : {} };
+}
+
 /** 덱 만들기(라이브러리). 빈 배열 채우기는 엔진이 한다 */
 const runMeeting = (snapshot, a, ctx) => makeMeetingPptx(snapshot, { ...ctx, kind: a.kind, fontFace: a.fontFace, layout: a.layout, design: a.design });
 const MEETING_DESC =
@@ -393,6 +404,7 @@ export function registerOffice(server) {
       title: '엑셀(xlsx) 원본 서식 그대로 칸 채우기(로컬 전용)',
       description:
         '원본 xlsx 의 지정 칸(cells)과 표 행(rows)만 채워 새 파일로 저장한다. 원본은 고치지 않고 이미 있는 파일은 덮어쓰지 않는다. ' +
+        '수식 칸은 value 로 덮지 않는다 — 수식을 바꾸려면 formula 로 준다. 못 쓴 칸은 skippedCells 에 적고, 하나도 못 쓰면 파일을 만들지 않는다. ' +
         '수식 칸의 저장된 계산값은 지우고 열 때 다시 계산하게 표시한다(fullCalcOnLoad). preserved 에 병합·수식 수·조건부서식·유효성 범위·인쇄영역·인쇄제목·방향·맞춤·그림 수·이름정의를 채우기 전후로 비교해 돌려준다. ' +
         "rows 의 자료가 템플릿 빈 행보다 많으면 overflow='error'(기본) 는 채우지 않고 넘친 행 수를, 'insertRows' 는 행을 넣고 warnings 를 낸다.",
       inputSchema: {
@@ -412,9 +424,11 @@ export function registerOffice(server) {
       if (typeof o === 'string') return fail(o, o === EXISTS ? { exists: String(a.outFile).trim() } : {});
       const r = await fillXlsxTemplate(f.bytes, { ...LOCAL, cells: a.cells, rows: a.rows });
       if (!r.ok) return text(toTool(r));
+      const { stop, extra } = fillOutcome(r);
+      if (stop) return text(stop);
       const out = r.files[0];
       if (!save(o.out, out.bytes)) return fail(EXISTS, { exists: o.out });
-      return text({ ...toTool(r), file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
+      return text({ ...toTool(r), ...extra, file: { path: o.out, bytes: out.size, sha256: out.sha256 } });
     },
   );
 
@@ -717,6 +731,7 @@ function registerOfficeRemote(server) {
       title: '엑셀(xlsx) 원본 서식 그대로 칸 채우기(base64)',
       description:
         'base64 로 받은 원본 xlsx 의 지정 칸(cells)과 표 행(rows)만 채워 새 xlsx 를 base64 로 돌려준다. 서버에 파일을 남기지 않는다. ' +
+        '수식 칸은 value 로 덮지 않는다 — 수식을 바꾸려면 formula 로 준다. 못 쓴 칸은 skippedCells 에 적는다. ' +
         '수식 칸의 저장된 계산값은 지우고 열 때 다시 계산하게 표시한다(fullCalcOnLoad). preserved 에 서식 항목을 채우기 전후로 비교해 돌려준다. ' +
         `rows 가 템플릿 빈 행보다 많으면 overflow='error'(기본) 는 채우지 않고, 'insertRows' 는 행을 넣고 warnings 를 낸다. 결과는 ${REMOTE_OUT} 까지. ${REMOTE_POLICY}`,
       inputSchema: {
@@ -732,7 +747,8 @@ function registerOfficeRemote(server) {
       const d = decodeRemoteInput(a.base64);
       if (!d.ok) return text(d);
       const r = await fillXlsxTemplate(d.bytes, { ...REMOTE, cells: a.cells, rows: a.rows });
-      return text(remoteOut(r));
+      const { stop, extra } = fillOutcome(r);
+      return text(stop ?? { ...remoteOut(r), ...extra });
     },
   );
 

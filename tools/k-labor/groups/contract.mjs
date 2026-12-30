@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { absorbOptions, INITIAL, toWriteForm } from '@/app/tools/contract-write/formState';
 import { designFromForm, publicText, rateText, reviewWritten, WEEK_DAYS } from '@/lib/contract-write/contract';
+import { minimumPayYears } from '@/lib/contract-write/min-pay';
 import { ITEM_LABEL } from '@/lib/contract-write/design';
 import { buildContractDocument } from '@/lib/contract-write/document';
 import { buildContractHwpx, buildContractPdf, buildContractXlsx } from '@/lib/contract-write/export';
@@ -125,11 +126,14 @@ function toState(a, fillPaper) {
 }
 
 /** 입력 → 설계·되먹임·계약서 본문. 사이트 ContractWriteClient 와 같은 순서(toWriteForm → designFromForm → reviewWritten → buildContractDocument) */
-function compute(a, { fillPaper }) {
+function compute(a, { fillPaper, allowNoAmount = false }) {
   const payType = a.payType ?? 'monthly';
   if (payType === 'monthly' && a.netPay != null && a.monthlyTotal != null) {
     return { ok: false, error: 'monthlyTotal(총액)과 netPay(실수령액) 중 하나만 넣어 주세요.' };
   }
+  // 금액을 비우면 설계 대신 최저 금액만 안내한다(설계 도구 전용)
+  const amountMissing = allowNoAmount && (payType === 'hourly' ? a.hourlyWage == null : a.monthlyTotal == null && a.netPay == null);
+  if (amountMissing) a = { ...a, ...(payType === 'hourly' ? { hourlyWage: 1 } : { monthlyTotal: 1 }) };
   const absorb = a.absorbInto ?? 'base';
   const state = toState(a, fillPaper);
   // 화면과 같이 근무형태로 시간이 생기는 항목만 고를 수 있다
@@ -144,10 +148,11 @@ function compute(a, { fillPaper }) {
       ? { ok: false, missing: parsed.missing, error: `비었거나 형식이 맞지 않는 칸: ${parsed.missing.join(', ')}` }
       : { ok: false, error: parsed.error };
   }
+  if (amountMissing) return { ok: true, amountMissing: true, minimumPay: minimumPayYears(parsed.form), paperMissing };
   try {
     const design = designFromForm(parsed.form);
     const review = reviewWritten(parsed.form, design);
-    return { ok: true, form: parsed.form, design, review, netNote: parsed.netNote, paperMissing, doc: buildContractDocument(parsed.form, design) };
+    return { ok: true, form: parsed.form, design, review, netNote: parsed.netNote, paperMissing, minimumPay: minimumPayYears(parsed.form), doc: buildContractDocument(parsed.form, design) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -214,19 +219,31 @@ export function registerContract(server) {
       description:
         '근로계약서에 적을 임금 구성을 계산한다. 월 임금 총액(또는 월 실수령액)이나 시급·일급 파트의 시간당 지급액과 근무 요일·출퇴근 시각·휴게·공휴일 근무 일수로 기본급(주휴 포함)·주휴·연장·야간·휴일·연차 항목의 월(파트는 하루) 시간과 금액, 통상시급을 낸다. ' +
         '만든 설계를 일의 무늬 근로계약서 점검 규칙으로 다시 돌린 결과(손볼 항목·최저임금 한 줄)와 입력 오류도 함께 돌려준다. 사이트 /tools/contract-write 와 같은 엔진·같은 입력 검증이다. ' +
-        '사업체명·근무장소·업무가 없어도 금액은 계산한다(계약서 파일을 만들 때는 필요하다). 파일은 만들지 않는다 — 파일은 make_contract_files.',
+        '사업체명·근무장소·업무가 없어도 금액은 계산한다(계약서 파일을 만들 때는 필요하다). 파일은 만들지 않는다 — 파일은 make_contract_files. ' +
+        'minimumPay 에 연도별 최저 금액을 두 갈래로 준다: separate = 수당을 따로 주는 계약(최저시급·최저 기본급), bundled = 수당을 총액에 미리 넣는 계약의 최저 총액(파트는 시간당 지급액). 금액(monthlyTotal·netPay·hourlyWage)을 비우면 이 최저 금액만 돌려준다.',
       inputSchema: formShape,
       annotations: READ_ONLY,
     },
     async (a) => {
-      const r = compute(a, { fillPaper: true });
+      const r = compute(a, { fillPaper: true, allowNoAmount: true });
       if (!r.ok) return fail(r);
+      if (r.amountMissing) {
+        return text({
+          ok: true,
+          amountMissing: true,
+          minimumPay: r.minimumPay,
+          next: r.minimumPay.length
+            ? '금액을 넣지 않아 최저 금액만 안내합니다. 수당을 따로 주는 계약인지(separate) 총액에 미리 넣는 계약인지(bundled) 정한 뒤 금액을 넣어 다시 부르세요.'
+            : '계약 시작 연도의 최저시급이 등록되지 않았거나 이 조건으로 최저 금액을 찾지 못했습니다. 금액을 직접 넣어 주세요.',
+        });
+      }
       return text({
         ok: true,
         ...designSummary(r.form, r.design),
         ...(r.netNote ? { netNote: r.netNote } : {}),
         minimumWage: r.review.minimumWage,
         ...(r.review.minimumWageLater.length ? { minimumWageLater: r.review.minimumWageLater } : {}),
+        ...(r.minimumPay.length ? { minimumPay: r.minimumPay } : {}),
         review: {
           title: '근로계약서 점검 규칙으로 다시 본 결과',
           summary: reviewSummary(r.review),
