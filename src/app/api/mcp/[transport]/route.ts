@@ -1,4 +1,4 @@
-// 원격 k-labor: /api/mcp/mcp. 무인증 공개 끝점이며 입력은 서버로 전송되지만 저장하지 않는다.
+// 원격 k-labor: /api/mcp/mcp. 무인증 공개 끝점이며 입력은 서버로 전송된다. 공개 Office는 합성 표본·작은 시험용 서식 전용.
 // 긴급 차단은 K_LABOR_REMOTE_ENABLED=false.
 // /api/mcp/files: 같은 도구 + 고객 파일 도구(올림·읽기·고치기·링크). 로그인(OAuth) 필수 — 토큰이 없으면 401 과 함께
 //   WWW-Authenticate 로 로그인 위치를 알려 주고, 클라이언트(Claude 등)가 연결할 때 로그인 화면을 띄운다.
@@ -117,7 +117,7 @@ async function dispatch(request: Request, data: unknown, authorized: boolean, fi
       instructions: files
         ? '원격 노동 계산·계약서 점검 도구와 문서 도구입니다. 문서는 doc_upload_link 로 받은 링크에 올린 뒤 fileId 로 읽고 고칩니다. ' +
           'doc_preview 는 쪽 그림을 앱에 맞춰(대화 안 뷰어·그림·편집기 링크) 보여 줍니다. 올린 파일은 서울 리전 비공개 저장소에 로그인한 사람별로 두고, 1시간이 지나면 지우기 시작해 늦어도 하루 안에 모두 지웁니다.'
-        : '원격 노동 계산·계약서 점검 도구입니다. 입력은 서버로 전송되지만 저장하지 않습니다.',
+        : '원격 노동 계산·계약서 점검 도구입니다. 입력은 서버로 전송됩니다. 공개 Office는 합성 표본·작은 시험용 서식 전용이며 고객 문서·개인정보는 보내지 마세요.',
     },
   );
   const transport = new WebStandardStreamableHTTPServerTransport({
