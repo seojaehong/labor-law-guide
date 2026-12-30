@@ -111,6 +111,38 @@ if (tools.includes('make_form')) {
   });
   check('make_form 있는 파일을 덮어쓰지 않음', refused.ok === false && fs.readFileSync(other, 'utf8') === 'KEEP');
 }
+if (tools.includes('make_mandate_forms')) {
+  const dir = path.join(tmp, 'mandate');
+  fs.mkdirSync(dir);
+  const inputFile = path.join(dir, 'in.json');
+  const party = (name, no) => ({ mgmtNo: `${no}0`, name, addr: '가상시 시험로 1', owner: '가나다', bizNo: no });
+  fs.writeFileSync(inputFile, JSON.stringify({
+    forms: ['COMWEL_43_ENTRUST', 'NHIS_EDI_6_MANDATE', 'NPS_EDI_4_AGENCY'], insurances: { ei: true, ia: true }, accept: true, signDate: '2027-01-04',
+    agency: party('가상대행센터', '0008142673'), client: party('모의별빛상점', '0009234581'),
+  }));
+  const args = { inputFile, outDir: path.join(dir, 'out') };
+  const clean = JSON.parse(fs.readFileSync(inputFile, 'utf8'));
+  const ambiguous = '900101-1234568'; // synthetic
+  for (const role of ['agency', 'client']) {
+    fs.writeFileSync(inputFile, JSON.stringify({ ...clean, [role]: { ...clean[role], corpNo: ambiguous } }));
+    const refused = await callJson('make_mandate_forms', args);
+    check('make_mandate_forms 모호한 법인등록번호 거절(' + role + ')', refused.ok === false &&
+      refused.problems?.some(p => p.includes('구별하기 어려운 법인등록번호')) &&
+      !JSON.stringify(refused).includes(ambiguous) &&
+      !fs.existsSync(path.join(dir, 'in_대표자번호.json')) && !fs.existsSync(args.outDir));
+  }
+  // One non-ambiguous synthetic corporate number and the other blank for manual completion.
+  fs.writeFileSync(inputFile, JSON.stringify({ ...clean, agency: { ...clean.agency, corpNo: '0000000111122' } }));
+  const ask = await callJson('make_mandate_forms', args);
+  check('make_mandate_forms 주민번호 앞부분은 빈 파일을 만들어 사용자에게 맡김', ask.ok === false && fs.existsSync(path.join(dir, 'in_대표자번호.json')) && !fs.existsSync(args.outDir));
+  const birthFile = path.join(dir, 'in_대표자번호.json');
+  fs.writeFileSync(birthFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(birthFile, 'utf8')), agency: '900101-1', client: '850505-2' }));
+  const forms = await callJson('make_mandate_forms', args);
+  check('make_mandate_forms PDF 3개', forms.ok && forms.files.length === 3 && fs.readdirSync(args.outDir).length === 3 && fs.readdirSync(args.outDir).every((f) => fs.readFileSync(path.join(args.outDir, f)).subarray(0, 5).toString() === '%PDF-'));
+  check('make_mandate_forms 응답에 주민번호 앞부분 없음', !/900101|850505/.test(JSON.stringify([ask, forms])));
+  const again = await callJson('make_mandate_forms', args);
+  check('make_mandate_forms 있는 파일을 덮어쓰지 않음', again.ok === false && again.exists?.length === 3);
+}
 if (tools.includes('popbill_status')) {
   const st = await callJson('popbill_status', {});
   console.log(`  popbill_status: ${st.ok === false ? `설정 없음 → missing=${st.missing?.join(',')}` : `연결됨(${st.env})`}`);
@@ -160,6 +192,7 @@ const ANN = {
   // nhis·popbill — 지사 찾기·팝빌 조회는 바깥 API 를 읽기만, 신고서는 PDF 를 쓴다, 팩스·문자는 되돌릴 수 없는 발송
   ...Object.fromEntries(['find_branch', 'popbill_status', 'fax_result', 'sms_result']
     .map((n) => [n, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true }])),
+  make_mandate_forms: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   make_form: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   ...Object.fromEntries(['send_fax', 'send_sms'].map((n) => [n, { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true }])),
   // nosa — 확인은 읽기 전용(원격판에도 싣는다)

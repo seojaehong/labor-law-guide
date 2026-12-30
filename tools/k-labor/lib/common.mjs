@@ -27,7 +27,8 @@ export function writeNew(file, bytes) {
 export function assetPath(name) {
   const root = process.env.LLG_ROOT;
   if (root) {
-    const sub = name.endsWith('.pdf') ? 'public/forms/nhis' : 'public/fonts/llg-forms';
+    const pdfDir = /^(COMWEL|NPS|NHIS_EDI)_/.test(name) ? 'public/forms/mandate' : 'public/forms/nhis';
+    const sub = name.endsWith('.pdf') ? pdfDir : 'public/fonts/llg-forms';
     return path.join(root, sub, name);
   }
   return path.join(here, 'assets', name);

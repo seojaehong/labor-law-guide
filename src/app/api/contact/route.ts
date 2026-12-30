@@ -3,7 +3,8 @@ import { Resend } from 'resend';
 import { CONTACT_EMAIL } from '@/lib/site-contact';
 
 // resend.dev 주소로는 Resend 계정 본인에게만 보낼 수 있어 확인된 도메인 주소를 쓴다
-const FROM = '일의 무늬 <news@yellowenvelope.kr>';
+const NOTICE_FROM = '일의 무늬 <news@yellowenvelope.kr>';
+const ACK_FROM = `일의 무늬 <${CONTACT_EMAIL}>`;
 
 function getResend() {
   const key = process.env.RESEND_API_KEY;
@@ -19,12 +20,35 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+// Only one plain mailbox is allowed, never display-name syntax or a list.
+// This is syntactic validation, not proof of ownership.
+function parseEmail(value: unknown): string | null {
+  if (typeof value !== 'string' || [...value].some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return null;
+  const email = value.trim();
+  if (email.length > 254) return null;
+  const parts = email.split('@');
+  if (parts.length !== 2 || parts[0].length > 64) return null;
+  if (!/^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/.test(parts[0])) return null;
+  if (!/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(parts[1])) return null;
+  return email;
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const { name, phone, email, type, message } = await req.json();
+    const body = await req.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: '입력 형식을 확인해주세요.' }, { status: 400 });
+    }
+    const { name, phone, email: rawEmail, type, message } = body;
 
-    if (!name || !phone || !message) {
+    if ([name, phone, message].some(value => typeof value !== 'string' || !value.trim()) ||
+        (type != null && typeof type !== 'string')) {
       return NextResponse.json({ error: '필수 항목을 입력해주세요.' }, { status: 400 });
+    }
+
+    const email = rawEmail == null || rawEmail === '' ? null : parseEmail(rawEmail);
+    if (rawEmail != null && rawEmail !== '' && !email) {
+      return NextResponse.json({ error: '이메일 주소를 확인해주세요.' }, { status: 400 });
     }
 
     const resend = getResend();
@@ -37,9 +61,10 @@ export async function POST(req: NextRequest) {
 
     // 1. 관리자에게 문의 알림. Resend 는 실패를 던지지 않고 error 로 돌려준다
     const notice = await resend.emails.send({
-      from: FROM,
+      from: NOTICE_FROM,
+      ...(email ? { replyTo: email } : {}),
       to: process.env.CONTACT_ADMIN_EMAIL || CONTACT_EMAIL,
-      subject: `[일의 무늬] ${safeType} - ${safeName}`,
+      subject: '[일의 무늬] 새 문의',
       html: `
         <h2>새 문의가 접수되었습니다</h2>
         <table style="border-collapse:collapse;width:100%">
@@ -51,39 +76,35 @@ export async function POST(req: NextRequest) {
         </table>
       `,
     });
-    if (notice.error) throw new Error(notice.error.name);
+    if (notice.error || !notice.data?.id) throw new Error('Contact notice was not accepted');
 
-    // 2. 고객에게 자동 회신 (이메일이 있을 경우). 문의는 이미 접수됐으므로 실패해도 접수 실패로 알리지 않는다
+    // A submitted mailbox has not been ownership-verified. Do not echo any
+    // visitor-supplied name, phone, message or other inquiry data to that address.
+    let acknowledgement: 'not_requested' | 'accepted' | 'failed' = 'not_requested';
     if (email) {
-      const reply = await resend.emails.send({
-        from: FROM,
-        to: email,
-        subject: '[일의 무늬] 문의가 접수되었습니다',
-        html: `
-          <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
-            <h2 style="color:#1d4ed8">${safeName}님, 안녕하세요.</h2>
-            <p>일의 무늬에 의견을 보내 주셔서 감사합니다.</p>
-            <p>보내 주신 내용은 확인한 뒤 서비스 개선에 반영하고, 회신이 필요한 경우 이 메일 주소로 연락드립니다.</p>
-            <div style="background:#f8fafc;border-radius:8px;padding:16px;margin:20px 0">
-              <p style="margin:4px 0"><strong>문의 유형:</strong> ${safeType}</p>
-              <p style="margin:4px 0"><strong>문의 내용:</strong></p>
-              <p style="margin:4px 0;white-space:pre-line">${safeMessage}</p>
-            </div>
-            <p>추가 자료나 정정사항이 있으면 <a href="https://yellowenvelope.kr/contact">문의 페이지</a>에 다시 남겨 주세요.</p>
-            <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0"/>
-            <p style="color:#94a3b8;font-size:13px">
-              일의 무늬 | ${CONTACT_EMAIL}<br/>
-              <a href="https://yellowenvelope.kr" style="color:#1d4ed8">yellowenvelope.kr</a>
-            </p>
-          </div>
-        `,
-      });
-      if (reply.error) console.error('Contact auto-reply failed', reply.error.name);
+      acknowledgement = 'failed';
+      try {
+        const reply = await resend.emails.send({
+          from: ACK_FROM,
+          replyTo: CONTACT_EMAIL,
+          to: email,
+          subject: '[일의 무늬] 문의가 접수되었습니다',
+          text: '일의 무늬에 문의가 접수되었습니다. 확인 후 회신이 필요한 경우 연락드립니다. 본인이 제출하지 않은 문의라면 이 메일을 무시해 주세요.',
+        });
+        if (reply.error || !reply.data?.id) {
+          console.error('Contact auto-reply was not accepted');
+        } else {
+          acknowledgement = 'accepted';
+        }
+      } catch {
+        // The notice has already been accepted. Do not cause a duplicate submission.
+        console.error('Contact auto-reply failed');
+      }
     }
 
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    console.error('Contact API error:', error);
+    return NextResponse.json({ ok: true, acknowledgement });
+  } catch {
+    console.error('Contact API failed');
     return NextResponse.json(
       { error: '전송에 실패했습니다.' },
       { status: 500 }
