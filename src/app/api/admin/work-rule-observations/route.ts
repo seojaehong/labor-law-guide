@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { isAllowedSupabaseUrl } from '@/lib/supabase-project';
 import { validObservation, validReview } from '@/lib/laws/observation-contract';
 import { observationId, sameObservation } from '@/lib/laws/observation-payload';
 import { MATCHER_VERSION, RULE_VERSION } from '@/lib/laws/observation-version';
@@ -13,10 +14,7 @@ function auth(req: Request) {
 }
 function db() {
  if (process.env.WORK_RULE_OBSERVATIONS_ENABLED!=='1' || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
- try {
-  const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  if(url.protocol!=='https:' || url.hostname!=='mewqgevgdgghhatqtuos.supabase.co')return null;
- } catch {return null;}
+ if(!isAllowedSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL))return null;
  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
 }
 const unavailable=()=>Response.json({error:'observations_unavailable',active:false},{status:503,headers:{'Cache-Control':'no-store'}});
