@@ -26,10 +26,18 @@ export default function SiteSurface({ children }: { children: React.ReactNode })
   // 261230 마케팅 — 노란봉투법 해석지침(/guide)도 경계 밖에 둔다. 첫 HTML 의 <main> 이 비고 본문이 숨은 칸에만 있었다.
   // 하위 컴포넌트 중 GuideScrollTracker 만 클라이언트이고 document 는 useEffect 안에서만 읽는다.
   const guideView = pathname === '/guide';
+  // 261230 마케팅 — 홈(/)도 경계 밖에 둔다. #548 뒤에 남은 마지막 한 곳이었다.
+  // 네이버 로봇 흉내로 첫 HTML 을 받아 재니 <main> 이 0자였다(/guide 3,154 · /cases 4,824 · /decisions 15,187).
+  // 홈 page.tsx 는 DB 를 읽는 async 서버 컴포넌트라 경계 안에서는 첫 HTML 에 껍데기만 나가고
+  // 본문은 뒤에 스트림으로 온다. 「노란봉투법」 은 사이트 이름이자 대표 질의이고 12/21 주에
+  // 데이터랩 수요가 역대 최고였는데, 그 주 네이버 첫 페이지에 우리가 없었다.
+  // 하위 클라이언트는 HomeClient 하나이고 렌더 중 Date·document·window 를 읽지 않는다.
+  // 새해 배너는 useSyncExternalStore 의 서버 스냅샷이 false 로 고정돼 SSR 과 어긋나지 않는다.
+  const homeView = pathname === '/';
   const caseView = pathname === '/cases' || pathname.startsWith('/decisions/') || pathname.startsWith('/interpretations/');
   const blogView = pathname === '/blog' || (pathname.startsWith('/blog/') && !pathname.startsWith('/blog/category/'));
   const outsideBoundary = pathname === '/decisions' || pathname.startsWith('/cases/') || pathname === '/tools' || pathname.startsWith('/tools/')
-    || /^\/laws\/\d{4}$/.test(pathname) || caseView || blogView || guideView;
+    || /^\/laws\/\d{4}$/.test(pathname) || caseView || blogView || guideView || homeView;
   const content = outsideBoundary ? children : <Suspense fallback={null}>{children}</Suspense>;
   return <div className={privateView ? 'private-surface' : 'public-surface'} data-family={family}>{content}</div>;
 }

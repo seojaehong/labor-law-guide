@@ -27,7 +27,12 @@ describe('SiteSurface 의 Suspense 경계', () => {
   });
   it('노란봉투법 해석지침(/guide)은 경계 밖이다', () => {
     expect(src).toContain("const guideView = pathname === '/guide';");
-    expect(src).toContain('|| guideView;');
+    expect(src).toContain('|| guideView');
+  });
+  it('홈(/)은 경계 밖이다', () => {
+    // 261230 — #548 뒤에 남은 마지막 한 곳. 첫 HTML 의 <main> 이 0자였다.
+    expect(src).toContain("const homeView = pathname === '/';");
+    expect(src).toContain('|| homeView;');
   });
   it('판정례 목록과 사건 화면은 종전대로 경계 밖이다', () => {
     expect(src).toContain("pathname === '/decisions'");
