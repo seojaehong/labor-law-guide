@@ -36,7 +36,9 @@ describe('Claude 앱에 연결하기 절', () => {
     expect(t).toMatch(/커넥터/);
     expect(t).toMatch(/커스텀 커넥터 추가/);
     expect(t).toMatch(/OAuth/);
-    expect(t).toContain('입력은 서버로 전송되지만 저장하지 않습니다');
+    expect(t).toContain('입력은 연결한 서버로 전송됩니다');
+    expect(t).toContain('일의 무늬 공개 원격에는 고객 문서·개인정보를 넣지 마세요');
+    expect(t).not.toContain('저장하지 않습니다');
   });
 
   it('페이지가 안내 절을 첫 내용으로 렌더하고 커넥터 이름을 한 가지로 쓴다', () => {

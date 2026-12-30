@@ -30,8 +30,8 @@ https://yellowenvelope.kr/api/mcp/mcp
 
 - **claude.ai** — 설정 → 커넥터 → 커스텀 커넥터 추가에 위 주소를 넣습니다. 토큰·로그인이 없습니다.
 - **Claude Code** — `claude mcp add --transport http k-labor https://yellowenvelope.kr/api/mcp/mcp`
-- 원격판에는 이 PC 의 파일을 읽거나 쓰지 않고 이름·주민등록번호 칸이 없는 도구만 있습니다: 계산기(`calc`, 육아기 단축 급여 제외)·`leave`·`tax`·`duties`·근로계약서 설계·점검·노사협의회 확인 두 가지·서식 목록·오피스 문서(base64). 4대보험 신고서·취업규칙 점검·파일을 쓰는 도구는 아래 PC 설치판에서 씁니다.
-- 입력은 서버로 전송되지만 저장하지 않습니다.
+- 공개 원격판은 이 PC 의 파일 경로에 직접 접근하지 않는 도구만 제공합니다: 계산기(`calc`, 육아기 단축 급여 제외)·`leave`·`tax`·`duties`·근로계약서 설계·점검·노사협의회 확인 두 가지·서식 목록·오피스 문서(base64). 4대보험 신고서·취업규칙 점검·파일을 쓰는 도구는 아래 PC 설치판에서 씁니다.
+- 입력은 일의 무늬 서버로 전송됩니다. 공개 원격에는 고객 문서·개인정보·비밀을 넣지 마세요. 공개 오피스 도구는 합성 표본·작은 서식 시험용입니다(요청 본문 64 KiB, 디코딩한 입력 파일 45 KiB, 파일 출력 5 MiB 상한). 입력 파일은 전체가 전송됩니다. 사용 중인 AI 서비스의 대화·기록 처리 정책도 확인합니다.
 
 ---
 
@@ -288,7 +288,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 
 ### law 묶음 (법령·판례 조회)
 
-법제처 국가법령정보 Open API(DRF)에서 법령 검색·별표서식·조문 연혁·판례·법령해석을 그때그때 받습니다. 도구 구성과 요청 대상은 [korean-law-mcp](https://github.com/chrisryugj/korean-law-mcp)(MIT) v2.1.6 을 참고해 노무 실무에 쓰는 7개만 골랐습니다 — 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+법제처 국가법령정보 Open API(DRF)에서 법령 검색·별표서식·조문 연혁·판례·법령해석을 그때그때 받습니다. 검색어나 상황 문구는 법제처 API에 전송됩니다. 회사·사건·개인을 식별할 수 있는 문구를 빼고 일반화한 법률 쟁점만 사용하세요. 도구 구성과 요청 대상은 [korean-law-mcp](https://github.com/chrisryugj/korean-law-mcp)(MIT) v2.1.6 을 참고해 노무 실무에 맞게 구성했습니다 — 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - **OC 는 `LAW_OC` 로만** 받습니다(도구 인자로 받지 않음). 없으면 도구가 부르지 않고 `LAW_OC` 를 넣으라고 알립니다.
 - 조문 원문 여러 개를 한 시점으로 받는 것은 이 묶음의 `get_law_articles` 입니다(2026. 11. 27. 추가 — 종전에는 이 묶음에 조문 원문 도구를 두지 않았습니다). 한 조문 보기 `get_law_article` 과 두 시점 비교 `compare_law_versions` 는 `work-rules` 묶음에 있습니다(법제처 신구조문대비는 넣지 않음). 함께 쓰려면 `--groups work-rules,law`.

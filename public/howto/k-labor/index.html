@@ -66,7 +66,7 @@
         <a class="btn pri" href="#install">설치 순서 보기 <small>Node.js 20 이상</small></a>
         <a class="btn sec" href="#ways">설치 없이 쓰기</a>
       </div>
-      <p class="fine">입력값을 저장하지 않습니다 · 신고를 접수하지 않습니다 · 건강보험 신고서 명단은 내 PC에서만 읽습니다 · 원격 오피스 도구에 넣은 파일은 서버로 전송됩니다</p>
+      <p class="fine">공개 원격에는 식별정보 없는 예시만 사용하세요 · 신고를 접수하지 않습니다 · 건강보험 신고서 명단은 내 PC에서만 읽습니다 · 원격 오피스 도구에 넣은 파일은 서버로 전송됩니다</p>
     </div>
 
     <div class="board" aria-labelledby="pick-h">
@@ -116,7 +116,7 @@
       </article>
       <article class="site">
         <header><span class="badge t-ink">URL</span><div><h3>원격 주소로 연결</h3><span class="host">https://yellowenvelope.kr/api/mcp/mcp</span></div></header>
-        <dl><dt>쓰는 곳</dt><dd>claude.ai · Claude 앱의 커스텀 커넥터</dd><dt>도구</dt><dd>37개 — 근로계약서 설계·점검, 임금·수당, 연차, 세금, 사업주 의무, 노사협의회 계산, 모성보호 서식 목록, 오피스 파일 처리</dd><dt>필요한 것</dt><dd>없음. 주소만 넣습니다</dd><dt>빠지는 것</dt><dd>건강보험 신고·팩스·문자·취업규칙·법령·한글 문서·법령·판례 조회 묶음 전체, 육아기 단축 급여 계산, 오피스 파일 경로 읽기·쓰기, 근로계약서 파일 저장, 노사협의회 서류·기록, 모성보호 서식 칸 검사·파일</dd><dt>입력값</dt><dd>도구에 넣은 값이 일의 무늬 서버로 전송됩니다. 저장하지 않습니다</dd></dl>
+        <dl><dt>쓰는 곳</dt><dd>claude.ai · Claude 앱의 커스텀 커넥터</dd><dt>도구</dt><dd>37개 — 근로계약서 설계·점검, 임금·수당, 연차, 세금, 사업주 의무, 노사협의회 계산, 모성보호 서식 목록, 오피스 파일 처리</dd><dt>필요한 것</dt><dd>없음. 주소만 넣습니다</dd><dt>빠지는 것</dt><dd>건강보험 신고·팩스·문자·취업규칙·법령·한글 문서·법령·판례 조회 묶음 전체, 육아기 단축 급여 계산, 오피스 파일 경로 읽기·쓰기, 근로계약서 파일 저장, 노사협의회 서류·기록, 모성보호 서식 칸 검사·파일</dd><dt>입력값</dt><dd>도구에 넣은 값이 일의 무늬 서버로 전송됩니다. 고객 문서·개인정보·비밀은 넣지 마세요</dd></dl>
       </article>
     </div>
   </div>
@@ -200,7 +200,7 @@
       </article>
       <article class="site">
         <header><span class="badge t-mod">문서</span><div><h3>오피스 문서</h3><span class="host">--groups office · 도구 22개</span></div></header>
-        <p>엑셀 서식을 확인하고 채우거나 발표자료와 워드 문서를 만듭니다. 원격 공개 도구는 합성 표본·작은 서식 맛보기용입니다. 파일을 넣으면 파일 전체가 서버로 전송됩니다. 고객 파일은 내 PC의 설치판에서 처리하세요.</p>
+        <p>엑셀 서식을 확인하고 채우거나 발표자료와 워드 문서를 만듭니다. 원격 공개 도구는 합성 표본·작은 서식 맛보기용입니다. 파일을 넣으면 파일 전체가 서버로 전송됩니다. 고객 파일은 내 PC의 설치판에서 처리하세요. 공개판 상한은 요청 본문 64 KiB, 디코딩한 입력 파일 45 KiB, 파일 출력 5 MiB입니다.</p>
         <div><span class="tag">원격 11개</span></div>
         <details data-tools="office"><summary>도구 이름 보기</summary><p><code>inspect_xlsx</code> · <code>extract_xlsx_rows</code> · <code>fill_xlsx_template</code> · <code>make_xlsx_from_spec</code> · <code>make_meeting_pptx</code> · <code>extract_pptx</code> · <code>make_tbm_pptx</code> · <code>make_broadcast_pptx</code> · <code>make_education_pptx</code> · <code>extract_docx</code> · <code>make_docx_from_markdown</code> · <code>inspect_xlsx_bytes</code> · <code>extract_xlsx_rows_bytes</code> · <code>fill_xlsx_template_bytes</code> · <code>make_xlsx_from_spec_bytes</code> · <code>make_meeting_pptx_bytes</code> · <code>extract_pptx_bytes</code> · <code>make_tbm_pptx_bytes</code> · <code>make_broadcast_pptx_bytes</code> · <code>make_education_pptx_bytes</code> · <code>extract_docx_bytes</code> · <code>make_docx_from_markdown_bytes</code></p></details>
       </article>
@@ -212,7 +212,7 @@
       </article>
       <article class="site">
         <header><span class="badge t-mod">판례</span><div><h3>법령·판례 조회</h3><span class="host">--groups law · 도구 21개</span></div></header>
-        <p>법령 이름 검색, 별표·별지 서식 목록과 내려받을 파일 주소, 조문 하나의 개정 연혁, 판례 검색·본문, 고용노동부 법령해석과 법제처 법령해석례 검색·본문을 법제처에서 가져옵니다. 여러 조문과 인용을 대조하고, 시행 예정 개정·행정규칙·결정례·자치법규를 조회합니다. 법령 간 관계와 법률 용어의 뜻도 확인할 수 있습니다. 문서의 [관련 판결] 인용이 판결 전문에 글자 그대로 있는지도 대조합니다(법제처에는 사건번호만 보냅니다).</p>
+        <p>법령 이름 검색, 별표·별지 서식 목록과 내려받을 파일 주소, 조문 하나의 개정 연혁, 판례 검색·본문, 고용노동부 법령해석과 법제처 법령해석례 검색·본문을 법제처에서 가져옵니다. 여러 조문과 인용을 대조하고, 시행 예정 개정·행정규칙·결정례·자치법규를 조회합니다. 법령 간 관계와 법률 용어의 뜻도 확인할 수 있습니다. 문서의 [관련 판결] 인용이 판결 전문에 글자 그대로 있는지도 대조합니다(법제처에는 해당 대조에 필요한 사건번호를 보냅니다). 상황 검색 등 조회는 검색 문구를 법제처 API에 보냅니다. 회사·사건·개인을 식별할 수 있는 문구를 제외하고 일반화한 법률 쟁점만 넣으세요.</p>
         <div><span class="tag amber">내 PC에서만</span> <span class="tag grey">법제처 OC 필요</span></div>
         <details data-tools="law"><summary>도구 이름 보기</summary><p><code>search_laws</code> · <code>list_law_forms</code> · <code>get_article_history</code> · <code>search_precedents</code> · <code>get_precedent</code> · <code>search_interpretations</code> · <code>get_interpretation</code> · <code>search_admin_rules</code> · <code>get_admin_rule</code> · <code>check_citations</code> · <code>get_law_articles</code> · <code>get_upcoming_changes</code> · <code>verify_law_citations</code> · <code>search_decisions</code> · <code>get_decision</code> · <code>get_three_tier_comparison</code> · <code>get_law_hierarchy</code> · <code>search_ordinances</code> · <code>get_ordinance</code> · <code>explain_legal_term</code> · <code>search_articles_by_situation</code></p></details>
       </article>
@@ -294,9 +294,9 @@
       <div class="diagram" aria-label="데이터가 머무는 곳 그림">
         <div style="font-weight:700">내 PC에 설치했을 때</div>
         <div class="box"><h4>명단·서류</h4><span class="chip lock">신고서 명단 파일(peopleFile)</span><span class="chip lock">신고서 PDF</span><span class="chip lock">위임 서류 번호 파일(birthFile)</span><span class="chip lock">취업규칙 본문·파일</span><span class="chip lock">계약서 파일</span></div>
-        <div class="box out"><h4>설치판에서 외부 서비스를 부를 때</h4><ol><li>사업자등록번호로 관할 지사를 찾을 때 그 번호를 일의 무늬로 보냅니다.</li><li>팩스·문자는 본인 팝빌 계정으로 보냅니다.</li><li>법제처 조회는 검색어나 사건번호 등 조회 조건을 법제처에 보냅니다.</li></ol></div>
+        <div class="box out"><h4>설치판에서 외부 서비스를 부를 때</h4><ol><li>사업자등록번호로 관할 지사를 찾을 때 그 번호를 일의 무늬로 보냅니다.</li><li>팩스·문자는 본인 팝빌 계정으로 보냅니다.</li><li>법제처 조회는 검색어나 사건번호 등 조회 조건을 법제처에 보냅니다. 상황 검색에는 식별정보 없는 일반 문구만 넣으세요.</li></ol></div>
         <div class="box out"><h4>원격 주소로 쓸 때</h4><p style="margin:0">입력값은 일의 무늬 서버로 전송됩니다. 오피스 파일을 넣으면 개인정보를 포함한 파일 전체가 서버로 전송됩니다. 원격 공개 도구는 합성 표본·작은 서식 맛보기용입니다. 고객 파일은 내 PC의 설치판에서 처리하세요.</p></div>
-        <p style="margin:16px 0 0"><span class="x">✕</span> 일의 무늬는 입력값을 저장하거나 모으지 않습니다</p>
+        <p style="margin:16px 0 0"><span class="x">✕</span> 사용하는 AI 서비스와 서버의 보관·처리 정책을 확인하세요. 공개 원격에는 고객 문서·개인정보를 넣지 마세요.</p>
       </div>
       <div>
         <div class="note tip"><h4>원격 엑셀을 쓸 때는 개인정보를 먼저 지우세요</h4><p>응답의 문자열 값에서는 주민등록번호 모양을 가립니다. 시트 이름이나 열 제목이 응답 항목의 이름으로 쓰이면 번호가 그대로 나올 수 있습니다. 숫자로 저장한 셀과 수식의 계산 결과에도 번호가 남을 수 있습니다. 돌려받은 엑셀 파일에는 수정하지 않은 원본 셀 값이 그대로 남습니다. 근로계약서 점검은 입력에 주민등록번호 모양이 있으면 점검하지 않습니다.</p></div>
@@ -332,7 +332,7 @@
         <ul class="nots">
           <li>4대보험·취업규칙 신고를 접수하지 않습니다. 서류를 만들고 날인이 필요한 곳을 알려 주는 데까지입니다</li>
           <li>받을 팩스 번호를 정해 두지 않습니다. 관할 지사 찾기로 나온 번호를 사람이 확인해 넣도록 안내합니다</li>
-          <li>일의 무늬는 입력값을 저장하거나 모으지 않습니다</li>
+          <li>사용하는 AI 서비스와 서버의 보관·처리 정책을 확인하세요. 공개 원격에는 고객 문서·개인정보를 넣지 마세요.</li>
           <li>기본 팝빌 계정·기본 발신번호를 넣어 두지 않습니다</li>
           <li>서명·날인 칸을 채우지 않습니다</li>
         </ul>
