@@ -57,6 +57,30 @@ test('기억하기가 켜진 사업장도 「명부에 담기」를 눌러야만
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
   await expect.poll(() => roster(page, 'w1')).toContain('합성가');
+  // 담은 뒤 고치거나 지워도 다시 누르기 전에는 그대로다
+  await area(page).fill('합성다\t2022-02-02');
+  await expect(page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' })).toBeVisible();
+  await page.getByRole('button', { name: '지우기', exact: true }).click();
+  await page.waitForTimeout(300);
+  expect(await roster(page, 'w1')).toContain('합성가');
+  expect(await roster(page, 'w1')).not.toContain('합성다');
+});
+
+test('다른 탭에서 기억하기를 끄면 옛 설정으로 이름을 남기지 않는다', async ({ page }) => {
+  await remembered(page);
+  await open(page, [{ name: '명부', rows: [['이름', '입사일'], ['합성가', '2019-03-02']] }]);
+  await expect(area(page)).toHaveValue('합성가\t2019-03-02');
+  const other = await page.context().newPage();
+  await other.goto('/robots.txt');
+  await other.evaluate(() => {
+    const key = 'work-patterns.leave.workspaces.v1';
+    localStorage.setItem(key, localStorage.getItem(key)!.replace('"remember":true', '"remember":false'));
+    localStorage.removeItem('work-patterns.leave.members.v1:w1');
+  });
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
+  await expect(page.getByText('다른 탭에서 사업장이나 명부를 바꿨습니다')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('work-patterns.leave.members.v1:w1'))).toBeNull();
 });
 
 test('제목만 있는 파일을 열거나 지워도 기존 명부가 남는다', async ({ page }) => {
@@ -81,7 +105,8 @@ test('열 이름을 보고 입사일을 고르고, 숨긴 시트는 읽지 않�
     { name: '올해', rows: [['성명', '생년월일', '연차', '입사일'], ['합성가', '1985-04-01', 15, '2024-03-02']] },
   ]);
   await expect(area(page)).toHaveValue('합성가\t2024-03-02\t15');
-  await expect(page.locator('.lv-input__filenote')).toContainText('올해');
+  await expect(page.getByLabel('시트')).toHaveCount(0);
+  expect(await page.locator('.lv-map').textContent()).not.toContain('작년');
 });
 
 test('읽는 사이에 사업장을 바꾸면 늦게 온 파일을 버린다', async ({ page }) => {
