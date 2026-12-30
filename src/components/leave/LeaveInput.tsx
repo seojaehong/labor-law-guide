@@ -4,7 +4,7 @@ import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { compareRow } from "@/lib/leave/annual-leave";
-import { buildText, looksLikeHeader, parseLines, readGrid, rosterFromRows } from "@/lib/leave/leave-sheet";
+import { buildText, guessColumns, looksLikeHeader, parseLines, pickSheet, rosterFromRows } from "@/lib/leave/leave-sheet";
 import { isLeaveCalculationError, leaveTsv, leaveExportRow } from "@/lib/leave/leave-export";
 import { downloadXlsx } from "@/lib/leave/leave-xlsx";
 import { downloadLeaveTemplate } from "@/lib/leave/leave-template-xlsx";
@@ -80,15 +80,19 @@ export function LeaveInput() {
   const [colHire, setColHire] = useState(1);
   const [colDays, setColDays] = useState<number | null>(2);
   const [skipFirst, setSkipFirst] = useState(true);
+  /** 파일에서 읽은 명단 — 「명부에 담기」를 누르기 전에는 명부를 바꾸지 않는다 */
+  const [fromFile, setFromFile] = useState(false);
+  const fileRun = useRef(0);
 
   /**
    * 엑셀 업로드 — **브라우저에서만 읽는다.** 파일을 서버로 보내지 않는다.
    * exceljs 를 동적 import 해서 첫 화면 용량에 영향을 주지 않는다.
    */
   async function handleFile(file: File) {
+    // 읽는 사이에 사업장을 바꾸거나 다른 내용을 넣었으면 늦게 온 결과를 버린다
+    const run = ++fileRun.current;
     setReading(true);
     setFileNote(null);
-    
     try {
       if (file.size > MAX_FILE_BYTES) throw new Error('엑셀 파일은 10MB 이하만 읽을 수 있습니다.');
       const data = await file.arrayBuffer();
@@ -96,40 +100,40 @@ export function LeaveInput() {
       const ExcelJS = (await import("exceljs")).default;
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(bounded);
-      const ws = wb.worksheets[0];
-      if (!ws) {
-        
-        setFileNote("시트를 찾지 못했습니다.");
-        return;
-      }
-      const grid = readGrid(ws);
-      if (!grid.length) {
-        
+      if (run !== fileRun.current) return;
+      const picked = pickSheet(wb.worksheets);
+      if (!picked) {
         setFileNote("읽을 수 있는 행이 없습니다. 이름과 입사일 열이 있는지 확인해주세요.");
         return;
       }
-
-      
+      const { grid } = picked;
       const looksHeader = looksLikeHeader(grid);
+      const { colName: cn, colHire: ch, colDays: cd } = guessColumns(grid, loadTemplate());
       setSheet(grid);
       setSkipFirst(looksHeader);
-      // 저장된 사무소 설정이 있으면 그 열 매핑을 먼저 쓴다
-      const saved = loadTemplate();
-      const cn = saved?.colName ?? 0;
-      const ch = saved?.colHire ?? 1;
-      const cd = saved?.colDays ?? 2;
       setColName(cn); setColHire(ch); setColDays(cd);
+      setFromFile(true);
+      setRosterNote("");
       setText(buildText(grid, looksHeader, cn, ch, cd));
       setFileNote(
-        `${file.name} — ${grid.length}행을 읽었습니다${looksHeader ? " (첫 줄은 제목으로 보고 제외)" : ""}. ` +
+        `${file.name} — 「${picked.ws.name}」 시트에서 ${grid.length}행을 읽었습니다${looksHeader ? " (첫 줄은 제목으로 보고 제외)" : ""}. ` +
           "열이 잘못 잡혔으면 아래에서 바꾸세요."
       );
     } catch (error) {
-      
+      if (run !== fileRun.current) return;
       setFileNote(error instanceof Error ? `파일을 읽지 못했습니다. ${error.message} 기존 입력은 유지됩니다.` : "이 파일은 읽지 못했습니다. xlsx 형식인지 확인하시거나 내용을 붙여넣어 주세요.");
     } finally {
-      setReading(false);
+      if (run === fileRun.current) setReading(false);
     }
+  }
+
+  /** 직접 넣거나 지울 때 — 읽던 파일이 뒤늦게 덮지 않게 하고, 앞 파일의 이름과 열 고르기도 치운다 */
+  function replaceText(next: string) {
+    fileRun.current += 1;
+    setReading(false);
+    setSheet(null);
+    setFileNote(null);
+    setText(next);
   }
 
   const rows = useMemo(() => parseLines(text), [text]);
@@ -137,6 +141,7 @@ export function LeaveInput() {
   /** 지금 고른 사업장 — 읽어낸 직원은 여기로 들어간다 */
   const [ws, setWs] = useState<Workspace | null>(null);
   const [rosterSavedCount, setRosterSavedCount] = useState<number | null>(null);
+  const [rosterNote, setRosterNote] = useState("");
   /** 입력창에 없지만 계약 조건이 있어 명부에 남은 사람 */
   const [keptOutside, setKeptOutside] = useState<WorkspaceMember[]>([]);
   const [removeFailed, setRemoveFailed] = useState(false);
@@ -155,6 +160,10 @@ export function LeaveInput() {
           setText(members.map(member => `${member.name}\t${member.hireDate}`).join("\n"));
           setSheet(null);
           setFileNote(null);
+          fileRun.current += 1;
+          setReading(false);
+          setFromFile(false);
+          setRosterNote("");
         }
       }
       setWs(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
@@ -173,7 +182,7 @@ export function LeaveInput() {
   // ★ 읽지 못한 줄이 있는 동안에는 쓰지 않는다. 고치는 도중의 줄 때문에 그 사람이 지워지면 안 된다.
   const rosterHeld = rows.some((r) => r.error || !r.hireDate);
   useEffect(() => {
-    if (editorWorkspace.current !== (ws?.id ?? null)) return;
+    if (fromFile || editorWorkspace.current !== (ws?.id ?? null)) return;
     const members = rosterFromRows(rows);
     if (!members) return;
     const expected = setMembers(ws, members);
@@ -182,7 +191,22 @@ export function LeaveInput() {
     const outside = stored.filter((m) => m.terms && !onScreen.has(memberKey(m)));
     setKeptOutside(outside);
     setRosterSavedCount(ws && JSON.stringify(stored) === JSON.stringify(expected) ? stored.length - outside.length : null);
-  }, [rows, ws]);
+  }, [rows, ws, fromFile]);
+  const fileMembers = fromFile && ws ? rosterFromRows(rows) ?? [] : [];
+  function saveFileRoster() {
+    const count = getMembers(ws).length;
+    if (count > 0 && !confirm(`「${ws?.name}」 명부 ${count}명을 파일에서 읽은 ${fileMembers.length}명으로 바꿉니다. 바꾸려면 확인을 누르십시오.`)) return;
+    // 다른 탭에서 사업장이나 기억하기를 바꿨으면 옛 설정으로 저장하지 않는다
+    const now = getActiveWorkspace();
+    if (!now || now.id !== ws?.id || now.remember !== ws.remember) {
+      window.dispatchEvent(new Event(WORKSPACES_CHANGED));
+      setRosterNote("다른 탭에서 사업장이나 기억하기를 바꿨습니다. 확인하고 다시 눌러 주세요.");
+      return;
+    }
+    setRosterNote("");
+    setMembers(now, fileMembers);
+    setFromFile(false);
+  }
   const results = useMemo(
     () =>
       rows.map((r) => {
@@ -260,11 +284,11 @@ export function LeaveInput() {
         >
           빈 서식 내려받기
         </button>
-        <button type="button" className="lv-input__btn is-ghost" onClick={() => { markEdited(); setText(SAMPLE); }}>
+        <button type="button" className="lv-input__btn is-ghost" onClick={() => { markEdited(); replaceText(SAMPLE); }}>
           예시 채우기
         </button>
         {text && (
-          <button type="button" className="lv-input__btn is-ghost" onClick={() => setText("")}>
+          <button type="button" className="lv-input__btn is-ghost" onClick={() => replaceText("")}>
             지우기
           </button>
         )}
@@ -310,13 +334,14 @@ export function LeaveInput() {
                       colHire: label === "입사일" ? (v as number) : colHire,
                       colDays: label === "대장 연차일수" ? v : colDays,
                     };
+                    setFromFile(true);
                     setText(buildText(sheet, skipFirst, next.colName, next.colHire, next.colDays));
                   }}
                 >
                   {optional && <option value="">쓰지 않음</option>}
-                  {(sheet[0] ?? []).map((_, i) => (
+                  {Array.from({ length: Math.max(...sheet.map((row) => row.length)) }, (_, i) => (
                     <option key={i} value={i}>
-                      {String.fromCharCode(65 + i)}열
+                      {i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : ""}{String.fromCharCode(65 + (i % 26))}열
                       {sheet[0]?.[i] ? ` · ${sheet[0][i].slice(0, 10)}` : ""}
                     </option>
                   ))}
@@ -331,6 +356,7 @@ export function LeaveInput() {
                 checked={skipFirst}
                 onChange={(e) => {
                   setSkipFirst(e.target.checked);
+                  setFromFile(true);
                   setText(buildText(sheet, e.target.checked, colName, colHire, colDays));
                 }}
               />
@@ -353,7 +379,11 @@ export function LeaveInput() {
       <textarea
         className="lv-input__area"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          fileRun.current += 1;
+          setReading(false);
+          setText(e.target.value);
+        }}
         rows={6}
         spellCheck={false}
         placeholder={"이름\t입사일\t연차일수(선택)\n홍길동\t2019-03-02\t18"}
@@ -447,7 +477,9 @@ export function LeaveInput() {
               (.lv-offer 스타일은 그때 재사용할 수 있게 남겨 둔다) */}
 
           <p className="lv-roster__note" style={{ marginTop: 12 }}>
-            {ws && rosterHeld ? (
+            {ws && fromFile ? (
+              rosterHeld ? "읽지 못한 줄을 고치면 명부에 담을 수 있습니다." : "파일에서 읽은 명단은 아직 명부에 담지 않았습니다. 담으면 퇴직 연차 정산에서 골라 쓸 수 있습니다."
+            ) : ws && rosterHeld ? (
               "읽지 못한 줄이 있어 명부는 이전 그대로 두었습니다. 그 줄을 고치면 저장합니다."
             ) : ws && rosterSavedCount !== null ? <>
               이름·입사일 <strong>{rosterSavedCount}명</strong>을 「{ws.name}」 명부에 저장했습니다.{' '}
@@ -457,6 +489,12 @@ export function LeaveInput() {
               {ws ? "명부를 저장하지 못했습니다. 브라우저 저장 설정을 확인해 주세요." : "사업장을 선택하지 않아 명부는 저장되지 않았습니다. 위의 사업장·명부 관리에서 사업장을 선택하면 정산에 사용할 수 있습니다."}
             </>}
           </p>
+          {ws && fileMembers.length > 0 && (
+            <button type="button" className="lv-input__btn is-ghost" disabled={reading} onClick={saveFileRoster}>
+              {fileMembers.length}명을 「{ws.name}」 명부에 담기
+            </button>
+          )}
+          {rosterNote && <p role="alert" className="lv-roster__note">{rosterNote}</p>}
 
           <div className="lv-input__export">
             <button

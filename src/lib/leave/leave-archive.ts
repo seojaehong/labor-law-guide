@@ -22,6 +22,8 @@ async function limitedEntry(entry: JSZip.JSZipObject, limit: number): Promise<Ui
   });
 }
 
+const columnNumber = (letters: string) => [...letters].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0);
+
 /** ExcelJS receives only a canonical STORE archive of entries already bounded in actual bytes. */
 export async function boundedLeaveArchive(data: ArrayBuffer | Uint8Array): Promise<ArrayBuffer> {
   validateDocArchive(data);
@@ -31,19 +33,26 @@ export async function boundedLeaveArchive(data: ArrayBuffer | Uint8Array): Promi
     if (entry.dir) continue;
     const bytes = await limitedEntry(entry, Math.min(ENTRY_LIMIT, LEAVE_EXPANDED_LIMIT - total));
     total += bytes.byteLength;
+    let plain: string | undefined;
     if (/^xl\/worksheets\/[^/]+\.xml$/.test(entry.name)) {
       const xml = new TextDecoder().decode(bytes);
       if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('지원하지 않는 엑셀 XML 선언입니다.');
       const rows = xml.match(/<(?:\w+:)?row\b[^>]*>[\s\S]*?<\/(?:\w+:)?row>/g) ?? [];
       if ((xml.match(/<(?:\w+:)?row\b/g) ?? []).length > 5001) throw new Error('엑셀은 5,000명 이하로 나누어 주세요.');
       cells += (xml.match(/<(?:\w+:)?c\b/g) ?? []).length;
+      // 병합은 태그 하나로 넓은 칸을 만들 수 있어 넓이로 센다
+      for (const [, a, b, c, d] of xml.matchAll(/<(?:\w+:)?mergeCell\b[^>]*\bref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g)) {
+        cells += (columnNumber(c) - columnNumber(a) + 1) * (Number(d) - Number(b) + 1);
+      }
       if (cells > 50000) throw new Error('엑셀은 전체 50,000셀 이하로 나누어 주세요.');
       for (const row of rows) {
         const count = (row.match(/<(?:\w+:)?c\b/g) ?? []).length;
         if (count > 100) throw new Error('엑셀은 행당 100셀 이하로 나누어 주세요.');
       }
+      plain = xml.replace(/<((?:\w+:)?dataValidations)\b[\s\S]*?<\/\1>/g, '');
     }
-    output.file(entry.name, bytes);
+    // 입력 제한 규칙은 읽지 않는데, ExcelJS 가 범위의 칸마다 펼쳐 화면이 멈출 수 있어 뺀다
+    output.file(entry.name, plain ?? bytes);
   }
   return output.generateAsync({ type: 'arraybuffer', compression: 'STORE' });
 }

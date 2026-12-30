@@ -102,8 +102,11 @@ export function cellText(v: unknown): string {
     return `${y}-${m}-${d}`;
   }
   if (typeof v === "object") {
-    const o = v as { result?: unknown; text?: unknown; richText?: { text: string }[] };
-    if (o.result !== undefined) return String(o.result ?? "");
+    const o = v as { formula?: unknown; sharedFormula?: unknown; error?: unknown; result?: unknown; text?: unknown; richText?: { text: string }[] };
+    if (o.result !== undefined) return cellText(o.result);
+    // ExcelJS 는 결과가 0 이거나 빈 수식의 결과를 버린다. 어느 쪽인지 알 수 없으므로 숫자로 단정하지 않는다
+    if (o.formula !== undefined || o.sharedFormula !== undefined) return "수식 확인";
+    if (o.error !== undefined) return String(o.error);
     if (Array.isArray(o.richText)) return o.richText.map((t) => t.text).join("");
     if (o.text !== undefined) return String(o.text ?? "");
   }
@@ -141,11 +144,40 @@ export function readGrid(ws: SheetLike): string[][] {
  * 명시적인 열 이름이 있을 때만 제목으로 본다. 첫 직원의 날짜 오타는 행 오류로 남긴다.
  */
 export function looksLikeHeader(grid: string[][]): boolean {
-  const first = grid[0] ?? [];
-  const labels = first.map(cell => cell.trim().replace(/\s+/g, '').toLowerCase());
-  const name = labels.some(cell => /^(이름|성명|직원|직원명|사원명|name|employeename)$/.test(cell));
-  const hire = labels.some(cell => /^(입사일|입사일자|입사날짜|입사연월일|채용일|hiredate|dateofhire)$/.test(cell));
-  return name && hire;
+  const { name, hire } = headerColumns(grid);
+  return name >= 0 && hire >= 0;
+}
+
+function headerColumns(grid: string[][]) {
+  const labels = (grid[0] ?? []).map(cell => cell.trim().replace(/\s+/g, '').toLowerCase());
+  return {
+    name: labels.findIndex(cell => /^(이름|성명|직원|직원명|사원명|name|employeename)$/.test(cell)),
+    hire: labels.findIndex(cell => /^(입사일|입사일자|입사날짜|입사연월일|채용일|hiredate|dateofhire)$/.test(cell)),
+    days: labels.findIndex(cell => /연차|발생일수|부여일수/.test(cell) && !/사용|잔여|남은|촉진|수당|기준/.test(cell)),
+  };
+}
+
+export type LeaveColumns = { colName: number; colHire: number; colDays: number | null };
+
+/** 어느 열을 쓸지 — 제목이 있으면 제목을 따르고, 없으면 기억해 둔 배치, 그것도 없으면 A·B·C 열 */
+export function guessColumns(grid: string[][], saved: LeaveColumns | null): LeaveColumns {
+  if (!looksLikeHeader(grid)) return saved ?? { colName: 0, colHire: 1, colDays: 2 };
+  const { name, hire, days } = headerColumns(grid);
+  if (saved && saved.colName === name && saved.colHire === hire) return saved;
+  return { colName: name, colHire: hire, colDays: days < 0 ? null : days };
+}
+
+/** 숨기지 않은 시트 가운데 이름·입사일 제목이 있는 첫 시트. 없으면 내용이 있는 첫 시트 */
+export function pickSheet<T extends SheetLike & { state?: string }>(sheets: T[]): { ws: T; grid: string[][] } | null {
+  let first: { ws: T; grid: string[][] } | null = null;
+  for (const ws of sheets) {
+    if (ws.state && ws.state !== 'visible') continue;
+    const grid = readGrid(ws);
+    if (!grid.length) continue;
+    if (looksLikeHeader(grid)) return { ws, grid };
+    first ??= { ws, grid };
+  }
+  return first;
 }
 
 /** 표 + 열 매핑 → 입력창 텍스트 */
