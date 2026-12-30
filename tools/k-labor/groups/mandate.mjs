@@ -10,19 +10,65 @@ import { buildForm, FORM_IDS, MandateError, validate } from '@/lib/mandate-forms
 import { COMWEL, NHIS, NPS, management, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { validInput } from '@/lib/mandate-forms/input';
 import { checkPngHeader, hasVisibleInk, inkBounds, removePaper, STAMP_EDGE } from '@/lib/seal/seal';
-import { text, assetPath, writeNew } from '../lib/common.mjs';
+import { text, assetPath } from '../lib/common.mjs';
 
 export const mandateTools = ['make_mandate_forms'];
 
 const ROLES = ['agency', 'client'];
 // 번호 파일은 어느 사업장·대표자의 것인지 함께 적어 두고, 다르면 쓰지 않는다 — 앞 사업장 번호가 다음 서류에 들어가지 않게
-// 관리번호는 번호가 찍히는 두 서류(건강보험·국민연금)에 실제로 들어가는 값이다
-const ownerOf = (party) => [party.name.trim(), party.owner.trim(), management(party, NHIS), management(party, NPS)];
-const sameOwner = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const digits = (value) => (value ?? '').replace(/\D/g, '');
+const ownerOf = (party) => ({
+  name: party.name.trim().normalize('NFC'), owner: party.owner.trim().normalize('NFC'), bizNo: digits(party.bizNo),
+  mgmtNo: { [NHIS]: management(party, NHIS), [NPS]: management(party, NPS) },
+});
+// 이번 서류에 찍히는 값만 견준다 — 신청하지 않은 공단의 번호가 바뀌었다고 멈추지 않는다
+function sameOwner(saved, party, role, forms) {
+  const now = ownerOf(party);
+  const keys = ['name', 'owner', ...(role === 'client' || forms.includes(NPS) ? ['bizNo'] : [])];
+  return keys.every((key) => saved?.[key] === now[key]) &&
+    [NHIS, NPS].every((id) => !forms.includes(id) || saved?.mgmtNo?.[id] === now.mgmtNo[id]);
+}
+
+// 무엇이 잘못됐는지 정해진 칸 이름으로만 알린다 — 모르는 칸의 이름은 사용자가 적은 글이라 싣지 않는다
+function shapeProblems(raw) {
+  const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!object(raw)) return ['inputFile 은 { } 로 감싼 JSON 이어야 합니다.'];
+  const out = [];
+  if (!Array.isArray(raw.forms) || raw.forms.some((id) => !FORM_IDS.includes(id))) out.push(`forms 는 ${FORM_IDS.join('·')} 가운데 고른 목록이어야 합니다.`);
+  for (const role of ROLES) if (!object(raw[role])) out.push(`${role} 가 없거나 { } 꼴이 아닙니다.`);
+  if (typeof raw.insurances?.ei !== 'boolean' || typeof raw.insurances?.ia !== 'boolean') out.push('insurances 는 {"ei":true,"ia":true} 처럼 true/false 두 칸이어야 합니다.');
+  if (raw.accept !== undefined && typeof raw.accept !== 'boolean') out.push('accept 는 true/false 여야 합니다.');
+  for (const key of ['workers', 'bizType', 'startDate', 'signDate', 'nhisBranch', 'npsBranch']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'string') out.push(`${key} 는 따옴표로 감싼 문자열이어야 합니다.`);
+  }
+  for (const role of ROLES) {
+    for (const key of ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner']) {
+      if (raw[role]?.[key] !== undefined && typeof raw[role][key] !== 'string') out.push(`${role}.${key} 는 따옴표로 감싼 문자열이어야 합니다.`);
+    }
+  }
+  if (raw.mgmtNoBy !== undefined) out.push('mgmtNoBy 는 agency·client 안에 넣습니다.');
+  return out.length ? out : ['모르는 칸이 있거나 mgmtNoBy·stamps 의 꼴이 다릅니다. 도구 설명에 있는 칸만 쓰세요.'];
+}
 // 공용 가림이 「900101-1」 꼴 예시를 별표로 바꾼다
 const plain = (problems) => problems.map((p) => p.replace(/\d{6}-\d/g, '생년월일 6자리-뒤 첫 1자리'));
 
 class Stop extends Error {}
+
+// 새 파일만 만든다. 하나라도 실패하면 이번에 만든 것만 지운다
+function writeMine(list, what) {
+  const mine = [];
+  try {
+    for (const [file, bytes] of list) {
+      const fd = fs.openSync(file, 'wx');
+      mine.push(file);
+      try { fs.writeFileSync(fd, bytes); } finally { fs.closeSync(fd); }
+    }
+  } catch (e) {
+    let left = 0;
+    for (const file of mine) { try { fs.rmSync(file, { force: true }); } catch { left++; } }
+    throw new Stop(`${what} 저장하지 못했습니다(${e?.code || 'internal'}). ${left ? `이번에 쓰던 파일 ${left}개를 지우지 못했으니 직접 지워 주세요.` : '이번에 쓴 파일은 지웠습니다.'}`);
+  }
+}
 
 // 파서 오류문에는 파일 내용 조각이 실린다 — 종류만 알린다
 function readJson(file, name) {
@@ -91,7 +137,7 @@ export function registerMandate(server) {
         if (ROLES.some((role) => raw?.[role]?.birth7 !== undefined)) {
           throw new Stop('inputFile 에 birth7(주민등록번호 앞부분)을 넣지 마세요. 사용자가 birthFile 에 직접 적습니다.');
         }
-        if (!validInput(raw)) throw new Stop('inputFile 의 항목 이름과 값의 형식을 확인해 주세요. insurances 의 ei·ia 와 accept 는 true/false, 나머지는 문자열이고 모르는 칸은 빼야 합니다.');
+        if (!validInput(raw)) return text({ ok: false, problems: shapeProblems(raw) });
         const { stamps: stampFiles, ...rest } = raw;
         const data = { ...rest, forms: [...new Set(rest.forms)], accept: rest.accept ?? false };
 
@@ -128,14 +174,17 @@ export function registerMandate(server) {
             needUserInput: birthFile ? 'birthFile 로 준 경로의 파일' : 'inputFile 과 같은 폴더의 「<입력 파일 이름>_대표자번호.json」',
             next: '사용자가 이 파일을 열어 대행기관(agency)과 사업장(client) 대표자의 주민등록번호를 뒤 첫 1자리까지만(생년월일 6자리-뒤 첫 1자리) 직접 적고 저장하게 하세요. 대화로 받거나 이 파일을 읽지 말고, 적었다고 하면 같은 인자로 다시 부르세요.',
           };
+          if (files.some((f) => path.resolve(f.path).toLowerCase() === file.toLowerCase())) {
+            throw new Stop('birthFile 이 만들 PDF 와 같은 경로입니다. 다른 경로를 주세요.');
+          }
           if (!fs.existsSync(file)) {
             fs.mkdirSync(path.dirname(file), { recursive: true });
-            writeNew(file, `${JSON.stringify({ for: { agency: ownerOf(data.agency), client: ownerOf(data.client) }, agency: '', client: '' }, null, 2)}\n`);
+            writeMine([[file, `${JSON.stringify({ for: { agency: ownerOf(data.agency), client: ownerOf(data.client) }, agency: '', client: '' }, null, 2)}\n`]], '번호 파일을');
             return text({ ...ask, reason: '대표자 주민등록번호 앞부분을 적을 빈 파일을 만들었습니다.' });
           }
           const births = readJson(file, 'birthFile');
-          if (ROLES.some((role) => !sameOwner(births?.for?.[role], ownerOf(data[role])))) {
-            throw new Stop('birthFile 의 for 칸이 이번 대행기관·사업장의 이름·대표자·관리번호와 다릅니다. 다른 사업장의 번호가 들어가지 않게 멈췄습니다. birthFile 에 새 파일 경로를 주면 빈 파일을 새로 만듭니다.');
+          if (ROLES.some((role) => !sameOwner(births?.for?.[role], data[role], role, data.forms))) {
+            throw new Stop('birthFile 의 for 칸이 이번 대행기관·사업장의 이름·대표자·사업자등록번호·관리번호와 다릅니다. 다른 사업장의 번호가 들어가지 않게 멈췄습니다. birthFile 에 새 파일 경로를 주면 빈 파일을 새로 만듭니다.');
           }
           if (ROLES.some((role) => typeof births[role] !== 'string' || !births[role].trim())) {
             return text({ ...ask, reason: 'birthFile 에 비어 있는 칸이 있습니다.' });
@@ -148,18 +197,7 @@ export function registerMandate(server) {
         // 한 서류라도 만들 수 없으면 아무것도 쓰지 않는다
         const pdfs = await render(data);
         fs.mkdirSync(outDir, { recursive: true });
-        const mine = [];
-        try {
-          for (const [i, f] of files.entries()) {
-            const fd = fs.openSync(f.path, 'wx');
-            mine.push(f.path);
-            try { fs.writeFileSync(fd, pdfs[i]); } finally { fs.closeSync(fd); }
-          }
-        } catch (e) {
-          let left = 0;
-          for (const p of mine) { try { fs.rmSync(p, { force: true }); } catch { left++; } }
-          throw new Stop(`PDF 를 저장하지 못했습니다(${e?.code || 'internal'}). ${left ? `이번에 쓰던 파일 ${left}개를 지우지 못했으니 outDir 에서 직접 지워 주세요.` : '이번에 쓴 파일은 지웠습니다.'}`);
-        }
+        writeMine(files.map((f, i) => [f.path, pdfs[i]]), 'PDF 를');
         return text({
           ok: true,
           files: files.map((f) => f.form),
