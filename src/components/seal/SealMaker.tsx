@@ -12,6 +12,7 @@ interface Props {
   label: string;
   owner: string;
   company: string;
+  required: boolean;
   value: StampChoice;
   onChange: (value: StampChoice) => void;
 }
@@ -47,7 +48,7 @@ async function makeImage(source: File | SealInput) {
   return { png: new Uint8Array(await blob.arrayBuffer()), preview: canvas.toDataURL('image/png') };
 }
 
-export default function SealMaker({ label, owner, company, value, onChange }: Props) {
+export default function SealMaker({ label, owner, company, required, value, onChange }: Props) {
   const [kind, setKind] = useState<'person' | 'company'>('person');
   const [shape, setShape] = useState<'circle' | 'square'>('circle');
   const [name, setName] = useState(owner);
@@ -96,7 +97,7 @@ export default function SealMaker({ label, owner, company, value, onChange }: Pr
       {value.mode === 'manual' && <p>{SEAL.manualHint}</p>}
       {value.mode === 'upload' && (
         <label>{SEAL.file}
-          <input type="file" aria-required={!value.png} accept="image/png,.png" onChange={event => {
+          <input type="file" aria-required={required && !value.png} accept="image/png,.png" onChange={event => {
             const file = event.target.files?.[0];
             event.target.value = '';
             if (file) void make(file);

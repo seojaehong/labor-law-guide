@@ -84,23 +84,30 @@ export function validate(input: MandateInput): string[] {
   const problems: string[] = [];
   const entrust = input.forms.includes(COMWEL);
   const pension = input.forms.includes(NPS);
-  const edi = pension || input.forms.includes(NHIS);
+  const health = input.forms.includes(NHIS);
+  const edi = pension || health;
+  const shown = { workers: entrust, bizType: entrust, nhisBranch: health, npsBranch: pension };
   for (const key of ['workers', 'bizType', 'nhisBranch', 'npsBranch'] as const) {
-    if (hasIdentifier(input[key])) problems.push(`${FIELD[key]} · ${PROBLEM.identifier}`);
+    if (shown[key] && hasIdentifier(input[key])) problems.push(`${FIELD[key]} · ${PROBLEM.identifier}`);
   }
   for (const role of ['agency', 'client'] as const) {
     const party = input[role];
     const client = role === 'client';
     const label = UI[role];
     const issue = (message: string) => problems.push(`${label} · ${message}`);
+    const detail = client || edi || (entrust && input.accept);
+    const printed = {
+      name: true, addr: detail, owner: detail, mgmtNo: client || edi,
+      tel: health || (client && entrust), bizNo: pension || (client && health),
+    };
     for (const key of ['mgmtNo', 'name', 'addr', 'tel', 'bizNo', 'owner'] as const) {
-      if (hasIdentifier(party?.[key])) issue(`${!client && key === 'name' ? FIELD.agencyName : FIELD[key]} · ${PROBLEM.identifier}`);
+      if (printed[key] && hasIdentifier(party?.[key])) issue(`${!client && key === 'name' ? FIELD.agencyName : FIELD[key]} · ${PROBLEM.identifier}`);
     }
-    for (const id of FORM_IDS) {
-      if (hasIdentifier(party?.mgmtNoBy?.[id])) issue(`${FUND[id]} ${FIELD.mgmtNo} · ${PROBLEM.identifier}`);
+    for (const id of input.forms) {
+      if ((client || id !== COMWEL) && hasIdentifier(party?.mgmtNoBy?.[id])) issue(`${FUND[id]} ${FIELD.mgmtNo} · ${PROBLEM.identifier}`);
     }
     if (!party?.name?.trim()) issue(`${client ? FIELD.name : FIELD.agencyName} ${PROBLEM.required}`);
-    if (client || edi || (entrust && input.accept)) {
+    if (detail) {
       if (!party?.addr?.trim()) issue(`${FIELD.addr} ${PROBLEM.required}`);
       if (!party?.owner?.trim()) issue(`${FIELD.owner} ${PROBLEM.required}`);
     }

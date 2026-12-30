@@ -68,6 +68,9 @@ export function valuesFor(form: FormId, input: MandateInput): Values {
   };
 }
 
+// The two "○○ 귀하" blanks are short but tall, so long names go on two lines.
+const TWO_LINES = ['to_agency', 'accept_to'];
+
 function printedValue(key: string, value: string): string {
   if (key.endsWith('_mgmt_no')) return value.replace(/^(\d{3})(\d{2})(\d{5})(\d)$/, '$1-$2-$3-$4');
   if (key.endsWith('_biz_no')) return value.replace(/[\s-]/g, '').replace(/^(\d{3})(\d{2})(\d{5})$/, '$1-$2-$3');
@@ -89,6 +92,17 @@ export async function buildForm(
   if (hash !== map.source_sha256.toLowerCase()) throw new MandateError([PROBLEM.source]);
 
   const font = fontkit.create(assets.font);
+  const width = (text: string, size: number) => font.layout(text).advanceWidth * size / font.unitsPerEm;
+  const slots = { ...map.slots };
+  function twoLines(text: string, max: number): number | undefined {
+    return [6.5, 6, 5.5, 5].find(size => {
+      let lines = 1, line = '';
+      for (const ch of text) {
+        if (width(line + ch, size) > max && line) { lines++; line = ch; } else line += ch;
+      }
+      return lines <= 2;
+    });
+  }
   function checkText(values: Values) {
     const problems: string[] = [];
     for (const [key, value] of Object.entries(values)) {
@@ -99,8 +113,15 @@ export async function buildForm(
       values[key] = text;
       if ([...text].some(ch => !font.hasGlyphForCodePoint(ch.codePointAt(0)!))) {
         problems.push(`${slot.label} · ${PROBLEM.glyph}`);
-      } else if (slot.kind === 'text' && slot.maxWidth && font.layout(text).advanceWidth * 5 / font.unitsPerEm > slot.maxWidth) {
-        problems.push(`${slot.label} · ${PROBLEM.long}`);
+      } else if (slot.kind === 'text' && slot.maxWidth) {
+        slots[key] = slot;
+        const { x, y, page, label, maxWidth } = slot;
+        const size = TWO_LINES.includes(key) && width(text, 6.5) > maxWidth ? twoLines(text, maxWidth) : undefined;
+        if (size) {
+          // Same baseline for the last line as the single-line slot.
+          const y0 = y - 17 + size / 4;
+          slots[key] = { kind: 'multiline', page, label, x0: x - 2, x1: x + maxWidth + 2, y0, y1: y0 + 18.5, size, lineHeight: 8 };
+        } else if (width(text, 5) > maxWidth) problems.push(`${label} · ${PROBLEM.long}`);
       }
     }
     return problems;
@@ -125,7 +146,7 @@ export async function buildForm(
     if (height > width) spots[role] = { ...spot, size: spot.size * width / height };
     stamps[role] = png;
   }
-  const result = await fillForm(formPdf, { ...map, stamps: spots }, {
+  const result = await fillForm(formPdf, { ...map, slots, stamps: spots }, {
     fontBytes: assets.font, values, subset: false, stamps: Object.keys(stamps).length ? stamps : undefined,
   });
   if (result.bytes.length >= 1_000_000) throw new MandateError([PROBLEM.size]);

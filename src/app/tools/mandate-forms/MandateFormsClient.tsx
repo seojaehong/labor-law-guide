@@ -213,6 +213,8 @@ export default function MandateFormsClient() {
       const font = await readAsset('/fonts/llg-forms/LLGFormsSans-Regular.ttf');
       const stamps = { client: seals.client.png, agency: agencyStamp ? seals.agency.png : undefined };
       const ready: Result[] = [];
+      const messages: string[] = [];
+      const checks: ((next: MandateInput) => string[])[] = [];
       for (const form of forms) {
         if (current !== revision.current) return;
         const formPdf = await readAsset(`/forms/mandate/${form}.pdf`);
@@ -221,15 +223,20 @@ export default function MandateFormsClient() {
           ready.push({ form, filename: pdfFileName(form, input.client.name), pdf: new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' }) });
         } catch (error) {
           if (!(error instanceof MandateError)) throw error;
-          if (current !== revision.current) return;
           const prefix = (message: string) => FUND[form] + ' · ' + message;
           const { checkText } = error;
-          setFailure(checkText ? { checkText: next => checkText(next).map(prefix) } : { messages: error.problems.map(prefix) });
-          recordBrowserToolUsage('mandate-forms', 'error');
-          return;
+          messages.push(...error.problems.map(prefix));
+          if (checkText) checks.push(next => checkText(next).map(prefix));
         }
       }
       if (current !== revision.current) return;
+      if (messages.length) {
+        // Text problems can be re-checked while typing; any other problem needs a new attempt.
+        const live = checks.flatMap(check => check(input)).length === messages.length;
+        setFailure(live ? { checkText: next => checks.flatMap(check => check(next)) } : { messages });
+        recordBrowserToolUsage('mandate-forms', 'error');
+        return;
+      }
       setResults(ready);
       recordBrowserToolUsage('mandate-forms', 'ok');
     } catch {
@@ -298,7 +305,7 @@ export default function MandateFormsClient() {
               <div key={role}>
                 <SealMaker key={JSON.stringify([input[role].owner, input[role].name, role === 'client' && clientReset])}
                   label={role === 'client' ? UI.clientSeal : UI.agencySeal} owner={input[role].owner} company={input[role].name}
-                  value={seals[role]} onChange={value => changeSeal(role, value)} />
+                  required={role === 'client' || agencyStamp} value={seals[role]} onChange={value => changeSeal(role, value)} />
                 {role === 'agency' && <p>{UI.agencyNote}</p>}
               </div>
             ))}

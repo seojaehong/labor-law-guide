@@ -163,7 +163,7 @@
    "label": "위탁사업주주소",
    "x": 326,
    "y": 430,
-   "maxWidth": 163,
+   "maxWidth": 214,
    "size": 9
   },
   "sign_name": {
@@ -259,7 +259,7 @@
    "label": "대행기관소재지",
    "x": 326,
    "y": 662,
-   "maxWidth": 161,
+   "maxWidth": 214,
    "size": 9
   },
   "accept_owner": {

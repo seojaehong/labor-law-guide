@@ -16,7 +16,8 @@ export function isInkPixel(rgba: Pixels, i: number) {
   return contrast * rgba[i + 3] >= 16 * 255;
 }
 
-export const STAMP_EDGE = 480;
+// Printed at about half an inch. Two uncompressed 240px stamps still keep a PDF under 1 MB.
+export const STAMP_EDGE = 240;
 
 export function checkPngHeader(header: Uint8Array, size: number): void {
   if (size > 5 * 1024 * 1024) throw new Error('seal_size');
@@ -28,15 +29,39 @@ export function checkPngHeader(header: Uint8Array, size: number): void {
   if (width > 6000 || height > 6000 || width * height > 24_000_000) throw new Error('seal_size');
 }
 
-// Recover opacity from the darkest channel and undo compositing over white.
+// Scanned paper is rarely pure white: take the median of the bright pixels, per channel.
+function paperColor(rgba: Pixels): number[] {
+  const counts = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  let bright = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (Math.min(rgba[i], rgba[i + 1], rgba[i + 2]) < 180) continue;
+    bright++;
+    counts.forEach((count, c) => { count[rgba[i + c]]++; });
+  }
+  if (bright * 80 < rgba.length) return [255, 255, 255]; // under 5% of the pixels
+  return counts.map(count => {
+    let seen = 0, level = 0;
+    while ((seen += count[level]) * 2 < bright) level++;
+    return level;
+  });
+}
+
+// Recover opacity from the darkest channel and undo compositing over the paper.
 export function removePaper(rgba: Pixels): Uint8Array {
   const result = Uint8Array.from(rgba);
+  let clear = 0;
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i] < 16) clear++;
+  const transparent = clear * 80 >= rgba.length;
+  const paper = transparent ? [] : paperColor(rgba);
   for (let i = 0; i < rgba.length; i += 4) {
-    if (rgba[i + 3] !== 255) continue;
-    const alpha = 255 - Math.min(rgba[i], rgba[i + 1], rgba[i + 2]);
-    result[i + 3] = alpha < 16 ? 0 : alpha;
-    if (alpha < 16) continue;
-    for (let j = i; j < i + 3; j++) result[j] = Math.round(255 - (255 - rgba[j]) * 255 / alpha);
+    if (!transparent && rgba[i + 3] === 255) {
+      const color = paper.map((level, c) => Math.min(255, rgba[i + c] * 255 / level));
+      const alpha = 255 - Math.min(...color);
+      result[i + 3] = alpha < 16 ? 0 : Math.round(alpha);
+      if (alpha >= 16) color.forEach((value, c) => { result[i + c] = Math.round(255 - (255 - value) * 255 / alpha); });
+    }
+    // Invisible colour noise would still take space in the PDF.
+    if (!result[i + 3]) result.fill(0, i, i + 3);
   }
   return result;
 }

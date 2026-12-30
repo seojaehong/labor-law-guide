@@ -8,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 import { buildForm, MandateError, validate, type MandateInput } from '@/lib/mandate-forms/build';
 import { COMWEL, NHIS, NPS, newClientFields, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { readRemembered, saveRemembered, toRemember } from '@/lib/mandate-forms/remember';
-import { checkPngHeader, hasVisibleInk, removePaper } from '@/lib/seal/seal';
+import { checkPngHeader, hasVisibleInk, removePaper, STAMP_EDGE } from '@/lib/seal/seal';
 
 function fixture(): MandateInput {
   return {
@@ -22,9 +22,9 @@ function fixture(): MandateInput {
   };
 }
 
-function assets() {
+function assets(form: string = NPS) {
   return {
-    formPdf: readFileSync('public/forms/mandate/NPS_EDI_4_AGENCY.pdf'),
+    formPdf: readFileSync(`public/forms/mandate/${form}.pdf`),
     font: readFileSync('public/fonts/llg-forms/LLGFormsSans-Regular.ttf'),
   };
 }
@@ -56,7 +56,7 @@ it('runs outside the repo, validates JSON privately and replaces a set only with
     const health = join(out, '건강보험 EDI 업무대행 위임장_별빛_상점.pdf');
     const pension = join(out, '국민연금 웹 EDI 업무대행 신청서_별빛_상점.pdf');
     expect(readFileSync(health).length).toBeLessThan(1_000_000);
-    expect(readFileSync(health).toString('latin1')).toMatch(/\/Width 480\b/);
+    expect(readFileSync(health).toString('latin1')).toMatch(/\/Width 240\b/);
     rmSync(health);
     writeFileSync(pension, 'keep');
     expect(run(input).status).toBe(1);
@@ -89,7 +89,7 @@ it('rejects full identifiers in free text and unused overrides, with calendar an
   for (const value of ['앞 000229-3000000 뒤', '920814 5000000', '가9901019000000', '010203-0000000']) {
     for (const patch of [
       { agency: { ...data.agency, addr: value } }, { client: { ...data.client, tel: value } },
-      { agency: { ...data.agency, mgmtNoBy: { [COMWEL]: value } } },
+      { agency: { ...data.agency, mgmtNoBy: { [NHIS]: value } } },
       { npsBranch: value }, { bizType: value },
     ]) {
       const errors = validate({ ...data, ...patch });
@@ -123,6 +123,50 @@ it('removes enclosed paper, preserves soft edges and enforces both ink threshold
     expect(hasVisibleInk(pixels.subarray(0, 40), 10, 1)).toBe(i >= 3);
     expect(hasVisibleInk(pixels, 100, 100)).toBe(i >= 9);
   }
+});
+
+it('drops shaded paper, keeps transparent artwork and clears hidden noise', () => {
+  const scan = new Uint8Array(100 * 100 * 4);
+  for (let i = 0; i < scan.length; i += 4) scan.set([232 + i / 4 % 15, 232 + i / 4 % 15, 230 + i / 4 % 15, 255], i);
+  expect(hasVisibleInk(removePaper(scan), 100, 100)).toBe(false);
+  for (let i = 0; i < 400; i++) scan.set([200, 20, 30, 255], i * 4);
+  const clean = removePaper(scan);
+  expect(hasVisibleInk(clean, 100, 100)).toBe(true);
+  expect([...clean.subarray(1600)].every(v => v === 0)).toBe(true);
+
+  const art = new Uint8Array([55, 55, 55, 255, 90, 80, 70, 0]);
+  expect([...removePaper(art)]).toEqual([55, 55, 55, 255, 0, 0, 0, 0]);
+});
+
+it('keeps every form under 1 MB with two incompressible stamps', async () => {
+  const pixels = new Uint8Array(STAMP_EDGE * STAMP_EDGE * 4);
+  let seed = 7;
+  for (let i = 0; i < pixels.length; i++) pixels[i] = (seed = seed * 48271 % 2147483647) & 255;
+  const stamp = await sharp(pixels, { raw: { width: STAMP_EDGE, height: STAMP_EDGE, channels: 4 } }).png().toBuffer();
+  const input = { ...fixture(), stamps: { client: stamp, agency: Uint8Array.from(stamp) } };
+  for (const form of input.forms) {
+    const { bytes } = await buildForm(assets(form), form, input);
+    expect(bytes.length).toBeLessThan(1_000_000);
+  }
+}, 30000);
+
+it('ignores leftovers in fields that the selected forms do not show', () => {
+  const input = fixture();
+  input.npsBranch = '920814-5000000';
+  input.agency.tel = '920814-5000000';
+  expect(validate(input)).toHaveLength(2);
+  expect(validate({ ...input, forms: [COMWEL] })).toEqual([]);
+});
+
+it('puts a long workplace name on two lines instead of refusing the form', async () => {
+  const input = fixture();
+  input.client.name = '모의별빛상점 주식회사 인천남동구청점';
+  input.agency.name = '가상달빛노무법인 인천남동지사';
+  const { report } = await buildForm(assets(COMWEL), COMWEL, input);
+  expect(report.written).toEqual(expect.arrayContaining(['accept_to', 'to_agency']));
+  expect(report.shrunk.join()).not.toContain('넘침');
+  input.client.name = '가'.repeat(40);
+  await expect(buildForm(assets(COMWEL), COMWEL, input)).rejects.toBeInstanceOf(MandateError);
 });
 
 it('checks PNG limits using only the header and file size', () => {

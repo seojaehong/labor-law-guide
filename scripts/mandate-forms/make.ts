@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { FORM_IDS, MandateError, buildForm, validate, type MandateInput } from '../../src/lib/mandate-forms/build';
-import { pdfFileName } from '../../src/lib/mandate-forms/fields';
+import { pdfFileName, usesAgencyStamp } from '../../src/lib/mandate-forms/fields';
 import { checkPngHeader, hasVisibleInk, inkBounds, removePaper, STAMP_EDGE } from '../../src/lib/seal/seal';
 import { PROBLEM, SEAL } from '../../src/app/tools/mandate-forms/copy';
 
@@ -80,6 +80,7 @@ async function main(): Promise<void> {
 
   const images: NonNullable<MandateInput['stamps']> = {};
   for (const role of ['agency', 'client'] as const) {
+    if (role === 'agency' && !usesAgencyStamp(data)) continue;
     const path = stamps?.[role];
     if (path !== undefined) images[role] = await readStamp(resolve(dirname(inputPath), path));
   }
