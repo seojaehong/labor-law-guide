@@ -33,6 +33,12 @@ const COMPARE_BUCKET_SIZE = 5;
 const BASELINE_PAGE_SIZE = 20;
 const CANDIDATE_PAGE_SIZE = 5;
 const COMBINED_QUERY_FETCH_SIZE = 80;
+// RPC(search_nlrc_cards)는 ts_rank 로 관련도 순으로 돌려준다 — 표 직접 조회처럼 날짜로 먼저 자르지 않는다.
+// 40건은 판단 모델 재순위에 넘길 후보 폭과 같게 맞춘 것이다(12-25 측정 기준).
+const RPC_CANDIDATE_FETCH_SIZE = 40;
+// 표를 직접 칠 때 받아오는 카드용 열. RPC(search_nlrc_cards)가 돌려주는 열과 같다.
+const NLRC_CARD_COLUMNS =
+  'id, title, case_number, department, decision_date, decision_result, key_issue, holding_summary, holding_points, summary_short, url, reason_category, legal_focus, disposition_type, fact_markers, confidence_level, tier, tier_subcategory';
 
 const REASON_TO_QUERY: Record<string, string> = {
   sexual_harassment: '성희롱',
@@ -555,6 +561,43 @@ async function runMolabSearch(
   return [];
 }
 
+// nlrc_decisions 한 행을 카드로. 표 직접 조회와 RPC 가 같은 열 이름을 돌려주므로 둘이 같이 쓴다.
+function toNlrcCard(row: Record<string, unknown>): SearchCard {
+  return {
+    id: row.id as string,
+    title: row.title as string,
+    case_number: (row.case_number as string) || '',
+    department: (row.department as string) ?? null,
+    decision_date: (row.decision_date as string) ?? null,
+    decision_result: (row.decision_result as string) ?? null,
+    key_issue: (row.key_issue as string) ?? null,
+    holding_summary: (row.holding_summary as string) || null,
+    holding_points: (row.holding_points as string) || null,
+    summary_short: (row.summary_short as string) || null,
+    url: (row.url as string) ?? null,
+    reason_category: (row.reason_category as string[]) || [],
+    source_provider: 'nlrc',
+    legal_focus: (row.legal_focus as string[]) || null,
+    disposition_type: (row.disposition_type as string[]) || null,
+    fact_markers: (row.fact_markers as string[]) || null,
+    confidence_level: (row.confidence_level as string) || null,
+    tier: (row.tier as string) || null,
+    tier_subcategory: (row.tier_subcategory as string) || null,
+  } as SearchCard;
+}
+
+// 관련도 순 후보를 RPC 로 받는다. 함수가 아직 없거나(마이그레이션 적용 전) 실패하면 null 을 돌려
+// 호출한 쪽이 기존 표 직접 조회로 내려가게 둔다 — 배포 순서에 기대지 않는다.
+async function runNlrcRpcSearch(query: string, limit: number): Promise<SearchCard[] | null> {
+  const { data, error } = await supabase.rpc('search_nlrc_cards', {
+    query,
+    result_limit: limit,
+    page_offset: 0,
+  });
+  if (error || !Array.isArray(data)) return null;
+  return (data as Record<string, unknown>[]).map(toNlrcCard);
+}
+
 async function runBaselineSearch({
   query,
   reason = '',
@@ -571,70 +614,67 @@ async function runBaselineSearch({
     const normalized = normalizeQuery(effectiveQuery);
     const searchTerms =
       normalized.keywords.length > 0 ? normalized.keywords.slice(0, 4).join(' & ') : effectiveQuery.split(' ').join(' & ');
-
-    let nlrcQuery = supabase
-      .from('nlrc_decisions')
-      .select(
-        'id, title, case_number, department, decision_date, decision_result, key_issue, holding_summary, holding_points, summary_short, url, reason_category, legal_focus, disposition_type, fact_markers, confidence_level, tier, tier_subcategory',
-        { count: 'planned' }
-      )
-      .limit(COMBINED_QUERY_FETCH_SIZE)
-      .order('decision_date', { ascending: false });
-
-    nlrcQuery = nlrcQuery.textSearch('search_tsv', searchTerms);
+    // AND 가 0건일 때 쓰는 OR 판. plainto_tsquery 와 같은 어휘를 | 로 묶는다 —
+    // 질의가 길수록 AND 가 0건이 된다(12-25 대조: 「업무능력 부족 저성과 해고」 AND 0건 / OR 40건).
+    const searchTermsOr =
+      normalized.keywords.length > 0 ? normalized.keywords.slice(0, 6).join(' | ') : effectiveQuery.split(' ').join(' | ');
 
     // 2026-05-15: 판례(bigcase/cases) 노출 일시 중단 — 데이터 정비 중. NLRC 판정례만 노출.
     // 필요시 process.env.SHOW_CASES='true'로 재활성화 가능 (현재 기본 OFF).
     const showCases = process.env.SHOW_CASES === 'true';
-    const [nlrcRespInitial, bigcaseBucket, lawgoBucket] = await Promise.all([
-      nlrcQuery,
-      showCases ? runBigcaseSearch(effectiveQuery, COMBINED_QUERY_FETCH_SIZE) : Promise.resolve({ items: [], total: 0, page: 0, pageSize: 0 } as SearchBucket),
-      showCases ? runLawgoSearch(effectiveQuery, COMBINED_QUERY_FETCH_SIZE) : Promise.resolve({ items: [], total: 0, page: 0, pageSize: 0 } as SearchBucket),
+    const emptyBucket: SearchBucket = { items: [], total: 0, page: 0, pageSize: 0 };
+    const [rpcItems, nlrcCountResp, bigcaseBucket, lawgoBucket] = await Promise.all([
+      // 관련도 순 후보 — 표를 직접 치면 날짜로 자른 80건 창 안에서만 점수가 매겨진다(2026-12-26 교체)
+      runNlrcRpcSearch(effectiveQuery, RPC_CANDIDATE_FETCH_SIZE),
+      // 총계는 지금까지와 같이 플래너 추정치다. head:true 라 행은 받지 않는다.
+      // ⚠ 추정치라 목록과 어긋난다(q=해고 추정 10,307 / 실제 10,188). 총계 손보기는 다음 묶음에서 따로.
+      supabase.from('nlrc_decisions').select('id', { count: 'planned', head: true }).textSearch('search_tsv', searchTerms),
+      showCases ? runBigcaseSearch(effectiveQuery, COMBINED_QUERY_FETCH_SIZE) : Promise.resolve(emptyBucket),
+      showCases ? runLawgoSearch(effectiveQuery, COMBINED_QUERY_FETCH_SIZE) : Promise.resolve(emptyBucket),
     ]);
 
-    let nlrcResp = nlrcRespInitial;
-    if (nlrcResp.error || (nlrcResp.count || 0) === 0) {
-      // FTS 0건 fallback — count는 'planned' (지연 적은 estimate)
-      nlrcResp = await supabase
+    let nlrcItems: SearchCard[] = rpcItems ?? [];
+    let nlrcTotal = nlrcCountResp.count || 0;
+
+    if (nlrcItems.length === 0) {
+      // RPC 가 없거나(마이그레이션 적용 전) 빈손이면 기존 경로로 내려간다. 거동이 끊기지 않게 남겨 둔다.
+      let nlrcResp = await supabase
         .from('nlrc_decisions')
-        .select(
-          'id, title, case_number, department, decision_date, decision_result, key_issue, holding_summary, holding_points, summary_short, url, reason_category, legal_focus, disposition_type, fact_markers, confidence_level, tier, tier_subcategory',
-          { count: 'planned' }
-        )
-        .or(`title.ilike.%${escaped}%,key_issue.ilike.%${escaped}%,holding_points.ilike.%${escaped}%,holding_summary.ilike.%${escaped}%`)
+        .select(NLRC_CARD_COLUMNS, { count: 'planned' })
         .limit(COMBINED_QUERY_FETCH_SIZE)
-        .order('decision_date', { ascending: false });
+        .order('decision_date', { ascending: false })
+        .textSearch('search_tsv', searchTerms);
+
+      if (nlrcResp.error || (nlrcResp.data || []).length === 0) {
+        // AND 가 빈손 — 같은 어휘를 OR 로 한 번 더
+        nlrcResp = await supabase
+          .from('nlrc_decisions')
+          .select(NLRC_CARD_COLUMNS, { count: 'planned' })
+          .limit(COMBINED_QUERY_FETCH_SIZE)
+          .order('decision_date', { ascending: false })
+          .textSearch('search_tsv', searchTermsOr);
+      }
+
+      if (nlrcResp.error || (nlrcResp.data || []).length === 0) {
+        // 전문검색이 둘 다 빈손 — 제목·쟁점 부분일치로 마지막 한 번
+        nlrcResp = await supabase
+          .from('nlrc_decisions')
+          .select(NLRC_CARD_COLUMNS, { count: 'planned' })
+          .or(`title.ilike.%${escaped}%,key_issue.ilike.%${escaped}%,holding_points.ilike.%${escaped}%,holding_summary.ilike.%${escaped}%`)
+          .limit(COMBINED_QUERY_FETCH_SIZE)
+          .order('decision_date', { ascending: false });
+      }
+
+      if (nlrcResp.error) throw nlrcResp.error;
+      nlrcItems = (nlrcResp.data || []).map((row) => toNlrcCard(row as Record<string, unknown>));
+      nlrcTotal = Math.max(nlrcTotal, nlrcResp.count || 0);
     }
-
-    if (nlrcResp.error) throw nlrcResp.error;
-
-    const nlrcItems: SearchCard[] = (nlrcResp.data || []).map((row) => ({
-      id: row.id,
-      title: row.title,
-      case_number: row.case_number || '',
-      department: row.department,
-      decision_date: row.decision_date,
-      decision_result: row.decision_result,
-      key_issue: row.key_issue,
-      holding_summary: row.holding_summary || null,
-      holding_points: row.holding_points || null,
-      summary_short: row.summary_short || null,
-      url: row.url,
-      reason_category: row.reason_category || [],
-      source_provider: 'nlrc',
-      legal_focus: row.legal_focus || null,
-      disposition_type: row.disposition_type || null,
-      fact_markers: row.fact_markers || null,
-      confidence_level: row.confidence_level || null,
-      tier: row.tier || null,
-      tier_subcategory: row.tier_subcategory || null,
-    }));
 
     const merged = mergeAndRankSearchCards([...nlrcItems, ...bigcaseBucket.items, ...lawgoBucket.items], effectiveQuery, page, pageSize);
 
     return {
       ...merged,
-      total: Math.max(merged.total, (nlrcResp.count || 0) + (bigcaseBucket.total || 0) + (lawgoBucket.total || 0)),
+      total: Math.max(merged.total, nlrcTotal + (bigcaseBucket.total || 0) + (lawgoBucket.total || 0)),
     };
   }
 
