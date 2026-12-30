@@ -4,7 +4,7 @@ import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { compareRow } from "@/lib/leave/annual-leave";
-import { buildText, guessColumns, looksLikeHeader, parseLines, readSheets, rosterFromRows, type LeaveSheet } from "@/lib/leave/leave-sheet";
+import { buildText, guessColumns, headerKey, looksLikeHeader, parseLines, readSheets, rosterFromRows, type LeaveColumns, type LeaveSheet } from "@/lib/leave/leave-sheet";
 import { isLeaveCalculationError, leaveTsv, leaveExportRow } from "@/lib/leave/leave-export";
 import { downloadXlsx } from "@/lib/leave/leave-xlsx";
 import { downloadLeaveTemplate } from "@/lib/leave/leave-template-xlsx";
@@ -17,6 +17,7 @@ import {
   listWorkspaces,
   memberKey,
   removeMembers,
+  setActiveWorkspace,
   setMembers,
 } from "@/lib/leave/leave-workspaces";
 import type { Workspace, WorkspaceMember } from "@/lib/leave/leave-workspaces";
@@ -47,17 +48,16 @@ const SAMPLE = `홍길동\t2019-03-02\t18
  */
 const TEMPLATE_KEY = "work-patterns.leave.template.v1";
 
-type Template = { colName: number; colHire: number; colDays: number | null };
 
-function loadTemplate(): Template | null {
+function loadTemplate(): LeaveColumns | null {
   try {
     const raw = localStorage.getItem(TEMPLATE_KEY);
-    return raw ? (JSON.parse(raw) as Template) : null;
+    return raw ? (JSON.parse(raw) as LeaveColumns) : null;
   } catch {
     return null;
   }
 }
-function saveTemplate(t: Template): void {
+function saveTemplate(t: LeaveColumns): void {
   try {
     localStorage.setItem(TEMPLATE_KEY, JSON.stringify(t));
   } catch {
@@ -193,13 +193,14 @@ export function LeaveInput() {
     setRosterNote("");
     const count = inRoster.length;
     if (count > 0 && !confirm(`「${ws?.name}」 명부 ${count}명을 지금 읽은 ${readMembers.length}명으로 바꿉니다. 바꾸려면 확인을 누르십시오.`)) return;
-    // 다른 탭에서 기억하기나 명부를 바꿨으면 옛 상태로 저장하지 않는다. 적던 내용은 그대로 둔다
-    const now = listWorkspaces().find((w) => w.id === ws?.id) ?? null;
-    const members = getMembers(now);
-    if (!now || now.remember !== ws?.remember || JSON.stringify(members) !== JSON.stringify(inRoster)) {
-      if (now) setWs(now);
-      setInRoster(members);
-      setRosterNote(now ? "다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다. 확인하고 다시 눌러 주세요." : "다른 탭에서 지운 사업장입니다. 사업장을 다시 선택해 주세요.");
+    // 다른 탭에서 기억하기나 명부를 바꿨으면 옛 상태로 저장하지 않는다
+    const now = listWorkspaces().find((w) => w.id === ws?.id);
+    if (!now) { setRosterNote("다른 탭에서 지운 사업장입니다. 사업장을 다시 선택해 주세요."); return; }
+    // 다른 탭이 사업장을 바꿨어도 이 화면은 이 사업장이다. 맞춰 두지 않으면 저장 알림에 적던 내용이 바뀐다
+    if (getActiveWorkspace()?.id !== now.id) setActiveWorkspace(now.id);
+    if (now.remember !== ws?.remember || JSON.stringify(getMembers(now)) !== JSON.stringify(inRoster)) {
+      window.dispatchEvent(new Event(WORKSPACES_CHANGED));
+      setRosterNote("다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다. 확인하고 다시 눌러 주세요.");
       return;
     }
     const expected = setMembers(now, readMembers);
@@ -317,7 +318,7 @@ export function LeaveInput() {
               <label className="lv-input__field">
                 <span>시트</span>
                 <select value={sheetIndex} onChange={(e) => { showSheet(sheets, Number(e.target.value)); setFileNote(null); }}>
-                  {sheets.map((s, i) => <option key={i} value={i}>{s.name}</option>)}
+                  {sheets.map((s, i) => <option key={i} value={i} disabled={s.unreadable}>{s.name}{s.unreadable ? " (너무 커서 읽지 못함)" : ""}</option>)}
                 </select>
               </label>
             )}
@@ -370,8 +371,8 @@ export function LeaveInput() {
               type="button"
               className="lv-input__btn is-ghost"
               onClick={() => {
-                saveTemplate({ colName, colHire, colDays });
-                setFileNote("이 열 배치를 기억했습니다. 다음에 파일을 열면 그대로 적용됩니다.");
+                saveTemplate({ colName, colHire, colDays, header: headerKey(sheet) });
+                setFileNote("이 열 배치를 기억했습니다. 제목줄이 같은 파일을 열면 그대로 적용됩니다.");
               }}
             >
               이 배치 기억하기
@@ -495,7 +496,6 @@ export function LeaveInput() {
               {readMembers.length}명을 「{ws.name}」 명부에 담기
             </button>
           )}
-          {rosterNote && <p role="alert" className="lv-roster__note">{rosterNote}</p>}
 
           <div className="lv-input__export">
             <button
@@ -566,6 +566,8 @@ export function LeaveInput() {
           </p>
         </>
       )}
+
+      {rosterNote && <p role="alert" className="lv-roster__note">{rosterNote}</p>}
 
       {ws && !text.trim() && inRoster.some((m) => !m.terms) && (
         <p className="lv-roster__note">

@@ -157,31 +157,33 @@ export function looksLikeHeader(grid: string[][]): boolean {
   return name >= 0 && hire >= 0;
 }
 
-/** 부여일수가 아닌 연차 칸 */
-const NOT_GRANTED = /사용|소진|소멸|잔여|남은|이월|촉진|수당|기준/;
+const GRANTED = /^(대장(에적힌)?)?(총)?(연차|연차일수|연차개수|(연차)?(발생|부여)(일수|연차|개수))$/;
 
 function headerColumns(grid: string[][]) {
   const labels = (grid[0] ?? []).map(cell => cell.trim().replace(/\s+/g, '').toLowerCase());
   return {
     name: labels.findIndex(cell => /^(이름|성명|직원|직원명|사원명|name|employeename)$/.test(cell)),
     hire: labels.findIndex(cell => /^(입사일|입사일자|입사날짜|입사연월일|채용일|hiredate|dateofhire)$/.test(cell)),
-    days: labels.findIndex(cell => /^(대장(에적힌)?)?(총|발생|부여)?(연차)?(총|발생|부여)?(일수|연차|개수)$/.test(cell)),
+    // 부여일수라고 분명히 적힌 칸이 하나일 때만 고른다. 틀린 칸을 읽으면 「일치」가 거짓이 된다
+    days: labels.filter(cell => GRANTED.test(cell)).length === 1 ? labels.findIndex(cell => GRANTED.test(cell)) : -1,
   };
 }
 
-export type LeaveColumns = { colName: number; colHire: number; colDays: number | null };
+export type LeaveColumns = { colName: number; colHire: number; colDays: number | null; header?: string };
+
+/** 배치를 기억할 때 함께 적어 두는 제목줄. 제목줄이 없으면 빈 글자 */
+export const headerKey = (grid: string[][]) => looksLikeHeader(grid) ? JSON.stringify(grid[0]) : "";
 
 /** 어느 열을 쓸지 — 제목이 있으면 제목을 따르고, 없으면 기억해 둔 배치, 그것도 없으면 A·B·C 열 */
 export function guessColumns(grid: string[][], saved: LeaveColumns | null): LeaveColumns {
   if (!looksLikeHeader(grid)) return saved ?? { colName: 0, colHire: 1, colDays: 2 };
   const { name, hire, days } = headerColumns(grid);
-  const same = saved?.colName === name && saved.colHire === hire;
-  // 사용자가 기억시킨 칸이 먼저다. 다만 사용·잔여 같은 제목이면 다른 파일의 배치이므로 쓰지 않는다
-  if (same && (saved.colDays === null || !NOT_GRANTED.test(grid[0][saved.colDays] ?? ""))) return saved;
+  // 기억한 배치는 제목줄이 똑같은 파일에만 쓴다. 칸 순서가 다른 파일에 쓰면 사번 같은 숫자를 연차로 읽는다
+  if (saved?.header === headerKey(grid)) return saved;
   return { colName: name, colHire: hire, colDays: days < 0 ? null : days };
 }
 
-export type LeaveSheet = { name: string; grid: string[][] };
+export type LeaveSheet = { name: string; grid: string[][]; unreadable?: boolean };
 
 /** 숨기지 않은 시트들. 어느 것이 명단인지 추측하지 않고 첫 시트를 열며, 화면에서 바꾼다 */
 export function readSheets(all: (SheetLike & { name: string; state?: string })[]): LeaveSheet[] {
@@ -194,6 +196,7 @@ export function readSheets(all: (SheetLike & { name: string; state?: string })[]
     } catch (error) {
       // 첫 시트를 못 읽으면 알린다. 뒤의 보조 시트가 크다고 명단까지 막지는 않는다
       if (!sheets.length) throw error;
+      sheets.push({ name: ws.name, grid: [], unreadable: true });
     }
   }
   return sheets;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { boundedLeaveArchive } from '@/lib/leave/leave-archive';
-import { buildText, cellText, guessColumns, parseLines, readSheets } from '@/lib/leave/leave-sheet';
+import { buildText, cellText, guessColumns, headerKey, parseLines, readSheets } from '@/lib/leave/leave-sheet';
 
 const sheet = (name: string, rows: string[][], state = 'visible') => ({
   name, state,
@@ -14,20 +14,24 @@ const pack = (xml: string) => {
 };
 
 describe('연차 엑셀에서 어느 시트·어느 열을 읽는가', () => {
-  it('제목이 있으면 제목을 따르고, 연차 열이 없으면 쓰지 않는다', () => {
-    expect(guessColumns([['성명', '생년월일', '연차', '입사일']], null)).toEqual({ colName: 0, colHire: 3, colDays: 2 });
-    expect(guessColumns([['사번', '이름', '입사일', '부서']], { colName: 0, colHire: 1, colDays: 2 })).toEqual({ colName: 1, colHire: 2, colDays: null });
-    expect(guessColumns([['이름', '입사일', '사용연차', '대장에 적힌 연차일수']], null).colDays).toBe(3);
-    expect(guessColumns([['이름', '입사일', '사용연차', '발생일수']], { colName: 0, colHire: 1, colDays: 2 }).colDays).toBe(3);
-    // 기억시킨 칸이 맞는 제목이면 그 칸을 쓴다
-    expect(guessColumns([['이름', '입사일', '연차소진일수', '발생일수']], { colName: 0, colHire: 1, colDays: 3 }).colDays).toBe(3);
-    expect(guessColumns([['이름', '입사일', '소멸연차', '대장']], { colName: 0, colHire: 1, colDays: 3 }).colDays).toBe(3);
-    expect(guessColumns([['이름', '입사일', '연차소진일수', '연차발생일수']], null).colDays).toBe(3);
-    expect(guessColumns([['이름', '입사일', '이월연차']], { colName: 0, colHire: 1, colDays: 2 }).colDays).toBeNull();
-    expect(guessColumns([['이름', '입사일', '대장']], { colName: 0, colHire: 1, colDays: 2 }).colDays).toBe(2);
+  const pick = (header: string[], saved: Parameters<typeof guessColumns>[1] = null) => guessColumns([header], saved);
+  it('제목이 있으면 제목을 따르고, 부여일수 칸이 분명하지 않으면 쓰지 않는다', () => {
+    expect(pick(['성명', '생년월일', '연차', '입사일'])).toEqual({ colName: 0, colHire: 3, colDays: 2 });
+    expect(pick(['이름', '입사일', '연차일수', '사업장']).colDays).toBe(2);
+    expect(pick(['이름', '입사일', '사용연차', '대장에 적힌 연차일수']).colDays).toBe(3);
+    expect(pick(['이름', '입사일', '연차소진일수', '연차발생일수']).colDays).toBe(3);
+    expect(pick(['이름', '입사일', '일수', '발생일수']).colDays).toBe(3);
+    for (const other of ['이월연차', '소멸연차', '잔여연차', '일수', '사번']) expect(pick(['이름', '입사일', other]).colDays).toBeNull();
+    expect(pick(['이름', '입사일', '연차', '발생일수']).colDays).toBeNull();
   });
-  it('기억한 「쓰지 않음」을 지키고, 제목이 없으면 기억한 배치를 쓴다', () => {
-    expect(guessColumns([['이름', '입사일', '연차']], { colName: 0, colHire: 1, colDays: null }).colDays).toBeNull();
+  it('기억한 배치는 제목줄이 같은 파일에만 쓴다', () => {
+    const header = ['이름', '입사일', '소멸연차', '대장'];
+    const saved = { colName: 0, colHire: 1, colDays: 3, header: headerKey([header]) };
+    expect(pick(header, saved).colDays).toBe(3);
+    expect(pick(header, { ...saved, colDays: null }).colDays).toBeNull();
+    expect(pick(['이름', '입사일', '발생일수', '사번'], saved).colDays).toBe(2);
+    // 제목을 적어 두지 않은 예전 배치
+    expect(pick(['이름', '입사일', '사번', '발생일수'], { colName: 0, colHire: 1, colDays: 2 }).colDays).toBe(3);
     expect(guessColumns([['1', '합성가', '2020-01-02']], { colName: 1, colHire: 2, colDays: null })).toEqual({ colName: 1, colHire: 2, colDays: null });
     expect(guessColumns([['합성가', '2020-01-02']], null)).toEqual({ colName: 0, colHire: 1, colDays: 2 });
   });
@@ -38,7 +42,7 @@ describe('연차 엑셀에서 어느 시트·어느 열을 읽는가', () => {
     expect(names([sheet('현행', [['합성가', '2020-01-02']]), sheet('예시', list)])[0]).toBe('현행');
     expect(names([sheet('작년', list, 'veryHidden')])).toEqual([]);
     const wide = sheet('메모', [Array(101).fill('x')]);
-    expect(names([sheet('올해', list), wide])).toEqual(['올해']);
+    expect(readSheets([sheet('올해', list), wide])[1]).toMatchObject({ name: '메모', unreadable: true });
     expect(() => names([wide, sheet('올해', list)])).toThrow('100열');
     expect(readSheets([sheet('올해', [['NGUYEN  VAN A', '2020-01-02']])])[0].grid[0][0]).toBe('NGUYEN  VAN A');
   });

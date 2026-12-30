@@ -87,6 +87,25 @@ test('다른 탭에서 기억하기를 끄면 옛 설정으로 이름을 남기�
   await expect(area(page)).toHaveValue('합성가\t2019-03-02');
 });
 
+test('다른 탭에서 사업장이나 명부를 바꿔도 적던 내용이 남고, 안내가 보인다', async ({ page }) => {
+  await remembered(page);
+  await open(page, [{ name: '명부', rows: [['이름', '입사일'], ['합성가', '2019-03-02']] }]);
+  await area(page).fill('합성가\t2019-03-02\t17');
+  const other = await page.context().newPage();
+  await other.goto('/robots.txt');
+  await other.evaluate(() => localStorage.setItem('work-patterns.leave.workspace.active.v1', JSON.stringify('w2')));
+  page.on('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
+  await expect.poll(() => roster(page, 'w1')).toContain('합성가');
+  await expect(area(page)).toHaveValue('합성가\t2019-03-02\t17');
+  expect(await roster(page, 'w2')).not.toContain('합성가');
+  await area(page).fill('');
+  await other.evaluate(() => localStorage.setItem('work-patterns.leave.members.v1:w1', JSON.stringify([{ name: '합성라', hireDate: '2021-01-04' }])));
+  await page.getByRole('button', { name: '명부도 비우기' }).click();
+  await expect(page.getByText('다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다')).toBeVisible();
+  expect(await roster(page, 'w1')).toContain('합성라');
+});
+
 test('제목만 있는 파일을 열거나 지워도 기존 명부가 남는다', async ({ page }) => {
   await remembered(page);
   await open(page, [{ name: '명부', rows: [['이름', '입사일', '연차일수']] }]);
