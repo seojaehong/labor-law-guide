@@ -394,7 +394,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 ```bash
 cd tools/k-labor
 npm.cmd install
-npm.cmd run build        # dist/server.mjs + dist/assets/(서식 PDF 2종·글꼴·OFL.txt, 계약서 PDF 용 나눔고딕·라이선스, hwp 읽기 rhwp WASM)
+npm.cmd run build        # dist/server.mjs + dist/assets/(서식 PDF 5종·글꼴·OFL.txt, 계약서 PDF 용 나눔고딕·라이선스, hwp 읽기 rhwp WASM)
 node dist/toego.mjs a.json  # 퇴고 가벼운 실행 파일 — a.json = {text, genre?, detail?, norms?:{checks?,quote?,warnOnly?}, semantic?:{genre?,text?}, rhetoric?:{track?,allA?}}(모르는 키 거절) → {ok, prose(check_prose 응답), norms(check_norms 응답), semantic?(check_semantic 응답), rhetoric?(check_rhetoric 응답)}. 의미범주·AI 수사는 그 키를 줄 때만 돌고(비공개 팩 필요), 장르·트랙은 키 안의 값만 본다(없으면 legal — 문체 `genre` 를 물려받지 않음). ok 는 돌린 검사가 모두 ok 일 때만 참(키를 줬는데 비공개 팩이 없으면 종료 코드 1). `rhetoric.allA` 면 A 는 500건 상한 없이 전부(발송 게이트용). 서버를 띄우지 않아 약 0.2초. 「-」 면 표준 입력에서 읽음(글이 파일로 남지 않게). 인자가 UTF-8 이 아니거나 JSON 이 아니면 종료 코드 2
 node smoke.mjs           # 합성 값 시험, 전송 안 함. 법제처는 가짜 법제처(tests/fixtures/laws/drf 고정 응답)로
 npm.cmd pack --dry-run   # 올라갈 파일 확인
@@ -411,7 +411,7 @@ npm.cmd pack --dry-run   # 올라갈 파일 확인
 
 - 코드: MIT (`LICENSE`)
 - 글꼴 `dist/assets/LLGFormsSans-Regular.ttf`: 나눔고딕(Copyright (c) 2010, NHN Corporation)을 줄이고 이름을 바꾼 것으로 SIL Open Font License 1.1 을 따릅니다. 전문은 `dist/assets/OFL.txt` 에 함께 들어 있습니다.
-- 서식 PDF: 국민건강보험공단 공식 서식(빈 양식)
+- 서식 PDF: 국민건강보험공단·근로복지공단·국민연금공단 공식 서식(빈 양식)
 - 글꼴 `dist/assets/NanumGothic-Regular.ttf`(근로계약서·취업규칙 신고 서류 PDF): 나눔고딕(Copyright (c) 2010, NHN Corporation), SIL Open Font License 1.1. 전문은 `dist/assets/NanumGothic-OFL.txt`.
 - `dist/assets/rhwp_bg.wasm`(hwp 읽기): rhwp, MIT. 전문은 `dist/assets/rhwp-LICENSE.txt`.
 - 법령 원문: 법제처 국가법령정보 공동활용 Open API.

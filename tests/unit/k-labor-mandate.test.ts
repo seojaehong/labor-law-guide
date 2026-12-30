@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { registerMandate } from '../../tools/k-labor/groups/mandate.mjs';
 import { REMOTE_TOOLS } from '../../tools/k-labor/remote.mjs';
 
-type Reply = { ok: boolean; reason?: string; problems?: string[]; needUserInput?: string; exists?: string[]; files?: { path: string; bytes: number }[]; stamped?: string[] };
+type Reply = { ok: boolean; reason?: string; problems?: string[]; needUserInput?: string; exists?: string[]; files?: { file: string; bytes: number }[]; stamped?: string[] };
 type Handler = (args: Record<string, string>) => Promise<{ content: { text: string }[] }>;
 
 let dir = '', raw = '';
@@ -28,7 +28,7 @@ function fixture() {
     client: { name: '별빛/상점', addr: '모의시', owner: '다라봄', mgmtNo: '00092345810', bizNo: '0009234581' },
   };
 }
-const births = { agency: '920814-5', client: '031126-4' };
+const births = { for: { agency: '가상달빛센터 / 가나솔', client: '별빛/상점 / 다라봄' }, agency: '920814-5', client: '031126-4' };
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kl-mandate-'));
@@ -50,8 +50,9 @@ it('빈 파일을 만들어 사용자에게 맡기고, 채운 뒤에는 도장�
   save('in.json', { ...fixture(), stamps: { client: 'seal.png', agency: 'seal.png' } });
 
   const ask = await run();
-  expect(ask).toMatchObject({ ok: false, needUserInput: path.join(dir, 'birth.json') });
-  expect(JSON.parse(fs.readFileSync(ask.needUserInput!, 'utf8'))).toEqual({ agency: '', client: '' });
+  expect(ask).toMatchObject({ ok: false });
+  expect(ask.needUserInput).toBeTruthy();
+  expect(JSON.parse(fs.readFileSync(path.join(dir, 'birth.json'), 'utf8'))).toEqual({ ...births, agency: '', client: '' });
   expect(await run()).toMatchObject({ ok: false, needUserInput: ask.needUserInput });
   expect(written()).toEqual([]);
 
@@ -60,7 +61,7 @@ it('빈 파일을 만들어 사용자에게 맡기고, 채운 뒤에는 도장�
   expect(done.ok, raw).toBe(true);
   expect(done.stamped).toEqual(['agency', 'client']);
   expect(done.files).toHaveLength(3);
-  for (const file of done.files!) expect(fs.readFileSync(file.path).length).toBeLessThan(1_000_000);
+  for (const file of done.files!) expect(fs.readFileSync(path.join(out(), file.file)).length).toBeLessThan(1_000_000);
   expect(raw).not.toMatch(/920814|031126/);
   expect((await run()).exists).toHaveLength(3);
 }, 60000);
@@ -71,12 +72,44 @@ it('사무위탁서만이면 주민번호 파일을 만들지 않는다', async 
   expect(fs.existsSync(path.join(dir, 'birth.json'))).toBe(false);
 }, 30000);
 
+it('다른 사업장의 번호 파일은 쓰지 않는다', async () => {
+  save('birth.json', births);
+  const data = fixture();
+  save('in.json', { ...data, client: { ...data.client, name: '다른상점', owner: '마바람' } });
+  expect((await run()).reason).toContain('다른 사업장');
+  expect(written()).toEqual([]);
+  const base = { outDir: out() };
+  for (const name of ['A.json', 'B.json']) {
+    save(name, data);
+    await handler({ inputFile: path.join(dir, name), ...base });
+  }
+  expect(fs.readdirSync(dir)).toEqual(expect.arrayContaining(['A_대표자번호.json', 'B_대표자번호.json']));
+});
+
+it('날짜 모양 폴더에서도 안내가 가려지지 않는다', async () => {
+  const sub = path.join(dir, '261230-1');
+  fs.mkdirSync(sub);
+  save('261230-1/in.json', fixture());
+  raw = (await handler({ inputFile: path.join(sub, 'in.json'), outDir: out() })).content[0].text;
+  expect(raw).toContain('in_대표자번호.json');
+  expect(raw).not.toContain('***');
+});
+
+it('번호를 적기 전에 빠진 칸부터 알린다', async () => {
+  const data = fixture();
+  save('in.json', { ...data, client: { ...data.client, bizNo: undefined } });
+  expect((await run()).problems?.length).toBeGreaterThan(0);
+  expect(fs.existsSync(path.join(dir, 'birth.json'))).toBe(false);
+});
+
 it('거절할 때 값을 되풀이하지 않고 아무것도 쓰지 않는다', async () => {
   save('birth.json', births);
   const data = fixture();
   const cases: [unknown, unknown][] = [
     [{ ...data, client: { ...data.client, birth7: '031126-4' } }, births],
     [{ ...data, client: { ...data.client, addr: '모의시 031126-4000000' } }, births],
+    [{ ...data, client: { ...data.client, name: '별빛상점 0311264' } }, births],
+    [{ ...data, stamps: { client: '' } }, births],
     [{ ...data, client: { ...data.client, name: '가'.repeat(60) } }, births],
     [{ ...data, stamps: { client: '없는그림.png' } }, births],
     [data, { ...births, client: '031126-4000000' }],
