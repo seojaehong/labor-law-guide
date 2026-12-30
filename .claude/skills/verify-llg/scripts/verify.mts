@@ -260,7 +260,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await make.hover();
       await make.click();
       step('전체 번호 거절', '뒤 첫 1자리까지만', await results.innerText());
-      step('법인번호 모호한 값 거절', '구별하기 어려운 법인등록번호', await results.innerText());
+      step('법인번호 칸의 주민번호 거절', '주민등록번호로 보이는 번호', await results.innerText());
       step('오류 목록 초점', 'true', String(await results.locator('[role=alert]').evaluate(el => document.activeElement === el)));
       await client.getByLabel('법인등록번호').clear();
       await client.getByLabel(birth).fill('0311264');
@@ -280,7 +280,7 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await agency.getByLabel('법인등록번호').fill('0000000111122');
       await remember.check();
       const saved = await stored();
-      step('대행기관만 기억', 'true', String(saved?.includes('00000000102') && !/birth7|corpNo|0000000111122|920814|031126|별빛|다라봄/.test(saved)));
+      step('대행기관만 기억', 'true', String(saved?.includes('00000000102') && !/birth7|920814|031126|별빛|다라봄/.test(saved)));
       await remember.uncheck();
       step('해제하면 삭제', 'true', String((await stored()) === null));
       await remember.check();

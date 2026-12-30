@@ -223,7 +223,7 @@ it('법인등록번호가 개인 식별번호와 구별되지 않으면 번호 �
     save('in.json', { ...data, [role]: { ...data[role], corpNo: synthetic } });
     const reply = await run();
     expect(reply.ok).toBe(false);
-    expect(reply.problems?.join(' ')).toContain('구별하기 어려운 법인등록번호');
+    expect(reply.problems?.join(' ')).toContain('주민등록번호로 보이는 번호');
     expect(raw).not.toMatch(/900101|1234568/);
     expect(fs.existsSync(path.join(dir, 'birth.json'))).toBe(false);
     expect(written()).toEqual([]);

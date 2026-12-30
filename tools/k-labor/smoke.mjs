@@ -127,7 +127,7 @@ if (tools.includes('make_mandate_forms')) {
     fs.writeFileSync(inputFile, JSON.stringify({ ...clean, [role]: { ...clean[role], corpNo: ambiguous } }));
     const refused = await callJson('make_mandate_forms', args);
     check('make_mandate_forms 모호한 법인등록번호 거절(' + role + ')', refused.ok === false &&
-      refused.problems?.some(p => p.includes('구별하기 어려운 법인등록번호')) &&
+      refused.problems?.some(p => p.includes('주민등록번호로 보이는 번호')) &&
       !JSON.stringify(refused).includes(ambiguous) &&
       !fs.existsSync(path.join(dir, 'in_대표자번호.json')) && !fs.existsSync(args.outDir));
   }
