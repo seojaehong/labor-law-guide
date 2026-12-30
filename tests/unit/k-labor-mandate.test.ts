@@ -81,7 +81,7 @@ it('다른 사업장의 번호 파일은 쓰지 않는다', async () => {
     save('in.json', { ...data, client: { ...data.client, ...other } });
     expect((await run()).reason).toContain('다른 사업장');
   }
-  save('in.json', { ...data, forms: ['NPS_EDI_4_AGENCY'], client: { ...data.client, corpNo: '1101110008142' } });
+  save('in.json', { ...data, forms: ['NPS_EDI_4_AGENCY'], client: { ...data.client, corpNo: '0000000333344' } });
   expect((await run()).reason).toContain('다른 사업장');
   save('in.json', { ...data, forms: ['COMWEL_43_ENTRUST', 'NHIS_EDI_6_MANDATE'], client: { ...data.client, mgmtNoBy: { COMWEL_43_ENTRUST: '00092345812' } } });
   expect((await run()).reason).toContain('다른 사업장');
