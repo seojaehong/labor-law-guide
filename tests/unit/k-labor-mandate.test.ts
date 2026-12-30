@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { registerMandate } from '../../tools/k-labor/groups/mandate.mjs';
 import { REMOTE_TOOLS } from '../../tools/k-labor/remote.mjs';
 
-type Reply = { ok: boolean; reason?: string; problems?: string[]; needUserInput?: string; exists?: string[]; files?: { form: string; bytes: number }[]; stamped?: string[] };
+type Reply = { ok: boolean; reason?: string; problems?: string[]; needUserInput?: string; exists?: string[]; files?: string[]; stamped?: string[] };
 type Handler = (args: Record<string, string>) => Promise<{ content: { text: string }[] }>;
 
 let dir = '', raw = '';
@@ -28,7 +28,7 @@ function fixture() {
     client: { name: '별빛/상점', addr: '모의시', owner: '다라봄', mgmtNo: '00092345810', bizNo: '0009234581' },
   };
 }
-const births = { for: { agency: '가상달빛센터 / 가나솔 / 00081426730', client: '별빛/상점 / 다라봄 / 00092345810' }, agency: '920814-5', client: '031126-4' };
+const births = { for: { agency: ['가상달빛센터', '가나솔', '00081426730', '00081426730'], client: ['별빛/상점', '다라봄', '00092345810', '00092345810'] }, agency: '920814-5', client: '031126-4' };
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kl-mandate-'));
@@ -76,7 +76,7 @@ it('사무위탁서만이면 주민번호 파일을 만들지 않는다', async 
 it('다른 사업장의 번호 파일은 쓰지 않는다', async () => {
   save('birth.json', births);
   const data = fixture();
-  for (const other of [{ name: '다른상점', owner: '마바람' }, { mgmtNo: '00092345811' }]) {
+  for (const other of [{ name: '다른상점', owner: '마바람' }, { mgmtNo: '00092345811' }, { mgmtNoBy: { NHIS_EDI_6_MANDATE: '00092345812' } }]) {
     save('in.json', { ...data, client: { ...data.client, ...other } });
     expect((await run()).reason).toContain('다른 사업장');
   }
@@ -101,8 +101,10 @@ it('날짜 모양 폴더에서도 안내가 가려지지 않는다', async () =>
 
 it('번호를 적기 전에 빠진 칸부터 알린다', async () => {
   const data = fixture();
-  save('in.json', { ...data, client: { ...data.client, bizNo: undefined } });
-  expect((await run()).problems?.length).toBeGreaterThan(0);
+  for (const wrong of [{ bizNo: undefined }, { name: '가'.repeat(60) }]) {
+    save('in.json', { ...data, client: { ...data.client, ...wrong } });
+    expect((await run()).problems?.length).toBeGreaterThan(0);
+  }
   expect(fs.existsSync(path.join(dir, 'birth.json'))).toBe(false);
 });
 

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildForm, FORM_IDS, MandateError, validate } from '@/lib/mandate-forms/build';
-import { COMWEL, management, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
+import { COMWEL, NHIS, NPS, management, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { validInput } from '@/lib/mandate-forms/input';
 import { checkPngHeader, hasVisibleInk, inkBounds, removePaper, STAMP_EDGE } from '@/lib/seal/seal';
 import { text, assetPath, writeNew } from '../lib/common.mjs';
@@ -16,7 +16,9 @@ export const mandateTools = ['make_mandate_forms'];
 
 const ROLES = ['agency', 'client'];
 // 번호 파일은 어느 사업장·대표자의 것인지 함께 적어 두고, 다르면 쓰지 않는다 — 앞 사업장 번호가 다음 서류에 들어가지 않게
-const ownerOf = (party) => [party.name.trim(), party.owner.trim(), management(party)].join(' / ');
+// 관리번호는 번호가 찍히는 두 서류(건강보험·국민연금)에 실제로 들어가는 값이다
+const ownerOf = (party) => [party.name.trim(), party.owner.trim(), management(party, NHIS), management(party, NPS)];
+const sameOwner = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // 공용 가림이 「900101-1」 꼴 예시를 별표로 바꾼다
 const plain = (problems) => problems.map((p) => p.replace(/\d{6}-\d/g, '생년월일 6자리-뒤 첫 1자리'));
 
@@ -95,7 +97,8 @@ export function registerMandate(server) {
 
         const edi = data.forms.some((id) => id !== COMWEL);
         // 번호 말고 다른 것을 먼저 본다 — 번호를 다 적은 뒤에야 빠진 칸을 알려 주지 않게
-        const missing = validate(edi ? { ...data, agency: { ...data.agency, birth7: '900101-1' }, client: { ...data.client, birth7: '900101-1' } } : data);
+        const draft = edi ? { ...data, agency: { ...data.agency, birth7: '900101-1' }, client: { ...data.client, birth7: '900101-1' } } : data;
+        const missing = validate(draft);
         if (missing.length) return text({ ok: false, problems: plain(missing) });
         const files = FORM_IDS.filter((id) => data.forms.includes(id)).map((form) => ({ form, path: path.join(outDir, pdfFileName(form, data.client.name)) }));
         const exists = files.filter((f) => fs.existsSync(f.path)).map((f) => f.form);
@@ -107,7 +110,18 @@ export function registerMandate(server) {
           if (role === 'client' || usesAgencyStamp(data)) stamps[role] = await readStamp(path.resolve(path.dirname(inputFile), stampFiles[role]), role);
         }
 
+        const render = async (input) => {
+          const font = new Uint8Array(fs.readFileSync(assetPath('LLGFormsSans-Regular.ttf')));
+          const out = [];
+          for (const { form } of files) {
+            const formPdf = new Uint8Array(fs.readFileSync(assetPath(`${form}.pdf`)));
+            out.push((await buildForm({ formPdf, font }, form, { ...input, stamps })).bytes);
+          }
+          return out;
+        };
+
         if (edi) {
+          await render(draft); // 칸에 안 들어가는 글자도 번호를 받기 전에 걸린다
           const file = birthFile ? path.resolve(path.dirname(inputFile), birthFile) : path.join(path.dirname(inputFile), `${path.parse(inputFile).name}_대표자번호.json`);
           const ask = {
             ok: false,
@@ -120,7 +134,7 @@ export function registerMandate(server) {
             return text({ ...ask, reason: '대표자 주민등록번호 앞부분을 적을 빈 파일을 만들었습니다.' });
           }
           const births = readJson(file, 'birthFile');
-          if (ROLES.some((role) => births?.for?.[role] !== ownerOf(data[role]))) {
+          if (ROLES.some((role) => !sameOwner(births?.for?.[role], ownerOf(data[role])))) {
             throw new Stop('birthFile 의 for 칸이 이번 대행기관·사업장의 이름·대표자·관리번호와 다릅니다. 다른 사업장의 번호가 들어가지 않게 멈췄습니다. birthFile 에 새 파일 경로를 주면 빈 파일을 새로 만듭니다.');
           }
           if (ROLES.some((role) => typeof births[role] !== 'string' || !births[role].trim())) {
@@ -132,18 +146,14 @@ export function registerMandate(server) {
         }
 
         // 한 서류라도 만들 수 없으면 아무것도 쓰지 않는다
-        const font = new Uint8Array(fs.readFileSync(assetPath('LLGFormsSans-Regular.ttf')));
-        for (const f of files) {
-          const formPdf = new Uint8Array(fs.readFileSync(assetPath(`${f.form}.pdf`)));
-          f.bytes = (await buildForm({ formPdf, font }, f.form, { ...data, stamps })).bytes;
-        }
+        const pdfs = await render(data);
         fs.mkdirSync(outDir, { recursive: true });
         const mine = [];
         try {
-          for (const f of files) {
+          for (const [i, f] of files.entries()) {
             const fd = fs.openSync(f.path, 'wx');
             mine.push(f.path);
-            try { fs.writeFileSync(fd, f.bytes); } finally { fs.closeSync(fd); }
+            try { fs.writeFileSync(fd, pdfs[i]); } finally { fs.closeSync(fd); }
           }
         } catch (e) {
           let left = 0;
@@ -152,7 +162,7 @@ export function registerMandate(server) {
         }
         return text({
           ok: true,
-          files: files.map((f) => ({ form: f.form, bytes: f.bytes.length })),
+          files: files.map((f) => f.form),
           folder: 'outDir 로 준 폴더에 「서류 이름_사업장 이름.pdf」로 저장했습니다.',
           stamped: Object.keys(stamps),
           check: '내기 전에 PDF 를 열어 칸과 도장을 확인하세요. 서류마다 내는 곳이 다르므로 합치지 않습니다. 서명란이 비어 있으면 서명하거나 날인해야 합니다.',
