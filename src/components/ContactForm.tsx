@@ -11,6 +11,7 @@ const INQUIRY_RETENTION = RETENTION.find((r) => r.item === '문의 메일')!.per
 export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [acknowledgement, setAcknowledgement] = useState('not_requested');
   const [error, setError] = useState('');
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -29,6 +30,8 @@ export default function ContactForm() {
       });
 
       if (res.ok) {
+        const result = await res.json().catch(() => null);
+        setAcknowledgement(result?.acknowledgement ?? 'unknown');
         setSubmitted(true);
       } else {
         const result = await res.json();
@@ -47,7 +50,8 @@ export default function ContactForm() {
         <CheckCircle size={48} style={{ color: 'var(--color-accent)' }} />
         <h2 className="t-h3">문의가 접수되었습니다</h2>
         <p style={{ color: 'var(--color-text-secondary)' }}>빠른 시일 내에 연락드리겠습니다.</p>
-        <p className="text-sm" style={{ color: 'var(--grey-400)' }}>입력하신 이메일로 접수 확인 메일이 발송되었습니다.</p>
+        {acknowledgement === 'accepted' && <p className="text-sm" style={{ color: 'var(--grey-400)' }}>접수 확인 메일 발송이 요청되었습니다. 수신함 또는 스팸함을 확인해주세요.</p>}
+        {acknowledgement === 'failed' && <p className="text-sm" style={{ color: 'var(--grey-400)' }}>문의는 접수되었으나 확인 메일을 보내지 못했습니다. 다시 접수할 필요는 없습니다.</p>}
       </div>
     );
   }
