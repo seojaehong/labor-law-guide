@@ -32,10 +32,11 @@ export interface MandateInput {
   stamps?: { client?: Uint8Array; agency?: Uint8Array };
 }
 
-export function newClientFields() {
+export function newClientFields(today = '') {
   return {
     client: { mgmtNo: '', name: '', addr: '', owner: '', birth7: '' },
     workers: '', bizType: '', nhisBranch: '', npsBranch: '',
+    accept: false, signDate: today, startDate: today,
   };
 }
 
@@ -121,7 +122,11 @@ export function validate(input: MandateInput): string[] {
       else if (!realDate(birth.replaceAll('.', '-'))) issue(PROBLEM.birthDate);
       if ((client || pension) && !normalizeBizNo(party?.bizNo ?? '')) issue(PROBLEM.bizNo);
     }
-    if (pension && party?.corpNo?.trim() && !/^\d{13}$/.test(party.corpNo.replace(/[\s-]/g, ''))) issue(PROBLEM.corpNo);
+    if (pension && party?.corpNo?.trim()) {
+      const digits = party.corpNo.replace(/[\s-]/g, '');
+      if (!/^\d{13}$/.test(digits)) issue(PROBLEM.corpNo);
+      else if (hasIdentifier(digits)) issue(PROBLEM.corpNoAmbiguous);
+    }
   }
   if (entrust) {
     if (!input.insurances?.ei && !input.insurances?.ia) problems.push(PROBLEM.insurance);

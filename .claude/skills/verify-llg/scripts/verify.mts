@@ -255,11 +255,14 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('필수 칸 표시', /^true$/, String(await client.getByLabel(birth).getAttribute('aria-required')));
       await client.getByLabel('주소').fill('합성 920814 5000000');
       await client.getByLabel(birth).fill('031126-4000000');
+      await client.getByLabel('법인등록번호').fill('920814-5000000');
       // Scroll before submitting so the newsletter handler can dismiss the scroll-triggered dialog.
       await make.hover();
       await make.click();
       step('전체 번호 거절', '뒤 첫 1자리까지만', await results.innerText());
+      step('법인번호 모호한 값 거절', '구별하기 어려운 법인등록번호', await results.innerText());
       step('오류 목록 초점', 'true', String(await results.locator('[role=alert]').evaluate(el => document.activeElement === el)));
+      await client.getByLabel('법인등록번호').clear();
       await client.getByLabel(birth).fill('0311264');
       step('주소 오류만 유지', /^1$/, String(await results.getByRole('listitem').count()));
       step('오입력 값 비공개', 'true', String(!/920814|031126/.test(await results.innerText())));
@@ -274,9 +277,10 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       }
       await client.getByLabel('국민연금 사업장관리번호').fill('00000000203');
       await agency.getByLabel('건강보험 사업장관리번호').fill('00000000102');
+      await agency.getByLabel('법인등록번호').fill('0000000111122');
       await remember.check();
       const saved = await stored();
-      step('대행기관만 기억', 'true', String(saved?.includes('00000000102') && !/birth7|920814|031126|별빛|다라봄/.test(saved)));
+      step('대행기관만 기억', 'true', String(saved?.includes('00000000102') && !/birth7|corpNo|0000000111122|920814|031126|별빛|다라봄/.test(saved)));
       await remember.uncheck();
       step('해제하면 삭제', 'true', String((await stored()) === null));
       await remember.check();
@@ -381,7 +385,9 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       await agencySeal.getByRole('button', { name: '그림 올리기' }).click();
       await agencySeal.getByLabel('도장 그림(PNG)').setInputFiles(resolve(OUT, `seal-대행기관-${width}.png`));
       await agencySeal.getByRole('img').waitFor();
+      await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').check();
       await client.getByRole('button', { name: '사업장 새로 쓰기' }).click();
+      step('새 사업장 수탁 승낙 초기화', 'false', String(await root.getByLabel('사무위탁서 아래 수탁 승낙란도 채우기').isChecked()));
       step('사업장 초기화 후 이전 결과 없음', /^0$/, String(await results.getByRole('button').count()));
       step('대행기관 도장만 남음', 'true', String(await agencySeal.getByRole('img').isVisible() && await root.getByRole('img').count() === 1));
       for (const name of names.slice(1)) await root.getByLabel(name, { exact: true }).check();
@@ -390,9 +396,10 @@ const FEATURES: Record<string, { path: string; journey: Journey; waitUntil?: 'lo
       step('지사 두 곳 초기화', 'true', String(!await root.getByLabel('건강보험 지사').inputValue() && !await root.getByLabel('국민연금 지사').inputValue()));
       step('보험 선택 유지', 'true', String(await root.getByLabel('고용보험', { exact: true }).isChecked() &&
         await root.getByLabel('산재보험', { exact: true }).isChecked()));
-      step('대행기관과 날짜 유지', 'true', String(await agency.getByLabel('건강보험 사업장관리번호').inputValue() === '00000000102' &&
-        await root.getByLabel('작성일', { exact: true }).inputValue() === '2027-03-04' &&
-        await root.getByLabel('사무처리 시작 예정일').inputValue() === '2028-02-29'));
+      const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      step('대행기관 유지와 날짜 초기화', 'true', String(await agency.getByLabel('건강보험 사업장관리번호').inputValue() === '00000000102' &&
+        await root.getByLabel('작성일', { exact: true }).inputValue() === today &&
+        await root.getByLabel('사무처리 시작 예정일').inputValue() === today));
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     },
   },

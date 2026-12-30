@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
-import { buildForm, MandateError, validate, type MandateInput } from '@/lib/mandate-forms/build';
+import { buildForm, MandateError, validate, valuesFor, type MandateInput } from '@/lib/mandate-forms/build';
 import { COMWEL, NHIS, NPS, newClientFields, pdfFileName, usesAgencyStamp } from '@/lib/mandate-forms/fields';
 import { readRemembered, saveRemembered, toRemember } from '@/lib/mandate-forms/remember';
 import entrustMap from '@/lib/mandate-forms/maps/COMWEL_43_ENTRUST.json';
@@ -100,6 +100,8 @@ it('rejects full identifiers in free text and unused overrides, with calendar an
   }
   data.client.corpNo = '920814-5000000';
   data.client.addr = '000229-1000000 19208145000000 92081450000001';
+  expect(validate(data)).toEqual([expect.stringContaining('구별하기 어려운 법인등록번호')]);
+  delete data.client.corpNo;
   expect(validate(data)).toEqual([]);
 });
 
@@ -202,12 +204,40 @@ it('clears broken preferences and cannot silently restore consent after another 
   expect(saveRemembered(storage, fixture().agency, true)).toBe(true);
 });
 
-it('clears only the workplace fields including both branches and overrides', () => {
+it('clears workplace fields, acceptance and dates while preserving agency details', () => {
   const data = fixture();
-  expect({ ...data, ...newClientFields() }).toEqual({
+  expect({ ...data, ...newClientFields('2026-12-30') }).toEqual({
     ...data, client: { name: '', mgmtNo: '', addr: '', owner: '', birth7: '' },
     workers: '', bizType: '', nhisBranch: '', npsBranch: '',
+    accept: false, signDate: '2026-12-30', startDate: '2026-12-30',
   });
+});
+
+it('new workplace PDF without a fresh acceptance has no acceptance values or agency stamp', async () => {
+  const previous = fixture();
+  expect(valuesFor(COMWEL, previous).accept_yes).toBe(true);
+  const next = { ...previous, ...newClientFields('2026-12-30'), forms: [COMWEL],
+    client: { ...fixture().client, name: '가상새사업장' } };
+  expect(valuesFor(COMWEL, next)).not.toHaveProperty('accept_yes');
+  expect(usesAgencyStamp(next)).toBe(false);
+  const { report } = await buildForm(assets(COMWEL), COMWEL, next);
+  expect(report.written.some(key => key.startsWith('accept_'))).toBe(false);
+});
+
+it('rejects ambiguous corporate identifiers for either party, allows manual completion, and scrubs stored corporate numbers', () => {
+  const data = fixture();
+  for (const role of ['agency', 'client'] as const) {
+    data[role].corpNo = '920814-5000000'; // synthetic, same as existing fixture
+    expect(validate(data)).toEqual([expect.stringContaining('구별하기 어려운 법인등록번호')]);
+    expect(toRemember(data[role])).not.toHaveProperty('corpNo');
+    delete data[role].corpNo;
+    expect(validate(data)).toEqual([]);
+  }
+  const storage = { getItem: vi.fn<Storage['getItem']>(), setItem: vi.fn(), removeItem: vi.fn() };
+  storage.getItem.mockReturnValue(JSON.stringify({ name: '가상센터', corpNo: '920814-5000000' }));
+  expect(readRemembered(storage)).toEqual({ name: '가상센터' });
+  expect(storage.removeItem).toHaveBeenCalledWith('mandate-forms.agency');
+  expect(storage.setItem).toHaveBeenCalledWith('mandate-forms.agency', JSON.stringify({ name: '가상센터' }));
 });
 
 it('only invalidates for an agency stamp on pension or accepted entrustment and snapshots the filename', () => {

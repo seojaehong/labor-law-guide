@@ -836,7 +836,7 @@ describe("screen copy and remembered fields", () => {
     expect(bannedHits(text)).toHaveLength(0);
   });
 
-  it("returns only the eight permitted agency fields, without mutating the input", () => {
+  it("returns only the seven permitted agency fields, without mutating the input", () => {
     const input = withOverrides();
 
     const agency = {
@@ -857,7 +857,6 @@ describe("screen copy and remembered fields", () => {
       addr: agency.addr,
       tel: agency.tel,
       bizNo: agency.bizNo,
-      corpNo: agency.corpNo,
       owner: agency.owner,
     };
 
@@ -873,6 +872,7 @@ describe("screen copy and remembered fields", () => {
 
     for (const forbidden of [
       "birth7",
+      "corpNo",
       "client",
       "stamps",
       "stamp",
