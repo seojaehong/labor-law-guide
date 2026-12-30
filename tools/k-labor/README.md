@@ -114,6 +114,7 @@ npx -y k-labor call check_min_wage args.json --groups calc
 |---|---|---|
 | `nhis` | `find_branch` | 주소나 사업자등록번호로 건강보험 관할 지사와 자격(취득·상실) 담당 전화·팩스를 찾습니다 |
 | `nhis` | `make_form` | 자격상실(별지 8호)·자격취득(별지 6호) 신고서 + 지연 사유 사업주확인서를 PDF 한 파일로 만듭니다. 명단은 `peopleFile`(JSON 파일 경로)로만 받습니다 |
+| `mandate` | `make_mandate_forms` | 4대보험 업무를 대행기관에 맡길 때 공단에 내는 서류 3종(근로복지공단 사무위탁서·건강보험 EDI 업무대행 위임장·국민연금 웹 EDI 업무대행 신청서)을 공단 원본 서식 위에 채워 서류마다 PDF 로 만듭니다. 도장 PNG 를 찍거나 서명란을 비워 둘 수 있습니다 |
 | `popbill` | `popbill_status` | 내 팝빌 계정의 연결·잔액·팩스/문자 권한·등록된 발신번호 조회(보내지 않음) |
 | `popbill` | `send_fax` / `fax_result` | 내 계정·내 번호로 팩스 전송(`confirm:true` 일 때만) · 결과 조회 |
 | `popbill` | `send_sms` / `sms_result` | 내 계정·내 번호로 문자 전송(`confirm:true` 일 때만) · 결과 조회 |
@@ -369,6 +370,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 ## 🔒 개인정보
 
 - `make_form` 은 사람 명단을 **파일 경로(`peopleFile`)로만** 받습니다. 주민등록번호가 AI 대화에 실리지 않고, 도구가 파일을 직접 읽습니다.
+- `make_mandate_forms` 는 대표자 주민등록번호 앞부분(뒤 첫 1자리까지)을 **사용자가 직접 적은 파일(`birthFile`)로만** 받습니다. 파일이 없으면 입력 파일 옆에 빈 파일을 만듭니다. 파일마다 사업장·대표자·관리번호를 적어 두고, 이번 서류와 다르면 멈춥니다. 응답에는 번호도 파일 이름도 싣지 않습니다.
 - 주민등록번호는 이 PC 안에서 PDF 로만 만들어집니다. 도구 응답에는 싣지 않고, 응답에 주민등록번호 모양이 섞이면 나가기 전에 가립니다.
 - 문자 본문에 주민등록번호 모양이 있으면 `send_sms` 가 보내지 않습니다.
 - 팩스·문자는 `confirm:true` 를 준 호출에서만 실제로 나갑니다. 그 전에는 미리보기만 돌려줍니다.
@@ -392,7 +394,7 @@ claude mcp add --scope user k-labor -e LAW_OC=내OC -- npx -y k-labor mcp --grou
 ```bash
 cd tools/k-labor
 npm.cmd install
-npm.cmd run build        # dist/server.mjs + dist/assets/(서식 PDF 2종·글꼴·OFL.txt, 계약서 PDF 용 나눔고딕·라이선스, hwp 읽기 rhwp WASM)
+npm.cmd run build        # dist/server.mjs + dist/assets/(서식 PDF 5종·글꼴·OFL.txt, 계약서 PDF 용 나눔고딕·라이선스, hwp 읽기 rhwp WASM)
 node dist/toego.mjs a.json  # 퇴고 가벼운 실행 파일 — a.json = {text, genre?, detail?, norms?:{checks?,quote?,warnOnly?}, semantic?:{genre?,text?}, rhetoric?:{track?,allA?}}(모르는 키 거절) → {ok, prose(check_prose 응답), norms(check_norms 응답), semantic?(check_semantic 응답), rhetoric?(check_rhetoric 응답)}. 의미범주·AI 수사는 그 키를 줄 때만 돌고(비공개 팩 필요), 장르·트랙은 키 안의 값만 본다(없으면 legal — 문체 `genre` 를 물려받지 않음). ok 는 돌린 검사가 모두 ok 일 때만 참(키를 줬는데 비공개 팩이 없으면 종료 코드 1). `rhetoric.allA` 면 A 는 500건 상한 없이 전부(발송 게이트용). 서버를 띄우지 않아 약 0.2초. 「-」 면 표준 입력에서 읽음(글이 파일로 남지 않게). 인자가 UTF-8 이 아니거나 JSON 이 아니면 종료 코드 2
 node smoke.mjs           # 합성 값 시험, 전송 안 함. 법제처는 가짜 법제처(tests/fixtures/laws/drf 고정 응답)로
 npm.cmd pack --dry-run   # 올라갈 파일 확인
@@ -409,7 +411,7 @@ npm.cmd pack --dry-run   # 올라갈 파일 확인
 
 - 코드: MIT (`LICENSE`)
 - 글꼴 `dist/assets/LLGFormsSans-Regular.ttf`: 나눔고딕(Copyright (c) 2010, NHN Corporation)을 줄이고 이름을 바꾼 것으로 SIL Open Font License 1.1 을 따릅니다. 전문은 `dist/assets/OFL.txt` 에 함께 들어 있습니다.
-- 서식 PDF: 국민건강보험공단 공식 서식(빈 양식)
+- 서식 PDF: 국민건강보험공단·근로복지공단·국민연금공단 공식 서식(빈 양식)
 - 글꼴 `dist/assets/NanumGothic-Regular.ttf`(근로계약서·취업규칙 신고 서류 PDF): 나눔고딕(Copyright (c) 2010, NHN Corporation), SIL Open Font License 1.1. 전문은 `dist/assets/NanumGothic-OFL.txt`.
 - `dist/assets/rhwp_bg.wasm`(hwp 읽기): rhwp, MIT. 전문은 `dist/assets/rhwp-LICENSE.txt`.
 - 법령 원문: 법제처 국가법령정보 공동활용 Open API.

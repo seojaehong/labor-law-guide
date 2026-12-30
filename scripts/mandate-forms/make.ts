@@ -4,35 +4,11 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { FORM_IDS, MandateError, buildForm, validate, type MandateInput } from '../../src/lib/mandate-forms/build';
 import { pdfFileName, usesAgencyStamp } from '../../src/lib/mandate-forms/fields';
+import { validInput } from '../../src/lib/mandate-forms/input';
 import { checkPngHeader, hasVisibleInk, inkBounds, removePaper, STAMP_EDGE } from '../../src/lib/seal/seal';
 import { PROBLEM, SEAL } from '../../src/app/tools/mandate-forms/copy';
 
-type FileInput = Omit<MandateInput, 'stamps'> & { stamps?: { agency?: string; client?: string } };
 const assets = fileURLToPath(new URL('../../public/', import.meta.url));
-
-function record(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value) &&
-    Object.keys(value).every(key => keys.includes(key));
-}
-
-function strings(value: unknown, keys: readonly string[]): boolean {
-  return record(value, keys) && Object.values(value).every(v => typeof v === 'string');
-}
-
-function party(value: unknown): boolean {
-  if (!record(value, ['mgmtNo', 'mgmtNoBy', 'name', 'addr', 'tel', 'bizNo', 'corpNo', 'owner', 'birth7'])) return false;
-  return Object.entries(value).every(([key, v]) => key === 'mgmtNoBy' ? strings(v, FORM_IDS) : typeof v === 'string');
-}
-
-function validInput(value: unknown): value is FileInput {
-  const text = ['workers', 'bizType', 'startDate', 'signDate', 'nhisBranch', 'npsBranch'];
-  if (!record(value, [...text, 'forms', 'agency', 'client', 'insurances', 'accept', 'stamps'])) return false;
-  const { forms, agency, client, insurances, accept, stamps } = value;
-  return Array.isArray(forms) && forms.every(id => FORM_IDS.includes(id)) && party(agency) && party(client) &&
-    record(insurances, ['ei', 'ia']) && typeof insurances.ei === 'boolean' && typeof insurances.ia === 'boolean' &&
-    (accept === undefined || typeof accept === 'boolean') && (stamps === undefined || strings(stamps, ['agency', 'client'])) &&
-    text.every(key => value[key] === undefined || typeof value[key] === 'string');
-}
 
 async function readStamp(path: string): Promise<Uint8Array> {
   try {
