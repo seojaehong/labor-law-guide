@@ -116,6 +116,7 @@ async function buildStaticAndBlogSitemap(): Promise<SitemapEntry[]> {
     })),
     { url: `${SITE_URL}/ai-tools`, lastModified: new Date('2026-11-03T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITE_URL}/gov-tools`, lastModified: new Date('2026-11-19T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${SITE_URL}/howto/start`, lastModified: new Date('2026-12-31T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.6 },
     { url: `${SITE_URL}/howto/gov-login`, lastModified: new Date('2026-11-19T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.6 },
     { url: `${SITE_URL}/howto/k-labor`, lastModified: new Date('2026-11-19T00:00:00.000Z'), changeFrequency: 'monthly', priority: 0.6 },
     { url: `${SITE_URL}/privacy`, lastModified: CONTACT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.5 },

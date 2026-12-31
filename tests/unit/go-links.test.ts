@@ -13,6 +13,7 @@ beforeEach(() => { io.record.mockReset(); vi.stubEnv('VERCEL_ENV', 'production')
 afterEach(() => { vi.unstubAllEnvs(); });
 
 it.each([
+  ['start', '/howto/start', 'public/howto/start/index.html'],
   ['a-login', '/howto/gov-login', 'public/howto/gov-login/index.html'],
   ['a-forms', '/tools/mandate-forms', 'src/app/tools/mandate-forms/page.tsx'],
   ['b', '/howto/k-labor', 'public/howto/k-labor/index.html'],
@@ -32,6 +33,11 @@ it('미리보기 수집기·주소 확인·운영 밖은 넘기기만 하고 세
   vi.stubEnv('VERCEL_ENV', 'preview');
   expect((await call('b')).status).toBe(302);
   expect(io.record).not.toHaveBeenCalled();
+});
+
+it('소개 페이지는 세 도구를 모두 세는 주소로 건다', () => {
+  const links = [...fs.readFileSync('public/howto/start/index.html', 'utf8').matchAll(/href="(\/go\/[^"]+)"/g)].map((m) => m[1]);
+  expect(links).toEqual(['/go/a-forms', '/go/a-login', '/go/b']);
 });
 
 it('모르는 주소는 404 다', async () => {
