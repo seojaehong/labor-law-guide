@@ -3,6 +3,7 @@ import { recordBrowserUsage } from '@/lib/usage/server';
 
 // 밖에 올린 글마다 따로 주는 주소. 어느 글에서 왔는지 횟수만 세고 원래 페이지로 넘긴다.
 const targets = new Map([
+  ['start', '/howto/start'],
   ['a-login', '/howto/gov-login'],
   ['a-forms', '/tools/mandate-forms'],
   ['b', '/howto/k-labor'],
