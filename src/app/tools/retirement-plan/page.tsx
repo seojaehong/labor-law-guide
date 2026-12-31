@@ -9,12 +9,12 @@ import RetirementPlanClient from './RetirementPlanClient';
 export const metadata: Metadata = publicMetadata({
   title: '정년 대비 시뮬레이터 | 연도별 정년 도달 인원과 인건비 | 일의 무늬',
   description:
-    '직원 명단의 출생연월만 넣으면 연도별로 몇 명이 정년에 이르고 인건비와 퇴직금 지급 시점이 어떻게 움직이는지 보여줍니다. 현행 60세·단계적 연장안·정년 후 재고용을 겹쳐 비교합니다. 주민등록번호와 이름은 넣는 칸이 없습니다.',
+    '직원 명단의 출생연월만 넣으면 연도별로 몇 명이 정년에 이르고 인건비와 퇴직금 지급 시점이 어떻게 움직이는지 보여줍니다. 회사 정년 기준·입법 전 단계적 연장 가정·정년 후 재고용 가정을 겹쳐 비교합니다. 주민등록번호와 이름은 넣는 칸이 없습니다.',
   keywords: ['정년연장 인건비', '정년 도달 인원', '계속고용 재고용 비용', '정년 65세 대비', '퇴직금 지급 시기'],
   alternates: { canonical: `${SITE_URL}/tools/retirement-plan` },
   openGraph: {
     title: '정년 대비 시뮬레이터 | 일의 무늬',
-    description: '출생연월만으로 연도별 정년 도달 인원·인건비·퇴직금 지급 시점을 봅니다. 현행과 연장안을 겹쳐 비교합니다.',
+    description: '출생연월만으로 연도별 정년 도달 인원·인건비·퇴직금 지급 시점을 봅니다. 회사 정년 기준과 연장 가정을 겹쳐 비교합니다.',
     url: `${SITE_URL}/tools/retirement-plan`,
     type: 'website',
     locale: 'ko_KR',
@@ -33,7 +33,7 @@ export default function RetirementPlanPage() {
       lead={
         <>
           직원 명단을 넣으면 <strong>어느 해에 몇 명이 정년에 이르고</strong>, 그때 인건비와 퇴직금이 어떻게 움직이는지 보여줍니다.
-          인원 구조는 제도와 무관하게 지금 확정된 사실입니다 — 생년만 있으면 2029년에 몇 명이 60세가 되는지는 오늘도 셀 수 있습니다.
+          출생연월과 회사의 취업규칙 등에 정한 정년을 입력하면 그 가정에 따라 정년 도달 인원을 셀 수 있습니다.
           거기에 정년 가정을 겹쳐 보는 도구입니다.
         </>
       }
