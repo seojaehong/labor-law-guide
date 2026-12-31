@@ -1,7 +1,8 @@
+import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { boundedLeaveArchive } from '@/lib/leave/leave-archive';
-import { buildText, cellText, guessColumns, headerKey, parseLines, readSheets } from '@/lib/leave/leave-sheet';
+import { buildText, cellText, guessColumns, parseLines, readSheets } from '@/lib/leave/leave-sheet';
 
 const sheet = (name: string, rows: string[][], state = 'visible') => ({
   name, state,
@@ -14,26 +15,20 @@ const pack = (xml: string) => {
 };
 
 describe('연차 엑셀에서 어느 시트·어느 열을 읽는가', () => {
-  const pick = (header: string[], saved: Parameters<typeof guessColumns>[1] = null) => guessColumns([header], saved);
+  const pick = (header: string[]) => guessColumns([header]);
   it('제목이 있으면 제목을 따르고, 부여일수 칸이 분명하지 않으면 쓰지 않는다', () => {
     expect(pick(['성명', '생년월일', '연차', '입사일'])).toEqual({ colName: 0, colHire: 3, colDays: 2 });
     expect(pick(['이름', '입사일', '연차일수', '사업장']).colDays).toBe(2);
     expect(pick(['이름', '입사일', '사용연차', '대장에 적힌 연차일수']).colDays).toBe(3);
     expect(pick(['이름', '입사일', '연차소진일수', '연차발생일수']).colDays).toBe(3);
-    expect(pick(['이름', '입사일', '일수', '발생일수']).colDays).toBe(3);
+    expect(pick(['이름', '입사일', '사번', '연차발생일수']).colDays).toBe(3);
+    expect(pick(['이름', '입사일', '발생연차일수']).colDays).toBe(2);
+    for (const other of ['연차', '일수']) expect(pick(['이름', '입사일', '발생연차일수', other]).colDays).toBeNull();
     for (const other of ['이월연차', '소멸연차', '잔여연차', '일수', '사번']) expect(pick(['이름', '입사일', other]).colDays).toBeNull();
     expect(pick(['이름', '입사일', '연차', '발생일수']).colDays).toBeNull();
   });
-  it('기억한 배치는 제목줄이 같은 파일에만 쓴다', () => {
-    const header = ['이름', '입사일', '소멸연차', '대장'];
-    const saved = { colName: 0, colHire: 1, colDays: 3, header: headerKey([header]) };
-    expect(pick(header, saved).colDays).toBe(3);
-    expect(pick(header, { ...saved, colDays: null }).colDays).toBeNull();
-    expect(pick(['이름', '입사일', '발생일수', '사번'], saved).colDays).toBe(2);
-    // 제목을 적어 두지 않은 예전 배치
-    expect(pick(['이름', '입사일', '사번', '발생일수'], { colName: 0, colHire: 1, colDays: 2 }).colDays).toBe(3);
-    expect(guessColumns([['1', '합성가', '2020-01-02']], { colName: 1, colHire: 2, colDays: null })).toEqual({ colName: 1, colHire: 2, colDays: null });
-    expect(guessColumns([['합성가', '2020-01-02']], null)).toEqual({ colName: 0, colHire: 1, colDays: 2 });
+  it('제목이 없으면 붙여넣기와 같은 순서로 읽는다', () => {
+    expect(guessColumns([['합성가', '2020-01-02']])).toEqual({ colName: 0, colHire: 1, colDays: 2 });
   });
   it('숨긴 시트는 빼고 순서대로 보여 준다', () => {
     const list = [['이름', '입사일'], ['합성가', '2020-01-02']];
@@ -42,7 +37,8 @@ describe('연차 엑셀에서 어느 시트·어느 열을 읽는가', () => {
     expect(names([sheet('현행', [['합성가', '2020-01-02']]), sheet('예시', list)])[0]).toBe('현행');
     expect(names([sheet('작년', list, 'veryHidden')])).toEqual([]);
     const wide = sheet('메모', [Array(101).fill('x')]);
-    expect(readSheets([sheet('올해', list), wide])[1]).toMatchObject({ name: '메모', unreadable: true });
+    expect(readSheets([sheet('올해', list), wide])[1]).toMatchObject({ name: '메모', problem: '너무 커서 읽지 못함' });
+    expect(readSheets([sheet('빈 표지', []), sheet('올해', list)])[0]).toMatchObject({ name: '빈 표지', problem: '비어 있음' });
     expect(() => names([wide, sheet('올해', list)])).toThrow('100열');
     expect(readSheets([sheet('올해', [['NGUYEN  VAN A', '2020-01-02']])])[0].grid[0][0]).toBe('NGUYEN  VAN A');
   });
@@ -71,6 +67,17 @@ describe('적은 용량으로 넓은 칸을 만드는 파일', () => {
     await expect(boundedLeaveArchive(await pack(xml('A1:XFD1048576').replace('ref=', 'data-ref="A1" ref=')))).rejects.toThrow('50,000셀');
     await expect(boundedLeaveArchive(await pack(xml('$A$1:$B$2')))).rejects.toThrow('병합');
     await expect(boundedLeaveArchive(await pack(xml('A1:D1')))).resolves.toBeTruthy();
+  });
+  it('이름 관리자의 넓은 범위를 칸으로 펼치지 않는다', async () => {
+    const book = new ExcelJS.Workbook();
+    book.addWorksheet('명부').addRow(['합성가', '2020-01-02']);
+    book.definedNames.add("명부!$A$1:$Z$9", '넓은범위');
+    const safe = await boundedLeaveArchive((await book.xlsx.writeBuffer()) as ArrayBuffer);
+    expect(await (await JSZip.loadAsync(safe)).file('xl/workbook.xml')!.async('text')).not.toContain('definedName');
+    const again = new ExcelJS.Workbook();
+    await again.xlsx.load(safe);
+    expect(again.worksheets[0].getCell('A1').value).toBe('합성가');
+    expect(again.definedNames.model).toEqual([]);
   });
   it('입력 제한 규칙은 빼고 나머지는 남긴다', async () => {
     const safe = await boundedLeaveArchive(await pack('<worksheet><sheetData><row><c>합성</c></row></sheetData><dataValidations count="1"><dataValidation sqref="A1:XFD1048576"/></dataValidations></worksheet>'));

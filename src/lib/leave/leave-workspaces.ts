@@ -340,15 +340,28 @@ export function listWorkspaces(): Workspace[] {
   return Array.isArray(raw) ? raw.filter(isWorkspace).map(knownFivePlus) : [];
 }
 
+/** 고른 사업장은 탭마다 따로다. 다른 탭에서 바꿔도 이 탭에서 적던 내용이 바뀌지 않는다. 새 탭은 마지막에 고른 곳에서 시작한다 */
 export function getActiveWorkspace(): Workspace | null {
-  const id = read<string | null>(meta(), ACTIVE_KEY, null);
   const all = listWorkspaces();
-  return all.find((w) => w.id === id) ?? all[0] ?? null;
+  const find = (store: Storage | null) => {
+    const id = read<string | null>(store, ACTIVE_KEY, null);
+    return all.find((w) => w.id === id);
+  };
+  const here = find(session());
+  if (here) return here;
+  const ws = find(meta()) ?? all[0] ?? null;
+  if (ws) write(session(), ACTIVE_KEY, ws.id);
+  return ws;
+}
+
+function writeActive(id: string): void {
+  write(session(), ACTIVE_KEY, id);
+  write(meta(), ACTIVE_KEY, id);
 }
 
 export function setActiveWorkspace(id: string): void {
   if (!listWorkspaces().some((w) => w.id === id)) return;
-  write(meta(), ACTIVE_KEY, id);
+  writeActive(id);
   notify();
 }
 
@@ -361,7 +374,7 @@ export function createWorkspace(
   if (trimmed === "") return null;
   const ws: Workspace = { id: newId(), name: trimmed, kind, remember };
   if (!writeIndex([...listWorkspaces(), ws])) return null;
-  write(meta(), ACTIVE_KEY, ws.id);
+  writeActive(ws.id);
   notify();
   return ws;
 }
@@ -712,7 +725,7 @@ export const FORGET_ALL_CONFIRM = "이 브라우저에 저장된 사업장·명�
  * 일부 실패 시 나머지 삭제는 계속하되, 재시도할 수 있도록 목록·역할은 남기고 false 를 돌려준다.
  */
 export function forgetEverything(): boolean {
-  const sessionRemoved = removeKeys(session(), isPerWorkspaceKey);
+  const sessionRemoved = removeKeys(session(), (key) => key === ACTIVE_KEY || isPerWorkspaceKey(key));
   const localRemoved = removeKeys(local(), isPerWorkspaceKey);
   const historyRemoved = forgetAllHistory();
   const removed = sessionRemoved && localRemoved && historyRemoved && applyStorageChanges(

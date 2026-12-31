@@ -91,14 +91,22 @@ test('다른 탭에서 사업장이나 명부를 바꿔도 적던 내용이 남�
   await remembered(page);
   await open(page, [{ name: '명부', rows: [['이름', '입사일'], ['합성가', '2019-03-02']] }]);
   await area(page).fill('합성가\t2019-03-02\t17');
+  await page.evaluate(() => localStorage.setItem('work-patterns.leave.workspace.active.v1', JSON.stringify('w2')));
   const other = await page.context().newPage();
-  await other.goto('/robots.txt');
-  await other.evaluate(() => localStorage.setItem('work-patterns.leave.workspace.active.v1', JSON.stringify('w2')));
+  await other.addInitScript(() => localStorage.setItem('nl_modal_v1', 'subscribed'));
+  await other.goto('/tools/leave');
+  // 기준일은 화면이 준비된 뒤에 채워진다
+  await expect(other.getByLabel('기준일', { exact: true })).not.toHaveValue('');
+  await area(other).fill('합성마\t2022-05-02\t16');
   page.on('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
   await expect.poll(() => roster(page, 'w1')).toContain('합성가');
   await expect(area(page)).toHaveValue('합성가\t2019-03-02\t17');
   expect(await roster(page, 'w2')).not.toContain('합성가');
+  await other.getByRole('button', { name: '1명을 「합성공업」 명부에 담기' }).click();
+  await expect.poll(() => roster(page, 'w2')).toContain('합성마');
+  await expect(area(other)).toHaveValue('합성마\t2022-05-02\t16');
+  expect(await roster(page, 'w1')).not.toContain('합성마');
   await area(page).fill('');
   await other.evaluate(() => localStorage.setItem('work-patterns.leave.members.v1:w1', JSON.stringify([{ name: '합성라', hireDate: '2021-01-04' }])));
   await page.getByRole('button', { name: '명부도 비우기' }).click();

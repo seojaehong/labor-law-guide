@@ -4,7 +4,7 @@ import { useCalculationUsage } from '@/lib/use-calculation-usage';
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { compareRow } from "@/lib/leave/annual-leave";
-import { buildText, guessColumns, headerKey, looksLikeHeader, parseLines, readSheets, rosterFromRows, type LeaveColumns, type LeaveSheet } from "@/lib/leave/leave-sheet";
+import { buildText, guessColumns, looksLikeHeader, parseLines, readSheets, rosterFromRows, type LeaveSheet } from "@/lib/leave/leave-sheet";
 import { isLeaveCalculationError, leaveTsv, leaveExportRow } from "@/lib/leave/leave-export";
 import { downloadXlsx } from "@/lib/leave/leave-xlsx";
 import { downloadLeaveTemplate } from "@/lib/leave/leave-template-xlsx";
@@ -17,7 +17,6 @@ import {
   listWorkspaces,
   memberKey,
   removeMembers,
-  setActiveWorkspace,
   setMembers,
 } from "@/lib/leave/leave-workspaces";
 import type { Workspace, WorkspaceMember } from "@/lib/leave/leave-workspaces";
@@ -46,25 +45,6 @@ const SAMPLE = `홍길동\t2019-03-02\t18
  * toISOString() 은 UTC 라서 KST 오전 9시 이전에는 하루 전 날짜가 나온다.
  * 연차 발생일 당일에는 결과가 달라지므로 반드시 현지 날짜를 쓴다.
  */
-const TEMPLATE_KEY = "work-patterns.leave.template.v1";
-
-
-function loadTemplate(): LeaveColumns | null {
-  try {
-    const raw = localStorage.getItem(TEMPLATE_KEY);
-    return raw ? (JSON.parse(raw) as LeaveColumns) : null;
-  } catch {
-    return null;
-  }
-}
-function saveTemplate(t: LeaveColumns): void {
-  try {
-    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(t));
-  } catch {
-    /* 저장 못 해도 계산에는 지장이 없다 */
-  }
-}
-
 export function LeaveInput() {
   const [text, setText] = useState("");
   // 기준일은 **마운트 후에** 채운다. SSR 은 서버 시계(UTC)로 렌더하는데,
@@ -105,13 +85,14 @@ export function LeaveInput() {
       await wb.xlsx.load(bounded);
       if (run !== fileRun.current) return;
       const read = readSheets(wb.worksheets);
-      if (!read.length) {
+      const first = read.findIndex((s) => !s.problem);
+      if (first < 0) {
         setFileNote("읽을 수 있는 행이 없습니다. 이름과 입사일 열이 있는지 확인해주세요.");
         return;
       }
       setSheets(read);
-      showSheet(read, 0);
-      setFileNote(`${file.name} — 「${read[0].name}」 시트를 읽었습니다. 열이나 시트가 잘못 잡혔으면 아래에서 바꾸세요.`);
+      showSheet(read, first);
+      setFileNote(`${file.name} — 「${read[first].name}」 시트를 읽었습니다. 열이나 시트가 잘못 잡혔으면 아래에서 바꾸세요.`);
     } catch (error) {
       if (run !== fileRun.current) return;
       setFileNote(error instanceof Error ? `파일을 읽지 못했습니다. ${error.message} 기존 입력은 유지됩니다.` : "이 파일은 읽지 못했습니다. xlsx 형식인지 확인하시거나 내용을 붙여넣어 주세요.");
@@ -123,7 +104,7 @@ export function LeaveInput() {
   function showSheet(list: LeaveSheet[], index: number) {
     const { grid } = list[index];
     const looksHeader = looksLikeHeader(grid);
-    const { colName: cn, colHire: ch, colDays: cd } = guessColumns(grid, loadTemplate());
+    const { colName: cn, colHire: ch, colDays: cd } = guessColumns(grid);
     setSheetIndex(index);
     setSheet(grid);
     setSkipFirst(looksHeader);
@@ -196,8 +177,6 @@ export function LeaveInput() {
     // 다른 탭에서 기억하기나 명부를 바꿨으면 옛 상태로 저장하지 않는다
     const now = listWorkspaces().find((w) => w.id === ws?.id);
     if (!now) { setRosterNote("다른 탭에서 지운 사업장입니다. 사업장을 다시 선택해 주세요."); return; }
-    // 다른 탭이 사업장을 바꿨어도 이 화면은 이 사업장이다. 맞춰 두지 않으면 저장 알림에 적던 내용이 바뀐다
-    if (getActiveWorkspace()?.id !== now.id) setActiveWorkspace(now.id);
     if (now.remember !== ws?.remember || JSON.stringify(getMembers(now)) !== JSON.stringify(inRoster)) {
       window.dispatchEvent(new Event(WORKSPACES_CHANGED));
       setRosterNote("다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다. 확인하고 다시 눌러 주세요.");
@@ -318,7 +297,7 @@ export function LeaveInput() {
               <label className="lv-input__field">
                 <span>시트</span>
                 <select value={sheetIndex} onChange={(e) => { showSheet(sheets, Number(e.target.value)); setFileNote(null); }}>
-                  {sheets.map((s, i) => <option key={i} value={i} disabled={s.unreadable}>{s.name}{s.unreadable ? " (너무 커서 읽지 못함)" : ""}</option>)}
+                  {sheets.map((s, i) => <option key={i} value={i} disabled={Boolean(s.problem)}>{s.name}{s.problem ? ` (${s.problem})` : ""}</option>)}
                 </select>
               </label>
             )}
@@ -367,16 +346,6 @@ export function LeaveInput() {
               />
               첫 줄은 제목이라 제외
             </label>
-            <button
-              type="button"
-              className="lv-input__btn is-ghost"
-              onClick={() => {
-                saveTemplate({ colName, colHire, colDays, header: headerKey(sheet) });
-                setFileNote("이 열 배치를 기억했습니다. 제목줄이 같은 파일을 열면 그대로 적용됩니다.");
-              }}
-            >
-              이 배치 기억하기
-            </button>
           </div>
         </div>
       )}

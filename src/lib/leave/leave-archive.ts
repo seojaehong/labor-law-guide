@@ -54,6 +54,11 @@ export async function boundedLeaveArchive(data: ArrayBuffer | Uint8Array): Promi
       plain = xml.replace(/<((?:\w+:)?dataValidations)\b(?:[^>]*\/>|[\s\S]*?<\/\1\s*>)/g, '');
       if (/<(?:\w+:)?dataValidation\b/.test(plain)) throw new Error('엑셀의 입력 제한 규칙을 읽을 수 없습니다. 이름과 입사일만 새 파일에 옮겨 주세요.');
     }
+    // 이름 관리자의 넓은 범위도 ExcelJS 가 칸마다 펼친다. 명단을 읽는 데는 쓰지 않는다
+    if (/^\/?xl\/workbook\.xml$/i.test(entry.name)) {
+      plain = new TextDecoder().decode(bytes).replace(/<((?:\w+:)?definedNames)\b(?:[^>]*\/>|[\s\S]*?<\/\1\s*>)/g, '');
+      if (/<(?:\w+:)?definedName\b/.test(plain)) throw new Error('엑셀의 이름 정의를 읽을 수 없습니다. 이름과 입사일만 새 파일에 옮겨 주세요.');
+    }
     // 입력 제한 규칙은 읽지 않는데, ExcelJS 가 범위의 칸마다 펼쳐 화면이 멈출 수 있어 뺀다
     output.file(entry.name, plain ?? bytes);
   }
