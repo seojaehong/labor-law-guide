@@ -33,6 +33,10 @@ export function normalizeDate(text: string): string | null {
   return iso;
 }
 
+/** 파일의 빈 칸과 결과를 모르는 수식 — 건너뛰면 옆 칸이 이름·입사일로 밀려 들어온다 */
+const EMPTY_CELL = "(빈칸)";
+const UNKNOWN_FORMULA = "수식 확인";
+
 /** 탭이 있으면 탭으로만 나눈다 — 엑셀 복사와 명부 표시가 탭이고, 이름에 쉼표·겹빈칸이 있을 수 있다(NGUYEN, VAN A) */
 function splitColumns(line: string): string[] {
   return (line.includes("\t") ? line.split("\t") : line.split(/,|\s{2,}/)).map((c) => c.trim()).filter(Boolean);
@@ -53,6 +57,9 @@ export function parseLines(text: string): ParsedRow[] {
                  error: "이름과 입사일이 필요합니다" };
       }
       const name = cols[0];
+      if (name === EMPTY_CELL || name === UNKNOWN_FORMULA) {
+        return { name: "", hireDate: "", recordedDays: null, raw: line, error: `이름을 읽을 수 없습니다: ${name}` };
+      }
       const hireDate = normalizeDate(cols[1]);
       if (!hireDate) {
         return { name, hireDate: "", recordedDays: null, raw: line,
@@ -97,13 +104,18 @@ export function cellText(v: unknown): string {
     if (!Number.isFinite(v.getTime())) return "";
     // ExcelJS decodes date-only serials as UTC dates, regardless of browser timezone.
     const y = v.getUTCFullYear();
+    // 날짜 서식 칸의 0 은 1899-12-30 으로 온다
+    if (y < 1900) return UNKNOWN_FORMULA;
     const m = String(v.getUTCMonth() + 1).padStart(2, "0");
     const d = String(v.getUTCDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
   if (typeof v === "object") {
-    const o = v as { result?: unknown; text?: unknown; richText?: { text: string }[] };
-    if (o.result !== undefined) return String(o.result ?? "");
+    const o = v as { formula?: unknown; sharedFormula?: unknown; error?: unknown; result?: unknown; text?: unknown; richText?: { text: string }[] };
+    if (o.result !== undefined) return cellText(o.result);
+    // ExcelJS 는 결과가 0 이거나 빈 수식의 결과를 버린다. 어느 쪽인지 알 수 없으므로 숫자로 단정하지 않는다
+    if (o.formula !== undefined || o.sharedFormula !== undefined) return UNKNOWN_FORMULA;
+    if (o.error !== undefined) return UNKNOWN_FORMULA;
     if (Array.isArray(o.richText)) return o.richText.map((t) => t.text).join("");
     if (o.text !== undefined) return String(o.text ?? "");
   }
@@ -128,7 +140,7 @@ export function readGrid(ws: SheetLike): string[][] {
     if (grid.length >= 5000 || row.cellCount > 100) throw new Error('엑셀은 5,000행·100열 이하로 나누어 읽어 주세요.');
     const cells: string[] = [];
     for (let c = 1; c <= row.cellCount; c += 1) {
-      cells.push(cellText(row.getCell(c).value).trim());
+      cells.push(cellText(row.getCell(c).value).replace(/[\t\r\n]+/g, " ").trim());
     }
     if (cells.some((c) => c !== "")) grid.push(cells);
   });
@@ -141,11 +153,54 @@ export function readGrid(ws: SheetLike): string[][] {
  * 명시적인 열 이름이 있을 때만 제목으로 본다. 첫 직원의 날짜 오타는 행 오류로 남긴다.
  */
 export function looksLikeHeader(grid: string[][]): boolean {
-  const first = grid[0] ?? [];
-  const labels = first.map(cell => cell.trim().replace(/\s+/g, '').toLowerCase());
-  const name = labels.some(cell => /^(이름|성명|직원|직원명|사원명|name|employeename)$/.test(cell));
-  const hire = labels.some(cell => /^(입사일|입사일자|입사날짜|입사연월일|채용일|hiredate|dateofhire)$/.test(cell));
-  return name && hire;
+  const { name, hire } = headerColumns(grid);
+  return name >= 0 && hire >= 0;
+}
+
+const GRANTED = /^(대장(에적힌)?)?(총)?(연차|연차일수|연차개수|(연차)?(발생|부여)(일수|연차|개수)|(발생|부여)연차(일수|개수))$/;
+/** 부여일수로 볼 여지가 있는 칸. 사용·잔여처럼 분명히 다른 칸은 뺀다 */
+const MAYBE_GRANTED = (cell: string) => /연차|발생|부여|일수|개수/.test(cell) && !/사용|소진|소멸|잔여|남은|이월|촉진|수당/.test(cell);
+
+function headerColumns(grid: string[][]) {
+  const labels = (grid[0] ?? []).map(cell => cell.trim().replace(/\s+/g, '').toLowerCase());
+  const hired = labels.findIndex(cell => /^(입사일|입사일자|입사날짜|입사연월일|hiredate|dateofhire)$/.test(cell));
+  return {
+    name: labels.findIndex(cell => /^(이름|성명|직원|직원명|사원명|name|employeename)$/.test(cell)),
+    // 채용일과 입사일이 다른 회사가 있어, 둘 다 있으면 입사일을 쓴다
+    hire: hired >= 0 ? hired : labels.indexOf('채용일'),
+    // 부여일수로 볼 칸이 하나뿐이고 그 뜻이 분명할 때만 고른다. 틀린 칸을 읽으면 「일치」가 거짓이 된다
+    days: labels.filter(MAYBE_GRANTED).length === 1 ? labels.findIndex(cell => GRANTED.test(cell)) : -1,
+  };
+}
+
+export type LeaveColumns = { colName: number; colHire: number; colDays: number | null };
+
+/** 어느 열을 쓸지 — 제목이 있으면 제목을 따르고, 없으면 A·B·C 열 */
+export function guessColumns(grid: string[][]): LeaveColumns {
+  if (!looksLikeHeader(grid)) return { colName: 0, colHire: 1, colDays: 2 };
+  const { name, hire, days } = headerColumns(grid);
+  return { colName: name, colHire: hire, colDays: days < 0 ? null : days };
+}
+
+export type LeaveSheet = { name: string; grid: string[][]; problem?: string };
+
+/** 숨기지 않은 시트들. 어느 것이 명단인지 추측하지 않는다. 읽지 못한 시트도 이유와 함께 남긴다 */
+export function readSheets(all: (SheetLike & { name: string; state?: string })[]): LeaveSheet[] {
+  const sheets: LeaveSheet[] = [];
+  let failed: unknown;
+  for (const ws of all) {
+    if (ws.state && ws.state !== "visible") continue;
+    try {
+      const grid = readGrid(ws);
+      sheets.push(grid.length ? { name: ws.name, grid } : { name: ws.name, grid, problem: "비어 있음" });
+    } catch (error) {
+      // 시트 하나가 크다고 다른 시트의 명단까지 막지는 않는다
+      failed ??= error;
+      sheets.push({ name: ws.name, grid: [], problem: "너무 커서 읽지 못함" });
+    }
+  }
+  if (failed && sheets.every((s) => s.problem)) throw failed;
+  return sheets;
 }
 
 /** 표 + 열 매핑 → 입력창 텍스트 */
@@ -158,11 +213,11 @@ export function buildText(
 ): string {
   return grid
     .slice(skipFirst ? 1 : 0)
+    .filter((row) => [cName, cHire, ...(cDays === null ? [] : [cDays])].some((c) => row[c]))
     .map((row) => {
-      const cells = [row[cName] ?? "", row[cHire] ?? ""];
+      const cells = [row[cName] || EMPTY_CELL, row[cHire] || EMPTY_CELL];
       if (cDays !== null) cells.push(row[cDays] ?? "");
       return cells.join("\t");
     })
-    .filter((l) => l.replace(/\t/g, "").trim() !== "")
     .join("\n");
 }

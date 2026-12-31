@@ -49,7 +49,7 @@ export default function LeaveToolPage() {
         </div>
         <div className="lv-how__item">
           <span className="lv-how__num">처리 방식</span>
-          <p>명단 붙여넣기를 지원하며, 결과는 바로 복사하거나 내려받을 수 있습니다. 계산은 이 브라우저 안에서만 합니다</p>
+          <p>명단 붙여넣기와 엑셀 파일 열기를 지원하며, 결과는 바로 복사하거나 내려받을 수 있습니다. 계산은 이 브라우저 안에서만 합니다</p>
         </div>
         <div className="lv-how__item">
           <span className="lv-how__num">이어서</span>
