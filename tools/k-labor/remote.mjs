@@ -9,6 +9,8 @@ import { registerDuties, dutiesRemoteSafe } from './groups/duties.mjs';
 import { registerNosa, nosaRemoteSafe } from './groups/nosa.mjs';
 import { registerForms, formsRemoteSafe } from './groups/forms.mjs';
 import { registerOffice, officeRemoteSafe } from './groups/office.mjs';
+// 급여관리 묶음은 고객 급여파일을 다뤄 원격 목록이 비어 있다(payrollRemoteHeld). 싣기로 정하면 이 목록만 바뀐다
+import { registerPayroll, payrollRemoteSafe } from './groups/payroll.mjs';
 import { toolFailure } from './lib/common.mjs';
 
 const GROUPS = [
@@ -20,6 +22,7 @@ const GROUPS = [
   [registerNosa, nosaRemoteSafe],
   [registerForms, formsRemoteSafe],
   [registerOffice, officeRemoteSafe],
+  [registerPayroll, payrollRemoteSafe],
 ];
 
 export const REMOTE_TOOLS = GROUPS.flatMap(([, names]) => names);
