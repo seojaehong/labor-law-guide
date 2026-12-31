@@ -73,6 +73,9 @@ test('다른 탭에서 기억하기를 끄면 옛 설정으로 이름을 남기�
   await remembered(page);
   await open(page, [{ name: '명부', rows: [['이름', '입사일'], ['합성가', '2019-03-02']] }]);
   await expect(area(page)).toHaveValue('합성가\t2019-03-02');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
+  await expect(page.getByText('명부에 있습니다')).toBeVisible();
   const other = await page.context().newPage();
   await other.goto('/robots.txt');
   await other.evaluate(() => {
@@ -80,11 +83,11 @@ test('다른 탭에서 기억하기를 끄면 옛 설정으로 이름을 남기�
     localStorage.setItem(key, localStorage.getItem(key)!.replace('"remember":true', '"remember":false'));
     localStorage.removeItem('work-patterns.leave.members.v1:w1');
   });
-  page.once('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
   await expect(page.getByText('다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('work-patterns.leave.members.v1:w1'))).toBeNull();
   await expect(area(page)).toHaveValue('합성가\t2019-03-02');
+  await page.getByRole('button', { name: '1명을 「합성상사」 명부에 담기' }).click();
+  await expect.poll(() => roster(page, 'w1')).toContain('합성가');
+  expect(await page.evaluate(() => localStorage.getItem('work-patterns.leave.members.v1:w1'))).toBeNull();
 });
 
 test('다른 탭에서 사업장이나 명부를 바꿔도 적던 내용이 남고, 안내가 보인다', async ({ page }) => {
@@ -109,7 +112,6 @@ test('다른 탭에서 사업장이나 명부를 바꿔도 적던 내용이 남�
   expect(await roster(page, 'w1')).not.toContain('합성마');
   await area(page).fill('');
   await other.evaluate(() => localStorage.setItem('work-patterns.leave.members.v1:w1', JSON.stringify([{ name: '합성라', hireDate: '2021-01-04' }])));
-  await page.getByRole('button', { name: '명부도 비우기' }).click();
   await expect(page.getByText('다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다')).toBeVisible();
   expect(await roster(page, 'w1')).toContain('합성라');
 });

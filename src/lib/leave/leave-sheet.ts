@@ -159,13 +159,15 @@ export function looksLikeHeader(grid: string[][]): boolean {
 
 const GRANTED = /^(대장(에적힌)?)?(총)?(연차|연차일수|연차개수|(연차)?(발생|부여)(일수|연차|개수)|(발생|부여)연차(일수|개수))$/;
 /** 부여일수로 볼 여지가 있는 칸. 사용·잔여처럼 분명히 다른 칸은 뺀다 */
-const MAYBE_GRANTED = (cell: string) => /연차|발생|부여|일수|개수/.test(cell) && !/사용|소진|소멸|잔여|남은|이월|촉진|수당|기준/.test(cell);
+const MAYBE_GRANTED = (cell: string) => /연차|발생|부여|일수|개수/.test(cell) && !/사용|소진|소멸|잔여|남은|이월|촉진|수당/.test(cell);
 
 function headerColumns(grid: string[][]) {
   const labels = (grid[0] ?? []).map(cell => cell.trim().replace(/\s+/g, '').toLowerCase());
+  const hired = labels.findIndex(cell => /^(입사일|입사일자|입사날짜|입사연월일|hiredate|dateofhire)$/.test(cell));
   return {
     name: labels.findIndex(cell => /^(이름|성명|직원|직원명|사원명|name|employeename)$/.test(cell)),
-    hire: labels.findIndex(cell => /^(입사일|입사일자|입사날짜|입사연월일|채용일|hiredate|dateofhire)$/.test(cell)),
+    // 채용일과 입사일이 다른 회사가 있어, 둘 다 있으면 입사일을 쓴다
+    hire: hired >= 0 ? hired : labels.indexOf('채용일'),
     // 부여일수로 볼 칸이 하나뿐이고 그 뜻이 분명할 때만 고른다. 틀린 칸을 읽으면 「일치」가 거짓이 된다
     days: labels.filter(MAYBE_GRANTED).length === 1 ? labels.findIndex(cell => GRANTED.test(cell)) : -1,
   };
@@ -185,17 +187,19 @@ export type LeaveSheet = { name: string; grid: string[][]; problem?: string };
 /** 숨기지 않은 시트들. 어느 것이 명단인지 추측하지 않는다. 읽지 못한 시트도 이유와 함께 남긴다 */
 export function readSheets(all: (SheetLike & { name: string; state?: string })[]): LeaveSheet[] {
   const sheets: LeaveSheet[] = [];
+  let failed: unknown;
   for (const ws of all) {
     if (ws.state && ws.state !== "visible") continue;
     try {
       const grid = readGrid(ws);
       sheets.push(grid.length ? { name: ws.name, grid } : { name: ws.name, grid, problem: "비어 있음" });
     } catch (error) {
-      // 첫 시트를 못 읽으면 알린다. 뒤의 보조 시트가 크다고 명단까지 막지는 않는다
-      if (sheets.every((s) => s.problem)) throw error;
+      // 시트 하나가 크다고 다른 시트의 명단까지 막지는 않는다
+      failed ??= error;
       sheets.push({ name: ws.name, grid: [], problem: "너무 커서 읽지 못함" });
     }
   }
+  if (failed && sheets.every((s) => s.problem)) throw failed;
   return sheets;
 }
 

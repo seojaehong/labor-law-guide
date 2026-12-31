@@ -37,8 +37,8 @@ export async function boundedLeaveArchive(data: ArrayBuffer | Uint8Array): Promi
     if (/^\/?xl\/worksheets\/[^/]+\.xml$/i.test(entry.name)) {
       const xml = new TextDecoder().decode(bytes);
       if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('지원하지 않는 엑셀 XML 선언입니다.');
-      const rows = xml.match(/<(?:\w+:)?row\b[^>]*>[\s\S]*?<\/(?:\w+:)?row>/g) ?? [];
       if ((xml.match(/<(?:\w+:)?row\b/g) ?? []).length > 5001) throw new Error('엑셀은 5,000명 이하로 나누어 주세요.');
+      const rows = xml.match(/<(?:\w+:)?row\b[^>]*>[\s\S]*?<\/(?:\w+:)?row>/g) ?? [];
       cells += (xml.match(/<(?:\w+:)?c\b/g) ?? []).length;
       // 병합은 태그 하나로 넓은 칸을 만들 수 있어 넓이로 센다
       const merges = [...xml.matchAll(/<(?:\w+:)?mergeCell\b[^>]*?\sref\s*=\s*["']([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?["']/g)];

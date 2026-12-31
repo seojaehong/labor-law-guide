@@ -22,8 +22,10 @@ describe('연차 엑셀에서 어느 시트·어느 열을 읽는가', () => {
     expect(pick(['이름', '입사일', '사용연차', '대장에 적힌 연차일수']).colDays).toBe(3);
     expect(pick(['이름', '입사일', '연차소진일수', '연차발생일수']).colDays).toBe(3);
     expect(pick(['이름', '입사일', '사번', '연차발생일수']).colDays).toBe(3);
+    expect(pick(['이름', '채용일', '입사일', '연차']).colHire).toBe(2);
+    expect(pick(['이름', '채용일', '연차']).colHire).toBe(1);
     expect(pick(['이름', '입사일', '발생연차일수']).colDays).toBe(2);
-    for (const other of ['연차', '일수']) expect(pick(['이름', '입사일', '발생연차일수', other]).colDays).toBeNull();
+    for (const other of ['연차', '일수', '입사일 기준 부여일수']) expect(pick(['이름', '입사일', '발생연차일수', other]).colDays).toBeNull();
     for (const other of ['이월연차', '소멸연차', '잔여연차', '일수', '사번']) expect(pick(['이름', '입사일', other]).colDays).toBeNull();
     expect(pick(['이름', '입사일', '연차', '발생일수']).colDays).toBeNull();
   });
@@ -39,7 +41,8 @@ describe('연차 엑셀에서 어느 시트·어느 열을 읽는가', () => {
     const wide = sheet('메모', [Array(101).fill('x')]);
     expect(readSheets([sheet('올해', list), wide])[1]).toMatchObject({ name: '메모', problem: '너무 커서 읽지 못함' });
     expect(readSheets([sheet('빈 표지', []), sheet('올해', list)])[0]).toMatchObject({ name: '빈 표지', problem: '비어 있음' });
-    expect(() => names([wide, sheet('올해', list)])).toThrow('100열');
+    expect(readSheets([wide, sheet('올해', list)]).map((s) => !s.problem)).toEqual([false, true]);
+    expect(() => names([wide])).toThrow('100열');
     expect(readSheets([sheet('올해', [['NGUYEN  VAN A', '2020-01-02']])])[0].grid[0][0]).toBe('NGUYEN  VAN A');
   });
   it('빈 칸을 건너뛰어 옆 칸을 입사일로 쓰지 않는다', () => {

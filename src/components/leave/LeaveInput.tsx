@@ -156,6 +156,18 @@ export function LeaveInput() {
     return () => window.removeEventListener(WORKSPACES_CHANGED, sync);
   }, []);
 
+  // 다른 탭에서 이 사업장의 명부나 기억하기를 바꾸면 알리고 지금 상태로 맞춘다. 적던 내용은 그대로 둔다
+  useEffect(() => {
+    const changed = () => {
+      const now = listWorkspaces().find((w) => w.id === ws?.id);
+      if (!now || (now.remember === ws?.remember && JSON.stringify(getMembers(now)) === JSON.stringify(inRoster))) return;
+      window.dispatchEvent(new Event(WORKSPACES_CHANGED));
+      setRosterNote("다른 탭에서 이 사업장의 명부나 기억하기를 바꿨습니다. 확인하고 다시 눌러 주세요.");
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, [ws, inRoster]);
+
   // 명부는 「명부에 담기」를 눌렀을 때만 바뀐다. 입력창을 따라 저절로 저장하면 예시·지우기·읽는 중인 파일이
   // 명부를 덮고, 다른 탭에서 기억하기를 꺼도 이름이 다시 남는다.
   // ★ 합치지 않고 **바꾼다.** 읽지 못한 줄이 있으면 담지 않는다 — 그 줄의 사람이 지워지면 안 된다.

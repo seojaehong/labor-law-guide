@@ -450,6 +450,7 @@ export function deleteWorkspace(id: string): boolean {
   const removed = applyStorageChanges([
     { store: meta(), key: INDEX_KEY, value: JSON.stringify(remaining) },
     ...(active === id ? [{ store: meta(), key: ACTIVE_KEY, value: JSON.stringify(remaining[0]?.id ?? null) }] : []),
+    ...(read<string | null>(session(), ACTIVE_KEY, null) === id ? [{ store: session(), key: ACTIVE_KEY, value: null }] : []),
     ...[session(), local()].flatMap((store) => PER_WORKSPACE.map((prefix) => ({ store, key: prefix + id, value: null }))),
   ]);
   if (removed) removeOrphans(remaining);
