@@ -1,4 +1,4 @@
-// 임금대장 비고 칸 해석 — 「매월 N만원 추가수당」·「가불공제 N」·근무형태 변경(주6일·주5일·주5일 하프).
+// 임금대장 비고 칸 해석 — 「매월 N만원 추가수당」·「가불공제 N」·근무형태 변경(주6일·주5일·주4일 — 주5일 하프는 옛 이름).
 // 알아보지 못한 글은 버리지 않고 unknown 으로 돌려준다. 단위가 없어 금액을 정할 수 없으면 적용하지 않고 묻는다.
 import type { WorkType } from './store';
 
@@ -23,7 +23,7 @@ const amount = (n: string, unit: string | undefined): number | null => {
 };
 
 const WORK_TYPE_WORDS: [RegExp, WorkType][] = [
-  [/주\s*5\s*일?\s*하프|하프\s*근무/, 'fiveHalf'],
+  [/주\s*5\s*일?\s*하프|하프\s*근무|주\s*4\s*일/, 'fiveHalf'],
   [/주\s*6\s*일/, 'six'],
   [/주\s*5\s*일/, 'five'],
 ];

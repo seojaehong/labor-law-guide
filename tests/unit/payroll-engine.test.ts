@@ -49,6 +49,43 @@ describe('근무형태별 산식', () => {
     expect(r.employment).toBeGreaterThan(0);
   });
 
+  it('임금총액은 끝수를 버리지 않은 칸을 더해 한 번만 반올림한다(원본 엑셀과 같음)', () => {
+    // 합성값: 3,300,000 ÷ 310.5 × (209·32.6·60.9·8) = 2,221,256.04 + 346,473.43 + 647,246.38 + 85,024.15
+    const r = calcStorePay({ name: '직원9', workType: 'six', monthlyWage: 3_300_000, basisDays: 30, npsNotice: 85_500 }, RULES);
+    expect([r.base, r.fixedOt, r.weekendOt, r.leave]).toEqual([2_221_256, 346_473, 647_246, 85_024]);
+    expect(r.payTotal).toBe(3_300_000); // 칸마다 반올림해 더하면 3,299,999
+    expect(r.roundingGap).toBe(-1);
+    expect(r.warnings.join()).toMatch(/보이는 칸을 더하면 임금총액과 -1원/);
+    const th = calcTakeHomePay({ pay: 3_300_000, family: 1 }, takeHomeRatesOn('2026-11-30')!);
+    if (th.status === 'ok') expect(r.incomeTax).toBe(th.tax.incomeTax); // 3,300,000 구간
+    expect([r.health, r.employment]).toEqual([th.health, th.employment]);
+  });
+
+  it('국민연금은 고지액을 그대로 쓰고, 건강·장기요양·고용은 임금총액으로 계산한다', () => {
+    const th = calcTakeHomePay({ pay: 3_204_360, family: 1 }, takeHomeRatesOn('2026-11-30')!);
+    const n = calcStorePay({ name: '직원10', workType: 'six', monthlyWage: 3_204_360, basisDays: 30, npsNotice: 85_500 }, RULES);
+    expect([n.nps, n.npsBasis]).toEqual([85_500, 'notice']);
+    expect([n.health, n.ltc, n.employment]).toEqual([th.health, th.ltc, th.employment]);
+    expect(n.warnings.join()).not.toMatch(/고지액/);
+    // 신고 기준소득월액은 국민연금에만 쓴다 — 건강보험은 여전히 임금총액
+    const w = calcStorePay({ name: '직원10', workType: 'six', monthlyWage: 3_204_360, basisDays: 30, insuredWage: 1_800_000 }, RULES);
+    expect([w.nps, w.npsBasis]).toEqual([85_500, 'insuredWage']);
+    expect(w.health).toBe(th.health);
+    // 둘 다 없으면 임금총액으로 계산하고 알린다
+    const p = calcStorePay({ name: '직원10', workType: 'six', monthlyWage: 3_204_360, basisDays: 30 }, RULES);
+    expect([p.nps, p.npsBasis]).toEqual([th.nps, 'payTotal']);
+    expect(p.warnings.join()).toMatch(/국민연금 고지액\(npsNotice\)이 없어 임금총액으로 계산/);
+    // 만 60세 이상·중도입사는 고지액이 있어도 0
+    expect(calcStorePay({ name: '직원10', workType: 'six', monthlyWage: 3_204_360, basisDays: 30, npsNotice: 85_500, npsExempt: true }, RULES).npsBasis).toBe('exempt');
+    const mj = calcStorePay({ name: '직원10', workType: 'six', monthlyWage: 3_204_360, basisDays: 30, npsNotice: 85_500, midJoin: true }, RULES);
+    expect([mj.nps, mj.npsBasis]).toEqual([0, 'midJoin']);
+  });
+
+  it('206.5 시간은 주4일이다', () => {
+    expect(DEFAULT_WORK_TYPES.fiveHalf.label).toBe('주4일');
+    expect(parseRemarks('주4일로 변경').workType).toBe('fiveHalf');
+  });
+
   it('요율 표가 없는 달은 공제를 계산하지 않고 알린다', () => {
     const r = calcStorePay({ name: '직원4', workType: 'five', monthlyWage: 2_496_000, basisDays: 31 }, storeRulesFor('2025-01'));
     expect(r.incomeTax).toBeNull();

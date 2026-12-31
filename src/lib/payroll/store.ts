@@ -28,7 +28,8 @@ export interface WorkTypeHours {
 export const DEFAULT_WORK_TYPES: Record<WorkType, WorkTypeHours> = {
   six: { label: '주6일', base: 209, fixedOt: 32.6, weekendOt: 60.9, leave: 8 },
   five: { label: '주5일', base: 209, fixedOt: 32.6, weekendOt: 0, leave: 8 },
-  fiveHalf: { label: '주5일 하프', base: 174, fixedOt: 26.1, weekendOt: 0, leave: 6.4 },
+  // 열쇠 이름은 예전 그대로 둔다(설정·도구 입력이 쓴다). 206.5 시간은 주4일 계약서(주32h 소정 + 주휴)에서 온다
+  fiveHalf: { label: '주4일', base: 174, fixedOt: 26.1, weekendOt: 0, leave: 6.4 },
 };
 
 /** 소수 시간을 더할 때 생기는 부동소수 끝을 지운다(310.49999… → 310.5) */
@@ -38,7 +39,12 @@ export type Rounding = 'round' | 'floor' | 'none';
 
 export interface StoreRules {
   workTypes: Record<WorkType, WorkTypeHours>;
-  /** 칸 금액(시급 × 시간)의 끝수. 원본 엑셀의 수식과 맞춰 고른다 — 기본은 원 단위 반올림(ROUND(x,0)) */
+  /**
+   * 칸 금액(시급 × 시간)을 보여 줄 때의 끝수 — 기본은 원 단위 반올림.
+   * 임금총액은 이 값과 상관없이 끝수를 버리지 않은 네 칸을 더한 뒤 한 번만 원 단위로 반올림한다.
+   * 원본 엑셀(=$G/310.5*209 …)이 칸마다 반올림하지 않고 더하기 때문이다. 칸마다 반올림해 더하면 1원씩 어긋나
+   * 간이세액표 구간이 바뀔 수 있다(2026-12 마산·연신내 대장 대조).
+   */
   componentRounding: Rounding;
   /** 날짜에 맞는 4대보험 요율·간이세액표. null 이면 그 달은 공제를 계산하지 않는다 */
   rates: TakeHomeRates | null;
@@ -78,7 +84,15 @@ export interface StorePayInput {
   npsExempt?: boolean;
   /** 식대 비과세(월 20만원 한도는 엔진이 적용) */
   meal?: number;
-  /** 신고한 보수월액. 넣으면 국민연금·건강·장기요양을 이 금액으로 계산한다 */
+  /**
+   * 국민연금 공단 고지액(근로자 몫, 원). 원본 대장은 이 칸을 손으로 넣는다. 넣으면 그대로 쓴다.
+   * 건강·장기요양·고용은 고지액과 상관없이 임금총액으로 계산한다(원본 대장 수식).
+   */
+  npsNotice?: number;
+  /**
+   * 신고한 기준소득월액 — 고지액이 없을 때 국민연금만 이 금액으로 계산한다. 건강·장기요양에는 쓰지 않는다.
+   * 둘 다 없으면 국민연금을 임금총액으로 계산하고 warnings 에 적는다(고지액과 다를 수 있다).
+   */
   insuredWage?: number;
 }
 
@@ -98,6 +112,8 @@ export interface StorePayRow {
   /** 지급 합계 = 네 칸 + 추가수당 − 결근공제 */
   payTotal: number;
   nps: number;
+  /** 국민연금을 무엇으로 정했나 — notice(고지액) · insuredWage(신고 소득월액) · payTotal(임금총액, 고지액 없음) · exempt · midJoin · none(공제 계산 안 함) */
+  npsBasis: 'notice' | 'insuredWage' | 'payTotal' | 'exempt' | 'midJoin' | 'none';
   health: number;
   ltc: number;
   employment: number;
@@ -107,7 +123,7 @@ export interface StorePayRow {
   advanceDeduction: number;
   deductionTotal: number | null;
   netPay: number | null;
-  /** 네 칸 합과 월급의 차이(끝수 때문에 생긴 원) */
+  /** 보이는 칸(네 칸 + 추가수당 − 결근공제)을 더한 값 − 임금총액. 0 이 아니면 칸을 더해 합계를 내면 안 된다 */
   roundingGap: number;
   warnings: string[];
 }
@@ -131,18 +147,21 @@ export function calcStorePay(input: StorePayInput, rules: StoreRules): StorePayR
 
   const denominator = denominatorOf(h);
   const hourly = monthly / denominator;
-  const part = (hours: number) => roundBy(hourly * hours, rules.componentRounding);
-  const base = part(h.base);
-  const fixedOt = part(h.fixedOt);
-  const weekendOt = part(h.weekendOt);
-  const leave = part(h.leave);
-  const roundingGap = base + fixedOt + weekendOt + leave - monthly;
+  // 원본 엑셀과 같게: 칸은 끝수 그대로 더하고(=$G/분모*시간), 임금총액에서 한 번만 원 단위로 반올림한다
+  const raw = [h.base, h.fixedOt, h.weekendOt, h.leave].map((x) => (monthly / denominator) * x);
+  const [base, fixedOt, weekendOt, leave] = raw.map((x) => roundBy(x, rules.componentRounding));
   const extraAllowance = won(input.extraAllowance, '추가수당', input.name);
   const absence = roundDown10((monthly / input.basisDays) * absentDays);
-  const payTotal = Math.round(base + fixedOt + weekendOt + leave + extraAllowance - absence);
+  // 소수 6자리에서 먼저 정리해 3,299,999.99999… 같은 부동소수 끝이 아래 원으로 내려가지 않게 한다
+  const payTotal = Math.round(Math.round((raw.reduce((a, x) => a + x, 0) + extraAllowance - absence) * 1e6) / 1e6);
+  const roundingGap = Math.round(base + fixedOt + weekendOt + leave + extraAllowance - absence) - payTotal;
+  if (roundingGap !== 0)
+    warnings.push(`보이는 칸을 더하면 임금총액과 ${roundingGap > 0 ? '+' : ''}${roundingGap}원 다릅니다. 엑셀에 옮길 때는 칸 값을 더하지 말고 임금총액을 그대로 쓰거나 =월급/분모*시간 수식을 쓰세요.`);
   const advanceDeduction = won(input.advanceDeduction, '가불공제', input.name);
 
   let nps = 0, health = 0, ltc = 0, employment = 0;
+  let npsBasis: StorePayRow['npsBasis'] = 'none';
+  const notice = input.npsNotice === undefined ? undefined : won(input.npsNotice, '국민연금 고지액', input.name);
   let incomeTax: number | null = null, localTax: number | null = null;
   if (!rules.rates) {
     warnings.push('이 달의 4대보험 요율·간이세액표가 없어 공제를 계산하지 않았습니다.');
@@ -150,10 +169,18 @@ export function calcStorePay(input: StorePayInput, rules: StoreRules): StorePayR
     const common = { family: input.family ?? 1, children: input.children ?? 0, npsExempt: input.npsExempt, meal: input.meal };
     const r = calcTakeHomePay({ pay: payTotal, ...common }, rules.rates);
     employment = r.employment;
-    const ins = input.insuredWage !== undefined ? calcTakeHomePay({ pay: won(input.insuredWage, '보수월액', input.name), ...common }, rules.rates) : r;
-    nps = ins.nps;
-    health = ins.health;
-    ltc = ins.ltc;
+    health = r.health;
+    ltc = r.ltc;
+    if (input.npsExempt) { nps = 0; npsBasis = 'exempt'; }
+    else if (notice !== undefined) { nps = notice; npsBasis = 'notice'; }
+    else if (input.insuredWage !== undefined) {
+      nps = calcTakeHomePay({ pay: won(input.insuredWage, '기준소득월액', input.name), ...common }, rules.rates).nps;
+      npsBasis = 'insuredWage';
+    } else {
+      nps = r.nps;
+      npsBasis = 'payTotal';
+      warnings.push('국민연금 고지액(npsNotice)이 없어 임금총액으로 계산했습니다 — 공단 고지액과 다를 수 있습니다.');
+    }
     if (r.status === 'ok') {
       incomeTax = r.tax.incomeTax;
       localTax = r.tax.localTax;
@@ -166,6 +193,7 @@ export function calcStorePay(input: StorePayInput, rules: StoreRules): StorePayR
   }
   if (input.midJoin) {
     nps = 0;
+    npsBasis = 'midJoin';
     health = 0;
     ltc = 0;
   }
@@ -173,7 +201,7 @@ export function calcStorePay(input: StorePayInput, rules: StoreRules): StorePayR
   return {
     name: input.name, workType: input.workType, denominator, hourly,
     base, fixedOt, weekendOt, leave, extraAllowance, absence, payTotal,
-    nps, health, ltc, employment, incomeTax, localTax, advanceDeduction, deductionTotal,
+    nps, npsBasis, health, ltc, employment, incomeTax, localTax, advanceDeduction, deductionTotal,
     netPay: deductionTotal === null ? null : payTotal - deductionTotal,
     roundingGap, warnings,
   };

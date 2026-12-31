@@ -89,7 +89,7 @@ const ledgerShape = {
   firstRow: z.number().int().min(1).max(100000).describe('첫 직원 행'),
   lastRow: z.number().int().min(1).max(100000).optional().describe('마지막 직원 행(비우면 합계 글자·빈 행 3개에서 멈춤)'),
   period: PERIOD,
-  columns: z.record(z.string(), COLS).describe('칸 → 열 문자. 필수 name·monthlyWage. 선택 workType·remarks·absentDays·hireDate·leaveDate·family·children·insuredWage, 대조 칸 base·fixedOt·weekendOt·leave·extraAllowance·absence·payTotal·nps·health·ltc·employment·incomeTax·localTax·advanceDeduction·deductionTotal·netPay'),
+  columns: z.record(z.string(), COLS).describe('칸 → 열 문자. 필수 name·monthlyWage. 선택 workType·remarks·absentDays·hireDate·leaveDate·family·children·insuredWage·npsNotice(국민연금 고지액 열, 비우면 nps 열을 고지액으로 읽고 대조하지 않음), 대조 칸 base·fixedOt·weekendOt·leave·extraAllowance·absence·payTotal·nps·health·ltc·employment·incomeTax·localTax·advanceDeduction·deductionTotal·netPay'),
   basisDaysCell: ADDR.optional().describe('기준일수 칸(예 O3)'),
   titleCell: ADDR.optional().describe('머리 칸(예 R1)'),
   titleTemplate: z.string().max(100).optional().describe('머리 틀, 기본 「{Y}년 {M}월 지급내역」'),
@@ -133,7 +133,8 @@ const peopleSchema = z.array(z.object({
   children: z.number().int().min(0).max(20).optional(),
   npsExempt: z.boolean().optional(),
   meal: won.optional(),
-  insuredWage: won.optional(),
+  npsNotice: won.optional().describe('국민연금 공단 고지액(근로자 몫). 넣으면 그대로 쓴다. 건강·장기요양·고용은 임금총액으로 계산'),
+  insuredWage: won.optional().describe('신고 기준소득월액 — 고지액이 없을 때 국민연금만 이 금액으로 계산'),
 })).min(1).max(1000);
 
 const midyearSchema = z.object({
@@ -217,7 +218,7 @@ export function registerPayroll(server) {
   // ── 임금대장 점검(STEP2·STEP7)
   const checkDesc =
     '임금대장 한 장을 행마다 엔진으로 다시 계산해 칸 값(수식 캐시값)과 대조하고, 다른 칸을 칸 주소로 돌려준다(파일은 고치지 않는다). ' +
-    '근무형태별 산식(주6일 310.5·주5일 249.6·주5일 하프 206.5 시간, 기본 209/174·고정연장 32.6/26.1·주말연장 60.9·연차 8/6.4)·결근공제 ROUNDDOWN(월급÷기준일수×공제일,-1)·비고(매월 N만원 추가수당·가불공제·근무형태 변경)·4대보험·간이세액표 소득세(사이트 계산기와 같은 엔진, 2026. 3. 1.~2027. 2. 28. 표)·중도입사자 국민·건강·장기요양 0. ' +
+    '근무형태별 산식(주6일 310.5·주5일 249.6·주4일 206.5 시간, 기본 209/174·고정연장 32.6/26.1·주말연장 60.9·연차 8/6.4)·결근공제 ROUNDDOWN(월급÷기준일수×공제일,-1)·비고(매월 N만원 추가수당·가불공제·근무형태 변경)·4대보험·간이세액표 소득세(사이트 계산기와 같은 엔진, 2026. 3. 1.~2027. 2. 28. 표)·중도입사자 국민·건강·장기요양 0. ' +
     '함께 보는 것: 기준일수·머리, 인원, 계약 월급, 행 참조(지정 열 수식이 자기 행을 가리키는지, 고칠 수식 제안), 퇴사자·입사자 목록. 엑셀이 권위다 — 다른 칸은 원인부터 확인한다.';
   server.registerTool('check_payroll_ledger_xlsx', { title: '임금대장 점검(로컬 전용)', description: checkDesc, inputSchema: { file: z.string().max(1000), ...ledgerShape }, annotations: READS }, async (a) => {
     const f = readInput(a.file);
@@ -359,7 +360,7 @@ export function registerPayroll(server) {
   // ── 계산(JSON)
   server.registerTool('calc_store_pay', {
     title: '매장 월급제 급여 계산',
-    description: '근무형태별 산식으로 한 달 급여를 계산한다: 통상시급=월급÷분모, 기본·고정연장·주말연장·연차 칸, 추가수당, 결근공제, 4대보험 근로자 몫, 간이세액표 소득세·지방소득세, 가불공제, 실지급. 비고를 주면 추가수당·가불공제·근무형태 변경을 읽는다(읽지 못한 글은 notes). 근무형태 시간·끝수는 rules 로 바꾼다.',
+    description: '근무형태별 산식으로 한 달 급여를 계산한다: 통상시급=월급÷분모, 기본·고정연장·주말연장·연차 칸, 추가수당, 결근공제, 4대보험 근로자 몫, 간이세액표 소득세·지방소득세, 가불공제, 실지급. 비고를 주면 추가수당·가불공제·근무형태 변경을 읽는다(읽지 못한 글은 notes). 근무형태 시간·끝수는 rules 로 바꾼다. 칸은 원 단위로 보여 주고 임금총액은 끝수를 버리지 않은 칸을 더해 한 번만 반올림한다(원본 엑셀과 같음) — 보이는 칸을 더하지 말 것. 국민연금은 npsNotice(고지액)를 넣지 않으면 임금총액으로 계산하고 npsBasis·warnings 로 알린다.',
     inputSchema: { period: PERIOD, people: peopleSchema, rules: ledgerShape.rules },
     annotations: READS,
   }, async (a) => {
@@ -387,7 +388,7 @@ export function registerPayroll(server) {
 
   server.registerTool('parse_payroll_remarks', {
     title: '임금대장 비고 해석',
-    description: '비고 글에서 「매월 N만원 추가수당」·「가불공제 N」·근무형태(주6일·주5일·주5일 하프) 변경을 읽는다. 단위가 없어 금액을 정할 수 없으면 넣지 않고 questions 로 묻는다.',
+    description: '비고 글에서 「매월 N만원 추가수당」·「가불공제 N」·근무형태(주6일·주5일·주4일) 변경을 읽는다. 단위가 없어 금액을 정할 수 없으면 넣지 않고 questions 로 묻는다.',
     inputSchema: { texts: z.array(z.string().max(500)).min(1).max(1000) },
     annotations: READS,
   }, async (a) => text({ ok: true, results: a.texts.map((t) => ({ text: t, ...parseRemarks(t) })), defaultWorkTypes: DEFAULT_WORK_TYPES }));

@@ -30,7 +30,13 @@ export interface LedgerColumns extends Partial<Record<LedgerCheckField, string>>
   leaveDate?: string;
   family?: string;
   children?: string;
+  /** 신고한 기준소득월액 열 — 고지액이 없을 때 국민연금만 이 금액으로 계산한다 */
   insuredWage?: string;
+  /**
+   * 국민연금 공단 고지액 열. 비우면 nps 열 값을 고지액으로 읽는다 — 원본 대장은 국민연금 칸을 수식 없이 손으로 넣기 때문에
+   * 그 칸은 엔진과 대조하지 않는다.
+   */
+  npsNotice?: string;
 }
 
 export interface LedgerConfig {
@@ -116,7 +122,8 @@ function formulaOf(ws: ExcelJS.Worksheet, addr: string): { text: string; shared:
   return null;
 }
 
-const WORK_TYPE_TEXT: [RegExp, WorkType][] = [[/하프/, 'fiveHalf'], [/6/, 'six'], [/5/, 'five']];
+// 분모 글자(206.5·249.6·310.5)를 먼저 본다 — 249.6 의 「6」이 주6일로 읽히지 않게
+const WORK_TYPE_TEXT: [RegExp, WorkType][] = [[/206|하프|주\s*4/, 'fiveHalf'], [/249/, 'five'], [/310/, 'six'], [/6/, 'six'], [/5/, 'five']];
 const workTypeOf = (s: string | number | boolean | null): WorkType | null => {
   if (s === null) return null;
   for (const [re, t] of WORK_TYPE_TEXT) if (re.test(String(s))) return t;
@@ -232,6 +239,10 @@ export async function checkLedger(bytes: Uint8Array, cfg: LedgerConfig, rules: S
     const fam = c.family ? num(cellValue(ws, `${c.family}${r}`) as never) : null;
     const kids = c.children ? num(cellValue(ws, `${c.children}${r}`) as never) : null;
     const insured = c.insuredWage ? num(cellValue(ws, `${c.insuredWage}${r}`) as never) : null;
+    const noticeCol = c.npsNotice ?? c.nps;
+    const noticeRaw = noticeCol ? cellValue(ws, `${noticeCol}${r}`) : null;
+    // nps 열을 고지액으로 읽을 때 빈 칸은 「걷지 않음」(만 60세 이상·중도입사) — 원본 대장의 뜻대로 0 으로 읽는다
+    const notice = noticeRaw === null || noticeRaw === '' ? (c.npsNotice ? null : noticeCol ? 0 : null) : num(noticeRaw as never);
     let computed: StorePayRow;
     try {
       computed = calcStorePay({
@@ -239,6 +250,7 @@ export async function checkLedger(bytes: Uint8Array, cfg: LedgerConfig, rules: S
         extraAllowance: rp.extraAllowance, advanceDeduction: rp.advanceDeduction,
         midJoin: !!(hire && hire > periodStart && hire <= periodEnd),
         family: fam && fam >= 1 ? fam : 1, children: kids ?? 0, insuredWage: insured ?? undefined,
+        npsNotice: notice ?? undefined,
       }, rules);
     } catch (e) {
       rows.push({ row: r, name, workType: wt, computed: null, mismatches: [], notes: [...notes, (e as Error).message] });
@@ -250,9 +262,12 @@ export async function checkLedger(bytes: Uint8Array, cfg: LedgerConfig, rules: S
       if (!col) continue;
       const want = computed[f];
       const got = cellValue(ws, `${col}${r}`);
-      const gotN = got === null || got === '' ? 0 : num(got as never);
+      // 원본 칸은 끝수가 남은 값(2,221,256.04)을 원 단위로 보여 준다 — 원 단위로 맞춰 대조한다
+      const gotRaw = got === null || got === '' ? 0 : num(got as never);
+      const gotN = gotRaw === null ? null : Math.round(Math.round(gotRaw * 1e6) / 1e6);
       if (want === null) continue;
-      if (gotN !== want) mismatches.push({ field: f, cell: `${col}${r}`, sheetValue: got, expected: want });
+      if (f === 'nps' && !c.npsNotice && computed.npsBasis === 'notice') continue;
+      if (gotN !== Math.round(want)) mismatches.push({ field: f, cell: `${col}${r}`, sheetValue: got, expected: want });
     }
     if (cfg.contractWages && name in cfg.contractWages && cfg.contractWages[name] !== wage) {
       mismatches.push({ field: 'monthlyWage', cell: `${c.monthlyWage}${r}`, sheetValue: wage, expected: cfg.contractWages[name] });
