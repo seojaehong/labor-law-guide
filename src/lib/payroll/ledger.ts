@@ -37,6 +37,8 @@ export interface LedgerColumns extends Partial<Record<LedgerCheckField, string>>
    * 그 칸은 엔진과 대조하지 않는다.
    */
   npsNotice?: string;
+  /** 고용보험 제외 표시 열 — 「예·Y·제외·면제·○·1」 같은 글자가 있으면 고용보험을 0 으로 계산한다 */
+  employmentExempt?: string;
 }
 
 export interface LedgerConfig {
@@ -121,6 +123,12 @@ function formulaOf(ws: ExcelJS.Worksheet, addr: string): { text: string; shared:
   if (typeof v.sharedFormula === 'string') return { text: c.formula ?? '', shared: true };
   return null;
 }
+
+const isYes = (v: unknown): boolean => {
+  if (v === true) return true;
+  if (typeof v === 'number') return v === 1;
+  return typeof v === 'string' && /^(예|y|yes|o|○|●|v|✓|제외|면제|비해당|미가입|true|1)$/i.test(v.trim());
+};
 
 // 분모 글자(206.5·249.6·310.5)를 먼저 본다 — 249.6 의 「6」이 주6일로 읽히지 않게
 const WORK_TYPE_TEXT: [RegExp, WorkType][] = [[/206|하프|주\s*4/, 'fiveHalf'], [/249/, 'five'], [/310/, 'six'], [/6/, 'six'], [/5/, 'five']];
@@ -251,6 +259,7 @@ export async function checkLedger(bytes: Uint8Array, cfg: LedgerConfig, rules: S
         midJoin: !!(hire && hire > periodStart && hire <= periodEnd),
         family: fam && fam >= 1 ? fam : 1, children: kids ?? 0, insuredWage: insured ?? undefined,
         npsNotice: notice ?? undefined,
+        employmentExempt: c.employmentExempt ? isYes(cellValue(ws, `${c.employmentExempt}${r}`)) : undefined,
       }, rules);
     } catch (e) {
       rows.push({ row: r, name, workType: wt, computed: null, mismatches: [], notes: [...notes, (e as Error).message] });

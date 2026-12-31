@@ -81,6 +81,16 @@ describe('근무형태별 산식', () => {
     expect([mj.nps, mj.npsBasis]).toEqual([0, 'midJoin']);
   });
 
+  it('고용보험 제외 칸 — 넣으면 고용보험 0, 비우면 임금총액으로 걷는다. 다른 보험은 그대로', () => {
+    const base = { name: '직원11', workType: 'six' as const, monthlyWage: 3_204_360, basisDays: 30, npsNotice: 85_500 };
+    const on = calcStorePay({ ...base, employmentExempt: true }, RULES);
+    const off = calcStorePay(base, RULES);
+    expect(on.employment).toBe(0);
+    expect(off.employment).toBeGreaterThan(0);
+    expect([on.nps, on.health, on.ltc, on.incomeTax]).toEqual([off.nps, off.health, off.ltc, off.incomeTax]);
+    expect(on.deductionTotal).toBe(off.deductionTotal! - off.employment);
+  });
+
   it('206.5 시간은 주4일이다', () => {
     expect(DEFAULT_WORK_TYPES.fiveHalf.label).toBe('주4일');
     expect(parseRemarks('주4일로 변경').workType).toBe('fiveHalf');
@@ -202,6 +212,33 @@ describe('임금대장 점검·고치기', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(Buffer.from(fixed.bytes) as unknown as ArrayBuffer);
     expect((wb.getWorksheet('임금대장')!.getCell('H8').value as { formula: string }).formula).toBe('ROUND(D8/310.5*209,0)');
+  });
+
+  it('고용보험 제외 열 — 표시된 사람은 고용보험 0 으로 대조하고, 끝수 남은 칸과 국민연금 손입력 칸은 다르다고 하지 않는다', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('임금대장');
+    // 가상 3명: B 이름 · G 월급 · I 기본급(끝수 그대로) · T 임금총액 · AA 국민연금(손입력) · AD 고용 · AJ 고용 제외 표시
+    const rows: [string, number, string][] = [['가상A', 3_300_000, ''], ['가상B', 3_204_360, '제외'], ['가상C', 3_204_360, 'Y']];
+    rows.forEach(([n, g, ex], i) => {
+      const r = 6 + i;
+      ws.getCell(`B${r}`).value = n;
+      ws.getCell(`G${r}`).value = g;
+      ws.getCell(`I${r}`).value = { formula: `G${r}/310.5*209`, result: (g / 310.5) * 209 };
+      ws.getCell(`T${r}`).value = { formula: `G${r}`, result: g };
+      ws.getCell(`AA${r}`).value = 85_500;
+      ws.getCell(`AD${r}`).value = ex ? 0 : Math.floor(Math.round(g * 0.009) / 10) * 10;
+      ws.getCell(`AJ${r}`).value = ex || null;
+    });
+    const bytes = new Uint8Array(await wb.xlsx.writeBuffer());
+    const r = await checkLedger(bytes, {
+      sheet: '임금대장', firstRow: 6, period: '2026-11', defaultWorkType: 'six', derivedAbsentDays: false,
+      columns: { name: 'B', monthlyWage: 'G', base: 'I', payTotal: 'T', nps: 'AA', employment: 'AD', employmentExempt: 'AJ' },
+    }, RULES);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.data.rows.flatMap((x) => x.mismatches)).toEqual([]);
+    expect(r.data.rows.map((x) => x.computed?.employment === 0)).toEqual([false, true, true]);
+    expect(r.data.rows.map((x) => x.computed?.npsBasis)).toEqual(['notice', 'notice', 'notice']);
   });
 
   it('새 달 준비 — 기준일수·머리를 쓴다', async () => {

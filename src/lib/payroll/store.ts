@@ -82,6 +82,11 @@ export interface StorePayInput {
   children?: number;
   /** 국민연금 제외(만 60세 이상 등) */
   npsExempt?: boolean;
+  /**
+   * 고용보험 제외 — 외국인 체류자격(E-9·F-4 등 임의가입 대상이 가입하지 않은 경우)이나 65세 이후 새로 고용된 경우.
+   * 고용보험료를 0 으로 둔다. 비우면 임금총액 × 근로자 고용보험료율로 걷는다(산재보험은 근로자 몫이 없어 상관없다).
+   */
+  employmentExempt?: boolean;
   /** 식대 비과세(월 20만원 한도는 엔진이 적용) */
   meal?: number;
   /**
@@ -166,7 +171,7 @@ export function calcStorePay(input: StorePayInput, rules: StoreRules): StorePayR
   if (!rules.rates) {
     warnings.push('이 달의 4대보험 요율·간이세액표가 없어 공제를 계산하지 않았습니다.');
   } else if (payTotal > 0) {
-    const common = { family: input.family ?? 1, children: input.children ?? 0, npsExempt: input.npsExempt, meal: input.meal };
+    const common = { family: input.family ?? 1, children: input.children ?? 0, npsExempt: input.npsExempt, employmentExempt: input.employmentExempt, meal: input.meal };
     const r = calcTakeHomePay({ pay: payTotal, ...common }, rules.rates);
     employment = r.employment;
     health = r.health;
