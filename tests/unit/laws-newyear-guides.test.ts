@@ -117,9 +117,24 @@ describe('하위법령 예고 현황', () => {
   });
   it('예고안 숫자를 카드와 요율 장부에 쓰지 않는다', () => {
     const cards = JSON.stringify(built.items.map(({ title, points, who, action, pending }) => ({ title, points, who, action, pending }))) + JSON.stringify(guides);
-    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '500억원', '1.41', '한 명당 3만원', '134만', '225만원', '223만']) expect(cards, value).not.toContain(value);
+    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '1.41', '한 명당 3만원', '134만', '225만원', '223만']) expect(cards, value).not.toContain(value);
     for (const key of ['ltcEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion'] as const) expect(RATES[key]).toHaveLength(1);
     expect(JSON.stringify(RATES)).not.toMatch(/139_?000|"value":(4997|10000)\b/);
+  });
+  it('확정된 임금비용 구분지급과 건설 전자대금지급은 예고가 아니라 카드·안내에 반영한다', async () => {
+    expect(items.map(p => p.id)).not.toContain('contract-wage-split');
+    expect(items.map(p => p.id)).not.toContain('construction-e-payment');
+    const card = built.items.find(i => i.id === 'contract-wage-split')!;
+    expect(card.pending).toBeUndefined();
+    expect(card.prenotice).toBeUndefined();
+    const text = card.points.join(' ');
+    for (const value of ['3천만원 이상', '50억원 이상', '200위·전문 100위', '2028년부터', '2027년 500억원', '2028년 240억원', '2029년 이후 120억원', '30일 이내', '직접지급', '다른 도급인의 선박 작업', '두 기한의 토요일·공휴일 제외', '제37054호', '제499호', '제1663호']) expect(text).toContain(value);
+    expect(text).not.toContain('발주자가 아닌 도급인의 사업장');
+    const { default: Page } = await import('@/app/laws/[year]/page');
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ year: '2027' }) }));
+    expect(html).toContain('2027년 500억원');
+    expect(html).not.toContain('id="prenotice-contract-wage-split"');
+    expect(html).not.toContain('id="prenotice-construction-e-payment"');
   });
   it('화면에 공고 번호, 확인한 날, 바뀔 수 있다는 안내가 함께 나온다', async () => {
     const { default: Page } = await import('@/app/laws/[year]/page');
