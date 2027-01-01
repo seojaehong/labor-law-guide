@@ -118,7 +118,7 @@ export type NewYearGuide = NewYearGuideSource;
 
 /** 표 칸의 {카드 id}·{장부 키} 를 시행일과 숫자로 채운다. 모르는 이름이면 멈춘다 — 날짜가 빠진 표를 내보내지 않는다 */
 export function newYearGuides(edition: NewYearEdition, source: GuideInput): NewYearGuide[] {
-  return fillGuides(edition, edition.guides ?? [], source);
+  return fillGuides(edition, [...(edition.guides ?? []), ...edition.items.flatMap(item => item.detailGuide ? [item.detailGuide] : [])], source);
 }
 
 /** PT 에만 싣는 「공공기관과 대기업이 따로 볼 것」 */
@@ -191,6 +191,8 @@ export function copyNewYear(items: NewYearCard[]): string {
   return items.map(item => [
     item.title,
     ...item.points.map(point => `• ${point}`),
+    ...(item.detailGuide ? [item.detailGuide.title, item.detailGuide.lead, ...item.detailGuide.rows.map(row => row.join(': ')), item.detailGuide.note ?? ''] : []),
+    ...(item.detailSources ?? []).map(source => `${source.label}: ${source.url}`),
     `해당: ${item.who}`,
     `할 일: ${item.action}`,
     ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []),
