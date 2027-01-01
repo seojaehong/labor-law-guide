@@ -187,7 +187,8 @@ export function buildNewYearAiPrompt(target: PromptTarget, { year, checked, mode
     ...(ppt ? guideLines(model.guides ?? []) : []),
     ...(prenotices ? prenoticeLines(prenotices) : []),
     `■ 핵심 개정 ${items.length}건`,
-    copyNewYear(items),
+    // PT 표에 상세 안내가 이미 있으면 카드 복사에서 같은 행을 되풀이하지 않는다.
+    copyNewYear(items.map(item => ppt && model.guides?.some(guide => guide.id === item.detailGuide?.id) ? { ...item, detailGuide: undefined } : item)),
     ...items.filter(item => notes[item.id]).flatMap(item => ['', `■ ${ppt ? '발표할' : '공지할'} 때 바로잡을 것: ${item.title}`, notes[item.id]]),
     '',
     `출처: 일의무늬 ${sourceUrl(year)} · 법적 효력은 관보와 국가법령정보센터 원문을 따릅니다.`,

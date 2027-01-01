@@ -311,6 +311,17 @@ export default function NewYearClient({ year, description, checked, model, areaL
               ))}
             </ul>
             <ul className="ny-points">{item.points.map(point => <li key={point}>{point}</li>)}</ul>
+            {item.detailGuide && <details open className="mt-3 text-sm leading-relaxed">
+              <summary className="font-semibold cursor-pointer">{item.detailGuide.title}</summary>
+              <p className="mt-2">{item.detailGuide.lead}</p>
+              <dl className="ny-terms mt-2">{item.detailGuide.rows.map(([label, value]) => (
+                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+              ))}</dl>
+              <p className="mt-2">{item.detailGuide.note}</p>
+              <ul className="ny-promul">{item.detailSources?.map(source => (
+                <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></li>
+              ))}</ul>
+            </details>}
             <div className="ny-tasks">
               <p><b>해당:</b> {item.who}</p>
               <p><b>할 일:</b> {item.action}</p>

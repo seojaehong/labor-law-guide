@@ -66,7 +66,13 @@ describe.each(ids)('%s prompt', id => {
     expect(rules.includes('[보내는 곳]')).toBe(id === 'client');
     // 2026-12-22: 카드에 과태료·벌칙 보완 문장을 넣으면서 길이 기준을 올렸다. 외부 검수 보완(작업중지 상대방·부담금 요건·전자카드 예고)으로 한 번 더 올렸다.
     // 2026-12-28: 예고 현황에 안전관리자 전담 한 줄이 늘어 ppt 만 100자 올렸다.
-    expect(text.length).toBeLessThanOrEqual({ client: 10750, notice: 12000, checklist: 10800, ppt: 17100 }[id] * 1.05);
+    // 확인된 세부 법령은 사실 자체와 출처만 길이 예산에 더한다. 나머지 프롬프트 예산은 유지한다.
+    const details = edition.items.flatMap(item => item.detailGuide ? [
+      item.detailGuide.title, item.detailGuide.lead, item.detailGuide.note ?? '',
+      ...item.detailGuide.rows.map(row => row.join(': ')),
+      ...(item.detailSources ?? []).map(source => `${source.label}: ${source.url}`),
+    ] : []).join('\n');
+    expect(text.length).toBeLessThanOrEqual({ client: 10750, notice: 12000, checklist: 10800, ppt: 17100 }[id] * 1.05 + details.length);
   });
 
   it('keeps checklist rules specific to the checklist', () => {
@@ -99,7 +105,8 @@ describe.each(ids)('%s prompt', id => {
         expect(card).toContain(`근거: 「${event.law}」 ${event.lawKind} 제${record.no}호`);
         return `https://www.law.go.kr/lsInfoP.do?lsiSeq=${record.mst}&efYd=${event.date}`;
       });
-      expect(card!.match(/https?:\/\/\S+/g), item.id).toEqual(urls);
+      expect(card!.match(/https?:\/\/\S+/g), item.id).toEqual([...(item.detailSources ?? []).map(source => source.url), ...urls]);
+      if (item.detailGuide) for (const row of item.detailGuide.rows) expect(text).toContain(row[1]);
     }
   });
 
@@ -229,8 +236,8 @@ describe('ppt prompt', () => {
     expect(edition.items.some(item => item.id === 'annual-leave-hourly')).toBe(true);
   });
 
-  it('carries the three verified guide tables with every cell filled', () => {
-    expect(model.guides).toHaveLength(3);
+  it('carries the four verified guide tables with every cell filled', () => {
+    expect(model.guides).toHaveLength(4);
     for (const { title, head, rows } of model.guides) {
       expect(facts).toContain(`[${title}] ${head.join(' | ')}`);
       for (const row of rows) expect(facts).toContain('- ' + row.join(' | '));

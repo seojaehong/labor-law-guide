@@ -106,7 +106,7 @@ function faqJsonLd(year: number, rows: PayrollRows, items: NewYearModel['items']
     name: `${year}년 바뀌는 것: ${item.title}`,
     acceptedAnswer: {
       '@type': 'Answer',
-      text: [...item.points, ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []), `해당: ${item.who}.`, `할 일: ${item.action}`].join(' '),
+      text: [...item.points, ...(item.detailGuide?.rows.map(row => row.join(': ')) ?? []), ...(item.pending ? [`하위법령 확정 전: ${item.pending}`] : []), `해당: ${item.who}.`, `할 일: ${item.action}`].join(' '),
     },
   }));
   const mainEntity = [...payroll, ...cards];
