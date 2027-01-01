@@ -19,6 +19,8 @@ export interface XlsxSpecSheet {
   /** 1행 제목. 있으면 열 수만큼 병합한다. */
   title?: string;
   style?: 'report';
+  /** report 의 색 묶음. 없으면 남색 머리행 */
+  theme?: 'water';
   info?: { label: string; value: string }[];
   rowHeight?: number;
   notes?: string[];
@@ -49,8 +51,20 @@ const TONES = {
   green: ['FFDCFCE7', 'FF166534'],
   gray: ['FFF1F3F5', 'FF414955'],
 } as const;
-const EDGE = { style: 'thin', color: { argb: 'FFCED3DA' } } as const;
-const GRID = { top: EDGE, bottom: EDGE, left: EDGE, right: EDGE };
+const PALETTES = {
+  default: { ink: undefined, head: 'FF293440', headInk: 'FFFFFFFF', label: 'FFE9EDF1', stripe: 'FFF6F8FA', edge: 'FFCED3DA', note: 'FF646E7A', tones: TONES },
+  /** 흰 바탕·먹빛 글자·옅은 물빛 머리행. 흑백으로 뽑아도 읽힌다 */
+  water: {
+    ink: 'FF0B2A36', head: 'FFE4F4F8', headInk: 'FF0B2A36', label: 'FFF1F8FA', stripe: undefined, edge: 'FFAFC3CB', note: 'FF3F5862',
+    tones: { red: ['FFFBE9EB', 'FFBE1E2D'], amber: ['FFFDF5CC', 'FF0B2A36'], green: ['FFE3F2EA', 'FF0B7A4B'], gray: ['FFFFFFFF', 'FF3F5862'] },
+  },
+} as const;
+type Palette = (typeof PALETTES)[keyof typeof PALETTES];
+const fontOf = (p: Palette) => (p.ink ? { ...FONT, color: { argb: p.ink } } : FONT);
+function gridOf(p: Palette) {
+  const edge = { style: 'thin', color: { argb: p.edge } } as const;
+  return { top: edge, bottom: edge, left: edge, right: edge };
+}
 
 function solid(argb: string): ExcelJS.FillPattern {
   return { type: 'pattern', pattern: 'solid', fgColor: { argb } };
@@ -78,14 +92,14 @@ function textHeight(text: string, width: number): number {
   return Math.max(24, lines * 16 + 8);
 }
 
-function formatHeader(cell: ExcelJS.Cell, report: boolean) {
-  cell.font = report ? { ...FONT, bold: true, color: { argb: 'FFFFFFFF' } } : { bold: true };
+function formatHeader(cell: ExcelJS.Cell, report: boolean, p: Palette) {
+  cell.font = report ? { ...FONT, bold: true, color: { argb: p.headInk } } : { bold: true };
   cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-  cell.border = report ? GRID : { bottom: { style: 'thin' } };
-  if (report) cell.fill = solid('FF293440');
+  cell.border = report ? gridOf(p) : { bottom: { style: 'thin' } };
+  if (report) cell.fill = solid(p.head);
 }
 
-function addHeaders(ws: ExcelJS.Worksheet, sheet: XlsxSpecSheet, start: number) {
+function addHeaders(ws: ExcelJS.Worksheet, sheet: XlsxSpecSheet, start: number, p: Palette) {
   const { columns } = sheet;
   const report = sheet.style === 'report';
   const grouped = columns.some(c => c.group);
@@ -95,7 +109,7 @@ function addHeaders(ws: ExcelJS.Worksheet, sheet: XlsxSpecSheet, start: number) 
     if (grouped && !c.group) return;
     const cell = head.getCell(i + 1);
     cell.value = c.header;
-    formatHeader(cell, report);
+    formatHeader(cell, report, p);
     if (report) head.height = Math.max(head.height, textHeight(c.header, c.width ?? 9));
   });
   if (grouped) {
@@ -112,7 +126,7 @@ function addHeaders(ws: ExcelJS.Worksheet, sheet: XlsxSpecSheet, start: number) 
       }
       const cell = top.getCell(i + 1);
       cell.value = group || header;
-      formatHeader(cell, report);
+      formatHeader(cell, report, p);
       if (report) {
         const width = columns.slice(i, end).reduce((sum, c) => sum + (c.width ?? 9), 0);
         top.height = Math.max(top.height, textHeight(cell.text, width));
@@ -174,6 +188,7 @@ function validate(spec: XlsxSpec): string[] {
         errors.push(`${at}: tones 는 red, amber, green, gray 만 지원합니다.`);
     }
     if (s?.style !== undefined && s.style !== 'report') errors.push(`${at}: style 은 report 만 지원합니다.`);
+    if (s?.theme !== undefined && (s.theme !== 'water' || s.style !== 'report')) errors.push(`${at}: theme 은 style 이 report 일 때 water 만 지원합니다.`);
     if (s?.rowHeight !== undefined && !(Number.isFinite(s.rowHeight) && s.rowHeight > 0 && s.rowHeight <= 409))
       errors.push(`${at}: rowHeight 는 0보다 크고 409 이하여야 합니다.`);
     if (s?.info !== undefined && (!Array.isArray(s.info) || s.info.some(x => typeof x?.label !== 'string' || typeof x?.value !== 'string')))
@@ -235,6 +250,9 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
       const ws = wb.addWorksheet(s.name.trim());
       const n = s.columns.length;
       const report = s.style === 'report';
+      const p = PALETTES[s.theme ?? 'default'];
+      const font = fontOf(p);
+      const grid = gridOf(p);
       const fullWidth = s.columns.reduce((sum, c) => sum + (c.width ?? 9), 0);
       s.columns.forEach((c, i) => {
         const col = ws.getColumn(i + 1);
@@ -246,7 +264,7 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
       if (s.title) {
         const cell = ws.getCell(r, 1);
         cell.value = s.title;
-        cell.font = report ? { ...FONT, bold: true, size: 16 } : { bold: true, size: 14 };
+        cell.font = report ? { ...font, bold: true, size: 16 } : { bold: true, size: 14 };
         if (report) {
           cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
           ws.getRow(r).height = Math.min(409, Math.ceil(textHeight(s.title, fullWidth / 1.6) * 1.6));
@@ -257,8 +275,8 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
       for (const item of s.info ?? []) {
         const label = ws.getCell(r, 1);
         label.value = infoLabel(item, n);
-        label.font = { ...FONT, bold: true };
-        label.fill = solid('FFE9EDF1');
+        label.font = { ...font, bold: true };
+        label.fill = solid(p.label);
         label.alignment = { vertical: 'middle', wrapText: true };
         if (n === 1) {
           ws.getRow(r).height = textHeight(label.text, fullWidth);
@@ -267,7 +285,7 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
         }
         const value = ws.getCell(r, 2);
         value.value = item.value;
-        value.font = FONT;
+        value.font = font;
         value.alignment = { vertical: 'middle', wrapText: true };
         if (n > 2) ws.mergeCells(r, 2, r, n);
         const firstWidth = s.columns[0].width ?? 9;
@@ -281,11 +299,11 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
         });
         if (report) {
           row.height = 24;
-          for (let i = 1; i <= Math.max(hr.length, n); i++) formatHeader(row.getCell(i), true);
+          for (let i = 1; i <= Math.max(hr.length, n); i++) formatHeader(row.getCell(i), true, p);
         } else row.font = { bold: true };
         r++;
       }
-      r = addHeaders(ws, s, r);
+      r = addHeaders(ws, s, r, p);
       const dataStart = r;
       for (const d of s.rows ?? []) {
         const row = ws.getRow(r);
@@ -297,17 +315,17 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
           const cell = row.getCell(i + 1);
           if (!empty) cell.value = v;
           if (report) {
-            cell.font = FONT;
-            cell.border = GRID;
+            cell.font = font;
+            cell.border = grid;
             cell.alignment = { vertical: 'middle', horizontal: c.align, wrapText: c.wrap };
-            if ((r - dataStart) % 2) cell.fill = solid('FFF6F8FA');
+            if (p.stripe && (r - dataStart) % 2) cell.fill = solid(p.stripe);
             if (s.rowHeight === undefined && typeof v === 'string')
               height = Math.max(height, textHeight(v, c.width ?? 9));
           } else if (c.align) {
             cell.alignment = { ...cell.alignment, horizontal: c.align };
           }
           if (c.tones && v != null && Object.hasOwn(c.tones, String(v))) {
-            const [background, ink] = TONES[c.tones[String(v)]];
+            const [background, ink] = p.tones[c.tones[String(v)]];
             cell.fill = solid(background);
             cell.font = { ...cell.font, color: { argb: ink } };
           }
@@ -320,7 +338,7 @@ export async function makeXlsxFromSpec(spec: XlsxSpec): Promise<MakeXlsxResult> 
         for (const note of s.notes) {
           const cell = ws.getCell(r, 1);
           cell.value = note;
-          cell.font = { ...FONT, size: 9, color: { argb: 'FF646E7A' } };
+          cell.font = { ...font, size: 9, color: { argb: p.note } };
           cell.alignment = { vertical: 'middle', wrapText: true };
           if (n > 1) ws.mergeCells(r, 1, r, n);
           ws.getRow(r).height = textHeight(note, fullWidth);
