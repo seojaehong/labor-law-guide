@@ -128,7 +128,7 @@ describe('하위법령 예고 현황', () => {
     expect(card.pending).toBeUndefined();
     expect(card.prenotice).toBeUndefined();
     const text = card.points.join(' ');
-    for (const value of ['3천만원 이상', '50억원 이상', '200위·전문 100위', '2028년부터', '2027년 500억원', '2028년 240억원', '2029년 이후 120억원', '30일 이내', '직접지급', '다른 도급인의 선박 작업', '두 기한의 토요일·공휴일 제외', '제37054호', '제499호', '제1663호']) expect(text).toContain(value);
+    for (const value of ['공공 건설은 1건 도급금액 3천만원 이상', '최초 도급 사업 규모 3천만원 이상', '50억원 이상', '200위·전문 100위', '2028년부터', '2027년 500억원', '2028년 240억원', '2029년 이후 120억원', '30일 이내', '직접지급', '다른 도급인의 선박 작업', '두 기한의 토요일·공휴일 제외', '제37054호', '제499호', '제1663호']) expect(text).toContain(value);
     expect(text).not.toContain('발주자가 아닌 도급인의 사업장');
     const { default: Page } = await import('@/app/laws/[year]/page');
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ year: '2027' }) }));
