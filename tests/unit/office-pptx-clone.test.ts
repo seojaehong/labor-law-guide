@@ -1,6 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import JSZip from 'jszip';
 import { SaxesParser } from 'saxes';
@@ -10,11 +8,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import TemplatePicker from '@/app/laws/[year]/TemplatePicker';
 import { NEW_YEAR_EDITIONS } from '@/content/laws-newyear';
-import { lawGoUrl, type LawIndex } from '@/lib/laws/format';
+import { type LawIndex } from '@/lib/laws/format';
 import { buildNewYear } from '@/lib/laws/newyear';
-import { embedFonts, makeCompanyDeck } from '@/lib/office/pptx/newyear';
+import { embedFonts } from '@/lib/office/pptx/newyear';
 import { makeNewYearPptxWithTemplate, previewTemplate } from '@/lib/office/pptx/newyear-template';
-import { applyTemplate, paletteFromTemplate, readTemplate } from '@/lib/office/pptx/template';
 import { child, local, parse, relPath, relType, resolve, validateXml, type Element } from '@/lib/office/pptx/template/package';
 import { contrast } from '@/lib/office/pptx/template/palette';
 import { inspect } from '@/lib/office/pptx/template/read';
@@ -26,10 +23,6 @@ const opts = { year: edition.year, checked: edition.checked, fonts: {
   regular: readFileSync('public/fonts/deck/YEDeckSans-Regular.fntdata'),
   bold: readFileSync('public/fonts/deck/YEDeckSans-Bold.fntdata'),
 } };
-const samples = {
-  A: join(homedir(), 'OneDrive/_30_컨설팅/2026/기후회의모더레이터/10_작업산출물/2026-12-15_결과보고PPT/2026기후시민회의_결과보고PPT_센터작성_261215.pptx'),
-  B: join(homedir(), 'OneDrive/_50_교육강의/현대모비스_면접관교육영상_20261214/03_제안서/20261217_제안서_면접관교육영상_태광노무법인_현대모비스.pptx'),
-};
 const xml = (zip: JSZip, path: string) => zip.file(path)!.async('string');
 const compact = (s: string) => s.replace(/\s/g, '');
 function nodes(n: Element, name: string): Element[] {
@@ -67,173 +60,6 @@ async function checkPictures(zip: JSZip) {
   }
   for (const path of targets) expect((await zip.file(path)!.async('uint8array')).length).toBeGreaterThan(0);
   return targets;
-}
-
-function hue(hex: string) {
-  const [r, g, b] = hex.match(/../g)!.map(v => parseInt(v, 16));
-  const max = Math.max(r, g, b), range = max - Math.min(r, g, b);
-  return (360 + 60 * (max === r ? (g - b) / range : max === g ? 2 + (b - r) / range : 4 + (r - g) / range)) % 360;
-}
-
-it.skipIf(!existsSync(samples.A))('uses only the active layout for legacy margins on A', async () => {
-  const bytes = readFileSync(samples.A);
-  const info = await readTemplate(bytes);
-  if (!info.ok) throw new Error(info.reason);
-  const deck = await makeCompanyDeck(model, { ...opts, palette: paletteFromTemplate(info, true),
-    safe: { top: info.safeTop, bottom: info.safeBottom }, artwork: { cover: info.coverDecor, closing: info.closingDecor } });
-  expect((await applyTemplate(deck.bytes, bytes, { artwork: true })).level).toBe(2);
-});
-
-for (const [label, path] of Object.entries(samples)) {
-  it.skipIf(!existsSync(path))('retains the real cover, body and complete annual data on ' + label, async () => {
-    const bytes = readFileSync(path);
-    const result = await makeNewYearPptxWithTemplate(model, opts, bytes);
-    expect(result.level, result.warnings.join(' ')).toBe(3);
-    if (process.env.CLONE_OUTPUT) writeFileSync(join(process.env.CLONE_OUTPUT, label + '.pptx'), result.bytes);
-    const source = await JSZip.loadAsync(bytes);
-    const zip = await JSZip.loadAsync(result.bytes);
-    await checkPictures(zip);
-    const template = await inspect(bytes);
-    const frames = inferFrames(template);
-    const { safe } = frames;
-    expect(frames.cover.slide.layout).toMatch(label === 'A' ? /Layout75\.xml$/ : /Layout7\.xml$/);
-    expect(frames.body.slide.layout).toMatch(label === 'A' ? /Layout16\.xml$/ : /Layout7\.xml$/);
-    expect(frames.closing.slide.master).toBe(frames.cover.slide.master);
-    expect(zip.file(/^ppt\/slideLayouts\/[^/]+\.xml$/)).toHaveLength(label === 'A' ? 2 : 1);
-    const body = label === 'A' ? 2 : 3;
-    const original = parse(await xml(source, 'ppt/slides/slide' + body + '.xml'), 'sld');
-    const names = label === 'A' ? ['Text Box 58', 'AS-IS', '직사각형 2'] : ['Rectangle 4', 'Diamond 2', 'Rectangle 7', 'Rectangle 8'];
-    const shape = (s: Element, name: string) => nodes(s, 'sp').find(k => nodes(k, 'cNvPr')[0].attrs.name === name)!;
-    const slideFiles = zip.file(/^ppt\/slides\/slide\d+\.xml$/);
-    const texts: string[] = [], links: string[] = [];
-    const brand = label === 'A' ? '00816D' : 'C09F66';
-    const layouts: string[] = [];
-    const checklistRows: string[][] = [];
-    for (let i = 1; i <= slideFiles.length; i++) {
-      const file = 'ppt/slides/slide' + i + '.xml';
-      const slide = parse(await xml(zip, file), 'sld');
-      const ids = nodes(slide, 'cNvPr').map(n => n.attrs.id);
-      expect(new Set(ids).size).toBe(ids.length);
-      const rels = parse(await xml(zip, relPath(file)), 'Relationships').children;
-      for (const click of nodes(slide, 'hlinkClick')) links.push(rels.find(r => r.attrs.Id === click.attrs['r:id'])!.attrs.Target);
-      texts.push(nodes(slide, 't').map(t => t.text).join(' '));
-      const shapes = nodes(slide, 'sp');
-      const named = (name: string) => shapes.filter(s => nodes(s, 'cNvPr')[0].attrs.name === name);
-      if (i === 1) expect(texts[0]).toContain('새해 달라지는 노동관계법령');
-      if (i === 2) {
-        expect(named('Rate card')).toHaveLength(2);
-        expect(texts[1]).toContain('+380원');
-        expect(texts[1]).toContain('+0.5%p');
-        expect(texts[1]).toContain('최저임금 고시');
-      }
-      if (i === 3) {
-        expect(named('Month')).toHaveLength(5);
-        expect(texts[2]).toContain('1월 · 8건');
-      }
-      for (const name of ['Rate card', 'Rate rule', 'Month', '적용 대상', '할 일', 'Single statement', 'Change card', 'Source rule']) {
-        for (const s of named(name)) {
-          const color = child(child(child(s, 'spPr'), 'solidFill'), 'srgbClr')!.attrs.val;
-          expect(Math.abs(hue(color) - hue(brand)), name + ' ' + color).toBeLessThanOrEqual(15);
-          if (name === 'Rate rule') expect(color).toBe(brand);
-        }
-      }
-      const item = model.items[i - 4];
-      if (item) {
-        expect(texts[i - 1]).toContain(item.basisText);
-        expect(named('적용 대상')).toHaveLength(1);
-        expect(named('할 일')).toHaveLength(1);
-        if (item.points.length === 1) {
-          expect(named('Single statement')).toHaveLength(1);
-          const statement = shapes.find(s => nodes(s, 't').some(t => t.text === item.points[0]))!;
-          expect(+nodes(statement, 'rPr')[0].attrs.sz).toBeGreaterThanOrEqual(2000);
-        } else {
-          layouts.push(named('Change list').length ? 'list' : 'cards');
-          if (layouts.at(-1) === 'cards') expect(named('Change card')).toHaveLength(item.points.length);
-        }
-      }
-      for (const table of nodes(slide, 'tbl')) {
-        const [header, ...rows] = nodes(table, 'tr').map(r => nodes(r, 'tc').map(c => nodes(c, 't').map(t => t.text).join('')));
-        expect(header).toEqual(['시행일', '분야', '할 일', '적용 대상', '완료']);
-        checklistRows.push(...rows);
-      }
-      if (i === 1 || i === slideFiles.length) continue;
-      const added = nodes(slide, 'sp').filter(s => /^Text \d+$/.test(nodes(s, 'cNvPr')[0].attrs.name));
-      expect(added.length).toBeGreaterThan(0);
-      for (const s of added) {
-        const xf = child(child(s, 'spPr'), 'xfrm');
-        const off = child(xf, 'off')!.attrs, ext = child(xf, 'ext')!.attrs;
-        expect(+off.x).toBeGreaterThanOrEqual(safe.x - 1);
-        expect(+off.y).toBeGreaterThanOrEqual(safe.y - 1);
-        expect(+off.x + +ext.cx).toBeLessThanOrEqual(safe.x + safe.cx + 1);
-        expect(+off.y + +ext.cy).toBeLessThanOrEqual(safe.y + safe.cy + 1);
-        expect(nodes(s, 'ea')[0].attrs.typeface).toBe('맑은 고딕');
-      }
-      for (const name of names) {
-        const donor = shape(original, name);
-        const id = nodes(donor, 'cNvPr')[0].attrs.id;
-        const copy = shapes.find(s => nodes(s, 'cNvPr')[0].attrs.id === id)!;
-        expect(nodes(copy, 'cNvPr')[0].attrs.name).toBe('Shape ' + id);
-        expect(child(copy, 'spPr')).toEqual(child(donor, 'spPr'));
-        const style = (s: Element) => {
-          const props = nodes(s, 'rPr')[0];
-          // An invisible alpha-zero stroke can be represented by noFill in the clone.
-          return props && { attrs: props.attrs, fill: child(props, 'solidFill'), font: child(props, 'ea'), latin: child(props, 'latin') };
-        };
-        expect(style(copy)).toEqual(style(donor));
-      }
-      expect(nodes(slide, 'pic').length).toBeGreaterThan(0);
-    }
-    const all = compact(texts.join(' '));
-    expect(layouts).toEqual(Array.from({ length: 13 }, (_, i) => i % 2 ? 'cards' : 'list'));
-    expect(checklistRows.map(r => r.slice(2))).toEqual(model.items.map(item => [item.action, item.who, '□']));
-    const checklist = texts.filter(t => t.includes('점검표')).join(' ');
-    expect(checklist.match(/□/g)).toHaveLength(model.items.length);
-    const expectedLinks: string[] = [];
-    for (const card of model.items) {
-      for (const fact of [card.title, ...card.points, card.who, card.action, card.pending, ...card.terms?.flat() ?? []]) {
-        if (fact) expect(all).toContain(compact(fact));
-      }
-      expect(compact(checklist)).toContain(compact(card.action));
-      for (const event of card.events) {
-        const link = lawGoUrl(event.promulgations[0]?.mst ?? null, event.date);
-        if (link) expectedLinks.push(link);
-      }
-    }
-    expect(links.filter(url => expectedLinks.includes(url)).sort()).toEqual(expectedLinks.sort());
-    for (const row of [...model.others, ...model.recap]) expect(all).toContain(compact(row.headline));
-    for (const line of edition.notIncluded) expect(all).toContain(compact(line));
-    for (const rate of model.rates) expect(all).toContain(compact(rate.note));
-    const media = new Set<string>();
-    for (const f of zip.file(/\.rels$/)) {
-      const owner = f.name.replace('_rels/', '').slice(0, -5);
-      for (const r of parse(await f.async('string'), 'Relationships').children) {
-        if (r.attrs.TargetMode === 'External') continue;
-        const target = resolve(owner, r);
-        expect(!!zip.file(target), target).toBe(true);
-        if (relType(r) === 'image') media.add(target);
-      }
-    }
-    expect(zip.file(/^ppt\/media\/[^/]+$/).map(f => f.name).sort()).toEqual([...media].sort());
-    const assets = await Promise.all([...media].map(f => zip.file(f)!.async('nodebuffer')));
-    for (const file of [frames.cover.slide.path, frames.cover.slide.layout, frames.body.slide.path, frames.closing.slide.path]) {
-      const rels = parse(await xml(source, relPath(file)), 'Relationships').children;
-      for (const r of rels.filter(r => relType(r) === 'image')) {
-        if (file === frames.body.slide.path && !frames.body.slide.shapes.some(s =>
-          frames.body.keep.has(s.node) && s.image === resolve(file, r))) continue;
-        const image = await source.file(resolve(file, r))!.async('nodebuffer');
-        expect(assets.some(a => a.equals(image))).toBe(true);
-      }
-    }
-    expect(zip.file(/notesSlides|comments|embeddings/)).toHaveLength(0);
-    for (const f of source.file(/^ppt\/slides\/slide\d+\.xml$/)) {
-      for (const t of nodes(parse(await f.async('string'), 'sld'), 't')) {
-        // Dates such as an October promulgation also occur in the new citations.
-        if (compact(t.text).length >= 8 && /[가-힣a-z]/i.test(t.text) && !t.text.includes('Copyright')) {
-          expect(all.includes(compact(t.text))).toBe(false);
-        }
-      }
-    }
-  });
 }
 
 async function synthetic(blocked = false) {
