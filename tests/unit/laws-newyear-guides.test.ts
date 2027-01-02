@@ -58,10 +58,11 @@ describe('PT 에만 싣는 표', () => {
   it('급여표의 확정 전 줄은 예고안 숫자 대신 전년 값을 「확정 전」과 함께 적는다', () => {
     const rows = Object.fromEntries(payroll.rows.map(([label, ...cells]) => [label, cells]));
     expect(rows['최저임금(시간급)'][0]).toBe('10,700원\n월 2,236,300원(주 40시간, 209시간)');
-    expect(rows['장기요양보험'].slice(0, 2)).toEqual(['확정 전\n2026년 0.9448%', '확정 전\n2026년 0.4724%\n(2026년 건강보험료의 13.14%)']);
-    expect(rows['고용보험(실업급여)'][0]).toBe('확정 전\n2026년 1.8%');
+    // 장기요양·고용보험은 2027. 1. 1. 시행 시행령이 공포돼(제37003호·제37053호) 장부에 들어갔다 — 「확정 전」이 아니라 숫자가 나온다
+    expect(rows['장기요양보험'].slice(0, 2)).toEqual(['0.9994%', '0.4997%\n(건강보험료의 13.9%)']);
+    expect(rows['고용보험(실업급여)'][0]).toBe('2%');
     expect(rows['산재보험'][0]).toBe('확정 전');
-    for (const value of ['0.9994', '13.90', '2.0%', '1.0%', '1.41']) expect(JSON.stringify(payroll), value).not.toContain(value);
+    for (const value of ['1.41']) expect(JSON.stringify(payroll), value).not.toContain(value);
     expect(payroll.note).toContain('확정 전');
   });
   it('공공기관·대기업 표의 기준이 수집한 법령 원문과 같다', () => {
@@ -102,7 +103,8 @@ describe('하위법령 예고 현황', () => {
   });
   it('상태는 확인한 날을 기준으로 말한다', () => {
     // 주간 확인이 데이터의 상태와 날짜를 바꿔도 흔들리지 않게 본보기로 본다
-    const notice = { ...items[0].notices[0], to: '2026-12-14' };
+    // 종류를 여기서 못 박는다 — 목록 첫 줄이 입법예고냐 행정예고냐에 따라 「공포 전」과 「고시 전」이 갈려 순서에 흔들렸다
+    const notice = { ...items[0].notices[0], to: '2026-12-14', kind: '입법예고' };
     const base: Prenotice = { ...items[0], state: 'pending', promulgated: undefined, checked: '2026-12-22', notices: [notice] };
     const p = (change: Partial<Prenotice>): Prenotice => ({ ...base, ...change });
     // 마감일 전에 확인했든 뒤에 확인했든 같은 말이라, 마감일이 지나도 틀리지 않는다
@@ -117,9 +119,18 @@ describe('하위법령 예고 현황', () => {
   });
   it('예고안 숫자를 카드와 요율 장부에 쓰지 않는다', () => {
     const cards = JSON.stringify(built.items.map(({ title, points, who, action, pending }) => ({ title, points, who, action, pending }))) + JSON.stringify(guides);
-    for (const value of ['80만원', '0.9994', '13.90', '반일', '300만원 미만', '1.41', '한 명당 3만원', '134만', '225만원', '223만']) expect(cards, value).not.toContain(value);
-    for (const key of ['ltcEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion'] as const) expect(RATES[key]).toHaveLength(1);
-    expect(JSON.stringify(RATES)).not.toMatch(/139_?000|"value":(4997|10000)\b/);
+    for (const value of ['80만원', '반일', '300만원 미만', '1.41', '한 명당 3만원', '134만', '225만원', '223만']) expect(cards, value).not.toContain(value);
+  });
+  it('확정된 장기요양·고용보험 요율은 예고에서 내리고 요율 장부에 둔다', () => {
+    expect(items.map(p => p.id)).not.toContain('ltc-rate');
+    expect(items.map(p => p.id)).not.toContain('employment-rate');
+    for (const key of ['ltcEmployeePerMillion', 'ltcToHealthPerMillion', 'employmentEmployeePerMillion'] as const) {
+      expect(RATES[key]).toHaveLength(2);
+      expect(RATES[key].at(-1)!.from).toBe('2027-01-01');
+    }
+    // 근거 조문이 줄에 적혀 있어야 한다 — 숫자만 바꾸고 근거를 두고 오면 여기서 멈춘다
+    expect(RATES.ltcEmployeePerMillion.at(-1)!.basis).toContain('제37003호');
+    expect(RATES.employmentEmployeePerMillion.at(-1)!.basis).toContain('제37053호');
   });
   it('확정된 임금비용 구분지급과 건설 전자대금지급은 예고가 아니라 카드·안내에 반영한다', async () => {
     expect(items.map(p => p.id)).not.toContain('contract-wage-split');

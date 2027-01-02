@@ -110,7 +110,7 @@ describe('기준일 — rates.ts 의 from·checked 와 간이세액표 개정일
       `근로소득 간이세액표 ${WITHHOLDING_REVISION} 기준`,
     ]);
     expect(from).toBe('2026.01.01.~2026.07.01.');
-    expect(checked).toBe('2026.10.28.~2026.10.29.');
+    expect(checked).toBe('2026.10.28.~2027.01.02.');
     // 오늘 날짜를 기준일로 적지 않는다(result-view.ts — 「오늘 날짜에서 만들지 않는다」)
     expect(takeHomeAsOf(DATE).join(' ')).not.toContain('2026.11.24.');
     expect(view({ pay: 3_000_000, meal: 200_000, family: 1 }).asOf).toEqual(takeHomeAsOf(DATE));

@@ -87,7 +87,8 @@ describe('금액 — 3.3%와 근로소득을 나란히(M1~M8)', () => {
     expect(r.wage.status).toBe('ok');
     if (r.wage.status !== 'ok') return;
     expect(r.wage.nps).toBe(150_000);
-    expect(r.wage.takeHome).toBe(2_619_200);
+    // 2027 공포분(장기요양 0.4997% · 고용보험 1%)이 들어가 실수령액이 2,619,200 → 2,615,380 으로 줄었다
+    expect(r.wage.takeHome).toBe(2_615_380);
   });
 });
 
