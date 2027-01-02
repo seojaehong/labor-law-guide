@@ -5,11 +5,13 @@
 // 저장 API 를 부르지 않고 <form> 제출도 쓰지 않는다(분석 도구의 양식 추적에도 걸리지 않게).
 // 하나뿐인 예외: serverCheck(서버 팩 설정이 다 있을 때)이고 사용자가 「AI 점검도 함께 돌리기」를 직접 켰을 때만
 // /api/tools/toego 에 글을 보낸다. 서버는 줄·칸·등급만 돌려주고 글을 저장하지 않는다(src/lib/toego/server-pack.ts).
+// 판례 인용 대조(CitationCheck)는 누를 때만 사건번호·법원·선고일을 사이트 중계(/api/tools/precedent)에 묻는다 — 문서 글은 그쪽으로 나가지 않는다.
 import { recordBrowserToolUsage } from '@/lib/browser-tool-usage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runToegoBrowser, type ToegoResult } from '@/lib/toego/engine.bundle.mjs';
 import { CHECKS, hitRange, reviewLocations, segments, type Mark } from '@/lib/toego/highlight';
 import { AdvisoryCards, AdvisoryDetails } from './AdvisoryCards';
+import CitationCheck from './CitationCheck';
 import { ADVICE, CHECK_LABELS, EXAMPLES, GENRE_OPTIONS, GRADE_LABELS, SERVER_CHECK, TRIAL, type ToegoGenre } from './copy';
 
 const brandBtn = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-5 py-2.5 text-[15px] font-semibold transition-[background-color,transform] hover:-translate-y-px bg-[var(--color-brand-solid)] text-[#191f28] hover:bg-[var(--brand-500)] disabled:cursor-not-allowed disabled:opacity-50';
@@ -190,6 +192,8 @@ export default function ToegoTrial({ serverCheck = false }: { serverCheck?: bool
         {!running && r && <ResultView r={r} view={view} focus={focus} onShow={showMark} originalRef={originalRef} withServer={server !== null} />}
         {server && <ServerView s={server} />}
       </div>
+
+      <CitationCheck text={text} />
     </section>
   );
 }
