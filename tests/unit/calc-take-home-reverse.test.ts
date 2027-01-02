@@ -15,14 +15,15 @@ const take = (pay: number, opts: Omit<TakeHomeInput, 'pay'>, rates = R2027) => {
 };
 
 describe('grossForTakeHome', () => {
-  it('세후 380만원(2027-01-01, 본인 1명, 비과세 없음) → 세전 4,548,620원, 실수령액 정확히 3,800,000원', () => {
+  it('세후 380만원(2027-01-01, 본인 1명, 비과세 없음) → 세전 4,555,100원, 실수령액 정확히 3,800,000원', () => {
     const g = grossForTakeHome(3_800_000, { family: 1 }, R2027);
-    expect(g.gross).toBe(4_548_620);
+    expect(g.gross).toBe(4_555_100);
     expect(g.exact).toBe(true);
     expect(g.result.takeHome).toBe(3_800_000);
-    expect(g.result.insurance).toBe(453_330);
+    // 2027 공포분(장기요양 0.4997% · 고용보험 1%)이 들어가 보험료가 453,330 → 459,810 으로 늘었다. 세금은 그대로다
+    expect(g.result.insurance).toBe(459_810);
     expect(g.result.tax.incomeTax + g.result.tax.localTax).toBe(295_290);
-    expect(take(4_548_619, { family: 1 })).toBe(3_799_999);
+    expect(take(4_555_099, { family: 1 })).toBe(3_799_999);
   });
 
   it('간이세액표 칸은 급여가 늘면 줄지 않는다(딱 떨어지는 근거)', () => {
@@ -87,8 +88,8 @@ describe('grossForTakeHome', () => {
   it('사이트 결과 블록: 첫 문장·첫 금액이 세전 월급이고 공제 내역 여섯 줄이 함께 나온다', () => {
     const g = grossForTakeHome(3_800_000, { family: 1 }, R2027);
     const v = takeHomeView({ r: g.result, date: '2027-01-01', reverse: g });
-    expect(v.verdict[0]).toContain('4,548,620원');
-    expect(v.amounts[0]).toMatchObject({ label: '필요한 월 급여(세전)', value: '4,548,620원' });
+    expect(v.verdict[0]).toContain('4,555,100원');
+    expect(v.amounts[0]).toMatchObject({ label: '필요한 월 급여(세전)', value: '4,555,100원' });
     expect(v.amounts[1]).toMatchObject({ value: '3,800,000원' });
     const notes = v.amounts[2].note ?? [];
     for (const k of ['국민연금', '건강보험', '장기요양보험', '고용보험', '소득세', '지방소득세']) expect(notes.some((l) => l.startsWith(k))).toBe(true);
