@@ -3,7 +3,7 @@
 //   제1호 가목(근로자 정기교육)·다목(채용 시 교육 및 작업내용 변경 시 교육) 「위험성 평가에 관한 사항」 · 고시 제17조②.
 // 문장은 입력 원문 그대로(지어 쓰지 않음). 사례는 입력이 준 것만, 출처를 장에 적는다. 서명부는 빈칸. fs·네트워크 없음.
 import PptxGenJS from 'pptxgenjs';
-import { MEETING_THEME } from './meeting-theme';
+import { MEETING_THEME, meetingThemeOf, themeValueError, type MeetingThemeId } from './meeting-theme';
 import { capacityOf, textUnits, type OverflowEstimate } from './meeting';
 import { hazardErrors, pick, type TbmHazard } from './tbm';
 import { deckOptErrors, neutralDocProps } from './deck-common';
@@ -64,6 +64,8 @@ export interface EducationOptions {
   layout?: 'A4' | '16:9';
   /** 디자인 프리셋. 미지정이면 지금 출력 그대로 */
   design?: DesignId;
+  /** 기본 판의 색 묶음. design 과 함께 쓰지 않는다 */
+  theme?: MeetingThemeId;
 }
 
 export interface EducationSlideInfo {
@@ -180,9 +182,12 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
   const errors = validate(snapshot, opts, read.errors);
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(designValueError(opts.design));
+  const themeError = themeValueError(opts.theme, opts.design);
+  if (themeError) errors.push(themeError);
   if (errors.length) return { ok: false, slides: [], shown: [], omitted: [], overflowEstimates: [], warnings: [], errors };
   if (read.photos.length) snapshot = { ...snapshot, photos: read.photos };
   if (opts.design) return makeEducationDesign(snapshot, opts, getDeckDesign(opts.design));
+  const T = meetingThemeOf(opts.theme);
 
   const s = snapshot;
   const topN = opts.topN ?? 6;
@@ -269,11 +274,11 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
       slide.addText(label, { x: x + 0.2, y: 1.85, w: cw - 0.4, h: 0.45, fontFace, fontSize: T.typeScale.body, bold: true, color: T.colors.muted });
       slide.addText(String(value), { x: x + 0.2, y: 2.4, w: cw - 0.4, h: 1.0, fontFace, fontSize: T.typeScale.kpi - 6, bold: true, color });
     });
-    if (summary.unknown) slide.addText(`허용 여부 판정 전 ${summary.unknown}건`, { x: X0, y: 3.7, w: contentW, h: 0.3, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted });
+    if (summary.unknown) slide.addText(`${T.terms.acceptable} 판정 전 ${summary.unknown}건`, { x: X0, y: 3.7, w: contentW, h: 0.3, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted });
     const top = summary.byConsequence.slice(0, 5);
     if (top.length) {
       const w = fit([4, 1]);
-      slide.addTable(style([head(['많이 나온 재해 유형', '위험요인 수']), ...top.map(([k, v]) => [{ text: k }, { text: `${v}건`, options: { align: 'center' } }])], [4, 6, 4, 6]) as never, {
+      slide.addTable(style([head([`많이 나온 ${T.terms.harm}`, '위험요인 수']), ...top.map(([k, v]) => [{ text: k }, { text: `${v}건`, options: { align: 'center' } }])], [4, 6, 4, 6]) as never, {
         x: X0, y: 4.15, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle',
       });
     }
@@ -291,7 +296,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
       { text: h.measures.length ? h.measures.join(' / ') : '-' },
     ]);
     const tableTop = 1.6;
-    slide.addTable(style([head(['허용 여부', '위험', '재해 유형', '대책']), ...rows], [4, 6, 4, 6]) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
+    slide.addTable(style([head([T.terms.acceptable, '위험', T.terms.harm, '대책']), ...rows], [4, 6, 4, 6]) as never, { x: X0, y: tableTop, w: contentW, colW: w, fontFace, fontSize: BODY, valign: 'middle' });
     shown.forEach((h) => {
       const text = h.measures.join(' / ');
       const capacity = capacityOf(w[3], BODY, 3);
@@ -330,7 +335,7 @@ export async function makeEducationPptx(snapshot: EducationSnapshot, opts: Educa
   const cases = s.cases ?? [];
   if (!cases.length) warnings.push('사례가 없어 E4 를 뺐다(사례는 지어 쓰지 않음 — 재해 사례집 등 출처가 있는 것을 넣는다)');
   cases.slice(0, 2).forEach((c, i, all) => {
-    const { slide, no } = newSlide('E4', `이런 사고가 있었습니다${all.length > 1 ? ` (${i + 1}/${all.length})` : ''}`, c.accidentType ? `재해 유형: ${c.accidentType}` : undefined);
+    const { slide, no } = newSlide('E4', `이런 사고가 있었습니다${all.length > 1 ? ` (${i + 1}/${all.length})` : ''}`, c.accidentType ? `${T.terms.harm}: ${c.accidentType}` : undefined);
     slide.addText(c.title, { x: X0, y: 1.6, w: contentW, h: 0.45, fontFace, fontSize: BODY + 2, bold: true, color: T.colors.primary });
     slide.addText(c.text, { x: X0, y: 2.15, w: contentW, h: H - 3.3, fontFace, fontSize: BODY, color: T.colors.text, valign: 'top', fill: { color: T.colors.band }, margin: 10 });
     slide.addText(`출처: ${c.source?.trim() || '미기재'}`, { x: X0, y: H - 1.0, w: contentW, h: 0.3, fontFace, fontSize: T.typeScale.caption, color: T.colors.muted });

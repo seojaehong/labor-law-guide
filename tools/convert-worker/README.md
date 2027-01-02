@@ -70,11 +70,11 @@ content-type: application/json
 | `xlsx.extract` | 필요 | — | `{sheet?, headerRow?, maxRows?}` | k-labor/office |
 | `xlsx.fill` | 필요 | 필요 | `{cells?, rows?, hiddenColumns?, strict?}` — hiddenColumns = `[{sheet, columns: ["S"]}]` 숨길 열 | k-labor/office |
 | `xlsx.make` | — | 필요 | `{spec}` | k-labor/office |
-| `pptx.meeting` | — | 필요 | `{snapshot, kind?, fontFace?, layout?, design?}` — 위험성평가 회의 덱 | k-labor/office |
+| `pptx.meeting` | — | 필요 | `{snapshot, kind?, fontFace?, layout?, design?, theme?}` — 위험성평가 회의 덱 | k-labor/office |
 | `pptx.extract` | 필요 | — | — | k-labor/office |
-| `pptx.tbm` | — | 필요 | `{snapshot, maxHazards?, signatureRows?, fontFace?, layout?, design?}` — 작업 전 안전점검(TBM) 카드 덱 | k-labor/office |
-| `pptx.broadcast` | — | 필요 | `{snapshot(확정 회의 스냅숏), signatureRows?, fontFace?, layout?, design?(editorial·consulting)}` — 회의 결과 전파본 | k-labor/office |
-| `pptx.education` | — | 필요 | `{snapshot(교안 스냅숏), topN?, signatureRows?, fontFace?, layout?, design?}` — 위험성평가 교육 교안(규칙 별표 5 제1호 가목·다목) | k-labor/office |
+| `pptx.tbm` | — | 필요 | `{snapshot, maxHazards?, signatureRows?, fontFace?, layout?, design?, theme?}` — 작업 전 안전점검(TBM) 카드 덱 | k-labor/office |
+| `pptx.broadcast` | — | 필요 | `{snapshot(확정 회의 스냅숏), signatureRows?, fontFace?, layout?, design?(editorial·consulting), theme?}` — 회의 결과 전파본 | k-labor/office |
+| `pptx.education` | — | 필요 | `{snapshot(교안 스냅숏), topN?, signatureRows?, fontFace?, layout?, design?, theme?}` — 위험성평가 교육 교안(규칙 별표 5 제1호 가목·다목) | k-labor/office |
 | `docx.extract` | 필요 | — | — — 문단·표 글자와 표시(변경 추적·취소선·색·형광펜·메모·각주) 경고, 구조가 깨지면 `data.needsReview` | k-labor/office |
 | `docx.make` | — | 필요 | `{markdown, preset?, orientation?, pageBreak?, footer?}` — 마크다운 → 워드 | k-labor/office |
 | `doc.read` | 필요 | 선택 | `{maxRows?}` — hwp·hwpx·docx·pptx·xlsx·pdf → 마크다운. outputUrl 이 없으면 `data.markdown`, 있으면 .md 를 PUT | k-labor/files |
@@ -84,6 +84,8 @@ content-type: application/json
 **알려진 한계** — `expectedCount`는 엔진이 실제로 바꾼 수(`counts.replaced`)와 비교합니다. XLSX 공유 문자열은 참조하는 셀 수와 무관하게 문자열 정의 수로 셀 수 있습니다. 머리말·각주 등에서 엔진이 고치지 않는 글자나 문서 바깥의 형식 차이는 집계에 반영되지 않을 수 있습니다. 치환문에 검색어가 포함되면 엔진이 남은 자리 경고를 생략할 수 있으며, 경고가 있으면 거절합니다. 항목은 차례로 적용되므로 앞 항목이 만든 글자를 뒤 항목이 다시 셀 수 있고, 뒤 항목이 앞 항목의 남은 자리 경고를 없앨 수 있습니다 — 예상 횟수를 쓸 때는 서로 겹치지 않는 항목만 한 번에 주세요. 엑셀의 발음 표기·XML 주석처럼 화면에 안 보이는 글자, 자모가 풀린(NFD) 한글도 다르게 셀 수 있습니다. 치환 전 위치를 정확히 세는 기능은 다음 판에서 다룹니다.
 
 **문서 작업대 op(`doc.*`)** 는 PC 의 k-labor `files` 묶음(doc_read·doc_replace·doc_preview)과 같은 `lib/doc-jobs.mjs` 를 묶은 `k-labor/files` 묶음을 부른다. 그래서 같은 입력이면 PC 와 같은 결과 파일(sha256)이 나온다 — `test/doc-jobs.test.mjs` 가 작업자 결과와 PC CLI 결과를 맞춰 본다(hwp 저장은 형식·바꾼 수만). 거절 규칙도 같다: 주민등록번호 모양 입력·고친 결과에 새로 생긴 번호(422 INVALID_ARGS·WRITE_FAILED), 문서가 아님·pdf 고치기·변경 추적/배포용 hwp(422 UNSUPPORTED_INPUT), 서식 그대로 못 옮긴 hwp(422 PRESERVATION_LOSS), 예상 치환 횟수 불일치 또는 남은 자리 경고(422 COUNT_MISMATCH — 결과를 올리지 않는다). 쪽 그림을 못 만들면 422 PREVIEW_UNAVAILABLE(docx·pptx·xlsx 는 이미지의 LibreOffice 로 pdf 를 거친다). `doc.preview` 는 받은 `outputUrls` 수보다 많은 쪽을 그리지 않는다. 쪽 그림 글꼴은 나눔고딕이라 한글·오피스 화면과 줄바꿈이 다를 수 있다(결과 `data.note`). 묶음 위치 = `K_LABOR_FILES_MODULE` → 워커 폴더의 `files/index.mjs` → 저장소 `tools/k-labor/dist/files/index.mjs`. 없으면 doc op 는 503 MISCONFIGURED. **이미지 빌드·Lambda 실행은 아직 해 보지 않았다(261212).**
+
+`theme`(선택, 지금은 `water` 하나)은 덱의 기본 판에서 색과 칸 이름만 바꾼다 — 흰 바탕·먹빛 글자·옅은 물빛 머리행, 「허용 가능 여부·재해형태·개선 후 위험성」. `design` 과 함께 쓰지 못한다. `xlsx.make` 는 시트의 `theme`(`style: 'report'` 일 때)로 같은 색을 고른다.
 
 위험요인 덱 op(`pptx.meeting`·`pptx.broadcast` 의 `snapshot.hazards[]`, `pptx.tbm` 의 `snapshot.tasks[].hazards[]`, `pptx.education` 의 `snapshot.hazards[]`)은 선택 칸 `residualFrequency`·`residualSeverity`(대책 뒤 빈도·강도, 1~5 정수 — 둘 다 주거나 둘 다 비운다, null = 없음)를 받는다. `design` 이 editorial·consulting 일 때 회의 전 검토안(`pptx.meeting` kind pre)·전파본(`pptx.broadcast`)에만 「대책 전 → 대책 뒤」 점수(빈도×강도)를 싣는다 — 대책 전 빈도·강도가 양의 정수이고 대책 뒤 빈도·강도가 축마다 대책 전보다 크지 않을 때만이고, 척도 상한(`scale`)은 보지 않는다(대책 전 값이 없거나 양의 정수가 아니거나 한 축이라도 대책 뒤가 더 크면 빼고 warnings). 확정본(kind final)·TBM·교안은 값 검사만 하고 싣지 않는다. 값 형식을 어기면 422 INVALID_ARGS.
 

@@ -3,7 +3,7 @@
 // 넘침 정밀 판정은 엔진 밖(PowerPoint 검수)이다 — 여기서는 칸 글자 수로 추정만 한다.
 import PptxGenJS from 'pptxgenjs';
 import { meetingLabels, priorLabel, shownId } from './meeting-labels';
-import { MEETING_THEME } from './meeting-theme';
+import { MEETING_THEME, meetingThemeOf, themeValueError, type MeetingThemeId } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignColorKey, type DesignId } from './design/index';
 import { bodyRoomFor, color, drawHead, summaryHeadline, type HeadlinePart } from './design/head';
@@ -286,6 +286,8 @@ export interface MeetingOptions {
   layout?: 'A4' | '16:9';
   /** 디자인 프리셋. 미지정이면 지금 출력 그대로 */
   design?: DesignId;
+  /** 기본 판의 색 묶음. design 과 함께 쓰지 않는다 */
+  theme?: MeetingThemeId;
 }
 
 export interface MeetingSlideInfo {
@@ -535,10 +537,12 @@ export async function makeMeetingPptx(
   const read = readDeckPhotos(snapshot.photos, MEETING_SIDES);
   const errors = [...validate(snapshot, kind, read.errors), ...deckOptErrors(opts)];
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(designValueError(opts.design));
+  const themeError = themeValueError(opts.theme, opts.design);
+  if (themeError) errors.push(themeError);
   if (errors.length) return { ok: false, slides: [], overflowEstimates: [], warnings: [], errors };
   if (read.photos.length) snapshot.photos = read.photos;
 
-  const fontFace = opts.fontFace ?? T.fonts.fallback;
+  const fontFace = opts.fontFace ?? MEETING_THEME.fonts.fallback;
   const pre = kind === 'pre';
   const warnings: string[] = [];
   const anchorMap = new Map(snapshot.anchors.map((a) => [a.id, a]));
@@ -562,6 +566,10 @@ export async function makeMeetingPptx(
   warnings.push(...plan.warnings);
   const siteShown = plan.site;
   if (opts.design) return makeMeetingDesign(snapshot, pre, opts, getDeckDesign(opts.design), warnings, anchorMap, plan);
+  const T = meetingThemeOf(opts.theme);
+  const INNER = { type: 'solid' as const, pt: T.table.innerLinePt, color: T.colors.line };
+  const RULE = { type: 'solid' as const, pt: T.table.ruleLinePt, color: T.colors.primary };
+  const HEAD_FILL = { color: T.table.headerFill };
 
   const pptx = new PptxGenJS();
   neutralDocProps(pptx, DOC_TITLE);
@@ -601,7 +609,7 @@ export async function makeMeetingPptx(
     const label = title.replace(/^[PF]\d+\s*/, '');
     if (cover) {
       // 표지 — 오른쪽 1/3 남색 패널을 먼저 깔고(배지가 그 위에 온다), 큰 제목이 title 도형
-      slide.addShape(pptx.ShapeType.rect, { x: coverPanelX, y: 0, w: W - coverPanelX, h: H, fill: { color: T.colors.primary }, line: { color: T.colors.primary, width: 0 } });
+      slide.addShape(pptx.ShapeType.rect, { x: coverPanelX, y: 0, w: W - coverPanelX, h: H, fill: { color: T.colors.panel }, line: { color: T.colors.panel, width: 0 } });
       slide.addText(cover, { objectName: 'title', x: 0.7, y: 2.3, w: coverPanelX - 1.2, h: 0.9, fontFace, fontSize: T.typeScale.cover, bold: true, color: T.colors.primary });
     } else {
       slide.addText(`${code}  ·  ${snapshot.cycle}`, { x: 0.45, y: 0.28, w: W - 2.6, h: 0.28, fontFace, fontSize: T.typeScale.kicker, bold: true, color: T.colors.accent, charSpacing: 0.5 });
@@ -665,10 +673,10 @@ export async function makeMeetingPptx(
     const { slide } = newSlide('P1', 'P1 표지', [], undefined, '회의 전 검토안');
     const panelX = coverPanelX;
     slide.addText([
-      { text: '회차\n', options: { fontSize: T.typeScale.kicker, color: 'A6C4EE', bold: true } },
-      { text: `${snapshot.cycle}\n\n`, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.bg, bold: true } },
-      { text: '상태\n', options: { fontSize: T.typeScale.kicker, color: 'A6C4EE', bold: true } },
-      { text: badge, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.bg, bold: true } },
+      { text: '회차\n', options: { fontSize: T.typeScale.kicker, color: T.colors.panelLabel, bold: true } },
+      { text: `${snapshot.cycle}\n\n`, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.onPanel, bold: true } },
+      { text: '상태\n', options: { fontSize: T.typeScale.kicker, color: T.colors.panelLabel, bold: true } },
+      { text: badge, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.onPanel, bold: true } },
     ], { x: panelX + 0.45, y: H * 0.38, w: W - panelX - 0.9, h: 2.4, fontFace, valign: 'top' });
     slide.addText('위험성평가 회의', { x: 0.7, y: 1.9, w: panelX - 1.2, h: 0.4, fontFace, fontSize: T.typeScale.h2, bold: true, color: T.colors.accent });
     slide.addShape(pptx.ShapeType.line, { x: 0.7, y: 3.45, w: 1.0, h: 0, line: { color: T.colors.accent, width: 2 } });
@@ -751,7 +759,7 @@ export async function makeMeetingPptx(
     cards.forEach((k, i) => {
       const x = 0.45 + i * (cardW + gap);
       const edge = k.hot ? T.colors.negative : T.colors.line;
-      slide.addShape(pptx.ShapeType.rect, { x, y: cardY, w: cardW, h: cardH, fill: { color: k.hot ? 'FBF1EF' : T.colors.bg }, line: { color: edge, width: k.hot ? 1.5 : 0.75 } });
+      slide.addShape(pptx.ShapeType.rect, { x, y: cardY, w: cardW, h: cardH, fill: { color: k.hot ? T.colors.hot : T.colors.bg }, line: { color: edge, width: k.hot ? 1.5 : 0.75 } });
       slide.addShape(pptx.ShapeType.rect, { x, y: cardY, w: cardW, h: 0.08, fill: { color: k.hot ? T.colors.negative : T.colors.primary }, line: { color: k.hot ? T.colors.negative : T.colors.primary, width: 0 } });
       slide.addText(k.kicker, { x: x + 0.3, y: cardY + 0.3, w: cardW - 0.6, h: 0.35, fontFace, fontSize: T.typeScale.body, bold: true, color: T.colors.muted });
       slide.addText([
@@ -764,11 +772,11 @@ export async function makeMeetingPptx(
     // 결론 바 — 척도와 비교 기준
     slide.addText(
       [
-        { text: '척도  ', options: { bold: true, color: 'A6C4EE' } },
-        { text: `${snapshot.scaleName}`, options: { bold: true, color: T.colors.bg } },
-        { text: '     회차 대비 증감은 같은 척도일 때만 비교합니다', options: { color: T.colors.bg } },
+        { text: '척도  ', options: { bold: true, color: T.colors.panelLabel } },
+        { text: `${snapshot.scaleName}`, options: { bold: true, color: T.colors.onPanel } },
+        { text: '     회차 대비 증감은 같은 척도일 때만 비교합니다', options: { color: T.colors.onPanel } },
       ],
-      { x: 0.45, y: cardY + cardH + 0.35, w: W - 0.9, h: 0.6, fontFace, fontSize: T.typeScale.body, fill: { color: T.colors.primary }, valign: 'middle', inset: 0.25 },
+      { x: 0.45, y: cardY + cardH + 0.35, w: W - 0.9, h: 0.6, fontFace, fontSize: T.typeScale.body, fill: { color: T.colors.panel }, valign: 'middle', inset: 0.25 },
     );
   }
 
@@ -807,14 +815,14 @@ export async function makeMeetingPptx(
       const photoH = H - 4.6;
       (['before', 'after'] as const).forEach((side, i) => {
         const x = X0 + i * (boxW + gapX);
-        const headFill = side === 'before' ? T.colors.line : T.colors.primary;
+        const headFill = side === 'before' ? T.colors.line : T.colors.panel;
         const photo = snapshot.photos.find((ph) => ph.itemId === p.id && ph.side === side);
         const label = side === 'before' ? '조치 전' : '조치 후';
         // caption 은 머리 줄에(없으면 머리 줄 그대로)
         const cap = photo ? photoCaption(photo) : '';
         const headText = cap ? `${label} · ${cap}` : label;
         if (cap) check(no, 'P5', p.id, `${side}.caption`, headText, boxW, 1, T.typeScale.body);
-        slide.addText(headText, { x, y: 1.6, w: boxW, h: 0.4, fontFace, fontSize: T.typeScale.body, bold: true, align: 'center', valign: 'middle', color: side === 'before' ? T.colors.primary : T.colors.bg, fill: { color: headFill } });
+        slide.addText(headText, { x, y: 1.6, w: boxW, h: 0.4, fontFace, fontSize: T.typeScale.body, bold: true, align: 'center', valign: 'middle', color: side === 'before' ? T.colors.primary : T.colors.onPanel, fill: { color: headFill } });
         if (photo) {
           placeImageIn(slide, photoImage(photo), { x, y: photoY, w: boxW, h: photoH }, photoAlt(label, p.hazard?.trim() || p.id, photo), side);
         } else {
@@ -828,7 +836,7 @@ export async function makeMeetingPptx(
         { text: p.legal ?? '-', options: { color: T.colors.text } },
       ], { x: X0, y: legalY, w: contentW, h: 0.32, fontFace, fontSize: T.typeScale.body, valign: 'middle' });
       const rows: Cell[][] = [
-        head(['조치 결과', '효과', '잔여 위험', '확인']),
+        head(['조치 결과', '효과', T.terms.residual, '확인']),
         [c(p.result), c(p.effect), c(p.residual), c(p.verifier)],
       ];
       const colW = fit([2, 1, 1, 1]);
@@ -1041,12 +1049,12 @@ export async function makeMeetingPptx(
       const { slide } = newSlide('F1', 'F1 표지', [], undefined, '회의 후 확정본');
       const panelX = coverPanelX;
       slide.addText([
-        { text: '회차\n', options: { fontSize: T.typeScale.kicker, color: 'A6C4EE', bold: true } },
-        { text: `${snapshot.cycle}\n\n`, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.bg, bold: true } },
-        { text: '확정 버전\n', options: { fontSize: T.typeScale.kicker, color: 'A6C4EE', bold: true } },
-        { text: `${badge}\n\n`, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.bg, bold: true } },
-        { text: '다음 적용기간\n', options: { fontSize: T.typeScale.kicker, color: 'A6C4EE', bold: true } },
-        { text: snapshot.nextPeriod ?? '-', options: { fontSize: T.typeScale.h2, color: T.colors.bg, bold: true } },
+        { text: '회차\n', options: { fontSize: T.typeScale.kicker, color: T.colors.panelLabel, bold: true } },
+        { text: `${snapshot.cycle}\n\n`, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.onPanel, bold: true } },
+        { text: '확정 버전\n', options: { fontSize: T.typeScale.kicker, color: T.colors.panelLabel, bold: true } },
+        { text: `${badge}\n\n`, options: { fontSize: T.typeScale.h2 + 4, color: T.colors.onPanel, bold: true } },
+        { text: '다음 적용기간\n', options: { fontSize: T.typeScale.kicker, color: T.colors.panelLabel, bold: true } },
+        { text: snapshot.nextPeriod ?? '-', options: { fontSize: T.typeScale.h2, color: T.colors.onPanel, bold: true } },
       ], { x: panelX + 0.45, y: H * 0.3, w: W - panelX - 0.9, h: 3.2, fontFace, valign: 'top' });
       slide.addText('위험성평가 회의', { x: 0.7, y: 1.9, w: panelX - 1.2, h: 0.4, fontFace, fontSize: T.typeScale.h2, bold: true, color: T.colors.accent });
       slide.addShape(pptx.ShapeType.line, { x: 0.7, y: 3.45, w: 1.0, h: 0, line: { color: T.colors.accent, width: 2 } });

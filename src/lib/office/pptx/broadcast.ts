@@ -5,7 +5,7 @@
 // 보이는 기본 프리셋(editorial·consulting)은 맨 앞 회의일·의견 장(B0), 대책 장 = 기한별 열 + 위험요인별 조치 계획(design/special), 나머지는 design/lists. 글 언어 ko-KR.
 // 고르지 않으면 지금 출력 그대로(먹색 MEETING_THEME, 슬라이드 XML 이 같음 — 시험으로 고정).
 import PptxGenJS from 'pptxgenjs';
-import { MEETING_THEME } from './meeting-theme';
+import { MEETING_THEME, meetingThemeOf, themeValueError, type MeetingThemeId } from './meeting-theme';
 import { capacityOf, changedHazards, meetingPhotoPlan, readMeetingSnapshot, textUnits, type MeetingSnapshot, type OverflowEstimate } from './meeting';
 import { broadcastKpis, designValueError, designScale, getDeckDesign, isDesignId, type DeckDesign, type DesignId, type DesignScale } from './design/index';
 import { drawHead, type HeadBox } from './design/head';
@@ -30,6 +30,8 @@ export interface BroadcastOptions {
   layout?: 'A4' | '16:9';
   /** 디자인 프리셋. 미지정이면 지금 출력 그대로 */
   design?: DesignId;
+  /** 기본 판의 색 묶음. design 과 함께 쓰지 않는다 */
+  theme?: MeetingThemeId;
 }
 
 export interface BroadcastSlideInfo {
@@ -121,6 +123,9 @@ export async function makeBroadcastPptx(snapshot: MeetingSnapshot, opts: Broadca
   const signatureRows = opts.signatureRows ?? 12;
   if (!Number.isInteger(signatureRows) || signatureRows < 1 || signatureRows > 30) return fail(['signatureRows 는 1~30']);
   if (opts.design !== undefined && !isDesignId(opts.design)) return fail([designValueError(opts.design)]);
+  const themeError = themeValueError(opts.theme, opts.design);
+  if (themeError) return fail([themeError]);
+  const T = meetingThemeOf(opts.theme);
   const optErrors = deckOptErrors(opts);
   if (optErrors.length) return fail(optErrors);
   // 생략 가능한 목록은 주지 않았을 때만 빈 배열 — 배열이 아닌 값을 덮으면 「위험 없음」 확정본이 나간다. 모양 검사는 readMeetingSnapshot 이 한다

@@ -2,7 +2,7 @@
 // 근거: 고시 제16조①3(매 작업일 공유) · 법 제36조④ 후단(중대재해 우려 요인 작업 전 상시 주지).
 // 문장은 입력 원문 그대로 싣는다(지어 쓰지 않음). 실명 칸 없음 — 서명란은 빈칸. fs·네트워크 없음.
 import PptxGenJS from 'pptxgenjs';
-import { MEETING_THEME } from './meeting-theme';
+import { MEETING_THEME, meetingThemeOf, themeValueError, type MeetingThemeId } from './meeting-theme';
 import { capacityOf, textUnits } from './text-units';
 import type { MeetingAnchor, OverflowEstimate } from './meeting';
 import { designValueError, getDeckDesign, isDesignId, type DeckDesign, type DesignId } from './design/index';
@@ -77,6 +77,8 @@ export interface TbmOptions {
   layout?: 'A4' | '16:9';
   /** 디자인 프리셋. 미지정이면 지금 출력 그대로 */
   design?: DesignId;
+  /** 기본 판의 색 묶음. design 과 함께 쓰지 않는다 */
+  theme?: MeetingThemeId;
 }
 
 export interface TbmSlideInfo {
@@ -264,9 +266,12 @@ export async function makeTbmPptx(snapshot: TbmSnapshot, opts: TbmOptions = {}):
   const read = readDeckPhotos(snapshot && typeof snapshot === 'object' ? snapshot.photos : undefined, ['site']);
   const errors = validate(snapshot, opts, read.errors);
   if (opts.design !== undefined && !isDesignId(opts.design)) errors.push(designValueError(opts.design));
+  const themeError = themeValueError(opts.theme, opts.design);
+  if (themeError) errors.push(themeError);
   if (errors.length) return { ok: false, slides: [], picks: [], overflowEstimates: [], warnings: [], errors };
   if (read.photos.length) snapshot = { ...snapshot, photos: read.photos };
   if (opts.design) return makeTbmDesign(snapshot, opts, getDeckDesign(opts.design));
+  const T = meetingThemeOf(opts.theme);
 
   const maxHazards = opts.maxHazards ?? 3;
   const signatureRows = opts.signatureRows ?? 8;
